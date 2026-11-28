@@ -1,4 +1,4 @@
-# Tournament entries: permanent safeguards
+# ⁹Tournament entries: permanent safeguards
 
 ## What is permanent already
 
@@ -26,18 +26,20 @@ No Frills policy: debit registered genuine Uitsig members' unpaid fees once; out
 
 ## 3. Resolve identity and own-club registration
 
-| Situation | Steps and outcome |
-|---|---|
-| Host member with login | Sign in; select the correct playing member; reuse membership and any existing entry. |
-| Outside member with login | Select their real eligible membership; enter host tournament, not a new host-club application. |
-| Listed at own club, no login | Verify existing identity; collect missing contacts; offer own-club activation returning to this entry. No duplicate member. |
-| Listed and linked to another login | Use sign-in/recovery or identity review; never attach a new login merely because a name/email matches. |
-| Existing club member, not listed | Search/reuse national person; collect name, gender, email/cell; record existing-unlisted membership pending club confirmation. No joining/automatic league fees. |
-| Genuine new club applicant | Use normal application availability and club approval, separately from tournament acceptance. No silent unsigned-club exception. |
-| Club not active on SquashHub | Preserve existing-listed activation/unlisted linking. Pending tournament participation gives no active membership, billing, ordinary bookings or admin rights. Genuine new applications still obey the existing availability gate. |
-| No club / club missing | Do not choose an arbitrary club or silently create one. Use existing organiser-controlled tournament guest entry only when permitted; public self-entry expansion needs approved eligibility/identity rules. |
-| Shared family login / several clubs | Explicitly select the actual playing member and club. Shared email does not merge people or choose a sibling. |
-| Organiser/proxy enters someone | Record who entered whom, reuse identity, apply the same category/fee rules; personal link reopens that entry. |
+
+| Situation                           | Steps and outcome                                                                                                                                                                                                                  |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Host member with login              | Sign in; select the correct playing member; reuse membership and any existing entry.                                                                                                                                               |
+| Outside member with login           | Select their real eligible membership; enter host tournament, not a new host-club application.                                                                                                                                     |
+| Listed at own club, no login        | Verify existing identity; collect missing contacts; offer own-club activation returning to this entry. No duplicate member.                                                                                                        |
+| Listed and linked to another login  | Use sign-in/recovery or identity review; never attach a new login merely because a name/email matches.                                                                                                                             |
+| Existing club member, not listed    | Search/reuse national person; collect name, gender, email/cell; record existing-unlisted membership pending club confirmation. No joining/automatic league fees.                                                                   |
+| Genuine new club applicant          | Use normal application availability and club approval, separately from tournament acceptance. No silent unsigned-club exception.                                                                                                   |
+| Club not active on SquashHub        | Preserve existing-listed activation/unlisted linking. Pending tournament participation gives no active membership, billing, ordinary bookings or admin rights. Genuine new applications still obey the existing availability gate. |
+| No club / club missing              | Do not choose an arbitrary club or silently create one. Use existing organiser-controlled tournament guest entry only when permitted; public self-entry expansion needs approved eligibility/identity rules.                       |
+| Shared family login / several clubs | Explicitly select the actual playing member and club. Shared email does not merge people or choose a sibling.                                                                                                                      |
+| Organiser/proxy enters someone      | Record who entered whom, reuse identity, apply the same category/fee rules; personal link reopens that entry.                                                                                                                      |
+
 
 Name-only claims need organiser verification; association numbers use existing trusted checks. No-email activation needs verified proof, not a name alone. Guests stay subscription-exempt with no ordinary member privileges.
 
@@ -64,16 +66,18 @@ Men's = men; Ladies = ladies; Mixed doubles = one man + one lady; Open = any eli
 
 ## 6. Fee and payment outcomes
 
-| Scenario | Required treatment |
-|---|---|
-| Registered genuine host member, unpaid, account policy on | Assess/debit configured amount once; distinguish fee assessment, account settlement and money received. No second charge. |
-| Registered outside player, unpaid | Tournament fee due; host tournament gateway/link; no home-club debit or host-account spending privilege. Internal host billing identity is not host membership. |
-| Own fee already paid | Retain payment; charge only real additional categories or unpaid partner share. |
-| Partner covers one category | Cover that category only, once; leave unrelated categories due. |
-| Own/both fees or package | Use shared fee/package and per-category cover rules; show whose fees and the precise balance. |
-| Fee added to member account | Do not settle the same tournament fee again by card; account debt stays visible until settled. |
-| EFT/cash claim or payment in progress | Awaiting verification, not paid; existing finance/provider authority confirms settlement. |
-| Cancellation before closing | Remove only allowed unpaid charges, including additional categories; preserve paid/invoiced/protected history and audit exceptions. |
+
+| Scenario                                                  | Required treatment                                                                                                                                              |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Registered genuine host member, unpaid, account policy on | Assess/debit configured amount once; distinguish fee assessment, account settlement and money received. No second charge.                                       |
+| Registered outside player, unpaid                         | Tournament fee due; host tournament gateway/link; no home-club debit or host-account spending privilege. Internal host billing identity is not host membership. |
+| Own fee already paid                                      | Retain payment; charge only real additional categories or unpaid partner share.                                                                                 |
+| Partner covers one category                               | Cover that category only, once; leave unrelated categories due.                                                                                                 |
+| Own/both fees or package                                  | Use shared fee/package and per-category cover rules; show whose fees and the precise balance.                                                                   |
+| Fee added to member account                               | Do not settle the same tournament fee again by card; account debt stays visible until settled.                                                                  |
+| EFT/cash claim or payment in progress                     | Awaiting verification, not paid; existing finance/provider authority confirms settlement.                                                                       |
+| Cancellation before closing                               | Remove only allowed unpaid charges, including additional categories; preserve paid/invoiced/protected history and audit exceptions.                             |
+
 
 Aggregate primary fee, additional-category charges and partner cover. An old overall paid label must not hide extra debt—Freddy's R100 is already debited and must not be charged again. Fees/statuses must agree on links, dashboard, organiser lists, statements and reports.
 

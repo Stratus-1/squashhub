@@ -6,6 +6,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useTournamentEntrySafeguards } from "@/hooks/use-tournament-entry-safeguards";
+import { completeEntryPairs } from "@/lib/tournaments/entry-safeguards";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -138,6 +140,7 @@ export default function TournamentInvite() {
 
 
   const state = inviteState(data);
+  const { data: strictEntryChecks = false } = useTournamentEntrySafeguards(data?.champ_id);
   // Read the existing public tournament setting without changing entry or fee state.
   const { data: entryPolicy } = useQuery({
     queryKey: ["invite-entry-policy", data?.champ_id],
@@ -370,8 +373,8 @@ export default function TournamentInvite() {
     retry: false,
   });
   const partnersChosen = !hasDoublesChoice
-    || pairingQ.isError // never let a loading problem hide the way to pay
-    || (pairingQ.isSuccess && partnersCompleteForPayment(pairingQ.data, enteredDivisions.map((d) => d.group_number)));
+    || (!strictEntryChecks && pairingQ.isError) // legacy events preserve their current behaviour
+    || (pairingQ.isSuccess && (strictEntryChecks ? completeEntryPairs : partnersCompleteForPayment)(pairingQ.data, enteredDivisions.map((d) => d.group_number)));
 
   // Entry fee already paid / waived / on account: the page only needs the partner step.
   const feeAlreadySettled = ["paid", "waived", "on_account"].includes(String(data?.fee_status || ""))

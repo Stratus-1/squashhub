@@ -17,7 +17,12 @@ describe("entry counts are independent of payment", () => {
     const c = countEntries([reg("lady", [4, 5], "on_account")]);
     expect(c.uniquePlayers).toBe(1);
     expect(c.totalEntries).toBe(2);
-    expect(c.paidEntries).toBe(2);
+    expect(c.paidEntries).toBe(0);
+    expect(c.accountEntries).toBe(2);
+  });
+  it("waived entries remain entered but are not reported as money received", () => {
+    const c = countEntries([reg("waived", [2], "waived"), reg("paid", [2], "paid")]);
+    expect(c).toMatchObject({ uniquePlayers: 2, totalEntries: 2, waivedEntries: 1, paidEntries: 1, outstandingEntries: 0 });
   });
   it("pay-before-entry = Yes: entries still invited (unpaid) are not counted", () => {
     const c = countEntries([reg("a", [1], "due", "invited"), reg("b", [1], "paid")]);

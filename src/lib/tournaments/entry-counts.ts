@@ -24,15 +24,17 @@ export interface EntryCountRowLike extends EntrantRowLike {
 export interface EntryCounts {
   uniquePlayers: number;
   totalEntries: number;
-  /** Category entries whose fee is settled (paid, waived or charged to the member account). */
+  /** Category entries with money received. Account allocations and waivers are separate. */
   paidEntries?: number;
+  accountEntries?: number;
+  waivedEntries?: number;
   /** Category entries with a fee still owing (due / payment pending). */
   outstandingEntries?: number;
   /** Players invited but not yet entered (no acceptance yet) — shown so a card never reads "0 players" while invites are out. */
   invitedPlayers?: number;
 }
 
-const SETTLED_FEE = new Set(["paid", "waived", "on_account"]);
+type CountFeeState = "paid" | "account" | "waived" | "outstanding" | "none";
 
 
 
@@ -58,20 +60,22 @@ export function countEntries(
     if (isParticipatingEntrant(row, ctx)) {
       participating.add(id);
       ownRow.set(id, row);
-    } else if (!ownRow.has(id) || classifyEntrant(ownRow.get(id)!, ctx) === "declined") {
+    } else if (!ownRow.has(id) || classifyEntrant(ownRow.get(id) ?? {}, ctx) === "declined") {
       ownRow.set(id, row);
     }
   }
 
   // person -> category key -> fee state of that category entry
-  const entries = new Map<string, Map<string, "paid" | "outstanding" | "none">>();
-  const feeState = (row: EntryCountRowLike | undefined): "paid" | "outstanding" | "none" => {
+  const entries = new Map<string, Map<string, CountFeeState>>();
+  const feeState = (row: EntryCountRowLike | undefined): CountFeeState => {
     const fee = String((row as any)?.fee_status || "").toLowerCase();
-    if (SETTLED_FEE.has(fee)) return "paid";
+    if (fee === "paid") return "paid";
+    if (fee === "on_account") return "account";
+    if (fee === "waived") return "waived";
     if (fee && fee !== "not_required") return "outstanding";
     return "none";
   };
-  const add = (id: string, keys: string[], state: "paid" | "outstanding" | "none") => {
+  const add = (id: string, keys: string[], state: CountFeeState) => {
     const m = entries.get(id) ?? new Map();
     for (const k of keys) if (!m.has(k)) m.set(k, state);
     entries.set(id, m);
@@ -93,11 +97,15 @@ export function countEntries(
 
   let totalEntries = 0;
   let paidEntries = 0;
+  let accountEntries = 0;
+  let waivedEntries = 0;
   let outstandingEntries = 0;
   for (const m of entries.values()) {
     for (const state of m.values()) {
       totalEntries += 1;
       if (state === "paid") paidEntries += 1;
+      else if (state === "account") accountEntries += 1;
+      else if (state === "waived") waivedEntries += 1;
       else if (state === "outstanding") outstandingEntries += 1;
     }
   }
@@ -112,7 +120,7 @@ export function countEntries(
     }
   }
 
-  return { uniquePlayers: entries.size, totalEntries, paidEntries, outstandingEntries, invitedPlayers: invited.size };
+  return { uniquePlayers: entries.size, totalEntries, paidEntries, accountEntries, waivedEntries, outstandingEntries, invitedPlayers: invited.size };
 }
 
 function divisionKeys(row: EntryCountRowLike): string[] {

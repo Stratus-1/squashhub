@@ -11,6 +11,7 @@ export const TOURNAMENT_VIEW_FEATURES = {
   tournament_swiss_category_rounds: "Swiss rounds per category (setup)",
   tournament_swiss_positional_draw: "Fixed-position Swiss draw (pilot)",
   tournament_stage_planner: "Stage planner in Planned format (pilot)",
+  tournament_entry_safeguards: "Tournament entry safeguards (new Riverside tournaments)",
   tournament_structure_step: "One Tournament structure step (pilot)",
   tournament_card_structure: "New one-page structure builder",
   tournament_first_to_target: "First-to-target scoring (Riverside pilot)",

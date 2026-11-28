@@ -36,11 +36,17 @@ export function TournamentEntryCounts({ champId, className }: Props) {
         {data.uniquePlayers === 1 ? "" : "s"} ·{" "}
         <strong className="text-foreground">{data.totalEntries}</strong> category{" "}
         {data.totalEntries === 1 ? "entry" : "entries"}
-        {(data.paidEntries ?? 0) + (data.outstandingEntries ?? 0) > 0 && (
+        {(data.paidEntries ?? 0) + (data.outstandingEntries ?? 0) + (data.accountEntries ?? 0) + (data.waivedEntries ?? 0) > 0 && (
           <>
             {" "}· <strong className="text-foreground">{data.paidEntries ?? 0}</strong> paid ·{" "}
             <strong className="text-foreground">{data.outstandingEntries ?? 0}</strong> outstanding
           </>
+        )}
+        {(data.accountEntries ?? 0) > 0 && (
+          <> · <strong className="text-foreground">{data.accountEntries}</strong> added to account</>
+        )}
+        {(data.waivedEntries ?? 0) > 0 && (
+          <> · <strong className="text-foreground">{data.waivedEntries}</strong> waived</>
         )}
         {(data.invitedPlayers ?? 0) > 0 && (
           <>

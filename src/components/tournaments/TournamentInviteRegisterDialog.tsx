@@ -1,6 +1,8 @@
 import { useChampEntrySummary } from "@/hooks/use-champ-entry-summary";
 import { entryDueCents, ownEvents, feeBreakdownLabel } from "@/lib/tournaments/entry-fee";
 import { useChampFeeTiers } from "@/hooks/use-champ-fee-tiers";
+import { useTournamentEntrySafeguards } from "@/hooks/use-tournament-entry-safeguards";
+import { completeEntryPairs } from "@/lib/tournaments/entry-safeguards";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -54,6 +56,7 @@ export function TournamentInviteRegisterDialog({
   const qc = useQueryClient();
   const clubId = champ?.club_id as string;
   const memberId = registration?.club_member_id as string;
+  const { data: strictEntryChecks = false } = useTournamentEntrySafeguards(champ?.id, clubId);
   const { data: members = [] } = useClubMembers(clubId);
   const { data: categoryTypes } = useQuery({
     queryKey: ["tournament-category-types", champ?.id, clubId],
@@ -211,9 +214,8 @@ export function TournamentInviteRegisterDialog({
     retry: false,
   });
   const partnersReadyForPayment = !partnerGate
-    || !!registration?.partner_member_id && doublesPickerDivisions.length <= 1
-    || pairingQ.isError
-    || (pairingQ.isSuccess && partnersCompleteForPayment(pairingQ.data, doublesPickerDivisions.map((d) => d.group_number)));
+    || (!strictEntryChecks && (!!registration?.partner_member_id && doublesPickerDivisions.length <= 1 || pairingQ.isError))
+    || (pairingQ.isSuccess && (strictEntryChecks ? completeEntryPairs : partnersCompleteForPayment)(pairingQ.data, doublesPickerDivisions.map((d) => d.group_number)));
 
   /** One saved partner only completes a single-doubles entry; with several doubles categories each one gets its own partner choice. */
   const partnerDone = !!registration?.partner_member_id && doublesPickerDivisions.length <= 1;

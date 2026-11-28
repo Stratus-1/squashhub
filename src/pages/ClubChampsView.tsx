@@ -1946,6 +1946,18 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
   const isClubAdminUser = useIsClubAdmin();
   const canManage = !md && (hasChampsPermission || isClubAdminUser);
   const canManageResults = canManage || (!md && hasResultsPermission);
+  // Tournament officials (organisers named on the tournament) may move games too; server RLS
+  // (can_manage_tournament / champs.setup / champs.results) stays the authority.
+  const { data: isTournamentOfficial } = useQuery({
+    queryKey: ["can-manage-tournament", champId],
+    enabled: !!champId && !md,
+    queryFn: async () => {
+      const { data } = await (supabase as any).rpc("can_manage_tournament", { _tournament_id: champId });
+      return !!data;
+    },
+  });
+  // Switch game / Reschedule: anyone with tournament rights (set-up, results or tournament official).
+  const canMoveGames = canManageResults || (!md && !!isTournamentOfficial);
   const qc = useQueryClient();
   const navigate = useMdNavigate();
   const [confirmationsOpen, setConfirmationsOpen] = useState(false);
@@ -3280,7 +3292,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
         onOpenChange={(o) => { if (!o) setScheduleMatch(null); }}
         clubId={(champ as any)?.club_id}
         match={scheduleMatch}
-        canManage={canManage}
+        canManage={canMoveGames}
         allowedCourtIds={(champ as any)?.court_ids ?? []}
         opponentName={scheduleMatch ? `${getMatchTeamA(scheduleMatch)} vs ${getMatchTeamB(scheduleMatch)}` : undefined}
         durationMinutes={(champ as any)?.match_duration_minutes ?? undefined}
@@ -3595,7 +3607,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
           // Court/date/time for THIS fixture — generated next rounds, semis and
           // finals included. Organisers can always override; players may
           // arrange their own match.
-          const perm = canScheduleFixture(m, myMemberId, { canManage, centrallyScheduled: centrallyScheduled(m) });
+          const perm = canScheduleFixture(m, myMemberId, { canManage: canMoveGames, centrallyScheduled: centrallyScheduled(m) });
           if (!perm.allowed) return null;
           const scheduled = fixtureScheduleState(m) === "scheduled";
           return (
@@ -3644,7 +3656,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
           );
         })()}
 
-        {canManage && !completed && m.scheduled_date && m.scheduled_time && (
+        {canMoveGames && !completed && m.scheduled_date && m.scheduled_time && (
           <SwapFixtureButton
             match={m}
             allMatches={matches}

@@ -241,8 +241,9 @@ export function attachPlannedPlayoffs(spec: TournamentSpec, plan: Plan | null, o
     const hadDeferred = (d.deferredStages ?? []).length > 0;
     // Automatic attach on setup save: only categories whose play-offs were actually put on the timeline.
     // poolLabels are category labels for cross sets but plain pool names ("Pool A") for multi-pool divisions;
-    // fall back to the division's own category label when the first pool label has no planned play-offs.
-    const candidates = [d.poolLabels?.[0] as string | undefined, d.label].filter(Boolean) as string[];
+    // the division's own category label is tried FIRST, because a pool name never resolves a format — and an
+    // "All categories" play-off round matches a pool name too, which would silently drop the whole play-off.
+    const candidates = [d.label, d.poolLabels?.[0] as string | undefined].filter(Boolean) as string[];
     const label = candidates.find((l) => plannedPlayoffStages(plan, unitKeyOf(l)).length) ?? candidates[0];
     if (opts.explicitOnly && !plannedPlayoffStages(plan, unitKeyOf(label)).length) return d;
     const p = proposeFormat(plan, label);

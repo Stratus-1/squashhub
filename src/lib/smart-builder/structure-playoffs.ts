@@ -33,6 +33,17 @@ export function plannedPlayoffsByUnit(raw: Record<string, any> | undefined): Rec
 }
 
 /**
+ * True when the structure page already ticked play-offs, so "Decide later" is not an option:
+ * the tick is a decision, and a "later" answer under it would make the draw plan nothing.
+ * Pass a unit key to ask about one category, or omit it to ask about the event as a whole.
+ */
+export function playoffLaterLocked(planned: Record<string, string[]> | null, unit?: string): boolean {
+  if (!planned) return false;
+  if (unit !== undefined) return (planned[unit]?.length ?? 0) > 0;
+  return Object.values(planned).some((r) => r.length > 0);
+}
+
+/**
  * Returns the stage list with play-off stages matching the structure: a round all
  * categories play stays shared (unit ""), a round only some play is scoped to each
  * of those categories, unticked rounds are removed. Dates/times/courts are kept.

@@ -101,7 +101,7 @@ import { ConflictPanel } from "./ConflictPanel";
 import { resolveConflict, setupConflicts } from "@/lib/smart-builder/consistency";
 import { SaveAsTemplateButton, TemplateReviewBanner } from "./StepTemplates";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { plannedPlayoffsByUnit, syncPlayoffStages, samePlayoffStages } from "@/lib/smart-builder/structure-playoffs";
+import { plannedPlayoffsByUnit, playoffLaterLocked, syncPlayoffStages, samePlayoffStages } from "@/lib/smart-builder/structure-playoffs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { fieldReviewMode } from "@/lib/smart-builder/field-review-mode";
 import { Button } from "@/components/ui/button";
@@ -201,8 +201,8 @@ const playoffText = (p: PlayoffPlan) => p.choice === "none" ? "No playoffs" : p.
 const playoffDetail = (p: PlayoffPlan, k?: CompKind | null, koPath?: string) => {
   if (k === "knockout") return koPath && koPath.includes("→") ? koPath : "Knockout rounds (no separate playoffs)";
   if (p.choice !== "playoffs") return k === "swiss" && p.choice === "none" ? "Finish on Swiss standings" : k === "cross" && p.choice === "none" ? "Finish on standings" : playoffText(p);
-  // Pairing and qualification live only in Stages & scheduling (single source of truth).
-  return `${playoffText(p)} · pairing set in Stages & scheduling`;
+  // Pairing and qualification live only on the play-off round cards (single source of truth).
+  return `${playoffText(p)} · pairing set on the play-off rounds`;
 };
 export type StepAnswers = {
   /** Optional contact designation only; never grants tournament permissions. null = explicitly cleared. */
@@ -1087,14 +1087,25 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
   const setStages = (s: ClubStage[]) => setA({ ...a, stages: s });
   /** Play-offs ticked per category on the structure page are the source of truth for play-off stages here. */
   const structurePlayoffs = useMemo(() => plannedPlayoffsByUnit(a.originalStructure as Record<string, any> | undefined), [a.originalStructure]);
+  /** Play-offs ticked anywhere on the structure page: that category cannot be left on "Decide later". */
+  const anyStructurePlayoffs = playoffLaterLocked(structurePlayoffs);
   useEffect(() => {
     if (!structurePlayoffs) return;
     const next = syncPlayoffStages(stages, structurePlayoffs, (n, u) => newStage(n, "scheduled", u, "playoff"));
     // Play-offs ticked on the structure page mean "Yes" here, so their stages show and ask for dates.
     const anyPlanned = Object.values(structurePlayoffs).some((r) => r.length > 0);
     const needChoice = anyPlanned && playoff.choice !== "playoffs";
+    // A category whose play-offs are ticked on the structure page cannot sit on "Decide later" either:
+    // the tick is already a decision, and a saved "later" would make the draw plan nothing.
+    const ov = a.playoffOverrides ?? {};
+    const fixedOverrides: Record<string, PlayoffPlan> = {};
+    let overridesChanged = false;
+    Object.keys(ov).forEach((k) => {
+      if (playoffLaterLocked(structurePlayoffs, k) && ov[k].choice === "later") { fixedOverrides[k] = { ...ov[k], choice: "playoffs" }; overridesChanged = true; }
+      else fixedOverrides[k] = ov[k];
+    });
     const stagesChanged = !samePlayoffStages(stages, next);
-    if (needChoice || stagesChanged) setA({ ...a, stages: next, ...(needChoice ? { playoff: { ...playoff, choice: "playoffs" } } : {}) });
+    if (needChoice || stagesChanged || overridesChanged) setA({ ...a, stages: next, ...(needChoice ? { playoff: { ...playoff, choice: "playoffs" } } : {}), ...(overridesChanged ? { playoffOverrides: fixedOverrides } : {}) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [structurePlayoffs, stages, playoff.choice]);
   const bottomHalfUnits = useMemo(() => {
@@ -2896,7 +2907,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                 <div className="flex flex-wrap gap-2" role="group" aria-label="Playoff decision">
                   <Button type="button" size="sm" variant={playoff.choice === "none" ? "default" : "outline"} aria-pressed={playoff.choice === "none"} onClick={() => setPlayoff({ choice: "none" })}>{format.kind === "swiss" ? "No playoffs — finish on Swiss standings" : format.kind === "cross" ? "No playoffs — finish on standings" : "No playoffs"}</Button>
                   <Button type="button" size="sm" variant={playoff.choice === "playoffs" ? "default" : "outline"} aria-pressed={playoff.choice === "playoffs"} onClick={() => setPlayoff({ choice: "playoffs" })}>Yes — playoff stages below</Button>
-                  <Button type="button" size="sm" variant={playoff.choice === "later" ? "default" : "outline"} aria-pressed={playoff.choice === "later"} onClick={() => setPlayoff({ choice: "later" })}>Decide later</Button>
+                  {!anyStructurePlayoffs && <Button type="button" size="sm" variant={playoff.choice === "later" ? "default" : "outline"} aria-pressed={playoff.choice === "later"} onClick={() => setPlayoff({ choice: "later" })}>Decide later</Button>}
                 </div>
                  {playoff.choice === "later" && <p className="text-xs text-muted-foreground">Left open for now — decide before the final format review. Until then nothing playoff is generated.{playoffStages.length > 0 ? ` Your ${playoffStages.length} planned playoff stage${playoffStages.length === 1 ? "" : "s"} ${playoffStages.length === 1 ? "is" : "are"} kept and will reappear if you choose "Yes — playoff stages below".` : ""}</p>}
                  {playoff.choice === "none" && <p className="text-xs text-muted-foreground">No playoffs — the tournament finishes on the main rounds.{playoffStages.length > 0 ? ` Your ${playoffStages.length} planned playoff stage${playoffStages.length === 1 ? "" : "s"} ${playoffStages.length === 1 ? "is" : "are"} kept and will reappear if you choose "Yes — playoff stages below".` : ""}</p>}
@@ -2937,19 +2948,25 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
           {cur === "Playoffs" && (
             <>
               <Q t="Will there be playoffs?" h="Playoffs follow your planned format. Categories inherit the tournament plan unless you choose an exception below. Planning only — no draw or fixtures are made, and this is revisited at Confirm final format." />
-              {!cardStructure && <PlayoffFields value={playoff} onChange={setPlayoff} format={format.kind} />}
+              {!cardStructure && <PlayoffFields value={playoff} onChange={setPlayoff} format={format.kind} laterLocked={anyStructurePlayoffs} />}
               {cardStructure && units.map((u) => {
                 const p = playoffFor(u.key);
                 const pools = rowStages(a, u.key)[0]?.pools ?? 1;
                 const places = 2 ** p.rounds * (bottomHalfUnits.includes(u.key) ? 2 : 1);
                 return <section key={u.key} aria-label={`Play-offs for ${u.base}`} className="space-y-3 border-b border-border py-3">
                   <h3 className="text-sm font-semibold">{u.base} · {pools} pool{pools === 1 ? "" : "s"}</h3>
-                  <PlayoffFields value={p} onChange={(patch) => setPlayoffOverride(u.key, patch)} format={formatFor(u.key).kind} roundsLocked={!!structurePlayoffs} />
+                  <PlayoffFields value={p} onChange={(patch) => setPlayoffOverride(u.key, patch)} format={formatFor(u.key).kind} roundsLocked={!!structurePlayoffs} laterLocked={playoffLaterLocked(structurePlayoffs, u.key)} />
                   {pools > 1 && p.choice === "playoffs" && <div className="space-y-2 text-xs">
                     <p>{pools} pools · {places} places in {playoffText(p)}{bottomHalfUnits.includes(u.key) ? " (top and bottom half)" : ""} · selected in Tournament structure.</p>
                   </div>}
                 </section>;
               })}
+              {playoffStages.length > 0 && <div className="space-y-3 border-t border-border pt-4" data-testid="playoff-round-cards">
+                <div className="text-sm font-semibold">Play-off rounds · who plays whom and when</div>
+                <p className="text-xs text-muted-foreground">Choose the pairing for each round and give it a date, time and courts. The fixture list then shows each game with its description (e.g. "Pool A #1 v Pool B #2"), ready to move.</p>
+                {structurePlayoffs && <p className="text-xs text-muted-foreground">These rounds come from Planned playoffs on the structure page — add the dates, times and courts here. To change which rounds a category plays, change it on the structure page.</p>}
+                {playoffStages.map((s) => renderStage(s, playoffStages.indexOf(s)))}
+              </div>}
               <TieBreakFields value={a.tieBreaks} onChange={(v) => setA((prev) => ({ ...prev, tieBreaks: v }))} />
               {!cardStructure && units.length > 1 && <div className="space-y-3 border-t border-border pt-4">
                 <div className="text-sm font-semibold">Category and subcategory exceptions</div>
@@ -2971,14 +2988,14 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                    {Number(q.runnersUp) > 0 && <p className="text-destructive">Best runners-up require manual playoff setup after pool play.</p>}
                  </div>;
                })}
-                    {subs.length > 0 && a.playoffOverrides?.[cat] && <PlayoffFields value={a.playoffOverrides[cat]} onChange={(patch) => setPlayoffOverride(cat, patch)} format={formatFor(cat).kind} />}
+                    {subs.length > 0 && a.playoffOverrides?.[cat] && <PlayoffFields value={a.playoffOverrides[cat]} onChange={(patch) => setPlayoffOverride(cat, patch)} format={formatFor(cat).kind} laterLocked={playoffLaterLocked(structurePlayoffs, cat)} />}
                     {catUnits.map((u) => <div key={u.key} className="space-y-2 border-t border-border pt-2">
                       <div className="text-xs font-medium">{subs.length ? u.base.split(" › ").slice(1).join(" › ") : u.base} · {playoffDetail(playoffFor(u.key), formatFor(u.key).kind, koPath(u.key))}</div>
                       <div className="flex flex-wrap gap-2">
                         <Button type="button" size="sm" variant={!a.playoffOverrides?.[u.key] ? "default" : "outline"} onClick={() => setPlayoffOverride(u.key, null)}>Inherit {subs.length ? "category" : "tournament"}</Button>
                         <Button type="button" size="sm" variant={a.playoffOverrides?.[u.key] ? "default" : "outline"} onClick={() => setPlayoffOverride(u.key, {})}>Change this {subs.length ? "subcategory" : "category"}</Button>
                       </div>
-                      {a.playoffOverrides?.[u.key] && <PlayoffFields value={a.playoffOverrides[u.key]} onChange={(patch) => setPlayoffOverride(u.key, patch)} format={formatFor(u.key).kind} />}
+                      {a.playoffOverrides?.[u.key] && <PlayoffFields value={a.playoffOverrides[u.key]} onChange={(patch) => setPlayoffOverride(u.key, patch)} format={formatFor(u.key).kind} laterLocked={playoffLaterLocked(structurePlayoffs, u.key)} />}
                     </div>)}
                   </div>;
                 })}
@@ -3248,7 +3265,7 @@ function SectionHead({ children }: { children: React.ReactNode }) {
 function Q({ t, h }: { t: string; h: string }) {
   return <div className="space-y-2"><h3 className="text-lg font-semibold leading-snug text-foreground">{t}</h3><p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">{h}</p></div>;
 }
-function PlayoffFields({ value, onChange, format, roundsLocked = false }: { value: PlayoffPlan; onChange: (patch: Partial<PlayoffPlan>) => void; format: CompKind | null; roundsLocked?: boolean }) {
+function PlayoffFields({ value, onChange, format, roundsLocked = false, laterLocked = false }: { value: PlayoffPlan; onChange: (patch: Partial<PlayoffPlan>) => void; format: CompKind | null; roundsLocked?: boolean; laterLocked?: boolean }) {
   if (format === "knockout") return <p className="rounded-lg border border-dashed border-border p-3 text-sm text-muted-foreground">A knockout already has its own rounds (e.g. quarterfinals, semifinals, final), so no separate playoffs are planned here.</p>;
   const sel = "mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm";
   const noneLabel = format === "swiss" ? "Finish on Swiss standings" : format === "cross" ? "Finish on standings" : "No playoffs";
@@ -3257,11 +3274,14 @@ function PlayoffFields({ value, onChange, format, roundsLocked = false }: { valu
   return <div className="space-y-3">
     {(!format || format === "later") && <p className="text-xs text-muted-foreground">Your competition format isn't decided yet, so any playoff plan stays provisional.</p>}
     <div className="flex flex-wrap gap-2" role="group" aria-label="Playoff choice">
-      {(["none", "playoffs", "later"] as const).map((choice) => <Button key={choice} type="button" size="sm" variant={value.choice === choice ? "default" : "outline"} aria-pressed={value.choice === choice} onClick={() => onChange({ choice })}>{choice === "none" ? noneLabel : choice === "later" ? "Decide later" : yesLabel}</Button>)}
+      {(["none", "playoffs", "later"] as const).filter((c) => !(c === "later" && laterLocked)).map((choice) => <Button key={choice} type="button" size="sm" variant={value.choice === choice ? "default" : "outline"} aria-pressed={value.choice === choice} onClick={() => onChange({ choice })}>{choice === "none" ? noneLabel : choice === "later" ? "Decide later" : yesLabel}</Button>)}
     </div>
+    {/* Play-offs ticked on the structure page are already a decision: "Decide later" is not offered, and a
+        saved "later" answer is corrected to playoffs so the draw never plans nothing. */}
+    {laterLocked && value.choice === "later" && <p className="text-xs text-destructive">Play-offs are selected in Tournament structure, so "Decide later" is not available here — choose playoffs, or remove them on the structure page.</p>}
     {value.choice === "playoffs" && <div className="space-y-3 rounded-lg border border-border p-3">
       <div><Label>Stages</Label>{roundsLocked ? <div className="mt-2 text-sm">{playoffText(value)} · selected in Tournament structure</div> : <div className="mt-2 flex flex-wrap gap-2">{([1, 2, 3] as const).map((rounds) => <Button key={rounds} type="button" size="sm" variant={value.rounds === rounds ? "default" : "outline"} aria-pressed={value.rounds === rounds} onClick={() => onChange({ rounds })}>{playoffText({ ...value, rounds })}</Button>)}</div>}</div>
-      <p className="text-xs text-muted-foreground">How the play-off games are paired (e.g. A1 v B2, B1 v A2) and who qualifies is set only in Stages &amp; scheduling.</p>
+      <p className="text-xs text-muted-foreground">How the play-off games are paired (e.g. A1 v B2, B1 v A2) is set on the play-off rounds below.</p>
       <p className="text-xs text-muted-foreground">Ideas for later setup, not a draw. Revisited at Confirm final format; no bracket is generated here.</p>
     </div>}
   </div>;

@@ -1,4 +1,5 @@
 # Roadmap
+- [x] No Frills management invitation recovery (28 Nov): fixed the legacy boolean-message blank screen, restored safe tournament-specific sample wording, and replaced the repeated Invite players step with delivery status (229 reached / 15 not reached). No resend clicked and zero deliveries created during checks. Draw/knockout entry loaders now exclude unanswered invitations while retaining real entries' named partners; remaining genuine unpaired entrants are named: Ebert Goosen and Marnus Smith (Mens), Tiaan Goosen, Linden Dale Schlodder and Karla Hunt (Mixed). No pairs, fixtures, entries, balances or messages changed.
 - [x] Create No Frill Riverside Doubles rehearsal: 48 Riverside players entered in 16 Mens, 8 Ladies and 16 Mixed confirmed pairs; original categories, pools and saved scheduling windows copied onto Riverside Courts 1–4. Signed-in Manage preview confirms 60 pool games fit. No fees/messages/fixtures created; original unchanged. Willem generates fixtures explicitly.
 - [x] Audit permanent tournament-entry fixes and draft the full scenario/step prevention plan: shared vs event-specific fixes, identity, singles/doubles, missing gender, pairs, host/outside fees, tests and staged rollout. Latest unpaid wording confirmed live. Planning only; no live changes.
 - [x] Tournament-entry safeguards first checkpoint: separate paid/account-added/waived counts; new Riverside opt-in membership/payment checks, pairing-load retry and isolated guest/family regressions. 87 focused tests and disposable database checks passed; signed-in real count views and unchanged No Frills links checked on phone/desktop. No pilot flags, live entries, balances, pairs or messages changed; UI not published.
@@ -290,3 +291,7 @@
 - [x] Nelspruit Teuton ST2 shoes in Club Kit: colour photos, supplier sizes, order-on-demand (no stock held)
 
 - [x] Kayla de Jager / Reinhardt Falk Mixed Doubles: pair confirmed with Reinhardt as payer covering both fees. Server amounts checked — his link owes R310 (own R100 + her R210), her link owes R0. Offline marking or a payer switch needs Willem's go-ahead; neither screen opened as them.
+
+- [ ] Resolve No Frills draw pairing warning: verify reciprocal pairs in the organiser view, refresh stale validation, and generate nothing without Willem’s explicit action.
+- [ ] Confirm no player emails were sent during the No Frills pairing/draw checks.
+- [ ] Fix No Frills invitation stage: recognise players already invited and stop Invite players opening a blank screen; reproduce before changing and verify without sending messages.

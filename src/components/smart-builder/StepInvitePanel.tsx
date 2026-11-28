@@ -10,7 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { fromExt } from "@/lib/supabase-ext";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import {
-  loadDeliveries, recipientPreset, recipientStatus,
+  loadDeliveries, recipientPreset, recipientStatus, inviteTemplateText,
   type BetaLifecycle, type DeliveryRowAt, type Handover, type InformChannel,
 } from "@/lib/smart-builder/step-handover";
 import {
@@ -267,6 +267,7 @@ export function StepInvitePanel({ h, lifecycle, onLifecycle, onSent }: {
     setPickedPlayers((cur) => cur.filter((x) => x.member_id !== id));
     setAud((a) => ({ ...a, individualIds: a.individualIds.filter((x) => x !== id) }));
   };
+  const messageTemplate = inviteTemplateText(h.invitePreview, h.messageTemplate);
 
   const send = async (memberIds: string[], isResend: boolean) => {
     setBusy(true); setErr(null);
@@ -274,7 +275,7 @@ export function StepInvitePanel({ h, lifecycle, onLifecycle, onSent }: {
       const recipients = memberIds.map((memberId) => ({ memberId, name: nameOf(memberId) }));
       const { campaignId } = await sendInvites({
         clubId: h.clubId, tournamentId: h.tournamentId, name: h.name, channels,
-        feeCents, paymentRequired: payFirst, template: h.invitePreview || h.messageTemplate,
+        feeCents, paymentRequired: payFirst, template: messageTemplate,
         recipients, resend: isResend,
       });
       const prev = lifecycle.invite ?? {};
@@ -304,7 +305,7 @@ export function StepInvitePanel({ h, lifecycle, onLifecycle, onSent }: {
     setDatesMsg(error ? `Not saved: ${error.message}` : "Saved");
   };
   const closeLabel = entClose ? new Date(`${entClose}T12:00:00`).toLocaleDateString("en-ZA", { weekday: "short", day: "2-digit", month: "short", year: "numeric" }) : "to be confirmed";
-  const tpl = (h.invitePreview || h.messageTemplate).replace(/\{\{\s*closing_date\s*\}\}|\[set later\]/g, closeLabel);
+  const tpl = (messageTemplate).replace(/\{\{\s*closing_date\s*\}\}|\[set later\]/g, closeLabel);
   const previewText = personaliseInvite(tpl, nameOf(sel[0] ?? ids[0] ?? ""), "https://…/i/their-personal-link");
 
   return (

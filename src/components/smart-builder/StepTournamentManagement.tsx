@@ -40,7 +40,8 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
   const [h, setH] = useState<Handover | null>(() => loadHandover(clubId, tournamentId));
   const [rebuilding, setRebuilding] = useState(() => !loadHandover(clubId, tournamentId));
   useEffect(() => {
-    if (loadHandover(clubId, tournamentId)) { setRebuilding(false); return; }
+    const cached = loadHandover(clubId, tournamentId);
+    if (cached && typeof cached.messageTemplate === "string" && typeof cached.invitePreview === "string") { setRebuilding(false); return; }
     let active = true;
     setRebuilding(true);
     rebuildHandoverFromServer(clubId, tournamentId).then((r) => { if (active && r) setH(r); }).catch(() => {}).finally(() => { if (active) setRebuilding(false); });
@@ -93,7 +94,10 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
   const cur = lifecycleIndex(h.stage);
   const shown: LifecycleKey = view ?? h.stage;
   const revisiting = shown !== h.stage;
-  const next = nextAction(h);
+  const invitesSent = h.stage === "invite" && h.mode === "invite" && life?.invite?.method === "sent";
+  const next = invitesSent
+    ? { title: "Invitations already sent", detail: "Review delivery below. You do not need to invite everyone again.", available: true }
+    : nextAction(h);
   const blockers = blockersFor(h, shown);
   const later = h.deferred.filter((d) => lifecycleIndex(d.neededAt) > cur);
   const rows = regs?.rows ?? [];
@@ -190,7 +194,7 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
         )}
       {shown === "invite" && h.mode !== "inform" && (
         <>
-          {!open
+          {!open && !invitesSent
             ? <Button disabled={blockers.length > 0} title={blockers.map((d) => `${d.label}: ${d.why}`).join("\n")} onClick={() => setOpen(true)}>Invite players<ChevronRight className="ml-1 h-4 w-4" /></Button>
             : <StepInvitePanel h={h} lifecycle={life} onLifecycle={setLifecycle} onSent={reloadRegs} />}
         </>

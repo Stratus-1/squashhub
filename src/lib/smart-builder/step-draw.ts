@@ -53,10 +53,19 @@ export const isPooledKnockout = (f: DivFormat) => f.kind === "knockout" && f.poo
 const hasPools = (f: DivFormat) => f.kind === "pools" || isPooledKnockout(f);
 export type RegLite = { club_member_id: string; partner_member_id: string | null; status: string; division_choices: number[] | null;
   /** Per-event doubles partner ({"<group>": memberId}); null/absent = legacy single partner for every event. */
-  division_partners?: Record<string, string | null> | null };
+  division_partners?: Record<string, string | null> | null;
+  registration_status?: string | null; registration_source?: string | null; confirmed_at?: string | null; fee_status?: string | null };
 /** The doubles partner of a registration in one event (per-event partner, legacy fallback). */
 export const partnerIn = (r: RegLite, group: number): string | null =>
   r.division_partners ? (r.division_partners[String(group)] || null) : r.partner_member_id;
+
+/** Real entries plus any partner they named; unanswered, unchosen invitations are not draw entrants. */
+export function currentDrawRegistrations<T extends RegLite>(rows: T[], isEntered: (row: T) => boolean): T[] {
+  const active = rows.filter((r) => !new Set(["declined", "withdrawn", "cancelled", "removed"]).has(String(r.status ?? "").toLowerCase()));
+  const entered = active.filter(isEntered);
+  const namedPartners = new Set(entered.flatMap((r) => [r.partner_member_id, ...Object.values(r.division_partners ?? {})]).filter(Boolean));
+  return active.filter((r) => isEntered(r) || namedPartners.has(r.club_member_id));
+}
 export type DrawUnit = { member: string; partner: string | null };
 export type DrawDivision = { group: number; label: string; doubles: boolean; units: DrawUnit[]; format: DivFormat; notes: string[]; playoffs: string[]; playoffPlans?: Array<PlannedPlayoff | null>; blockers?: string[];
   /** Organiser-adjusted pools (unit ids per pool). When set, this IS what Generate saves. */

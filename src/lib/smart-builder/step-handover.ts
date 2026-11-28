@@ -31,6 +31,12 @@ export type DeferredDecision = { id: string; label: string; neededAt: LifecycleK
 
 export type EntrantMessage = { memberId: string; name: string; text: string; status: "Entered · Payment outstanding" | "Entered" };
 
+/** Runtime-safe invitation wording: legacy tournaments may store a boolean switch in invite_short_message. */
+export function inviteTemplateText(primary: unknown, fallback?: unknown): string {
+  if (typeof primary === "string" && primary.trim()) return primary;
+  return typeof fallback === "string" ? fallback : "";
+}
+
 export type Handover = {
   tournamentId: string;
   clubId: string;
@@ -66,6 +72,18 @@ export function saveHandover(h: Handover) {
   localStorage.setItem(hkey(h.clubId), JSON.stringify([h, ...all]));
 }
 
+/** Fill the tournament-owned sample values; greeting, closing date and personal link are filled per recipient. */
+export function invitePreviewText(template: string, vars: { tournamentName: string; clubName: string; categories: string; dates: string }): string {
+  const values: Record<string, string> = {
+    tournament_name: vars.tournamentName,
+    club_name: vars.clubName,
+    categories: vars.categories,
+    dates: vars.dates,
+    entry_link: "[entry link added when the tournament is created]",
+  };
+  return template.replace(/\{\{\s*(tournament_name|club_name|categories|dates|entry_link)\s*\}\}/g, (match, key) => values[key] || match);
+}
+
 /**
  * Rebuild the management record from the club-scoped tournament row when this device has none
  * (e.g. opened via Tournaments > Manage on another device). The server row and `beta_lifecycle`
@@ -74,19 +92,33 @@ export function saveHandover(h: Handover) {
  */
 export async function rebuildHandoverFromServer(clubId: string, tournamentId: string): Promise<Handover | null> {
   const { data, error } = await fromExt("club_champs")
-    .select("id, club_id, name, start_date, end_date, entry_fee_cents, payment_required, invite_methods, invite_short_message, created_at")
+    .select("id, club_id, name, start_date, end_date, entry_fee_cents, payment_required, invite_methods, invite_short_message, group_labels, created_at")
     .eq("id", tournamentId).eq("club_id", clubId).maybeSingle();
   if (error || !data) return null;
-  const life = await loadLifecycle(tournamentId);
+  const [life, club] = await Promise.all([
+    loadLifecycle(tournamentId),
+    supabase.from("clubs").select("name").eq("id", clubId).maybeSingle(),
+  ]);
   if (!life) return null;
   const d = data as any;
+  // invite_short_message is a legacy boolean switch, not message text. The real wording is in answers.msg.body.
+  const answers = (life.answers ?? {}) as any;
+  const messageTemplate = inviteTemplateText(answers?.msg?.body, typeof d.invite_short_message === "string" ? d.invite_short_message : "");
+  const answerDates = (answers.days ?? []).map((day: any) => day?.date).filter(Boolean);
+  const dates = answerDates.length ? answerDates.join(", ") : [d.start_date, d.end_date].filter(Boolean).filter((v: string, i: number, a: string[]) => a.indexOf(v) === i).join(" – ");
+  const invitePreview = invitePreviewText(messageTemplate, {
+    tournamentName: d.name ?? "Tournament",
+    clubName: (club.data as any)?.name ?? "the club",
+    categories: Object.values(d.group_labels ?? {}).join(", "),
+    dates,
+  });
   const h: Handover = {
     tournamentId, clubId, name: d.name ?? "Tournament",
     kind: d.start_date && d.end_date && d.start_date !== d.end_date ? "period" : "once_off",
     mode: "invite",
     feeDue: !!d.payment_required && Number(d.entry_fee_cents ?? 0) > 0,
     channels: Array.isArray(d.invite_methods) ? d.invite_methods : [],
-    messageTemplate: d.invite_short_message ?? "", entrantMessages: [], invitePreview: d.invite_short_message ?? "",
+    messageTemplate, entrantMessages: [], invitePreview,
     deferred: [], stage: life.stage, completed: life.completed ?? [],
     informedAt: life.inform?.at ?? null, createdAt: d.created_at ?? new Date().toISOString(),
   };

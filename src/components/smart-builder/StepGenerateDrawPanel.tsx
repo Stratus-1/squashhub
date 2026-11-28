@@ -29,8 +29,9 @@ import { commitStructured, supabaseDb } from "@/lib/tournaments/structured-db";
 import { distributeIntoPools, moveToPool, normalisePoolAllocation, type PoolAllocationMode } from "@/lib/tournaments/pools";
 import { venueBlocker } from "@/lib/tournaments/bookable-courts";
 import { atomically, generateStructuredTournament } from "@/lib/tournaments/structured-persist";
+import { isEnteredRegistration } from "@/lib/smart-builder/step-handover";
 import {
-  divisionIssues, defaultCrossAll, crossOpponents, crossEdges, crossPlayerMatchesFor, finalDrawSpec, isPooledKnockout, knockoutNeedText, withKnockoutChoice, pooledKnockoutTarget, formatWithPoolRule, unitParentOf, poolsFor, poolWarnings, unitId, orderUnits, previewDraw, proposeFormat, rankingIssue, readStepPlan, unitKeyOf, unitsFor,
+  divisionIssues, defaultCrossAll, crossOpponents, crossEdges, crossPlayerMatchesFor, finalDrawSpec, isPooledKnockout, knockoutNeedText, withKnockoutChoice, pooledKnockoutTarget, formatWithPoolRule, unitParentOf, poolsFor, poolWarnings, unitId, orderUnits, previewDraw, proposeFormat, rankingIssue, readStepPlan, unitKeyOf, unitsFor, currentDrawRegistrations, NO_PARTNER_ERROR,
   type DivFormat, type DivSchedule, type DrawDivision, type DrawKind, type DrawSeeding, type RegLite,
   crossSets,
 } from "@/lib/smart-builder/step-draw";
@@ -114,9 +115,10 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
     setVenueErr(venueBlocker(kind === "regional" ? "regional" : "club", (hosts as string[] | null) ?? []));
     const [{ data: t }, { data: regs }, { data: ms }] = await Promise.all([
       fromExt("tournaments").select("name, start_date, end_date, num_groups, group_labels, league_match_types, pool_allocation, beta_lifecycle").eq("id", tournamentId).maybeSingle(),
-      fromExt("club_champs_registrations").select("club_member_id, partner_member_id, status, division_choices, division_partners").eq("champ_id", tournamentId),
+      fromExt("club_champs_registrations").select("club_member_id, partner_member_id, status, division_choices, division_partners, registration_status, registration_source, confirmed_at, fee_status").eq("champ_id", tournamentId),
       fromExt("club_champs_matches").select("id, status, winner_member_id").eq("champ_id", tournamentId),
     ]);
+    const currentRegs = currentDrawRegistrations(((regs ?? []) as RegLite[]), isEnteredRegistration);
     const tt = t as any;
     // Saved "Draw notifications" setting: Ask me after each draw (default) vs Off.
     setNotifyDraw(drawNotifyOn(tt?.beta_lifecycle));
@@ -133,6 +135,7 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
     const local = readStepPlan(clubId, tournamentId);
     const plan = saved ? { ...(local ?? {}), ...saved } : local;
     const errs: string[] = [];
+    const unpairedByGroup = new Map<number, { label: string; ids: string[] }>();
     const list: DrawDivision[] = [];
     const unspecifiedCross = new Set<number>();
     const units: DrawDivision["units"][] = [];
@@ -141,8 +144,9 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
     for (let g = 1; g <= n; g++) {
       const label = tt?.group_labels?.[String(g)] ?? `Division ${g}`;
       const doubles = tt?.league_match_types?.[String(g)] === "doubles";
-      const r = unitsFor((regs ?? []) as RegLite[], g, n, doubles);
+      const r = unitsFor(currentRegs, g, n, doubles);
       errs.push(...r.errors.map((e) => `${label}: ${e}`));
+      if (r.unpaired.length) unpairedByGroup.set(g, { label, ids: r.unpaired });
       const p = proposeFormat(plan, label, clubId);
       units.push(r.units);
       const notes = [...p.notes];
@@ -188,13 +192,19 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
       list.push({ group: g, label, doubles, units: r.units, format: p.format, notes, playoffs: p.playoffs, playoffPlans: p.playoffPlans, poolReview: review.mode === "none" && !review.warnings.length ? null : review, poolAccepted: review.mode === "auto", scoringText, poolNames: (() => { try { return rowStages(ans, uKey)[0]?.poolNames ?? null; } catch { return null; } })(), bottomHalf: !!ans?.originalStructure?.league_playoff_bottom_half?.[String(g)], thirdPlace: !!ans?.originalStructure?.league_planned_playoff_rounds?.[String(g)]?.includes("third"),
         poolQualifiers: (() => { const r = poolPlanOf(plan, unitKeyOf(label)); const q = poolQualificationOf(plan, unitKeyOf(label)); return r && r.mode !== "none" ? { perPool: Number(q.perPool) || null, runnersUp: Number(q.runnersUp) || 0 } : null; })() });
     }
-    const ids = [...new Set(((regs ?? []) as any[]).flatMap((r) => [r.club_member_id, r.partner_member_id, ...Object.values(r.division_partners ?? {})]).filter(Boolean))];
+    const ids = [...new Set(currentRegs.flatMap((r) => [r.club_member_id, r.partner_member_id, ...Object.values(r.division_partners ?? {})]).filter(Boolean))];
     const { data: mem } = ids.length ? await supabase.from("club_members").select("id, name, ladder_position, ranking_points").in("id", ids) : { data: [] as any[] };
+    const memberNames = new Map(((mem ?? []) as any[]).map((m) => [m.id, m.name ?? "Unknown"]));
     setPoints(new Map(((mem ?? []) as any[]).map((m) => [m.id, m.ranking_points ?? null])));
     setScope(plan?.scope ?? null);
     setPlanConflicts(setupConflicts(plan).map((c) => c.message));
-    setNames(new Map(((mem ?? []) as any[]).map((m) => [m.id, m.name ?? "Unknown"])));
+    setNames(memberNames);
     setLadder(new Map(((mem ?? []) as any[]).map((m) => [m.id, m.ladder_position ?? null])));
+    // Name the actual unpaired entrants; generic "an entry" gives the organiser no way to fix it.
+    for (const { label, ids: missing } of unpairedByGroup.values()) {
+      const index = errs.indexOf(`${label}: ${NO_PARTNER_ERROR}`);
+      if (index >= 0) errs[index] = `${label}: no doubles partner: ${missing.map((id) => memberNames.get(id) ?? "Unknown player").join(", ")}`;
+    }
     // Keep organiser edits only while the entries are unchanged; otherwise say so and start from the fresh entries.
     setManual((m) => {
       const kept: typeof m = {};
@@ -596,9 +606,10 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
       const version = `v${Date.now().toString(36)}`;
       // Re-check against the freshest entries right before saving (server re-validates pairs too).
       await (supabase as any).rpc("step_reconcile_admin_entrants", { p_champ_id: tournamentId }).then(() => undefined, () => undefined);
-      const { data: fresh } = await fromExt("club_champs_registrations").select("club_member_id, partner_member_id, status, division_choices, division_partners").eq("champ_id", tournamentId);
+      const { data: fresh } = await fromExt("club_champs_registrations").select("club_member_id, partner_member_id, status, division_choices, division_partners, registration_status, registration_source, confirmed_at, fee_status").eq("champ_id", tournamentId);
+      const freshRegs = currentDrawRegistrations(((fresh ?? []) as RegLite[]), isEnteredRegistration);
       const n = divs.length;
-      const drift = seeded.some((d) => unitsFor((fresh ?? []) as RegLite[], d.group, n, d.doubles).units.length !== d.units.length);
+      const drift = seeded.some((d) => unitsFor(freshRegs, d.group, n, d.doubles).units.length !== d.units.length);
       if (drift) { toast.error("Entries changed since this preview — the preview has been refreshed. Check it and generate again."); await load(); return; }
       const staged = attachFollowUpStages(finalDrawSpec(meta.name, seeded, version, poolMode), divs, followers, version, meta.end);
       if (staged.skipped.length) toast.error(`Not linked as a later stage (set it up after Stage 1 finishes): ${staged.skipped.join(", ")}`);

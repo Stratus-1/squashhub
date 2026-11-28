@@ -4,6 +4,25 @@ import {
   neutraliseInviteCategories, personaliseInvite, personaliseInviteEmailHtml, planInviteRows, type StepInviteAudience,
 } from "@/lib/smart-builder/step-invite";
 import { resolveInviteAudience, type AudienceMemberRow } from "@/lib/tournaments/invite-audience";
+import { invitePreviewText, inviteTemplateText } from "@/lib/smart-builder/step-handover";
+
+describe("invitation template recovery", () => {
+  it("never treats the legacy short-message switch as invitation wording", () => {
+    expect(inviteTemplateText(false, "Saved invitation")).toBe("Saved invitation");
+    expect(inviteTemplateText(false, false)).toBe("");
+  });
+
+  it("keeps the real saved invitation wording", () => {
+    expect(inviteTemplateText("Hi {{first_name}}", "Fallback")).toBe("Hi {{first_name}}");
+  });
+
+  it("fills tournament sample values while preserving personal recipient fields", () => {
+    const out = invitePreviewText("Enter {{tournament_name}} at {{club_name}}: {{categories}} on {{dates}}. {{entry_link}} {{closing_date}}", {
+      tournamentName: "No Frills Doubles", clubName: "Uitsig", categories: "Mens, Ladies, Mixed", dates: "2026-12-01",
+    });
+    expect(out).toBe("Enter No Frills Doubles at Uitsig: Mens, Ladies, Mixed on 2026-12-01. [entry link added when the tournament is created] {{closing_date}}");
+  });
+});
 
 
 /* ── personaliseInvite ── */

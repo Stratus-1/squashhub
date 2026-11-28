@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import { unitParentOf, drawPlanOf, defaultPools, poolWarnings, poolsFor, unitId, buildDrawSpec, finalDrawSpec, orderUnits, previewDraw, proposeFormat, rankingIssue, roundDeadlines, unitsFor, withEntrants, type DivFormat, type DrawDivision, type RegLite } from "@/lib/smart-builder/step-draw";
 import { generateFromSpec } from "@/lib/tournaments/engine-service";
 import { distributeIntoPools, moveToPool } from "@/lib/tournaments/pools";
+import { currentDrawRegistrations } from "@/lib/smart-builder/step-draw";
+import { isEnteredRegistration } from "@/lib/smart-builder/step-handover";
 
 // 4 doubles categories × 5 pairs = 20 pairs / 40 players, all payment outstanding, plus one cancelled stale entry.
 const regs: RegLite[] = [];
@@ -31,6 +33,16 @@ describe("Step-by-Step generate draw", () => {
     const off = { format: { kind: "swiss", swissRounds: "4" }, stagePlans: { Men: [{ id: "s", kind: "swiss", rounds: 5 }] } };
     expect(proposeFormat(off, "Men · Singles", "uitsig").format.swissRounds).toBe(4);
     expect(proposeFormat(off, "Men · Singles", "uitsig").format.rrFinish).toBeUndefined();
+  });
+  it("excludes unanswered invitations but retains a real entry's named partner", () => {
+    const rows: RegLite[] = [
+      { club_member_id: "entered", partner_member_id: "partner", status: "pending_payment", registration_status: "registered", division_choices: [1] },
+      { club_member_id: "partner", partner_member_id: "entered", status: "pending_payment", registration_status: "invited", division_choices: [1] },
+      { club_member_id: "not-entered", partner_member_id: null, status: "pending_payment", registration_status: "invited", division_choices: [] },
+    ];
+    expect(currentDrawRegistrations(rows, isEnteredRegistration).map((r) => r.club_member_id).sort()).toEqual(["entered", "partner"]);
+    expect(currentDrawRegistrations([rows[2]], isEnteredRegistration)).toEqual([]);
+    expect(unitsFor(currentDrawRegistrations(rows, isEnteredRegistration), 1, 1, true).units).toEqual([{ member: "entered", partner: "partner" }]);
   });
   it("uses current active entries only: 20 pairs / 40 players, payment-independent", () => {
     const d = divs();

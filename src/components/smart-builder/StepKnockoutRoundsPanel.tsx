@@ -16,7 +16,8 @@ import { fromExt } from "@/lib/supabase-ext";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { unitKeyOf, partnerIn, type RegLite } from "@/lib/smart-builder/step-draw";
+import { unitKeyOf, partnerIn, currentDrawRegistrations, type RegLite } from "@/lib/smart-builder/step-draw";
+import { isEnteredRegistration } from "@/lib/smart-builder/step-handover";
 import { capacityMessage, findStep, isCentrallyScheduled, loadPlanSteps, planStageFromDb, scheduleFormalStage } from "@/lib/tournaments/formal-stage-schedule";
 import { notifyRoundDraw, roundNotifySummary } from "@/lib/tournaments/round-notify";
 import {
@@ -36,7 +37,7 @@ export async function fetchKoRoundsData(tournamentId: string) {
       const [{ data: t }, { data: matches }, { data: regs }] = await Promise.all([
         fromExt("tournaments").select("builder_spec, beta_lifecycle").eq("id", tournamentId).maybeSingle(),
         fromExt("club_champs_matches").select("*").eq("champ_id", tournamentId),
-        fromExt("club_champs_registrations").select("club_member_id, partner_member_id, status, division_choices, division_partners").eq("champ_id", tournamentId),
+        fromExt("club_champs_registrations").select("club_member_id, partner_member_id, status, division_choices, division_partners, registration_status, registration_source, confirmed_at, fee_status").eq("champ_id", tournamentId),
       ]);
       const spec: any = (t as any)?.builder_spec;
       const divs: Div[] = ((spec?.divisions ?? []) as any[])
@@ -46,13 +47,14 @@ export async function fetchKoRoundsData(tournamentId: string) {
           const pools = st?.paced?.perPool && Array.isArray(st.poolMembers) && st.poolMembers.length > 1 ? (st.poolMembers as string[][]) : null;
           return { group: Number(d.groupNumber ?? i + 1), label: String(d.label ?? `Division ${i + 1}`), pools, poolTarget: pools ? Number(st.paced.poolTarget) || 1 : null };
         });
+      const currentRegs = currentDrawRegistrations(((regs ?? []) as RegLite[]), isEnteredRegistration);
       const ids = [...new Set([
-        ...((regs ?? []) as any[]).flatMap((r) => [r.club_member_id, r.partner_member_id, ...Object.values(r.division_partners ?? {})]),
+        ...currentRegs.flatMap((r) => [r.club_member_id, r.partner_member_id, ...Object.values(r.division_partners ?? {})]),
         ...((matches ?? []) as any[]).flatMap((m) => [m.player_a_member_id, m.player_b_member_id, m.partner_a_member_id, m.partner_b_member_id]),
       ].filter(Boolean))];
       const { data: mem } = ids.length ? await supabase.from("club_members").select("id, name, ladder_position").in("id", ids) : { data: [] as any[] };
       return {
-        divs, matches: (matches ?? []) as any[], regs: (regs ?? []) as any[],
+        divs, matches: (matches ?? []) as any[], regs: currentRegs,
         /** Formal stages the organiser opened by hand ("Wait for organiser confirmation"), keyed `g<group>:<label>`. */
         opened: (((t as any)?.beta_lifecycle?.opened_stages ?? {}) as Record<string, string>),
         members: new Map(((mem ?? []) as any[]).map((m) => [m.id, { name: m.name as string, ladder: (m.ladder_position ?? null) as number | null }])),

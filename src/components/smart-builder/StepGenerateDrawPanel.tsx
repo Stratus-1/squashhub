@@ -557,7 +557,8 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
 
   const errors = [...(venueErr ? [venueErr] : []), ...pairErrors, ...round1Issues, ...(preview?.errors ?? [])];
   const hasDraw = existing.games > 0;
-  const canGenerate = !busy && schedOk && confirmed && errors.length === 0 && (!hasDraw || (rebuildOk && existing.played === 0));
+  // Keep the button clickable when capacity fails so Generate can explain what to change; it returns before any write.
+  const canGenerate = !busy && confirmed && errors.length === 0 && (!hasDraw || (rebuildOk && existing.played === 0));
 
   const reportSessions = (rs: Awaited<ReturnType<typeof applySetupSessions>>) => {
     for (const r of rs) {
@@ -598,6 +599,12 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
 
   const generate = async () => {
     if (!meta) return;
+    if (!schedOk) {
+      toast.error("Draw not created — not every game fits the selected court times.", {
+        description: "Open Courts and times: extend the time window, add courts or add a match date, then save setup and try again. See the scheduling box for the exact rounds and slots.",
+      });
+      return;
+    }
     const ko = seeded.some((d) => proposals.has(d.group));
     if (!window.confirm(`This creates ${preview?.total ?? 0} game${preview?.total === 1 ? "" : "s"} now${ko ? " — exactly the Round 1 matches listed above. Later knockout rounds are only proposed and confirmed week by week in Manage Tournament" : ""}. You will be asked whether to notify players after it is saved. Continue?`)) return;
     setBusy(true);

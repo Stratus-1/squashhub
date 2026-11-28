@@ -7,7 +7,7 @@ import {
   findStep, loadPlanSteps, loadTimedContext, planTimedSchedule, prefsApplicable, scheduleTimedRounds, timedGameFromRow, type TimedContext, type TimedGame,
 } from "@/lib/tournaments/formal-stage-schedule";
 import {
-  COURT_LABEL, DEFAULT_SCHEDULING_PREFS, prefsActive, prefUnitKey, REST_LABEL, weekdayOf, type CategoryCourtRule, type CourtPref, type RestPref, type SchedulingPrefs,
+  COURT_LABEL, DEFAULT_SCHEDULING_PREFS, prefUnitKey, REST_LABEL, scheduleFitsForDraw, weekdayOf, type CategoryCourtRule, type CourtPref, type RestPref, type SchedulingPrefs,
 } from "@/lib/tournaments/scheduling-prefs";
 
 const TERMINAL = ["completed", "forfeited", "walkover", "cancelled", "in_progress", "live", "confirmed"];
@@ -62,7 +62,7 @@ export function SchedulingPreferencesSection({ tournamentId, categories, preview
 
   const games = useSaved ? saved : previewGames;
   const plan = useMemo(() => (ctx && ctx.days.length && games.length ? planTimedSchedule({ ...ctx, prefs }, games) : null), [ctx, prefs, games]);
-  useEffect(() => { onFeasible?.(!plan || plan.issues.length === 0 || !prefsActive(prefs)); }, [plan, prefs]);
+  useEffect(() => { onFeasible?.(scheduleFitsForDraw(plan)); }, [plan]);
 
   if (ctx === undefined) return <div className="flex items-center gap-2 text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" />Checking scheduling…</div>;
   if (!ctx || !ctx.days.length) return (

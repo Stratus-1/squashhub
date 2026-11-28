@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normaliseSchedulingPrefs, planPrefWaves, DEFAULT_SCHEDULING_PREFS, type PrefGame, type SchedulingPrefs } from "@/lib/tournaments/scheduling-prefs";
+import { normaliseSchedulingPrefs, planPrefWaves, scheduleFitsForDraw, DEFAULT_SCHEDULING_PREFS, type PrefGame, type SchedulingPrefs } from "@/lib/tournaments/scheduling-prefs";
 import { planBellsWaves, planTimedSchedule, bellsSlotMinutes } from "@/lib/tournaments/formal-stage-schedule";
 
 const day = (courts: number[], to = "21:00") => [{ date: "2026-10-06", from: "18:00", to, courtIds: courts }];
@@ -108,6 +108,26 @@ describe("scheduling preferences", () => {
     const g = timed();
     const before = planBellsWaves({ rounds: Array.from({ length: 6 }, (_, r) => ({ round: r + 1, games: g.filter((x) => x.round === r + 1).map((x) => x.id) })), days: day([20, 21, 24]), minutes: 13, players: people(g) });
     expect(planTimedSchedule(ctx(DEFAULT_SCHEDULING_PREFS), g).slots).toEqual(before.slots);
+  });
+});
+
+describe("fixed-schedule draw generation gate", () => {
+  const twentyGames: PrefGame[] = Array.from({ length: 20 }, (_, i) => ({ id: `g${i + 1}`, round: 1, people: [`a${i}`, `b${i}`], groups: [1] }));
+  it("default preferences still block 20 games when four courts 18:00–21:00 hold only 16", () => {
+    const plan = planPrefWaves({ games: twentyGames, days: day([20, 21, 24, 26]), minutes: 40, prefs: DEFAULT_SCHEDULING_PREFS, keyOf });
+    expect(plan.available).toBe(16);
+    expect(plan.slots).toEqual([]);
+    expect(plan.issues[0]).toMatch(/20 games need a slot but only 16 could be placed/);
+    expect(scheduleFitsForDraw(plan)).toBe(false);
+  });
+  it("extending that evening to 21:40 fits all 20 games and allows generation", () => {
+    const plan = planPrefWaves({ games: twentyGames, days: day([20, 21, 24, 26], "21:40"), minutes: 40, prefs: DEFAULT_SCHEDULING_PREFS, keyOf });
+    expect(plan.available).toBe(20);
+    expect(plan.slots).toHaveLength(20);
+    expect(scheduleFitsForDraw(plan)).toBe(true);
+  });
+  it("no fixed schedule plan keeps self-scheduled generation available", () => {
+    expect(scheduleFitsForDraw(null)).toBe(true);
   });
 });
 

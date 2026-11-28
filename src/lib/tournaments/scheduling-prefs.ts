@@ -74,6 +74,11 @@ export function prefsActive(p: SchedulingPrefs): boolean {
   return p.rest !== "none" || p.courts !== "any";
 }
 
+/** Fixed-schedule capacity is a hard generation gate even with default preferences; null = self-scheduled. */
+export function scheduleFitsForDraw(plan: { issues: string[] } | null | undefined): boolean {
+  return !plan || plan.issues.length === 0;
+}
+
 /** Division label → unit key ("Mens › A · Doubles" → "Mens::A"). */
 export const prefUnitKey = (label: string) => String(label ?? "").replace(/ · (Singles|Doubles|Singles and Doubles)$/i, "").split(" › ").join("::");
 

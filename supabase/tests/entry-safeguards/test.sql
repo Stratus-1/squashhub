@@ -33,6 +33,13 @@ SELECT set_config('test.applications','true',false);
 INSERT INTO club_members(id,club_id,join_kind,joined_via_tournament_id,gender) VALUES
  ('00000000-0000-0000-0000-000000000012','00000000-0000-0000-0000-000000000091','new','00000000-0000-0000-0000-000000000001','Ladies');
 SELECT set_config('app.tournament_join','',false);
+SELECT set_config('app.tournament_join','1',false);
+INSERT INTO club_members(id,club_id,join_kind,joined_via_tournament_id,gender,role,is_pending_approval) VALUES
+ ('00000000-0000-0000-0000-000000000013','11111111-1111-1111-1111-111111111111','guest','00000000-0000-0000-0000-000000000001','Ladies','visitor',false);
+SELECT assert_true((SELECT role='visitor' AND billing_exempt FROM club_members WHERE id='00000000-0000-0000-0000-000000000013'),'permitted tournament guests remain visitors, not membership applications');
+SELECT expect_error($q$INSERT INTO club_members(id,club_id,join_kind,joined_via_tournament_id,gender,role,is_pending_approval) VALUES
+ ('00000000-0000-0000-0000-000000000014','00000000-0000-0000-0000-000000000091','guest','00000000-0000-0000-0000-000000000001','Ladies','member',false)$q$,'pending club approval');
+SELECT set_config('app.tournament_join','',false);
 INSERT INTO club_champs_registrations VALUES
  ('00000000-0000-0000-0000-000000000070','00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000010','registered',ARRAY[1,2,3]),
  ('00000000-0000-0000-0000-000000000071','00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000010','registered',ARRAY[1]),
@@ -40,15 +47,24 @@ INSERT INTO club_champs_registrations VALUES
 SELECT assert_true(champ_registration_payable('00000000-0000-0000-0000-000000000070') IS NOT NULL,'unpaid entry remains registered but incomplete pairs cannot pay');
 SELECT assert_true(champ_registration_payable('00000000-0000-0000-0000-000000000071') IS NULL,'existing tournament keeps legacy readiness');
 SELECT assert_true(champ_registration_payable('00000000-0000-0000-0000-000000000072') IS NULL,'singles needs no pair');
-INSERT INTO champ_doubles_pairs VALUES
+INSERT INTO champ_doubles_pairs(id,champ_id,group_number,member_a,member_b,status) VALUES
  ('00000000-0000-0000-0000-000000000061','00000000-0000-0000-0000-000000000001',1,'00000000-0000-0000-0000-000000000010','00000000-0000-0000-0000-000000000020','awaiting_payment');
 SELECT assert_true(champ_registration_payable('00000000-0000-0000-0000-000000000070') IS NOT NULL,'one pair cannot cover another doubles category');
-INSERT INTO champ_doubles_pairs VALUES
+INSERT INTO champ_doubles_pairs(id,champ_id,group_number,member_a,member_b,status) VALUES
  ('00000000-0000-0000-0000-000000000063','00000000-0000-0000-0000-000000000001',3,'00000000-0000-0000-0000-000000000010','00000000-0000-0000-0000-000000000030','pending');
 SELECT assert_true(champ_registration_payable('00000000-0000-0000-0000-000000000070') IS NOT NULL,'pending nomination not accepted');
 UPDATE champ_doubles_pairs SET status='awaiting_payment' WHERE id='00000000-0000-0000-0000-000000000063';
 SELECT assert_true(champ_registration_payable('00000000-0000-0000-0000-000000000070') IS NULL,'different partners per category work');
-INSERT INTO champ_doubles_pairs VALUES
+INSERT INTO champ_doubles_pairs(id,champ_id,group_number,member_a,member_b,status) VALUES
  ('00000000-0000-0000-0000-000000000062','00000000-0000-0000-0000-000000000001',1,'00000000-0000-0000-0000-000000000010','00000000-0000-0000-0000-000000000040','confirmed');
 SELECT assert_true(champ_registration_payable('00000000-0000-0000-0000-000000000070') IS NOT NULL,'duplicate active pairs refuse payment');
+SELECT set_config('test.family','true',false);
+INSERT INTO club_champs_registrations VALUES
+ ('00000000-0000-0000-0000-000000000073','00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000060','registered',ARRAY[1,3]);
+INSERT INTO champ_doubles_pairs VALUES
+ ('00000000-0000-0000-0000-000000000065','00000000-0000-0000-0000-000000000001',1,'00000000-0000-0000-0000-000000000021','00000000-0000-0000-0000-000000000022','awaiting_payment','00000000-0000-0000-0000-000000000060','family');
+SELECT assert_true(champ_registration_payable('00000000-0000-0000-0000-000000000073') IS NOT NULL,'one managed family pair does not cover all categories');
+INSERT INTO champ_doubles_pairs VALUES
+ ('00000000-0000-0000-0000-000000000066','00000000-0000-0000-0000-000000000001',3,'00000000-0000-0000-0000-000000000023','00000000-0000-0000-0000-000000000024','awaiting_payment','00000000-0000-0000-0000-000000000060','family');
+SELECT assert_true(champ_registration_payable('00000000-0000-0000-0000-000000000073') IS NULL,'family payer may pay exact pairs without being a playing partner');
 SELECT assert_true(NOT has_function_privilege('anon','public.champ_registration_payable(uuid)','EXECUTE'),'payment guard remains service-only');

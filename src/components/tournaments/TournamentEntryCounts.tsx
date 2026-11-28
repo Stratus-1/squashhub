@@ -29,9 +29,9 @@ export function TournamentEntryCounts({ champId, className }: Props) {
   if (!data) return null;
 
   return (
-    <p className={cn("text-xs text-muted-foreground flex items-center gap-1", className)}>
-      <Users className="w-3 h-3" />
-      <span>
+    <p className={cn("text-xs text-muted-foreground flex items-start gap-1 min-w-0", className)}>
+      <Users className="w-3 h-3 shrink-0 mt-0.5" />
+      <span className="min-w-0 whitespace-normal">
         <strong className="text-foreground">{data.uniquePlayers}</strong> unique player
         {data.uniquePlayers === 1 ? "" : "s"} ·{" "}
         <strong className="text-foreground">{data.totalEntries}</strong> category{" "}

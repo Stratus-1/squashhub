@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { SEO } from "@/components/SEO";
 import { toast } from "sonner";
-import { CalendarDays, CheckCircle2, Clock, CreditCard, Loader2, LogIn, LogOut, Trophy, UserPlus, XCircle } from "lucide-react";
+import { CalendarDays, CheckCircle2, Clock, CreditCard, Loader2, LogIn, LogOut, RefreshCw, Trophy, UserPlus, XCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -432,6 +432,14 @@ export default function TournamentInvite() {
           enabled={!partnerVerifyNeeded || partnerVerifyReady}
           onPay={() => goPay(String(data.champ_id))}
         />
+        {strictEntryChecks && pairingQ.isError && (
+          <div className="space-y-1">
+            <p className="text-xs text-destructive">Partner details could not be checked.</p>
+            <Button variant="outline" size="sm" disabled={pairingQ.isFetching} onClick={() => void pairingQ.refetch()}>
+              <RefreshCw className="mr-1 h-3 w-3" /> Retry partner check
+            </Button>
+          </div>
+        )}
 
       </div>
     ) : null;

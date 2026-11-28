@@ -30,16 +30,3 @@ export function completeEntryPairs(
     return pairs.length === 1 && !!pairs[0]?.partner_member_id;
   });
 }
-
-export type EntryFinanceSnapshot = {
-  outstanding_cents: number;
-  account_due_cents: number;
-  settled_cents: number;
-};
-
-/** Only an authoritative snapshot may override a legacy primary-fee label. */
-export function openEntryFeeCents(snapshot: EntryFinanceSnapshot | null | undefined): number | undefined {
-  if (!snapshot) return undefined;
-  const value = Number(snapshot.outstanding_cents);
-  return Number.isFinite(value) && value >= 0 ? Math.round(value) : undefined;
-}

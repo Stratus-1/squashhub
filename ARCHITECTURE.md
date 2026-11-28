@@ -114,6 +114,8 @@ Matches, challenges, ladder history, ranking ledgers, pending ranking points, st
 
 Tournaments, venues, rules, governance, draw versions, rounds, entries, doubles pairs, marker locks, schedules, and invite delivery support multiple formats. Pure domain behavior is concentrated in `src/lib/tournaments/` and `src/lib/tournament-formats/` and is heavily tested.
 
+Entry safeguard validation is prospective: `tournament_entry_safeguards`, the Riverside club and the shared creation-time boundary must all match. Existing entry writers retain their authority; a database trigger checks tournament-linked membership candidates and the existing service-only `champ_registration_payable` checks all required doubles pairs. Client checks fail closed for pairing errors in pilot events and provide retry. No pilot flags or historical entries are seeded. Receipt, account-allocation and waiver counts remain distinct display facts; full fee aggregation and session-settlement recovery require their separate tested rollout.
+
 Confirmed next-round Swiss candidates share the progress-log projection. Applied self/play-by rounds create saved fixtures without a court booking and use their own round row's deadline; scheduled rounds retain planned-slot creation and booking. Saved participants are excluded from generation. Court-grid projections remain scheduled-only. Server release and existing-game repair remain separate explicit actions.
 
 ### Leagues and federation

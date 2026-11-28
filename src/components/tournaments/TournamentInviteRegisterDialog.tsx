@@ -17,7 +17,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { EftPaymentPanel } from "@/components/payments/EftPaymentPanel";
 import { isSupportedGateway, startClubCheckout, pollStitchPayment, clearPendingClubSession, type GatewayId } from "@/lib/club-payments";
-import { CalendarClock, Check, CheckCircle, CreditCard, Landmark, Loader2, Search, Users } from "lucide-react";
+import { CalendarClock, Check, CheckCircle, CreditCard, Landmark, Loader2, RefreshCw, Search, Users } from "lucide-react";
 import { DoublesPartnerPicker } from "@/components/tournaments/DoublesPartnerPicker";
 import { entryHasDoubles, fetchPairingState, partnersCompleteForPayment } from "@/lib/tournaments/doubles";
 import { acceptsAccountCharge, accountChargeLabel } from "@/lib/tournaments/payment-methods";
@@ -539,6 +539,14 @@ export function TournamentInviteRegisterDialog({
           )}
 
           {/* Payment — only after every doubles partner is chosen */}
+          {strictEntryChecks && accepted && feeOutstanding && pairingQ.isError && (
+            <div className="space-y-1">
+              <p className="text-xs text-destructive">Partner details could not be checked.</p>
+              <Button variant="outline" size="sm" disabled={pairingQ.isFetching} onClick={() => void pairingQ.refetch()}>
+                <RefreshCw className="mr-1 h-3 w-3" /> Retry partner check
+              </Button>
+            </div>
+          )}
           {accepted && feeOutstanding && !partnersReadyForPayment && (
             <p className="text-[11px] text-muted-foreground text-center rounded-md border border-dashed p-2.5">
               Step 1: choose your doubles partner below. Step 2: the payment options appear here.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { completeEntryPairs, entrySafeguardsEnabled, openEntryFeeCents } from "@/lib/tournaments/entry-safeguards";
+import { completeEntryPairs, entrySafeguardsEnabled } from "@/lib/tournaments/entry-safeguards";
 import { RIVERSIDE_CLUB_ID } from "@/lib/tournaments/swiss-riverside-aabb-charts";
 import type { PairingState } from "@/lib/tournaments/doubles";
 
@@ -36,10 +36,5 @@ describe("prospective tournament entry safeguard pilot", () => {
     expect(completeEntryPairs(state([pair(1, "confirmed", "")]), [1])).toBe(false);
     expect(completeEntryPairs(null, [1])).toBe(false);
     expect(completeEntryPairs(state(), [])).toBe(true);
-  });
-  it("retains Freddy's authoritative R100 extra fee despite a paid primary fee", () => {
-    expect(openEntryFeeCents({ outstanding_cents: 10000, account_due_cents: 10000, settled_cents: 21000 })).toBe(10000);
-    expect(openEntryFeeCents(undefined)).toBeUndefined();
-    expect(openEntryFeeCents({ outstanding_cents: -100, account_due_cents: 0, settled_cents: 0 })).toBeUndefined();
   });
 });

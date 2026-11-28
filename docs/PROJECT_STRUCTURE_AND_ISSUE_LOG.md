@@ -1,3 +1,6 @@
+## 2026-11-28 — Remove repeated pool qualifier question
+- The card-structure Play-offs step now shows only the pool count and play-off places from Tournament structure, without a second qualifiers-per-pool input or its misleading unconfirmed warning. Existing saved qualification answers and the separate scheduling controls remain unchanged; no entries, fixtures, bookings or balances changed.
+
 ## 2026-11-28 — Searchable tournament registration club selector
 - Replace the long club dropdown on the open entry page with the existing searchable command/popover controls. Players can type a club name, select a result and continue the unchanged own-club registration journey; no eligible clubs, membership rules, entries or payments changed.
 

@@ -1,3 +1,6 @@
+## 2026-11-28 — Searchable tournament registration club selector
+- Replace the long club dropdown on the open entry page with the existing searchable command/popover controls. Players can type a club name, select a result and continue the unchanged own-club registration journey; no eligible clubs, membership rules, entries or payments changed.
+
 ## 2026-11-28 — Existing external-player invitation contact collection
 - Jordin's unchanged personal invitation now asks for missing email and cellphone details, as do external-player invitation links across tournaments. Host-club members and complete external records retain the existing flow.
 - Public context exposes missing-field flags only. Saving uses the existing token/member verifier, updates only empty fields on the player's own club record, rejects malformed contacts and existing-login email conflicts, and records the update in audit_events. No membership, entry, fee, payment or balance changes; no activation emails sent or scheduled.

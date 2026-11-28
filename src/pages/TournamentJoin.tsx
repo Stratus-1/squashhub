@@ -7,7 +7,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Loader2, Search, Trophy, UserCheck, UserPlus, LogIn, Clock } from "lucide-react";
+import { Loader2, Search, Trophy, UserCheck, UserPlus, LogIn, Clock, Check, ChevronsUpDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { HCaptcha, type HCaptchaHandle, verifyCaptchaToken } from "@/components/HCaptcha";
 import { useDuplicateGuard } from "@/components/auth/DuplicateAccountGuard";
 import { getTenantAwareAuthRedirect } from "@/lib/site";
@@ -44,6 +46,7 @@ export default function TournamentJoin() {
 
   const [ctx, setCtx] = useState<Ctx | null>(null);
   const [clubId, setClubId] = useState("");
+  const [clubPickerOpen, setClubPickerOpen] = useState(false);
   const [step, setStep] = useState<Step>("choose");
   const [kind, setKind] = useState<JoinKind | null>(null);
   const [query, setQuery] = useState("");
@@ -249,10 +252,32 @@ export default function TournamentJoin() {
 
         <div className="space-y-1.5">
           <Label className="text-xs">Which club do you play for?</Label>
-          <Select value={clubId} onValueChange={(v) => { setClubId(v); setStep("search"); setKind("claim"); setFound(null); setPicked(null); setErr(null); }}>
-            <SelectTrigger><SelectValue placeholder="Choose your club" /></SelectTrigger>
-            <SelectContent>{(ctx.clubs ?? []).map((c) => <SelectItem key={c.club_id} value={c.club_id}>{c.club_name}{c.is_host ? " (host)" : ""}</SelectItem>)}</SelectContent>
-          </Select>
+          <Popover open={clubPickerOpen} onOpenChange={setClubPickerOpen}>
+            <PopoverTrigger asChild>
+              <Button variant="outline" role="combobox" aria-label="Choose your club" aria-expanded={clubPickerOpen} className="h-auto min-h-10 w-full justify-between text-left">
+                <span className="min-w-0 whitespace-normal break-words">{club ? `${club.club_name}${club.is_host ? " (host)" : ""}` : "Choose your club"}</span>
+                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 text-muted-foreground" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] p-0">
+              <Command>
+                <CommandInput placeholder="Search clubs…" aria-label="Search clubs" />
+                <CommandList className="max-h-[min(300px,40dvh)]">
+                  <CommandEmpty>No clubs found.</CommandEmpty>
+                  <CommandGroup>
+                    {(ctx.clubs ?? []).map((c) => (
+                      <CommandItem key={c.club_id} value={`${c.club_name} ${c.club_id}`} onSelect={() => {
+                        setClubId(c.club_id); setStep("search"); setKind("claim"); setFound(null); setPicked(null); setErr(null); setClubPickerOpen(false);
+                      }}>
+                        <Check className={`mr-2 h-4 w-4 shrink-0 ${clubId === c.club_id ? "opacity-100" : "opacity-0"}`} />
+                        <span className="min-w-0 break-words">{c.club_name}{c.is_host ? " (host)" : ""}</span>
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                </CommandList>
+              </Command>
+            </PopoverContent>
+          </Popover>
         </div>
 
         {club && step === "choose" && (

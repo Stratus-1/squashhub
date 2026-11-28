@@ -893,7 +893,34 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
     return (rowStructure || cardStructure) && key && !fits(id, key) ? "" : key;
   };
   const manualFits = (id: string, key: string) => fits(id, key) || adminPlacementAllowed(eligOf(key), leaguesByMember.get(id) ?? [], isPlayerEligibleForCategory(genderByMember.get(id), units.find((u) => u.key === key)?.categoryType));
-  const memberName = (id: string) => memberPool.find((m) => m.id === id)?.name ?? "Member";
+  /** Names for picked/paired players who aren't in this club's list (other clubs, guests) — display only. */
+  const [extraNames, setExtraNames] = useState<Map<string, string>>(new Map());
+  const missingNameIds = useMemo(() => {
+    const known = new Set(memberPool.map((m) => m.id));
+    const ids = new Set<string>([...Object.keys(a.picks ?? {}), ...Object.values(a.pairs ?? {}).flat(2).map(String)]);
+    return [...ids].filter((id) => id && !known.has(id) && !extraNames.has(id)).sort();
+  }, [memberPool, a.picks, a.pairs, extraNames]);
+  useEffect(() => {
+    if (!missingNameIds.length) return;
+    let cancelled = false;
+    (async () => {
+      const got = new Map<string, string>();
+      const tid = tournamentId ?? (a as any).createdTournamentId;
+      if (tid) {
+        const { data } = await (supabase as any).rpc("tournament_member_names", { p_champ_id: tid });
+        ((data ?? []) as any[]).forEach((m) => { if (m?.id && m?.name) got.set(String(m.id), m.name); });
+      }
+      const rest = missingNameIds.filter((id) => !got.has(id));
+      for (let i = 0; i < rest.length; i += 200) {
+        const { data } = await supabase.from("club_members").select("id, name").in("id", rest.slice(i, i + 200));
+        ((data ?? []) as any[]).forEach((m) => got.set(String(m.id), m.name || "Member"));
+      }
+      missingNameIds.forEach((id) => { if (!got.has(id)) got.set(id, "Member"); });
+      if (!cancelled) setExtraNames((p) => new Map([...p, ...got]));
+    })();
+    return () => { cancelled = true; };
+  }, [missingNameIds.join(",")]);
+  const memberName = (id: string) => memberPool.find((m) => m.id === id)?.name ?? extraNames.get(id) ?? "Member";
   const pickIds = Object.keys(a.picks);
   /** Import an entry-form CSV: tick matched members and place them per entered event; never creates people. */
   const importEntries = async (file: File) => {

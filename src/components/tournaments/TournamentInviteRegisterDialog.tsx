@@ -93,6 +93,32 @@ export function TournamentInviteRegisterDialog({
     enabled: open && !!champ?.id && !!memberId,
   });
 
+  // Gender confirmation: the invited club's record decides Mens/Ladies
+  // categories, and club records are sometimes wrong or empty.
+  const needsGender = !!categoryTypes && Object.values(categoryTypes).some((t) => t === "mens" || t === "ladies");
+  const { data: savedGender } = useQuery({
+    queryKey: ["invite-member-gender", memberId],
+    queryFn: async () => {
+      const { data } = await supabase.from("club_members").select("gender").eq("id", memberId).maybeSingle();
+      return normaliseGender((data as any)?.gender);
+    },
+    enabled: open && !!memberId && needsGender,
+  });
+  const [genderOk, setGenderOk] = useState<"Men" | "Ladies" | null>(null);
+  const [genderBusy, setGenderBusy] = useState(false);
+  const confirmGender = async (g: "Men" | "Ladies") => {
+    setGenderBusy(true);
+    const { error } = await (supabase as any).rpc("champ_confirm_gender", {
+      p_champ_id: champ.id, p_token: (registration as any)?.invite_token || null, p_verify: null, p_gender: g,
+    });
+    setGenderBusy(false);
+    if (error) { toast.error(error.message); return; }
+    setGenderOk(g);
+    setChosenDivisions([]);
+    await qc.invalidateQueries({ queryKey: ["champ-division-options", champ?.id, memberId] });
+    await qc.invalidateQueries({ queryKey: ["invite-member-gender", memberId] });
+  };
+  const genderPending = needsGender && !registration?.confirmed_at && !genderOk;
   const mustChooseDivision = divisionOptions.length > 1;
   /**
    * Bells is time-capped: every league plays simultaneously until the bell, so
@@ -400,8 +426,23 @@ export function TournamentInviteRegisterDialog({
             )}
           </div>
 
+          {genderPending && (
+            <div className="space-y-1.5 rounded-md border border-primary/40 p-2">
+              <Label className="text-xs">
+                {savedGender ? `Your club has you listed as ${savedGender === "Men" ? "a man (Men)" : "a woman (Ladies)"}. Is this correct?` : "Are you entering as a man or a woman?"}
+              </Label>
+              <div className="flex gap-2">
+                {(["Men", "Ladies"] as const).map((g) => (
+                  <Button key={g} size="sm" variant={savedGender === g ? "default" : "outline"} className="h-8 flex-1 text-xs" disabled={genderBusy} onClick={() => confirmGender(g)}>
+                    {savedGender === g ? `Yes, ${g}` : savedGender ? `No, ${g}` : g}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Division choice — tick every division you want to play in */}
-          {divisionOptions.length > 1 && (
+          {!genderPending && divisionOptions.length > 1 && (
             <div className="space-y-1.5">
               <Label className="text-xs">Which do you want to play in?</Label>
               <p className="text-[11px] text-muted-foreground">
@@ -430,7 +471,7 @@ export function TournamentInviteRegisterDialog({
           )}
 
           {/* Auto-assigned event — the player's league registration picks it for them */}
-          {divisionOptions.length === 1 && !accepted && (
+          {!genderPending && divisionOptions.length === 1 && !accepted && (
             <div className="flex items-center gap-2 rounded-md border p-2 text-xs">
               <span className="text-muted-foreground">You'll play in:</span>
               <span className="font-medium">{divisionOptions[0].label}</span>
@@ -439,7 +480,7 @@ export function TournamentInviteRegisterDialog({
           )}
 
           {/* No eligible event — league registration doesn't match anything offered */}
-          {!divisionsLoading && divisionOptions.length === 0 && (
+          {!genderPending && !divisionsLoading && divisionOptions.length === 0 && (
             <div className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-[11px] text-destructive">
               None of this tournament's events matches your league registration — please contact the organiser.
             </div>
@@ -470,7 +511,7 @@ export function TournamentInviteRegisterDialog({
                   <span className="font-medium text-foreground"> Step 2:</span> select your doubles partner — you can do it right here if you've already agreed with someone, or come back later any time before the draw.
                 </p>
               )}
-              <Button className="w-full h-9 text-xs" disabled={accept.isPending || (categoryTypes && !divisionsLoading && divisionOptions.length === 0)} onClick={() => {
+              <Button className="w-full h-9 text-xs" disabled={accept.isPending || genderPending || (categoryTypes && !divisionsLoading && divisionOptions.length === 0)} onClick={() => {
                 if ((mustChooseDivision || categoryTypes) && chosenDivisions.length === 0) {
                   setDivisionError(singleDivisionOnly
                     ? "Please choose the league you want to play in."
@@ -653,4 +694,11 @@ export function TournamentInviteRegisterDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+function normaliseGender(v: unknown): "Men" | "Ladies" | null {
+  const g = String(v ?? "").trim().toLowerCase();
+  if (["m", "male", "men", "man", "mens", "gents"].includes(g)) return "Men";
+  if (["f", "female", "ladies", "lady", "woman", "women"].includes(g)) return "Ladies";
+  return null;
 }

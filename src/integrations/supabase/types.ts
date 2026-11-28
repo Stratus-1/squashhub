@@ -24731,6 +24731,15 @@ export type Database = {
         Args: { p_payment_ref?: string; p_registration_id: string }
         Returns: Json
       }
+      champ_confirm_gender: {
+        Args: {
+          p_champ_id: string
+          p_gender: string
+          p_token: string
+          p_verify: string
+        }
+        Returns: string
+      }
       champ_device_complete: {
         Args: {
           p_match: string

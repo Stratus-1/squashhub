@@ -3704,6 +3704,13 @@
       "when": 1795791961302,
       "tag": "0528_shop_orders_allow_blank_back_name",
       "breakpoints": true
+    },
+    {
+      "idx": 529,
+      "version": "7",
+      "when": 1795877602823,
+      "tag": "0529_invite_confirm_gender",
+      "breakpoints": true
     }
   ]
 }

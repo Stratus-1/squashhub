@@ -201,6 +201,11 @@ export type InviteState =
 const PAID_STATUSES = new Set(["paid", "waived", "registered", "active"]);
 const PENDING_PAYMENT_STATUSES = new Set(["pending_payment", "pending_eft", "payment_pending"]);
 
+/** Display policy only; fee amounts and entry writers retain their own authority. */
+export function invitePaymentBeforeEntry(paymentRequired: boolean | null | undefined, timing: string | null | undefined): boolean {
+  return paymentRequired !== false && timing !== "after_acceptance";
+}
+
 /**
  * A card payment that arrived before the invitee chose a category is recorded
  * on the invitation (fee paid) without entering them. They must still choose a
@@ -329,8 +334,8 @@ export function inviteTotalFeeCents(payload: InvitePayload | null | undefined, c
  * Main invitation button. Doubles partners are chosen on the next screen, so a
  * doubles entry says so instead of "Accept & pay".
  */
-export function inviteAcceptLabel(opts: { feeCents: number; prepaid: boolean; doubles: boolean }): string {
-  const pays = opts.feeCents > 0 && !opts.prepaid;
+export function inviteAcceptLabel(opts: { feeCents: number; prepaid: boolean; doubles: boolean; paymentBeforeEntry?: boolean }): string {
+  const pays = opts.feeCents > 0 && !opts.prepaid && opts.paymentBeforeEntry !== false;
   if (opts.doubles) return pays ? "Select partner & proceed to payment" : "Select your partner";
   return pays ? "Accept & pay" : "Accept";
 }

@@ -24,6 +24,7 @@ import {
   inviteFeePriceLabel,
   inviteOwedLabel,
   inviteAcceptLabel,
+  invitePaymentBeforeEntry,
   inviteAcceptBlocker,
   inviteFeeTiers,
   inviteLoginPath,
@@ -137,6 +138,18 @@ export default function TournamentInvite() {
 
 
   const state = inviteState(data);
+  // Read the existing public tournament setting without changing entry or fee state.
+  const { data: entryPolicy } = useQuery({
+    queryKey: ["invite-entry-policy", data?.champ_id],
+    enabled: !!data?.found && !!data.champ_id,
+    queryFn: async () => {
+      const { data: policy, error } = await supabase.from("club_champs")
+        .select("payment_timing").eq("id", String(data?.champ_id)).maybeSingle();
+      if (error) throw error;
+      return policy;
+    },
+  });
+  const paymentBeforeEntry = invitePaymentBeforeEntry(data?.payment_required, entryPolicy?.payment_timing);
   // Paid by card before choosing a category: choose it and accept — no second payment.
   const prepaidNeedsCategory = paidAwaitingCategory(data);
   const verificationKind = inviteVerificationKind(data);
@@ -627,8 +640,7 @@ export default function TournamentInvite() {
     </div>
   );
 
-  // Accepting only records the entry; when a fee is due it stays unconfirmed
-  // until paid, so never show "You're entered" for an unpaid acceptance.
+  // Payment only gates confirmation when the organiser requires pay-before-entry.
   const owesAfterAccept = done === "accepted" && state !== "registered" && feeCents > 0 && data?.payment_required !== false;
   if (state === "registered" || (done === "accepted" && !owesAfterAccept)) {
     return shell(
@@ -685,7 +697,7 @@ export default function TournamentInvite() {
       <>
         {header}
         {detailList}
-        <Badge variant="secondary">{adminEntered ? "Entered · Payment outstanding" : "Not entered yet — pay your entry fee to confirm"}</Badge>
+        <Badge variant="secondary">{adminEntered || !paymentBeforeEntry ? "You're entered · Payment outstanding" : "Not entered yet — pay your entry fee to confirm"}</Badge>
         {partnerSection}
         {isTest ? (
           !hasDoublesChoice && (
@@ -789,7 +801,7 @@ export default function TournamentInvite() {
     (chosenDivisions.length > 0
       ? doublesDivisions(divisions, chosenDivisions).length > 0
       : divisions.length > 0 && doublesDivisions(divisions, divisions.map((d) => d.group_number)).length === divisions.length);
-  const acceptLabel = inviteAcceptLabel({ feeCents, prepaid: prepaidNeedsCategory, doubles: doublesEntry });
+  const acceptLabel = inviteAcceptLabel({ feeCents, prepaid: prepaidNeedsCategory, doubles: doublesEntry, paymentBeforeEntry });
   const acceptBlocker = isTest
     ? null
     : inviteAcceptBlocker({
@@ -871,7 +883,9 @@ export default function TournamentInvite() {
         <p className="text-xs text-muted-foreground">
           {doublesEntry
             ? "This is a doubles entry — next you choose your partner, then the payment options appear."
-            : "Accepting reserves your place — you'll go straight to the entry fee payment page."}
+            : paymentBeforeEntry
+            ? "Accepting reserves your place — you'll go straight to the entry fee payment page."
+            : "Confirm your entry now. Your entry fee can be paid later."}
         </p>
       )}
 

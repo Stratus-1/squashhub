@@ -5049,3 +5049,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Checked nine previously problematic personal invitation links on the published site at phone size: Jolinda, Richard, Jordin, Starla, Berni, Michelle, Martin, Dawie and Vivian. All opened without runtime errors; Richard's supplied cellphone verification loaded the saved Jolinda pairing and payment choices. No accept, withdrawal, contact-save or payment action was performed.
 - Jordin's missing email/cell form, Starla's missing cellphone form and the open-entry searchable club picker are already present on the published site.
 - Remaining observation: Richard's unpaid invitation says "Not entered yet — pay your entry fee to confirm" and offers payment rather than a separate confirmation action. Do not equate a working link with completed registration or payment; no entry, fee or balance changes were made during this audit.
+
+### 28 Nov 2026 — Optional-payment invitation wording
+- Invitation display reads the existing public tournament payment timing separately from fee amounts. Pay-later pending entries say "You're entered · Payment outstanding"; payment-before-entry tournaments retain their existing warning. Fresh invitations still require an explicit response; their buttons no longer imply compulsory payment when pay-later is selected.
+- Presentation only: no entry rows, balances, fee amounts, payment writers or permissions changed. Added focused policy regressions alongside the existing invitation tests.

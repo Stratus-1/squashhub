@@ -8,6 +8,7 @@ import {
   isInviteVerificationComplete,
   buildInviteUrl,
   inviteFeeCents,
+  invitePaymentBeforeEntry,
   inviteLoginPath,
   inviteSignupPath,
   inviteState,
@@ -94,6 +95,16 @@ describe("invite state machine", () => {
 });
 
 describe("fees and routing", () => {
+  it("does not make payment a condition of entry after acceptance", () => {
+    expect(invitePaymentBeforeEntry(true, "after_acceptance")).toBe(false);
+  });
+
+  it("preserves payment-before-entry for on-entry and legacy policies", () => {
+    expect(invitePaymentBeforeEntry(true, "on_entry")).toBe(true);
+    expect(invitePaymentBeforeEntry(true, undefined)).toBe(true);
+    expect(invitePaymentBeforeEntry(false, "on_entry")).toBe(false);
+  });
+
   it("ignores the fee amount when payment is not required", () => {
     expect(inviteFeeCents({ ...base, entry_fee_cents: 15000 })).toBe(0);
     expect(inviteFeeCents({ ...base, entry_fee_cents: 15000, payment_required: true })).toBe(15000);

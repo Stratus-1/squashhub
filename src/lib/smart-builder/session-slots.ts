@@ -6,6 +6,7 @@
  * `planPrefWaves` planner; when they cannot fit everything, plain placement is used.
  */
 import { normaliseSchedulingPrefs, planPrefWaves, prefsActive } from "@/lib/tournaments/scheduling-prefs";
+import { uniqueCourtIds } from "@/lib/tournaments/court-ids";
 
 export type SessionDay = { date: string; from: string; to: string; courtIds: Array<string | number> };
 export type SlotAssignment = { id: string; scheduled_date: string; scheduled_time: string; court_id: number };
@@ -17,7 +18,7 @@ export function sessionSlots(days: SessionDay[], slotMinutes: number) {
   const out: Array<{ date: string; time: string; court: number }> = [];
   if (!(slotMinutes > 0)) return out;
   for (const d of [...days].filter((x) => x.date && x.from && x.to).sort((a, b) => a.date.localeCompare(b.date))) {
-    const courts = d.courtIds.map(Number).filter(Number.isFinite);
+    const courts = uniqueCourtIds(d.courtIds);
     for (let t = toMin(d.from); t + slotMinutes <= toMin(d.to); t += slotMinutes)
       for (const c of courts) out.push({ date: d.date, time: toHHMM(t), court: c });
   }

@@ -15,6 +15,7 @@
 import type { PlannedStage } from "@/lib/tournaments/contract";
 import type { MappedMatch, MappedUnit, StageMapping } from "@/lib/tournaments/mapping";
 import type { PlannedPlayoff } from "@/lib/tournaments/engine-service";
+import { uniqueCourtIds } from "@/lib/tournaments/court-ids";
 
 /** `stageKey`: the saved key of a "set up later" stage — kept so stage keys stay unique per round across categories. */
 export type PlannedEntry = { name: string; plan: PlannedPlayoff; stageKey?: string };
@@ -52,7 +53,7 @@ function mappingOf(source: StageMapping["source"], sourceStageId: string, pools:
 }
 
 function scheduleOf(p: PlannedPlayoff): PlannedStage["schedule"] | null {
-  const courts = (p.courtIds ?? []).map(Number).filter(Number.isFinite);
+  const courts = uniqueCourtIds(p.courtIds);
   if (p.mode === "scheduled" && p.date) return { rule: "fixed", date: p.date, roundDates: [p.date], timeFrom: p.from || null, timeTo: p.to || null, courtIds: courts };
   if (p.mode === "play_by" && p.deadline) return { rule: "play_by", deadline: p.deadline, roundDates: [p.deadline], courtIds: courts };
   return null;
@@ -230,9 +231,10 @@ const toHHMM = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${
 export function allocateSlots(count: number, w: { from: string; to: string; courtIds: number[]; minutes: number; busy: Busy[] }): Array<{ courtId: number; time: string } | null> {
   const out: Array<{ courtId: number; time: string } | null> = [];
   const taken = [...w.busy];
+  const courtIds = uniqueCourtIds(w.courtIds);
   const end = toMin(w.to), step = Math.max(15, w.minutes);
   for (let t = toMin(w.from); t + step <= end && out.length < count; t += step) {
-    for (const c of w.courtIds) {
+    for (const c of courtIds) {
       if (out.length >= count) break;
       const clash = taken.some((b) => b.courtId === c && toMin(b.start) < t + step && toMin(b.end) > t);
       if (clash) continue;

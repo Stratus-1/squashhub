@@ -3,6 +3,7 @@ import type { PlannedPlayoff, SpecDivision } from "@/lib/tournaments/engine-serv
 import { expectedGamesForStageName, seededBracketText, seededLinesIssues } from "@/lib/tournaments/seeded-bracket";
 import { parseMapping } from "@/lib/tournaments/mapping";
 import { plannedPlayoffStages } from "@/lib/smart-builder/step-draw";
+import { uniqueCourtIds } from "@/lib/tournaments/court-ids";
 
 // Presentation/preflight pilot only; this is not an authorization or generation gate.
 export const RIVERSIDE_PLAYOFF_PILOT = "11111111-1111-1111-1111-111111111111";
@@ -17,7 +18,7 @@ const norm = (n: string) => n.toLowerCase().replace(/[\s-]/g, "");
 
 export function scheduleFromPlan(p: PlannedPlayoff | null | undefined): PlannedStage["schedule"] | null {
   if (!p) return null;
-  const courts = (p.courtIds ?? []).map(Number).filter(Number.isFinite);
+  const courts = uniqueCourtIds(p.courtIds);
   if (p.mode === "scheduled" && p.date) return { rule: "fixed", date: p.date, roundDates: [p.date], timeFrom: p.from || null, timeTo: p.to || null, courtIds: courts };
   if (p.mode === "play_by" && p.deadline) return { rule: "play_by", deadline: p.deadline, roundDates: [p.deadline], courtIds: courts };
   return null;

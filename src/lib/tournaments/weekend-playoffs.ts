@@ -7,6 +7,7 @@
  */
 import { fromExt, rpcExt } from "@/lib/supabase-ext";
 import { loadTimedContext, type TimedDay, type Busy } from "./formal-stage-schedule";
+import { uniqueCourtIds } from "./court-ids";
 
 const toMin = (t: string) => { const [h, m] = String(t).slice(0, 5).split(":").map(Number); return h * 60 + (m || 0); };
 const toHHMM = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
@@ -21,7 +22,7 @@ export type PlayoffSlot = { id: string; date: string; time: string; courtId: num
 export function planPlayoffsAfter(o: { days: TimedDay[]; minutes: number; after: { date: string; time: string } | null; games: PlayoffGame[]; busy: Array<Busy & { date: string }> }) {
   const slots: PlayoffSlot[] = []; const unplaced: string[] = [];
   const busy = [...o.busy];
-  const days = [...o.days].sort((a, b) => a.date.localeCompare(b.date) || a.from.localeCompare(b.from));
+  const days = o.days.map((d) => ({ ...d, courtIds: uniqueCourtIds(d.courtIds) })).sort((a, b) => a.date.localeCompare(b.date) || a.from.localeCompare(b.from));
   let cursor = o.after ? { date: o.after.date, min: toMin(o.after.time) } : null;
   const rounds = [...new Set(o.games.map((g) => g.round))].sort((a, b) => a - b);
   for (const r of rounds) {

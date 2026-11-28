@@ -14,6 +14,7 @@
  */
 import { fromExt } from "@/lib/supabase-ext";
 import { isTournamentReservation, normaliseSchedulingPrefs, planPrefWaves, prefsActive, type SchedulingPrefs } from "./scheduling-prefs";
+import { uniqueCourtIds, uniqueCourtIdStrings } from "./court-ids";
 
 export type SlotGame = { id: string; group: number; bracket: number };
 export type Busy = { courtId: number; start: string; end: string };
@@ -34,12 +35,13 @@ export function planFormalStageSlots(o: { games: SlotGame[]; groupOrder: number[
   const ordered = orderForSlots(o.games, o.groupOrder);
   const step = Math.max(15, o.minutes || 45) + Math.max(0, o.bufferMinutes ?? 0);
   const taken = [...o.busy];
+  const courtIds = uniqueCourtIds(o.window.courtIds);
   const slots: Array<{ id: string; courtId: number; time: string }> = [];
   const end = toMin(o.window.to);
   let i = 0;
   let capacity = 0;
   for (let t = toMin(o.window.from); t + step <= end; t += step) {
-    for (const c of o.window.courtIds) {
+    for (const c of courtIds) {
       if (taken.some((b) => b.courtId === c && toMin(b.start) < t + step && toMin(b.end) > t)) continue;
       capacity++;
       if (i >= ordered.length) continue;
@@ -74,7 +76,7 @@ const normLabel = (s: string) => String(s || "").toLowerCase().replace(/[^a-z0-9
 export function planSteps(formatPlan: any): FormalStep[] {
   return ((formatPlan?.stages ?? []) as any[]).filter((s) => s?.name).map((s) => ({
     label: String(s.name), mode: s.mode, date: s.date ? String(s.date).slice(0, 10) : null,
-    from: s.from || undefined, to: s.to || undefined, courtIds: (s.courtIds ?? []).map(String),
+    from: s.from || undefined, to: s.to || undefined, courtIds: uniqueCourtIdStrings(s.courtIds),
   }));
 }
 
@@ -95,7 +97,7 @@ export async function loadPlanSteps(champId: string): Promise<FormalStep[]> {
 export async function planStageFromDb(champId: string, step: FormalStep, extra: SlotGame[] = []) {
   if (!isCentrallyScheduled(step)) return null;
   const date = step.date.slice(0, 10);
-  const courtIds = step.courtIds!.map(Number);
+  const courtIds = uniqueCourtIds(step.courtIds);
   const [{ data: t }, { data: rows }, { data: dayGames }, { data: bk }] = await Promise.all([
     fromExt("tournaments").select("name, builder_spec, beta_lifecycle, match_duration_minutes").eq("id", champId).maybeSingle(),
     fromExt("club_champs_matches").select("id, group_number, bracket_position, status, winner_member_id, booking_id, court_id, scheduled_date, scheduled_time, stage_label, player_a_member_id, player_b_member_id").eq("champ_id", champId),
@@ -204,7 +206,7 @@ export type TimedSlot = { id: string; date: string; time: string; courtId: numbe
  */
 export function planTimedRounds(o: { rounds: TimedRound[]; days: TimedDay[]; minutes: number; bufferMinutes?: number; busy?: Array<Busy & { date: string }>; waves?: boolean; players?: Record<string, string[]> }) {
   const step = Math.max(1, Number(o.minutes) || 0) + Math.max(0, o.bufferMinutes ?? 0);
-  const days = [...o.days].filter((d) => d.courtIds.length && toMin(d.to) > toMin(d.from)).sort((a, b) => a.date.localeCompare(b.date) || toMin(a.from) - toMin(b.from));
+  const days = o.days.map((d) => ({ ...d, courtIds: uniqueCourtIds(d.courtIds) })).filter((d) => d.courtIds.length && toMin(d.to) > toMin(d.from)).sort((a, b) => a.date.localeCompare(b.date) || toMin(a.from) - toMin(b.from));
   const taken: Array<Busy & { date: string }> = [...(o.busy ?? [])];
   const slots: TimedSlot[] = [];
   const issues: string[] = [];
@@ -264,7 +266,7 @@ export function planTimedRounds(o: { rounds: TimedRound[]; days: TimedDay[]; min
 export function planBellsWaves(o: { rounds: TimedRound[]; days: TimedDay[]; minutes: number; bufferMinutes?: number; busy?: Array<Busy & { date: string }>; players?: Record<string, string[]>; standard?: boolean }) {
   const slotWord = o.standard ? "court slot" : "bell slot";
   const step = Math.max(1, Number(o.minutes) || 0) + Math.max(0, o.bufferMinutes ?? 0);
-  const days = [...o.days].filter((d) => d.courtIds.length && toMin(d.to) > toMin(d.from)).sort((a, b) => a.date.localeCompare(b.date) || toMin(a.from) - toMin(b.from));
+  const days = o.days.map((d) => ({ ...d, courtIds: uniqueCourtIds(d.courtIds) })).filter((d) => d.courtIds.length && toMin(d.to) > toMin(d.from)).sort((a, b) => a.date.localeCompare(b.date) || toMin(a.from) - toMin(b.from));
   const dayDates = new Set(o.days.map((d) => d.date));
   // A round with its own date (from Stages & scheduling) is only played on that date's session.
   const queue = [...o.rounds].sort((a, b) => a.round - b.round).flatMap((r) => r.games.map((id) => ({ id, round: r.round, date: r.date && dayDates.has(r.date) ? r.date : null })));
@@ -306,7 +308,7 @@ export function bellsSlotMinutes(scoring: any): number | null {
 export function planDays(formatPlan: any): TimedDay[] {
   const out: TimedDay[] = [];
   for (const d of (formatPlan?.days ?? []) as any[]) {
-    const courtIds = ((d?.courtIds ?? []) as any[]).map(Number).filter(Number.isFinite);
+    const courtIds = uniqueCourtIds(d?.courtIds);
     for (const w of (d?.windows ?? []) as any[]) if (d?.date && w?.from && w?.to) out.push({ date: String(d.date).slice(0, 10), from: String(w.from).slice(0, 5), to: String(w.to).slice(0, 5), courtIds });
   }
   return out;
@@ -355,7 +357,7 @@ export async function loadTimedContext(champId: string): Promise<TimedContext | 
       const s = stages[i];
       if (s.mode !== "scheduled") continue;
       scheduledRounds.push(i + 1);
-      const courtIds = ((s.courtIds ?? []) as any[]).map(Number).filter(Number.isFinite);
+      const courtIds = uniqueCourtIds(s.courtIds);
       for (const d of [s, ...(s.extraDays ?? [])]) if (d?.date && d?.from && d?.to)
         days.push({ date: String(d.date).slice(0, 10), from: String(d.from).slice(0, 5), to: String(d.to).slice(0, 5), courtIds });
     }

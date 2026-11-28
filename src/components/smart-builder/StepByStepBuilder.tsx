@@ -1,5 +1,6 @@
 import type { SquadRow } from "@/lib/juniors/squads";
 import { reconcileFixedStages, scheduleTimedRounds } from "@/lib/tournaments/formal-stage-schedule";
+import { hasCourtId, uniqueCourtIds, uniqueCourtIdStrings } from "@/lib/tournaments/court-ids";
 import { crossoverLabel, samePositionLabel } from "@/lib/smart-builder/playoff-chain";
 import { swissConfirmIssues, swissProgression, knockoutRoundsFor, knockoutConfirmIssues, roundsBreakdown } from "@/lib/smart-builder/swiss-progression";
 import { buildSlots, minutesToTime, timeToMinutes } from "@/lib/tournaments/self-schedule";
@@ -513,7 +514,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
       setPayCfg({ accepted: c.data?.accepted_payment_methods ?? null, gateway: gw, gatewayLabel: gw ? GW[gw] ?? gw : null, eftConfigured: !!(sec.data?.bank_name || sec.data?.bank_account_number) });
     })().catch(() => setPayCfg({ accepted: null, gateway: null, eftConfigured: false }));
   }, [clubId]);
-  const courtNames = (d: DayAvail) => clubCourts.filter((c) => d.courtIds?.includes(c.id)).map((c) => c.name).join(", ");
+  const courtNames = (d: DayAvail) => clubCourts.filter((c) => hasCourtId(d.courtIds, c.id)).map((c) => c.name).join(", ");
 
   const [members, setMembers] = useState<{ id: string; name: string; ladder?: number | null; points?: number | null }[]>([]);
   const [leagues, setLeagues] = useState<{ id: string; name: string }[]>([]);
@@ -1112,16 +1113,16 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
     if (hit) { if (g.length > 1) setStages(stages.filter((x) => x.id !== hit.id)); return; }
     if (g.length === 1 && !s.unit) { setStages(stages.map((x) => (x.id === s.id ? { ...x, unit: key } : x))); return; }
     const last = g[g.length - 1]; const i = stages.findIndex((x) => x.id === last.id);
-    const copy = { ...last, id: crypto.randomUUID(), unit: key, extraDays: (last.extraDays ?? []).map((d) => ({ ...d })), courtIds: [...last.courtIds] };
+    const copy = { ...last, id: crypto.randomUUID(), unit: key, extraDays: (last.extraDays ?? []).map((d) => ({ ...d, courtIds: uniqueCourtIdStrings(d.courtIds) })), courtIds: uniqueCourtIdStrings(last.courtIds) };
     const next = [...stages]; next.splice(i + 1, 0, copy); setStages(next);
   };
   const setAllCategories = (s: ClubStage) => { const drop = new Set(groupOf(s).filter((x) => x.id !== s.id).map((x) => x.id)); setStages(stages.filter((x) => !drop.has(x.id)).map((x) => (x.id === s.id ? { ...x, unit: "" } : x))); };
   const stageUnit = (k: string) => (k ? unitBase(k) : "All categories");
   const courtChips = (ids: string[], set: (ids: string[]) => void) => clubCourts.length === 0 ? <p className="text-xs text-muted-foreground">No club courts found.</p> : <div className="flex flex-wrap gap-1.5">{clubCourts.map((c) => {
-    const on = ids.includes(c.id);
-    return <button key={c.id} type="button" aria-pressed={on} onClick={() => set(on ? ids.filter((x) => x !== c.id) : [...ids, c.id])} className={cn("rounded-full border px-2.5 py-1 text-xs", on ? "border-primary bg-primary font-semibold text-primary-foreground shadow-sm" : "border-border text-muted-foreground")}>{c.name}</button>;
+    const on = hasCourtId(ids, c.id);
+    return <button key={c.id} type="button" aria-pressed={on} onClick={() => set(on ? uniqueCourtIdStrings(ids).filter((x) => x !== c.id) : uniqueCourtIdStrings([...ids, c.id]))} className={cn("rounded-full border px-2.5 py-1 text-xs", on ? "border-primary bg-primary font-semibold text-primary-foreground shadow-sm" : "border-border text-muted-foreground")}>{c.name}</button>;
   })}</div>;
-  const stageWhen = (s: ClubStage) => s.mode === "later" ? "Decide later" : s.mode === "play_by" ? `Play by ${s.deadline ? fmtDay(s.deadline) : "(deadline not set)"}` : `Scheduled ${s.date ? fmtDay(s.date) : "(date not set)"} ${s.from || "?"}–${s.to || "?"} · ${clubCourts.filter((c) => s.courtIds.includes(c.id)).map((c) => c.name).join(", ") || "no courts"}${(s.extraDays ?? []).map((d) => ` · ${d.date ? fmtDay(d.date) : "(date not set)"} ${d.from || "?"}–${d.to || "?"}`).join("")}`;
+  const stageWhen = (s: ClubStage) => s.mode === "later" ? "Decide later" : s.mode === "play_by" ? `Play by ${s.deadline ? fmtDay(s.deadline) : "(deadline not set)"}` : `Scheduled ${s.date ? fmtDay(s.date) : "(date not set)"} ${s.from || "?"}–${s.to || "?"} · ${clubCourts.filter((c) => hasCourtId(s.courtIds, c.id)).map((c) => c.name).join(", ") || "no courts"}${(s.extraDays ?? []).map((d) => ` · ${d.date ? fmtDay(d.date) : "(date not set)"} ${d.from || "?"}–${d.to || "?"}`).join("")}`;
   const splitOf = (k: string): ChampsSplit => ({ ...DEFAULT_SPLIT, ...(a.split?.[k] ?? {}) });
   const champsEnd = (() => { const ds = (a.stages ?? []).map((x) => x.mode === "scheduled" ? x.date : x.mode === "play_by" ? x.deadline : "").filter(Boolean).sort(); return ds.length ? ds[ds.length - 1] : ""; })();
   const periodText = `${fmtDay(a.periodStart)} – ${champsEnd ? fmtDay(champsEnd) : "ends with the final"}`;
@@ -1172,8 +1173,8 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                     const name = `Round ${n}`;
                     if (!canCopy || !prev) { const ns = newStage(name, "play_by", "", "main"); setStageOpen((o) => ({ ...o, [ns.id]: true })); setStages([...stages, ns]); return; }
                     const w = Math.max(0, Math.min(52, Number(nextRoundGapWeeks) || 1));
-                    const copies: ClubStage[] = prevGroup.map((p) => ({ ...p, id: Math.random().toString(36).slice(2), name, deadline: shift(p.deadline, w), date: shift(p.date, w), courtIds: [...p.courtIds],
-                      extraDays: p.extraDays?.map((d) => ({ ...d, date: shift(d.date, w), courtIds: [...d.courtIds] })) }));
+                    const copies: ClubStage[] = prevGroup.map((p) => ({ ...p, id: Math.random().toString(36).slice(2), name, deadline: shift(p.deadline, w), date: shift(p.date, w), courtIds: uniqueCourtIdStrings(p.courtIds),
+                      extraDays: p.extraDays?.map((d) => ({ ...d, date: shift(d.date, w), courtIds: uniqueCourtIdStrings(d.courtIds) })) }));
                     setStageOpen((o) => ({ ...o, [copies[0].id]: true }));
                     setStages([...stages, ...copies]);
                   };
@@ -1211,7 +1212,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
     if (!matches) return null;
     const perMatch = Math.round(courtMin / matches);
     const dayList = [{ date: s.date, from: s.from, to: s.to, courtIds: s.courtIds }, ...(s.extraDays ?? [])].filter((d) => d.date);
-    const slotsOf = (d: { from: string; to: string; courtIds: string[] }) => { const w = toMin(d.to) - toMin(d.from); return w > 0 ? Math.floor(w / perMatch) * d.courtIds.length : 0; };
+    const slotsOf = (d: { from: string; to: string; courtIds: string[] }) => { const w = toMin(d.to) - toMin(d.from); return w > 0 ? Math.floor(w / perMatch) * uniqueCourtIds(d.courtIds).length : 0; };
     const perDay = dayList.map(slotsOf); const slots = perDay.reduce((t, x) => t + x, 0);
     let need = 0, acc = 0; for (const x of perDay) { if (acc >= matches) break; acc += x; need++; }
     return { matches, perMatch, courtMin, guessed, timeGuessed, days: dayList.length, perDay, slots, need, fits: slots >= matches };
@@ -1225,7 +1226,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
   const stageSummary = (s: ClubStage) => {
     const st = stageStatusOf(s.id); const c = capacityOf(s); const { clash, shared } = courtOverlaps(visibleStages());
     const base = s.mode === "scheduled"
-      ? [s.date ? fmtDay(s.date) : "date not set", ...(s.extraDays ?? []).map((d) => d.date ? fmtDay(d.date) : "date not set")].join(" + ") + ` · ${s.from || "?"}–${s.to || "?"} · ${s.courtIds.length ? clubCourts.filter((x) => s.courtIds.includes(x.id)).map((x) => x.name).join(", ") : "no courts"}`
+      ? [s.date ? fmtDay(s.date) : "date not set", ...(s.extraDays ?? []).map((d) => d.date ? fmtDay(d.date) : "date not set")].join(" + ") + ` · ${s.from || "?"}–${s.to || "?"} · ${s.courtIds.length ? clubCourts.filter((x) => hasCourtId(s.courtIds, x.id)).map((x) => x.name).join(", ") : "no courts"}`
       : stageWhen(s);
     const extra = [c ? `~${c.matches} matches / ${c.slots} slots` : "", s.phase === "playoff" && s.pairing ? stagePairingLabel(s.pairing, s.name) : "",
       st === "conflict" ? `clashes with ${clash.get(s.id)!.join(", ")}` : "", shared.has(s.id) ? `shares courts with ${shared.get(s.id)!.join(", ")}` : ""].filter(Boolean);
@@ -1303,7 +1304,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
           </div>;
         })}
         <div className="flex flex-wrap items-end gap-2">
-          <div className="space-y-1"><Label>Add another day for this round</Label><Input type="date" aria-label="Add another day" value="" disabled={!s.date} onChange={(e) => { const v = e.target.value; if (!v || v === s.date || (s.extraDays ?? []).some((x) => x.date === v)) return; const days = [...(s.extraDays ?? []), { date: v, from: s.from, to: s.to, courtIds: [...s.courtIds] }].sort((x, y) => x.date.localeCompare(y.date)); updStage(s.id, { extraDays: days }); }} /></div>
+          <div className="space-y-1"><Label>Add another day for this round</Label><Input type="date" aria-label="Add another day" value="" disabled={!s.date} onChange={(e) => { const v = e.target.value; if (!v || v === s.date || (s.extraDays ?? []).some((x) => x.date === v)) return; const days = [...(s.extraDays ?? []), { date: v, from: s.from, to: s.to, courtIds: uniqueCourtIdStrings(s.courtIds) }].sort((x, y) => x.date.localeCompare(y.date)); updStage(s.id, { extraDays: days }); }} /></div>
           <p className="pb-2 text-xs text-muted-foreground">{s.date ? "New days copy the first day's times and courts — change them per day if needed." : "Choose the first date before adding more days."}</p>
         </div>
         {s.phase !== "playoff" && (() => {
@@ -2595,7 +2596,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                         <div className="text-xl font-bold">{dayParts(d.date).rest || "No date"}</div>
                       </div>
                       <div className="ml-auto text-right">
-                        <div className="text-lg font-bold leading-tight" aria-live="polite">{d.courtIds?.length ? d.courtIds.length : "—"}</div>
+                        <div className="text-lg font-bold leading-tight" aria-live="polite">{uniqueCourtIds(d.courtIds).length || "—"}</div>
                         <div className="text-xs text-muted-foreground">courts selected</div>
                       </div>
                     </div>
@@ -2605,13 +2606,13 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                         <Label>Which of your club's courts? (optional)</Label>
                         <div className="flex flex-wrap gap-x-5 gap-y-2 py-1">
                           {clubCourts.map((c) => {
-                            const on = d.courtIds?.includes(c.id);
+                            const on = hasCourtId(d.courtIds, c.id);
                             return (
                               <label key={c.id} className="flex cursor-pointer items-center gap-2 text-sm">
                                 <Checkbox
                                   checked={!!on}
                                   aria-label={c.name}
-                                  onCheckedChange={() => { const ids = on ? (d.courtIds ?? []).filter((x) => x !== c.id) : [...(d.courtIds ?? []), c.id]; updDay(i, { courtIds: ids, courts: String(ids.length) }); }}
+                                  onCheckedChange={() => { const ids = on ? uniqueCourtIdStrings(d.courtIds).filter((x) => x !== c.id) : uniqueCourtIdStrings([...(d.courtIds ?? []), c.id]); updDay(i, { courtIds: ids, courts: String(ids.length) }); }}
                                 />
                                 <span className={cn(on && "font-medium")}>{c.name}</span>
                               </label>
@@ -2704,9 +2705,9 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                           <Button variant="ghost" size="icon" aria-label="Remove restriction" onClick={() => setA({ ...a, courtRules: (a.courtRules ?? []).filter((_, j) => j !== ri) })}><Trash2 className="h-4 w-4" /></Button>
                         </div>
                         <div className="flex flex-wrap gap-x-5 gap-y-2">
-                          {clubCourts.map((c) => { const on = r.courtIds.includes(c.id); return (
+                          {clubCourts.map((c) => { const on = hasCourtId(r.courtIds, c.id); return (
                             <label key={c.id} className="flex cursor-pointer items-center gap-2 text-sm">
-                              <Checkbox checked={on} aria-label={`Restriction court ${c.name}`} onCheckedChange={() => upd({ courtIds: on ? r.courtIds.filter((x) => x !== c.id) : [...r.courtIds, c.id] })} />
+                              <Checkbox checked={on} aria-label={`Restriction court ${c.name}`} onCheckedChange={() => upd({ courtIds: on ? uniqueCourtIdStrings(r.courtIds).filter((x) => x !== c.id) : uniqueCourtIdStrings([...r.courtIds, c.id]) })} />
                               <span>{c.name}</span></label>); })}
                         </div>
                         {r.courtIds.length === 0 && <p className="text-xs text-muted-foreground">Tick at least one court, otherwise this restriction is ignored.</p>}

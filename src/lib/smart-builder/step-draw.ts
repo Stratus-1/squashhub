@@ -19,6 +19,7 @@ import { distributeIntoPools, type PoolAllocationMode } from "@/lib/tournaments/
 import { poolAssignmentIssues } from "@/lib/tournaments/pool-boundaries";
 import { specDateIssues } from "@/lib/tournaments/date-window";
 import { milestoneFor, minRoundsToTarget, pacePlan, poolKnockoutTarget, pooledRoundCounts, type KnockoutPairing } from "@/lib/tournaments/paced-knockout";
+import { uniqueCourtIds } from "@/lib/tournaments/court-ids";
 
 export type DrawKind = "pools" | "round_robin" | "knockout" | "swiss" | "cross";
 export type DrawSeeding = "entry_order" | "random" | "ladder" | "ranking";
@@ -204,7 +205,7 @@ export function plannedPlayoffStages(plan: Plan | null, key: string): Array<{ na
   const when = (s: any) => `${s.date || s.deadline || "9999"} ${s.from || ""}`;
   return rows.map((s, i) => ({ s, i })).sort((x, y) => when(x.s).localeCompare(when(y.s)) || x.i - y.i).map(({ s }) => ({
     name: String(s.name),
-    plan: { pairing: s.pairing ?? null, mode: s.mode ?? null, date: s.date || null, deadline: s.deadline || null, from: s.from || null, to: s.to || null, courtIds: (s.courtIds ?? []).map(Number).filter((n: number) => Number.isFinite(n)), trigger: s.start === "auto" ? "auto" : s.start === "confirm" ? "confirm" : null },
+    plan: { pairing: s.pairing ?? null, mode: s.mode ?? null, date: s.date || null, deadline: s.deadline || null, from: s.from || null, to: s.to || null, courtIds: uniqueCourtIds(s.courtIds), trigger: s.start === "auto" ? "auto" : s.start === "confirm" ? "confirm" : null },
   }));
 }
 

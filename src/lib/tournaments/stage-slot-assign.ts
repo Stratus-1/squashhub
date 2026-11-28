@@ -17,6 +17,7 @@ import { divisionGroup, type TournamentSpec } from "@/lib/tournaments/engine-ser
 import { allocateSlots, type Busy } from "@/lib/smart-builder/playoff-chain";
 import { playoffSlotOrder, sortGamesForSlots } from "@/lib/smart-builder/playoff-slot-order";
 import { isOwnStageReservation, loadSlotDivisions } from "@/lib/smart-builder/playoff-schedule";
+import { uniqueCourtIds } from "./court-ids";
 
 const TERMINAL = ["completed", "forfeited", "walkover", "cancelled", "in_progress", "live", "confirmed"];
 const toMin = (t: string) => { const [h, m] = String(t).slice(0, 5).split(":").map(Number); return h * 60 + (m || 0); };
@@ -43,12 +44,12 @@ export type StageAssignment = {
 export function planStageSlots(stages: AssignStage[], games: AssignGame[], busy: Busy[]): StageAssignment[] {
   const taken = [...busy];
   return stages.map((s) => {
-    const own = games.filter((g) => g.stage_key === s.id);
+    const courtIds = uniqueCourtIds(s.courtIds);
     const ordered = games.filter((g) => g.stage_key === s.id); // already in slot order
     const step = Math.max(15, s.minutes);
     let capacity = 0;
-    for (let t = toMin(s.from); t + step <= toMin(s.to); t += step) for (const c of s.courtIds) if (!taken.some((b) => Number(b.courtId) === c && toMin(b.start) < t + step && toMin(b.end) > t)) capacity++;
-    const cells = allocateSlots(ordered.length, { from: s.from, to: s.to, courtIds: s.courtIds, minutes: s.minutes, busy: taken });
+    for (let t = toMin(s.from); t + step <= toMin(s.to); t += step) for (const c of courtIds) if (!taken.some((b) => Number(b.courtId) === c && toMin(b.start) < t + step && toMin(b.end) > t)) capacity++;
+    const cells = allocateSlots(ordered.length, { from: s.from, to: s.to, courtIds, minutes: s.minutes, busy: taken });
     const slots: StageAssignment["slots"] = [];
     const unplaced: string[] = [];
     ordered.forEach((g, i) => {
@@ -57,7 +58,7 @@ export function planStageSlots(stages: AssignStage[], games: AssignGame[], busy:
       slots.push({ matchId: g.id, courtId: c.courtId, time: c.time });
       taken.push({ courtId: c.courtId, start: c.time, end: toHHMM(toMin(c.time) + step) });
     });
-    return { stageId: s.id, name: s.name, date: s.date, from: s.from, to: s.to, courtIds: s.courtIds, minutes: s.minutes, slots, unplaced, capacity };
+    return { stageId: s.id, name: s.name, date: s.date, from: s.from, to: s.to, courtIds, minutes: s.minutes, slots, unplaced, capacity };
   });
 }
 
@@ -130,7 +131,7 @@ export async function planStageSlotAssignments(champId: string, matchIds?: strin
       if (order?.warnings.length) diagnostics.push({ stage: s.name, reason: `Court order kept in draw order — ${order.warnings.join("; ")}.` });
       return {
         id: s.id, name: s.name, date, from: String(s.schedule.timeFrom).slice(0, 5), to: String(s.schedule.timeTo).slice(0, 5),
-        courtIds: (s.schedule.courtIds as any[]).map(Number),
+        courtIds: uniqueCourtIds(s.schedule.courtIds),
         minutes: stageSlotMinutes({ stageMinutes: s.schedule.matchMinutes, planScheduling: planSched, doubles, tournamentMinutes: (t as any)?.match_duration_minutes }),
       };
     });

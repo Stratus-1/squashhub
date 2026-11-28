@@ -15,6 +15,7 @@ import { playoffSlotOrder, sortGamesForSlots, type SlotDivision } from "./playof
 import { allocateSlots, type Busy } from "./playoff-chain";
 import { adoptProvisionalSlots } from "@/lib/tournaments/assumed-schedule";
 import { scheduleWeekendPlayoffs } from "@/lib/tournaments/weekend-playoffs";
+import { uniqueCourtIds } from "@/lib/tournaments/court-ids";
 
 /** A stage-session court reservation made by "Book courts now" (sbs:…) covering this stage's own window. */
 export function isOwnStageReservation(b: { external_id?: string | null; start_time: string; end_time: string; court_id: number }, w: { from: string; to: string; courtIds: number[] }): boolean {
@@ -75,7 +76,7 @@ export function resolvePlayoffSessions(spec: TournamentSpec, setupStages: any[] 
   const fromSetup = (s: PlannedStage, label: string): PlannedStage | null => {
     const rows = setupStages.filter((r) => r?.phase === "playoff" && r.mode === "scheduled" && r.date && r.from && r.to && (r.courtIds ?? []).length && roundKey(r.name) === roundKey(s.mapping?.losers ? "Final" : s.name));
     const r = rows.find((x) => x.unit && unitOf(label) === String(x.unit).split(" › ").join("::")) ?? rows.find((x) => !x.unit);
-    return r ? { ...s, schedule: { ...s.schedule, rule: "fixed", date: r.date, timeFrom: r.from, timeTo: r.to, courtIds: r.courtIds.map(Number) } } : null;
+    return r ? { ...s, schedule: { ...s.schedule, rule: "fixed", date: r.date, timeFrom: r.from, timeTo: r.to, courtIds: uniqueCourtIds(r.courtIds) } } : null;
   };
   spec = { ...spec, divisions: spec.divisions.map((d) => ({ ...d, stages: d.stages.map((s) => (s.order > 0 ? fromSetup(s, d.label) ?? s : s)) })) };
   const byRound = new Map<string, PlannedStage>();
@@ -119,7 +120,7 @@ async function scheduleSessionPlayoffs(champId: string): Promise<ScheduleReport>
     if (plan.warnings.length) report.unplaced.push({ stage: s.name, reason: `Court order kept in draw order — ${plan.warnings.join("; ")}.` });
     const todo = sortGamesForSlots(open, plan.order, groupOf);
     const sch = s.schedule, date = String(sch.date).slice(0, 10), minutes = sch.matchMinutes ?? 45;
-    const courtIds = sch.courtIds!.map(Number);
+    const courtIds = uniqueCourtIds(sch.courtIds);
     const win = { from: sch.timeFrom!, to: sch.timeTo!, courtIds };
     const { data: bk } = await fromExt("bookings").select("id, club_id, court_id, start_time, end_time, external_id, source, guest_name, ops_note").eq("date", date).eq("status", "active").in("court_id", courtIds);
     // The stage's own session reservation is the room these games go into — never a clash.

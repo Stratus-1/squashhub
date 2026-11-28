@@ -11,6 +11,7 @@
  * Matches without both players (provisional) are never allocated and stay out of Upcoming Fixtures.
  */
 import { supabase } from "@/integrations/supabase/client";
+import { uniqueCourtIds, uniqueCourtIdStrings } from "./court-ids";
 
 export interface SlotBooking {
   id: string; court_id: number; date?: string; start_time: string; end_time: string; status?: string | null;
@@ -57,7 +58,7 @@ export function allocateRoundSlots(matches: SlotMatch[], windows: TimedWindow | 
   const slots: Array<{ date: string; court: number; t: number; len: number; source: SlotSource }> = [];
   for (const w of ws) {
     const len = Math.max(15, w.minutes), from = mins(w.from), to = mins(w.to);
-    const courts = new Set(w.courtIds.map(Number));
+    const courts = new Set(uniqueCourtIds(w.courtIds));
     const onDay = active.filter((b) => !b.date || b.date === w.date);
     const holds = mergeHolds(onDay.filter((b) => isTournamentHold(b, opts.blockName) && courts.has(Number(b.court_id))));
     for (const h of holds) for (let t = Math.max(h.start, from); t + len <= Math.min(h.end, to); t += len) slots.push({ date: w.date, court: h.court, t, len, source: "block" });
@@ -105,7 +106,7 @@ export function stageSchedules(formatPlan: any): StageSchedule[] {
     id: String(s.id ?? i), name: String(s.name ?? `Round ${i + 1}`), index: i,
     mode: s.mode === "play_by" ? "play_by" : "scheduled",
     deadline: s.deadline || null,
-    windows: [{ date: s.date, from: s.from, to: s.to, courtIds: (s.courtIds ?? []).map(Number) }, ...((s.extraDays ?? []) as any[]).map((d) => ({ date: d.date, from: d.from, to: d.to, courtIds: (d.courtIds ?? s.courtIds ?? []).map(Number) }))]
+    windows: [{ date: s.date, from: s.from, to: s.to, courtIds: uniqueCourtIds(s.courtIds) }, ...((s.extraDays ?? []) as any[]).map((d) => ({ date: d.date, from: d.from, to: d.to, courtIds: uniqueCourtIds(d.courtIds ?? s.courtIds) }))]
       .filter((w) => w.date && w.from && w.to && w.courtIds.length),
   }));
 }
@@ -158,7 +159,7 @@ export function insideWindows(m: Pick<LiveMatch, "scheduled_date" | "scheduled_t
 }
 
 /** Stable signature of a stage's schedule settings — equal signatures mean nothing meaningful changed. */
-export const stageSignature = (s: StageSchedule) => JSON.stringify([s.mode, s.mode === "play_by" ? s.deadline : null, s.mode === "scheduled" ? s.windows.map((w) => [w.date, w.from, w.to, [...w.courtIds].sort()]) : null]);
+export const stageSignature = (s: StageSchedule) => JSON.stringify([s.mode, s.mode === "play_by" ? s.deadline : null, s.mode === "scheduled" ? s.windows.map((w) => [w.date, w.from, w.to, uniqueCourtIds(w.courtIds).sort((a, b) => a - b)]) : null]);
 
 /** Pure dry-run: what "Save & Apply" / "Refresh Fixtures & Log" would change. */
 export function diffRound(stage: StageSchedule, rounds: LiveRound[], matches: LiveMatch[]): ReconcileDiff {
@@ -202,7 +203,12 @@ export async function saveStageSettings(tournamentId: string, stageId: string, p
   if (error) throw error;
   const l = (data as any)?.beta_lifecycle;
   if (!l?.format_plan?.stages) throw new Error("This tournament has no saved round settings");
-  const stages = (l.format_plan.stages as any[]).map((s) => (String(s.id) === stageId ? { ...s, ...patch } : s));
+  const safePatch: Record<string, unknown> = {
+    ...patch,
+    ...(patch.courtIds !== undefined ? { courtIds: uniqueCourtIdStrings(patch.courtIds) } : {}),
+    ...(Array.isArray(patch.extraDays) ? { extraDays: patch.extraDays.map((d: any) => ({ ...d, courtIds: uniqueCourtIdStrings(d?.courtIds) })) } : {}),
+  };
+  const stages = (l.format_plan.stages as any[]).map((s) => (String(s.id) === stageId ? { ...s, ...safePatch } : s));
   const { error: ue } = await db.from("tournaments").update({ beta_lifecycle: { ...l, format_plan: { ...l.format_plan, stages } } }).eq("id", tournamentId);
   if (ue) throw ue;
 }

@@ -1,3 +1,5 @@
+import { uniqueCourtIds } from "./court-ids";
+
 /**
  * Scheduling preferences for centrally allocated (fixed date/window/courts) Step-by-Step games.
  * Pure: the Generate Draw & Fixtures preview and the real allocation both call `planPrefWaves`.
@@ -42,7 +44,7 @@ export function normaliseSchedulingPrefs(raw: any): SchedulingPrefs {
     ? raw.categoryCourts
         .filter((r: any) => r && typeof r.key === "string")
         .map((r: any) => {
-          const out: CategoryCourtRule = { key: r.key, rule: r.rule === "only" ? "only" : "preferred", courtIds: ((r.courtIds ?? []) as any[]).map(Number).filter(Number.isFinite) };
+          const out: CategoryCourtRule = { key: r.key, rule: r.rule === "only" ? "only" : "preferred", courtIds: uniqueCourtIds(r.courtIds) };
           if (Array.isArray(r.weekdays)) out.weekdays = [...new Set((r.weekdays as any[]).map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))];
           return out;
         })
@@ -169,7 +171,7 @@ function pack(o: { games: PrefGame[]; days: PrefDay[]; step: number; busy: PrefB
  */
 export function planPrefWaves(o: { games: PrefGame[]; days: PrefDay[]; minutes: number; bufferMinutes?: number; busy?: PrefBusy[]; prefs: SchedulingPrefs; keyOf: (g: number) => string | undefined }): PrefPlan {
   const step = Math.max(1, Number(o.minutes) || 0) + Math.max(0, o.bufferMinutes ?? 0);
-  const days = [...o.days].filter((d) => d.courtIds.length && toMin(d.to) > toMin(d.from)).sort((a, b) => a.date.localeCompare(b.date) || toMin(a.from) - toMin(b.from));
+  const days = o.days.map((d) => ({ ...d, courtIds: uniqueCourtIds(d.courtIds) })).filter((d) => d.courtIds.length && toMin(d.to) > toMin(d.from)).sort((a, b) => a.date.localeCompare(b.date) || toMin(a.from) - toMin(b.from));
   const games = [...o.games].map((g, i) => ({ g, i })).sort((a, b) => a.g.round - b.g.round || a.i - b.i).map((x) => x.g);
   const required = games.length;
   if (!days.length) return { slots: [], issues: ["No fixed match date with a time window and courts is configured."], notes: [], required, available: 0, backToBack: 0 };

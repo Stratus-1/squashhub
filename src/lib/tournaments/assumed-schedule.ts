@@ -10,6 +10,7 @@
 import { fromExt } from "@/lib/supabase-ext";
 import { unitKeyOf } from "@/lib/smart-builder/step-draw";
 import { bellsSlotMinutes, planDays, type TimedDay } from "./formal-stage-schedule";
+import { uniqueCourtIds } from "./court-ids";
 import { provisionalPlayoffs } from "./provisional-playoffs";
 import { adoptPlaceholderRows } from "@/lib/smart-builder/playoff-placeholders";
 
@@ -85,7 +86,7 @@ export function planAssumedSchedule(o: {
   rules?: CourtRule[]; busy?: Interval[]; step?: number; pace?: "fast" | "spread"; playoffStart?: PlayoffStart;
 }): AssumePlan {
   const step = o.step ?? (o.games.some((g) => Number(g.bellsMinutes) > 0) ? 1 : 5); // Bells waves run back-to-back on their exact slot
-  const days = [...o.days].filter((d) => d.courtIds.length && toMin(d.to) > toMin(d.from))
+  const days = o.days.map((d) => ({ ...d, courtIds: uniqueCourtIds(d.courtIds) })).filter((d) => d.courtIds.length && toMin(d.to) > toMin(d.from))
     .sort((a, b) => a.date.localeCompare(b.date) || toMin(a.from) - toMin(b.from));
   // One timeline across the whole weekend so capacity, dependencies and pacing are judged together.
   const dateIdx = new Map(Array.from(new Set(days.map((d) => d.date))).map((d, i) => [d, i]));

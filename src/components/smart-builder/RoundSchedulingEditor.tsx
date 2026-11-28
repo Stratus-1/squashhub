@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { fromExt } from "@/lib/supabase-ext";
+import { uniqueCourtIds } from "@/lib/tournaments/court-ids";
 import {
   applyPlayBy, applyTimed, diffRound, loadRoundState, proposeTimed, roundsForStage, saveStageSettings, stageSchedules, stageSignature,
   type Allocation, type LiveMatch, type LiveRound, type StageSchedule,
@@ -21,7 +22,7 @@ type Review =
  * matches; "Refresh Fixtures & Log" reconciles settings saved earlier. Timed allocations are previewed and approved.
  */
 /** Settings patch persisted for one stage (same fields the builder's round cards edit). */
-const stagePatch = (raw: any) => ({ mode: raw.mode, deadline: raw.deadline ?? null, date: raw.date ?? null, from: raw.from ?? null, to: raw.to ?? null, courtIds: raw.courtIds ?? [], extraDays: raw.extraDays ?? [] });
+const stagePatch = (raw: any) => ({ mode: raw.mode, deadline: raw.deadline ?? null, date: raw.date ?? null, from: raw.from ?? null, to: raw.to ?? null, courtIds: uniqueCourtIds(raw.courtIds), extraDays: (raw.extraDays ?? []).map((d: any) => ({ ...d, courtIds: uniqueCourtIds(d?.courtIds) })) });
 
 export function RoundSchedulingEditor({ clubId, tournamentId, draftStages, onStagePatch }: { clubId: string; tournamentId: string; draftStages?: any[]; onStagePatch?: (id: string, patch: Record<string, unknown>) => void }) {
   const qc = useQueryClient();
@@ -87,7 +88,7 @@ export function RoundSchedulingEditor({ clubId, tournamentId, draftStages, onSta
 
   const startEdit = (s: StageSchedule) => {
     const w = s.windows[0];
-    setForm({ mode: s.mode, deadline: s.deadline ?? "", date: w?.date ?? "", from: w?.from ?? "18:00", to: w?.to ?? "21:00", courtIds: w?.courtIds ?? [] });
+    setForm({ mode: s.mode, deadline: s.deadline ?? "", date: w?.date ?? "", from: w?.from ?? "18:00", to: w?.to ?? "21:00", courtIds: uniqueCourtIds(w?.courtIds) });
     setEdit(s.id);
   };
 

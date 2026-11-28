@@ -10,6 +10,7 @@
  * - Club-scoped: only the club's own courts, written into that club's diary.
  */
 import { supabase } from "@/integrations/supabase/client";
+import { uniqueCourtIds } from "@/lib/tournaments/court-ids";
 
 export type BookableStage = { id: string; name: string; mode: string; date: string; from: string; to: string; courtIds: string[]; extraDays?: Array<{ date: string; from: string; to: string; courtIds: string[] }> };
 export type StageSlot = { stageId: string; stageName: string; courtId: number; date: string; start: string; end: string; externalId: string };
@@ -25,8 +26,8 @@ export function bookableSlots(planId: string, stages: BookableStage[]): StageSlo
     .flatMap((s) => [{ date: s.date, from: s.from, to: s.to, courtIds: s.courtIds, extra: false }, ...(s.extraDays ?? []).map((d) => ({ ...d, extra: true }))]
       .filter((d) => d.date && d.from && d.to && d.from < d.to && d.courtIds.length > 0)
       // Day 1 keeps its original id so existing reservations stay stable; extra days add the date.
-      .flatMap((d) => d.courtIds.map((c) => ({
-        stageId: s.id, stageName: s.name, courtId: Number(c), date: d.date, start: hhmmss(d.from), end: hhmmss(d.to),
+      .flatMap((d) => uniqueCourtIds(d.courtIds).map((c) => ({
+        stageId: s.id, stageName: s.name, courtId: c, date: d.date, start: hhmmss(d.from), end: hhmmss(d.to),
         externalId: `${planPrefix(planId)}${s.id}:${d.extra ? `${d.date}:` : ""}${c}`,
       }))))
     .filter((x) => Number.isFinite(x.courtId));

@@ -1,3 +1,5 @@
+import { hasCourtId, uniqueCourtIdStrings } from "@/lib/tournaments/court-ids";
+
 /**
  * Presentation-only helpers for the Stages & scheduling view (timeline, collapsed
  * summaries, court calendar). Pure: reads saved stage plans, never writes or books.
@@ -18,7 +20,7 @@ export const STATUS_LABEL: Record<StageStatus, string> = {
 
 export function stageDays(s: ViewStage): ViewDay[] {
   if (s.mode !== "scheduled") return [];
-  return [{ date: s.date, from: s.from, to: s.to, courtIds: s.courtIds }, ...(s.extraDays ?? [])].filter((d) => d.date);
+  return [{ date: s.date, from: s.from, to: s.to, courtIds: s.courtIds }, ...(s.extraDays ?? [])].filter((d) => d.date).map((d) => ({ ...d, courtIds: uniqueCourtIdStrings(d.courtIds) }));
 }
 
 /** Has the organiser filled in every field this scheduling method needs? */
@@ -29,7 +31,7 @@ export function stageConfigured(s: ViewStage): boolean {
   return days.every((d) => d.date && d.from && d.to && d.from < d.to && d.courtIds.length > 0);
 }
 
-const overlap = (a: ViewDay, b: ViewDay) => a.date === b.date && a.from < b.to && b.from < a.to && a.courtIds.some((c) => b.courtIds.includes(c));
+const overlap = (a: ViewDay, b: ViewDay) => a.date === b.date && a.from < b.to && b.from < a.to && a.courtIds.some((c) => hasCourtId(b.courtIds, c));
 
 /**
  * Stages that reserve the same court at overlapping times. Two playoff stages may
@@ -77,7 +79,7 @@ export function calendarRows(stages: ViewStage[], statusOf: (id: string) => Stag
   const by = new Map<string, CalendarEntry[]>();
   for (const s of stages) for (const d of stageDays(s)) {
     const l = by.get(d.date) ?? [];
-    l.push({ stageId: s.id, name: s.name, unit: s.unit, from: d.from, to: d.to, courtIds: d.courtIds, status: statusOf(s.id) });
+    l.push({ stageId: s.id, name: s.name, unit: s.unit, from: d.from, to: d.to, courtIds: uniqueCourtIdStrings(d.courtIds), status: statusOf(s.id) });
     by.set(d.date, l);
   }
   return [...by.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, entries]) => ({ date, entries: entries.sort((x, y) => (x.from || "").localeCompare(y.from || "")) }));
@@ -94,17 +96,17 @@ export type RoundMatrix = { stageId: string; days: string[]; courts: string[]; c
 export function roundMatrix(s: ViewStage, all: ViewStage[]): RoundMatrix {
   const days = stageDays(s).slice().sort((a, b) => a.date.localeCompare(b.date));
   const dates = [...new Set(days.map((d) => d.date))];
-  const courts = [...new Set(days.flatMap((d) => d.courtIds.map(String)))].sort((a, b) => (Number(a) - Number(b)) || a.localeCompare(b));
+  const courts = uniqueCourtIdStrings(days.flatMap((d) => d.courtIds)).sort((a, b) => (Number(a) - Number(b)) || a.localeCompare(b));
   const cells: RoundMatrix["cells"] = {};
   for (const c of courts) {
     cells[c] = {};
     for (const date of dates) {
-      const d = days.find((x) => x.date === date && x.courtIds.map(String).includes(c));
+      const d = days.find((x) => x.date === date && hasCourtId(x.courtIds, c));
       if (!d) { cells[c][date] = null; continue; }
       const clash: string[] = []; const shared: string[] = [];
       for (const o of all) {
         if (o.id === s.id) continue;
-        if (!stageDays(o).some((e) => e.date === date && e.courtIds.map(String).includes(c) && d.from < e.to && e.from < d.to)) continue;
+        if (!stageDays(o).some((e) => e.date === date && hasCourtId(e.courtIds, c) && d.from < e.to && e.from < d.to)) continue;
         (s.phase === "playoff" && o.phase === "playoff" ? shared : clash).push(o.name);
       }
       cells[c][date] = { from: d.from, to: d.to, clash, shared };

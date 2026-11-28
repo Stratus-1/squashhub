@@ -1,6 +1,7 @@
 import { unitCapacity } from "./structure-capacity";
 import { resolveStagePlan, type PlanAnswers } from "./stage-plan";
 import { rrSizes } from "./rr-topology";
+import { uniqueCourtIdStrings } from "@/lib/tournaments/court-ids";
 
 export interface CourtsCapacityUnit {
   key: string;
@@ -28,7 +29,7 @@ export function courtsCapacity(answers: PlanAnswers, days: CourtsCapacityDay[], 
   // Union windows per date/court so overlapping lines cannot inflate capacity.
   const windows = new Map<string, [number, number][]>();
   for (const day of days) {
-    const courts = day.courtIds !== undefined ? [...new Set(day.courtIds)] : Array.from({ length: Math.max(0, Number(day.courts) || 0) }, (_, i) => `legacy-${i}`);
+    const courts = day.courtIds !== undefined ? uniqueCourtIdStrings(day.courtIds) : Array.from({ length: Math.max(0, Number(day.courts) || 0) }, (_, i) => `legacy-${i}`);
     for (const court of courts) for (const w of day.windows) {
       const from = minute(w.from), to = minute(w.to);
       if (!day.date || !Number.isFinite(from) || !Number.isFinite(to) || to <= from) continue;

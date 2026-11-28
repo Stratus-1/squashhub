@@ -1,4 +1,5 @@
 import type { BookableStage } from "./stage-bookings";
+import { uniqueCourtIdStrings } from "@/lib/tournaments/court-ids";
 
 type CourtDay = {
   date: string;
@@ -11,7 +12,7 @@ export function dayCourtStages(days: CourtDay[]): BookableStage[] {
   const windows = new Map<string, Array<{ from: string; to: string }>>();
   for (const day of days) {
     if (!day.date) continue;
-    for (const court of new Set(day.courtIds ?? [])) {
+    for (const court of uniqueCourtIdStrings(day.courtIds)) {
       const key = `${day.date}|${court}`;
       const valid = day.windows.filter((w) => w.from && w.to && w.from < w.to);
       windows.set(key, [...(windows.get(key) ?? []), ...valid]);

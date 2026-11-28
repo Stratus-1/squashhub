@@ -308,9 +308,12 @@ function ClubOrders({ clubId, items, money }: { clubId: string; items: Item[]; m
       return sizeCounts(toPrint.filter(r => r.bar_item_id === it.id), opts).map(c => ({ ...c, fit: prefix + c.fit }));
     });
   }, [rows, items, itemFilter]);
+  /** Items such as shoes have no name on the back. */
+  const usesBackName = (itemId: string) => parseGarmentOptions(items.find(i => i.id === itemId)?.order_options)?.back_name !== false;
   const download = () => {
-    const toPrint = rows.filter(r => r.status === "ordered");
-    const csv = [["Item", "Fit / colour", "Size", "Name on back", "Member"], ...toPrint.map(r => [items.find(i => i.id === r.bar_item_id)?.name || "", fitLabel(items, r.bar_item_id, r.fit), r.size, r.back_name, r.club_members?.name || ""])]
+    const toPrint = rows.filter(r => r.status === "ordered" && (itemFilter === "all" || r.bar_item_id === itemFilter));
+    const withBack = toPrint.some(r => usesBackName(r.bar_item_id));
+    const csv = [["Item", "Fit / colour", "Size", ...(withBack ? ["Name on back"] : []), "Member"], ...toPrint.map(r => [items.find(i => i.id === r.bar_item_id)?.name || "", fitLabel(items, r.bar_item_id, r.fit), r.size, ...(withBack ? [usesBackName(r.bar_item_id) ? r.back_name : ""] : []), r.club_members?.name || ""])]
       .map(row => row.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
@@ -349,7 +352,7 @@ function ClubOrders({ clubId, items, money }: { clubId: string; items: Item[]; m
         {shown.map(r => (
           <div key={r.id} className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <div className="font-medium">{r.club_members?.name || "Member"} — "{r.back_name}"</div>
+              <div className="font-medium">{r.club_members?.name || "Member"}{usesBackName(r.bar_item_id) && r.back_name ? ` — "${r.back_name}"` : ""}</div>
               <div className="text-xs text-muted-foreground">{fitLabel(items, r.bar_item_id, r.fit)} {r.size} · {money(Number(r.unit_price))} · {format(new Date(r.created_at), "d MMM yyyy")}</div>
             </div>
             <Select value={r.status} onValueChange={v => setStatus(r.id, v)}>

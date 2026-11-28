@@ -642,9 +642,9 @@ export default function ScanPay() {
       if (error) throw error;
       localStorage.setItem(tabKey, JSON.stringify({ tab_id: data.tab_id, token: data.token }));
       setTab({ tab_id: data.tab_id, token: data.token, guest_name: data.guest_name, status: "open", total: 0, lines: [] });
-      toast.success(`Tab opened for ${data.guest_name} — tap items to add them.`);
+      toast.success(`Session opened for ${data.guest_name} — tap items to add them.`);
     } catch (err: any) {
-      toast.error(err.message || "Could not open a tab");
+      toast.error(err.message || "Could not open the session");
     } finally {
       setSubmitting(false);
     }
@@ -966,7 +966,7 @@ export default function ScanPay() {
       <div className="px-4 py-2 border-b bg-muted/30 flex items-center gap-2 text-[11px]">
         {!isSignedInMember && (
           <span className="truncate flex-1 text-muted-foreground">
-            Members: charge to your account with your membership number and a one-time code sent to your phone. Visitors: pay by card or open a tab.
+            Members: charge to your account with your membership number and a one-time code sent to your phone. Visitors: pay by card or open a session.
           </span>
         )}
         {showCounterEntry && <Button
@@ -1035,12 +1035,16 @@ export default function ScanPay() {
               <Card className="p-4 space-y-3 border-amber-500/40 bg-amber-500/5">
                 <div className="flex items-center gap-2">
                   <Receipt className="w-4 h-4 text-amber-600 shrink-0" />
-                  <p className="text-sm font-semibold">Staying for a while? Open a tab</p>
+                  <p className="text-sm font-semibold">
+                    {isSignedInMember
+                      ? "Open a tab to keep ordering"
+                      : "Please provide your name and telephone number to open the session"}
+                  </p>
                 </div>
                 <p className="text-[11px] text-muted-foreground">
                   {isSignedInMember
                     ? "Tap drinks all evening, then pay the whole tab at the end."
-                    : "Enter your name once, then just tap drinks all evening. Pay the whole tab at the end."}
+                    : "We ask once so the club can contact you about your order. Then just tap drinks and pay at the end."}
                 </p>
                 {!isSignedInMember && (
                   <div className="flex gap-2">
@@ -1067,7 +1071,7 @@ export default function ScanPay() {
                   onClick={openTabNow}
                 >
                   {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Receipt className="w-4 h-4" />}
-                  Open my tab
+                  {isSignedInMember ? "Open my tab" : "Open session"}
                 </Button>
               </Card>
             )}
@@ -1531,7 +1535,7 @@ export default function ScanPay() {
                     onClick={addToOpenTab}
                   >
                     <Receipt className="w-4 h-4" />
-                    {orderProcess ? (barOpen ? "Place order" : "Bar closed for orders") : tab ? "Add to my open tab" : isSignedInMember ? "Add to my tab" : "Open a tab for the evening"}
+                    {orderProcess ? (barOpen ? "Place order" : "Bar closed for orders") : tab ? "Add to my open tab" : isSignedInMember ? "Add to my tab" : "Open session"}
                   </Button>
 
                   <p className="text-[11px] text-muted-foreground text-center">
@@ -1610,7 +1614,7 @@ export default function ScanPay() {
                       else setCheckingOut(true);
                     }}
                   >
-                    <Receipt className="w-4 h-4" /> Open a tab
+                    <Receipt className="w-4 h-4" /> Open session
                   </Button>
                   <Button className="gap-2 h-11 flex-1" onClick={() => setCheckingOut(true)}>
                     <ShoppingCart className="w-4 h-4" /> Done — checkout

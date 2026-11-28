@@ -23114,6 +23114,7 @@ export type Database = {
         Args: { _member: string }
         Returns: number
       }
+      _tournament_entry_pilot: { Args: { p_champ: string }; Returns: boolean }
       _tournament_join_can_activate: {
         Args: { p_member_id: string }
         Returns: boolean

@@ -3739,6 +3739,20 @@
       "when": 1795893596536,
       "tag": "0533_shop_qr_guest_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 534,
+      "version": "7",
+      "when": 1795898466005,
+      "tag": "0534_sync_pairs_when_registrations_save",
+      "breakpoints": true
+    },
+    {
+      "idx": 535,
+      "version": "7",
+      "when": 1795898572264,
+      "tag": "0535_limit_pair_sync_to_pairing_writes",
+      "breakpoints": true
     }
   ]
 }

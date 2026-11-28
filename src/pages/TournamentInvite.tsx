@@ -42,6 +42,7 @@ import {
 } from "@/lib/tournaments/invite-link";
 import { doublesDivisions, fetchPairingState, partnersCompleteForPayment } from "@/lib/tournaments/doubles";
 import { DoublesPartnerPicker } from "@/components/tournaments/DoublesPartnerPicker";
+import { InviteContactDetails } from "@/components/tournaments/InviteContactDetails";
 
 
 
@@ -516,7 +517,16 @@ export default function TournamentInvite() {
             </p>
           </div>
         ) : null}
-        {children}
+        <InviteContactDetails token={token}
+          enabled={!isTest && !!data?.found && !["not_found", "revoked", "closed", "declined"].includes(state)}
+          name={data?.invitee_name} tournament={data?.tournament_name}
+          verify={verify} verifyLabel={inviteVerificationLabel(verificationKind)}
+          onSaved={async (phone) => {
+            if (phone.trim()) setVerify(phone.replace(/\D/g, "").slice(-4));
+            await refetch();
+          }}>
+          {children}
+        </InviteContactDetails>
       </Card>
     </div>
   );

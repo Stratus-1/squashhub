@@ -4,6 +4,8 @@ Last verified against the repository on 2026-08-25.
 
 ## System purpose
 
+External-player invitation contact completion uses token-bound `champ_actor_member` verification and audited, missing-only updates to the player's own `club_members` row. Public contact context exposes only missing-field booleans; existing contacts/account links, membership status and fees remain unchanged. No account or activation email is created by contact saving.
+
 Registration-only opening is an explicit public action recorded privately in `club_registration_openings`. The availability RPC reads its existence alongside existing SLA/trial gates; it does not create memberships, assign roles, sign agreements or change subscriptions. First-person registration then follows normal email verification and club approval.
 
 Vice Chairman and Club Manager are club-owned office assignments, mapped through the existing role writer to Chairman and Club Captain respectively. Vice Chairman detection includes the office field, active office and role assignments so existing financial write restrictions remain shared. Team/league captain roles remain independent.

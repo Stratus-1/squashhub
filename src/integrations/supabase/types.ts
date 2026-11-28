@@ -28089,6 +28089,10 @@ export type Database = {
           venue_name: string
         }[]
       }
+      tournament_invite_contact_context: {
+        Args: { p_token: string }
+        Returns: Json
+      }
       tournament_invite_directory: {
         Args: {
           p_club_id?: string
@@ -28198,6 +28202,15 @@ export type Database = {
       }
       tournament_invite_payment_context: {
         Args: { p_token: string; p_user_id?: string; p_verify?: string }
+        Returns: Json
+      }
+      tournament_invite_save_contact: {
+        Args: {
+          p_email: string
+          p_phone: string
+          p_token: string
+          p_verify: string
+        }
         Returns: Json
       }
       tournament_invite_scope_tree: {

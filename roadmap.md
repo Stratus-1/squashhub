@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Existing external-player tournament links: collect missing email/cell through verified, audited own-club updates; isolated save tests and Jordin's phone/desktop form verified. Database live; screen in preview only; no activation email sent/scheduled.
 - [x] Nelspruit footwear: editable special amount/end date, crossed-out normal price, server-authoritative discounted orders and checkout; default R1800 through 4 December 2026.
 - [x] Removed owner-approved old orphan NSA R160 / SSA R300 preload charges: 996 journal lines at 12 clubs, R114,540; all archived in finance audit, Martin PCC now R0. Actual payments and unrelated fees preserved.
 - [x] Investigate Martin's R460: old PCC NSA R160 + SSA R300 journals from 30 August, no matching fee-payment rows; activation/tournament did not create it. Kayla net R0 at Kentron/Uitsig; Jan Goosen has R110 credit. No balances changed; correction requires Willem's approval.

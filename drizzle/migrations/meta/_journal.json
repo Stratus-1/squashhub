@@ -3711,6 +3711,13 @@
       "when": 1795877602823,
       "tag": "0529_invite_confirm_gender",
       "breakpoints": true
+    },
+    {
+      "idx": 530,
+      "version": "7",
+      "when": 1795883351401,
+      "tag": "0530_tournament_invite_contacts",
+      "breakpoints": true
     }
   ]
 }

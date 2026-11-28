@@ -5043,3 +5043,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - 2026-11-27: Tournament card payments by players from another club opened the home club gateway ("Stitch is not configured for this club"). stitch-create-payment now routes tournament payments to the host club Stitch account via resolve_host_billing_member.
 
 - 2026-11-27: "Pay my partner too" refused despite setup partner_pay=true — step_pair_payment_context only read legacy registration.partner_member_id; now falls back to champ_doubles_pairs (migration 0525).
+
+### 28 Nov 2026 — Jolinda WhatsApp and No Frills link audit
+- Owner-authorised queued campaign dispatched from Willem's authenticated session through Communications: one WhatsApp sent, zero failures/skips; both Communications and WhatsApp logs say sent with a provider reference. This confirms provider acceptance, not handset receipt.
+- Checked nine previously problematic personal invitation links on the published site at phone size: Jolinda, Richard, Jordin, Starla, Berni, Michelle, Martin, Dawie and Vivian. All opened without runtime errors; Richard's supplied cellphone verification loaded the saved Jolinda pairing and payment choices. No accept, withdrawal, contact-save or payment action was performed.
+- Jordin's missing email/cell form, Starla's missing cellphone form and the open-entry searchable club picker are already present on the published site.
+- Remaining observation: Richard's unpaid invitation says "Not entered yet — pay your entry fee to confirm" and offers payment rather than a separate confirmation action. Do not equate a working link with completed registration or payment; no entry, fee or balance changes were made during this audit.

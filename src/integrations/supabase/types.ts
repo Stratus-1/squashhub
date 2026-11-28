@@ -18931,12 +18931,16 @@ export type Database = {
           back_name: string
           bar_item_id: string
           club_id: string
-          club_member_id: string
+          club_member_id: string | null
           created_at: string
           fit: string
+          guest_name: string | null
+          guest_phone: string | null
+          guest_tab_id: string | null
           id: string
           request_id: string
           size: string
+          source: string
           status: string
           unit_cost: number
           unit_price: number
@@ -18947,12 +18951,16 @@ export type Database = {
           back_name: string
           bar_item_id: string
           club_id: string
-          club_member_id: string
+          club_member_id?: string | null
           created_at?: string
           fit: string
+          guest_name?: string | null
+          guest_phone?: string | null
+          guest_tab_id?: string | null
           id?: string
           request_id: string
           size: string
+          source?: string
           status?: string
           unit_cost?: number
           unit_price: number
@@ -18963,12 +18971,16 @@ export type Database = {
           back_name?: string
           bar_item_id?: string
           club_id?: string
-          club_member_id?: string
+          club_member_id?: string | null
           created_at?: string
           fit?: string
+          guest_name?: string | null
+          guest_phone?: string | null
+          guest_tab_id?: string | null
           id?: string
           request_id?: string
           size?: string
+          source?: string
           status?: string
           unit_cost?: number
           unit_price?: number
@@ -18995,6 +19007,13 @@ export type Database = {
             columns: ["club_member_id"]
             isOneToOne: false
             referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shop_orders_guest_tab_id_fkey"
+            columns: ["guest_tab_id"]
+            isOneToOne: false
+            referencedRelation: "bar_guest_tabs"
             referencedColumns: ["id"]
           },
         ]
@@ -27842,6 +27861,17 @@ export type Database = {
         Args: { _at?: string; _options: Json; _regular: number }
         Returns: number
       }
+      shop_place_guest_order: {
+        Args: {
+          _bar_item_id: string
+          _code: string
+          _guest_name: string
+          _guest_phone: string
+          _lines: Json
+          _request_id: string
+        }
+        Returns: Json
+      }
       shop_place_order: {
         Args: {
           _bar_item_id: string
@@ -27851,6 +27881,7 @@ export type Database = {
         }
         Returns: number
       }
+      shop_qr_order_items: { Args: { _code: string }; Returns: Json }
       shop_reconcile_order_payments: {
         Args: { _club_id: string }
         Returns: undefined

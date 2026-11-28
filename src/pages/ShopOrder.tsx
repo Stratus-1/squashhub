@@ -30,8 +30,8 @@ import {
 const STATUS: Record<string, string> = {
   awaiting_payment: "Awaiting payment", ordered: "Ordered (paid)", with_printer: "With printer", ready: "Ready for collection", collected: "Collected", cancelled: "Cancelled",
 };
-type Item = { id: string; name: string; price: number; image_url: string | null; order_options: unknown };
-type OrderRow = { id: string; fit: string; size: string; back_name: string; unit_price: number; status: string; created_at: string; club_member_id: string; bar_item_id: string; club_members?: { name: string | null } | null };
+export type Item = { id: string; name: string; price: number; image_url: string | null; order_options: unknown };
+type OrderRow = { id: string; fit: string; size: string; back_name: string; unit_price: number; status: string; created_at: string; club_member_id: string; bar_item_id: string; club_members?: { name: string | null } | null; guest_name?: string | null; guest_phone?: string | null; source?: string | null };
 
 export default function ShopOrder() {
   const [params, setParams] = useSearchParams();
@@ -124,9 +124,11 @@ function fitLabel(items: Item[], itemId: string, fit: string) {
   return o?.fits.find(f => f.key === fit)?.label ?? fit;
 }
 
-function OrderForm({ item, opts, clubId, memberId, memberName, money, onDone }: {
+export function OrderForm({ item, opts, clubId, memberId, memberName, money, onDone, onPlace }: {
   item: Item; opts: GarmentOptions; clubId: string; memberId?: string; memberName: string;
   money: (n: number) => string; onDone: (dest: string) => void;
+  /** QR orders: place and pay through the caller (card online) instead of the member account flow. */
+  onPlace?: (lines: GarmentLine[], requestId: string) => Promise<void>;
 }) {
   const blank = (name = ""): GarmentLine & { confirmed: boolean } => ({ fit: opts.fits[0].key, size: "", back_name: name, confirmed: false });
   const [lines, setLines] = useState([blank(memberName.toUpperCase())]);
@@ -146,6 +148,13 @@ function OrderForm({ item, opts, clubId, memberId, memberName, money, onDone }: 
     setLines(prev => prev.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
   const submit = async () => {
+    if (onPlace) {
+      if (errors.some(Boolean)) { toast.error(errors.find(Boolean)!); return; }
+      setBusy(true);
+      try { await onPlace(lines.map(({ fit, size, back_name }) => ({ fit, size, back_name: needName ? back_name.trim() : "" })), requestId.current); }
+      catch (err: any) { toast.error(err?.message || "Could not place the order"); setBusy(false); }
+      return;
+    }
     if (!memberId) { toast.error("Please log in again to place this order."); return; }
     if (errors.some(Boolean)) { toast.error(errors.find(Boolean)!); return; }
     setBusy(true);
@@ -261,7 +270,7 @@ function OrderForm({ item, opts, clubId, memberId, memberName, money, onDone }: 
         <div><div className="text-sm text-muted-foreground">{lines.length} {unit}{lines.length > 1 ? "s" : ""}</div><div className="text-xl font-semibold">{money(total)}</div></div>
         <Button disabled={busy} onClick={submit}>{busy ? "Saving…" : "Order and pay"}</Button>
       </Card>
-      <p className="text-xs text-muted-foreground">Your order is only placed once it is paid by card/EFT or accepted on your member account.</p>
+      <p className="text-xs text-muted-foreground">{onPlace ? "Your order is only placed once it is paid online by card." : "Your order is only placed once it is paid by card/EFT or accepted on your member account."}</p>
 
       <Dialog open={!!chart} onOpenChange={o => !o && setChartFit(null)}>
         <DialogContent className="max-w-lg">
@@ -313,7 +322,7 @@ function ClubOrders({ clubId, items, money }: { clubId: string; items: Item[]; m
   const download = () => {
     const toPrint = rows.filter(r => r.status === "ordered" && (itemFilter === "all" || r.bar_item_id === itemFilter));
     const withBack = toPrint.some(r => usesBackName(r.bar_item_id));
-    const csv = [["Item", "Fit / colour", "Size", ...(withBack ? ["Name on back"] : []), "Member"], ...toPrint.map(r => [items.find(i => i.id === r.bar_item_id)?.name || "", fitLabel(items, r.bar_item_id, r.fit), r.size, ...(withBack ? [usesBackName(r.bar_item_id) ? r.back_name : ""] : []), r.club_members?.name || ""])]
+    const csv = [["Item", "Fit / colour", "Size", ...(withBack ? ["Name on back"] : []), "Name", "Cell", "Source"], ...toPrint.map(r => [items.find(i => i.id === r.bar_item_id)?.name || "", fitLabel(items, r.bar_item_id, r.fit), r.size, ...(withBack ? [usesBackName(r.bar_item_id) ? r.back_name : ""] : []), r.club_members?.name || r.guest_name || "", r.guest_phone || "", r.source === "qr" ? "QR order" : "Member"])]
       .map(row => row.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
@@ -352,7 +361,7 @@ function ClubOrders({ clubId, items, money }: { clubId: string; items: Item[]; m
         {shown.map(r => (
           <div key={r.id} className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <div className="font-medium">{r.club_members?.name || "Member"}{usesBackName(r.bar_item_id) && r.back_name ? ` — "${r.back_name}"` : ""}</div>
+              <div className="font-medium">{r.club_members?.name || r.guest_name || "Member"}{r.source === "qr" ? ` · QR order · ${r.guest_phone ?? ""}` : ""}{usesBackName(r.bar_item_id) && r.back_name ? ` — "${r.back_name}"` : ""}</div>
               <div className="text-xs text-muted-foreground">{fitLabel(items, r.bar_item_id, r.fit)} {r.size} · {money(Number(r.unit_price))} · {format(new Date(r.created_at), "d MMM yyyy")}</div>
             </div>
             <Select value={r.status} onValueChange={v => setStatus(r.id, v)}>

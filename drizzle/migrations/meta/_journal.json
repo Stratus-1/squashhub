@@ -3732,6 +3732,13 @@
       "when": 1795889115173,
       "tag": "0532_tournament_entry_guest_family_pilot",
       "breakpoints": true
+    },
+    {
+      "idx": 533,
+      "version": "7",
+      "when": 1795893596536,
+      "tag": "0533_shop_qr_guest_orders",
+      "breakpoints": true
     }
   ]
 }

@@ -25,6 +25,10 @@ import { toast } from "sonner";
 import { Loader2, Minus, Plus, CreditCard, Wallet, CheckCircle2, ArrowLeft, ShoppingCart, X, Receipt, Store, ScanBarcode } from "lucide-react";
 import { formatMoney } from "@/lib/qr-shortcodes";
 import { rememberPayReturnTarget } from "@/lib/stitch-checkout";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { OrderForm, type Item as ShopItem } from "@/pages/ShopOrder";
+import { parseGarmentOptions, type GarmentLine } from "@/lib/shop/garment-order";
+import { shopPrice } from "@/lib/shop/special-price";
 import { BarOtpDialog } from "@/components/bar/BarOtpDialog";
 import { ProductScanDialog } from "@/components/bar/ProductScanDialog";
 import type { BarDivision } from "@/lib/bar-categories";
@@ -378,7 +382,44 @@ export default function ScanPay() {
         ? `${cartLines[0].qty}× ${cartLines[0].item.name}`
         : `${count} items`;
 
-  const bump = (id: string, delta: number) =>
+  // Shop items made to order (shoes, shirts): QR buyers choose size/colour and pay online by card.
+  const { data: orderItems } = useQuery({
+    queryKey: ["shop-qr-order-items", code],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).rpc("shop_qr_order_items", { _code: code });
+      if (error) throw error;
+      return (data ?? []) as ShopItem[];
+    },
+    enabled: !!code,
+  });
+  const orderable = useMemo(() => new Map((orderItems ?? []).map((i) => [i.id, i])), [orderItems]);
+  const [shopOrderItem, setShopOrderItem] = useState<ShopItem | null>(null);
+  const placeShopOrder = async (lines: GarmentLine[], requestId: string) => {
+    if (!shopOrderItem) return;
+    const name = (member?.name || signedInName || visitorName).trim();
+    const phone = visitorPhone.trim();
+    if (!name || !phone) throw new Error("Please enter your name and cell number at the top first.");
+    const { data: tabRes, error } = await (supabase as any).rpc("shop_place_guest_order", {
+      _code: code, _bar_item_id: shopOrderItem.id, _lines: lines, _request_id: requestId, _guest_name: name, _guest_phone: phone,
+    });
+    if (error) throw error;
+    rememberPayReturnTarget(`${window.location.origin}/s/${code}/success`);
+    const { data: res, error: payErr } = await supabase.functions.invoke("bar-card-pay", {
+      body: { code, tab_id: tabRes.tab_id, tab_token: tabRes.token, return_url: "https://squashhub.co.za/pay/return" },
+    });
+    if (payErr) throw payErr;
+    if ((res as any)?.error) throw new Error((res as any).error);
+    const redirect = (res as any)?.redirect_url;
+    if (!redirect) throw new Error("Card payment could not be started");
+    const total = shopPrice(Number(shopOrderItem.price), shopOrderItem.order_options) * lines.length;
+    if ((res as any)?.sale_id) localStorage.setItem(PENDING_SALE_KEY, JSON.stringify({ saleId: (res as any).sale_id, itemName: shopOrderItem.name, total, code, ts: Date.now(), tab: true }));
+    window.location.assign(String(redirect));
+  };
+  const bump = (id: string, delta: number) => {
+    if (delta > 0 && orderable.has(id)) { setShopOrderItem(orderable.get(id)!); return; }
+    setCartBump(id, delta);
+  };
+  const setCartBump = (id: string, delta: number) =>
     setCart((prev) => {
       const next = Math.max(0, Math.min(500, (prev[id] || 0) + delta));
       if (next === 0) {
@@ -1291,7 +1332,7 @@ export default function ScanPay() {
                   }).map((m) => {
                     const qty = cart[m.id] || 0;
                     // Prepared food holds no inventory; specials derive availability from their components.
-                    const out = m.item_kind !== "made_to_order" && m.item_kind !== "special"
+                    const out = m.item_kind !== "made_to_order" && m.item_kind !== "special" && !orderable.has(m.id)
                       && typeof m.stock_qty === "number" && m.stock_qty <= 0;
                     return (
                       <Card
@@ -1585,6 +1626,24 @@ export default function ScanPay() {
           </div>
         </div>
       )}
+      <Dialog open={!!shopOrderItem} onOpenChange={(o) => !o && setShopOrderItem(null)}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Order {shopOrderItem?.name}</DialogTitle></DialogHeader>
+          {!(member?.name || signedInName || visitorName.trim()) || !visitorPhone.trim()
+            ? <div className="space-y-2">
+                <p className="text-sm">Please give your name and cell number so the club can contact you about this order.</p>
+                <div className="flex gap-2">
+                  <Input value={visitorName} onChange={(e) => setVisitorName(e.target.value)} placeholder="Your name" className="h-10" />
+                  <Input value={visitorPhone} onChange={(e) => setVisitorPhone(e.target.value)} placeholder="Cell number" type="tel" inputMode="tel" autoComplete="tel" className="h-10" />
+                </div>
+              </div>
+            : null}
+          {shopOrderItem && club && (() => { const opts = parseGarmentOptions(shopOrderItem.order_options); return opts
+            ? <OrderForm key={shopOrderItem.id} item={shopOrderItem} opts={opts} clubId={club.id} memberName={(member?.name || signedInName || visitorName).trim()}
+                money={(n) => formatMoney(n, currency)} onDone={() => setShopOrderItem(null)} onPlace={placeShopOrder} />
+            : <p className="text-sm text-muted-foreground">This item can't be ordered right now.</p>; })()}
+        </DialogContent>
+      </Dialog>
       <ProductScanDialog
         open={scanOpen}
         onOpenChange={setScanOpen}

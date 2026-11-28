@@ -25,6 +25,7 @@ import { rowStages } from "@/lib/smart-builder/structure-rows";
 import { proposedKnockoutRound1, previewTimedGames, followUpStageGroups, attachFollowUpStages } from "@/lib/smart-builder/step-draw";
 import { SchedulingPreferencesSection } from "./SchedulingPreferencesSection";
 import { syncPlayoffPlaceholders } from "@/lib/smart-builder/playoff-placeholders";
+import { attachTimelinePlayoffs, createPlannedPlayoffFixtures } from "@/lib/smart-builder/attach-timeline-playoffs";
 import { commitStructured, supabaseDb } from "@/lib/tournaments/structured-db";
 import { distributeIntoPools, moveToPool, normalisePoolAllocation, type PoolAllocationMode } from "@/lib/tournaments/pools";
 import { venueBlocker } from "@/lib/tournaments/bookable-courts";
@@ -621,10 +622,12 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
       const staged = attachFollowUpStages(finalDrawSpec(meta.name, seeded, version, poolMode), divs, followers, version, meta.end);
       if (staged.skipped.length) toast.error(`Not linked as a later stage (set it up after Stage 1 finishes): ${staged.skipped.join(", ")}`);
       const spec = staged.spec;
+      let setupPlan: any = null;
       { // Tie-break rules from the setup (device answers, else the plan saved on the tournament).
         const { data: lt } = await fromExt("tournaments").select("beta_lifecycle").eq("id", tournamentId).maybeSingle();
         const plan: any = readStepPlan(clubId, tournamentId) ?? (lt as any)?.beta_lifecycle?.format_plan ?? null;
         spec.tieBreaks = normaliseTieBreaks(plan?.tieBreaks);
+        setupPlan = plan;
       }
       const entries = seeded.flatMap((d) => d.units.map((u, k) => ({ member: u.member, partner: u.partner, group: d.group, order: k })));
       const { error } = await (supabase as any).rpc("step_prepare_draw", { p_champ_id: tournamentId, p_spec: spec, p_entries: entries, p_rebuild: hasDraw });
@@ -645,6 +648,15 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
       // Complete structure: predefined play-off stages get provisional TBD fixtures now (placeholders, no players).
       try { const ph = await syncPlayoffPlaceholders(tournamentId); if (ph.created) toast.success(`${ph.created} play-off fixtures added (players to be decided)`); }
       catch (e: any) { toast.error(`Play-off fixtures not added: ${e.message ?? e}`); }
+      // Play-offs planned in setup (timeline rows): attach them now and list their fixtures with descriptions
+      // ("Pool A #1 v Pool B #2") and planned dates, so the organiser sees the whole draw and can move games upfront.
+      if (setupPlan) {
+        try {
+          await attachTimelinePlayoffs(tournamentId, setupPlan);
+          const n = await createPlannedPlayoffFixtures(tournamentId, setupPlan);
+          if (n) toast.success(`${n} planned play-off fixtures listed (players to be decided)`);
+        } catch (e: any) { toast.error(`Planned play-off fixtures not listed: ${e.message ?? e}`); }
+      }
       // Universal fixed-stage rule: games of any fixed date/window/courts stage get real slots before any notice.
       for (const r of await allocateAllFixedStages(tournamentId)) {
         if (r.issues?.length) toast.error(`Games not given times — ${r.issues.join(" ")} Add courts, widen the time window or add a match date.`);

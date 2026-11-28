@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Queue Jolinda's existing tournament link by WhatsApp through Communications (owner authorised); Richard Swart matches the supplied phone and has a Uitsig tournament record. Campaign scheduled; delivery not yet confirmed.
 - [x] Existing external-player tournament links: collect missing email/cell through verified, audited own-club updates; isolated save tests and Jordin's phone/desktop form verified. Database live; screen in preview only; no activation email sent/scheduled.
 - [x] Nelspruit footwear: editable special amount/end date, crossed-out normal price, server-authoritative discounted orders and checkout; default R1800 through 4 December 2026.
 - [x] Removed owner-approved old orphan NSA R160 / SSA R300 preload charges: 996 journal lines at 12 clubs, R114,540; all archived in finance audit, Martin PCC now R0. Actual payments and unrelated fees preserved.

@@ -282,7 +282,8 @@ function OrderForm({ item, opts, clubId, memberId, memberName, money, onDone }: 
 function ClubOrders({ clubId, items, money }: { clubId: string; items: Item[]; money: (n: number) => string }) {
   const qc = useQueryClient();
   const [filter, setFilter] = useState("open");
-  const { data: rows = [] } = useQuery({
+  const [itemFilter, setItemFilter] = useState("all");
+  const { data: allRows = [] } = useQuery({
     queryKey: ["shop-club-orders", clubId],
     queryFn: async () => {
       await (supabase as any).rpc("shop_reconcile_order_payments", { _club_id: clubId });
@@ -291,6 +292,7 @@ function ClubOrders({ clubId, items, money }: { clubId: string; items: Item[]; m
       return (data || []) as OrderRow[];
     },
   });
+  const rows = allRows.filter(r => itemFilter === "all" || r.bar_item_id === itemFilter);
   const shown = rows.filter(r => filter === "all" || (filter === "open" ? !["collected", "cancelled"].includes(r.status) : r.status === filter));
   const setStatus = async (id: string, status: string) => {
     const { error } = await (supabase as any).rpc("shop_set_order_status", { _order_id: id, _status: status });
@@ -299,28 +301,38 @@ function ClubOrders({ clubId, items, money }: { clubId: string; items: Item[]; m
   };
   const counts = useMemo(() => {
     const toPrint = rows.filter(r => r.status === "ordered").map(r => ({ ...r, member: r.club_members?.name || "" }));
-    return items.flatMap(it => {
+    return items.filter(it => itemFilter === "all" || it.id === itemFilter).flatMap(it => {
       const opts = parseGarmentOptions(it.order_options);
       if (!opts) return [];
       const prefix = items.length > 1 ? `${it.name} · ` : "";
       return sizeCounts(toPrint.filter(r => r.bar_item_id === it.id), opts).map(c => ({ ...c, fit: prefix + c.fit }));
     });
-  }, [rows, items]);
+  }, [rows, items, itemFilter]);
   const download = () => {
     const toPrint = rows.filter(r => r.status === "ordered");
     const csv = [["Item", "Fit / colour", "Size", "Name on back", "Member"], ...toPrint.map(r => [items.find(i => i.id === r.bar_item_id)?.name || "", fitLabel(items, r.bar_item_id, r.fit), r.size, r.back_name, r.club_members?.name || ""])]
       .map(row => row.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-    a.download = `printer-list-${format(new Date(), "yyyy-MM-dd")}.csv`;
+    const itemName = itemFilter === "all" ? "" : `${(items.find(i => i.id === itemFilter)?.name || "item").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-`;
+    a.download = `printer-list-${itemName}${format(new Date(), "yyyy-MM-dd")}.csv`;
     a.click();
   };
   return (
     <div className="space-y-3">
+      {items.length > 1 && (
+        <Select value={itemFilter} onValueChange={setItemFilter}>
+          <SelectTrigger className="w-64" aria-label="Order item"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All items</SelectItem>
+            {items.map(it => <SelectItem key={it.id} value={it.id}>{it.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      )}
       <Card className="p-4 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <span className="font-medium">Not yet sent to the printer</span>
-          <Button size="sm" variant="outline" className="gap-1" onClick={download} disabled={!counts.length}><Download className="w-3.5 h-3.5" />Printer list</Button>
+          <Button size="sm" variant="outline" className="gap-1" onClick={download} disabled={!rows.some(r => r.status === "ordered")}><Download className="w-3.5 h-3.5" />Order list</Button>
         </div>
         <div className="flex flex-wrap gap-2">{counts.length ? counts.map(c => <Badge key={c.fit + c.size} variant="secondary">{c.fit} {c.size}: {c.count}</Badge>) : <span className="text-sm text-muted-foreground">None</span>}</div>
       </Card>

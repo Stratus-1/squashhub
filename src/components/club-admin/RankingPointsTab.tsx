@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { RatingLadderSettingsCard } from "@/components/club-admin/RatingLadderSettingsCard";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
@@ -252,6 +253,7 @@ export function RankingPointsTab({ clubId }: Props) {
 
         {/* SETTINGS */}
         <TabsContent value="settings" className="space-y-4 pt-3">
+          <RatingLadderSettingsCard clubId={clubId} />
           <Card className="p-4 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>

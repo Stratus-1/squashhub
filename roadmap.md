@@ -310,3 +310,6 @@
 - [ ] Resolve No Frills draw pairing warning: verify reciprocal pairs in the organiser view, refresh stale validation, and generate nothing without Willem’s explicit action.
 - [ ] Confirm no player emails were sent during the No Frills pairing/draw checks.
 - [ ] Fix No Frills invitation stage: recognise players already invited and stop Invite players opening a blank screen; reproduce before changing and verify without sending messages.
+
+- [ ] Replace old Player Ratings points with the new 1000–600 rating (owner said yes 29 Nov 2026); scope to confirm before touching existing points data.
+- [ ] Total revamp: one simplified Ladder & Rating setup (owner 29 Nov 2026); awaiting layout choice, Riverside pilot first.

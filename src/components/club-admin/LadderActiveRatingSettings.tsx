@@ -11,6 +11,8 @@ interface Props {
   draft: LadderConfig;
   set: <K extends keyof LadderConfig>(key: K, value: LadderConfig[K]) => void;
   savedRatingEnabled: boolean;
+  /** Ladder page shows only "active"; Player Ratings shows only "rating". */
+  section?: "active" | "rating";
 }
 
 function Num({ label, value, onChange, min, max, hint }: { label: string; value: number; onChange: (n: number) => void; min: number; max: number; hint?: string }) {
@@ -25,12 +27,13 @@ function Num({ label, value, onChange, min, max, hint }: { label: string; value:
 }
 
 /** "Who is on the ladder" (active players / Unranked rule) and the admin-set Rating scale and sources. */
-export function LadderActiveRatingSettings({ clubId, draft, set, savedRatingEnabled }: Props) {
+export function LadderActiveRatingSettings({ clubId, draft, set, savedRatingEnabled, section }: Props) {
   const seed = useSeedRatings(clubId);
   const scaleInvalid = draft.rating_top <= draft.rating_bottom;
 
   return (
     <>
+      {section !== "rating" && (
       <div className="rounded-md border p-3 space-y-3">
         <div className="flex items-center gap-3">
           <div className="flex-1 min-w-0">
@@ -78,7 +81,9 @@ export function LadderActiveRatingSettings({ clubId, draft, set, savedRatingEnab
           </div>
         )}
       </div>
+      )}
 
+      {section !== "active" && (
       <div className="rounded-md border p-3 space-y-3">
         <div className="flex items-center gap-3">
           <div className="flex-1 min-w-0">
@@ -123,6 +128,7 @@ export function LadderActiveRatingSettings({ clubId, draft, set, savedRatingEnab
           </>
         )}
       </div>
+      )}
     </>
   );
 }

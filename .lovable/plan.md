@@ -2,7 +2,9 @@
 
 ## What changes for admins (Club Admin → Ladder settings)
 
-One simple card with three sections:
+Two main switches at the top: **Ladder active** and **Rating active**, each on or off independently. When one is off, its settings and column are hidden and nothing moves it. Rating starts off.
+
+Then one simple card with three sections:
 
 **1. Who is on the ladder**
 - Switch: **Only active players on the ladder** (default OFF, so nothing changes until a club turns it on).
@@ -44,7 +46,7 @@ Tournament – Doubles        [ ]      [ ]
 - Riverside pilots this first, then it rolls out to all clubs.
 
 ## Technical details
-- `ladder_configs` gains: `active_only boolean default false`, `unranked_entry_mode text default 'manual'` (manual|challenge|after_results), `unranked_entry_results int default 3`, `unranked_entry_approval text default 'admin'` (auto|admin), `rating_provisional_results int default 3`, `rating_top int default 1000`, `rating_bottom int default 600`, and source flags split by singles and doubles for ladder (`ladder_from_league_doubles`, `ladder_from_tournament_doubles`; the existing flags then mean singles) and for rating (`rating_from_challenges`, `rating_from_league_singles`/`_doubles`, `rating_from_tournament_singles`/`_doubles`). The changes only add columns.
+- `ladder_configs` gains: `rating_enabled boolean default false` (the ladder switch reuses the existing `is_active`), `active_only boolean default false`, `unranked_entry_mode text default 'manual'` (manual|challenge|after_results), `unranked_entry_results int default 3`, `unranked_entry_approval text default 'admin'` (auto|admin), `rating_provisional_results int default 3`, `rating_top int default 1000`, `rating_bottom int default 600`, and source flags split by singles and doubles for ladder (`ladder_from_league_doubles`, `ladder_from_tournament_doubles`; the existing flags then mean singles) and for rating (`rating_from_challenges`, `rating_from_league_singles`/`_doubles`, `rating_from_tournament_singles`/`_doubles`). The changes only add columns.
 - New `club_member_ratings` table (club_member_id, club_id, rating, updated_at) plus `club_member_rating_history`. It is club-scoped under RLS, ladder admins can write it, and members of the same club can read it. Ratings are never stored on profiles.
 - "Has stats" = any `club_champs_matches`, league rubber or challenge result, or an imported external result (SportyHQ via `external_ids`/imported matches), worked out by one security-definer view `club_member_activity`.
 - `apply_ladder_result` reads the split flags so doubles never moves the ladder unless that box is ticked. A new `apply_rating_result` uses an Elo-style change (K-factor fixed for now) clamped to the admin's scale, and is called from the same result hooks.

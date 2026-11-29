@@ -33,7 +33,11 @@ export function RatingLadderSettingsCard({ clubId }: { clubId: string }) {
 
   return (
     <Card className="p-4 space-y-4">
-      <h3 className="text-sm font-semibold">Rating rules</h3>
+      <h3 className="text-sm font-semibold">Rating</h3>
+      <LadderActiveRatingSettings clubId={clubId} draft={draft} set={set} savedRatingEnabled={!!config?.rating_enabled} section="rating" />
+      <details className="rounded-md border p-3">
+        <summary className="cursor-pointer text-sm font-medium">More rating options</summary>
+        <div className="space-y-4 pt-3">
       <div className="flex items-center gap-3 rounded-md border p-3">
         <div className="flex-1 min-w-0">
           <p className="text-sm font-medium">Challenges affect club ratings</p>
@@ -79,7 +83,6 @@ export function RatingLadderSettingsCard({ clubId }: { clubId: string }) {
         </div>
       )}
 
-      <LadderActiveRatingSettings clubId={clubId} draft={draft} set={set} savedRatingEnabled={!!config?.rating_enabled} section="rating" />
 
       <div className="flex items-center gap-3 rounded-md border p-3">
         <div className="flex-1 min-w-0">
@@ -89,11 +92,14 @@ export function RatingLadderSettingsCard({ clubId }: { clubId: string }) {
         <Switch checked={draft.ranking_auto_approve} onCheckedChange={(v) => set("ranking_auto_approve", v)} />
       </div>
 
+        </div>
+      </details>
+
       <div className="flex justify-end gap-2">
         {dirty && <Button variant="ghost" size="sm" onClick={() => config && setDraft(config)}>Cancel</Button>}
         <Button size="sm" disabled={!dirty || update.isPending || draft.rating_top <= draft.rating_bottom}
           onClick={() => { const { id, club_id, ...patch } = draft; update.mutate(patch); }}>
-          {update.isPending ? "Saving…" : "Save rating rules"}
+          {update.isPending ? "Saving…" : "Save rating"}
         </Button>
       </div>
     </Card>

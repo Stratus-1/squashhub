@@ -68,7 +68,7 @@ export function LadderConfigCard({ clubId }: Props) {
     <Card className="p-4 space-y-4">
       <div className="flex items-center gap-2">
         <Trophy className="w-4 h-4 text-primary" />
-        <h3 className="font-semibold text-sm">Ladder & Challenge Rules</h3>
+        <h3 className="font-semibold text-sm">Ladder</h3>
       </div>
 
       <div className="flex items-center gap-3 rounded-md border border-primary/30 bg-primary/5 p-3">
@@ -93,6 +93,80 @@ export function LadderConfigCard({ clubId }: Props) {
         />
       </div>
 
+      <div className="flex items-center gap-3 rounded-md border p-3">
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-medium">Challenges open</p>
+          <p className="text-[11px] text-muted-foreground">
+            Turn off to pause new challenges without losing the ladder.
+          </p>
+        </div>
+        <Switch checked={draft.is_active} onCheckedChange={(v) => set("is_active", v)} />
+      </div>
+
+
+      <LadderActiveRatingSettings clubId={clubId} draft={draft} set={set} savedRatingEnabled={!!config?.rating_enabled} section="active" />
+
+      <div className="rounded-md border p-3 space-y-3">
+        <div>
+          <p className="text-sm font-medium">What moves the club ladder</p>
+          <p className="text-[11px] text-muted-foreground">
+            Switch on each kind of result that may move the ladder, and choose whether it applies straight away or
+            waits for admin approval in "Pending ladder moves". Only a lower-ranked winner moves up, and only between
+            two ranked members of the same ladder group. Each tournament and Club League can also be switched off
+            or set to update only at the end in its own settings.
+          </p>
+        </div>
+        {([
+          { key: "ladder_from_challenges", approval: "challenge_approval", move: null, title: "Ladder challenges", hint: "Confirmed challenge results." },
+          { key: "ladder_from_tournaments", approval: "tournament_approval", move: "tournament_movement_policy", title: "Tournaments", hint: "Singles results between club members." },
+          { key: "ladder_from_leagues", approval: "club_league_approval", move: "league_movement_policy", title: "Club Leagues", hint: "Club-mate rubbers in the club's own leagues." },
+          { key: "ladder_from_system_leagues", approval: "system_league_approval", move: "league_movement_policy", title: "System Leagues", hint: "Only rubbers between two members of this club." },
+        ] as const).map((row) => (
+          <div key={row.key} className="rounded-md border p-2.5 space-y-2">
+            <div className="flex items-center gap-3">
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-semibold">{row.title}</p>
+                <p className="text-[10px] text-muted-foreground">{row.hint}</p>
+              </div>
+              <Switch checked={draft[row.key]} onCheckedChange={(v) => set(row.key, v)} />
+            </div>
+            {draft[row.key] && (
+              <div className="grid gap-2 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label className="text-xs">Approval</Label>
+                  <Select value={draft[row.approval]} onValueChange={(v) => set(row.approval, v as LadderConfig["challenge_approval"])}>
+                    <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="auto">Apply automatically</SelectItem>
+                      <SelectItem value="approve">Admin approves first</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {row.move && (
+                  <div className="space-y-1">
+                    <Label className="text-xs">When the lower-ranked player wins</Label>
+                    <Select
+                      value={draft[row.move] ?? "inherit"}
+                      onValueChange={(v) => set(row.move!, (v === "inherit" ? null : v) as LadderConfig["league_movement_policy"])}
+                    >
+                      <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="inherit">Same as challenges ({draft.movement_policy === "swap" ? "swap" : "take the spot"})</SelectItem>
+                        <SelectItem value="swap">Swap the two positions</SelectItem>
+                        <SelectItem value="insert">Take the spot, others move down</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <details className="rounded-md border p-3 group">
+        <summary className="cursor-pointer text-sm font-medium">More challenge rules</summary>
+        <div className="space-y-4 pt-3">
       <p className="text-xs text-muted-foreground">{describeLadderRule(draft)}</p>
 
       {draft.format === "pyramid" && (
@@ -158,76 +232,8 @@ export function LadderConfigCard({ clubId }: Props) {
         {numberField("Rematch cooldown (days)", "rematch_cooldown_days", "0 = no cooldown.", 0, 365)}
       </div>
 
-      <LadderActiveRatingSettings clubId={clubId} draft={draft} set={set} savedRatingEnabled={!!config?.rating_enabled} section="active" />
-
-      <div className="rounded-md border p-3 space-y-3">
-        <div>
-          <p className="text-sm font-medium">What moves the club ladder</p>
-          <p className="text-[11px] text-muted-foreground">
-            Switch on each kind of result that may move the ladder, and choose whether it applies straight away or
-            waits for admin approval in "Pending ladder moves". Only a lower-ranked winner moves up, and only between
-            two ranked members of the same ladder group. Each tournament and Club League can also be switched off
-            or set to update only at the end in its own settings.
-          </p>
         </div>
-        {([
-          { key: "ladder_from_challenges", approval: "challenge_approval", move: null, title: "Ladder challenges", hint: "Confirmed challenge results." },
-          { key: "ladder_from_tournaments", approval: "tournament_approval", move: "tournament_movement_policy", title: "Tournaments", hint: "Singles results between club members." },
-          { key: "ladder_from_leagues", approval: "club_league_approval", move: "league_movement_policy", title: "Club Leagues", hint: "Club-mate rubbers in the club's own leagues." },
-          { key: "ladder_from_system_leagues", approval: "system_league_approval", move: "league_movement_policy", title: "System Leagues", hint: "Only rubbers between two members of this club." },
-        ] as const).map((row) => (
-          <div key={row.key} className="rounded-md border p-2.5 space-y-2">
-            <div className="flex items-center gap-3">
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold">{row.title}</p>
-                <p className="text-[10px] text-muted-foreground">{row.hint}</p>
-              </div>
-              <Switch checked={draft[row.key]} onCheckedChange={(v) => set(row.key, v)} />
-            </div>
-            {draft[row.key] && (
-              <div className="grid gap-2 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label className="text-xs">Approval</Label>
-                  <Select value={draft[row.approval]} onValueChange={(v) => set(row.approval, v as LadderConfig["challenge_approval"])}>
-                    <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="auto">Apply automatically</SelectItem>
-                      <SelectItem value="approve">Admin approves first</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                {row.move && (
-                  <div className="space-y-1">
-                    <Label className="text-xs">When the lower-ranked player wins</Label>
-                    <Select
-                      value={draft[row.move] ?? "inherit"}
-                      onValueChange={(v) => set(row.move!, (v === "inherit" ? null : v) as LadderConfig["league_movement_policy"])}
-                    >
-                      <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="inherit">Same as challenges ({draft.movement_policy === "swap" ? "swap" : "take the spot"})</SelectItem>
-                        <SelectItem value="swap">Swap the two positions</SelectItem>
-                        <SelectItem value="insert">Take the spot, others move down</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-
-      <div className="flex items-center gap-3 rounded-md border p-3">
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium">Challenges open</p>
-          <p className="text-[11px] text-muted-foreground">
-            Turn off to pause new challenges without losing the ladder.
-          </p>
-        </div>
-        <Switch checked={draft.is_active} onCheckedChange={(v) => set("is_active", v)} />
-      </div>
-
+      </details>
 
       <div className="flex justify-end gap-2">
         {dirty && (

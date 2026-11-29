@@ -312,4 +312,4 @@
 - [ ] Fix No Frills invitation stage: recognise players already invited and stop Invite players opening a blank screen; reproduce before changing and verify without sending messages.
 
 - [ ] Replace old Player Ratings points with the new 1000–600 rating (owner said yes 29 Nov 2026); scope to confirm before touching existing points data.
-- [ ] Total revamp: one simplified Ladder & Rating setup (owner 29 Nov 2026); awaiting layout choice, Riverside pilot first.
+- [x] Simplified Ladder and Rating cards (essentials first, extras under "More…"); Riverside check pending.

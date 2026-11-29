@@ -12,6 +12,7 @@ One simple card with three sections:
   - *Manual only*: the admin adds each player.
   - *Challenge only*: an Unranked player may challenge the bottom player(s) and enters the ladder by winning (or at the bottom after playing).
   - *After X results* (default 3): the player joins the bottom of the ladder automatically once they have X results from the ticked sources.
+  - **Auto apply / Admin approval** switch: with Auto apply the player joins straight away. With Admin approval they wait in a "Ready to join" list until an admin approves.
   - Counts include results from before the rule was switched on, but nobody is placed until the admin saves the rule. A preview lists who would join.
 
 **2. Rating scale**
@@ -30,6 +31,7 @@ League – Doubles            [ ]      [ ]
 Tournament – Singles        [ ]      [x]
 Tournament – Doubles        [ ]      [ ]
 ```
+- Each row also has an **Auto apply / Admin approval** choice that covers both ladder and rating changes. This reuses the existing per-source approval settings.
 - These are suggested defaults only. Tournaments can be set to change Rating but not Ladder, as you proposed.
 - The existing ladder sources and approval steps for challenges, club leagues, system leagues and tournaments stay in place. The table replaces those scattered switches with one view and adds the Singles/Doubles split.
 
@@ -42,7 +44,7 @@ Tournament – Doubles        [ ]      [ ]
 - Riverside pilots this first, then it rolls out to all clubs.
 
 ## Technical details
-- `ladder_configs` gains: `active_only boolean default false`, `unranked_entry_mode text default 'manual'` (manual|challenge|after_results), `unranked_entry_results int default 3`, `rating_provisional_results int default 3`, `rating_top int default 1000`, `rating_bottom int default 600`, and source flags split by singles and doubles for ladder (`ladder_from_league_doubles`, `ladder_from_tournament_doubles`; the existing flags then mean singles) and for rating (`rating_from_challenges`, `rating_from_league_singles`/`_doubles`, `rating_from_tournament_singles`/`_doubles`). The changes only add columns.
+- `ladder_configs` gains: `active_only boolean default false`, `unranked_entry_mode text default 'manual'` (manual|challenge|after_results), `unranked_entry_results int default 3`, `unranked_entry_approval text default 'admin'` (auto|admin), `rating_provisional_results int default 3`, `rating_top int default 1000`, `rating_bottom int default 600`, and source flags split by singles and doubles for ladder (`ladder_from_league_doubles`, `ladder_from_tournament_doubles`; the existing flags then mean singles) and for rating (`rating_from_challenges`, `rating_from_league_singles`/`_doubles`, `rating_from_tournament_singles`/`_doubles`). The changes only add columns.
 - New `club_member_ratings` table (club_member_id, club_id, rating, updated_at) plus `club_member_rating_history`. It is club-scoped under RLS, ladder admins can write it, and members of the same club can read it. Ratings are never stored on profiles.
 - "Has stats" = any `club_champs_matches`, league rubber or challenge result, or an imported external result (SportyHQ via `external_ids`/imported matches), worked out by one security-definer view `club_member_activity`.
 - `apply_ladder_result` reads the split flags so doubles never moves the ladder unless that box is ticked. A new `apply_rating_result` uses an Elo-style change (K-factor fixed for now) clamped to the admin's scale, and is called from the same result hooks.

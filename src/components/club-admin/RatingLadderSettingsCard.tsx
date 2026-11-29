@@ -9,8 +9,9 @@ import { Loader2 } from "lucide-react";
 import { useLadderConfig, useUpdateLadderConfig } from "@/hooks/use-ladder-config";
 import type { LadderConfig } from "@/lib/ladder/eligibility";
 import { LadderActiveRatingSettings } from "@/components/club-admin/LadderActiveRatingSettings";
+import { RatingListCard } from "@/components/club-admin/RatingListCard";
 
-/** Rating switches stored on the club ladder config, shown on Player Ratings (not on the Ladder page). */
+/** Rating switches and the rating list, shown on Player Ratings (not on the Ladder page). */
 export function RatingLadderSettingsCard({ clubId }: { clubId: string }) {
   const { data: config, isLoading } = useLadderConfig(clubId);
   const update = useUpdateLadderConfig(clubId);
@@ -32,6 +33,7 @@ export function RatingLadderSettingsCard({ clubId }: { clubId: string }) {
   );
 
   return (
+    <div className="space-y-4">
     <Card className="p-4 space-y-4">
       <h3 className="text-sm font-semibold">Rating</h3>
       <LadderActiveRatingSettings clubId={clubId} draft={draft} set={set} savedRatingEnabled={!!config?.rating_enabled} section="rating" />
@@ -44,5 +46,8 @@ export function RatingLadderSettingsCard({ clubId }: { clubId: string }) {
         </Button>
       </div>
     </Card>
+
+    <RatingListCard clubId={clubId} />
+    </div>
   );
 }

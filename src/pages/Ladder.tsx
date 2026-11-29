@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Loader2, Swords, X, Layers, ArrowUp, ArrowDown, List, Triangle } from "lucide-react";
+import { Loader2, Swords, X, Layers, ArrowUp, ArrowDown, List, Triangle, Star } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMemberContext } from "@/contexts/MemberContext";
@@ -30,6 +30,7 @@ import { Card } from "@/components/ui/card";
 import { useLadderConfig } from "@/hooks/use-ladder-config";
 import { useClubRatings } from "@/hooks/use-ladder-activity";
 import { isProvisional } from "@/lib/ladder/active-ladder";
+import { filterRatingRows, sortRatingRows } from "@/lib/ladder/rating-list";
 import { DEFAULT_LADDER_CONFIG, describeLadderRule, evaluateChallenge } from "@/lib/ladder/eligibility";
 import { resolveChallengeTarget } from "@/lib/ladder/challenge-navigation";
 import { PyramidLadder, type PyramidEntry } from "@/components/ladder/PyramidLadder";
@@ -38,16 +39,30 @@ import { RankingLedgerDialog } from "@/components/club-admin/RankingLedgerDialog
 import { History } from "lucide-react";
 
 
+type ClubRatingRow = {
+  id: string;
+  name: string;
+  rating: number;
+  ratedResults: number;
+  ladderPosition: number | null;
+};
+
 function RankingTabs({
   pyramidContent,
   rpBoard,
   onPlayerClick,
   clubId,
+  showPoints = true,
+  clubRatingRows = [],
+  provisionalThreshold = 3,
 }: {
   pyramidContent: ReactNode;
   rpBoard: Array<{ id: string; name: string; ranking_points: number; ladder_position: number | null; avatar_url: string | null }>;
   onPlayerClick: (memberId: string) => void;
   clubId?: string | null;
+  showPoints?: boolean;
+  clubRatingRows?: ClubRatingRow[];
+  provisionalThreshold?: number;
 }) {
   const { data: movement } = useRankingMovement(clubId);
   const [ledgerFor, setLedgerFor] = useState<{ id: string; name: string } | null>(null);
@@ -70,6 +85,20 @@ function RankingTabs({
     [withMovement],
   );
 
+  const [ratingSearch, setRatingSearch] = useState("");
+  const ratedList = useMemo(
+    () =>
+      sortRatingRows(
+        filterRatingRows(clubRatingRows, {
+          search: ratingSearch,
+          threshold: provisionalThreshold,
+          searchMax: 300,
+        }),
+      ),
+    [clubRatingRows, ratingSearch, provisionalThreshold],
+  );
+
+
   const sinceLabel = movement?.periodStart
     ? format(new Date(movement.periodStart), "MMM yyyy")
     : null;
@@ -79,11 +108,64 @@ function RankingTabs({
       <Tabs defaultValue="pyramid" className="w-full">
         <TabsList className="mb-3">
           <TabsTrigger value="pyramid">Pyramid Ladder</TabsTrigger>
-          <TabsTrigger value="points" className="gap-1.5">
-            <BarChart3 className="w-3.5 h-3.5" /> Ratings
-          </TabsTrigger>
+          {clubRatingRows.length > 0 && (
+            <TabsTrigger value="ratings" className="gap-1.5">
+              <Star className="w-3.5 h-3.5" /> Ratings
+            </TabsTrigger>
+          )}
+          {showPoints && (
+            <TabsTrigger value="points" className="gap-1.5">
+              <BarChart3 className="w-3.5 h-3.5" /> Points
+            </TabsTrigger>
+          )}
         </TabsList>
         <TabsContent value="pyramid">{pyramidContent}</TabsContent>
+
+        {clubRatingRows.length > 0 && (
+          <TabsContent value="ratings">
+            <Card className="overflow-hidden">
+              <div className="px-3 py-2 border-b bg-muted/30 space-y-2">
+                <p className="text-[11px] text-muted-foreground">
+                  Club rating, highest first. A question mark is provisional until {provisionalThreshold} results.
+                </p>
+                <Input
+                  value={ratingSearch}
+                  onChange={(e) => setRatingSearch(e.target.value)}
+                  placeholder="Search player…"
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="divide-y">
+                {ratedList.length === 0 ? (
+                  <p className="text-xs text-muted-foreground text-center py-8">No player matches the search.</p>
+                ) : (
+                  ratedList.map((r, i) => (
+                    <button
+                      key={r.id}
+                      onClick={() => onPlayerClick(r.id)}
+                      className="w-full flex items-center gap-3 px-3 py-2 hover:bg-muted/40 transition-colors text-left"
+                    >
+                      <span className="w-6 text-center text-xs font-mono text-muted-foreground">{i + 1}</span>
+                      <span className="flex-1 text-sm font-medium truncate">{r.name}</span>
+                      {r.ladderPosition != null && (
+                        <span className="text-[10px] text-muted-foreground">Ladder #{r.ladderPosition}</span>
+                      )}
+                      <span className="text-[10px] text-muted-foreground tabular-nums w-14 text-right">
+                        {r.ratedResults} {r.ratedResults === 1 ? "game" : "games"}
+                      </span>
+                      <span className="font-mono text-sm tabular-nums w-14 text-right font-semibold text-primary">
+                        {Math.round(r.rating)}
+                        {isProvisional(r.ratedResults, provisionalThreshold) ? "?" : ""}
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
+            </Card>
+          </TabsContent>
+        )}
+
+        {showPoints && (
         <TabsContent value="points">
           {mostImproved.length > 0 && (
             <Card className="mb-3 p-3">
@@ -172,6 +254,7 @@ function RankingTabs({
             </div>
           </Card>
         </TabsContent>
+        )}
       </Tabs>
 
       {clubId && (
@@ -721,6 +804,24 @@ export default function Ladder() {
     return { rating: r.rating, provisional: isProvisional(r.rated_results, activeLadderConfig.rating_provisional_results) };
   };
 
+  /** Members of the ladder that already have a club rating, for the public Ratings tab. */
+  const clubRatingRows = useMemo<ClubRatingRow[]>(() => {
+    if (!ratingOn || !clubRatings) return [];
+    return (ladderRows || [])
+      .map((p: any): ClubRatingRow | null => {
+        const r = p.club_member_id ? clubRatings.get(p.club_member_id) : null;
+        if (!r) return null;
+        return {
+          id: p.club_member_id ?? p.id,
+          name: p.name ?? "Player",
+          rating: Number(r.rating),
+          ratedResults: Number(r.rated_results ?? 0),
+          ladderPosition: p.saved_ladder_position ?? p.ladder_position ?? null,
+        };
+      })
+      .filter((r): r is ClubRatingRow => !!r);
+  }, [ratingOn, clubRatings, ladderRows]);
+
   const renderUnranked = () =>
     unrankedPlayers.length === 0 ? null : (
       <div>
@@ -909,8 +1010,9 @@ export default function Ladder() {
         <div className="flex justify-center py-12">
           <Loader2 className="w-6 h-6 animate-spin text-primary" />
         </div>
-      ) : rpEnabled ? (
+      ) : rpEnabled || ratingOn ? (
         <RankingTabs
+          showPoints={rpEnabled}
           pyramidContent={
             mixedLadderEnabled ? (
               <div className="grid grid-cols-1 gap-4">
@@ -928,6 +1030,8 @@ export default function Ladder() {
             )
           }
           rpBoard={rpBoard as any}
+          clubRatingRows={clubRatingRows}
+          provisionalThreshold={activeLadderConfig?.rating_provisional_results ?? 3}
           clubId={clubId}
           onPlayerClick={(memberId) => {
             if (memberId === myMemberId) navigate("/profile");

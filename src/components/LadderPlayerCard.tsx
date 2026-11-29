@@ -45,6 +45,8 @@ interface Props {
   associationNumbers?: string[];
   onLeagueClick?: (leagueId: string) => void;
   activeLeagueFilter?: string | null;
+  /** Club rating (when the club switched Rating on). */
+  clubRating?: { rating: number; provisional: boolean } | null;
 }
 
 export function LadderPlayerCard({
@@ -60,6 +62,7 @@ export function LadderPlayerCard({
   associationNumbers = [],
   onLeagueClick,
   activeLeagueFilter,
+  clubRating,
 }: Props) {
   const winRate = player.matches_played > 0
     ? Math.round((player.wins / player.matches_played) * 100)
@@ -104,6 +107,14 @@ export function LadderPlayerCard({
               <Badge variant="secondary" className="text-[9px] shrink-0 px-1 py-0">You</Badge>
             )}
             <SportyHqRatingBadge rating={sportyHqRating} />
+            {clubRating && (
+              <span
+                className="text-[10px] font-semibold text-primary shrink-0"
+                title={clubRating.provisional ? "Provisional club rating" : "Club rating"}
+              >
+                {Math.round(clubRating.rating)}{clubRating.provisional ? "?" : ""}
+              </span>
+            )}
             {associationNumbers.map((num) => (
               <span
                 key={num}

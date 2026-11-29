@@ -7841,6 +7841,96 @@ export type Database = {
           },
         ]
       }
+      club_member_rating_history: {
+        Row: {
+          club_id: string
+          club_member_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          new_rating: number
+          old_rating: number | null
+          source: string
+          source_id: string | null
+        }
+        Insert: {
+          club_id: string
+          club_member_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          new_rating: number
+          old_rating?: number | null
+          source: string
+          source_id?: string | null
+        }
+        Update: {
+          club_id?: string
+          club_member_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          new_rating?: number
+          old_rating?: number | null
+          source?: string
+          source_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_member_rating_history_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_member_rating_history_club_member_id_fkey"
+            columns: ["club_member_id"]
+            isOneToOne: false
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      club_member_ratings: {
+        Row: {
+          club_id: string
+          club_member_id: string
+          rated_results: number
+          rating: number
+          updated_at: string
+        }
+        Insert: {
+          club_id: string
+          club_member_id: string
+          rated_results?: number
+          rating: number
+          updated_at?: string
+        }
+        Update: {
+          club_id?: string
+          club_member_id?: string
+          rated_results?: number
+          rating?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_member_ratings_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_member_ratings_club_member_id_fkey"
+            columns: ["club_member_id"]
+            isOneToOne: true
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_members: {
         Row: {
           access_suspended_at: string | null
@@ -11955,6 +12045,7 @@ export type Database = {
         Row: {
           accept_deadline_hours: number
           activated_at: string | null
+          active_only: boolean
           affects_club_ranking: boolean
           challenge_approval: string
           challenge_levels_up: number
@@ -11979,15 +12070,27 @@ export type Database = {
           ranking_auto_approve: boolean
           ranking_mirror_margin: number
           ranking_sync_mode: string
+          rating_bottom: number
+          rating_enabled: boolean
+          rating_from_challenges: boolean
+          rating_from_league_singles: boolean
+          rating_from_tournament_doubles: boolean
+          rating_from_tournament_singles: boolean
+          rating_provisional_results: number
+          rating_top: number
           rematch_cooldown_days: number
           system_league_approval: string
           tournament_approval: string
           tournament_movement_policy: string | null
+          unranked_entry_approval: string
+          unranked_entry_mode: string
+          unranked_entry_results: number
           updated_at: string
         }
         Insert: {
           accept_deadline_hours?: number
           activated_at?: string | null
+          active_only?: boolean
           affects_club_ranking?: boolean
           challenge_approval?: string
           challenge_levels_up?: number
@@ -12012,15 +12115,27 @@ export type Database = {
           ranking_auto_approve?: boolean
           ranking_mirror_margin?: number
           ranking_sync_mode?: string
+          rating_bottom?: number
+          rating_enabled?: boolean
+          rating_from_challenges?: boolean
+          rating_from_league_singles?: boolean
+          rating_from_tournament_doubles?: boolean
+          rating_from_tournament_singles?: boolean
+          rating_provisional_results?: number
+          rating_top?: number
           rematch_cooldown_days?: number
           system_league_approval?: string
           tournament_approval?: string
           tournament_movement_policy?: string | null
+          unranked_entry_approval?: string
+          unranked_entry_mode?: string
+          unranked_entry_results?: number
           updated_at?: string
         }
         Update: {
           accept_deadline_hours?: number
           activated_at?: string | null
+          active_only?: boolean
           affects_club_ranking?: boolean
           challenge_approval?: string
           challenge_levels_up?: number
@@ -12045,10 +12160,21 @@ export type Database = {
           ranking_auto_approve?: boolean
           ranking_mirror_margin?: number
           ranking_sync_mode?: string
+          rating_bottom?: number
+          rating_enabled?: boolean
+          rating_from_challenges?: boolean
+          rating_from_league_singles?: boolean
+          rating_from_tournament_doubles?: boolean
+          rating_from_tournament_singles?: boolean
+          rating_provisional_results?: number
+          rating_top?: number
           rematch_cooldown_days?: number
           system_league_approval?: string
           tournament_approval?: string
           tournament_movement_policy?: string | null
+          unranked_entry_approval?: string
+          unranked_entry_mode?: string
+          unranked_entry_results?: number
           updated_at?: string
         }
         Relationships: [
@@ -23080,6 +23206,29 @@ export type Database = {
         Args: { _club_id: string; _org_id: string; _uid: string }
         Returns: boolean
       }
+      _ladder_rating_change: {
+        Args: {
+          _club_id: string
+          _member_id: string
+          _opp_rating: number
+          _source: string
+          _source_id: string
+          _won: boolean
+        }
+        Returns: undefined
+      }
+      _ladder_rating_of: {
+        Args: { _club_id: string; _member_id: string }
+        Returns: number
+      }
+      _ladder_start_rating: {
+        Args: { _club_id: string; _member_id: string }
+        Returns: number
+      }
+      _ladder_unranked_check: {
+        Args: { _club_id: string; _member_id: string; _source: string }
+        Returns: undefined
+      }
       _league_fee_next_due: {
         Args: { _day: number; _month: number }
         Returns: string
@@ -25190,6 +25339,14 @@ export type Database = {
           row_data: Json
         }[]
       }
+      club_member_activity: {
+        Args: { _club_id: string }
+        Returns: {
+          club_member_id: string
+          has_external: boolean
+          results: number
+        }[]
+      }
       club_member_email_id_conflict: {
         Args: {
           _club_id: string
@@ -26339,6 +26496,10 @@ export type Database = {
         }[]
       }
       junior_workspace_body: { Args: { p_club_id: string }; Returns: Json }
+      ladder_add_unranked: {
+        Args: { _club_id: string; _member_id: string; _position?: number }
+        Returns: number
+      }
       ladder_move_apply_now: {
         Args: {
           _club_id: string
@@ -26352,6 +26513,17 @@ export type Database = {
         Args: { _position: number; _row_sizes?: Json }
         Returns: number
       }
+      ladder_rating_after_result: {
+        Args: {
+          _club_id: string
+          _loser: string
+          _source: string
+          _source_id: string
+          _winner: string
+        }
+        Returns: undefined
+      }
+      ladder_seed_ratings: { Args: { _club_id: string }; Returns: number }
       league_apply_team_penalty: {
         Args: {
           _association_id: string

@@ -1,0 +1,52 @@
+/**
+ * Pure rules for "Only active players" ladders and admin-set ratings.
+ * Server functions (ladder_rating_after_result, _ladder_start_rating) mirror these rules.
+ */
+
+export type UnrankedEntryMode = "manual" | "challenge" | "after_results";
+export type UnrankedApproval = "auto" | "admin";
+
+export interface MemberActivity {
+  club_member_id: string;
+  results: number;
+  has_external: boolean;
+}
+
+/** A member has stats when they have any recorded result here or imported elsewhere (e.g. SportyHQ). */
+export function hasStats(a: MemberActivity | undefined | null): boolean {
+  return !!a && (a.results > 0 || a.has_external);
+}
+
+/**
+ * Unranked players ready to join under the club's entry rule.
+ * Manual mode never marks anyone ready; challenge mode needs a recorded result.
+ */
+export function isReadyToJoin(
+  activity: MemberActivity | undefined | null,
+  mode: UnrankedEntryMode,
+  requiredResults: number,
+): boolean {
+  if (mode === "manual" || !activity) return false;
+  if (mode === "challenge") return activity.results > 0;
+  return activity.results >= Math.max(1, requiredResults);
+}
+
+/** Starting rating spread evenly from top (rank 1) to bottom (last rank). */
+export function startRating(rank: number, total: number, top: number, bottom: number): number {
+  if (total <= 1 || rank <= 1) return top;
+  const r = Math.min(rank, total);
+  return Math.round((top - (top - bottom) * ((r - 1) / (total - 1))) * 10) / 10;
+}
+
+/** Elo-style rating change clamped to the club scale (K = 5% of the scale). */
+export function nextRating(own: number, opponent: number, won: boolean, top: number, bottom: number): number {
+  const span = Math.max(1, top - bottom);
+  const k = (top - bottom) * 0.05;
+  const expected = 1 / (1 + Math.pow(10, (opponent - own) / span));
+  const raw = own + k * ((won ? 1 : 0) - expected);
+  return Math.round(Math.min(top, Math.max(bottom, raw)) * 10) / 10;
+}
+
+export function isProvisional(ratedResults: number, required: number): boolean {
+  return ratedResults < Math.max(0, required);
+}

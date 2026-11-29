@@ -44,6 +44,21 @@ function normalise(row: any): LadderConfig {
         ? row.tournament_movement_policy
         : null,
     is_active: row.is_active !== false,
+    rating_enabled: row.rating_enabled === true,
+    active_only: row.active_only === true,
+    unranked_entry_mode:
+      row.unranked_entry_mode === "challenge" || row.unranked_entry_mode === "after_results"
+        ? row.unranked_entry_mode
+        : "manual",
+    unranked_entry_results: Number(row.unranked_entry_results ?? 3),
+    unranked_entry_approval: row.unranked_entry_approval === "auto" ? "auto" : "admin",
+    rating_provisional_results: Number(row.rating_provisional_results ?? 3),
+    rating_top: Number(row.rating_top ?? 1000),
+    rating_bottom: Number(row.rating_bottom ?? 600),
+    rating_from_challenges: row.rating_from_challenges !== false,
+    rating_from_league_singles: row.rating_from_league_singles !== false,
+    rating_from_tournament_singles: row.rating_from_tournament_singles !== false,
+    rating_from_tournament_doubles: row.rating_from_tournament_doubles === true,
   };
 }
 

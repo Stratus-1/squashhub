@@ -10,6 +10,7 @@ import { useLadderConfig, useUpdateLadderConfig } from "@/hooks/use-ladder-confi
 import { describeLadderRule, type LadderConfig } from "@/lib/ladder/eligibility";
 import { useCapabilities, useSetCapability } from "@/hooks/use-club-capabilities";
 import { toast } from "sonner";
+import { LadderActiveRatingSettings } from "@/components/club-admin/LadderActiveRatingSettings";
 
 interface Props {
   clubId: string;
@@ -202,6 +203,8 @@ export function LadderConfigCard({ clubId }: Props) {
         </div>
       )}
 
+      <LadderActiveRatingSettings clubId={clubId} draft={draft} set={set} savedRatingEnabled={!!config?.rating_enabled} />
+
       <div className="rounded-md border p-3 space-y-3">
         <div>
           <p className="text-sm font-medium">What moves the club ladder</p>
@@ -287,7 +290,7 @@ export function LadderConfigCard({ clubId }: Props) {
         )}
         <Button
           size="sm"
-          disabled={!dirty || update.isPending}
+          disabled={!dirty || update.isPending || draft.rating_top <= draft.rating_bottom}
           onClick={() => {
             const { id, club_id, ...patch } = draft;
             update.mutate(patch);

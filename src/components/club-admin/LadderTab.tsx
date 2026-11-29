@@ -31,6 +31,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { LadderConfigCard } from "@/components/club-admin/LadderConfigCard";
 import { LadderPendingMovesCard } from "@/components/club-admin/LadderPendingMovesCard";
+import { LadderUnrankedCard } from "@/components/club-admin/LadderUnrankedCard";
 import { SportyHqRatingBadge } from "@/components/SportyHqRatingBadge";
 import { useSportyHqRatings, type SportyHqRating } from "@/hooks/use-sportyhq-ratings";
 import { useAssociationNumbers } from "@/hooks/use-association-numbers";
@@ -764,6 +765,8 @@ export function LadderTab({ clubId }: { clubId: string }) {
       <LadderPendingMovesCard clubId={clubId} />
 
       <LadderConfigCard clubId={clubId} />
+
+      <LadderUnrankedCard clubId={clubId} />
 
 
       <Card className="p-3 flex items-center gap-3">

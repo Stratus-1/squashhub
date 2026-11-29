@@ -47,6 +47,20 @@ export interface LadderConfig {
   club_league_approval: LadderApproval;
   system_league_approval: LadderApproval;
   is_active: boolean;
+  /** Ratings are switched on for this club. */
+  rating_enabled: boolean;
+  /** Members without stats are shown as Unranked below the ladder. */
+  active_only: boolean;
+  unranked_entry_mode: "manual" | "challenge" | "after_results";
+  unranked_entry_results: number;
+  unranked_entry_approval: "auto" | "admin";
+  rating_provisional_results: number;
+  rating_top: number;
+  rating_bottom: number;
+  rating_from_challenges: boolean;
+  rating_from_league_singles: boolean;
+  rating_from_tournament_singles: boolean;
+  rating_from_tournament_doubles: boolean;
 }
 
 export type LadderApproval = "auto" | "approve";
@@ -78,6 +92,18 @@ export const DEFAULT_LADDER_CONFIG: LadderConfig = {
   club_league_approval: "auto",
   system_league_approval: "auto",
   is_active: true,
+  rating_enabled: false,
+  active_only: false,
+  unranked_entry_mode: "manual",
+  unranked_entry_results: 3,
+  unranked_entry_approval: "admin",
+  rating_provisional_results: 3,
+  rating_top: 1000,
+  rating_bottom: 600,
+  rating_from_challenges: true,
+  rating_from_league_singles: true,
+  rating_from_tournament_singles: true,
+  rating_from_tournament_doubles: false,
 };
 
 /** Size of pyramid row `row` (1-based). Defaults to the triangular 1,2,3,… shape. */
@@ -134,6 +160,8 @@ export interface EligibilityInput {
   opponentOpenIncoming?: number;
   /** Days since these two last completed a challenge, if ever. */
   daysSinceLastMeeting?: number | null;
+  /** Number of ranked players in the challenger's ladder group (lets Unranked players challenge the bottom). */
+  groupSize?: number;
 }
 
 export interface EligibilityResult {
@@ -158,10 +186,22 @@ export function evaluateChallenge(input: EligibilityInput): EligibilityResult {
     myOpenOutgoing = 0,
     opponentOpenIncoming = 0,
     daysSinceLastMeeting = null,
+    groupSize = 0,
   } = input;
 
   if (!sameGenderGroup) return hide;
   if (!config.is_active) return no("Challenges are currently paused for this club.");
+  if (!myPosition && config.active_only && config.unranked_entry_mode === "challenge" && opponentPosition && groupSize > 0) {
+    // Unranked players may challenge the bottom players to join the ladder.
+    const reach = Math.max(1, config.challenge_levels_up);
+    if (opponentPosition <= groupSize - reach) {
+      return no(`Unranked players may challenge the bottom ${reach} player${reach === 1 ? "" : "s"} to join the ladder.`);
+    }
+    if (config.max_active_outgoing > 0 && myOpenOutgoing >= config.max_active_outgoing) {
+      return no("You already have an open challenge — finish that one first.");
+    }
+    return ok;
+  }
   if (!myPosition) return no("You are not ranked on the ladder yet.");
   if (!opponentPosition) return no("This player is not ranked on the ladder.");
   if (myPosition === opponentPosition) return hide;

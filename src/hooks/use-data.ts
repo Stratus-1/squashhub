@@ -837,6 +837,7 @@ export function useLadder(clubId?: string) {
           // men's-ladder slot here; their own ladies' place is unaffected.
           cross_gender_rank: (m as any).cross_gender_ladder_position ?? null,
           ladder_position: null as number | null,
+          saved_ladder_position: (m.ladder_position ?? null) as number | null,
         };
       });
 

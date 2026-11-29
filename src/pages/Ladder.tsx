@@ -28,6 +28,8 @@ import { BarChart3 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
 import { useLadderConfig } from "@/hooks/use-ladder-config";
+import { useClubRatings } from "@/hooks/use-ladder-activity";
+import { isProvisional } from "@/lib/ladder/active-ladder";
 import { DEFAULT_LADDER_CONFIG, describeLadderRule, evaluateChallenge } from "@/lib/ladder/eligibility";
 import { resolveChallengeTarget } from "@/lib/ladder/challenge-navigation";
 import { PyramidLadder, type PyramidEntry } from "@/components/ladder/PyramidLadder";
@@ -231,7 +233,20 @@ export default function Ladder() {
   const { data: clubData } = useMyClub();
   const { data: myClubMember, isLoading: memberLoading } = useMyClubMember();
   const clubId = clubData?.club?.id;
-  const { data: players, isLoading } = useLadder(clubId);
+  const { data: ladderRows, isLoading } = useLadder(clubId);
+  const { data: activeLadderConfig } = useLadderConfig(clubId);
+  const activeOnly = !!activeLadderConfig?.active_only;
+  const ratingOn = !!activeLadderConfig?.rating_enabled;
+  const { data: clubRatings } = useClubRatings(clubId, ratingOn);
+  // "Only active players": members without a saved ladder position are listed as Unranked below.
+  const players = useMemo(
+    () => (activeOnly ? (ladderRows || []).filter((p: any) => p.saved_ladder_position != null) : ladderRows),
+    [ladderRows, activeOnly],
+  );
+  const unrankedPlayers = useMemo(
+    () => (activeOnly ? (ladderRows || []).filter((p: any) => p.saved_ladder_position == null) : []) as any[],
+    [ladderRows, activeOnly],
+  );
   const queryClient = useQueryClient();
   const createChallenge = useCreateChallenge();
 
@@ -489,6 +504,12 @@ export default function Ladder() {
 
   const { data: ladderConfig } = useLadderConfig(clubId);
   const config = ladderConfig || DEFAULT_LADDER_CONFIG;
+  const myGroupSize = useMemo(() => {
+    if (mixedLadderEnabled) return (players || []).length;
+    const me = (ladderRows || []).find((p: any) => p.club_member_id === myMemberId);
+    const bucket = genderBucket((me as any)?.gender);
+    return bucket === "ladies" ? ladiesPlayers.length : bucket === "men" ? menPlayers.length : unknownGenderPlayers.length;
+  }, [mixedLadderEnabled, players, ladderRows, myMemberId, ladiesPlayers, menPlayers, unknownGenderPlayers]);
   const challengeLevelsUp = config.challenge_levels_up;
   const allPlayers = useMemo(() => (players || []) as LadderPlayer[], [players]);
 
@@ -572,6 +593,7 @@ export default function Ladder() {
       opponentPosition: opponentPos,
       sameGenderGroup: getPlayerGenderGroup(player) === myGenderGroup,
       myOpenOutgoing,
+      groupSize: myGroupSize,
     });
     return result.allowed ? null : result.reason;
   };
@@ -590,6 +612,7 @@ export default function Ladder() {
       opponentPosition: opponentPos,
       sameGenderGroup: getPlayerGenderGroup(player) === myGenderGroup,
       myOpenOutgoing,
+      groupSize: myGroupSize,
     }).allowed;
   };
 
@@ -691,6 +714,35 @@ export default function Ladder() {
     );
   };
 
+  const ratingFor = (memberId?: string | null) => {
+    if (!ratingOn || !memberId || !activeLadderConfig) return null;
+    const r = clubRatings?.get(memberId);
+    if (!r) return null;
+    return { rating: r.rating, provisional: isProvisional(r.rated_results, activeLadderConfig.rating_provisional_results) };
+  };
+
+  const renderUnranked = () =>
+    unrankedPlayers.length === 0 ? null : (
+      <div>
+        <h2 className="text-sm font-heading font-bold text-foreground mb-2 uppercase tracking-wide">
+          Unranked<span className="text-muted-foreground font-normal ml-1.5">({unrankedPlayers.length})</span>
+        </h2>
+        <p className="text-[11px] text-muted-foreground mb-2">Not on the ladder yet. The club adds players once they have results.</p>
+        <div className="flex flex-wrap gap-1.5">
+          {unrankedPlayers.map((p: any) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => (p.club_member_id === myMemberId ? navigate("/profile") : navigate(`/players/${p.club_member_id}`))}
+              className="rounded-full border px-2.5 py-1 text-[11px] hover:bg-muted"
+            >
+              {p.name}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+
   const renderColumn = (title: string, list: LadderPlayer[]) => {
     if (config.format === "pyramid" && viewMode === "pyramid") return renderPyramid(title, list);
     const filtered = applyFilter(list);
@@ -718,6 +770,7 @@ export default function Ladder() {
               highlightChallengeable={isChallengeable(player)}
               leagues={getPlayerLeagues(player)}
               sportyHqRating={sportyHqRatings?.get(player.club_member_id)}
+              clubRating={ratingFor(player.club_member_id)}
               associationNumbers={associationNumbers?.get(player.club_member_id)}
               onLeagueClick={handleLeagueClick}
               activeLeagueFilter={activeLeagueFilter}
@@ -784,6 +837,7 @@ export default function Ladder() {
                     highlightChallengeable={isChallengeable(player)}
                     leagues={getPlayerLeagues(player)}
                     sportyHqRating={sportyHqRatings?.get(player.club_member_id)}
+              clubRating={ratingFor(player.club_member_id)}
                     associationNumbers={associationNumbers?.get(player.club_member_id)}
                     onLeagueClick={handleLeagueClick}
                     activeLeagueFilter={activeLeagueFilter}
@@ -861,6 +915,7 @@ export default function Ladder() {
             mixedLadderEnabled ? (
               <div className="grid grid-cols-1 gap-4">
                 {groupByLeague ? renderGrouped("Club Ladder", allPlayers) : renderColumn("Club Ladder", allPlayers)}
+                {renderUnranked()}
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-4">
@@ -868,6 +923,7 @@ export default function Ladder() {
                 {groupByLeague ? renderGrouped("Men's Ladder", menPlayers) : renderColumn("Men's Ladder", menPlayers)}
                 {unknownGenderPlayers.length > 0 &&
                   (groupByLeague ? renderGrouped("Gender not set", unknownGenderPlayers) : renderColumn("Gender not set", unknownGenderPlayers))}
+                {renderUnranked()}
               </div>
             )
           }
@@ -881,6 +937,7 @@ export default function Ladder() {
       ) : mixedLadderEnabled ? (
         <div className="px-4 mt-3 mb-4 grid grid-cols-1 gap-4">
           {groupByLeague ? renderGrouped("Club Ladder", allPlayers) : renderColumn("Club Ladder", allPlayers)}
+          {renderUnranked()}
         </div>
       ) : (
         <div className="px-4 mt-3 mb-4 grid grid-cols-1 gap-4">
@@ -888,6 +945,7 @@ export default function Ladder() {
           {groupByLeague ? renderGrouped("Men's Ladder", menPlayers) : renderColumn("Men's Ladder", menPlayers)}
           {unknownGenderPlayers.length > 0 &&
             (groupByLeague ? renderGrouped("Gender not set", unknownGenderPlayers) : renderColumn("Gender not set", unknownGenderPlayers))}
+          {renderUnranked()}
         </div>
       )}
 

@@ -76,4 +76,3 @@ Boundaries preserved; invariants tested; web/PWA/native impact stated; retries s
 - Ladder moves go through `apply_ladder_result` (club source switches + per-source approval; events only narrow); why: no unchosen reshuffles.
 - Permission changes: `guard_permission_allocation` allows only the strict Chairman (full admins if no Chairman); Bar holders grant equal-or-lower bar slugs only; why: no admin escalation.
 - Main-page sign-in hands members to their club via `src/lib/session-handoff.ts`; why: sessions are per address.
-- Ladder-seeded club ratings are final only while ladder_configs.rating_seeded_final is on (default); why: admin choice, players off the ladder stay provisional.

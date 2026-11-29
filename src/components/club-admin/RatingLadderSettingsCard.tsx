@@ -10,6 +10,7 @@ import { useLadderConfig, useUpdateLadderConfig } from "@/hooks/use-ladder-confi
 import type { LadderConfig } from "@/lib/ladder/eligibility";
 import { LadderActiveRatingSettings } from "@/components/club-admin/LadderActiveRatingSettings";
 import { RatingListCard } from "@/components/club-admin/RatingListCard";
+import { RatingScopeHint } from "@/components/RatingScopeHint";
 
 /** Rating switches and the rating list, shown on Player Ratings (not on the Ladder page). */
 export function RatingLadderSettingsCard({ clubId }: { clubId: string }) {
@@ -35,7 +36,10 @@ export function RatingLadderSettingsCard({ clubId }: { clubId: string }) {
   return (
     <div className="space-y-4">
     <Card className="p-4 space-y-4">
-      <h3 className="text-sm font-semibold">Rating</h3>
+      <div className="flex items-center gap-1.5">
+        <h3 className="text-sm font-semibold">Rating</h3>
+        <RatingScopeHint />
+      </div>
       <LadderActiveRatingSettings clubId={clubId} draft={draft} set={set} savedRatingEnabled={!!config?.rating_enabled} section="rating" />
 
       <div className="flex justify-end gap-2">

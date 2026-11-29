@@ -29,6 +29,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
 import { useLadderConfig } from "@/hooks/use-ladder-config";
 import { useClubRatings } from "@/hooks/use-ladder-activity";
+import { RatingScopeHint, RatingScopeNote } from "@/components/RatingScopeHint";
 import { isProvisional } from "@/lib/ladder/active-ladder";
 import { filterRatingRows, sortRatingRows } from "@/lib/ladder/rating-list";
 import { DEFAULT_LADDER_CONFIG, describeLadderRule, evaluateChallenge } from "@/lib/ladder/eligibility";
@@ -125,8 +126,15 @@ function RankingTabs({
           <TabsContent value="ratings">
             <Card className="overflow-hidden">
               <div className="px-3 py-2 border-b bg-muted/30 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-semibold">SquashHub Club Ratings</p>
+                    <RatingScopeNote />
+                  </div>
+                  <RatingScopeHint />
+                </div>
                 <p className="text-[11px] text-muted-foreground">
-                  Club rating, highest first. A question mark is provisional until {provisionalThreshold} results.
+                  Your club's rating, highest first. A question mark is provisional until {provisionalThreshold} results.
                 </p>
                 <Input
                   value={ratingSearch}

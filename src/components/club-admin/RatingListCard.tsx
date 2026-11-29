@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useLadderConfig } from "@/hooks/use-ladder-config";
 import { isProvisional } from "@/lib/ladder/active-ladder";
 import { filterRatingRows, ratingListSummary, sortRatingRows, type RatingListRow } from "@/lib/ladder/rating-list";
+import { RatingScopeHint } from "@/components/RatingScopeHint";
 
 /**
  * Admin rating list for the club (no pagination: clubs rank a few hundred members at most).
@@ -72,10 +73,11 @@ export function RatingListCard({ clubId }: { clubId: string }) {
         <div className="min-w-0">
           <h3 className="text-sm font-semibold flex items-center gap-1.5">
             <Star className="w-4 h-4 text-primary" /> Ratings ({rows.length})
+            <RatingScopeHint />
           </h3>
           <p className="text-[11px] text-muted-foreground">
-            Highest rating first. A question mark means the rating is provisional until {threshold}{" "}
-            {threshold === 1 ? "result" : "results"}.
+            SquashHub ratings for this club only — not national ratings. Highest rating first; a question mark means the
+            rating is provisional until {threshold} {threshold === 1 ? "result" : "results"}.
           </p>
         </div>
       </div>

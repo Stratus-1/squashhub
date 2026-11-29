@@ -3767,6 +3767,13 @@
       "when": 1795942098240,
       "tag": "0537_invite_partner_change_and_category_withdrawal",
       "breakpoints": true
+    },
+    {
+      "idx": 538,
+      "version": "7",
+      "when": 1795942486335,
+      "tag": "0538_club_qr_default_open_tab",
+      "breakpoints": true
     }
   ]
 }

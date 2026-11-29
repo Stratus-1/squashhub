@@ -16,6 +16,7 @@ import { Loader2, Copy, Share2, MessageCircle, FileDown } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { buildScanUrl } from "@/lib/qr-shortcodes";
+import { normalizeDefaultOpenTab, type DefaultOpenTab } from "@/lib/bar/default-open-tab";
 
 interface Props {
   open: boolean;
@@ -33,6 +34,8 @@ export function BarMenuQrDialog({ open, onOpenChange, clubId, clubName, subdomai
   const [posterError, setPosterError] = useState<string | null>(null);
   const qrRef = useRef<HTMLCanvasElement>(null);
   const [loading, setLoading] = useState(false);
+  const [defaultOpenTab, setDefaultOpenTab] = useState<DefaultOpenTab>("bar");
+  const [defaultTabSaving, setDefaultTabSaving] = useState(false);
   const [resolved, setResolved] = useState<{ clubId: string; subdomain?: string | null; url: string } | null>(null);
   const url = resolved?.clubId === clubId && resolved.subdomain === subdomain ? resolved.url : null;
   const accountEnabled = posterClub?.bar_account_tab_enabled !== false;
@@ -58,6 +61,40 @@ export function BarMenuQrDialog({ open, onOpenChange, clubId, clubName, subdomai
     })();
     return () => { cancelled = true; };
   }, [open, clubId, subdomain, url]);
+
+  useEffect(() => {
+    if (!open || !clubId || !posterClub) return;
+    let cancelled = false;
+    (async () => {
+      const { data, error } = await (supabase as any)
+        .from("club_bar_settings")
+        .select("default_open_tab")
+        .eq("club_id", clubId)
+        .maybeSingle();
+      if (cancelled) return;
+      if (error) {
+        toast.error("Could not load the default open tab");
+        return;
+      }
+      setDefaultOpenTab(normalizeDefaultOpenTab(data?.default_open_tab));
+    })();
+    return () => { cancelled = true; };
+  }, [open, clubId, posterClub]);
+
+  const chooseDefaultOpenTab = async (next: DefaultOpenTab) => {
+    if (!clubId || defaultTabSaving || next === defaultOpenTab) return;
+    setDefaultTabSaving(true);
+    const { error } = await (supabase as any)
+      .from("club_bar_settings")
+      .upsert({ club_id: clubId, default_open_tab: next }, { onConflict: "club_id" });
+    setDefaultTabSaving(false);
+    if (error) {
+      toast.error(error.message || "Could not save the default open tab");
+      return;
+    }
+    setDefaultOpenTab(next);
+    toast.success(`Default open tab: ${next === "shop" ? "Shop" : "Bar"}`);
+  };
 
   const shareText = `${clubName || "Our club"} bar — browse the menu and pay: `;
 
@@ -162,6 +199,27 @@ export function BarMenuQrDialog({ open, onOpenChange, clubId, clubName, subdomai
               {posterClub && (
                 <>
                   <div className="hidden"><QRCodeCanvas ref={qrRef} value={url} size={1024} marginSize={4} level="M" /></div>
+                  <div className="w-full space-y-2 rounded-md border p-3">
+                    <div>
+                      <Label>Default open tab</Label>
+                      <p className="text-[11px] text-muted-foreground">Customers see this tab first when they scan the Menu QR.</p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2" role="group" aria-label="Default open tab">
+                      {(["bar", "shop"] as const).map((tab) => (
+                        <Button
+                          key={tab}
+                          type="button"
+                          size="sm"
+                          variant={defaultOpenTab === tab ? "default" : "outline"}
+                          aria-pressed={defaultOpenTab === tab}
+                          disabled={defaultTabSaving}
+                          onClick={() => chooseDefaultOpenTab(tab)}
+                        >
+                          {tab === "bar" ? "Bar" : "Shop"}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
                   <div className="w-full space-y-2">
                     <Label htmlFor="bar-poster-heading">Poster heading</Label>
                     <Select value={venue} onValueChange={(value: "bar" | "shop" | "bar-shop") => setVenue(value)}>

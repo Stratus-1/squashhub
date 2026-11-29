@@ -37,6 +37,7 @@ beforeEach(() => {
   mocks.rpc.mockImplementation(async (name: string) => ({ data: name === "resolve_qr_short_code"
     ? { found: true, kind: "venue", club: { id: "test-club", name: "Test club", currency_code: "ZAR" }, menu: [] }
     : name === "open_bar_guest_tab" ? { tab_id: "tab-1", token: "tok-1", guest_name: "Rachel Gates" }
+    : name === "shop_qr_order_items" ? []
     : false, error: null }));
 });
 afterEach(() => { cleanup(); });
@@ -68,6 +69,7 @@ describe("signed-in member bar page", () => {
     mocks.rpc.mockImplementation(async (name: string) => ({ data: name === "resolve_qr_short_code"
       ? { found: true, kind: "venue", club: { id: "test-club", name: "Test club", currency_code: "ZAR" }, menu: [] }
       : name === "get_bar_guest_tab" ? { found: true, tab_id: "tab-1", guest_name: "Rachel Gates", status: "open", total: 33, lines: [] }
+      : name === "shop_qr_order_items" ? []
       : false, error: null }));
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={["/s/test-menu"]}><Routes><Route path="/s/:code" element={<ScanPay />} /></Routes></MemoryRouter>

@@ -45,6 +45,7 @@ import { memberSettlementTip, type ServingPerson } from "@/lib/bar/member-settle
 import { canShowCounterEntry } from "@/lib/bar/counter-entry";
 import { useAccountChargePreview } from "@/hooks/use-account-charge-preview";
 import { barChargeErrorMessage, EARLY_ACCOUNT_WARNING, parseAccountLimit } from "@/lib/account-charge-gate";
+import { resolveMenuDivision } from "@/lib/bar/default-open-tab";
 
 
 const GUEST_PREF_KEY = "sh.scanpay.guest";
@@ -80,6 +81,7 @@ interface ScanPayload {
     id: string; name: string; logo_url: string | null;
     subdomain: string | null; currency_code: string | null; bar_enabled: boolean;
     account_tab_enabled?: boolean; pay_online_enabled?: boolean; card_swipe_enabled?: boolean;
+    default_open_tab?: "bar" | "shop" | null;
   };
   item?: ScanItem | null;
   menu?: ScanItem[] | null;
@@ -120,7 +122,7 @@ export default function ScanPay() {
   const [submitting, setSubmitting] = useState(false);
   const [pinOpen, setPinOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
-  const [division, setDivision] = useState<BarDivision>("bar");
+  const [division, setDivision] = useState<BarDivision | null>(null);
   const [category, setCategory] = useState<string>("all");
   const [done, setDone] = useState<{ total: number; itemName: string; onAccount: boolean; cardPaid?: boolean; counterConfirmed?: "terminal" | "cash"; reference?: string } | null>(null);
   const [verifying, setVerifying] = useState(false);
@@ -314,7 +316,7 @@ export default function ScanPay() {
     const rank = (k: string) => (k === "bar" ? 0 : k === "shop" ? 1 : 2);
     return keys.length ? keys.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)) : configuredDivisions.map(d => d.key);
   }, [menu, configuredDivisions]);
-  const activeDivision = menuDivisions.includes(division) ? division : menuDivisions[0];
+  const activeDivision = resolveMenuDivision(menuDivisions, division, club?.default_open_tab);
   const divisionMenu = useMemo(
     () => (data?.kind === "item" ? menu : menu.filter((item) => (item.division || "bar") === activeDivision)),
     [data?.kind, menu, activeDivision],

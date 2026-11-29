@@ -5434,6 +5434,7 @@ export type Database = {
           costing_enabled_at: string | null
           costing_enabled_by: string | null
           created_at: string
+          default_open_tab: string
           online_tips_ready: boolean
           open_tab_reminder_email: boolean
           open_tab_reminder_sms: boolean
@@ -5453,6 +5454,7 @@ export type Database = {
           costing_enabled_at?: string | null
           costing_enabled_by?: string | null
           created_at?: string
+          default_open_tab?: string
           online_tips_ready?: boolean
           open_tab_reminder_email?: boolean
           open_tab_reminder_sms?: boolean
@@ -5472,6 +5474,7 @@ export type Database = {
           costing_enabled_at?: string | null
           costing_enabled_by?: string | null
           created_at?: string
+          default_open_tab?: string
           online_tips_ready?: boolean
           open_tab_reminder_email?: boolean
           open_tab_reminder_sms?: boolean

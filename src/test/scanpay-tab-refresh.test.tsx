@@ -26,7 +26,8 @@ beforeEach(() => {
   payload = { found: true, tab_id: "test-tab", guest_name: "Test customer", status: "open", total: 214, lines: [] };
   mocks.rpc.mockImplementation(async (name: string) => ({ data: name === "resolve_qr_short_code"
     ? { found: true, kind: "venue", club: { id: "test-club", name: "Test club", currency_code: "ZAR" }, menu: [] }
-    : name === "get_bar_guest_tab" ? { ...payload } : false, error: null }));
+    : name === "get_bar_guest_tab" ? { ...payload }
+    : name === "shop_qr_order_items" ? [] : false, error: null }));
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
@@ -48,7 +49,7 @@ describe("customer tab cross-device updates", () => {
     expect(screen.getByText("Thank you!")).toBeInTheDocument();
     expect(mocks.success).toHaveBeenCalledTimes(1);
     expect(mocks.rpc).toHaveBeenCalledWith("get_bar_guest_tab", { _tab_id: "test-tab", _token: "test-token" });
-    expect(mocks.rpc.mock.calls.every(([name]) => ["resolve_qr_short_code", "bar_order_process_status", "get_bar_guest_tab", "bar_tip_config"].includes(name))).toBe(true);
+    expect(mocks.rpc.mock.calls.every(([name]) => ["resolve_qr_short_code", "bar_order_process_status", "get_bar_guest_tab", "bar_tip_config", "shop_qr_order_items"].includes(name))).toBe(true);
   });
 
   it("updates open-tab totals on resume without marking paid", async () => {

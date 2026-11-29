@@ -30,6 +30,7 @@ beforeEach(() => {
     : name === "bar_tip_config" ? { enabled: mocks.enabled, staff: [] }
     : name === "bar_member_tip_staff" ? [{ id: "grant", name: "Fictional Grant" }]
     : name === "bar_order_process_status" ? mocks.mode
+    : name === "shop_qr_order_items" ? []
     : name === "bar_accepting_orders" ? true : { ok: true }, error: null }));
 });
 afterEach(cleanup);

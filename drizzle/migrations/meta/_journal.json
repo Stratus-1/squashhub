@@ -3760,6 +3760,13 @@
       "when": 1795941595044,
       "tag": "0536_add_categories_to_existing_tournament_entries",
       "breakpoints": true
+    },
+    {
+      "idx": 537,
+      "version": "7",
+      "when": 1795942098240,
+      "tag": "0537_invite_partner_change_and_category_withdrawal",
+      "breakpoints": true
     }
   ]
 }

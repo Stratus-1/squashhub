@@ -90,6 +90,7 @@ export default function TournamentInvite() {
   const [verify, setVerify] = useState("");
   const [verifyError, setVerifyError] = useState("");
   const [confirmWithdraw, setConfirmWithdraw] = useState(false);
+  const [confirmCategoryWithdraw, setConfirmCategoryWithdraw] = useState<number | null>(null);
   const [confirmDecline, setConfirmDecline] = useState(false);
   /** Organiser preview: /i/test/:champId. Nothing on this page may mutate. */
   const isTest = !!champId;
@@ -293,6 +294,35 @@ export default function TournamentInvite() {
     },
   });
 
+  const withdrawCategory = useMutation({
+    mutationFn: async (groupNumber: number) => {
+      const { data: res, error } = await (supabase as any).rpc("withdraw_tournament_category_public", {
+        p_token: token,
+        p_group_number: groupNumber,
+        p_verify: verify.trim() || null,
+      });
+      if (error) throw error;
+      return res;
+    },
+    onSuccess: async (res: any) => {
+      setConfirmCategoryWithdraw(null);
+      if (res?.status === "cancelled") setDone("declined");
+      await Promise.all([
+        refetch(),
+        queryClient.invalidateQueries({ queryKey: ["invite-pay-options", token] }),
+        queryClient.invalidateQueries({ queryKey: ["champ-pairing-state"] }),
+      ]);
+      toast.success(res?.status === "cancelled"
+        ? "You've been withdrawn from the tournament."
+        : "Category withdrawn. Your other categories are unchanged; paid fees were not refunded or credited.");
+    },
+    onError: (e: any) => {
+      const msg = e?.message || "Could not withdraw from this category";
+      if (/verify/i.test(msg)) setVerifyError(msg);
+      toast.error(msg);
+    },
+  });
+
   // Paying without signing in: the invitation token (plus the same quick check
   // used to accept) proves who the payer is, so an invited player never has to
   // create a login just to settle their entry fee.
@@ -490,7 +520,82 @@ export default function TournamentInvite() {
   const withdrawVerifyReady = isInviteVerificationComplete(verificationKind, verify);
 
 
-  const withdrawSection = isTest ? (
+  const enteredCategoryDivisions = divisions.filter((d) => defaultDivisionSelection(data).includes(d.group_number));
+  const categoryBeingWithdrawn = enteredCategoryDivisions.find((d) => d.group_number === confirmCategoryWithdraw);
+  const categoryWithdrawSection = !isTest && withdrawal.open && enteredCategoryDivisions.length > 0 ? (
+    <div className="space-y-2 border-t pt-3" data-testid="your-categories">
+      <div>
+        <p className="text-xs font-medium">Your categories</p>
+        <p className="text-[11px] text-muted-foreground">Withdraw from one category without changing your other entries.</p>
+      </div>
+      <div className="space-y-1.5">
+        {enteredCategoryDivisions.map((division) => (
+          <div key={division.group_number} className="flex items-center gap-2 rounded-md border px-2.5 py-2">
+            <span className="flex-1 text-xs font-medium">{division.label}</span>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 px-2 text-[11px]"
+              disabled={withdrawCategory.isPending}
+              onClick={() => {
+                setVerifyError("");
+                setConfirmCategoryWithdraw(division.group_number);
+              }}
+            >
+              Withdraw
+            </Button>
+          </div>
+        ))}
+      </div>
+      {categoryBeingWithdrawn && (
+        <div className="space-y-2 rounded-md border border-destructive/40 bg-destructive/5 p-2.5">
+          <p className="text-xs">
+            Withdraw from {categoryBeingWithdrawn.label}? Your other categories stay unchanged.
+            {categoryBeingWithdrawn.match_type === "doubles" ? " Your partner stays entered but will need to choose another partner." : ""}
+            {" "}Any paid fee for this category stays paid — no refund or credit is created.
+          </p>
+          {withdrawNeedsVerify && (
+            <div className="space-y-1.5">
+              <Label htmlFor="category-withdraw-verify" className="text-xs">
+                {inviteVerificationLabel(verificationKind)}
+              </Label>
+              <Input
+                id="category-withdraw-verify"
+                inputMode={verificationKind === "phone_last4" ? "numeric" : "text"}
+                autoComplete="off"
+                value={verify}
+                onChange={(e) => {
+                  setVerify(e.target.value);
+                  setVerifyError("");
+                }}
+                placeholder={verificationKind === "phone_last4" ? "e.g. 4821" : "e.g. Pretorius"}
+              />
+              <p className="text-[11px] text-muted-foreground">
+                {verifyError || "A quick check that this invitation is yours — no SquashHub login needed."}
+              </p>
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="outline" size="sm" disabled={withdrawCategory.isPending} onClick={() => setConfirmCategoryWithdraw(null)}>
+              Keep category
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={withdrawCategory.isPending || (withdrawNeedsVerify && !withdrawVerifyReady)}
+              onClick={() => withdrawCategory.mutate(categoryBeingWithdrawn.group_number)}
+            >
+              {withdrawCategory.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Yes, withdraw"}
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  ) : null;
+
+  // With one category, its category-specific control replaces the duplicate
+  // whole-tournament button. With several, withdrawing from everything remains.
+  const withdrawSection = !isTest && withdrawal.open && enteredCategoryDivisions.length === 1 ? null : isTest ? (
     <p className="text-[11px] text-muted-foreground text-center">
       Test only — a real entrant sees a withdraw option here.
     </p>
@@ -811,6 +916,7 @@ export default function TournamentInvite() {
           </Button>
         )}
         {data?.champ_id && <JoinWhatsAppGroupButton champId={data.champ_id} className="w-full" size="default" />}
+        {categoryWithdrawSection}
         {withdrawSection}
       </>,
     );
@@ -848,6 +954,7 @@ export default function TournamentInvite() {
             </p>
           )
         )}
+        {categoryWithdrawSection}
         {withdrawSection}
       </>,
     );

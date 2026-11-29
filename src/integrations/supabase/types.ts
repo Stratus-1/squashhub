@@ -28474,6 +28474,10 @@ export type Database = {
           label: string
         }[]
       }
+      withdraw_tournament_category_public: {
+        Args: { p_group_number: number; p_token: string; p_verify?: string }
+        Returns: Json
+      }
       withdraw_tournament_entry_public: {
         Args: { p_token: string; p_verify?: string }
         Returns: Json

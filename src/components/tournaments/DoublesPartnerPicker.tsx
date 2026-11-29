@@ -405,7 +405,8 @@ function DivisionPartner({
     },
     onSuccess: async (res: any, job) => {
       onChanged();
-      if (res?.status === "confirmed") toast.success("Doubles pair confirmed and locked.");
+      if (job.kind === "cancel") toast.success("Partner removed. Choose a new partner below.");
+      else if (res?.status === "confirmed") toast.success("Doubles pair confirmed and locked.");
       else if (res?.status === "awaiting_payment")
         toast.success("Pair created — it locks once all entry fees are paid.");
       else if (res?.status === "pending") toast.success("Partner request sent — they need to accept it.");
@@ -515,7 +516,7 @@ function DivisionPartner({
           disabled={busy}
           onClick={() => (action === "awaiting_partner" ? act.mutate({ kind: "cancel" }) : setConfirmChange(true))}
         >
-          {action === "awaiting_partner" ? "Cancel request" : "Change partner"}
+          {action === "awaiting_partner" ? "Cancel request" : "Remove / change partner"}
         </Button>
       )}
 

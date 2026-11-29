@@ -78,3 +78,20 @@ export function useSeedRatings(clubId?: string | null) {
     onError: (e: any) => toast.error(e?.message || "Could not set starting ratings"),
   });
 }
+
+export function useRedoStartRatings(clubId?: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { data, error } = await (supabase as any).rpc("ladder_redo_start_ratings", { _club_id: clubId });
+      if (error) throw error;
+      return data as number;
+    },
+    onSuccess: (n) => {
+      qc.invalidateQueries({ queryKey: ["club-ratings", clubId] });
+      qc.invalidateQueries({ queryKey: ["club-rating-list", clubId] });
+      toast.success(`Starting ratings redone for ${n} players`);
+    },
+    onError: (e: any) => toast.error(e?.message || "Could not redo starting ratings"),
+  });
+}

@@ -3781,6 +3781,13 @@
       "when": 1795949432394,
       "tag": "0539_ladder_active_players_and_ratings",
       "breakpoints": true
+    },
+    {
+      "idx": 540,
+      "version": "7",
+      "when": 1795954318678,
+      "tag": "0540_ratings_follow_ladder_grouping",
+      "breakpoints": true
     }
   ]
 }

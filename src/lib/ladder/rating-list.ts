@@ -12,6 +12,7 @@ export interface RatingListRow {
   ratedResults: number;
   ladderPosition: number | null;
   updatedAt: string | null;
+  gender?: string | null;
 }
 
 export interface RatingListFilters {

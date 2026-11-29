@@ -4,7 +4,7 @@ import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { LadderConfig } from "@/lib/ladder/eligibility";
-import { useSeedRatings } from "@/hooks/use-ladder-activity";
+import { useSeedRatings, useRedoStartRatings } from "@/hooks/use-ladder-activity";
 
 interface Props {
   clubId: string;
@@ -29,6 +29,7 @@ function Num({ label, value, onChange, min, max, hint }: { label: string; value:
 /** "Who is on the ladder" (active players / Unranked rule) and the admin-set Rating scale and sources. */
 export function LadderActiveRatingSettings({ clubId, draft, set, savedRatingEnabled, section }: Props) {
   const seed = useSeedRatings(clubId);
+  const redo = useRedoStartRatings(clubId);
   const scaleInvalid = draft.rating_top <= draft.rating_bottom;
 
   return (
@@ -124,6 +125,15 @@ export function LadderActiveRatingSettings({ clubId, draft, set, savedRatingEnab
               <Button type="button" size="sm" variant="outline" disabled={seed.isPending} onClick={() => seed.mutate()}>
                 {seed.isPending ? "Setting…" : "Set starting ratings from current ladder"}
               </Button>
+            )}
+            {savedRatingEnabled && (
+              <div className="space-y-1">
+                <Button type="button" size="sm" variant="outline" disabled={redo.isPending}
+                  onClick={() => { if (confirm("Redo starting ratings from the current ladder? Players who already have rated results keep their rating.")) redo.mutate(); }}>
+                  {redo.isPending ? "Redoing…" : "Redo starting ratings (follows Mixed / separate ladder)"}
+                </Button>
+                <p className="text-[10px] text-muted-foreground">Separate ladders get separate Men's and Ladies' ratings, each from top to bottom of the scale.</p>
+              </div>
             )}
           </>
         )}

@@ -26523,6 +26523,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      ladder_redo_start_ratings: { Args: { _club_id: string }; Returns: number }
       ladder_seed_ratings: { Args: { _club_id: string }; Returns: number }
       league_apply_team_penalty: {
         Args: {

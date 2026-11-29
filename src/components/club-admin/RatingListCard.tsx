@@ -17,6 +17,14 @@ export function RatingListCard({ clubId }: { clubId: string }) {
   const { data: config } = useLadderConfig(clubId);
   const ratingOn = !!config?.rating_enabled;
   const threshold = config?.rating_provisional_results ?? 3;
+  const { data: mixed = true } = useQuery({
+    queryKey: ["club-mixed-ladder", clubId],
+    queryFn: async () => {
+      const { data } = await supabase.from("clubs").select("mixed_ladder_enabled").eq("id", clubId).maybeSingle();
+      return !!(data as any)?.mixed_ladder_enabled;
+    },
+  });
+  const [group, setGroup] = useState<"Men" | "Ladies">("Men");
   const [search, setSearch] = useState("");
   const [provisionalFilter, setProvisionalFilter] = useState<"all" | "provisional" | "established">("all");
 
@@ -31,7 +39,7 @@ export function RatingListCard({ clubId }: { clubId: string }) {
           .eq("club_id", clubId),
         (supabase as any)
           .from("club_members")
-          .select("id, name, ladder_position, role, status")
+          .select("id, name, ladder_position, role, status, gender")
           .eq("club_id", clubId),
       ]);
       if (ratingsRes.error) throw ratingsRes.error;
@@ -52,6 +60,7 @@ export function RatingListCard({ clubId }: { clubId: string }) {
             ratedResults: Number(r.rated_results ?? 0),
             ladderPosition: member.ladder_position ?? null,
             updatedAt: r.updated_at ?? null,
+            gender: member.gender ?? null,
           };
         })
         .filter((r): r is RatingListRow => !!r);
@@ -59,8 +68,8 @@ export function RatingListCard({ clubId }: { clubId: string }) {
   });
 
   const visible = useMemo(
-    () => sortRatingRows(filterRatingRows(rows, { search, provisionalFilter, threshold })),
-    [rows, search, provisionalFilter, threshold],
+    () => sortRatingRows(filterRatingRows(mixed ? rows : rows.filter((r: any) => r.gender === group), { search, provisionalFilter, threshold })),
+    [rows, search, provisionalFilter, threshold, mixed, group],
   );
 
   const summary = useMemo(() => ratingListSummary(rows, threshold), [rows, threshold]);
@@ -82,6 +91,16 @@ export function RatingListCard({ clubId }: { clubId: string }) {
         </div>
       </div>
 
+      {!mixed && (
+        <div className="flex gap-2">
+          {(["Men", "Ladies"] as const).map((g) => (
+            <button key={g} type="button" onClick={() => setGroup(g)}
+              className={`rounded-md border px-3 py-1 text-xs font-medium ${group === g ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground"}`}>
+              {g} ({rows.filter((r: any) => r.gender === g).length})
+            </button>
+          ))}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <Input
           className="h-9 max-w-xs text-xs"

@@ -25,6 +25,8 @@ interface Props {
   clubId: string;
 }
 
+const showLegacy = false;
+
 export function RankingPointsTab({ clubId }: Props) {
   const queryClient = useQueryClient();
 
@@ -238,6 +240,9 @@ export function RankingPointsTab({ clubId }: Props) {
 
   if (clubLoading) return <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin" /></div>;
 
+
+  // Old points system replaced by the new club rating (owner, 29 Nov 2026); old data kept, screens retired.
+  if (!showLegacy) return <RatingLadderSettingsCard clubId={clubId} />;
 
   return (
     <div className="space-y-4">

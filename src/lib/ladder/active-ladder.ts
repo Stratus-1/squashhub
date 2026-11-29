@@ -52,6 +52,8 @@ export function nextRating(own: number, opponent: number, won: boolean, top: num
   return Math.round(Math.min(top, Math.max(bottom, raw)) * 10) / 10;
 }
 
-export function isProvisional(ratedResults: number, required: number): boolean {
+/** Ratings seeded from the ladder are final straight away. */
+export function isProvisional(ratedResults: number, required: number, seededFromLadder = false): boolean {
+  if (seededFromLadder) return false;
   return ratedResults < Math.max(0, required);
 }

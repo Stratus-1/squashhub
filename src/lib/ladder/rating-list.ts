@@ -10,6 +10,7 @@ export interface RatingListRow {
   name: string;
   rating: number;
   ratedResults: number;
+  seededFromLadder?: boolean;
   ladderPosition: number | null;
   updatedAt: string | null;
   gender?: string | null;
@@ -34,7 +35,7 @@ export function sortRatingRows<T extends Pick<RatingListRow, "rating" | "ladderP
 }
 
 /** Search on name; optional provisional filter. Search caps at `searchMax` rows so lists stay quick. */
-export function filterRatingRows<T extends Pick<RatingListRow, "name" | "ratedResults">>(
+export function filterRatingRows<T extends Pick<RatingListRow, "name" | "ratedResults" | "seededFromLadder">>(
   rows: T[],
   filters: RatingListFilters,
 ): T[] {
@@ -43,7 +44,7 @@ export function filterRatingRows<T extends Pick<RatingListRow, "name" | "ratedRe
   if (term) out = out.filter((r) => r.name.toLowerCase().includes(term));
   const wanted = filters.provisionalFilter || "all";
   if (wanted !== "all") {
-    out = out.filter((r) => isProvisional(r.ratedResults, filters.threshold) === (wanted === "provisional"));
+    out = out.filter((r) => isProvisional(r.ratedResults, filters.threshold, r.seededFromLadder) === (wanted === "provisional"));
   }
   if (term && filters.searchMax) return out.slice(0, filters.searchMax);
   return out;
@@ -51,6 +52,6 @@ export function filterRatingRows<T extends Pick<RatingListRow, "name" | "ratedRe
 
 /** Counts for the list heading: how many have a rating yet, and how many still need results. */
 export function ratingListSummary(rows: RatingListRow[], threshold: number) {
-  const provisional = rows.filter((r) => isProvisional(r.ratedResults, threshold)).length;
+  const provisional = rows.filter((r) => isProvisional(r.ratedResults, threshold, r.seededFromLadder)).length;
   return { total: rows.length, rated: rows.length, provisional, established: rows.length - provisional };
 }

@@ -59,6 +59,7 @@ function normalise(row: any): LadderConfig {
     rating_from_league_singles: row.rating_from_league_singles !== false,
     rating_from_tournament_singles: row.rating_from_tournament_singles !== false,
     rating_from_tournament_doubles: row.rating_from_tournament_doubles === true,
+    rating_seeded_final: row.rating_seeded_final !== false,
   };
 }
 

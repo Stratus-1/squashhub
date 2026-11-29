@@ -45,6 +45,7 @@ type ClubRatingRow = {
   name: string;
   rating: number;
   ratedResults: number;
+  seededFromLadder?: boolean;
   ladderPosition: number | null;
   gender?: string | null;
 };
@@ -178,7 +179,7 @@ function RankingTabs({
                       </span>
                       <span className="font-mono text-sm tabular-nums w-14 text-right font-semibold text-primary">
                         {Math.round(r.rating)}
-                        {isProvisional(r.ratedResults, provisionalThreshold) ? "?" : ""}
+                        {isProvisional(r.ratedResults, provisionalThreshold, r.seededFromLadder) ? "?" : ""}
                       </span>
                     </button>
                   ))
@@ -824,7 +825,7 @@ export default function Ladder() {
     if (!ratingOn || !memberId || !activeLadderConfig) return null;
     const r = clubRatings?.get(memberId);
     if (!r) return null;
-    return { rating: r.rating, provisional: isProvisional(r.rated_results, activeLadderConfig.rating_provisional_results) };
+    return { rating: r.rating, provisional: isProvisional(r.rated_results, activeLadderConfig.rating_provisional_results, r.seeded_from_ladder && activeLadderConfig.rating_seeded_final) };
   };
 
   /** Members of the ladder that already have a club rating, for the public Ratings tab. */
@@ -839,12 +840,13 @@ export default function Ladder() {
           name: p.name ?? "Player",
           rating: Number(r.rating),
           ratedResults: Number(r.rated_results ?? 0),
+          seededFromLadder: !!r.seeded_from_ladder && activeLadderConfig?.rating_seeded_final !== false,
           ladderPosition: p.saved_ladder_position ?? p.ladder_position ?? null,
           gender: p.gender ?? null,
         };
       })
       .filter((r): r is ClubRatingRow => !!r);
-  }, [ratingOn, clubRatings, ladderRows]);
+  }, [ratingOn, clubRatings, ladderRows, activeLadderConfig?.rating_seeded_final]);
 
   const renderUnranked = () =>
     unrankedPlayers.length === 0 ? null : (

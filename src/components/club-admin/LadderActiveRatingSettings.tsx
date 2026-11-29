@@ -103,6 +103,13 @@ export function LadderActiveRatingSettings({ clubId, draft, set, savedRatingEnab
               <Num label="Provisional until (results)" value={draft.rating_provisional_results} min={0} max={50}
                 onChange={(n) => set("rating_provisional_results", n)} hint="New and Unranked players start at the lowest rating." />
             </div>
+            <div className="flex items-start gap-3">
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-semibold">Ladder ratings count as final</p>
+                <p className="text-[11px] text-muted-foreground">Starting ratings set from the ladder show without a question mark. Players not on the ladder stay provisional.</p>
+              </div>
+              <Switch aria-label="Ladder ratings count as final" checked={draft.rating_seeded_final} onCheckedChange={(v) => set("rating_seeded_final", v)} />
+            </div>
             {scaleInvalid && <p className="text-[11px] text-destructive">Top rating must be higher than the lowest rating.</p>}
             <div className="space-y-1.5">
               <p className="text-xs font-semibold">What changes Rating</p>

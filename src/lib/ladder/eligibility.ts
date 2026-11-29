@@ -61,6 +61,8 @@ export interface LadderConfig {
   rating_from_league_singles: boolean;
   rating_from_tournament_singles: boolean;
   rating_from_tournament_doubles: boolean;
+  /** Ratings set from the ladder count as final (no question mark). */
+  rating_seeded_final: boolean;
 }
 
 export type LadderApproval = "auto" | "approve";
@@ -104,6 +106,7 @@ export const DEFAULT_LADDER_CONFIG: LadderConfig = {
   rating_from_league_singles: true,
   rating_from_tournament_singles: true,
   rating_from_tournament_doubles: false,
+  rating_seeded_final: true,
 };
 
 /** Size of pyramid row `row` (1-based). Defaults to the triangular 1,2,3,… shape. */

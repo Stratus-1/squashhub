@@ -29,13 +29,13 @@ export function RatingListCard({ clubId }: { clubId: string }) {
   const [provisionalFilter, setProvisionalFilter] = useState<"all" | "provisional" | "established">("all");
 
   const { data: rows = [], isLoading } = useQuery({
-    queryKey: ["club-rating-list", clubId, !!ratingOn],
+    queryKey: ["club-rating-list", clubId, !!ratingOn, config?.rating_seeded_final !== false],
     enabled: ratingOn,
     queryFn: async (): Promise<RatingListRow[]> => {
       const [ratingsRes, membersRes] = await Promise.all([
         (supabase as any)
           .from("club_member_ratings")
-          .select("club_member_id, rating, rated_results, updated_at")
+          .select("club_member_id, rating, rated_results, seeded_from_ladder, updated_at")
           .eq("club_id", clubId),
         (supabase as any)
           .from("club_members")
@@ -58,6 +58,7 @@ export function RatingListCard({ clubId }: { clubId: string }) {
             name: member.name,
             rating: Number(r.rating),
             ratedResults: Number(r.rated_results ?? 0),
+            seededFromLadder: !!r.seeded_from_ladder && config?.rating_seeded_final !== false,
             ladderPosition: member.ladder_position ?? null,
             updatedAt: r.updated_at ?? null,
             gender: member.gender ?? null,
@@ -144,7 +145,7 @@ export function RatingListCard({ clubId }: { clubId: string }) {
       ) : (
         <div className="divide-y border-t text-xs">
           {visible.map((r, i) => {
-            const provisional = isProvisional(r.ratedResults, threshold);
+            const provisional = isProvisional(r.ratedResults, threshold, r.seededFromLadder);
             return (
               <div key={r.clubMemberId} className="flex items-center gap-2 py-1.5">
                 <span className="w-7 shrink-0 text-center text-muted-foreground tabular-nums">{i + 1}</span>

@@ -7898,6 +7898,7 @@ export type Database = {
           club_member_id: string
           rated_results: number
           rating: number
+          seeded_from_ladder: boolean
           updated_at: string
         }
         Insert: {
@@ -7905,6 +7906,7 @@ export type Database = {
           club_member_id: string
           rated_results?: number
           rating: number
+          seeded_from_ladder?: boolean
           updated_at?: string
         }
         Update: {
@@ -7912,6 +7914,7 @@ export type Database = {
           club_member_id?: string
           rated_results?: number
           rating?: number
+          seeded_from_ladder?: boolean
           updated_at?: string
         }
         Relationships: [
@@ -12077,6 +12080,7 @@ export type Database = {
           rating_from_tournament_doubles: boolean
           rating_from_tournament_singles: boolean
           rating_provisional_results: number
+          rating_seeded_final: boolean
           rating_top: number
           rematch_cooldown_days: number
           system_league_approval: string
@@ -12122,6 +12126,7 @@ export type Database = {
           rating_from_tournament_doubles?: boolean
           rating_from_tournament_singles?: boolean
           rating_provisional_results?: number
+          rating_seeded_final?: boolean
           rating_top?: number
           rematch_cooldown_days?: number
           system_league_approval?: string
@@ -12167,6 +12172,7 @@ export type Database = {
           rating_from_tournament_doubles?: boolean
           rating_from_tournament_singles?: boolean
           rating_provisional_results?: number
+          rating_seeded_final?: boolean
           rating_top?: number
           rematch_cooldown_days?: number
           system_league_approval?: string

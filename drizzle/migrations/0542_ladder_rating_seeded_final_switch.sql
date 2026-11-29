@@ -1,0 +1,1 @@
+ALTER TABLE public.ladder_configs ADD COLUMN IF NOT EXISTS rating_seeded_final boolean NOT NULL DEFAULT true;

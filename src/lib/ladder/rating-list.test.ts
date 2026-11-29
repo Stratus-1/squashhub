@@ -68,3 +68,11 @@ describe("rating list filtering", () => {
     expect(ratingListSummary(rows, 0).provisional).toBe(0);
   });
 });
+
+import { isProvisional as _isProv } from "./active-ladder";
+describe("ladder-seeded ratings", () => {
+  it("are final immediately; others stay provisional", () => {
+    expect(_isProv(0, 3, true)).toBe(false);
+    expect(_isProv(0, 3)).toBe(true);
+  });
+});

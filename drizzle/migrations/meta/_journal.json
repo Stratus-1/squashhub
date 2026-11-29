@@ -3788,6 +3788,20 @@
       "when": 1795954318678,
       "tag": "0540_ratings_follow_ladder_grouping",
       "breakpoints": true
+    },
+    {
+      "idx": 541,
+      "version": "7",
+      "when": 1795955498271,
+      "tag": "0541_ladder_seeded_ratings_established",
+      "breakpoints": true
+    },
+    {
+      "idx": 542,
+      "version": "7",
+      "when": 1795955536001,
+      "tag": "0542_ladder_rating_seeded_final_switch",
+      "breakpoints": true
     }
   ]
 }

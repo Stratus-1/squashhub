@@ -319,3 +319,4 @@
 - [x] Admin Ratings list on Player Ratings (name, rating, games, provisional, ladder position, search).
 - [ ] Total revamp of the Ladder + Rating setup screens — awaiting Willem's layout answer (two simple cards).
 - [ ] Decide how the old Player Ratings points are retired (data kept for now).
+- [x] Ladder-seeded ratings final, with admin switch (Player Ratings)

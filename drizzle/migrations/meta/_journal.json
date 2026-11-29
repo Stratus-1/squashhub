@@ -3753,6 +3753,13 @@
       "when": 1795898572264,
       "tag": "0535_limit_pair_sync_to_pairing_writes",
       "breakpoints": true
+    },
+    {
+      "idx": 536,
+      "version": "7",
+      "when": 1795941595044,
+      "tag": "0536_add_categories_to_existing_tournament_entries",
+      "breakpoints": true
     }
   ]
 }

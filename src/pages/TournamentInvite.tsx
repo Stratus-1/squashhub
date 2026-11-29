@@ -3,7 +3,7 @@ import { PartnerFeeOptions, type PartnerPayScope } from "@/components/tournament
 import { useEffect, useMemo, useRef, useState } from "react";
 import { InvitePaymentChooser } from "@/components/tournaments/InvitePaymentChooser";
 import { useNavigate, useParams } from "react-router-dom";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTournamentEntrySafeguards } from "@/hooks/use-tournament-entry-safeguards";
@@ -20,7 +20,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { JoinWhatsAppGroupButton } from "@/components/tournaments/JoinWhatsAppGroupButton";
 import {
   afterAcceptPath,
+  additionalInviteDivisions,
   defaultDivisionSelection,
+  mergedInviteDivisionSelection,
   inviteDivisions,
   inviteTotalFeeCents,
   inviteFeePriceLabel,
@@ -83,6 +85,7 @@ export default function TournamentInvite() {
   const { token: rawToken = "", champId = "" } = useParams();
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
+  const queryClient = useQueryClient();
   const [done, setDone] = useState<"accepted" | "declined" | null>(null);
   const [verify, setVerify] = useState("");
   const [verifyError, setVerifyError] = useState("");
@@ -164,6 +167,8 @@ export default function TournamentInvite() {
   // A payment already received covers one category: pick one, so nothing goes unpaid.
   const multiDivisionAllowed = allowsMultipleDivisions(data) && !prepaidNeedsCategory;
   const [chosenDivisions, setChosenDivisions] = useState<number[]>([]);
+  const [addingCategories, setAddingCategories] = useState(false);
+  const additionalDivisions = useMemo(() => additionalInviteDivisions(data), [data]);
   // Total follows the ticked events — events may be priced differently.
   const feeCents = useMemo(() => inviteTotalFeeCents(data, chosenDivisions), [data, chosenDivisions]);
   const feeTiers = useMemo(() => inviteFeeTiers(data), [data]);
@@ -232,6 +237,34 @@ export default function TournamentInvite() {
     },
     onError: (e: any) => {
       const msg = e?.message || "Could not update your invitation";
+      if (/verify/i.test(msg)) setVerifyError(msg);
+      toast.error(msg);
+    },
+  });
+
+  const addCategories = useMutation({
+    mutationFn: async () => {
+      const divisionsToSave = mergedInviteDivisionSelection(data, chosenDivisions);
+      const { data: res, error } = await (supabase as any).rpc("respond_tournament_invite_public", {
+        p_token: token,
+        p_accept: true,
+        p_verify: verify.trim() || null,
+        p_divisions: divisionsToSave,
+      });
+      if (error) throw error;
+      return res;
+    },
+    onSuccess: async () => {
+      setAddingCategories(false);
+      await refetch();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["invite-pay-options", token] }),
+        queryClient.invalidateQueries({ queryKey: ["champ-pairing-state"] }),
+      ]);
+      toast.success("Category added. Your existing categories and payments are unchanged.");
+    },
+    onError: (e: any) => {
+      const msg = e?.message || "Could not add the category";
       if (/verify/i.test(msg)) setVerifyError(msg);
       toast.error(msg);
     },
@@ -341,9 +374,11 @@ export default function TournamentInvite() {
 
   // Doubles divisions this player has entered — they may pick a partner there.
   const enteredDivisions = useMemo(() => {
-    const chosen = chosenDivisions.length > 0 ? chosenDivisions : (data?.selected_divisions || []).map(Number);
+    const chosen = addingCategories
+      ? (data?.selected_divisions || []).map(Number)
+      : chosenDivisions.length > 0 ? chosenDivisions : (data?.selected_divisions || []).map(Number);
     return doublesDivisions(divisions, chosen);
-  }, [divisions, chosenDivisions, data]);
+  }, [divisions, chosenDivisions, data, addingCategories]);
   // Organiser already entered (and paired) this player: show the existing
   // entry and payment only — never the partner picker or enter actions.
   const adminEntered = !!(data as any)?.admin_entered;
@@ -651,6 +686,83 @@ export default function TournamentInvite() {
     </div>
   );
 
+  const addCategorySection = additionalDivisions.length > 0 && !isTest ? (
+    <div className="space-y-2 rounded-md border border-primary/30 p-3">
+      {!addingCategories ? (
+        <Button
+          variant="outline"
+          className="w-full"
+          onClick={() => {
+            setChosenDivisions(defaultDivisionSelection(data));
+            setDivisionError("");
+            setAddingCategories(true);
+          }}
+        >
+          <UserPlus className="mr-2 h-4 w-4" /> Add another category
+        </Button>
+      ) : (
+        <>
+          <div className="space-y-1">
+            <Label className="text-xs">Add another category</Label>
+            <p className="text-[11px] text-muted-foreground">Your existing categories stay unchanged. Any additional fee is calculated separately.</p>
+          </div>
+          <div className="space-y-1">
+            {additionalDivisions.map((d) => (
+              <label key={d.group_number} className="flex cursor-pointer items-center gap-2 rounded-md border p-2 text-sm">
+                <Checkbox
+                  checked={chosenDivisions.includes(d.group_number)}
+                  onCheckedChange={() => toggleDivision(d.group_number)}
+                />
+                <span className="flex-1">{d.label}</span>
+                {d.match_type === "doubles" && <Badge variant="outline" className="h-4 px-1 text-[9px]">Doubles</Badge>}
+              </label>
+            ))}
+          </div>
+          {!user && verificationKind !== "none" && !hasDoublesChoice && (
+            <div className="space-y-1.5">
+              <Label htmlFor="add-category-verify" className="text-xs">{inviteVerificationLabel(verificationKind)}</Label>
+              <Input
+                id="add-category-verify"
+                inputMode={verificationKind === "phone_last4" ? "numeric" : "text"}
+                autoComplete="off"
+                value={verify}
+                onChange={(e) => { setVerify(e.target.value); setVerifyError(""); }}
+                placeholder={verificationKind === "phone_last4" ? "e.g. 4821" : "e.g. Pretorius"}
+              />
+              <p className="text-[11px] text-muted-foreground">{verifyError || "A quick check that this invitation is yours."}</p>
+            </div>
+          )}
+          {divisionError && <p className="text-[11px] text-destructive">{divisionError}</p>}
+          <div className="grid grid-cols-[1fr_auto] gap-2">
+            <Button
+              disabled={addCategories.isPending || !partnerVerifyReady || mergedInviteDivisionSelection(data, chosenDivisions).length <= defaultDivisionSelection(data).length}
+              onClick={() => {
+                if (!partnerVerifyReady) {
+                  setVerifyError(`Please enter ${inviteVerificationLabel(verificationKind).toLowerCase()} to confirm this invitation is yours.`);
+                  return;
+                }
+                if (mergedInviteDivisionSelection(data, chosenDivisions).length <= defaultDivisionSelection(data).length) {
+                  setDivisionError("Please tick the category you want to add.");
+                  return;
+                }
+                setDivisionError("");
+                addCategories.mutate();
+              }}
+            >
+              {addCategories.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
+              Save category
+            </Button>
+            <Button variant="ghost" disabled={addCategories.isPending} onClick={() => {
+              setAddingCategories(false);
+              setChosenDivisions(defaultDivisionSelection(data));
+              setDivisionError("");
+            }}>Cancel</Button>
+          </div>
+        </>
+      )}
+    </div>
+  ) : null;
+
   // Payment only gates confirmation when the organiser requires pay-before-entry.
   const owesAfterAccept = done === "accepted" && state !== "registered" && feeCents > 0 && data?.payment_required !== false;
   if (state === "registered" || (done === "accepted" && !owesAfterAccept)) {
@@ -661,6 +773,7 @@ export default function TournamentInvite() {
         <Badge className="bg-emerald-600 hover:bg-emerald-600">
           <CheckCircle2 className="w-3 h-3 mr-1" /> You're entered
         </Badge>
+        {addCategorySection}
         {(data?.fee_settled_via === "account" || data?.fee_status === "on_account") && (
           <p className="text-xs text-muted-foreground">Entry fee charged to your member account.</p>
         )}
@@ -709,6 +822,7 @@ export default function TournamentInvite() {
         {header}
         {detailList}
         <Badge variant="secondary">{adminEntered || !paymentBeforeEntry ? "You're entered · Payment outstanding" : "Not entered yet — pay your entry fee to confirm"}</Badge>
+        {addCategorySection}
         {partnerSection}
         {isTest ? (
           !hasDoublesChoice && (

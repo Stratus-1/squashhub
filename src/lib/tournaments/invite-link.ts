@@ -75,6 +75,8 @@ export type InvitePayload = {
   divisions?: InviteDivision[] | null;
   /** Divisions already chosen by this invitee. */
   selected_divisions?: number[] | null;
+  /** Organiser-managed entries keep their categories read-only on the public link. */
+  admin_entered?: boolean;
   /** 'time_capped_points' = Bells: all leagues run at once, so only one entry. */
   scoring_mode?: string | null;
 
@@ -182,6 +184,25 @@ export function defaultDivisionSelection(payload: InvitePayload | null | undefin
     .filter((n) => divisions.some((d) => d.group_number === n));
   if (chosen.length > 0) return allowsMultipleDivisions(payload) ? chosen : [chosen[0]];
   return divisions.length === 1 ? [divisions[0].group_number] : [];
+}
+
+/** Existing self-service entrants may add eligible categories; never remove or repeat one. */
+export function additionalInviteDivisions(payload: InvitePayload | null | undefined): InviteDivision[] {
+  if (!payload?.confirmed_at || payload.registration_closed || payload.admin_entered || !allowsMultipleDivisions(payload)) return [];
+  const selected = new Set(defaultDivisionSelection(payload));
+  return inviteDivisions(payload).filter((d) => !selected.has(d.group_number));
+}
+
+/** The public save is additive: existing choices stay, and only currently offered additions are accepted. */
+export function mergedInviteDivisionSelection(
+  payload: InvitePayload | null | undefined,
+  additions: number[],
+): number[] {
+  const offered = new Set(additionalInviteDivisions(payload).map((d) => d.group_number));
+  return [...new Set([
+    ...defaultDivisionSelection(payload),
+    ...additions.map(Number).filter((n) => offered.has(n)),
+  ])].sort((a, b) => a - b);
 }
 
 

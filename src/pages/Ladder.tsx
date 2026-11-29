@@ -46,6 +46,7 @@ type ClubRatingRow = {
   rating: number;
   ratedResults: number;
   ladderPosition: number | null;
+  gender?: string | null;
 };
 
 function RankingTabs({
@@ -56,6 +57,7 @@ function RankingTabs({
   showPoints = true,
   clubRatingRows = [],
   provisionalThreshold = 3,
+  splitByGender = false,
 }: {
   pyramidContent: ReactNode;
   rpBoard: Array<{ id: string; name: string; ranking_points: number; ladder_position: number | null; avatar_url: string | null }>;
@@ -64,6 +66,7 @@ function RankingTabs({
   showPoints?: boolean;
   clubRatingRows?: ClubRatingRow[];
   provisionalThreshold?: number;
+  splitByGender?: boolean;
 }) {
   const { data: movement } = useRankingMovement(clubId);
   const [ledgerFor, setLedgerFor] = useState<{ id: string; name: string } | null>(null);
@@ -87,16 +90,18 @@ function RankingTabs({
   );
 
   const [ratingSearch, setRatingSearch] = useState("");
+  const [ratingGroup, setRatingGroup] = useState<"men" | "ladies">("men");
+  const groupOf = (g?: string | null) => ((g || "").toLowerCase().startsWith("l") || (g || "").toLowerCase().startsWith("f") ? "ladies" : (g || "").toLowerCase().startsWith("m") ? "men" : "unknown");
   const ratedList = useMemo(
     () =>
       sortRatingRows(
-        filterRatingRows(clubRatingRows, {
+        filterRatingRows(splitByGender ? clubRatingRows.filter((r) => groupOf(r.gender) === ratingGroup) : clubRatingRows, {
           search: ratingSearch,
           threshold: provisionalThreshold,
           searchMax: 300,
         }),
       ),
-    [clubRatingRows, ratingSearch, provisionalThreshold],
+    [clubRatingRows, ratingSearch, provisionalThreshold, splitByGender, ratingGroup],
   );
 
 
@@ -136,6 +141,16 @@ function RankingTabs({
                 <p className="text-[11px] text-muted-foreground">
                   Your club's rating, highest first. A question mark is provisional until {provisionalThreshold} results.
                 </p>
+                {splitByGender && (
+                  <div className="flex gap-2">
+                    {(["men", "ladies"] as const).map((g) => (
+                      <button key={g} type="button" onClick={() => setRatingGroup(g)}
+                        className={`rounded-md border px-3 py-1 text-xs font-medium ${ratingGroup === g ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground"}`}>
+                        {g === "men" ? "Men" : "Ladies"} ({clubRatingRows.filter((r) => groupOf(r.gender) === g).length})
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <Input
                   value={ratingSearch}
                   onChange={(e) => setRatingSearch(e.target.value)}
@@ -825,6 +840,7 @@ export default function Ladder() {
           rating: Number(r.rating),
           ratedResults: Number(r.rated_results ?? 0),
           ladderPosition: p.saved_ladder_position ?? p.ladder_position ?? null,
+          gender: p.gender ?? null,
         };
       })
       .filter((r): r is ClubRatingRow => !!r);
@@ -1039,6 +1055,7 @@ export default function Ladder() {
           }
           rpBoard={rpBoard as any}
           clubRatingRows={clubRatingRows}
+          splitByGender={!mixedLadderEnabled}
           provisionalThreshold={activeLadderConfig?.rating_provisional_results ?? 3}
           clubId={clubId}
           onPlayerClick={(memberId) => {

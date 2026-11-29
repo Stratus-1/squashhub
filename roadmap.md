@@ -315,6 +315,7 @@
 - [x] Simplified Ladder and Rating cards (essentials first, extras under "More…"); Riverside check pending.
 
 ## Ratings visibility (29 Nov)
+- [x] Add an admin rating-redo prompt after successfully mixing or separating ladders; both directions and Player Ratings navigation verified signed in at Riverside, original separate setting restored, ratings untouched.
 - [x] Admin Ratings list on Player Ratings (name, rating, games, provisional, ladder position, search).
 - [ ] Total revamp of the Ladder + Rating setup screens — awaiting Willem's layout answer (two simple cards).
 - [ ] Decide how the old Player Ratings points are retired (data kept for now).

@@ -1121,6 +1121,12 @@ using validated callback parameters. Never create or require one whitelist entry
 
 ## 4. Issue log
 
+### 2026-11-29 — Rating review after mixing or separating ladders
+- **Symptom:** Changing ladder grouping gave no reminder to redo club ratings.
+- **Finding:** Mixed ladder saves only updated the club flag; current rating seeding neither separates gender groups nor replaces existing ratings.
+- **Fix:** A confirmed grouping save now opens a rating-review prompt with Later / Open Player Ratings, retaining the current club in navigation. No rating reset is performed; the prompt explicitly notes that group-aware recalculation is not available yet.
+- **Guard:** Twelve focused tests pass, including mix, unmix, unchanged grouping and failed saves; the toggle requires the saved row to confirm success. Signed-in Riverside phone verification exercised both actual saves, Later and Player Ratings navigation; original separate grouping restored and no rating writer called. Preview build OK. Shared web/PWA/native React screen only; no native or backend changes.
+
 ### 2026-11-27 — Nelspruit footwear dated special
 - **Symptom:** Nelspruit needed Teuton shoes at R1,800 instead of R2,500 until an editable end date.
 - **Finding:** Shop orders and checkout functions charged `bar_items.price` directly.

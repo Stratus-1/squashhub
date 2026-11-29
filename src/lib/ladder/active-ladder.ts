@@ -6,6 +6,11 @@
 export type UnrankedEntryMode = "manual" | "challenge" | "after_results";
 export type UnrankedApproval = "auto" | "admin";
 
+/** A successful grouping change needs an explicit rating review, never an automatic reset. */
+export function shouldPromptRatingRedo(previousMixed: boolean, nextMixed: boolean, saved: boolean): boolean {
+  return saved && previousMixed !== nextMixed;
+}
+
 export interface MemberActivity {
   club_member_id: string;
   results: number;

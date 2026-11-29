@@ -4,6 +4,9 @@ import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
+import { useSearchParams } from "react-router-dom";
+import { shouldPromptRatingRedo } from "@/lib/ladder/active-ladder";
 import { Input } from "@/components/ui/input";
 import { GripVertical, Loader2, Save, X, Users, Search, ArrowRightLeft, Trophy } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -464,6 +467,9 @@ function GenderLadder({ title, players, order, setOrder, genderFilter, saving, o
 
 
 export function LadderTab({ clubId }: { clubId: string }) {
+  const [, setSearchParams] = useSearchParams();
+  const [ratingReview, setRatingReview] = useState<{ clubId: string; mixed: boolean } | null>(null);
+  const [savingMixed, setSavingMixed] = useState(false);
   const { data: members = [], isLoading, error } = useClubMembers(clubId);
   const memberIdList = useMemo(() => (members as { id: string }[]).map((m) => m.id), [members]);
   const { data: sportyHqRatings } = useSportyHqRatings(memberIdList);
@@ -554,14 +560,17 @@ export function LadderTab({ clubId }: { clubId: string }) {
 
 
   const toggleMixed = async (next: boolean) => {
-    const { error: err } = await supabase
-      .from("clubs")
-      .update({ mixed_ladder_enabled: next } as any)
-      .eq("id", clubId);
-    if (err) {
-      toast.error(err.message);
-      return;
-    }
+    if (savingMixed || !clubFlags || next === mixedEnabled) return;
+    setSavingMixed(true);
+    try {
+      const { data: savedClub, error: err } = await supabase
+        .from("clubs")
+        .update({ mixed_ladder_enabled: next } as any)
+        .eq("id", clubId)
+        .select("id, mixed_ladder_enabled")
+        .single();
+      if (err) throw err;
+      if (!savedClub || savedClub.mixed_ladder_enabled !== next) throw new Error("Ladder grouping was not saved");
     queryClient.invalidateQueries({ queryKey: ["club-ladder-flags", clubId] });
     queryClient.invalidateQueries({ queryKey: ["club-by-subdomain"] });
     queryClient.invalidateQueries({ queryKey: ["my-club"] });
@@ -569,6 +578,14 @@ export function LadderTab({ clubId }: { clubId: string }) {
     setLadiesOrder(null);
     setMixedOrder(null);
     toast.success(next ? "Mixed ladder enabled" : "Separate ladders enabled");
+      if (shouldPromptRatingRedo(mixedEnabled, next, true)) {
+        setRatingReview({ clubId, mixed: next });
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not change ladder grouping");
+    } finally {
+      setSavingMixed(false);
+    }
   };
 
   const toggleCrossGender = async (next: boolean) => {
@@ -762,6 +779,30 @@ export function LadderTab({ clubId }: { clubId: string }) {
 
   return (
     <div className="space-y-6">
+      <AlertDialog open={ratingReview?.clubId === clubId} onOpenChange={(open) => { if (!open) setRatingReview(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Redo club ratings</AlertDialogTitle>
+            <AlertDialogDescription>
+              {ratingReview?.mixed
+                ? "You combined the Men's and Ladies' ladders. Club ratings need to be reviewed for one mixed group."
+                : "You separated the Men's and Ladies' ladders. Club ratings need to be reviewed separately for each group."}
+              {" "}Existing ratings have not changed. Recalculating existing ratings for the new grouping is not available yet.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Later</AlertDialogCancel>
+            <AlertDialogAction onClick={() => {
+              setRatingReview(null);
+              setSearchParams((current) => {
+                const next = new URLSearchParams(current);
+                next.set("tab", "ranking-points");
+                return next;
+              });
+            }}>Open Player Ratings</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <LadderPendingMovesCard clubId={clubId} />
 
       <LadderConfigCard clubId={clubId} />
@@ -777,7 +818,7 @@ export function LadderTab({ clubId }: { clubId: string }) {
             Combine all members into a single ladder instead of separate Men's and Ladies' ladders.
           </p>
         </div>
-        <Switch checked={mixedEnabled} onCheckedChange={toggleMixed} />
+        <Switch aria-label="Mixed ladder" checked={mixedEnabled} disabled={!clubFlags || savingMixed} onCheckedChange={toggleMixed} />
       </Card>
 
       {!mixedEnabled && (

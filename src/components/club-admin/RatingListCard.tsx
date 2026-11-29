@@ -116,7 +116,9 @@ export function RatingListCard({ clubId }: { clubId: string }) {
         <p className="text-xs text-muted-foreground">
           {rows.length === 0
             ? "No ratings yet. Press “Set starting ratings from current ladder” to give everyone a starting number."
-            : "No player matches the search."}
+            : search
+              ? "No player matches that search."
+              : "No players are in that group yet."}
         </p>
       ) : (
         <div className="divide-y border-t text-xs">

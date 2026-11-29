@@ -8,11 +8,16 @@ One simple card with three sections:
 - Switch: **Only active players on the ladder** (default OFF, so nothing changes until a club turns it on).
 - When ON, members with no recorded games (no SquashHub tournament, league or challenge result, and no SportyHQ or other imported results) appear in a separate **Unranked** list below the ladder.
 - An admin adds an Unranked player to the ladder with **Add to ladder**, choosing a position (default: bottom). Players are never removed or deleted. Turning the switch OFF shows everyone as before.
-- An Unranked player who records a first result appears in a "Ready to add" note for the admin. They are not placed on the ladder automatically.
+- **Unranked → Ladder rule** (admin picks one):
+  - *Manual only*: the admin adds each player.
+  - *Challenge only*: an Unranked player may challenge the bottom player(s) and enters the ladder by winning (or at the bottom after playing).
+  - *After X results* (default 3): the player joins the bottom of the ladder automatically once they have X results from the ticked sources.
+  - Counts include results from before the rule was switched on, but nobody is placed until the admin saves the rule. A preview lists who would join.
 
 **2. Rating scale**
 - Two numbers set by the admin: **Top rating** (default 1000) and **Lowest rating** (default 600).
-- The starting rating is spread evenly from top to bottom by current ladder position. Unranked players start at the lowest rating when added.
+- The starting rating is spread evenly from top to bottom by current ladder position.
+- **Unranked rating rule** (admin-set): new or Unranked players start at the lowest rating and show "Provisional" until they have X rated results (default 3) at competition level (only sources ticked under Rating). Then they become fully rated.
 
 **3. What moves Ladder and Rating**
 A simple table of ticks:
@@ -37,7 +42,7 @@ Tournament – Doubles        [ ]      [ ]
 - Riverside pilots this first, then it rolls out to all clubs.
 
 ## Technical details
-- `ladder_configs` gains: `active_only boolean default false`, `rating_top int default 1000`, `rating_bottom int default 600`, and source flags split by singles and doubles for ladder (`ladder_from_league_doubles`, `ladder_from_tournament_doubles`; the existing flags then mean singles) and for rating (`rating_from_challenges`, `rating_from_league_singles`/`_doubles`, `rating_from_tournament_singles`/`_doubles`). The changes only add columns.
+- `ladder_configs` gains: `active_only boolean default false`, `unranked_entry_mode text default 'manual'` (manual|challenge|after_results), `unranked_entry_results int default 3`, `rating_provisional_results int default 3`, `rating_top int default 1000`, `rating_bottom int default 600`, and source flags split by singles and doubles for ladder (`ladder_from_league_doubles`, `ladder_from_tournament_doubles`; the existing flags then mean singles) and for rating (`rating_from_challenges`, `rating_from_league_singles`/`_doubles`, `rating_from_tournament_singles`/`_doubles`). The changes only add columns.
 - New `club_member_ratings` table (club_member_id, club_id, rating, updated_at) plus `club_member_rating_history`. It is club-scoped under RLS, ladder admins can write it, and members of the same club can read it. Ratings are never stored on profiles.
 - "Has stats" = any `club_champs_matches`, league rubber or challenge result, or an imported external result (SportyHQ via `external_ids`/imported matches), worked out by one security-definer view `club_member_activity`.
 - `apply_ladder_result` reads the split flags so doubles never moves the ladder unless that box is ticked. A new `apply_rating_result` uses an Elo-style change (K-factor fixed for now) clamped to the admin's scale, and is called from the same result hooks.

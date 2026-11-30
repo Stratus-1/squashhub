@@ -489,12 +489,16 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
             description: desc,
             club_member_id: d.memberId,
           };
+          // Money received from a chosen member settles THEIR account (the fee
+          // was already recognised as income when it was raised), so it must
+          // credit debtors to appear on the member's statement.
+          const memberReceipt = !!d.memberId && d.amount > 0;
           const contraLine = {
             club_id: clubId,
             journal_ref,
             created_at,
-            account: allocation.account,
-            custom_account_id: allocation.custom_account_id,
+            account: memberReceipt ? "debtors" : allocation.account,
+            custom_account_id: memberReceipt ? null : allocation.custom_account_id,
             debit: d.amount < 0 ? amt : 0,
             credit: d.amount > 0 ? amt : 0,
             description: desc,

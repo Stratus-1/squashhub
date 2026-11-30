@@ -376,7 +376,16 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
       return;
     }
 
-    const text = await file.text();
+    let text: string;
+    try {
+      text = await file.text();
+    } catch (e: any) {
+      return toast.error(e?.message || "Could not read that file. Please choose it again.");
+    }
+    if (!text.trim()) return toast.error("That file is empty.");
+    if (text.startsWith("PK")) {
+      return toast.error("That looks like an Excel file. Please export the statement as CSV and upload it again.");
+    }
     if (text.startsWith("%PDF")) {
       return toast.error("That file is a PDF — please re-upload it so it can be read as a PDF.");
     }
@@ -390,11 +399,21 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
       setDrafts(hydrate(rows));
     } else {
       setFormat("csv");
-      const p = parseDelimitedStatement(text);
-      if (!p.rows.length) return toast.error("No data rows found in that file");
-      setParsed(p);
-      setMapping(p.mapping);
-      rebuild(p, p.mapping);
+      try {
+        const p = parseDelimitedStatement(text);
+        if (!p.rows.length) return toast.error("No data rows found in that file");
+        setParsed(p);
+        setMapping(p.mapping);
+        const rows = buildRows(p, p.mapping);
+        setDrafts(hydrate(rows));
+        if (!rows.length) {
+          toast.error("No transactions could be read. Check which columns hold the Date and Amount below.");
+        } else {
+          toast.success(`${rows.length} transactions read — please review before posting`);
+        }
+      } catch (e: any) {
+        toast.error(e?.message || "Could not read that statement file");
+      }
     }
   };
 
@@ -566,7 +585,11 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
               type="file"
               accept=".pdf,.csv,.txt,.tsv,.ofx,.qfx,.qif"
               className="hidden"
-              onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); }}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) handleFile(f).catch((err: any) => toast.error(err?.message || "Could not read that file"));
+              }}
             />
             <Button size="sm" variant="outline" className="gap-1.5 h-8" disabled={!!pdfBusy} onClick={() => fileRef.current?.click()}>
               <Upload className="w-3.5 h-3.5" /> Choose statement file
@@ -620,6 +643,12 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
             </div>
           )}
 
+          {parsed && mapping && drafts.length === 0 && (
+            <div className="rounded border border-amber-500/40 bg-amber-500/10 p-2 text-xs">
+              No transactions could be read from this file yet. Choose which columns hold the Date and the Amount
+              (or Debit/Credit) above, and the lines will appear here.
+            </div>
+          )}
           {drafts.length > 0 && (
             <>
               <div className="flex items-center justify-between flex-wrap gap-2 text-xs bg-muted/50 px-3 py-2 rounded">

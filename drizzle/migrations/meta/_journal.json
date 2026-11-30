@@ -3851,6 +3851,13 @@
       "when": 1796061633235,
       "tag": "0549_daily_schedule_rpcs",
       "breakpoints": true
+    },
+    {
+      "idx": 550,
+      "version": "7",
+      "when": 1796065459369,
+      "tag": "0550_daily_schedule_atomic_changes",
+      "breakpoints": true
     }
   ]
 }

@@ -1,18 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
+import { GripVertical } from "lucide-react";
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { fromExt, rpcExt } from "@/lib/supabase-ext";
-import { daySlots, fillDay, gameSlotKey, isLocked, slotKey, clashAt, type DailyGame, type DayPlan, type Slot } from "@/lib/tournaments/daily-schedule";
+import { daySlots, fillDay, gameSlotKey, isLocked, slotKey, gameSlot, moveProblem, type DailyGame, type DayPlan, type Slot } from "@/lib/tournaments/daily-schedule";
 
 type Game = DailyGame & { group_number?: number | null; pool_number?: number | null };
+type Change = { id: string; date: string | null; time: string | null; courtId: number | null; expected: { date: string | null; time: string | null; courtId: number | null } };
 type Props = { tournamentId: string };
 
 /** Manage Tournament → Daily schedule: pick which games play each day and place them in court slots. */
 export function DailyScheduleSection({ tournamentId }: Props) {
   const [open, setOpen] = useState(false);
   const [days, setDays] = useState<DayPlan[]>([]);
-  const [settings, setSettings] = useState<{ enabled?: boolean; released?: Record<string, string | null> }>({});
+  const [settings, setSettings] = useState<{ enabled?: boolean; released?: Record<string, string | null>; defaults?: { id: string; date: string | null; time: string | null; courtId: number | null }[] }>({});
   const [slotMin, setSlotMin] = useState(25);
   const [day, setDay] = useState("");
   const [games, setGames] = useState<Game[]>([]);
@@ -20,6 +23,9 @@ export function DailyScheduleSection({ tournamentId }: Props) {
   const [courts, setCourts] = useState<Map<number, string>>(new Map());
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [replacing, setReplacing] = useState<Slot | null>(null);
+  const [listDay, setListDay] = useState("all");
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [pending, setPending] = useState<{ title: string; changes: Change[] } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = async () => {
@@ -41,34 +47,56 @@ export function DailyScheduleSection({ tournamentId }: Props) {
   const dayPlan = days.find((d) => d.date === day);
   const slots = useMemo(() => (dayPlan ? daySlots(dayPlan, slotMin) : []), [dayPlan, slotMin]);
   const bySlot = useMemo(() => new Map(games.map((g) => [gameSlotKey(g), g] as const).filter(([k]) => k)), [games]);
+  const available = games.filter((g) => !isLocked(g) && (listDay === "all" || (listDay === "none" ? !g.scheduled_date : g.scheduled_date === listDay)));
   const unscheduled = games.filter((g) => !isLocked(g) && !g.scheduled_date);
   const label = (g: Game) => {
-    const side = (a?: string | null, b?: string | null) => [a, b].filter(Boolean).map((id) => names.get(id!) ?? "?").join(" & ") || "TBD";
+    const side = (a?: string | null, b?: string | null) => [a, b].filter((id): id is string => !!id).map((id) => names.get(id) ?? "?").join(" & ") || "TBD";
     return `${side(g.player_a_member_id, g.partner_a_member_id)} v ${side(g.player_b_member_id, g.partner_b_member_id)}`;
   };
   const remainingSlots = days.filter((d) => d.date >= day).reduce((n, d) => n + daySlots(d, slotMin).length, 0)
     - games.filter((g) => g.scheduled_date && g.scheduled_date >= day && !isLocked(g)).length;
   const released = !!settings.released?.[day];
 
-  const write = async (id: string, s: Slot | null) => {
-    const { error } = await rpcExt("champ_set_day_slot", { p_match: id, p_date: s?.date ?? null, p_time: s?.time ?? null, p_court: s?.courtId ?? null });
+  const change = (g: Game, s: Slot | null): Change => ({ id: g.id, date: s?.date ?? null, time: s?.time ?? null, courtId: s?.courtId ?? null, expected: { date: g.scheduled_date ?? null, time: g.scheduled_time?.slice(0, 5) ?? null, courtId: g.court_id ?? null } });
+  const saveChanges = async (changes: Change[]) => {
+    if (!changes.length) return;
+    const { error } = await rpcExt("champ_day_changes", { p_tournament: tournamentId, p_changes: changes });
     if (error) throw error;
+  };
+  const location = (s: Slot | null) => s ? `${new Date(s.date + "T12:00").toLocaleDateString("en-ZA", { day: "numeric", month: "short" })} · ${s.time} · ${courts.get(s.courtId) ?? `Court ${s.courtId}`}` : "Unscheduled";
+  const propose = (g: Game, target: Slot) => {
+    const problem = moveProblem(g, target, games);
+    if (problem) { toast.error(problem); return; }
+    const other = bySlot.get(slotKey(target));
+    setPending({ title: other ? "Confirm game swap" : "Confirm game move", changes: [change(g, target), ...(other ? [change(other, gameSlot(g))] : [])] });
+    setDragging(null);
+  };
+  const removeGames = (list: Game[]) => setPending({ title: "Return games to the list?", changes: list.filter((g) => !isLocked(g) && gameSlot(g)).map((g) => change(g, null)) });
+  const restoreDefaults = () => {
+    const changes = (settings.defaults ?? []).flatMap((d) => {
+      const g = games.find((g) => g.id === d.id);
+      if (!g || isLocked(g)) return [];
+      const target = d.date && d.time && d.courtId != null ? { date: d.date, time: d.time, courtId: d.courtId } : null;
+      return gameSlotKey(g) === (target ? slotKey(target) : null) ? [] : [change(g, target)];
+    });
+    if (!changes.length) { toast.info("The default schedule is already in place."); return; }
+    setPending({ title: "Restore the original schedule?", changes });
   };
   const run = async (f: () => Promise<void>) => { setBusy(true); try { await f(); await load(); } catch (e: any) { toast.error(e.message ?? String(e)); } finally { setBusy(false); } };
 
   const addPicked = () => run(async () => {
     const list = unscheduled.filter((g) => picked.has(g.id));
     const r = fillDay(list, slots, games);
-    for (const p of r.placed) await write(p.id, p.slot);
+    await saveChanges(r.placed.flatMap((p) => { const g = games.find((g) => g.id === p.id); return g ? [change(g, p.slot)] : []; }));
     setPicked(new Set());
     toast.success(`${r.placed.length} game(s) placed${r.unplaced.length ? ` · ${r.unplaced.length} did not fit (no free slot without a clash)` : ""}`);
   });
   const autoFill = () => run(async () => {
     const left = new Map<string, number>();
     for (const g of unscheduled) for (const p of [g.player_a_member_id, g.player_b_member_id]) if (p) left.set(p, (left.get(p) ?? 0) + 1);
-    const order = [...unscheduled].sort((a, b) => ((left.get(b.player_a_member_id!) ?? 0) + (left.get(b.player_b_member_id!) ?? 0)) - ((left.get(a.player_a_member_id!) ?? 0) + (left.get(a.player_b_member_id!) ?? 0)));
+    const order = [...unscheduled].sort((a, b) => ((left.get(b.player_a_member_id ?? "") ?? 0) + (left.get(b.player_b_member_id ?? "") ?? 0)) - ((left.get(a.player_a_member_id ?? "") ?? 0) + (left.get(a.player_b_member_id ?? "") ?? 0)));
     const r = fillDay(order, slots, games);
-    for (const p of r.placed) await write(p.id, p.slot);
+    await saveChanges(r.placed.flatMap((p) => { const g = games.find((g) => g.id === p.id); return g ? [change(g, p.slot)] : []; }));
     toast.success(`${r.placed.length} game(s) suggested and placed — remove or replace any you don't want.`);
   });
   const toggle = (patch: { enabled?: boolean; date?: string; released?: boolean }) => run(async () => {
@@ -81,9 +109,9 @@ export function DailyScheduleSection({ tournamentId }: Props) {
 
   return (
     <Card><CardContent className="space-y-3 p-4 text-xs">
-      <button type="button" className="flex w-full items-center justify-between font-semibold text-sm" onClick={() => setOpen(!open)}>
+      <Button variant="ghost" className="flex h-auto w-full items-center justify-between px-0 font-semibold text-sm" onClick={() => setOpen(!open)}>
         <span>Daily schedule {settings.enabled ? "· day by day" : ""}</span><span>{open ? "Hide" : "Open"}</span>
-      </button>
+      </Button>
       {open && <>
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={!!settings.enabled} disabled={busy} onChange={(e) => toggle({ enabled: e.target.checked })} />
@@ -97,32 +125,35 @@ export function DailyScheduleSection({ tournamentId }: Props) {
             <label className="flex items-center gap-1">Slot <input type="number" min={5} className="w-14 rounded border bg-background px-1 py-0.5" value={slotMin} onChange={(e) => setSlotMin(Number(e.target.value) || 25)} /> min</label>
             <span>{slots.length} slots · {slots.filter((s) => bySlot.has(slotKey(s))).length} filled</span>
             <span className="text-muted-foreground">{unscheduled.length} games left · {remainingSlots} free slots from this day on</span>
+            <Button size="sm" variant="outline" disabled={busy || !games.some((g) => gameSlot(g) && !isLocked(g))} onClick={() => removeGames(games)}>Remove all</Button>
+            <Button size="sm" variant="outline" disabled={busy || !settings.defaults} onClick={restoreDefaults}>Restore default</Button>
             <Button size="sm" variant="outline" disabled={busy || !unscheduled.length} onClick={autoFill}>Auto-fill day</Button>
             {settings.enabled && <Button size="sm" disabled={busy} variant={released ? "outline" : "default"} onClick={() => toggle({ date: day, released: !released })}>{released ? "Unrelease day" : "Release day"}</Button>}
           </div>
           {unscheduled.length > 0 && remainingSlots < unscheduled.length && <p className="text-destructive">Not enough free slots left for all unscheduled games.</p>}
           <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
-            <div className="space-y-1">
+            <div className="space-y-1" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const g = games.find((g) => g.id === e.dataTransfer.getData("text/plain")); if (g && gameSlot(g)) removeGames([g]); setDragging(null); }}>
               <div className="flex items-center justify-between font-semibold">
-                <span>{replacing ? "Choose the replacement game" : "Unscheduled games"}</span>
+                <span>{replacing ? "Choose the replacement game" : "All fixtures"}</span>
                 {replacing ? <Button size="sm" variant="ghost" onClick={() => setReplacing(null)}>Cancel</Button>
                   : <Button size="sm" disabled={busy || !picked.size} onClick={addPicked}>Add {picked.size || ""} to day</Button>}
               </div>
-              <div className="max-h-96 space-y-0.5 overflow-auto rounded border p-1">
-                {unscheduled.map((g) => {
-                  const clash = replacing ? clashAt(g, replacing.date, replacing.time, games.filter((o) => gameSlotKey(o) !== slotKey(replacing))) : false;
-                  return replacing ? (
-                    <button key={g.id} type="button" disabled={busy || clash} className="block w-full rounded px-1 py-0.5 text-left hover:bg-muted disabled:opacity-50"
-                      onClick={() => run(async () => { const old = bySlot.get(slotKey(replacing)); if (old) await write(old.id, null); await write(g.id, replacing); setReplacing(null); })}>
-                      {label(g)}{clash ? " · already plays then" : ""}</button>
-                  ) : (
-                    <label key={g.id} className="flex items-center gap-1 px-1">
-                      <input type="checkbox" checked={picked.has(g.id)} onChange={(e) => { const n = new Set(picked); e.target.checked ? n.add(g.id) : n.delete(g.id); setPicked(n); }} />
-                      <span className="text-muted-foreground">G{g.group_number ?? "?"}{g.pool_number ? `/P${g.pool_number}` : ""}</span> {label(g)}
-                    </label>
-                  );
+              <select aria-label="Fixture day" className="w-full rounded border bg-background p-1" value={listDay} onChange={(e) => setListDay(e.target.value)}>
+                <option value="all">Whole tournament</option><option value="none">Unscheduled</option>
+                {days.map((d) => <option key={d.date} value={d.date}>{new Date(d.date + "T12:00").toLocaleDateString("en-ZA", { weekday: "short", day: "numeric", month: "short" })}</option>)}
+              </select>
+              <div className="max-h-[36rem] space-y-1 overflow-auto rounded border p-1">
+                {available.map((g) => {
+                  const problem = replacing ? moveProblem(g, replacing, games) : null;
+                  return <div key={g.id} draggable={!busy} onDragStart={(e) => { e.dataTransfer.setData("text/plain", g.id); e.dataTransfer.effectAllowed = "move"; setDragging(g.id); }} onDragEnd={() => setDragging(null)} className="rounded border p-2">
+                    <div className="flex items-start gap-1"><GripVertical aria-label="Drag game" className="mt-0.5 h-4 w-4 shrink-0 cursor-grab text-muted-foreground" />
+                      {replacing ? <Button variant="ghost" disabled={busy || !!problem} title={problem ?? undefined} className="h-auto whitespace-normal p-0 text-left justify-start" onClick={() => propose(g, replacing)}>{label(g)}</Button>
+                        : <label className="flex items-start gap-1">{!g.scheduled_date && <input type="checkbox" checked={picked.has(g.id)} onChange={(e) => { const n = new Set(picked); e.target.checked ? n.add(g.id) : n.delete(g.id); setPicked(n); }} />}<span>{label(g)}</span></label>}
+                    </div>
+                    <div className="mt-1 text-muted-foreground">{location(gameSlot(g))}{problem ? ` · ${problem}` : ""}</div>
+                  </div>;
                 })}
-                {!unscheduled.length && <p className="p-1 text-muted-foreground">Every game has a slot.</p>}
+                {!available.length && <p className="p-1 text-muted-foreground">No games in this list.</p>}
               </div>
             </div>
             <div className="overflow-auto">
@@ -131,19 +162,28 @@ export function DailyScheduleSection({ tournamentId }: Props) {
                 <tbody>{times.map((t) => <tr key={t} className="border-t">
                   <td className="p-1 tabular-nums">{t}</td>
                   {courtIds.map((c) => { const s = { date: day, time: t, courtId: c }; const g = bySlot.get(slotKey(s));
-                    return <td key={c} className="p-1 align-top">{g ? <div className="rounded border p-1">
-                      <div>{label(g)}</div>
-                      {!isLocked(g) && <div className="mt-0.5 flex gap-2">
-                        <button type="button" className="underline" disabled={busy} onClick={() => run(() => write(g.id, null))}>Remove</button>
-                        <button type="button" className="underline" disabled={busy} onClick={() => setReplacing(s)}>Replace with…</button>
+                    const dragged = games.find((g) => g.id === dragging);
+                    const invalid = dragged ? moveProblem(dragged, s, games) : null;
+                    return <td key={c} data-slot={slotKey(s)} title={invalid ?? undefined} onDragOver={(e) => { if (dragged && !busy && !invalid) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; } }} onDrop={(e) => { e.preventDefault(); const incoming = games.find((g) => g.id === e.dataTransfer.getData("text/plain")); if (incoming && !busy) propose(incoming, s); }} className={`p-1 align-top ${dragged ? (invalid ? "bg-destructive/10" : "bg-muted") : ""}`}>{g ? <div draggable={!busy && !isLocked(g)} onDragStart={(e) => { e.dataTransfer.setData("text/plain", g.id); e.dataTransfer.effectAllowed = "move"; setDragging(g.id); }} onDragEnd={() => setDragging(null)} className="rounded border p-1">
+                      <div className="flex gap-1">{!isLocked(g) && <GripVertical aria-label="Drag game" className="h-4 w-4 shrink-0 cursor-grab text-muted-foreground" />}<span>{label(g)}</span></div>
+                      {!isLocked(g) && <div className="mt-0.5 flex flex-wrap gap-2">
+                        <Button size="sm" variant="link" className="h-auto p-0" disabled={busy} onClick={() => removeGames([g])}>Remove</Button>
+                        <Button size="sm" variant="link" className="h-auto whitespace-normal p-0" disabled={busy} onClick={() => setReplacing(s)}>Replace with…</Button>
                       </div>}
-                    </div> : <button type="button" className="w-full rounded border border-dashed p-1 text-muted-foreground" disabled={busy || !unscheduled.length} onClick={() => setReplacing(s)}>Free · add game</button>}</td>; })}
+                    </div> : <Button variant="ghost" className="h-auto w-full rounded border border-dashed p-1 text-muted-foreground" disabled={busy} onClick={() => setReplacing(s)}>Free · add game</Button>}</td>; })}
                 </tr>)}</tbody>
               </table>
             </div>
           </div>
         </>}
       </>}
+      <AlertDialog open={!!pending} onOpenChange={(value) => { if (!value && !busy) setPending(null); }}>
+        <AlertDialogContent className="max-h-[85dvh] overflow-auto">
+          <AlertDialogHeader><AlertDialogTitle>{pending?.title}</AlertDialogTitle><AlertDialogDescription>{pending?.changes.length} game(s) will change. Days are not released and messages are not sent.</AlertDialogDescription></AlertDialogHeader>
+          <div className="max-h-80 space-y-3 overflow-auto text-xs">{pending?.changes.map((c) => { const g = games.find((g) => g.id === c.id); return <div key={c.id}><div className="font-semibold">{g ? label(g) : "Game"}</div><div>{location(c.expected.date && c.expected.time && c.expected.courtId != null ? { date: c.expected.date, time: c.expected.time, courtId: c.expected.courtId } : null)} → {location(c.date && c.time && c.courtId != null ? { date: c.date, time: c.time, courtId: c.courtId } : null)}</div></div>; })}</div>
+          <AlertDialogFooter><AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel><Button disabled={busy || !pending?.changes.length} onClick={() => run(async () => { if (!pending) return; await saveChanges(pending.changes); setPending(null); setReplacing(null); toast.success("Schedule updated"); })}>{busy ? "Saving…" : "Confirm"}</Button></AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </CardContent></Card>
   );
 }

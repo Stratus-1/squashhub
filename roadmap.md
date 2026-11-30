@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Daily schedule: full-period fixture list, drag/drop and cross-day swap previews, confirmed removal/Remove all and Restore default; atomic writer and 9 tests. Signed-in dragging and 151-game removal preview verified; no fixtures/messages changed.
+- [ ] Daily planner successful save/restore readback — existing Uitsig court booking blocked the rollback-only swap test; needs an available verified slot, with no permission to displace external bookings.
 - [x] Uitsig Ladies pair display: six saved pairs shown in the one-pool board in final order; verified signed-in, 12 focused tests pass. No hosted writes.
 - [x] Uitsig Men A no play-offs: saved empty planned rounds and No playoffs for all three categories through the existing authorized setup writer; reopened UI has no Semifinal/Final cards and summary says No playoffs. Zero games; pairs, fee/scoring settings and pool/seed order preserved.
 - [x] No-playoff/no-follow-up save: explicit empty play-off selections now clear stale draft stages and choices; no-playoff saves skip old play-off fixture/slot refresh, and explicit no-follow-up removes later draft plans. Focused tests pass; real Riverside save verification is blocked by the existing Google identity-confirmation prompt. No hosted data changed.

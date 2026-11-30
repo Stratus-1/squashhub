@@ -24932,6 +24932,10 @@ export type Database = {
         }
         Returns: Json
       }
+      champ_day_changes: {
+        Args: { p_changes: Json; p_tournament: string }
+        Returns: undefined
+      }
       champ_device_complete: {
         Args: {
           p_match: string

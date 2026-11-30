@@ -1,3 +1,9 @@
+## 2026-11-30 — Daily planner drag/drop and full-period fixture list
+- Symptom: Replace only offered unscheduled games, leaving an empty list when all 151 fixtures had slots; cross-day changes and dragging were unavailable.
+- Finding: the picker filtered out every scheduled fixture and replacement used two independent writes.
+- Fix: full tournament list with day/unscheduled filters, desktop drag handles and tap-based replacement, cross-day two-way swaps, confirmed return-to-list removal, Remove all and Restore default. Original allocations are snapshotted on the first confirmed edit. Migration 0550 adds an atomic organiser-authorised batch writer with stale-slot, started/played, saved-window, actual booking and overlap checks.
+- Guard: 9 focused tests pass; signed-in Uitsig dragging shows both old/new slots, and Remove all previews 151 games. No confirmation was submitted in the browser. A rollback-only save probe was refused by an existing court booking, leaving fixtures unchanged; successful save/restore readback remains unverified pending an available slot. No messages, releases, bookings or finances changed; preview build OK, not published.
+
 ## 2026-11-30 — Uitsig Ladies pairs in single-pool board
 - All six Ladies pairs were saved correctly, but the pair-board renderer skipped every one-pool category and fell back to individual player rows. Single-pool doubles now use the same reciprocal-pair projection and saved manual order as multi-pool doubles; entries, pairing authority and fees unchanged.
 - Verified the signed-in Uitsig board shows six Ladies pairs in approved order; 12 focused pool tests pass and preview build is clean. Reviewed standings folding/saved-pool projection, Generate draw units and management entry grouping: all already resolve teams per category without a single-pool exclusion.

@@ -34,6 +34,22 @@ export const slotKey = (s: { date: string; time: string; courtId: number }) => `
 export const gameSlotKey = (g: DailyGame) =>
   g.scheduled_date && g.scheduled_time && g.court_id != null ? slotKey({ date: g.scheduled_date, time: g.scheduled_time, courtId: g.court_id }) : null;
 
+export const gameSlot = (g: DailyGame): Slot | null =>
+  g.scheduled_date && g.scheduled_time && g.court_id != null
+    ? { date: g.scheduled_date, time: g.scheduled_time.slice(0, 5), courtId: g.court_id } : null;
+
+/** Preview both sides of a move/swap; the server checks again before committing. */
+export function moveProblem(game: DailyGame, target: Slot, all: DailyGame[]): string | null {
+  const other = all.find((g) => gameSlotKey(g) === slotKey(target));
+  if (isLocked(game) || (other && isLocked(other))) return "Played or started games cannot be moved";
+  if (other?.id === game.id) return "This game already occupies that slot";
+  const rest = all.filter((g) => g.id !== game.id && g.id !== other?.id);
+  if (clashAt(game, target.date, target.time, rest)) return "A player already plays at the destination time";
+  const origin = gameSlot(game);
+  if (other && origin && clashAt(other, origin.date, origin.time, rest)) return "A replacement player already plays at the original time";
+  return null;
+}
+
 /** A player clash: someone in `g` already plays at that date+time in another game. */
 export function clashAt(g: DailyGame, date: string, time: string, all: DailyGame[]): boolean {
   const mine = new Set(players(g));

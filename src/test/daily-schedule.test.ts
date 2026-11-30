@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { daySlots, fillDay, clashAt, hiddenFromPlayers } from "@/lib/tournaments/daily-schedule";
+import { daySlots, fillDay, clashAt, hiddenFromPlayers, moveProblem, gameSlot } from "@/lib/tournaments/daily-schedule";
 
 const day = { date: "2026-12-01", windows: [{ from: "18:00", to: "19:00" }], courtIds: ["1", "2"] };
 const g = (id: string, a: string, b: string, extra = {}) => ({ id, player_a_member_id: a, player_b_member_id: b, ...extra });
@@ -11,7 +11,7 @@ describe("daily schedule", () => {
   it("never puts a pair on two courts at once", () => {
     const all = [g("x", "A", "B"), g("y", "A", "C")];
     const r = fillDay(all, daySlots(day, 25), all);
-    expect(r.placed.find((p) => p.id === "y")!.slot.time).toBe("18:25");
+    expect(r.placed.find((p) => p.id === "y")?.slot.time).toBe("18:25");
   });
   it("never moves played games", () => {
     const all = [g("x", "A", "B", { status: "completed" })];
@@ -25,5 +25,21 @@ describe("daily schedule", () => {
     expect(hiddenFromPlayers({ scheduled_date: day.date }, true, {})).toBe(true);
     expect(hiddenFromPlayers({ scheduled_date: day.date }, true, { [day.date]: "now" })).toBe(false);
     expect(hiddenFromPlayers({ scheduled_date: day.date }, false, {})).toBe(false);
+  });
+  const first = g("first", "A", "B", { scheduled_date: "2026-12-01", scheduled_time: "18:00", court_id: 1 });
+  const second = g("second", "C", "D", { scheduled_date: "2026-12-02", scheduled_time: "18:25", court_id: 2 });
+  const target = { date: "2026-12-01", time: "18:00", courtId: 1 };
+  it("allows a game from another day to replace a fixture, retaining its original slot for the displaced game", () => {
+    expect(moveProblem(second, target, [first, second])).toBeNull();
+    expect(gameSlot(second)).toEqual({ date: "2026-12-02", time: "18:25", courtId: 2 });
+  });
+  it("rejects a player clash for the incoming game", () => {
+    expect(moveProblem(second, target, [first, second, g("third", "C", "E", { scheduled_date: "2026-12-01", scheduled_time: "18:00", court_id: 3 })])).toBe("A player already plays at the destination time");
+  });
+  it("rejects a player clash for the displaced game on the other day", () => {
+    expect(moveProblem(second, target, [first, second, g("third", "A", "E", { scheduled_date: "2026-12-02", scheduled_time: "18:25", court_id: 3 })])).toBe("A replacement player already plays at the original time");
+  });
+  it("rejects replacing a played fixture", () => {
+    expect(moveProblem(second, target, [{ ...first, status: "completed" }, second])).toBe("Played or started games cannot be moved");
   });
 });

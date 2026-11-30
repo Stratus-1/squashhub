@@ -179,7 +179,11 @@ function DraggablePlayerRow({
         const { data, error } = await supabase.functions.invoke("admin-allocate-member-leagues", {
           body: { memberId: player.id, leagueAssociationIds: newOnes },
         });
-        if (error) throw error;
+        if (error) {
+          // Show the server's own reason instead of a generic function error.
+          const detail = await (error as any)?.context?.json?.().catch(() => null);
+          throw new Error(detail?.error || error.message);
+        }
         if ((data as any)?.error) throw new Error((data as any).error);
         const allocs = ((data as any)?.allocations || []) as Array<{ league: string; associationNumber: string | null; fee: number }>;
         summary = allocs

@@ -57,22 +57,24 @@ Deno.serve(async (req) => {
     if (mErr || !member) return jsonResp(404, { error: "Member not found" });
     const clubId: string = member.club_id;
 
-    // Permission check
-    const { data: caller } = await admin
+    // Permission check: club admins and office bearers (shared `is_club_admin`), league captains,
+    // or holders of the Members / Leagues permission. A login may own several member rows.
+    const { data: callerRows } = await admin
       .from("club_members")
       .select("role")
       .eq("club_id", clubId)
-      .eq("user_id", callerId)
-      .maybeSingle();
-    const isClubAdmin = caller && ["captain", "admin"].includes(String(caller.role));
-    if (!isClubAdmin) {
-      const { data: roles } = await admin
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", callerId);
-      const isPlatformAdmin = (roles || []).some((r: any) => r.role === "admin");
-      if (!isPlatformAdmin) return jsonResp(403, { error: "Admins only" });
+      .eq("user_id", callerId);
+    let allowed = (callerRows || []).some((r: any) => ["captain", "admin"].includes(String(r.role)));
+    if (!allowed) {
+      const { data: isAdmin } = await admin.rpc("is_club_admin", { _user_id: callerId, _club_id: clubId });
+      allowed = isAdmin === true;
     }
+    for (const perm of ["members", "leagues"]) {
+      if (allowed) break;
+      const { data: ok } = await admin.rpc("is_club_admin_or_permitted", { _user_id: callerId, _club_id: clubId, _permission: perm });
+      allowed = ok === true;
+    }
+    if (!allowed) return jsonResp(403, { error: "You need club admin, Members or Leagues access to allocate leagues" });
 
     // Load club config (for member number generation)
     const { data: club } = await admin

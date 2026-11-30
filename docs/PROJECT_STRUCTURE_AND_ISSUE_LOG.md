@@ -1,3 +1,8 @@
+## 2026-11-30 — League allocation refused for office bearers (Susan Crafford, Nelspruit)
+- Symptom: Ladder → Leagues tick returned a generic edge function error (403 "Admins only").
+- Cause: `admin-allocate-member-leagues` accepted only `club_members.role` captain/admin (single-row lookup), so office bearers / full admins / permission holders with role `member` were refused.
+- Fix: the function now uses shared `is_club_admin` (admins, office bearers, platform admins) plus Members/Leagues permission, tolerates several member rows per login, and the ladder screen shows the server's reason. Redeployed; no data changed.
+
 ## 2026-11-30 — Admin rank / unrank on the ladder
 - Owner request. Migration 0558 adds `club_members.ladder_admin_status` (ranked/unranked/NULL) and club-admin-only audited `ladder_admin_set_ranked`; the active-competition guard, challenge guard and automatic entry honour the override. Club Admin → Ladder rows gain Unrank (confirm dialog); the Unranked players list's button is now "Rank player" for any member (previously silently undone for players without recent games).
 - Verified by rollback-only run on Nelspruit (rank stays after re-save, unrank sticks, gap closed, no duplicates, 2 audit rows, refused without admin login) and ladder unit tests. No saved positions changed.

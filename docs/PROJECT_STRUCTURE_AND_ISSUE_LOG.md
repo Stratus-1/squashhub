@@ -1,3 +1,7 @@
+## 2026-11-30 — Uitsig No Frills draw removed at owner's request
+- Willem explicitly requested deletion of all fixtures before generating daily games. Confirmed all 151 fixtures were unplayed/unstarted and none had linked court bookings.
+- Signed-in owner called the existing protected `delete_tournament_draw` action, which removed 151 games and 23 rounds and recorded its normal audit event. Readback confirms zero games/rounds; all 376 registration rows and 44 pair rows remain. Tournament setup, fees and other tournaments unchanged; no notices sent.
+
 ## 2026-11-30 — Nelspruit recent competition ladder eligibility
 - Owner clarified that only completed league/tournament history in the past 12 months qualifies, not a saved position, skill level, social/challenge game or undated lifetime total. Dated evidence includes doubles partners and uniquely matched NSA history; byes, forfeits, future and incomplete games do not qualify.
 - Migrations 0551–0554 provide authorised club-scoped reads, write/challenge guards and automatic bottom entry after qualifying results; the member guard has an indexed per-member lookup. Existing active-only clubs use this policy; other clubs retain legacy behaviour.

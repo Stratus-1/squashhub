@@ -3802,6 +3802,20 @@
       "when": 1795955536001,
       "tag": "0542_ladder_rating_seeded_final_switch",
       "breakpoints": true
+    },
+    {
+      "idx": 543,
+      "version": "7",
+      "when": 1796036643376,
+      "tag": "0543_migration",
+      "breakpoints": true
+    },
+    {
+      "idx": 544,
+      "version": "7",
+      "when": 1796036668359,
+      "tag": "0544_migration",
+      "breakpoints": true
     }
   ]
 }

@@ -115,7 +115,7 @@ export function DailyScheduleSection({ tournamentId }: Props) {
       {open && <>
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={!!settings.enabled} disabled={busy} onChange={(e) => toggle({ enabled: e.target.checked })} />
-          Plan games day by day (players only see times for days you release)
+          Plan games day by day (players only see the games of days you release)
         </label>
         {!days.length ? <p className="text-muted-foreground">Add days and courts in Courts &amp; Dates first.</p> : <>
           <div className="flex flex-wrap items-center gap-2">
@@ -179,7 +179,7 @@ export function DailyScheduleSection({ tournamentId }: Props) {
       </>}
       <AlertDialog open={!!pending} onOpenChange={(value) => { if (!value && !busy) setPending(null); }}>
         <AlertDialogContent className="max-h-[85dvh] overflow-auto">
-          <AlertDialogHeader><AlertDialogTitle>{pending?.title}</AlertDialogTitle><AlertDialogDescription>{pending?.changes.length} game(s) will change. Days are not released and messages are not sent.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogHeader><AlertDialogTitle>{pending?.title}</AlertDialogTitle><AlertDialogDescription>{pending?.changes.length} game(s) will change. Players only see games on released days. Messages are not sent.</AlertDialogDescription></AlertDialogHeader>
           <div className="max-h-80 space-y-3 overflow-auto text-xs">{pending?.changes.map((c) => { const g = games.find((g) => g.id === c.id); return <div key={c.id}><div className="font-semibold">{g ? label(g) : "Game"}</div><div>{location(c.expected.date && c.expected.time && c.expected.courtId != null ? { date: c.expected.date, time: c.expected.time, courtId: c.expected.courtId } : null)} → {location(c.date && c.time && c.courtId != null ? { date: c.date, time: c.time, courtId: c.courtId } : null)}</div></div>; })}</div>
           <AlertDialogFooter><AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel><Button disabled={busy || !pending?.changes.length} onClick={() => run(async () => { if (!pending) return; await saveChanges(pending.changes); setPending(null); setReplacing(null); toast.success("Schedule updated"); })}>{busy ? "Saving…" : "Confirm"}</Button></AlertDialogFooter>
         </AlertDialogContent>

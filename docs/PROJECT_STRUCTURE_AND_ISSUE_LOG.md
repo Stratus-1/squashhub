@@ -1,3 +1,7 @@
+## 2026-11-30 — Day-by-day games private until released
+- Owner: fixtures must exist for allocation but not be visible to everybody. Migration 0557 adds `champ_match_daily_hidden` and a restrictive read policy on `club_champs_matches`: in daily mode, unplayed games with no day or an unreleased day reach only `can_manage_tournament` users; the three Player-app tournament payloads apply the same filter and daily mode downgrades automatic draw notices to prompt.
+- ClubChampsView no longer blanks times client-side (the server decides what arrives). No games, entries or settings changed.
+
 ## 2026-11-30 — Nicolize removed as Nelspruit member
 - Owner: she is only a member at White River. Nelspruit membership row marked resigned (same as the Members page "Resigned"), ladder position 123 cleared, and the four active players below (124–127) moved up one, flagged `admin_reorder` and audited (`member_removed`).
 - White River membership, login, person record, past league results and her active PAIRFECT MATCHES pair row (with Michelle Nel) untouched; no messages sent.

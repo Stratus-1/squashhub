@@ -25055,6 +25055,16 @@ export type Database = {
         }
         Returns: undefined
       }
+      champ_match_daily_hidden: {
+        Args: {
+          p_champ: string
+          p_date: string
+          p_is_bye: boolean
+          p_status: string
+          p_winner: string
+        }
+        Returns: boolean
+      }
       champ_member_accepted: {
         Args: {
           p_champ_id: string

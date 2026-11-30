@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Make the ladder rating label smaller and a contrasting colour; signed-in check confirms 11px amber ratings beside 14px names, values unchanged and preview build OK.
 - [x] Display existing active club ratings beside players on the member pyramid/list and admin ladder, without overwriting earned points or ladder positions; 23 focused tests and preview build pass.
 - [x] Nelspruit ranked eligibility: past-12-month completed competition history; 119 qualifying ranks/points preserved, 67 unranked at 0 points below. Audited correction and focused/local SQL tests verified; member/admin groups checked signed-in.
 - [x] Member ladder: explicitly labelled ranked pyramid/list and separate Unranked players group below, including zero count; saved positions unchanged.

@@ -1,3 +1,8 @@
+## 2026-11-30 — Smaller contrasting ladder ratings
+- Owner requested smaller rating text in a different colour. The desktop minimum-size rule enlarged the previous label to match player names.
+- The shared rating badge now uses 11px normal-weight text, amber in dark mode and the primary colour in light mode, without changing names or values.
+- Signed-in Riverside ladder verified: 129 ratings, 11px rating labels beside 14px names; screenshot checked and preview build OK. Presentation only; no data or native logic changed.
+
 ## 2026-11-30 — Active seeded ratings on the club ladder
 - Owner requested saved active ratings beside players on the club leaderboard. Pyramid entries previously omitted the club rating, while the member list already showed an unlabelled number and admin rows showed only SportyHQ ratings.
 - Shared read-only rating projection and badge now show the saved club rating in the member pyramid/list, unranked group and admin ladder. Disabled ratings stay hidden; missing ratings are never invented; seeded-final and provisional settings are preserved. No ladder positions, earned ranking points, ratings or financial records changed.

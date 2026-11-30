@@ -601,9 +601,12 @@ export function FinanceTab({ club, clubId, party = "member" }: { club: Club; clu
     try {
       const memberId = (txMemberId && txMemberId !== "__none__") ? txMemberId : null;
       const desc = txDescription.trim();
+      // Money received from a chosen member settles their account (fees were
+      // income when raised), so it must credit debtors to reach their statement.
+      const memberReceipt = txDirection === "income" && !!memberId;
       const lines: any[] = [
         { account: debitAccount, debit: amount, description: desc, member_id: memberId, custom_account_id: txDirection === "income" ? null : customId },
-        { account: creditAccount, credit: amount, description: desc, member_id: memberId, custom_account_id: txDirection === "income" ? customId : null },
+        { account: memberReceipt ? "debtors" : creditAccount, credit: amount, description: desc, member_id: memberId, custom_account_id: txDirection === "income" && !memberReceipt ? customId : null },
       ];
 
       const refs: string[] = [await postJournal(clubId, lines, { description: desc })];

@@ -24,9 +24,8 @@ export function LadderUnrankedCard({ clubId }: { clubId: string }) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("club_members")
-        .select("id, name, role, status")
+        .select("id, name, role, status, ladder_position")
         .eq("club_id", clubId)
-        .is("ladder_position", null)
         .neq("role", "visitor")
         .neq("status", "resigned")
         .order("name");
@@ -38,6 +37,7 @@ export function LadderUnrankedCard({ clubId }: { clubId: string }) {
   const rows = useMemo(() => {
     if (!config) return [];
     return members
+      .filter((m) => m.ladder_position == null || (activity?.get(m.id)?.results ?? 0) === 0)
       .map((m) => {
         const a = activity?.get(m.id);
         return { ...m, results: a?.results ?? 0, active: hasStats(a), ready: isReadyToJoin(a, config.unranked_entry_mode, config.unranked_entry_results) };
@@ -51,7 +51,6 @@ export function LadderUnrankedCard({ clubId }: { clubId: string }) {
     <Card className="p-4 space-y-3">
       <div>
         <h3 className="font-semibold text-sm">Unranked players ({rows.length})</h3>
-        <p className="text-[11px] text-muted-foreground">Not on the ladder. Add a player at the bottom, or type a position.</p>
       </div>
       {rows.length === 0 && <p className="text-xs text-muted-foreground">Everyone is on the ladder.</p>}
       <div className="space-y-1.5 max-h-96 overflow-y-auto">
@@ -60,9 +59,10 @@ export function LadderUnrankedCard({ clubId }: { clubId: string }) {
             <span className="flex-1 min-w-0 truncate text-xs font-medium">{m.name}</span>
             {m.ready && <Badge className="text-[10px]">Ready to join</Badge>}
             <span className="text-[10px] text-muted-foreground w-16 text-right">{m.results} result{m.results === 1 ? "" : "s"}</span>
+            <span className="text-[11px] text-muted-foreground">0 points</span>
             <Input aria-label={`Position for ${m.name}`} placeholder="Bottom" inputMode="numeric" className="h-8 w-20 text-xs"
               value={positions[m.id] ?? ""} onChange={(e) => setPositions((p) => ({ ...p, [m.id]: e.target.value.replace(/\D/g, "") }))} />
-            <Button size="sm" variant="outline" className="h-8" disabled={add.isPending}
+            <Button size="sm" variant="outline" className="h-8" disabled={add.isPending || !m.active}
               onClick={() => add.mutate({ memberId: m.id, position: positions[m.id] ? Number(positions[m.id]) : null }, { onSuccess: () => refetch() })}>
               <UserPlus className="w-3.5 h-3.5 mr-1" /> Add to ladder
             </Button>

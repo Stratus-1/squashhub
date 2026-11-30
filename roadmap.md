@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Nelspruit ranked eligibility: past-12-month completed competition history; 119 qualifying ranks/points preserved, 67 unranked at 0 points below. Audited correction and focused/local SQL tests verified; member/admin groups checked signed-in.
 - [x] Member ladder: explicitly labelled ranked pyramid/list and separate Unranked players group below, including zero count; saved positions unchanged.
 - [x] Daily schedule: full-period fixture list, drag/drop and cross-day swap previews, confirmed removal/Remove all and Restore default; atomic writer and 9 tests. Signed-in dragging and 151-game removal preview verified; no fixtures/messages changed.
 - [ ] Daily planner successful save/restore readback — existing Uitsig court booking blocked the rollback-only swap test; needs an available verified slot, with no permission to displace external bookings.

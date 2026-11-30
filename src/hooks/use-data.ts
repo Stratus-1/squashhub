@@ -4,6 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useMemberContext } from "@/contexts/MemberContext";
 import { useClubContext } from "@/contexts/ClubContext";
 import { compareLadderPositions } from "@/lib/ladder/ladder-order";
+import { competitionLadderPlacement } from "@/lib/ladder/active-ladder";
 
 // Bypass strict typing for tables/functions that exist in the external Supabase
 // but aren't reflected in the generated types.
@@ -657,7 +658,7 @@ export function useLadder(clubId?: string) {
       // as FK targets for tournament tables and must never appear on the ladder.
       let query = supabase
         .from("club_members")
-        .select("id, name, email, user_id, gender, skill_level, plays_league, ladder_position, cross_gender_ladder_position, avatar_url, role")
+        .select("id, name, email, user_id, gender, skill_level, plays_league, ladder_position, cross_gender_ladder_position, avatar_url, role, ranking_points")
         .neq("role", "visitor")
         // Resigned members keep their history but never appear on the ladder.
         .neq("status", "resigned");
@@ -666,6 +667,19 @@ export function useLadder(clubId?: string) {
       }
       const { data: members, error: mErr } = await query;
       if (mErr) throw mErr;
+
+      const recentResults = new Map<string, number>();
+      let activeOnly = false;
+      if (clubId) {
+        const { data: cfg, error: cfgError } = await fromAny("ladder_configs").select("active_only").eq("club_id", clubId).maybeSingle();
+        if (cfgError) throw cfgError;
+        activeOnly = cfg?.active_only === true;
+        if (activeOnly) {
+          const { data: activity, error: activityError } = await rpc("club_recent_competition_activity", { _club_id: clubId });
+          if (activityError) throw activityError;
+          for (const row of activity || []) recentResults.set(row.club_member_id, Number(row.results));
+        }
+      }
 
       // 2. Get profiles for members that have user_id (for stats like wins/losses)
       const userIds = (members || []).map(m => m.user_id).filter(Boolean) as string[];
@@ -807,7 +821,8 @@ export function useLadder(clubId?: string) {
       // "Gender not set" group so admins can see they need fixing.
       const ladder = (members || []).map(m => {
         const profile = m.user_id ? profileMap.get(m.user_id) : null;
-        const ladderPos = m.ladder_position ?? null;
+        const placement = competitionLadderPlacement(m.ladder_position ?? null, recentResults.get(m.id) ?? 0, Number(m.ranking_points ?? 0), 0);
+        const ladderPos = activeOnly ? placement.position : m.ladder_position ?? null;
         const liveStats = [
           ...[...(nsaCodesByMember.get(m.id) || [])].map((code) => liveStatsByCode.get(code)),
           liveStatsByMember.get(m.id),
@@ -836,9 +851,10 @@ export function useLadder(clubId?: string) {
           gender: m.gender || null,
           // Ladies who also play men's league (cross-gender rule) carry their
           // men's-ladder slot here; their own ladies' place is unaffected.
-          cross_gender_rank: (m as any).cross_gender_ladder_position ?? null,
+          cross_gender_rank: activeOnly && ladderPos == null ? null : (m as any).cross_gender_ladder_position ?? null,
           ladder_position: null as number | null,
-          saved_ladder_position: (m.ladder_position ?? null) as number | null,
+          saved_ladder_position: ladderPos as number | null,
+          ranking_points: activeOnly ? placement.points : Number(m.ranking_points ?? 0),
         };
       });
 
@@ -860,11 +876,12 @@ export function useLadder(clubId?: string) {
 
       if (mixedLadder) {
         ladder.forEach((entry, index) => {
-          entry.ladder_position = index + 1;
+          entry.ladder_position = entry.saved_ladder_position == null ? null : index + 1;
         });
       } else {
         const genderGroups = new Map<string, number>();
         for (const entry of ladder) {
+          if (entry.saved_ladder_position == null) continue;
           // Members with no gender saved get their own "unknown" sequence so
           // the member-facing list matches the separate "Gender not set" group.
           const g = (entry.gender || "").toLowerCase().trim();

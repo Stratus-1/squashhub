@@ -860,7 +860,7 @@ export default function Ladder() {
               onClick={() => (p.club_member_id === myMemberId ? navigate("/profile") : navigate(`/players/${p.club_member_id}`))}
               className="h-7 px-2.5 text-[11px]"
             >
-              {p.name}
+              {p.name}{rpEnabled && <span className="text-muted-foreground ml-1">{p.ranking_points} points</span>}
             </Button>
           ))}
         </div>
@@ -1052,7 +1052,7 @@ export default function Ladder() {
               </div>
             )
           }
-          rpBoard={rpBoard as any}
+          rpBoard={rpBoard.filter((m) => players.some((p) => p.club_member_id === m.id)) as any}
           clubRatingRows={clubRatingRows}
           splitByGender={!mixedLadderEnabled}
           provisionalThreshold={activeLadderConfig?.rating_provisional_results ?? 3}

@@ -1,10 +1,20 @@
 import { describe, it, expect } from "vitest";
-import { hasStats, isReadyToJoin, startRating, nextRating, isProvisional } from "./active-ladder";
+import { hasStats, isReadyToJoin, startRating, nextRating, isProvisional, competitionLadderPlacement } from "./active-ladder";
 import { evaluateChallenge, DEFAULT_LADDER_CONFIG } from "./eligibility";
 
 const act = (results: number, has_external = false) => ({ club_member_id: "m", results, has_external });
 
 describe("active players / unranked", () => {
+  it("a saved rank alone does not qualify without a completed competition game in the past 12 months", () => {
+    expect(competitionLadderPlacement(12, 0, 800, 0).position).toBeNull();
+    expect(competitionLadderPlacement(12, 1, 800, 0).position).toBe(12);
+  });
+
+  it("unranked players receive the minimum points while active players retain their points", () => {
+    expect(competitionLadderPlacement(12, 0, 800, 0).points).toBe(0);
+    expect(competitionLadderPlacement(12, 1, 800, 0).points).toBe(800);
+  });
+
   it("players with no results anywhere are unranked; SportyHQ stats count as active", () => {
     expect(hasStats(act(0))).toBe(false);
     expect(hasStats(undefined)).toBe(false);

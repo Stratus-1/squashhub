@@ -3858,6 +3858,34 @@
       "when": 1796065459369,
       "tag": "0550_daily_schedule_atomic_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 551,
+      "version": "7",
+      "when": 1796069542776,
+      "tag": "0551_ladder_recent_competition_eligibility",
+      "breakpoints": true
+    },
+    {
+      "idx": 552,
+      "version": "7",
+      "when": 1796069637396,
+      "tag": "0552_ladder_competition_entry_and_challenge_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 553,
+      "version": "7",
+      "when": 1796069675091,
+      "tag": "0553_ladder_recent_entry_allows_unranked_members",
+      "breakpoints": true
+    },
+    {
+      "idx": 554,
+      "version": "7",
+      "when": 1796069945354,
+      "tag": "0554_ladder_recent_member_guard_lookup",
+      "breakpoints": true
     }
   ]
 }

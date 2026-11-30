@@ -17,6 +17,13 @@ export interface MemberActivity {
   has_external: boolean;
 }
 
+/** Recent results are server-filtered completed league/tournament games only. */
+export function competitionLadderPlacement(savedPosition: number | null, recentResults: number, points: number, minimumPoints: number) {
+  return recentResults > 0
+    ? { position: savedPosition, points }
+    : { position: null, points: minimumPoints };
+}
+
 /** A member has stats when they have any recorded result here or imported elsewhere (e.g. SportyHQ). */
 export function hasStats(a: MemberActivity | undefined | null): boolean {
   return !!a && (a.results > 0 || a.has_external);

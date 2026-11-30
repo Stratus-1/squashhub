@@ -1,0 +1,48 @@
+INSERT INTO clubs VALUES('10000000-0000-0000-0000-000000000001',true),('10000000-0000-0000-0000-000000000002',true);
+INSERT INTO ladder_configs VALUES('10000000-0000-0000-0000-000000000001',true,'after_results','auto',1),('10000000-0000-0000-0000-000000000002',false,'manual','admin',3);
+INSERT INTO club_members(id,club_id,role,status,gender,ladder_position,ranking_points)
+SELECT ('20000000-0000-0000-0000-'||lpad(n::text,12,'0'))::uuid,'10000000-0000-0000-0000-000000000001','member','active','male',n,800 FROM generate_series(1,12) n;
+INSERT INTO club_members VALUES('20000000-0000-0000-0000-000000000013','10000000-0000-0000-0000-000000000002','member','active','male',false,1,900);
+DO $$ BEGIN
+ IF EXISTS(SELECT 1 FROM club_members WHERE club_id='10000000-0000-0000-0000-000000000001' AND (ladder_position IS NOT NULL OR ranking_points<>0)) THEN RAISE EXCEPTION 'new inactive members must have no rank and minimum points'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM club_members WHERE id='20000000-0000-0000-0000-000000000013' AND ladder_position=1 AND ranking_points=900) THEN RAISE EXCEPTION 'other clubs changed'; END IF;
+END $$;
+INSERT INTO member_association_affiliations VALUES('20000000-0000-0000-0000-000000000001','NSC1'),('20000000-0000-0000-0000-000000000002','NSC2');
+INSERT INTO nsa_rubber_history VALUES('30000000-0000-0000-0000-000000000001','NSC1','2025-11-30',true,3,1),('30000000-0000-0000-0000-000000000002','NSC2','2025-11-29',false,1,3);
+INSERT INTO club_champs_matches(id,player_a_member_id,partner_a_member_id,winner_member_id,status,scheduled_date)
+VALUES('40000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000003','20000000-0000-0000-0000-000000000004','20000000-0000-0000-0000-000000000003','completed','2026-11-30');
+INSERT INTO club_champs_matches(id,player_a_member_id,winner_member_id,status,scheduled_date,is_bye,forfeit_member_id) VALUES
+('40000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000005','20000000-0000-0000-0000-000000000005','scheduled','2026-11-30',false,null),
+('40000000-0000-0000-0000-000000000003','20000000-0000-0000-0000-000000000006','20000000-0000-0000-0000-000000000006','completed','2026-12-01',false,null),
+('40000000-0000-0000-0000-000000000004','20000000-0000-0000-0000-000000000007','20000000-0000-0000-0000-000000000007','completed','2026-11-30',true,null),
+('40000000-0000-0000-0000-000000000005','20000000-0000-0000-0000-000000000008','20000000-0000-0000-0000-000000000008','completed','2026-11-30',false,'20000000-0000-0000-0000-000000000008');
+INSERT INTO matches VALUES('50000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000009',null,true,false,'ladder','2026-11-30');
+INSERT INTO sportyhq_profiles VALUES('20000000-0000-0000-0000-000000000010',200);
+INSERT INTO platform_league_fixtures VALUES('60000000-0000-0000-0000-000000000001','2026-11-30');
+INSERT INTO league_match_results(id,fixture_id,home_player_member_id,home_player2_member_id,winner,is_forfeit) VALUES('70000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000011','20000000-0000-0000-0000-000000000012','home',false);
+DO $$ DECLARE eligible uuid[]; BEGIN
+ SELECT array_agg(club_member_id ORDER BY club_member_id) INTO eligible FROM _club_recent_competition_activity('10000000-0000-0000-0000-000000000001','2026-11-30') WHERE results>0;
+ IF eligible IS DISTINCT FROM ARRAY['20000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000003','20000000-0000-0000-0000-000000000004','20000000-0000-0000-0000-000000000011','20000000-0000-0000-0000-000000000012']::uuid[] THEN RAISE EXCEPTION '12-month completion/type/partner eligibility failed: %',eligible; END IF;
+ IF (SELECT count(*) FROM club_members WHERE ladder_position IS NOT NULL AND club_id='10000000-0000-0000-0000-000000000001')<>4 THEN RAISE EXCEPTION 'completed results did not admit singles and doubles partners'; END IF;
+ IF EXISTS(SELECT 1 FROM _club_recent_competition_activity('10000000-0000-0000-0000-000000000001','2026-11-30') a WHERE a.results<>_member_recent_competition_count(a.club_member_id,'2026-11-30')) THEN RAISE EXCEPTION 'member and club eligibility projections disagree'; END IF;
+END $$;
+UPDATE club_members SET ladder_position=1,ranking_points=850 WHERE id='20000000-0000-0000-0000-000000000002';
+DO $$ BEGIN
+ IF EXISTS(SELECT 1 FROM club_members WHERE id='20000000-0000-0000-0000-000000000002' AND (ladder_position IS NOT NULL OR ranking_points<>0)) THEN RAISE EXCEPTION 'inactive rank/points bypass'; END IF;
+ BEGIN
+  INSERT INTO challenges VALUES('10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000003');
+  RAISE EXCEPTION 'challenge bypass';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'Ranked ladder play requires%' THEN RAISE; END IF; END;
+ BEGIN
+  PERFORM * FROM club_recent_competition_activity('10000000-0000-0000-0000-000000000001');
+  RAISE EXCEPTION 'anonymous read bypass';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'You do not have access%' THEN RAISE; END IF; END;
+END $$;
+SELECT set_config('test.uid','00000000-0000-0000-0000-000000000001',false);
+SELECT count(*) AS authorised_member_rows FROM club_recent_competition_activity('10000000-0000-0000-0000-000000000001');
+DO $$ BEGIN
+ BEGIN
+  PERFORM * FROM club_recent_competition_activity('10000000-0000-0000-0000-000000000002');
+  RAISE EXCEPTION 'cross-club read bypass';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'You do not have access%' THEN RAISE; END IF; END;
+END $$;

@@ -48,6 +48,8 @@ import {
 } from "@/lib/leagues/cross-gender";
 import { Sparkles } from "lucide-react";
 import { compareLadderPositions } from "@/lib/ladder/ladder-order";
+import { useLadderConfig } from "@/hooks/use-ladder-config";
+import { useLadderActivity } from "@/hooks/use-ladder-activity";
 
 
 interface LadderMember {
@@ -472,6 +474,8 @@ export function LadderTab({ clubId }: { clubId: string }) {
   const [ratingReview, setRatingReview] = useState<{ clubId: string; mixed: boolean } | null>(null);
   const [savingMixed, setSavingMixed] = useState(false);
   const { data: members = [], isLoading, error } = useClubMembers(clubId);
+  const { data: ladderConfig } = useLadderConfig(clubId);
+  const { data: activity } = useLadderActivity(clubId, !!ladderConfig?.active_only);
   const memberIdList = useMemo(() => (members as { id: string }[]).map((m) => m.id), [members]);
   const { data: sportyHqRatings } = useSportyHqRatings(memberIdList);
   const { data: associationNumbers } = useAssociationNumbers(memberIdList);
@@ -613,6 +617,7 @@ export function LadderTab({ clubId }: { clubId: string }) {
       members
         // Visitors are never part of the club ladder.
         .filter((m: any) => m.role !== "visitor")
+        .filter((m: any) => m.status !== "resigned" && (!ladderConfig?.active_only || (m.ladder_position != null && (activity?.get(m.id)?.results ?? 0) > 0)))
         .map((m: any) => ({
           id: m.id,
           name: m.name || m.profiles?.name || m.email || "Unknown",
@@ -623,7 +628,7 @@ export function LadderTab({ clubId }: { clubId: string }) {
           plays_league: !!m.plays_league,
           enable_league_association_id: m.enable_league_association_id || null,
         })),
-    [members]
+    [members, ladderConfig?.active_only, activity]
   );
 
   const sortByLadder = (a: LadderMember, b: LadderMember) =>

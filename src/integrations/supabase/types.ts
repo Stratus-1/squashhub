@@ -23102,6 +23102,14 @@ export type Database = {
         Returns: boolean
       }
       _club_junior_body_org: { Args: { _club_id: string }; Returns: string }
+      _club_recent_competition_activity: {
+        Args: { _as_of?: string; _club_id: string }
+        Returns: {
+          club_member_id: string
+          last_played: string
+          results: number
+        }[]
+      }
       _contact_fixture_opponents: {
         Args: { p_fixture: string; p_kind: string; p_members: string[] }
         Returns: {
@@ -23279,6 +23287,10 @@ export type Database = {
         Returns: number
       }
       _member_perm_slugs: { Args: { _member_id: string }; Returns: string[] }
+      _member_recent_competition_count: {
+        Args: { _as_of?: string; _member_id: string }
+        Returns: number
+      }
       _post_booking_penalty: {
         Args: {
           _amount: number
@@ -25434,6 +25446,14 @@ export type Database = {
         Returns: {
           matches: number
           member_id: string
+        }[]
+      }
+      club_recent_competition_activity: {
+        Args: { _club_id: string }
+        Returns: {
+          club_member_id: string
+          last_played: string
+          results: number
         }[]
       }
       club_squashhub_lighting: { Args: { _club_id: string }; Returns: boolean }

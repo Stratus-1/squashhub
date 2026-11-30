@@ -5,6 +5,13 @@ const pairs: Array<[string, string]> = Array.from({ length: 24 }, (_, i) => [`a$
 const input = { ids: pairs.flat(), pairs, registrations: [], group: 1, groups: 1, doubles: true, pools: 6, seeding: "ranking", scope: "club", points: new Map(pairs.flatMap(([a, b], i) => [[a, 24 - i], [b, 24 - i]] as Array<[string, number]>)), ladder: new Map(pairs.flatMap(([a, b], i) => [[a, i], [b, i]] as Array<[string, number]>)), mode: "snake" as const };
 
 describe("picked doubles pool preview", () => {
+  it("keeps six Ladies pairs together in one pool and preserves their saved order", () => {
+    const six = pairs.slice(0, 6);
+    const result = pickPoolPreview({ ...input, ids: six.flat(), pairs: six, group: 2, groups: 3, pools: 1, seeding: "entry_order", order: six.flat(), points: new Map(), ladder: new Map() });
+    expect(result.issue).toBeNull();
+    expect(result.pools.map(pool => pool.map(u => [u.member, u.partner]))).toEqual([six]);
+    expect(result.waiting).toEqual([]);
+  });
   it("places 24 ranked pairs into six four-pair pools by snake, never individual ladder", () => {
     const result = pickPoolPreview(input);
     expect(result.issue).toBeNull();

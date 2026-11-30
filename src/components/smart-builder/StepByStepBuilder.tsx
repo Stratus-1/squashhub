@@ -2124,7 +2124,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                     const poolPreviews = pickUnits.flatMap((u) => {
                       const stage = rowStages(a, u.key)[0];
                       const pools = Number(stage?.pools ?? formatFor(u.key).pools) || 1;
-                      if (pools <= 1 || !["round_robin", "pools", "knockout"].includes(stage?.kind ?? "")) return [];
+                      if ((pools <= 1 && u.disc !== "doubles") || !["round_robin", "pools", "knockout"].includes(stage?.kind ?? "")) return [];
                       const group = units.findIndex((x) => x.key === u.key) + 1;
                       const mode = stage?.poolAllocation ?? a.originalStructure?.league_pool_placement?.[String(group)] ?? "snake";
                       const preview = pickPoolPreview({ ids: pickIds.filter((id) => inUnit(id, u.key)), pairs: pairsFor(u.key), registrations: entrySnapshot.owner === entryOwner ? entrySnapshot.rows : [], group, groups: units.length, doubles: u.disc === "doubles", pools, seeding: seedFor(u.key), scope: a.scope, points: new Map(members.map((m) => [m.id, m.points ?? null])), ladder: new Map(members.map((m) => [m.id, m.ladder ?? null])), order: a.seedOrder?.[u.key], mode });
@@ -2149,7 +2149,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                       const removeEntry = (id: string) => { const n = { ...(a.poolPicks ?? {}), [u.key]: shown.map((p) => p.filter((x) => x !== id)) }; let p = a.picks; for (const m of id.split("+")) if (placesOf(p, m).includes(u.key)) p = togglePlace(p, m, u.key, false); setA({ ...a, picks: p, poolPicks: n }); };
                       return [<section key={u.key} className="space-y-2" aria-label={`${u.label} pools`} data-testid={`pool-board-${u.key}`}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h3 className="text-sm font-semibold">{u.label} · {shown.length} pools · {saved ? "Arranged by you" : method}</h3>
+                          <h3 className="text-sm font-semibold">{u.label} · {shown.length} {shown.length === 1 ? "pool" : "pools"} · {saved ? "Arranged by you" : method}</h3>
                           {saved && <Button size="sm" variant="ghost" onClick={resetPools}>Reset to calculated pools</Button>}
                         </div>
                         <p className="text-xs text-muted-foreground">Drag players between pools or use the arrows. The pools are used exactly as shown when you generate the draw.</p>

@@ -1,3 +1,8 @@
+## 2026-11-30 — Uitsig Ladies pairs in single-pool board
+- All six Ladies pairs were saved correctly, but the pair-board renderer skipped every one-pool category and fell back to individual player rows. Single-pool doubles now use the same reciprocal-pair projection and saved manual order as multi-pool doubles; entries, pairing authority and fees unchanged.
+- Verified the signed-in Uitsig board shows six Ladies pairs in approved order; 12 focused pool tests pass and preview build is clean. Reviewed standings folding/saved-pool projection, Generate draw units and management entry grouping: all already resolve teams per category without a single-pool exclusion.
+- Owner also confirmed no play-offs in Uitsig: saved empty planned rounds and No playoffs for all three categories using the existing authorized lifecycle writer, with zero-game guard and exact picks/pairs/order/fee/scoring preservation. Reopened Playoffs shows all three No playoffs selections, no old semifinal/final cards, and summary No playoffs. No messages, financial writes or fixtures created.
+
 ## 2026-11-30 — No-playoff setup save
 - Explicit empty play-off selections were treated as undecided, leaving old Quarterfinal/Semifinal/Final draft stages; saving then refreshed old live play-off slots and failed on quarterfinal capacity.
 - Empty selections now clear draft stages and play-off choices. Explicit no-playoff saves skip fixture creation and slot refresh; no-follow-up clears later draft stage plans. Existing live stages, results and bookings remain untouched.

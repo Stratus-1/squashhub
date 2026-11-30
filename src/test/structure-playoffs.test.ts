@@ -5,6 +5,16 @@ const st = (id: string, name: string, unit = "", phase = "playoff") => ({ id, na
 const make = (name: string, unit: string) => st("new-" + name + unit, name, unit);
 
 describe("structure planned playoffs drive scheduling stages", () => {
+  it("all three categories explicitly set to no play-offs remove stale quarterfinal, semifinal and final draft stages", () => {
+    const none = plannedPlayoffsByUnit({ _unit_keys: ["Open", "Ladies", "Mixed"], league_playoffs: { "1": false, "2": false, "3": false }, league_planned_playoff_rounds: { "1": [], "2": [], "3": [] } });
+    expect(none).toEqual({ Open: [], Ladies: [], Mixed: [] });
+    if (!none) throw new Error("Explicit no-playoff decision missing");
+    expect(syncPlayoffStages([st("r1", "Round 1", "", "main"), st("q", "Quarterfinal"), st("s", "Semifinal"), st("f", "Final")], none, make)).toEqual([st("r1", "Round 1", "", "main")]);
+  });
+  it("empty saved round selections are a decision, while an undecided legacy structure stays unchanged", () => {
+    expect(plannedPlayoffsByUnit({ _unit_keys: ["Open"], league_planned_playoff_rounds: { "1": [] } })).toEqual({ Open: [] });
+    expect(plannedPlayoffsByUnit({ _unit_keys: ["Open"], league_planned_playoff_rounds: {} })).toBeNull();
+  });
   const planned = plannedPlayoffsByUnit({ _unit_keys: ["Mens A 2", "Ladies B"], league_planned_playoff_rounds: { "1": ["sf", "final"], "2": ["qf", "sf", "final"] } })!;
   it("quarterfinal only for ladies, semis and final shared", () => {
     const out = syncPlayoffStages([st("r1", "Round 1", "", "main"), st("q", "Quarterfinal"), st("s", "Semifinal"), st("f", "Final")], planned, make);

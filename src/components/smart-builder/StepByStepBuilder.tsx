@@ -1085,7 +1085,8 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
     const next = syncPlayoffStages(stages, structurePlayoffs, (n, u) => newStage(n, "scheduled", u, "playoff"));
     // Play-offs ticked on the structure page mean "Yes" here, so their stages show and ask for dates.
     const anyPlanned = Object.values(structurePlayoffs).some((r) => r.length > 0);
-    const needChoice = anyPlanned && playoff.choice !== "playoffs";
+    const chosen = anyPlanned ? "playoffs" : "none";
+    const needChoice = playoff.choice !== chosen;
     // A category whose play-offs are ticked on the structure page cannot sit on "Decide later" either:
     // the tick is already a decision, and a saved "later" would make the draw plan nothing.
     const ov = a.playoffOverrides ?? {};
@@ -1095,8 +1096,14 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
       if (playoffLaterLocked(structurePlayoffs, k) && ov[k].choice === "later") { fixedOverrides[k] = { ...ov[k], choice: "playoffs" }; overridesChanged = true; }
       else fixedOverrides[k] = ov[k];
     });
+    Object.entries(structurePlayoffs).forEach(([key, rounds]) => {
+      if (!rounds.length && ov[key]?.choice !== "none") {
+        fixedOverrides[key] = { ...(ov[key] ?? playoff), choice: "none" };
+        overridesChanged = true;
+      }
+    });
     const stagesChanged = !samePlayoffStages(stages, next);
-    if (needChoice || stagesChanged || overridesChanged) setA({ ...a, stages: next, ...(needChoice ? { playoff: { ...playoff, choice: "playoffs" } } : {}), ...(overridesChanged ? { playoffOverrides: fixedOverrides } : {}) });
+    if (needChoice || stagesChanged || overridesChanged) setA({ ...a, stages: next, ...(needChoice ? { playoff: { ...playoff, choice: chosen } } : {}), ...(overridesChanged ? { playoffOverrides: fixedOverrides } : {}) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [structurePlayoffs, stages, playoff.choice]);
   const bottomHalfUnits = useMemo(() => {

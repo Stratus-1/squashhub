@@ -7,6 +7,22 @@ import { categoryDisplayName } from "@/lib/smart-builder/category-labels";
 const base = (): StepAnswers => ({ categories: ["Men"], subcats: {}, categoryTypes: { Men: "open" }, disc: { Men: "singles" }, unitEntries: { Men: "16" }, picks: {}, scoring: { mode: "standard", pointsPerGame: 11, bestOf: 5, winCondition: "win_by_2", timeCapPlay: "", timeCapBreak: "", timeCapMinutes: "" }, scoringOverrides: {}, format: { kind: null }, formatOverrides: {}, playoffOverrides: {}, elig: {}, stages: [{ id: "keep", date: "2026-11-01" }], days: [{ date: "2026-11-01" }], stagePlans: { Men: [{ id: "initial", kind: "round_robin", pools: 2, poolNames: ["Pool A", "Pool B"] }, { id: "future", kind: "knockout" }] } } as unknown as StepAnswers);
 
 describe("original alternate screen local adapter", () => {
+  it("explicit no follow-up removes later draft stages for all three categories and survives reopen", () => {
+    const a = base();
+    a.categories = ["Open", "Ladies", "Mixed"];
+    a.subcats = {};
+    a.stagePlans = Object.fromEntries(a.categories.map(key => [key, [{ id: key + "-main", kind: "round_robin", pools: 1 }, { id: key + "-follow", kind: "knockout" }]]));
+    const raw = originalStructureFromAnswers(a);
+    raw.league_follow_up_formats = { "1": "", "2": "", "3": "" };
+    raw.league_playoffs = { "1": false, "2": false, "3": false };
+    const saved = answersFromOriginalStructure(a, raw);
+    for (const key of a.categories) {
+      expect(rowStages(saved, key).map(s => s.id)).toEqual([key + "-main"]);
+      expect(saved.playoffOverrides[key].choice).toBe("none");
+    }
+    expect(originalStructureFromAnswers(JSON.parse(JSON.stringify(saved))).league_follow_up_formats).toEqual({ "1": "", "2": "", "3": "" });
+    expect(saved.days).toEqual(a.days);
+  });
   it("uses saved pool times ahead of the duplicate singles estimate after reopening", () => {
     const a = base();
     a.scheduling = { singles: "45", doubles: "", rest: "" };

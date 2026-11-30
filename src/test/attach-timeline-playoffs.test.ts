@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import fs from "fs";
-import { timelinePlayoffSpec, withAutoTimelinePlayoffs } from "@/lib/smart-builder/attach-timeline-playoffs";
+import { timelinePlayoffSpec, withAutoTimelinePlayoffs, hasNoPlannedPlayoffs, createPlannedPlayoffFixtures, attachTimelinePlayoffs } from "@/lib/smart-builder/attach-timeline-playoffs";
 
 const main = (id: string) => ({ id, order: 1, kind: "pools", name: "Main" });
 const spec: any = { divisions: [
@@ -16,6 +16,13 @@ const plan: any = {
 };
 
 describe("timeline play-offs attach on setup save", () => {
+  it("no play-offs in all three categories skips old fixture creation and quarterfinal slot refresh", async () => {
+    const none = { originalStructure: { _unit_keys: ["Open", "Ladies", "Mixed"], league_playoffs: { "1": false, "2": false, "3": false } } };
+    expect(hasNoPlannedPlayoffs(none)).toBe(true);
+    expect(await attachTimelinePlayoffs("no-playoff-regression", none)).toBe(false);
+    expect(await createPlannedPlayoffFixtures("no-playoff-regression", none)).toBe(0);
+    expect(hasNoPlannedPlayoffs(plan)).toBe(false);
+  });
   it("adds play-offs only to the category that planned them, leaving others and the main stage untouched", () => {
     const next = timelinePlayoffSpec(spec, plan)!;
     expect(next.divisions[0].stages[0]).toEqual(spec.divisions[0].stages[0]);

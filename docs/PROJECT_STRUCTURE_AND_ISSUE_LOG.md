@@ -1,3 +1,8 @@
+## 2026-11-30 — No-playoff setup save
+- Explicit empty play-off selections were treated as undecided, leaving old Quarterfinal/Semifinal/Final draft stages; saving then refreshed old live play-off slots and failed on quarterfinal capacity.
+- Empty selections now clear draft stages and play-off choices. Explicit no-playoff saves skip fixture creation and slot refresh; no-follow-up clears later draft stage plans. Existing live stages, results and bookings remain untouched.
+- Focused regression tests cover all three categories and reopen. Real signed-in Riverside save verification remains blocked by the Google identity-confirmation prompt; no identity choice or hosted writes made.
+
 ## 2026-11-30 — No Frills final pairs and pool order
 - Further screenshot revealed Next blocked by “may only be in one event (timed format)”. Removed the builder's inference that all Bells categories necessarily run simultaneously: adding/reconciling entries now preserves multiple categories and category-specific partners regardless of scoring. Actual court scheduling still enforces conflicts. No hosted entry/fee/fixture writes.
 - Player-board name recovery: screenshots showed every saved player as Member, including Ladies. The old lookup swallowed errors and cached Member as a resolved name, preventing later tournament/session hydration from retrying. Names now use a club/tournament/user-scoped query, wait for sign-in, throw lookup errors for automatic retry, and never cache missing-name placeholders. Existing tournament-name RPC/member read permissions unchanged; entries, pairs, eligibility and fees untouched.

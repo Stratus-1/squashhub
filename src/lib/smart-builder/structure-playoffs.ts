@@ -19,16 +19,19 @@ export const playoffCode = (name: string): "qf" | "sf" | "final" | null => {
   return null;
 };
 
-/** unit key -> ticked play-off rounds; null when the structure page set none. */
+/** unit key -> chosen play-off rounds; null only when the structure has no decision. */
 export function plannedPlayoffsByUnit(raw: Record<string, any> | undefined): Record<string, string[]> | null {
   const rounds = raw?.league_planned_playoff_rounds as Record<string, string[]> | undefined;
   const keys: string[] = raw?._unit_keys ?? [];
-  if (!rounds || !keys.length || !Object.keys(rounds).length) return null;
+  if (!keys.length || (!rounds && !raw?.league_playoffs)) return null;
   const out: Record<string, string[]> = {};
-  keys.forEach((key, i) => { out[key] = (rounds[String(i + 1)] ?? []).filter((c) => ORDER.some((o) => o.code === c)); });
-  // Nothing actually ticked: let organisers add play-off stages here by hand
-  // instead of the sync silently removing every stage they add.
-  if (!Object.values(out).some((r) => r.length > 0)) return null;
+  let decided = false;
+  keys.forEach((key, i) => {
+    const id = String(i + 1);
+    decided ||= raw?.league_playoffs?.[id] === false || Object.prototype.hasOwnProperty.call(rounds ?? {}, id);
+    out[key] = (rounds?.[id] ?? []).filter((c) => ORDER.some((o) => o.code === c));
+  });
+  if (!decided) return null;
   return out;
 }
 

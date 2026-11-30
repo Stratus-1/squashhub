@@ -8,6 +8,13 @@ import { startReadyStages } from "@/lib/tournaments/progression";
 import { isPlaceholderKey, abbrOf, syncPlayoffPlaceholders, adoptPlaceholderRows } from "./playoff-placeholders";
 import { assertTournamentPairingWritable } from "@/lib/tournaments/swiss-sequencing-policy";
 import { refreshPlayoffSlots } from "./refresh-playoff-slots";
+import { plannedPlayoffsByUnit } from "./structure-playoffs";
+
+/** An explicit structure decision of no play-offs must not revisit an older live draw. */
+export function hasNoPlannedPlayoffs(plan: any): boolean {
+  const planned = plannedPlayoffsByUnit(plan?.originalStructure);
+  return planned !== null && Object.values(planned).every((rounds) => rounds.length === 0);
+}
 
 /**
  * Timeline play-offs default to starting automatically once their source stage is decided: the organiser
@@ -30,6 +37,7 @@ export function timelinePlayoffSpec(spec: TournamentSpec | null | undefined, pla
 /** Explicit organiser save → attach planned play-offs to an already-generated structured tournament. */
 export async function attachTimelinePlayoffs(tid: string, plan: any): Promise<boolean> {
   assertTournamentPairingWritable(tid);
+  if (hasNoPlannedPlayoffs(plan)) return false;
   let attached = false;
   const firstNew: Array<{ divisionKey: string; stageKey: string }> = [];
   await atomically(supabaseDb, tid, commitStructured, async (tx) => {
@@ -68,6 +76,7 @@ export function placeholderDates(plan: any, unitLabel: string, stageName: string
  */
 export async function createPlannedPlayoffFixtures(tid: string, plan: any): Promise<number> {
   assertTournamentPairingWritable(tid);
+  if (hasNoPlannedPlayoffs(plan)) return 0;
   const { created } = await syncPlayoffPlaceholders(tid);
   await adoptPlaceholderRows(tid);
   const [{ data: t }, { data: rows }] = await Promise.all([

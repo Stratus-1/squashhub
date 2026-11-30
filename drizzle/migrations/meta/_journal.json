@@ -3823,6 +3823,13 @@
       "when": 1796037270287,
       "tag": "0545_committee_read_club_documents",
       "breakpoints": true
+    },
+    {
+      "idx": 546,
+      "version": "7",
+      "when": 1796037834868,
+      "tag": "0546_link_booking_refuse_finished_tournament",
+      "breakpoints": true
     }
   ]
 }

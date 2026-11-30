@@ -35,6 +35,14 @@ describe("finance audit trail display", () => {
     expect(merged.find((e) => e.id === "e1")?.audit).toMatchObject({ status: "edited", by: "System", was: { debit: 210 } });
   });
 
+  it("does not flag an edit that kept the amount and description (bank payment linked to member)", () => {
+    const m = mergeLedgerAudit(
+      [{ id: "b1", journal_ref: "J5", account: "debtors", debit: 0, credit: 525, description: "GASANT RYKLIEF" }],
+      [{ kind: "edited", entry_id: "b1", journal_ref: "J5", club_member_id: "m1", row_data: { account: "membership_income", debit: 0, credit: 525, description: "GASANT RYKLIEF" }, new_data: null, actor_name: null, changed_at: "2026-11-30T12:00:00Z", note: null }],
+    );
+    expect(m[0].audit).toBeUndefined();
+  });
+
   it("can hide deleted and reversed lines together, keeping the reversal pair out so totals still net", () => {
     const ids = applyAuditView(merged, "clean").map((e) => e.id);
     expect(ids).not.toContain("a1");

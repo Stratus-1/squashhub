@@ -71,7 +71,14 @@ export function mergeLedgerAudit(entries: Record<string, any>[], audit: LedgerAu
     const orig = ref ? reversedRefs.get(ref) : undefined;
     if (orig) return { ...e, audit: { status: "reversed", by: who(orig), at: orig.changed_at, note: orig.note } };
     const ed = latestEdit.get(String(e.id));
-    if (ed) {
+    // Housekeeping edits that leave the amount and description unchanged (linking a
+    // payment to its fee, or moving a receipt onto the member's account) are not
+    // flagged: the line still reads as the original bank payment.
+    const was0 = ed?.row_data || {};
+    const sameFace = ed && Number(was0.debit || 0) === Number(e.debit || 0)
+      && Number(was0.credit || 0) === Number(e.credit || 0)
+      && (was0.description ?? null) === (e.description ?? null);
+    if (ed && !sameFace) {
       const was = ed.row_data || {};
       return {
         ...e,

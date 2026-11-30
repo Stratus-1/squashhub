@@ -35,7 +35,13 @@ export function thirdPlaceFor(plan: any, unitKey: string): boolean {
   const keys: string[] = raw?._unit_keys ?? [];
   const i = keys.indexOf(unitKey), j = keys.indexOf(unitKey.split("::")[0]);
   const index = i >= 0 ? i : j;
-  return index >= 0 && (raw?.league_planned_playoff_rounds?.[String(index + 1)] ?? []).includes("third");
+  return index >= 0 && plannedThirdPlace(raw?.league_planned_playoff_rounds?.[String(index + 1)]);
+}
+
+/** A 3rd-place game exists only with both a semifinal and a final (a leftover tick on its own means none). */
+export function plannedThirdPlace(rounds: unknown): boolean {
+  const r = Array.isArray(rounds) ? rounds : [];
+  return r.includes("third") && r.includes("sf") && r.includes("final");
 }
 
 function lowerLabels(g: number, pairing: Pairing, pools: number): string[] {

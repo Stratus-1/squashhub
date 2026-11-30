@@ -74,7 +74,11 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
       if (local) { const n = { ...local, stage: v.stage, completed: v.completed }; saveHandover(n); setH(n); }
     });
   }, [clubId, tournamentId]);
-  const setLifecycle = async (l: BetaLifecycle) => {
+  const setLifecycle = async (wanted: BetaLifecycle) => {
+    // Only the lifecycle step changes here: merge it onto the tournament's latest saved copy, so a page
+    // opened earlier never writes back an older setup (answers, format plan, notices) over newer edits.
+    const latest = (await loadLifecycle(tournamentId)) ?? wanted;
+    const l: BetaLifecycle = { ...latest, stage: wanted.stage, completed: wanted.completed };
     await saveLifecycle(tournamentId, l);
     setLife(l);
     setH((cur) => { if (!cur) return cur; const n = { ...cur, stage: l.stage, completed: l.completed, informedAt: l.inform?.at ?? cur.informedAt }; saveHandover(n); return n; });

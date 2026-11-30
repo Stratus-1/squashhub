@@ -15,3 +15,11 @@ describe("stale setup guard", () => {
     expect(setupChangedElsewhere(loaded, null)).toBe(false);
   });
 });
+
+import { plannedThirdPlace } from "@/lib/tournaments/provisional-playoffs";
+describe("3rd-place game", () => {
+  it("exists only with both a semifinal and a final", () => {
+    expect(plannedThirdPlace(["third"])).toBe(false);
+    expect(plannedThirdPlace(["third", "sf", "final"])).toBe(true);
+  });
+});

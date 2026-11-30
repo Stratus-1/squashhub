@@ -37,10 +37,16 @@ export function pickPoolPreview(input: {
   })), issue: null as string | null, waiting };
 }
 /** Apply a saved manual pool arrangement to the current entries: keep saved spots, drop withdrawn entries, add new ones to the smallest pool. */
+export function resolvePoolPairIds(saved: string[][], current: string[]): string[][] {
+  const pairKey = (id: string) => id.split("+").sort().join("+");
+  const byPair = new Map(current.map((id) => [pairKey(id), id]));
+  return saved.map((pool) => pool.map((id) => byPair.get(pairKey(id)) ?? id));
+}
+
 export function applyManualPools(calculated: string[][], saved: string[][] | undefined | null): string[][] {
   if (!saved || saved.length !== calculated.length) return calculated;
   const all = calculated.flat(); const live = new Set(all);
-  const pools = saved.map((p) => p.filter((id) => live.has(id)));
+  const pools = resolvePoolPairIds(saved, all).map((p) => p.filter((id) => live.has(id)));
   const placed = new Set(pools.flat());
   for (const id of all) if (!placed.has(id)) { let k = 0; pools.forEach((p, i) => { if (p.length < pools[k].length) k = i; }); pools[k].push(id); placed.add(id); }
   return pools;

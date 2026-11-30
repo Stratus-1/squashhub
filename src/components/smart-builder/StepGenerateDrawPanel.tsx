@@ -1,4 +1,5 @@
 import { patchTournamentPlanFormat } from "@/lib/smart-builder/step-storage";
+import { resolvePoolPairIds } from "@/lib/smart-builder/pick-pool-preview";
 import { normaliseTieBreaks } from "@/lib/tournaments/tie-breaks";
 import { DEFAULT_DRAW_NOTICE, sendDrawNotice, loadDrawNoticeRecipients, drawNotifyOn, recordDrawNotice, markDrawNoticePending } from "@/lib/smart-builder/draw-notice";
 import { useWhatsAppEnabled } from "@/hooks/use-whatsapp-enabled";
@@ -229,8 +230,9 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
       labels.forEach((l, k) => {
         const v = pp[unitKeyOf(l)] as string[][] | undefined; const g = k + 1;
         if (!Array.isArray(v) || !v.length || n[g]?.pools) return;
-        const ids = new Set((units[k] ?? []).map(unitId)); const flat = v.flat();
-        if (flat.length === ids.size && flat.every((x) => ids.has(x))) n[g] = { ...n[g], pools: { ids: flat, sizes: v.map((p) => p.length) } };
+        const ids = new Set((units[k] ?? []).map(unitId));
+        const resolved = resolvePoolPairIds(v, [...ids]); const flat = resolved.flat();
+        if (flat.length === ids.size && flat.every((x) => ids.has(x))) n[g] = { ...n[g], pools: { ids: flat, sizes: resolved.map((p) => p.length) } };
       });
       return n;
     });

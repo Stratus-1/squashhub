@@ -3,6 +3,18 @@ import { divisionScoringColumns } from "@/lib/smart-builder/step-handover";
 import { effectiveTournamentSettings } from "@/lib/tournaments/effective-settings";
 
 describe("setup scoring → live tournament columns", () => {
+  it("No Frills Bells uses 25 minutes including a 5-minute break in all three categories", async () => {
+    const { BellsFormat } = await import("@/lib/tournament-formats/bells");
+    const cols = divisionScoringColumns(Array.from({ length: 3 }, () => ({
+      scoring: { mode: "time_capped_points" as const, slotMinutes: 25, breakMinutes: 5 },
+    })));
+    expect(cols.group_durations).toEqual({ 1: 25, 2: 25, 3: 25 });
+    expect(cols.group_break_minutes).toEqual({ 1: 5, 2: 5, 3: 5 });
+    for (const group of [1, 2, 3]) {
+      expect(effectiveTournamentSettings(cols, group).scoringMode).toBe("time_capped_points");
+      expect(BellsFormat.getTimeCapMinutes({ ...cols, match_duration_minutes: 25 }, group)).toBe(20);
+    }
+  });
   it("copies Bells onto every division so result entry is time-capped", () => {
     const cols = divisionScoringColumns([
       { scoring: { mode: "time_capped_points", pointsPerGame: 11, bestOf: 5, winCondition: "win_by_2" } },

@@ -3886,6 +3886,20 @@
       "when": 1796069945354,
       "tag": "0554_ladder_recent_member_guard_lookup",
       "breakpoints": true
+    },
+    {
+      "idx": 555,
+      "version": "7",
+      "when": 1796070905534,
+      "tag": "0555_ladder_recent_league_results_by_name_or_number",
+      "breakpoints": true
+    },
+    {
+      "idx": 556,
+      "version": "7",
+      "when": 1796071081603,
+      "tag": "0556_ladder_member_recent_count_fast",
+      "breakpoints": true
     }
   ]
 }

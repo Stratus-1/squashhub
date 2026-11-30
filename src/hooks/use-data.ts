@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMemberContext } from "@/contexts/MemberContext";
 import { useClubContext } from "@/contexts/ClubContext";
+import { compareLadderPositions } from "@/lib/ladder/ladder-order";
 
 // Bypass strict typing for tables/functions that exist in the external Supabase
 // but aren't reflected in the generated types.
@@ -841,13 +842,8 @@ export function useLadder(clubId?: string) {
         };
       });
 
-      // Sort by ladder rank (fallback by name for safety)
-      ladder.sort((a, b) => {
-        if (a.league_rank != null && b.league_rank != null) return a.league_rank - b.league_rank;
-        if (a.league_rank != null) return -1;
-        if (b.league_rank != null) return 1;
-        return (a.name || "").localeCompare(b.name || "");
-      });
+      // Ranked players first; unranked players always at the bottom by name.
+      ladder.sort((a, b) => compareLadderPositions(a.league_rank, b.league_rank, a.name || "", b.name || ""));
 
       // Display numbering. On a mixed (combined) club ladder everyone shares one
       // sequence 1..N; only clubs running separate Men's / Ladies' ladders get

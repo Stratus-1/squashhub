@@ -47,6 +47,7 @@ import {
   type CrossGenderQualification,
 } from "@/lib/leagues/cross-gender";
 import { Sparkles } from "lucide-react";
+import { compareLadderPositions } from "@/lib/ladder/ladder-order";
 
 
 interface LadderMember {
@@ -625,13 +626,8 @@ export function LadderTab({ clubId }: { clubId: string }) {
     [members]
   );
 
-  const sortByLadder = (a: LadderMember, b: LadderMember) => {
-    if (a.ladder_position != null && b.ladder_position != null)
-      return a.ladder_position - b.ladder_position;
-    if (a.ladder_position != null) return -1;
-    if (b.ladder_position != null) return 1;
-    return a.name.localeCompare(b.name);
-  };
+  const sortByLadder = (a: LadderMember, b: LadderMember) =>
+    compareLadderPositions(a.ladder_position, b.ladder_position, a.name, b.name);
 
   /** Ladies who may also appear on the men's ladder (feature on + recent men's history). */
   const crossListedLadies = useMemo(() => {
@@ -818,8 +814,6 @@ export function LadderTab({ clubId }: { clubId: string }) {
 
       <LadderConfigCard clubId={clubId} />
 
-      <LadderUnrankedCard clubId={clubId} />
-
       {!mixedEnabled && (
         <Card className="p-3 flex items-center gap-3">
           <ArrowRightLeft className="w-4 h-4 text-primary shrink-0" />
@@ -945,6 +939,8 @@ export function LadderTab({ clubId }: { clubId: string }) {
           />
         </div>
       )}
+
+      <LadderUnrankedCard clubId={clubId} />
     </div>
   );
 }

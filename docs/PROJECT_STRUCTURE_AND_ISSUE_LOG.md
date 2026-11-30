@@ -5185,3 +5185,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ## 2026-11-30 · No Frills Men A play-offs came back
 - Cause: a setup screen opened before the no-play-off fix saved its older copy over it (Semifinal/Final + hidden 3rd place). No games/bookings created.
 - Fix: stale-copy guard on every setup save (`stale-setup.ts`); 3rd-place tick cleared when SF/Final unticked; Uitsig answers restored to no play-offs / no follow-up.
+
+### 30 Nov 2026 — Nelspruit unranked players above the admin ladder
+- Symptom: Club Admin → Ladder showed the separate Unranked players panel before the club ladder instead of below it.
+- Fix: moved the admin Unranked panel below the ranked ladder. Shared `compareLadderPositions` now drives both member and admin sorting: saved positions ascending, every null position last, unranked names alphabetical. No member positions, ratings, challenges or club settings changed.
+- Verification: 9 focused ladder tests passed and the preview build is clean. Signed-in Nelspruit admin DOM order is Club Ladder (190) followed by Unranked players (0), with no page errors; the member ladder remains ranked-only with 186 active ranked players.

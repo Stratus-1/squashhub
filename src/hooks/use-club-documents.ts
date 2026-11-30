@@ -183,9 +183,18 @@ export function useClubDocumentMutations(clubId?: string) {
 }
 
 /** Private bucket: open through a short-lived link the storage policy re-checks. */
-export async function openClubDocument(doc: Pick<ClubDocument, "file_path">): Promise<boolean> {
-  const { data, error } = await supabase.storage.from(CLUB_DOCUMENTS_BUCKET).createSignedUrl(doc.file_path, 60 * 10);
-  if (error || !data?.signedUrl) return false;
-  window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+export async function openClubDocument(
+  doc: Pick<ClubDocument, "file_path"> & { file_name?: string | null },
+  opts: { download?: boolean } = {},
+): Promise<boolean> {
+  // Open the tab synchronously so phones/popup blockers keep the user's tap.
+  const win = opts.download ? null : window.open("", "_blank");
+  const { data, error } = await supabase.storage.from(CLUB_DOCUMENTS_BUCKET).createSignedUrl(
+    doc.file_path, 60 * 10, opts.download ? { download: doc.file_name || true } : undefined,
+  );
+  if (error || !data?.signedUrl) { win?.close(); return false; }
+  if (opts.download) window.location.href = data.signedUrl;
+  else if (win) win.location.href = data.signedUrl;
+  else window.open(data.signedUrl, "_blank", "noopener,noreferrer");
   return true;
 }

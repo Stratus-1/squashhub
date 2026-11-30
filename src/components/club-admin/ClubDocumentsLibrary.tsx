@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Eye, EyeOff, FileText, FolderPlus, Loader2, Pencil, Sparkles, Trash2, Upload } from "lucide-react";
+import { Download, Eye, EyeOff, ExternalLink, FileText, FolderPlus, Loader2, Pencil, Sparkles, Trash2, Upload } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -200,6 +200,13 @@ export function ClubDocumentsLibrary({ clubId }: { clubId: string }) {
                         onCheckedChange={(v) => run(m.updateDocument.mutateAsync({ id: doc.id, members_visible: v }),
                           v ? "Document shared with members" : "Document hidden from members")}
                       />
+                      <Button size="icon" variant="ghost" className="h-7 w-7" title="View" aria-label="View" onClick={() => open(doc)}>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </Button>
+                      <Button size="icon" variant="ghost" className="h-7 w-7" title="Download" aria-label="Download"
+                        onClick={async () => { if (!(await openClubDocument(doc, { download: true }))) toast.error("Could not download document"); }}>
+                        <Download className="w-3.5 h-3.5" />
+                      </Button>
                       <Button size="icon" variant="ghost" className="h-7 w-7" title="Edit" onClick={() => { setEditDoc(doc); setEditOriginalDescription(doc.description ?? ""); }}>
                         <Pencil className="w-3.5 h-3.5" />
                       </Button>

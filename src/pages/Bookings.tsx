@@ -424,10 +424,13 @@ export default function Bookings() {
       const id = activeMember!.id;
       const { data } = await (supabase as any)
         .from("club_champs_matches")
-        .select("*, champ:champ_id(club_id, match_duration_minutes, court_ids), player_a:player_a_member_id(name), player_b:player_b_member_id(name)")
+        .select("*, champ:champ_id(club_id, status, end_date, match_duration_minutes, court_ids), player_a:player_a_member_id(name), player_b:player_b_member_id(name)")
         .or(`player_a_member_id.eq.${id},player_b_member_id.eq.${id},partner_a_member_id.eq.${id},partner_b_member_id.eq.${id}`)
         .not("status", "in", "(completed,forfeited,walkover,cancelled)");
-      return ((data || []) as any[]).filter((m) => m.champ?.club_id === myClub!.id && fixtureScheduleState(m) === "unscheduled");
+      // Finished/cancelled tournaments never offer leftover fixtures to link.
+      return ((data || []) as any[]).filter((m) => m.champ?.club_id === myClub!.id
+        && !["completed", "cancelled", "archived"].includes(String(m.champ?.status || "").toLowerCase())
+        && fixtureScheduleState(m) === "unscheduled");
     },
   });
   // Restrict only the selected day with active holds, not every future date.

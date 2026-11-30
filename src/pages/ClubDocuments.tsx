@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { toast } from "sonner";
-import { FileText, Loader2 } from "lucide-react";
+import { Download, Eye, FileText, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/PageHeader";
 import { BackToDashboard } from "@/components/BackToDashboard";
@@ -38,8 +39,8 @@ export default function ClubDocuments() {
             <div className="border-b border-border bg-muted/40 px-3 py-2 font-semibold text-[13px]">{category.name}</div>
             <ul className="divide-y divide-border">
               {docs.map((doc) => (
-                <li key={doc.id}>
-                  <button type="button" className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-muted/50"
+                <li key={doc.id} className="flex items-center gap-1 pr-2">
+                  <button type="button" className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2.5 text-left hover:bg-muted/50"
                     onClick={async () => { if (!(await openClubDocument(doc))) toast.error("Could not open document"); }}>
                     <FileText className="w-4 h-4 shrink-0 self-start mt-0.5 text-muted-foreground" />
                     <span className="min-w-0 flex-1">
@@ -53,6 +54,14 @@ export default function ClubDocuments() {
                       <span className="block text-[10px] text-muted-foreground">{documentMetaLine(doc)}</span>
                     </span>
                   </button>
+                  <Button size="sm" variant="outline" className="h-8 gap-1 px-2 text-[11px]"
+                    onClick={async () => { if (!(await openClubDocument(doc))) toast.error("Could not open document"); }}>
+                    <Eye className="w-3.5 h-3.5" /> View
+                  </Button>
+                  <Button size="sm" variant="outline" className="h-8 gap-1 px-2 text-[11px]"
+                    onClick={async () => { if (!(await openClubDocument(doc, { download: true }))) toast.error("Could not download document"); }}>
+                    <Download className="w-3.5 h-3.5" /> Download
+                  </Button>
                 </li>
               ))}
             </ul>

@@ -87,6 +87,7 @@ import { UserX, Trophy, Shuffle, RotateCcw, MoreVertical, UserCog, Star, Utensil
 import { ReplacePlayerDialog } from "@/components/tournaments/ReplacePlayerDialog";
 
 import { assignPools, poolsFromGames, poolStandings, pairNextRound, entityIdForEntry, type Entry as SwissEntry, type Match as SwissMatch } from "@/lib/swiss-pairing";
+import { plannedStandingsPools } from "@/lib/tournaments/planned-standings-pools";
 import { isProvisionalSwissSlot, splitFixtures, tabFromParam, type TournamentTab } from "@/lib/tournaments/fixture-split";
 import { computeFinalPlacements, placementSlotLabel } from "@/lib/tournaments/final-standings";
 import { StructuredEnginePanel } from "@/components/smart-builder/StructuredEnginePanel";
@@ -696,8 +697,15 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
     return typeof saved === "string" && saved.trim() ? saved.trim() : `Pool ${poolLabel(p)}`;
   };
   // Standings must follow the pool games actually created, not a re-derived split.
+  const plannedPoolProjection = (groupNum: number, pc: number, dbl: boolean) => {
+    const answers = arch?.beta_lifecycle?.answers;
+    const key = answers?.originalStructure?._unit_keys?.[groupNum - 1] ?? answers?.categories?.[groupNum - 1];
+    const saved = key ? answers?.poolPicks?.[key] : undefined;
+    return plannedStandingsPools(standingsEntries as SwissEntry[], groupNum, dbl, saved, pc,
+      (matches as any[]).some(m => m.group_number === groupNum && (m.stage || "group") === "group"));
+  };
   const playedPoolMap = (groupNum: number, pc: number, dbl: boolean) =>
-    poolsFromGames(assignPools(entries as SwissEntry[], groupNum, pc, dbl), entries as SwissEntry[], matches as any[], groupNum, dbl);
+    plannedPoolProjection(groupNum, pc, dbl)?.pools ?? poolsFromGames(assignPools(entries as SwissEntry[], groupNum, pc, dbl), entries as SwissEntry[], matches as any[], groupNum, dbl);
 
   // Resolve a match's pool number. Prefers persisted pool_number, else derives
   // from the pool assignment of player_a's entry (Swiss with >1 pool). Returns
@@ -969,6 +977,11 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
       const pos = new Map(ranked.order.map((k, i) => [k, i]));
       const tied = new Set(ranked.ties.flatMap((t) => t.ids));
       return rows.map((r: any) => ({ ...r, tiedUnresolved: tied.has(keyOf(r)) })).sort((a: any, b: any) => (pos.get(keyOf(a)) ?? 1e9) - (pos.get(keyOf(b)) ?? 1e9));
+    }
+
+    const planned = plannedPoolProjection(groupNum, poolCountFor(groupNum), isDoubles);
+    if (planned && !rows.some((r: any) => r.played > 0)) {
+      return rows.sort((a: any, b: any) => planned.orderOf(a) - planned.orderOf(b));
     }
 
     // Strategy-driven ranking. When stats are equal (e.g. before any games are
@@ -1595,7 +1608,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
                 <>
                   <Badge variant="outline" className="text-xs font-semibold">{poolName(gn, poolNumber)}</Badge>
                   <span className="text-xs text-muted-foreground">
-                    {s.length} {isDoubles ? (s.length === 1 ? "pair" : "pairs") : (s.length === 1 ? "player" : "players")}
+                    {s.length} {isDoublesLeague(gn) ? (s.length === 1 ? "pair" : "pairs") : (s.length === 1 ? "player" : "players")}
                   </span>
                 </>
               }

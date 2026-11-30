@@ -1,5 +1,7 @@
 # Tournament domain rules
 
+- Pre-draw standings project saved pool picks onto category-specific folded teams (including provisional pairs); generated pool games supersede that projection. Why: standings must match the organiser's manual pools without changing fixtures or entry authority.
+
 - Entry safeguard validation is prospective and requires the Riverside club, a new tournament timestamp and an explicit `tournament_entry_safeguards` flag; why: rehearsal must not change existing entry, pairing or financial authority.
 
 - Stage lifecycle (waiting/ready/blocked/active/completed/deferred/needs_setup) and automatic progression live in `src/lib/tournaments/progression.ts`; predefined stages start via the same engine calls after a dry run, Define-later stages are set up on the live tournament via `setupDeferredStage` (append-only `set_spec` commit op), tie orders go in `TournamentSpec.positionOrders`, and the DB trigger `guard_structured_stage_round_once` refuses a second copy of a stage round; why: progression must never guess, never disturb earlier stages, and never double-generate.

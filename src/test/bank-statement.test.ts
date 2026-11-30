@@ -264,3 +264,11 @@ describe("headerless Capitec-style CSV", () => {
     expect(rows.map((r) => [r.txn_date, r.amount, r.balance])).toEqual([["2026-10-01", 300, 70555.43], ["2026-10-01", -6816.45, 64162.91]]);
   });
 });
+
+describe("PDF text with joined Capitec dates", () => {
+  it("reads 01Oct2026 lines", async () => {
+    const { parseTextStatement } = await import("@/lib/finance/bank-statement");
+    const rows = parseTextStatement("01Oct2026 Makro Tuck Shop -6 816.45 64 162.91\n");
+    expect(rows[0]?.txn_date).toBe("2026-10-01");
+  });
+});

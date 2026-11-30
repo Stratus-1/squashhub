@@ -5256,3 +5256,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Fix: `holdsChairOffice` grants Chairman / Vice Chairman member-admin view in `MemberContext`; Members/Visitors removal retires (`status='resigned'`) when history exists (`memberRemovalNeedsRetire`). No data changed.
 - Club Rankings: `ClubRankingsTab` replaces the separate Ladder & Ranking and Player Ratings admin pages (`?tab=ranking-points` redirects). Draft rating model in `src/lib/ratings/` (sandbox only; `LIVE_SHARED_RATING_APPROVED=false`, no schema or live rating changes).
 - Verification: 63 focused tests pass; signed-in preview check of all four Club Rankings views with no page errors. Susan's own login not exercised.
+
+### 2026-11-30 — Nelspruit rating proposal from the 3 September ladder (owner request)
+- Migration 0561: `club_rating_proposals` (admin-read only) + `club_rating_proposal_decide` (approve/reject once; approve writes `club_member_ratings` + history for members on the ladder today).
+- Data: one pending proposal for Nelspruit Squash Club — 161 players seeded 1000→600 from the 1 Sep 2026 snapshot, 96 games counted with the provisional model (95 Club Champs singles, 1 ladder challenge). No ratings changed.
+- Verification: rollback-only approve run updated 115 players and refused a second decision; card checked in the signed-in preview.

@@ -8630,6 +8630,56 @@ export type Database = {
           },
         ]
       }
+      club_rating_proposals: {
+        Row: {
+          applied_count: number | null
+          club_id: string
+          created_at: string
+          created_by: string | null
+          decided_at: string | null
+          decided_by: string | null
+          id: string
+          model_version: string
+          payload: Json
+          status: string
+          title: string
+        }
+        Insert: {
+          applied_count?: number | null
+          club_id: string
+          created_at?: string
+          created_by?: string | null
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          model_version: string
+          payload: Json
+          status?: string
+          title: string
+        }
+        Update: {
+          applied_count?: number | null
+          club_id?: string
+          created_at?: string
+          created_by?: string | null
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          model_version?: string
+          payload?: Json
+          status?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_rating_proposals_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_recurring_settings: {
         Row: {
           allowed_months: number[]
@@ -25476,6 +25526,10 @@ export type Database = {
           matches: number
           member_id: string
         }[]
+      }
+      club_rating_proposal_decide: {
+        Args: { _approve: boolean; _proposal: string }
+        Returns: Json
       }
       club_recent_competition_activity: {
         Args: { _club_id: string }

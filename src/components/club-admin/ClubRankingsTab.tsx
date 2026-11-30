@@ -3,6 +3,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LadderTab } from "@/components/club-admin/LadderTab";
 import { RankingPointsTab } from "@/components/club-admin/RankingPointsTab";
 import { RatingSeedPreviewCard } from "@/components/club-admin/RatingSeedPreviewCard";
+import { RatingProposalCard } from "@/components/club-admin/RatingProposalCard";
 import { RatingModelSandbox } from "@/components/club-admin/RatingModelSandbox";
 
 const VIEWS = ["ladder", "ratings", "activate", "model"] as const;
@@ -30,7 +31,7 @@ export function ClubRankingsTab({ clubId }: { clubId: string }) {
       </TabsList>
       <TabsContent value="ladder"><LadderTab clubId={clubId} /></TabsContent>
       <TabsContent value="ratings"><RankingPointsTab clubId={clubId} /></TabsContent>
-      <TabsContent value="activate"><RatingSeedPreviewCard clubId={clubId} /></TabsContent>
+      <TabsContent value="activate" className="space-y-4"><RatingProposalCard clubId={clubId} /><RatingSeedPreviewCard clubId={clubId} /></TabsContent>
       <TabsContent value="model"><RatingModelSandbox /></TabsContent>
     </Tabs>
   );

@@ -22978,6 +22978,7 @@ export type Database = {
         Returns: string
       }
       _bar_order_json: { Args: { _order_id: string }; Returns: Json }
+      _bar_payroll_period: { Args: { _club_id: string }; Returns: string }
       _bar_payroll_since: { Args: { _club_id: string }; Returns: string }
       _bar_prepare_payroll_runs: { Args: never; Returns: number }
       _bar_prepare_tip: {

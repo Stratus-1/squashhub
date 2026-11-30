@@ -1,3 +1,7 @@
+## 2026-11-30 — Hannes Opperman NSC visitor conversion
+- Owner requested Hannes removed from membership and kept as a visitor without a pass. Converted his existing Nelspruit membership row to visitor, cleared membership fee category and ladder positions, set ranking points to zero and billing exemption true; no duplicate identity or history deletion.
+- Audited previous fields and verified visitor role, null category/rank, non-billable status and zero passes. Login, existing financial records and other club memberships untouched; no messages sent.
+
 ## 2026-11-30 — Uitsig No Frills draw removed at owner's request
 - Willem explicitly requested deletion of all fixtures before generating daily games. Confirmed all 151 fixtures were unplayed/unstarted and none had linked court bookings.
 - Signed-in owner called the existing protected `delete_tournament_draw` action, which removed 151 games and 23 rounds and recorded its normal audit event. Readback confirms zero games/rounds; all 376 registration rows and 44 pair rows remain. Tournament setup, fees and other tournaments unchanged; no notices sent.

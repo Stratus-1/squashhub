@@ -3844,6 +3844,13 @@
       "when": 1796057783599,
       "tag": "0548_shop_cancel_closes_unpaid_tab",
       "breakpoints": true
+    },
+    {
+      "idx": 549,
+      "version": "7",
+      "when": 1796061633235,
+      "tag": "0549_daily_schedule_rpcs",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,65 @@
+/**
+ * Day-by-day fixture allocation (pure). The organiser picks which games play on a day and drops
+ * them into that day's court slots (Courts & Dates windows ÷ slot length). Nothing here writes.
+ */
+export type DayPlan = { date: string; windows?: { from: string; to: string }[]; courtIds?: (string | number)[] };
+export type Slot = { date: string; time: string; courtId: number };
+export type DailyGame = {
+  id: string; status?: string | null; winner_member_id?: string | null; is_bye?: boolean | null;
+  scheduled_date?: string | null; scheduled_time?: string | null; court_id?: number | null;
+  player_a_member_id?: string | null; partner_a_member_id?: string | null;
+  player_b_member_id?: string | null; partner_b_member_id?: string | null;
+};
+
+const toMin = (t: string) => { const [h, m] = t.slice(0, 5).split(":").map(Number); return h * 60 + (m || 0); };
+const toTime = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
+
+/** Every whole slot of a day, ordered by time then court. */
+export function daySlots(day: DayPlan, slotMinutes: number): Slot[] {
+  if (!(slotMinutes > 0)) return [];
+  const courts = (day.courtIds ?? []).map(Number).filter(Number.isFinite);
+  const out: Slot[] = [];
+  for (const w of day.windows ?? []) {
+    for (let t = toMin(w.from); t + slotMinutes <= toMin(w.to); t += slotMinutes)
+      for (const c of courts) out.push({ date: day.date, time: toTime(t), courtId: c });
+  }
+  return out.sort((a, b) => a.time.localeCompare(b.time) || a.courtId - b.courtId);
+}
+
+export const isLocked = (g: DailyGame) =>
+  !!g.is_bye || !!g.winner_member_id || ["completed", "in_progress", "walkover", "forfeit", "void", "walkover_void", "cancelled"].includes(String(g.status ?? ""));
+export const players = (g: DailyGame) =>
+  [g.player_a_member_id, g.partner_a_member_id, g.player_b_member_id, g.partner_b_member_id].filter(Boolean) as string[];
+export const slotKey = (s: { date: string; time: string; courtId: number }) => `${s.date}|${s.time.slice(0, 5)}|${s.courtId}`;
+export const gameSlotKey = (g: DailyGame) =>
+  g.scheduled_date && g.scheduled_time && g.court_id != null ? slotKey({ date: g.scheduled_date, time: g.scheduled_time, courtId: g.court_id }) : null;
+
+/** A player clash: someone in `g` already plays at that date+time in another game. */
+export function clashAt(g: DailyGame, date: string, time: string, all: DailyGame[]): boolean {
+  const mine = new Set(players(g));
+  return all.some((o) => o.id !== g.id && o.scheduled_date === date && o.scheduled_time?.slice(0, 5) === time.slice(0, 5) && players(o).some((p) => mine.has(p)));
+}
+
+/** Places games into the earliest free, clash-free slots of the day. Returns assignments + games that did not fit. */
+export function fillDay(picked: DailyGame[], slots: Slot[], all: DailyGame[], busy: Set<string> = new Set()) {
+  const state = all.map((g) => ({ ...g }));
+  const taken = new Set([...busy, ...state.map(gameSlotKey).filter(Boolean) as string[]]);
+  const placed: { id: string; slot: Slot }[] = [], unplaced: string[] = [];
+  for (const p of picked) {
+    const g = state.find((x) => x.id === p.id) ?? { ...p };
+    if (isLocked(g)) { unplaced.push(p.id); continue; }
+    const s = slots.find((s) => !taken.has(slotKey(s)) && !clashAt(g, s.date, s.time, state));
+    if (!s) { unplaced.push(p.id); continue; }
+    taken.add(slotKey(s));
+    g.scheduled_date = s.date; g.scheduled_time = s.time; g.court_id = s.courtId;
+    if (!state.includes(g)) state.push(g);
+    placed.push({ id: p.id, slot: s });
+  }
+  return { placed, unplaced };
+}
+
+/** Daily-mode games on a day that has not been released stay hidden from players. */
+export function hiddenFromPlayers(g: { scheduled_date?: string | null }, daily: boolean, released: Record<string, string | null | undefined>) {
+  if (!daily) return false;
+  return !g.scheduled_date || !released[g.scheduled_date];
+}

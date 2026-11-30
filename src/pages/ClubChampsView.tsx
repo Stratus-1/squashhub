@@ -8,6 +8,7 @@ import { useMatchDayDevice, useMdNavigate } from "@/contexts/MatchDayDevice";
 import { JoinWhatsAppGroupButton } from "@/components/tournaments/JoinWhatsAppGroupButton";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { hiddenFromPlayers, isLocked as isLockedDaily } from "@/lib/tournaments/daily-schedule";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fromExt, rpcExt } from "@/lib/supabase-ext";
 import { useChampMarkerLocks } from "@/hooks/use-champ-marker-lock";
@@ -284,7 +285,14 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
     enabled: !!champId && !inlineStandings,
     refetchInterval: 5000,
   });
-  const matches = inlineStandings?.matches ?? fetchedMatches;
+  // Day-by-day planning: games on days the organiser has not released show without a time/court.
+  const rawMatches = inlineStandings?.matches ?? fetchedMatches;
+  const matches = useMemo(() => {
+    const dl = (arch?.beta_lifecycle as any)?.daily_schedule;
+    if (!dl?.enabled) return rawMatches;
+    const rel = dl.released ?? {};
+    return (rawMatches as any[]).map((m) => (!isLockedDaily(m) && hiddenFromPlayers(m, true, rel)) ? { ...m, scheduled_date: null, scheduled_time: null, court_id: null, court: null } : m);
+  }, [rawMatches, arch?.beta_lifecycle]);
 
   const isDoubles = champ?.match_type === "doubles";
 

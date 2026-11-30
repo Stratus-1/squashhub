@@ -15,6 +15,7 @@ import { StepGenerateDrawPanel } from "./StepGenerateDrawPanel";
 import { MatchDayAccessCard } from "@/components/match-day/MatchDayAccessCard";
 import { QrCode } from "lucide-react";
 import { StepRunOverview } from "./StepRunOverview";
+import { DailyScheduleSection } from "./DailyScheduleSection";
 import { PlayerNotificationsSection } from "./PlayerNotificationsSection";
 import { PendingDrawNoticePrompt } from "./PendingDrawNoticePrompt";
 import { FixtureDrawNoticePrompt } from "./FixtureDrawNoticePrompt";
@@ -265,6 +266,7 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
 
       <PendingDrawNoticePrompt clubId={clubId} tournamentId={tournamentId} tournamentName={h.name} reloadKey={pendingTick} />
       <FixtureDrawNoticePrompt clubId={clubId} tournamentId={tournamentId} reloadKey={pendingTick} />
+      {!qrOpen && cur >= lifecycleIndex("generate") && <DailyScheduleSection tournamentId={tournamentId} />}
       {!qrOpen && cur >= lifecycleIndex("generate") && <PlayerNotificationsSection clubId={clubId} tournamentId={tournamentId} tournamentName={h.name} />}
 
       <div className="grid gap-3 md:grid-cols-2 text-xs">

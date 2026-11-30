@@ -24923,6 +24923,15 @@ export type Database = {
         }
         Returns: string
       }
+      champ_daily_schedule_set: {
+        Args: {
+          p_date?: string
+          p_enabled: boolean
+          p_released?: boolean
+          p_tournament: string
+        }
+        Returns: Json
+      }
       champ_device_complete: {
         Args: {
           p_match: string
@@ -25133,6 +25142,15 @@ export type Database = {
           p_stage_label: string
         }
         Returns: string
+      }
+      champ_set_day_slot: {
+        Args: {
+          p_court: number
+          p_date: string
+          p_match: string
+          p_time: string
+        }
+        Returns: undefined
       }
       champ_set_entry_fee_basis: {
         Args: {

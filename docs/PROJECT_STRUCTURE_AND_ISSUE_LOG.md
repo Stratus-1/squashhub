@@ -1,3 +1,9 @@
+## 2026-11-30 — Nelspruit internal league games missing from member stats
+- Symptom: member stats left out 572 Singles League and 17 Doubles League games.
+- Finding: those `league_match_results` rows stored only player names / league numbers (member ids NULL); stats read member-linked rows only. Doubles fixtures also had no team rows.
+- Fix (migrations 0559–0560): `link_league_results_to_members(club)` fills missing member ids from a league number or name held by exactly one club member (pair names split on " & "; a differently named second player leaves the first unknown), audits as `league_results_member_link`, and refreshes the stats cache. 581 games linked (1,046 player places); 8 singles games between non-members remain unlinked.
+- Guard: linking runs with `app.history_link_only`, which makes the points/ladder trigger and fixture-total recalculation skip; the migration aborts if ladder, points, scores or league tables change. System-only execution.
+
 ## 2026-11-30 — Smaller contrasting ladder ratings
 - Owner requested smaller rating text in a different colour. The desktop minimum-size rule enlarged the previous label to match player names.
 - The shared rating badge now uses 11px normal-weight text, amber in dark mode and the primary colour in light mode, without changing names or values.

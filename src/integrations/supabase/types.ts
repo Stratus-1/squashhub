@@ -23263,6 +23263,22 @@ export type Database = {
         }
         Returns: string
       }
+      _league_link_guard: { Args: { _club_id: string }; Returns: string[] }
+      _league_side_members: {
+        Args: {
+          _code1: string
+          _code2: string
+          _ident: Json
+          _mid1: string
+          _mid2: string
+          _name1: string
+          _name2: string
+        }
+        Returns: {
+          p1: string
+          p2: string
+        }[]
+      }
       _ledger_actor_name: {
         Args: { p_club: string; p_user: string }
         Returns: string
@@ -26645,6 +26661,14 @@ export type Database = {
       link_booking_to_champ_match: {
         Args: { p_booking_id: string; p_match_id: string }
         Returns: Json
+      }
+      link_league_results_to_members: {
+        Args: { _club_id: string }
+        Returns: {
+          members_affected: number
+          player_slots_linked: number
+          results_linked: number
+        }[]
       }
       list_doubles_partner_options: {
         Args: {

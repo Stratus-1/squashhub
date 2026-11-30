@@ -3914,6 +3914,20 @@
       "when": 1796072318923,
       "tag": "0558_ladder_admin_rank_override",
       "breakpoints": true
+    },
+    {
+      "idx": 559,
+      "version": "7",
+      "when": 1796075923459,
+      "tag": "0559_link_league_results_to_members",
+      "breakpoints": true
+    },
+    {
+      "idx": 560,
+      "version": "7",
+      "when": 1796076021313,
+      "tag": "0560_link_league_results_internal_fixtures",
+      "breakpoints": true
     }
   ]
 }

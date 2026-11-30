@@ -1145,6 +1145,12 @@ using validated callback parameters. Never create or require one whitelist entry
 
 ## 4. Issue log
 
+### 2026-11-30 — Club-created accounts missing from bank allocation
+- **Symptom:** Nelspruit's active “Club sponsored expenses” account could not be selected when importing bank transactions.
+- **Finding:** The importer listed only the standard chart and wrote the chosen value directly into the ledger enum; club-defined accounts were never loaded.
+- **Fix:** Load active accounts scoped to the current club, include them in allocation choices, and preserve their custom IDs on both the statement transaction and contra journal line using the existing category/base-account carrier. Resolve choices before any import writes. Existing bank rules already remember custom account IDs.
+- **Guard:** Focused tests cover the Nelspruit account, expense carrier, configured parent, archived choices and unavailable IDs. No existing transactions, balances, permissions or native configuration changed.
+
 ### 2026-11-29 — Rating review after mixing or separating ladders
 - **Symptom:** Changing ladder grouping gave no reminder to redo club ratings.
 - **Finding:** Mixed ladder saves only updated the club flag; current rating seeding neither separates gender groups nor replaces existing ratings.

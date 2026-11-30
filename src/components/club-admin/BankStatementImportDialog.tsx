@@ -36,6 +36,8 @@ import {
 } from "@/lib/finance/bank-statement";
 import { useClubBankRules, matchRule, ruleAccountValue } from "@/hooks/use-club-bank-rules";
 import { extractPdfText, isPdfFile } from "@/lib/finance/pdf-statement";
+import { useClubGLAccounts } from "@/hooks/use-club-gl-accounts";
+import { bankAllocationOptions, resolveBankAllocation } from "@/lib/finance/bank-allocation-accounts";
 
 
 interface AccountMeta {
@@ -112,6 +114,7 @@ function AccountCombobox({ value, options, onChange }: { value: string; options:
 
 export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts }: Props) {
   const qc = useQueryClient();
+  const { data: customAccounts = [] } = useClubGLAccounts(clubId);
   const fileRef = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState("");
   const [format_, setFormat] = useState<"csv" | "ofx" | "pdf">("csv");
@@ -444,6 +447,8 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
     if (!selected.length) return toast.error("Nothing selected to import");
     setBusy(true);
     try {
+      // Resolve before creating a statement so a stale/archived choice writes nothing.
+      const allocations = selected.map((d) => resolveBankAllocation(d.account, customAccounts));
       const { data: auth } = await supabase.auth.getUser();
       const summary = summarise(selected);
       const opening = openingBalance.trim() !== "" ? Number(openingBalance) : summary.opening_balance;
@@ -467,7 +472,8 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
       if (stmtErr) throw stmtErr;
 
       const journalRows: any[] = [];
-      const txnRows = selected.map((d) => {
+      const txnRows = selected.map((d, index) => {
+        const allocation = allocations[index];
         const journal_ref = postToLedger ? crypto.randomUUID() : null;
         if (journal_ref) {
           const created_at = new Date(`${d.txn_date}T12:00:00`).toISOString();
@@ -487,7 +493,8 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
             club_id: clubId,
             journal_ref,
             created_at,
-            account: d.account,
+            account: allocation.account,
+            custom_account_id: allocation.custom_account_id,
             debit: d.amount < 0 ? amt : 0,
             credit: d.amount > 0 ? amt : 0,
             description: desc,
@@ -505,7 +512,8 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
           balance: d.balance,
           fingerprint: d.fingerprint,
           status: postToLedger ? "posted" : "unmatched",
-          matched_account: d.account,
+          matched_account: allocation.account,
+          matched_custom_account_id: allocation.custom_account_id,
           matched_member_id: d.memberId,
           journal_ref,
         };
@@ -555,11 +563,8 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
   };
 
   const accountOptions = useMemo(
-    () =>
-      Object.entries(accounts)
-        .filter(([code]) => code !== BANK_ACCOUNT)
-        .map(([code, meta]) => ({ code, label: meta.label, category: meta.category })),
-    [accounts],
+    () => bankAllocationOptions(accounts, customAccounts),
+    [accounts, customAccounts],
   );
 
   return (

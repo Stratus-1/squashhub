@@ -1,5 +1,7 @@
 # Finance rules (src/lib/finance)
 
+- Bank import allocation uses `bank-allocation-accounts.ts` with club-scoped active custom accounts; custom choices retain their IDs on statement and contra lines while using the existing ledger carrier, because club-created expenses must stay distinct without changing bank totals.
+
 - Member payment approval goes only through `finance_decide_member_transaction` (club-scoped finance permission, row lock, pending-only, audit row); why: Treasurers can approve without admin rights and a payment can never be posted twice.
 - Finance Enter Transaction account choices come only from `src/lib/finance/transaction-accounts.ts`: Income and Payments out both list their P&L accounts plus all standard/club balance-sheet accounts except `other_assets`, never the money accounts, Accounts Receivable or cost of sales; why: money in/out often settles balance-sheet items and posting is direction-agnostic.
 - Standalone club-made Asset accounts (no base account, e.g. staff loans) carry on the `other_assets` ledger account, never `cash`/`bank_current`; why: a loan paid by EFT must reduce Bank without appearing as Cash.

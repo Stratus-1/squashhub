@@ -47,7 +47,7 @@ export function RatingSeedPreviewCard({ clubId }: { clubId: string }) {
         list.map((m) => {
           const r = ratings?.get(m.id);
           // A rating already earned from results is kept; only untouched starting ratings are replaced.
-          return { id: m.id, name: m.profiles?.name || m.name || "Member", establishedRating: r && r.rated_results > 0 ? r.rating : null };
+          return { id: m.id, name: m.name || m.profiles?.name || "Member", establishedRating: r && r.rated_results > 0 ? r.rating : null };
         }),
         top,
         bottom,

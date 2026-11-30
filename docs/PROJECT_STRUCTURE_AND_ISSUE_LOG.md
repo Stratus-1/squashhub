@@ -5265,3 +5265,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 2026-11-30 — Forfeits / walkovers / withdrawals never change ratings (owner rule)
 - Migration 0562: `_rating_result_is_forfeit(source_id)` (forfeit flag, w/o / no-show note, or straight 11-0 games) makes `ladder_rating_after_result` skip the rating change. Draft model: `RatedMatch.forfeit` → outcome `forfeit`; `looksLikeWalkover` in `rating-proposal.ts`.
 - Data: first Nelspruit proposal marked rejected; corrected proposal (88 games, 9 walkovers left out) pending. No ratings changed.
+
+### 2026-11-30 — Mobile numbers shown instead of player names (rating preview, tournament and member screens)
+- Cause: many logins signed up by phone, so `profiles.name` holds the mobile number; a few screens read `profiles.name` before `club_members.name`.
+- Fix: member name first in `RatingSeedPreviewCard`, `ClubChampsView`, `Tournaments`, `KnockoutCard`, `MembersTab` messages. No data changed.
+- Verification: Nelspruit Seed & activate preview shows 118 names, no phone-like names.

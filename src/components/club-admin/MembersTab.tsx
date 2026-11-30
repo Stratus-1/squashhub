@@ -625,7 +625,7 @@ export function MembersTab({ clubId }: { clubId: string }) {
 
     const acct = accountsForFee(feeType);
     const member = members.find(m => m.id === memberId);
-    const memberName = member?.profiles?.name || member?.name || "Member";
+    const memberName = member?.name || member?.profiles?.name || "Member";
     const desc = `${paid ? "Fee paid" : "Fee accrued"}: ${feeLabel} — ${memberName}`;
     const meta = { description: desc, member_id: memberId, payment_id: feeId };
 
@@ -745,7 +745,7 @@ export function MembersTab({ clubId }: { clubId: string }) {
     const { error } = await fromExt("club_members").update({ role: newRole }).eq("id", member.id);
     if (error) toast.error(error.message);
     else {
-      toast.success(newRole === "admin" ? `${member.profiles?.name || member.name} granted admin rights` : `Admin rights removed from ${member.profiles?.name || member.name}`);
+      toast.success(newRole === "admin" ? `${member.name || member.profiles?.name} granted admin rights` : `Admin rights removed from ${member.name || member.profiles?.name}`);
       qc.invalidateQueries({ queryKey: ["club-members"] });
     }
   };
@@ -793,7 +793,7 @@ export function MembersTab({ clubId }: { clubId: string }) {
     const padded = String(nextNum).padStart(length, "0");
     const newNumber = `${prefix}${padded}`;
 
-    if (!confirm(`Allocate ${numberLabel} number "${newNumber}" to ${member.profiles?.name || member.name}?`)) return;
+    if (!confirm(`Allocate ${numberLabel} number "${newNumber}" to ${member.name || member.profiles?.name}?`)) return;
 
     const { error } = await fromExt("club_members")
       .update({ club_member_number: newNumber, plays_league: tenantType === "association" ? true : member.plays_league })

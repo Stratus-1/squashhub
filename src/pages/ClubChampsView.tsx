@@ -3331,7 +3331,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
             [e.club_members, e.partner].forEach((p: any) => {
               if (!p?.id || seen.has(p.id) || out.has(p.id)) return;
               seen.add(p.id);
-              list.push({ id: p.id, name: p.profiles?.name || p.name || "Player" });
+              list.push({ id: p.id, name: p.name || p.profiles?.name || "Player" });
             });
           });
           return list.sort((a, b) => a.name.localeCompare(b.name));

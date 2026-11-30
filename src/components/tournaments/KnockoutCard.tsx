@@ -49,7 +49,7 @@ function buildNameMap(matches: any[]): Map<string, string> {
   const map = new Map<string, string>();
   const put = (id?: string | null, rel?: any) => {
     if (!id) return;
-    const name = rel?.profiles?.name || rel?.name;
+    const name = rel?.name || rel?.profiles?.name;
     // Never surface phone-number placeholder names (imported shells).
     if (name && !looksLikePhone(name) && !map.has(id)) map.set(id, name);
   };

@@ -2649,7 +2649,7 @@ export default function Tournaments() {
               [e.club_members, e.partner].forEach((pl: any) => {
                 if (!pl?.id || seen.has(pl.id) || out.has(pl.id)) return;
                 seen.add(pl.id);
-                list.push({ id: pl.id, name: pl.profiles?.name || pl.name || "Player" });
+                list.push({ id: pl.id, name: pl.name || pl.profiles?.name || "Player" });
               });
             });
           return list.sort((a, b) => a.name.localeCompare(b.name));
@@ -2658,7 +2658,7 @@ export default function Tournaments() {
           if (!memberId || !replaceMatch) return "";
           const p = [replaceMatch.player_a, replaceMatch.player_b, replaceMatch.partner_a, replaceMatch.partner_b]
             .find((x: any) => x?.id === memberId);
-          return p?.profiles?.name || p?.name || "";
+          return p?.name || p?.profiles?.name || "";
         }}
         onSaved={() => {
           setReplaceMatch(null);

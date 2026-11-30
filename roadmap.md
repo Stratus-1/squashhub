@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Member ladder: explicitly labelled ranked pyramid/list and separate Unranked players group below, including zero count; saved positions unchanged.
 - [x] Daily schedule: full-period fixture list, drag/drop and cross-day swap previews, confirmed removal/Remove all and Restore default; atomic writer and 9 tests. Signed-in dragging and 151-game removal preview verified; no fixtures/messages changed.
 - [ ] Daily planner successful save/restore readback — existing Uitsig court booking blocked the rollback-only swap test; needs an available verified slot, with no permission to displace external bookings.
 - [x] Uitsig Ladies pair display: six saved pairs shown in the one-pool board in final order; verified signed-in, 12 focused tests pass. No hosted writes.

@@ -32,6 +32,7 @@ import { useClubRatings } from "@/hooks/use-ladder-activity";
 import { RatingScopeHint, RatingScopeNote } from "@/components/RatingScopeHint";
 import { isProvisional } from "@/lib/ladder/active-ladder";
 import { filterRatingRows, sortRatingRows } from "@/lib/ladder/rating-list";
+import { splitLadderPlayers } from "@/lib/ladder/ladder-order";
 import { DEFAULT_LADDER_CONFIG, describeLadderRule, evaluateChallenge } from "@/lib/ladder/eligibility";
 import { resolveChallengeTarget } from "@/lib/ladder/challenge-navigation";
 import { PyramidLadder, type PyramidEntry } from "@/components/ladder/PyramidLadder";
@@ -342,17 +343,11 @@ export default function Ladder() {
   const clubId = clubData?.club?.id;
   const { data: ladderRows, isLoading } = useLadder(clubId);
   const { data: activeLadderConfig } = useLadderConfig(clubId);
-  const activeOnly = !!activeLadderConfig?.active_only;
   const ratingOn = !!activeLadderConfig?.rating_enabled;
   const { data: clubRatings } = useClubRatings(clubId, ratingOn);
-  // "Only active players": members without a saved ladder position are listed as Unranked below.
-  const players = useMemo(
-    () => (activeOnly ? (ladderRows || []).filter((p: any) => p.saved_ladder_position != null) : ladderRows),
-    [ladderRows, activeOnly],
-  );
-  const unrankedPlayers = useMemo(
-    () => (activeOnly ? (ladderRows || []).filter((p: any) => p.saved_ladder_position == null) : []) as any[],
-    [ladderRows, activeOnly],
+  const { ranked: players, unranked: unrankedPlayers } = useMemo(
+    () => splitLadderPlayers(ladderRows || []),
+    [ladderRows],
   );
   const queryClient = useQueryClient();
   const createChallenge = useCreateChallenge();
@@ -807,7 +802,7 @@ export default function Ladder() {
     const byKey = new Map(filtered.map((p) => [p.id, p]));
     return (
       <PyramidLadder
-        title={title}
+        title={`${title} — Ranked players`}
         entries={entries}
         rowSizes={config.pyramid_row_sizes}
         onSelect={(e) => {
@@ -849,25 +844,27 @@ export default function Ladder() {
   }, [ratingOn, clubRatings, ladderRows, activeLadderConfig?.rating_seeded_final]);
 
   const renderUnranked = () =>
-    unrankedPlayers.length === 0 ? null : (
-      <div>
+    (
+      <section className="border-t pt-4" aria-label="Unranked players">
         <h2 className="text-sm font-heading font-bold text-foreground mb-2 uppercase tracking-wide">
-          Unranked<span className="text-muted-foreground font-normal ml-1.5">({unrankedPlayers.length})</span>
+          Unranked players<span className="text-muted-foreground font-normal ml-1.5">({unrankedPlayers.length})</span>
         </h2>
-        <p className="text-[11px] text-muted-foreground mb-2">Not on the ladder yet. The club adds players once they have results.</p>
+        {unrankedPlayers.length === 0 && <p className="text-xs text-muted-foreground">No unranked players.</p>}
         <div className="flex flex-wrap gap-1.5">
-          {unrankedPlayers.map((p: any) => (
-            <button
+          {unrankedPlayers.map((p) => (
+            <Button
               key={p.id}
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => (p.club_member_id === myMemberId ? navigate("/profile") : navigate(`/players/${p.club_member_id}`))}
-              className="rounded-full border px-2.5 py-1 text-[11px] hover:bg-muted"
+              className="h-7 px-2.5 text-[11px]"
             >
               {p.name}
-            </button>
+            </Button>
           ))}
         </div>
-      </div>
+      </section>
     );
 
   const renderColumn = (title: string, list: LadderPlayer[]) => {
@@ -877,7 +874,7 @@ export default function Ladder() {
 
       <div>
         <h2 className="text-sm font-heading font-bold text-foreground mb-2 uppercase tracking-wide">
-          {title}
+          {title} — Ranked players
           <span className="text-muted-foreground font-normal ml-1.5">({filtered.length})</span>
         </h2>
         <div className="space-y-1.5">

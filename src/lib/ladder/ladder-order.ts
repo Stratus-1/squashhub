@@ -1,3 +1,11 @@
+/** Split by the saved club position, never by generated display numbering. */
+export function splitLadderPlayers<T extends { saved_ladder_position: number | null | undefined }>(rows: readonly T[]) {
+  return {
+    ranked: rows.filter((row) => row.saved_ladder_position != null),
+    unranked: rows.filter((row) => row.saved_ladder_position == null),
+  };
+}
+
 /** Ranked players first by saved position; unranked players last by name. */
 export function compareLadderPositions(
   aPosition: number | null | undefined,

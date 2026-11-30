@@ -1,3 +1,8 @@
+## 2026-11-30 — Member ladder ranked/unranked groups
+- The member pyramid mixed unranked rows into its numbered entries unless Only active players was enabled, and hid the Unranked group entirely when empty. The earlier admin-only panel move did not address this screen.
+- The member view now splits by saved club ladder position regardless of that switch, labels ranked players explicitly and always shows the Unranked players group below, including its empty state. Nelspruit has 186 ranked non-resigned members and zero unranked non-visitor members; no positions, settings or results changed.
+- Regression tests cover generated display numbers not making a player ranked and retention of the empty unranked group.
+
 ## 2026-11-30 — Daily planner drag/drop and full-period fixture list
 - Symptom: Replace only offered unscheduled games, leaving an empty list when all 151 fixtures had slots; cross-day changes and dragging were unavailable.
 - Finding: the picker filtered out every scheduled fixture and replacement used two independent writes.

@@ -1,3 +1,7 @@
+## 2026-11-30 — Nicolize removed as Nelspruit member
+- Owner: she is only a member at White River. Nelspruit membership row marked resigned (same as the Members page "Resigned"), ladder position 123 cleared, and the four active players below (124–127) moved up one, flagged `admin_reorder` and audited (`member_removed`).
+- White River membership, login, person record, past league results and her active PAIRFECT MATCHES pair row (with Michelle Nel) untouched; no messages sent.
+
 ## 2026-11-30 — Hannes Opperman NSC visitor conversion
 - Owner requested Hannes removed from membership and kept as a visitor without a pass. Converted his existing Nelspruit membership row to visitor, cleared membership fee category and ladder positions, set ranking points to zero and billing exemption true; no duplicate identity or history deletion.
 - Audited previous fields and verified visitor role, null category/rank, non-billable status and zero passes. Login, existing financial records and other club memberships untouched; no messages sent.

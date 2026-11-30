@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { hasStats, isReadyToJoin, startRating, nextRating, isProvisional, competitionLadderPlacement } from "./active-ladder";
+import { hasStats, isReadyToJoin, startRating, nextRating, isProvisional, competitionLadderPlacement, isAdminLadderUnranked } from "./active-ladder";
 import { evaluateChallenge, DEFAULT_LADDER_CONFIG } from "./eligibility";
 
 const act = (results: number, has_external = false) => ({ club_member_id: "m", results, has_external });
@@ -13,6 +13,15 @@ describe("active players / unranked", () => {
   it("unranked players receive the minimum points while active players retain their points", () => {
     expect(competitionLadderPlacement(12, 0, 800, 0).points).toBe(0);
     expect(competitionLadderPlacement(12, 1, 800, 0).points).toBe(800);
+  });
+
+  it("an admin can rank a player without recent games and unrank one who has them", () => {
+    expect(competitionLadderPlacement(12, 0, 0, 0, "ranked").position).toBe(12);
+    expect(competitionLadderPlacement(12, 5, 800, 0, "unranked")).toEqual({ position: null, points: 0 });
+    expect(isAdminLadderUnranked(12, "ranked", 0)).toBe(false);
+    expect(isAdminLadderUnranked(12, "unranked", 9)).toBe(true);
+    expect(isAdminLadderUnranked(12, null, 0)).toBe(true);
+    expect(isAdminLadderUnranked(null, "ranked", 3)).toBe(true);
   });
 
   it("players with no results anywhere are unranked; SportyHQ stats count as active", () => {

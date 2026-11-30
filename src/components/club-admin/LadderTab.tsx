@@ -8,7 +8,7 @@ import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, A
 import { useSearchParams } from "react-router-dom";
 import { shouldPromptRatingRedo } from "@/lib/ladder/active-ladder";
 import { Input } from "@/components/ui/input";
-import { GripVertical, Loader2, Save, X, Users, Search, ArrowRightLeft, Trophy } from "lucide-react";
+import { GripVertical, Loader2, Save, X, Users, Search, ArrowRightLeft, Trophy, UserMinus } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -49,7 +49,8 @@ import {
 import { Sparkles } from "lucide-react";
 import { compareLadderPositions } from "@/lib/ladder/ladder-order";
 import { useLadderConfig } from "@/hooks/use-ladder-config";
-import { useLadderActivity } from "@/hooks/use-ladder-activity";
+import { useLadderActivity, useUnrankLadderPlayer } from "@/hooks/use-ladder-activity";
+import { isAdminLadderUnranked } from "@/lib/ladder/active-ladder";
 
 
 interface LadderMember {
@@ -57,6 +58,7 @@ interface LadderMember {
   name: string;
   avatar_url: string | null;
   gender: string | null;
+  club_id?: string;
   ladder_position: number | null;
   cross_gender_ladder_position: number | null;
   plays_league: boolean;
@@ -105,6 +107,8 @@ function DraggablePlayerRow({
   const [leaguePopoverOpen, setLeaguePopoverOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [allocating, setAllocating] = useState(false);
+  const [confirmUnrank, setConfirmUnrank] = useState(false);
+  const unrank = useUnrankLadderPlayer(player.club_id);
 
   useEffect(() => {
     setPosInput(String(index + 1));
@@ -346,7 +350,28 @@ function DraggablePlayerRow({
             <p className="text-[10px] text-muted-foreground">1 – {total}. Remember to Save.</p>
           </PopoverContent>
         </Popover>
+
+        {player.club_id && (
+          <Button size="sm" variant="ghost" className="h-7 px-2 gap-1 text-[11px]" disabled={unrank.isPending} onClick={() => setConfirmUnrank(true)}>
+            <UserMinus className="w-3 h-3" />
+            Unrank
+          </Button>
+        )}
       </Card>
+      <AlertDialog open={confirmUnrank} onOpenChange={setConfirmUnrank}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Unrank {player.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {player.name} comes off the ladder with 0 points and the players below move up one place. They stay unranked until an admin ranks them again.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => unrank.mutate({ memberId: player.id })}>Unrank player</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -617,9 +642,10 @@ export function LadderTab({ clubId }: { clubId: string }) {
       members
         // Visitors are never part of the club ladder.
         .filter((m: any) => m.role !== "visitor")
-        .filter((m: any) => m.status !== "resigned" && (!ladderConfig?.active_only || (m.ladder_position != null && (activity?.get(m.id)?.results ?? 0) > 0)))
+        .filter((m: any) => m.status !== "resigned" && (!ladderConfig?.active_only || !isAdminLadderUnranked(m.ladder_position ?? null, m.ladder_admin_status, activity?.get(m.id)?.results ?? 0)))
         .map((m: any) => ({
           id: m.id,
+          club_id: m.club_id,
           name: m.name || m.profiles?.name || m.email || "Unknown",
           avatar_url: m.profiles?.avatar_url || null,
           gender: m.gender || null,

@@ -18,7 +18,18 @@ export interface MemberActivity {
 }
 
 /** Recent results are server-filtered completed league/tournament games only. */
-export function competitionLadderPlacement(savedPosition: number | null, recentResults: number, points: number, minimumPoints: number) {
+export type AdminLadderStatus = "ranked" | "unranked" | null | undefined;
+
+/** Admin list rule: off the ladder when no position, admin-unranked, or (no results and not admin-ranked). */
+export function isAdminLadderUnranked(savedPosition: number | null, adminStatus: AdminLadderStatus, results: number): boolean {
+  if (savedPosition == null || adminStatus === "unranked") return true;
+  return adminStatus !== "ranked" && results === 0;
+}
+
+/** An admin's choice (ranked/unranked) always wins over the automatic recent-results rule. */
+export function competitionLadderPlacement(savedPosition: number | null, recentResults: number, points: number, minimumPoints: number, adminStatus?: AdminLadderStatus) {
+  if (adminStatus === "unranked") return { position: null, points: minimumPoints };
+  if (adminStatus === "ranked") return { position: savedPosition, points };
   return recentResults > 0
     ? { position: savedPosition, points }
     : { position: null, points: minimumPoints };

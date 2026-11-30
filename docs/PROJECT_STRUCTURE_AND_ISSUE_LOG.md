@@ -1,3 +1,7 @@
+## 2026-11-30 — Admin rank / unrank on the ladder
+- Owner request. Migration 0558 adds `club_members.ladder_admin_status` (ranked/unranked/NULL) and club-admin-only audited `ladder_admin_set_ranked`; the active-competition guard, challenge guard and automatic entry honour the override. Club Admin → Ladder rows gain Unrank (confirm dialog); the Unranked players list's button is now "Rank player" for any member (previously silently undone for players without recent games).
+- Verified by rollback-only run on Nelspruit (rank stays after re-save, unrank sticks, gap closed, no duplicates, 2 audit rows, refused without admin login) and ladder unit tests. No saved positions changed.
+
 ## 2026-11-30 — Day-by-day games private until released
 - Owner: fixtures must exist for allocation but not be visible to everybody. Migration 0557 adds `champ_match_daily_hidden` and a restrictive read policy on `club_champs_matches`: in daily mode, unplayed games with no day or an unreleased day reach only `can_manage_tournament` users; the three Player-app tournament payloads apply the same filter and daily mode downgrades automatic draw notices to prompt.
 - ClubChampsView no longer blanks times client-side (the server decides what arrives). No games, entries or settings changed.

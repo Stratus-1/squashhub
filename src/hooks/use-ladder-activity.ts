@@ -47,9 +47,11 @@ export function useAddUnrankedToLadder(clubId?: string | null) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ memberId, position }: { memberId: string; position?: number | null }) => {
-      const { data, error } = await (supabase as any).rpc("ladder_add_unranked", {
+      // Admin choice: the player stays ranked even without recent league/tournament games.
+      const { data, error } = await (supabase as any).rpc("ladder_admin_set_ranked", {
         _club_id: clubId,
         _member_id: memberId,
+        _ranked: true,
         _position: position ?? null,
       });
       if (error) throw error;
@@ -58,9 +60,28 @@ export function useAddUnrankedToLadder(clubId?: string | null) {
     onSuccess: (pos) => {
       qc.invalidateQueries({ queryKey: ["ladder", clubId] });
       qc.invalidateQueries({ queryKey: ["club-members"] });
-      toast.success(`Added to the ladder at #${pos}`);
+      qc.invalidateQueries({ queryKey: ["ladder-unranked", clubId] });
+      toast.success(`Ranked at #${pos}`);
     },
     onError: (e: any) => toast.error(e?.message || "Could not add player to the ladder"),
+  });
+}
+
+/** Admin takes a ranked player off the ladder; they stay unranked until an admin ranks them again. */
+export function useUnrankLadderPlayer(clubId?: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ memberId }: { memberId: string }) => {
+      const { error } = await (supabase as any).rpc("ladder_admin_set_ranked", { _club_id: clubId, _member_id: memberId, _ranked: false, _position: null });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["ladder", clubId] });
+      qc.invalidateQueries({ queryKey: ["club-members"] });
+      qc.invalidateQueries({ queryKey: ["ladder-unranked", clubId] });
+      toast.success("Player is now unranked");
+    },
+    onError: (e: any) => toast.error(e?.message || "Could not unrank the player"),
   });
 }
 

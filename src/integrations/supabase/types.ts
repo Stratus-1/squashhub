@@ -7967,6 +7967,7 @@ export type Database = {
           join_source: string | null
           joined_at: string
           joined_via_tournament_id: string | null
+          ladder_admin_status: string | null
           ladder_position: number | null
           name: string | null
           occupation: string | null
@@ -8026,6 +8027,7 @@ export type Database = {
           join_source?: string | null
           joined_at?: string
           joined_via_tournament_id?: string | null
+          ladder_admin_status?: string | null
           ladder_position?: number | null
           name?: string | null
           occupation?: string | null
@@ -8085,6 +8087,7 @@ export type Database = {
           join_source?: string | null
           joined_at?: string
           joined_via_tournament_id?: string | null
+          ladder_admin_status?: string | null
           ladder_position?: number | null
           name?: string | null
           occupation?: string | null
@@ -26561,6 +26564,15 @@ export type Database = {
       junior_workspace_body: { Args: { p_club_id: string }; Returns: Json }
       ladder_add_unranked: {
         Args: { _club_id: string; _member_id: string; _position?: number }
+        Returns: number
+      }
+      ladder_admin_set_ranked: {
+        Args: {
+          _club_id: string
+          _member_id: string
+          _position?: number
+          _ranked: boolean
+        }
         Returns: number
       }
       ladder_move_apply_now: {

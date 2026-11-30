@@ -658,7 +658,7 @@ export function useLadder(clubId?: string) {
       // as FK targets for tournament tables and must never appear on the ladder.
       let query = supabase
         .from("club_members")
-        .select("id, name, email, user_id, gender, skill_level, plays_league, ladder_position, cross_gender_ladder_position, avatar_url, role, ranking_points")
+        .select("id, name, email, user_id, gender, skill_level, plays_league, ladder_position, cross_gender_ladder_position, avatar_url, role, ranking_points, ladder_admin_status")
         .neq("role", "visitor")
         // Resigned members keep their history but never appear on the ladder.
         .neq("status", "resigned");
@@ -821,7 +821,7 @@ export function useLadder(clubId?: string) {
       // "Gender not set" group so admins can see they need fixing.
       const ladder = (members || []).map(m => {
         const profile = m.user_id ? profileMap.get(m.user_id) : null;
-        const placement = competitionLadderPlacement(m.ladder_position ?? null, recentResults.get(m.id) ?? 0, Number(m.ranking_points ?? 0), 0);
+        const placement = competitionLadderPlacement(m.ladder_position ?? null, recentResults.get(m.id) ?? 0, Number(m.ranking_points ?? 0), 0, (m as any).ladder_admin_status);
         const ladderPos = activeOnly ? placement.position : m.ladder_position ?? null;
         const liveStats = [
           ...[...(nsaCodesByMember.get(m.id) || [])].map((code) => liveStatsByCode.get(code)),

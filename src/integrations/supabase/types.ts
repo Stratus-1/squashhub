@@ -24814,6 +24814,10 @@ export type Database = {
         Args: { _device_id: string; _user_id: string }
         Returns: boolean
       }
+      can_read_all_club_documents: {
+        Args: { _club_id: string; _user_id: string }
+        Returns: boolean
+      }
       can_read_club_library_file: { Args: { _path: string }; Returns: boolean }
       can_self_claim_club_admin: {
         Args: { _club_id: string }
@@ -27205,6 +27209,10 @@ export type Database = {
       }
       my_can_manage_club_comms: { Args: { _club_id: string }; Returns: boolean }
       my_can_manage_club_documents: {
+        Args: { _club_id: string }
+        Returns: boolean
+      }
+      my_can_read_all_club_documents: {
         Args: { _club_id: string }
         Returns: boolean
       }

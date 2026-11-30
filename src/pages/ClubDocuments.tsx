@@ -6,8 +6,8 @@ import { PageHeader } from "@/components/PageHeader";
 import { BackToDashboard } from "@/components/BackToDashboard";
 import { useClubContext } from "@/contexts/ClubContext";
 import { useMyClub } from "@/hooks/use-club";
-import { useClubDocumentCategories, useClubDocuments, openClubDocument } from "@/hooks/use-club-documents";
-import { documentMetaLine, memberView } from "@/lib/club-documents";
+import { useCanReadAllClubDocuments, useClubDocumentCategories, useClubDocuments, openClubDocument } from "@/hooks/use-club-documents";
+import { documentMetaLine, memberView, groupByCategory, isDocumentVisibleToMembers } from "@/lib/club-documents";
 
 /** Member view of the club document library: only shared documents in shared categories. */
 export default function ClubDocuments() {
@@ -16,7 +16,13 @@ export default function ClubDocuments() {
   const clubId = (contextClub as any)?.id || data?.club?.id;
   const { data: categories = [], isLoading: l1 } = useClubDocumentCategories(clubId);
   const { data: documents = [], isLoading: l2 } = useClubDocuments(clubId);
-  const groups = useMemo(() => memberView(categories, documents), [categories, documents]);
+  const { data: committee = false } = useCanReadAllClubDocuments(clubId);
+  const groups = useMemo(
+    () => committee
+      ? groupByCategory(categories, documents).filter((g) => g.documents.length > 0)
+      : memberView(categories, documents),
+    [categories, documents, committee],
+  );
 
   return (
     <div className="min-h-screen bg-background pb-20">
@@ -38,6 +44,9 @@ export default function ClubDocuments() {
                     <FileText className="w-4 h-4 shrink-0 self-start mt-0.5 text-muted-foreground" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px]">{doc.title}</span>
+                      {committee && !isDocumentVisibleToMembers(doc, category) && (
+                        <span className="block text-[10px] font-medium text-amber-600">Committee only — hidden from members</span>
+                      )}
                       {doc.description && (
                         <span className="block text-[11px] text-muted-foreground line-clamp-3">{doc.description}</span>
                       )}

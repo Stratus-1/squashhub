@@ -3816,6 +3816,13 @@
       "when": 1796036668359,
       "tag": "0544_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 545,
+      "version": "7",
+      "when": 1796037270287,
+      "tag": "0545_committee_read_club_documents",
+      "breakpoints": true
     }
   ]
 }

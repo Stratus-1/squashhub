@@ -23,6 +23,20 @@ export function useCanManageClubDocuments(clubId?: string) {
   });
 }
 
+/** Committee (any current office), admins and managers read every document. */
+export function useCanReadAllClubDocuments(clubId?: string) {
+  return useQuery({
+    queryKey: ["can-read-all-club-documents", clubId],
+    queryFn: async () => {
+      const { data, error } = await (supabase.rpc as any)("my_can_read_all_club_documents", { _club_id: clubId });
+      if (error) return false;
+      return data === true;
+    },
+    enabled: !!clubId,
+    staleTime: 5 * 60_000,
+  });
+}
+
 /** Categories the signed-in user may see (managers: all; members: visible ones). */
 export function useClubDocumentCategories(clubId?: string) {
   return useQuery({

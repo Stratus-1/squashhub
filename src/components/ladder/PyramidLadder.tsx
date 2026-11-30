@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { buildPyramidRows } from "@/lib/ladder/eligibility";
+import type { ClubRatingDisplay } from "@/lib/ladder/club-rating-display";
+import { ClubRatingBadge } from "./ClubRatingBadge";
 
 export interface PyramidEntry {
   key: string;
@@ -8,6 +10,7 @@ export interface PyramidEntry {
   name: string;
   isMe: boolean;
   challengeable: boolean;
+  clubRating?: ClubRatingDisplay | null;
 }
 
 interface Props {
@@ -56,6 +59,7 @@ export function PyramidLadder({ entries, rowSizes, onSelect, title }: Props) {
               >
                 <span className="text-[9px] font-bold tabular-nums opacity-70">#{e.position}</span>
                 <span className="text-[10px] font-medium break-words w-full text-center hyphens-auto">{e.name}</span>
+                <ClubRatingBadge value={e.clubRating} />
               </button>
             ))}
           </div>

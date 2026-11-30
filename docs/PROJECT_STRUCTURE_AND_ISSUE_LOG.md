@@ -1,3 +1,8 @@
+## 2026-11-30 — Active seeded ratings on the club ladder
+- Owner requested saved active ratings beside players on the club leaderboard. Pyramid entries previously omitted the club rating, while the member list already showed an unlabelled number and admin rows showed only SportyHQ ratings.
+- Shared read-only rating projection and badge now show the saved club rating in the member pyramid/list, unranked group and admin ladder. Disabled ratings stay hidden; missing ratings are never invented; seeded-final and provisional settings are preserved. No ladder positions, earned ranking points, ratings or financial records changed.
+- Verification: 23 focused rating/ladder tests pass and preview build is clean. Signed-in Riverside member ladder displays saved ratings; its existing Google identity-confirmation overlay prevents further interaction without an identity decision.
+
 ## 2026-11-30 — League allocation refused for office bearers (Susan Crafford, Nelspruit)
 - Symptom: Ladder → Leagues tick returned a generic edge function error (403 "Admins only").
 - Cause: `admin-allocate-member-leagues` accepted only `club_members.role` captain/admin (single-row lookup), so office bearers / full admins / permission holders with role `member` were refused.

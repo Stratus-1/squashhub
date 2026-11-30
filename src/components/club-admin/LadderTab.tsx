@@ -49,8 +49,10 @@ import {
 import { Sparkles } from "lucide-react";
 import { compareLadderPositions } from "@/lib/ladder/ladder-order";
 import { useLadderConfig } from "@/hooks/use-ladder-config";
-import { useLadderActivity, useUnrankLadderPlayer } from "@/hooks/use-ladder-activity";
+import { useLadderActivity, useUnrankLadderPlayer, useClubRatings } from "@/hooks/use-ladder-activity";
 import { isAdminLadderUnranked } from "@/lib/ladder/active-ladder";
+import { clubRatingDisplay, type ClubRatingDisplay } from "@/lib/ladder/club-rating-display";
+import { ClubRatingBadge } from "@/components/ladder/ClubRatingBadge";
 
 
 interface LadderMember {
@@ -88,7 +90,9 @@ function DraggablePlayerRow({
   strengthSummary,
   crossGenderNote,
   onAllocated,
+  clubRating,
 }: {
+  clubRating?: ClubRatingDisplay | null;
   strengthSummary?: string;
   crossGenderNote?: string;
   player: LadderMember;
@@ -231,9 +235,10 @@ function DraggablePlayerRow({
         <PlayerAvatar initials={getInitials(player.name)} size="sm" avatarUrl={player.avatar_url} />
 
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-1.5 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
             <p className="text-xs font-semibold truncate">{player.name}</p>
             <SportyHqRatingBadge rating={sportyHqRating} />
+            <ClubRatingBadge value={clubRating} />
             {associationNumbers.map((num) => (
               <span
                 key={num}
@@ -387,6 +392,7 @@ function isLadiesGender(gender: string | null | undefined) {
 }
 
 interface GenderLadderProps {
+  clubRatingFor: (memberId: string) => ClubRatingDisplay | null;
   title: string;
   players: LadderMember[];
   order: LadderMember[] | null;
@@ -404,7 +410,7 @@ interface GenderLadderProps {
   onAllocated: () => void;
 }
 
-function GenderLadder({ title, players, order, setOrder, genderFilter, saving, onSave, searchQuery, leagues, affiliationsByMember, sportyHqRatings, associationNumbers, leagueStrength, crossGender, onAllocated }: GenderLadderProps) {
+function GenderLadder({ title, players, order, setOrder, genderFilter, saving, onSave, searchQuery, leagues, affiliationsByMember, sportyHqRatings, associationNumbers, leagueStrength, crossGender, onAllocated, clubRatingFor }: GenderLadderProps) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } })
@@ -467,6 +473,7 @@ function GenderLadder({ title, players, order, setOrder, genderFilter, saving, o
                   leagues={leagues}
                   currentAffiliations={currentAffiliations}
                   sportyHqRating={sportyHqRatings?.get(player.id)}
+                  clubRating={clubRatingFor(player.id)}
                   associationNumbers={associationNumbers?.get(player.id)}
                   strengthSummary={
                     leagueStrength?.get(player.id)
@@ -504,6 +511,8 @@ export function LadderTab({ clubId }: { clubId: string }) {
   const [savingMixed, setSavingMixed] = useState(false);
   const { data: members = [], isLoading, error } = useClubMembers(clubId);
   const { data: ladderConfig } = useLadderConfig(clubId);
+  const { data: clubRatings } = useClubRatings(clubId, !!ladderConfig?.rating_enabled);
+  const clubRatingFor = (memberId: string) => clubRatingDisplay(ladderConfig, clubRatings?.get(memberId));
   const { data: activity } = useLadderActivity(clubId, !!ladderConfig?.active_only);
   const memberIdList = useMemo(() => (members as { id: string }[]).map((m) => m.id), [members]);
   const { data: sportyHqRatings } = useSportyHqRatings(memberIdList);
@@ -922,6 +931,7 @@ export function LadderTab({ clubId }: { clubId: string }) {
         <div className="grid grid-cols-1 gap-6">
           <GenderLadder
             title="Club Ladder"
+            clubRatingFor={clubRatingFor}
             players={mixedMembersList}
             order={mixedOrder}
             setOrder={setMixedOrder}
@@ -941,6 +951,7 @@ export function LadderTab({ clubId }: { clubId: string }) {
         <div className="grid grid-cols-1 gap-6">
           <GenderLadder
             title="Ladies' Ladder"
+            clubRatingFor={clubRatingFor}
             players={ladiesMembers}
             order={ladiesOrder}
             setOrder={setLadiesOrder}
@@ -957,6 +968,7 @@ export function LadderTab({ clubId }: { clubId: string }) {
           />
           <GenderLadder
             title="Men's Ladder"
+            clubRatingFor={clubRatingFor}
             players={menMembers}
             order={menOrder}
             setOrder={setMenOrder}

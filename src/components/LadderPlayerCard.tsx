@@ -7,6 +7,7 @@ import { SportyHqRatingBadge } from "@/components/SportyHqRatingBadge";
 import type { SportyHqRating } from "@/hooks/use-sportyhq-ratings";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
+import { ClubRatingBadge } from "@/components/ladder/ClubRatingBadge";
 
 export interface LadderPlayer {
   id: string;
@@ -107,14 +108,7 @@ export function LadderPlayerCard({
               <Badge variant="secondary" className="text-[9px] shrink-0 px-1 py-0">You</Badge>
             )}
             <SportyHqRatingBadge rating={sportyHqRating} />
-            {clubRating && (
-              <span
-                className="text-[10px] font-semibold text-primary shrink-0"
-                title={clubRating.provisional ? "Provisional club rating" : "Club rating"}
-              >
-                {Math.round(clubRating.rating)}{clubRating.provisional ? "?" : ""}
-              </span>
-            )}
+            <ClubRatingBadge value={clubRating} />
             {associationNumbers.map((num) => (
               <span
                 key={num}

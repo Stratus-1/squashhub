@@ -39,6 +39,8 @@ import { PyramidLadder, type PyramidEntry } from "@/components/ladder/PyramidLad
 import { useRankingMovement, rankDelta } from "@/hooks/use-ranking-movement";
 import { RankingLedgerDialog } from "@/components/club-admin/RankingLedgerDialog";
 import { History } from "lucide-react";
+import { clubRatingDisplay } from "@/lib/ladder/club-rating-display";
+import { ClubRatingBadge } from "@/components/ladder/ClubRatingBadge";
 
 
 type ClubRatingRow = {
@@ -798,6 +800,7 @@ export default function Ladder() {
       name: p.name,
       isMe: isMe(p),
       challengeable: isChallengeable(p),
+      clubRating: ratingFor(p.club_member_id),
     }));
     const byKey = new Map(filtered.map((p) => [p.id, p]));
     return (
@@ -817,10 +820,7 @@ export default function Ladder() {
   };
 
   const ratingFor = (memberId?: string | null) => {
-    if (!ratingOn || !memberId || !activeLadderConfig) return null;
-    const r = clubRatings?.get(memberId);
-    if (!r) return null;
-    return { rating: r.rating, provisional: isProvisional(r.rated_results, activeLadderConfig.rating_provisional_results, r.seeded_from_ladder && activeLadderConfig.rating_seeded_final) };
+    return clubRatingDisplay(activeLadderConfig, memberId ? clubRatings?.get(memberId) : undefined);
   };
 
   /** Members of the ladder that already have a club rating, for the public Ratings tab. */
@@ -858,9 +858,10 @@ export default function Ladder() {
               variant="outline"
               size="sm"
               onClick={() => (p.club_member_id === myMemberId ? navigate("/profile") : navigate(`/players/${p.club_member_id}`))}
-              className="h-7 px-2.5 text-[11px]"
+              className="h-auto min-h-7 px-2.5 py-1 text-[11px] flex-wrap max-w-full whitespace-normal"
             >
               {p.name}{rpEnabled && <span className="text-muted-foreground ml-1">{p.ranking_points} points</span>}
+              <ClubRatingBadge value={ratingFor(p.club_member_id)} />
             </Button>
           ))}
         </div>

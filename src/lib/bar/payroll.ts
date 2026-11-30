@@ -42,3 +42,11 @@ export function suggestedPay(basis: PayBasis, monthlySalary: number, shiftRate: 
 export function payrollLinePayable(salary: string, tips: string): boolean {
   return (payrollAmount(salary) || 0) > 0 || (payrollAmount(tips) || 0) > 0;
 }
+
+/** Database errors are plain objects, not necessarily Error instances. */
+export function payrollErrorMessage(error: unknown, fallback: string): string {
+  if (typeof error === "object" && error !== null && "message" in error && typeof error.message === "string" && error.message.trim()) {
+    return error.message;
+  }
+  return fallback;
+}

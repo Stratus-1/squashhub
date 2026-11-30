@@ -1,3 +1,8 @@
+## 2026-11-30 — Payroll failure exposes the actual refusal
+- Deon's screenshot showed “Could not process payroll”. Database logs at 06:20 and 06:21 UTC recorded “This month's payout has already been processed”; Uitsig's November run was confirmed on 2 November. The UI discarded database errors because they are plain objects rather than Error instances.
+- Payroll confirmation, preparation, salary and payday errors now preserve the returned message. Duplicate-run protection, permissions, attendance, payroll and journals remain unchanged; no real payroll was processed during diagnosis.
+- Focused tests cover database-object extraction, Error instances and malformed errors.
+
 ## 2026-11-29 — Personal links: change doubles partner or withdraw from one category
 - Request: an existing entrant must be able to deselect a doubles partner, choose someone else, or withdraw from only one category on the same personal invitation link. Willem confirmed paid-category withdrawal is withdrawal-only: no refund, credit or other balance change.
 - Fix: the existing partner action now reads **Remove / change partner** and cancellation clears both players' reciprocal registration and entry partner pointers without removing either category entry or changing fees. A new **Your categories** section offers a two-step withdrawal per entered category; a partial withdrawal keeps every other category, cancels only that category's pair and leaves the former partner entered but unpaired. Removing the final category cancels the registration.

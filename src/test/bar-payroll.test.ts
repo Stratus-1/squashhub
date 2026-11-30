@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { isPayrollAmountInput, payrollAmount, payrollLineError, payrollLinePayable } from "@/lib/bar/payroll";
+import { isPayrollAmountInput, payrollAmount, payrollLineError, payrollLinePayable, payrollErrorMessage } from "@/lib/bar/payroll";
+
+describe("payroll database error extraction", () => {
+  it("extracts a plain database error object rather than discarding it", () => {
+    const error = { message: "duplicate run", code: "P0001" };
+    expect(payrollErrorMessage(error, "fallback")).toBe(error.message);
+  });
+  it("preserves Error instances and safely handles missing messages", () => {
+    expect(payrollErrorMessage(new Error("denied"), "fallback")).toBe("denied");
+    for (const error of [null, undefined, {}, { message: 123 }, { message: " " }]) {
+      expect(payrollErrorMessage(error, "fallback")).toBe("fallback");
+    }
+  });
+});
 
 describe("bar payroll input rules", () => {
   it("accepts whole rands and two-decimal amounts, rejects negatives and extra decimals", () => {

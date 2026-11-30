@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { isPayrollAmountInput, payrollAmount, payrollLineError, payrollLinePayable, suggestedPay, editPayrollReview, type PayrollReview, type PayBasis } from "@/lib/bar/payroll";
+import { isPayrollAmountInput, payrollAmount, payrollLineError, payrollLinePayable, payrollErrorMessage, suggestedPay, editPayrollReview, type PayrollReview, type PayBasis } from "@/lib/bar/payroll";
 import { StaffAttendanceLog } from "@/components/bar/StaffAttendanceLog";
 import { TipTransferDialog } from "@/components/bar/TipTransferDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -68,7 +68,7 @@ export function BarStaffPay({ clubId }: { clubId: string }) {
       if (error) throw error;
       await refresh();
       toast.success(day ? `Pay day set to the ${day}th of each month` : "Automatic monthly payout switched off");
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Could not save pay day"); }
+    } catch (e) { toast.error(payrollErrorMessage(e, "Could not save pay day")); }
     finally { setBusy(false); }
   }
 
@@ -85,7 +85,7 @@ export function BarStaffPay({ clubId }: { clubId: string }) {
       setBasisEdits(prev => { const next = { ...prev }; delete next[person.id]; return next; });
       await refresh();
       toast.success(`${person.name}'s pay rate saved`);
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Could not save salary"); }
+    } catch (e) { toast.error(payrollErrorMessage(e, "Could not save salary")); }
     finally { setBusy(false); }
   }
 
@@ -128,7 +128,7 @@ export function BarStaffPay({ clubId }: { clubId: string }) {
     if (hasLineErrors) { toast.error("Fix the highlighted amounts first"); return; }
     setBusy(true);
     try { await submitLines(run.id, l => l.id, run); }
-    catch (e) { toast.error(e instanceof Error ? e.message : "Could not confirm the payout"); }
+    catch (e) { toast.error(payrollErrorMessage(e, "Could not confirm the payout")); }
     finally { setBusy(false); }
   }
 
@@ -145,7 +145,7 @@ export function BarStaffPay({ clubId }: { clubId: string }) {
       const missing = run.lines.filter(l => !byStaff.has(l.staff_id) && ((payrollAmount(edits[l.id]?.salary ?? "0") || 0) > 0 || (payrollAmount(edits[l.id]?.tips ?? "0") || 0) > 0));
       if (missing.length) throw new Error(`No pay set up for ${missing.map(m => m.name).join(", ")} — save their pay first`);
       await submitLines(runId as string, l => byStaff.get(l.staff_id), run);
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Could not process payroll"); }
+    } catch (e) { toast.error(payrollErrorMessage(e, "Could not process payroll")); }
     finally { setBusy(false); }
   }
 

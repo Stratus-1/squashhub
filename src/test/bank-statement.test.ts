@@ -255,3 +255,12 @@ describe("Nelspruit import: opening balance and already-recorded payments", () =
     expect(matchLedger({ txn_date: "2026-08-25", amount: 1638.3, description: "YOCO AVGT3" }, ledger, null)).toBeNull();
   });
 });
+
+describe("headerless Capitec-style CSV", () => {
+  it("reads 01Oct2026 dates, amount and balance without a header row", async () => {
+    const { parseDelimitedStatement, buildRows } = await import("@/lib/finance/bank-statement");
+    const text = "Statement Enquiry : \nAccount Number : ,1589306635\nStatement Number : ,580,\n01Oct2026,Maria Meyer squash geld,300.0,70555.430000\n01Oct2026,Makro Tuck Shop,-6816.45,64162.910000\n";
+    const rows = buildRows(parseDelimitedStatement(text));
+    expect(rows.map((r) => [r.txn_date, r.amount, r.balance])).toEqual([["2026-10-01", 300, 70555.43], ["2026-10-01", -6816.45, 64162.91]]);
+  });
+});

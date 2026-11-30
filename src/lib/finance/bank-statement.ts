@@ -146,7 +146,7 @@ export function parseDate(raw: string | undefined | null): string | null {
     if (d <= 12 && mo > 12) [d, mo] = [mo, d];
     return mk(+m[3], mo, d);
   }
-  if ((m = s.match(/^(\d{1,2})[\s-]([A-Za-z]{3,})[\s-](\d{2,4})/))) {
+  if ((m = s.match(/^(\d{1,2})[\s-]?([A-Za-z]{3,9})[\s-]?(\d{4}|\d{2}(?!\d))/))) {
     const mo = MONTHS[m[2].slice(0, 3).toLowerCase()];
     return mo ? mk(+m[3], mo, +m[1]) : null;
   }
@@ -167,7 +167,7 @@ export function parseDelimitedStatement(text: string): ParsedStatement {
   const lines = text.split(/\r\n|\r|\n/).filter((l) => l.trim().length > 0);
   const delimiter = detectDelimiter(lines.slice(0, 20).join("\n"));
   // find the header row: the first line whose cells look like a date+amount header set
-  let headerIdx = 0;
+  let headerIdx = -1;
   for (let i = 0; i < Math.min(lines.length, 25); i++) {
     const cells = splitLine(lines[i], delimiter);
     if (cells.length < 2) continue;
@@ -180,6 +180,33 @@ export function parseDelimitedStatement(text: string): ParsedStatement {
       headerIdx = i;
       break;
     }
+  }
+  if (headerIdx < 0) {
+    // No header row (e.g. Capitec/ABSA exports): start at the first line that begins with a date
+    // and name the columns from the data itself.
+    const first = lines.findIndex((l) => {
+      const c = splitLine(l, delimiter);
+      return c.length >= 3 && parseDate(c[0]) !== null && c.slice(1).some((x) => parseAmount(x) !== null);
+    });
+    if (first >= 0) {
+      const rows = lines.slice(first).map((l) => splitLine(l, delimiter)).filter((r) => parseDate(r[0]) !== null);
+      const width = Math.max(...rows.map((r) => r.length));
+      const headers = Array.from({ length: width }, (_, i) => `Column ${i + 1}`);
+      const numeric = headers.map((_, i) => i > 0 && rows.every((r) => !r[i] || parseAmount(r[i]) !== null) && rows.some((r) => parseAmount(r[i]) !== null));
+      const numCols = numeric.map((n, i) => (n ? i : -1)).filter((i) => i >= 0);
+      const desc = headers.findIndex((_, i) => i > 0 && !numeric[i]);
+      const mapping: ColumnMapping = {
+        date: 0,
+        description: desc >= 0 ? desc : 1,
+        reference: null,
+        amount: numCols.length >= 1 ? numCols[0] : null,
+        debit: null,
+        credit: null,
+        balance: numCols.length >= 2 ? numCols[numCols.length - 1] : null,
+      };
+      return { headers, rows, mapping, delimiter };
+    }
+    headerIdx = 0;
   }
   const headers = splitLine(lines[headerIdx], delimiter);
   const rows = lines

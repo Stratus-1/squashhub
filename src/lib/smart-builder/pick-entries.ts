@@ -15,7 +15,7 @@ export function placesOf(picks: Picks, id: string): string[] {
 
 /**
  * Add/remove one event for a person without removing the person.
- * `single` (Bells/time-capped: every event plays at once) replaces instead of adding.
+ * Explicit `single` replaces instead of adding; scoring mode never implies this restriction.
  */
 export function togglePlace(picks: Picks, id: string, key: string, single = false): Picks {
   const cur = placesOf(picks, id);

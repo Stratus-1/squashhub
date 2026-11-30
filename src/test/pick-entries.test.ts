@@ -53,8 +53,16 @@ describe("multi-event Pick players", () => {
     expect(placesOf(addPlace({ albert: "MD" }, "albert", "MD"), "albert")).toEqual(["MD"]);
   });
 
-  it("time-capped single-event mode replaces instead of adding", () => {
+  it("an explicit single-event choice replaces instead of adding", () => {
     expect(placesOf(togglePlace({ albert: ["MS"] }, "albert", "MD", true), "albert")).toEqual(["MD"]);
+  });
+
+  it("Bells category picks retain both Open and Mixed entries and their own partners", () => {
+    const picks = addPlace({ jarrod: ["Open"], bradley: ["Open"], jordin: ["Mixed"] }, "jarrod", "Mixed");
+    const partners = (id: string, key: string) => id === "jarrod" ? key === "Open" ? "bradley" : "jordin" : "jarrod";
+    expect(placesOf(picks, "jarrod")).toEqual(["Open", "Mixed"]);
+    expect(entrantsFromPicks(picks, ["Open", "Mixed"], partners)).toContainEqual({ memberId: "jarrod", partnerId: "bradley", division: 1 });
+    expect(entrantsFromPicks(picks, ["Open", "Mixed"], partners)).toContainEqual({ memberId: "jarrod", partnerId: "jordin", division: 2 });
   });
 
   it("per-event partners: same person paired differently in two doubles events", () => {

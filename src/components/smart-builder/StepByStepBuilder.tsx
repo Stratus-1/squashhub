@@ -1,4 +1,7 @@
 import type { SquadRow } from "@/lib/juniors/squads";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/contexts/AuthContext";
+import { loadPlayerNames } from "@/lib/smart-builder/player-names";
 import { reconcileFixedStages, scheduleTimedRounds } from "@/lib/tournaments/formal-stage-schedule";
 import { hasCourtId, uniqueCourtIds, uniqueCourtIdStrings } from "@/lib/tournaments/court-ids";
 import { crossoverLabel, samePositionLabel } from "@/lib/smart-builder/playoff-chain";
@@ -895,33 +898,23 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
   };
   const manualFits = (id: string, key: string) => fits(id, key) || adminPlacementAllowed(eligOf(key), leaguesByMember.get(id) ?? [], isPlayerEligibleForCategory(genderByMember.get(id), units.find((u) => u.key === key)?.categoryType));
   /** Names for picked/paired players who aren't in this club's list (other clubs, guests) — display only. */
-  const [extraNames, setExtraNames] = useState<Map<string, string>>(new Map());
+  const { user: nameLookupUser } = useAuth();
+  const nameTournamentId = tournamentId ?? a.createdTournamentId;
   const missingNameIds = useMemo(() => {
     const known = new Set(memberPool.map((m) => m.id));
     const ids = new Set<string>([...Object.keys(a.picks ?? {}), ...Object.values(a.pairs ?? {}).flat(2).map(String)]);
-    return [...ids].filter((id) => id && !known.has(id) && !extraNames.has(id)).sort();
-  }, [memberPool, a.picks, a.pairs, extraNames]);
-  useEffect(() => {
-    if (!missingNameIds.length) return;
-    let cancelled = false;
-    (async () => {
-      const got = new Map<string, string>();
-      const tid = tournamentId ?? (a as any).createdTournamentId;
-      if (tid) {
-        const { data } = await (supabase as any).rpc("tournament_member_names", { p_champ_id: tid });
-        ((data ?? []) as any[]).forEach((m) => { if (m?.id && m?.name) got.set(String(m.id), m.name); });
-      }
-      const rest = missingNameIds.filter((id) => !got.has(id));
-      for (let i = 0; i < rest.length; i += 200) {
-        const { data } = await supabase.from("club_members").select("id, name").in("id", rest.slice(i, i + 200));
-        ((data ?? []) as any[]).forEach((m) => got.set(String(m.id), m.name || "Member"));
-      }
-      missingNameIds.forEach((id) => { if (!got.has(id)) got.set(id, "Member"); });
-      if (!cancelled) setExtraNames((p) => new Map([...p, ...got]));
-    })();
-    return () => { cancelled = true; };
-  }, [missingNameIds.join(",")]);
-  const memberName = (id: string) => memberPool.find((m) => m.id === id)?.name ?? extraNames.get(id) ?? "Member";
+    return [...ids].filter((id) => id && !known.has(id)).sort();
+  }, [memberPool, a.picks, a.pairs]);
+  const { data: extraNames } = useQuery({
+    queryKey: ["builder-player-names", clubId, nameTournamentId, nameLookupUser?.id, missingNameIds.join(",")],
+    enabled: !!nameLookupUser && missingNameIds.length > 0,
+    queryFn: () => loadPlayerNames(missingNameIds, nameTournamentId,
+      tid => (supabase as any).rpc("tournament_member_names", { p_champ_id: tid }),
+      ids => supabase.from("club_members").select("id, name").in("id", ids)),
+    retry: 2,
+    staleTime: 60_000,
+  });
+  const memberName = (id: string) => memberPool.find((m) => m.id === id)?.name ?? extraNames?.get(id) ?? "Member";
   const pickIds = Object.keys(a.picks);
   /** Import an entry-form CSV: tick matched members and place them per entered event; never creates people. */
   const importEntries = async (file: File) => {
@@ -938,7 +931,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
         if (cands.length && !ok.length) { problems.push(`${memberName(id)}: not eligible for ${ev === "ladies" ? "Ladies" : ev === "mens" ? "Mens" : ev} (check gender/league)`); continue; }
         const auto = autoPlace(id);
         const key = ok.length === 1 ? ok[0].key : ok.find((u) => u.key === auto)?.key;
-        if (key) next = addPlace(next, id, key, singleEvent);
+        if (key) next = addPlace(next, id, key);
         else if (ok.length > 1) problems.push(`${memberName(id)}: added — choose which ${ev === "ladies" ? "Ladies" : "Mens"} group`);
       }
     }
@@ -949,8 +942,6 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
   /** Only current events count; ticks for renamed/removed events are kept but ignored until cleared. */
   const placesFor = (id: string) => placesOf(a.picks, id).filter((k) => unitKeySet.has(k));
   const inUnit = (id: string, k: string) => placesFor(id).includes(k);
-  /** Bells/time-capped: every event plays at the same time, so a person can enter only one. */
-  const singleEvent = units.length > 0 && units.every((u) => (scoringFor(u.key) ?? scoring)?.mode === "time_capped_points");
   const counts = pickCounts(Object.fromEntries(Object.keys(a.picks).map((id) => [id, placesOf(a.picks, id).filter((k) => unitKeySet.has(k))])));
   const [entrySnapshot, setEntrySnapshot] = useState<{ owner: string; rows: RegLite[]; state: "ready" | "loading" | "error" }>({ owner: "", rows: [], state: "loading" });
   const entryTournamentId = tournamentId ?? a.createdTournamentId;
@@ -1004,13 +995,13 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
         // Only add people not yet picked; an organiser's own placement is never overridden by older saved entries.
         if (shouldAutoAdd(picks, prev.removedPicks, id)) {
           picks = { ...picks, [id]: [] }; changed = true;
-          ks.forEach((k) => { picks = addPlace(picks, id, k, singleEvent); });
+          ks.forEach((k) => { picks = addPlace(picks, id, k); });
           return;
         }
         // Picked but still "Not placed": use the categories from their entry (e.g. a partner named them).
         if (id in picks && shouldFillEntryPlaces(placesOf(picks, id).filter((k) => unitKeySet.has(k)), prev.removedPicks, id, ks)) {
           changed = true;
-          ks.forEach((k) => { picks = addPlace(picks, id, k, singleEvent); });
+          ks.forEach((k) => { picks = addPlace(picks, id, k); });
         }
       });
       return changed ? { ...prev, picks } : prev;
@@ -1386,7 +1377,6 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
     const out: string[] = [];
     if (a.source === "select" && pickIds.length === 0) out.push("Pick at least one player.");
     for (const id of pickIds) {
-      if (singleEvent && placesFor(id).length > 1) out.push(`${memberName(id)}: may only be in one event (timed format).`);
       if (pairMode && placesFor(id).length === 0) out.push(`${memberName(id)}: not in any event yet.`);
     }
     for (const u of adminPairUnits) {
@@ -2094,7 +2084,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                       <Button size="sm" variant="outline" className="whitespace-nowrap" title="Use the whole screen for the category columns" onClick={() => setBoardFull(true)}><Maximize2 className="mr-1 h-3.5 w-3.5" />Expand</Button>
                     </span>
                   {stalePickCount > 0 && <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-muted/40 px-2 py-1 text-xs"><span>{stalePickCount} player{stalePickCount === 1 ? " has" : "s have"} ticks for events that were renamed or removed (ignored).</span><Button size="sm" variant="ghost" onClick={clearStalePicks}>Clear old ticks</Button></div>}
-                  <div className="text-xs text-muted-foreground">{singleEvent ? "Time-capped events all play at the same time, so each player enters one event." : "Drag names between columns, or use → to move and + to add on each name. Order within a column is the seeding — drag or use ▲▼ to change it. Names in italic are picked by you and have not entered yet."}</div>
+                  <div className="text-xs text-muted-foreground">{"Drag names between columns, or use → to move and + to add on each name. Order within a column is the seeding — drag or use ▲▼ to change it. Names in italic are picked by you and have not entered yet."}</div>
                   {(() => {
                     const q = memberSearch.trim().toLowerCase();
                     const ladderOf = (id: string) => members.find((m) => m.id === id)?.ladder ?? 1e9;
@@ -2112,13 +2102,13 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                       if (to && !manualFits(id, to)) { toast.error(`Check category eligibility or enable Admin can override for ${unitLabel(to)} to place players outside its leagues.`); return; }
                       let p = from && placesFor(id).includes(from) ? togglePlace(a.picks, id, from, false) : a.picks;
                       if (!to) { setA({ ...a, picks: p }); return; }
-                      if (!placesOf(p, id).includes(to)) p = addPlace(p, id, to, singleEvent);
+                      if (!placesOf(p, id).includes(to)) p = addPlace(p, id, to);
                       const l = orderFor(to).filter((x) => x !== id); const i = beforeId ? l.indexOf(beforeId) : -1; l.splice(i < 0 ? l.length : i, 0, id);
                       withOrder(p, to, l);
                     };
                     const addTo = (id: string, to: string) => {
                       if (!manualFits(id, to)) { toast.error(`Check category eligibility or enable Admin can override for ${unitLabel(to)} to place players outside its leagues.`); return; }
-                      withOrder(addPlace(a.picks, id, to, singleEvent), to, [...orderFor(to).filter((x) => x !== id), id]);
+                      withOrder(addPlace(a.picks, id, to), to, [...orderFor(to).filter((x) => x !== id), id]);
                     };
                     const nudge = (k: string, id: string, d: number) => { const l = orderFor(k); const i = l.indexOf(id); const j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; withOrder(a.picks, k, l); };
                     const onDrop = (e: React.DragEvent, to: string, beforeId?: string) => { e.preventDefault(); e.stopPropagation(); const [id, from] = e.dataTransfer.getData("text/plain").split("|"); if (id) move(id, from ?? "", to, beforeId); };
@@ -2229,7 +2219,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                                           {c.key && <><DropdownMenuSeparator /><DropdownMenuItem onSelect={() => move(id, c.key, "")}>Remove from {c.label}</DropdownMenuItem></>}
                                         </DropdownMenuContent>
                                       </DropdownMenu>
-                                      {!singleEvent && <DropdownMenu>
+                                      <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
                                           <button type="button" aria-label={`Add ${memberName(id)} to another event`} title="Add to another category" className="rounded px-0.5 text-muted-foreground hover:text-foreground"><Plus className="h-3.5 w-3.5" /></button>
                                         </DropdownMenuTrigger>
@@ -2237,7 +2227,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                                           <DropdownMenuLabel>Add to</DropdownMenuLabel>
                                           {pickUnits.filter((u) => !mine.includes(u.key)).map((u) => { const w = blockedReason(manualFits(id, u.key), u.categoryType, isJuniorBody); return <DropdownMenuItem key={u.key} disabled={!manualFits(id, u.key)} onSelect={() => addTo(id, u.key)}>{u.label}{w ? ` (${w})` : ""}</DropdownMenuItem>; })}
                                         </DropdownMenuContent>
-                                      </DropdownMenu>}
+                                      </DropdownMenu>
                                       <Button type="button" size="sm" variant="ghost" aria-pressed={lockedSet.has(id)} aria-label={lockedSet.has(id) ? `Unlock ${memberName(id)}` : `Lock ${memberName(id)} in place`} title={lockedSet.has(id) ? "Locked — click to unlock this player only" : "Unlocked — click to lock this player's ladder-refresh position"} className={cn("h-auto min-h-0 shrink-0 gap-1 rounded px-1 py-0.5 text-[10px]", lockedSet.has(id) ? "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground" : "text-muted-foreground hover:text-foreground")} onClick={() => toggleLock(id)}>{lockedSet.has(id) ? <><Lock className="h-3.5 w-3.5" /><span>Locked</span></> : <LockOpen className="h-3.5 w-3.5" />}</Button>
                                       <button type="button" aria-label={c.key ? `Remove ${memberName(id)} from ${c.label}` : `Remove ${memberName(id)}`} title={c.key ? `Remove from ${c.label}${mine.length <= 1 ? " (goes to Not placed)" : ""}` : "Remove this player from the tournament list"} className="rounded px-0.5 text-muted-foreground hover:text-destructive" onClick={() => { if (c.key) { move(id, c.key, ""); return; } void requestRemove(id); }}><Trash2 className="h-3.5 w-3.5" /></button>
                                     </div>
@@ -2298,7 +2288,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                 const createPair = () => {
                   if (sel.length !== 2 || !validatePairComposition(sel.map((id) => genderByMember.get(id)), u.categoryType, { requireMixedPair: u.categoryType === "mixed" }).valid) return;
                   const [x, y] = sel;
-                  setA({ ...a, picks: addPlace(addPlace(a.picks, x, u.key, singleEvent), y, u.key, singleEvent), pairs: { ...(a.pairs ?? {}), [u.key]: [...prs, [x, y]] } });
+                  setA({ ...a, picks: addPlace(addPlace(a.picks, x, u.key), y, u.key), pairs: { ...(a.pairs ?? {}), [u.key]: [...prs, [x, y]] } });
                   setPairDraft({ ...pairDraft, [u.key]: [] });
                 };
                 return (

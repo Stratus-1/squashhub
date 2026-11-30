@@ -72,11 +72,13 @@ export function ClubDocumentsLibrary({ clubId }: { clubId: string }) {
       toast.error("Documents must be under 20MB");
       return;
     }
+    const categoryId = pendingCategory || categories[0]?.id || "";
     setDraft({
       file,
       title: titleFromFileName(file.name),
-      categoryId: pendingCategory || categories[0]?.id || "",
-      membersVisible: false,
+      categoryId,
+      // New uploads follow their category: a members-visible category shares the document by default.
+      membersVisible: !!categories.find((c) => c.id === categoryId)?.members_visible,
       documentDate: "",
     });
   };
@@ -229,7 +231,7 @@ export function ClubDocumentsLibrary({ clubId }: { clubId: string }) {
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Category</Label>
-                <Select value={draft.categoryId} onValueChange={(v) => setDraft({ ...draft, categoryId: v })}>
+                <Select value={draft.categoryId} onValueChange={(v) => setDraft({ ...draft, categoryId: v, membersVisible: !!categories.find((c) => c.id === v)?.members_visible })}>
                   <SelectTrigger><SelectValue placeholder="Choose a category" /></SelectTrigger>
                   <SelectContent>
                     {categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}

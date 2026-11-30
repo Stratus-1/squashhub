@@ -231,7 +231,7 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
         discarded,
         fromRule: !!rule,
         touched: false,
-        include: dup !== "exact" && !discarded,
+        include: dup === "none" && !discarded,
         account: ruleAccount || suggestAccount(r, { memberMatched: !!memberId }).account,
         memberId,
       };

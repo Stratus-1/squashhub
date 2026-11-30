@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRatingProposal, gamesFromScore, type ProposalMatch } from "./rating-proposal";
+import { buildRatingProposal, gamesFromScore, looksLikeWalkover, type ProposalMatch } from "./rating-proposal";
 
 const match = (id: string, a: string, b: string, ga: number, gb: number, extra: Partial<ProposalMatch> = {}): ProposalMatch => ({
   source: "club_champs_matches", sourceId: id, category: "tournament", playerA: a, playerB: b, gamesA: ga, gamesB: gb, date: "2026-09-10", event: "Champs", ...extra,
@@ -44,5 +44,24 @@ describe("buildRatingProposal", () => {
     const p = buildRatingProposal(close, [match("m1", "b", "a", 3, 0)], { top: 800, bottom: 799 });
     expect(p.rows.find((r) => r.id === "b")!.proposedRank).toBe(1);
     expect(p.rows.find((r) => r.id === "a")!.proposedRank).toBe(2);
+  });
+  it("never changes a rating for a forfeit, walkover or withdrawal", () => {
+    const p = buildRatingProposal(ladder, [match("m1", "p3", "p1", 3, 0, { forfeit: true })]);
+    expect(p.counted).toBe(0);
+    expect(p.skipped).toEqual({ forfeit: 1 });
+    expect(p.rows.every((r) => r.change === 0 && r.games === 0)).toBe(true);
+  });
+});
+
+describe("looksLikeWalkover", () => {
+  it("spots results recorded without play", () => {
+    expect(looksLikeWalkover("No show (A w/o)")).toBe(true);
+    expect(looksLikeWalkover("11-0, 11-0, 11-0")).toBe(true);
+    expect(looksLikeWalkover("0-11, 0-11, 0-11")).toBe(true);
+  });
+  it("keeps played games, including ones saved as games only", () => {
+    expect(looksLikeWalkover("11-7, 11-0, 11-5")).toBe(false);
+    expect(looksLikeWalkover("0-11, 11-0, 11-0, 11-0")).toBe(false);
+    expect(looksLikeWalkover("3-0")).toBe(false);
   });
 });

@@ -23369,6 +23369,10 @@ export type Database = {
         }
         Returns: string
       }
+      _rating_result_is_forfeit: {
+        Args: { _source_id: string }
+        Returns: boolean
+      }
       _settle_member_renewal_invoices: {
         Args: { _member: string }
         Returns: number

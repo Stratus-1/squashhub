@@ -5261,3 +5261,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Migration 0561: `club_rating_proposals` (admin-read only) + `club_rating_proposal_decide` (approve/reject once; approve writes `club_member_ratings` + history for members on the ladder today).
 - Data: one pending proposal for Nelspruit Squash Club — 161 players seeded 1000→600 from the 1 Sep 2026 snapshot, 96 games counted with the provisional model (95 Club Champs singles, 1 ladder challenge). No ratings changed.
 - Verification: rollback-only approve run updated 115 players and refused a second decision; card checked in the signed-in preview.
+
+### 2026-11-30 — Forfeits / walkovers / withdrawals never change ratings (owner rule)
+- Migration 0562: `_rating_result_is_forfeit(source_id)` (forfeit flag, w/o / no-show note, or straight 11-0 games) makes `ladder_rating_after_result` skip the rating change. Draft model: `RatedMatch.forfeit` → outcome `forfeit`; `looksLikeWalkover` in `rating-proposal.ts`.
+- Data: first Nelspruit proposal marked rejected; corrected proposal (88 games, 9 walkovers left out) pending. No ratings changed.

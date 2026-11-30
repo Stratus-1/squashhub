@@ -3935,6 +3935,13 @@
       "when": 1796078849835,
       "tag": "0561_club_rating_proposals",
       "breakpoints": true
+    },
+    {
+      "idx": 562,
+      "version": "7",
+      "when": 1796079294681,
+      "tag": "0562_rating_skip_forfeits",
+      "breakpoints": true
     }
   ]
 }

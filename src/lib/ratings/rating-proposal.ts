@@ -27,6 +27,19 @@ export function gamesFromScore(score: string | null | undefined): { a: number; b
   return { a, b };
 }
 
+/**
+ * True when a saved score records a result without play: a "w/o", "no show", forfeit or
+ * withdrawal note, or a straight-games win entered as 11-0 in every game (the walkover score).
+ */
+export function looksLikeWalkover(score: string | null | undefined): boolean {
+  const text = (score || "").trim();
+  if (/w\/?o|walk|no\s*show|forf|withd|scratch/i.test(text)) return true;
+  const games = text.split(",").map((p) => /^(\d+)\s*[-–:]\s*(\d+)$/.exec(p.trim()));
+  if (games.length < 2 || games.some((g) => !g)) return false;
+  const wins = games.map((g) => (Number(g![1]) > Number(g![2]) ? "a" : "b"));
+  return wins.every((w) => w === wins[0]) && games.every((g) => Math.min(Number(g![1]), Number(g![2])) === 0);
+}
+
 export interface ProposalPlayer { id: string; name: string }
 export interface ProposalMatch extends RatedMatch { date: string; event: string }
 

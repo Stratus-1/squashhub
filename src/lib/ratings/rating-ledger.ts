@@ -34,6 +34,8 @@ export interface RatedMatch {
   playerB: string;
   gamesA: number;
   gamesB: number;
+  /** Forfeit, walkover or withdrawal: never changes a rating (owner rule). */
+  forfeit?: boolean;
 }
 
 export interface LedgerLine {
@@ -59,6 +61,7 @@ export type ProcessOutcome =
   | "already_processed"
   | "category_off"
   | "event_excluded"
+  | "forfeit"
   | "unrated_player"
   | "unsupported_score"
   | "same_player";
@@ -106,6 +109,7 @@ export function processResult(
 ): { state: LedgerState; outcome: ProcessOutcome } {
   const key = matchKey(m);
   if (state.matches[key]?.status === "applied") return { state, outcome: "already_processed" };
+  if (m.forfeit) return { state, outcome: "forfeit" };
   if (m.affectsRatings === false) return { state, outcome: "event_excluded" };
   if (!countsForRatings(m, settings)) return { state, outcome: "category_off" };
   if (m.playerA === m.playerB) return { state, outcome: "same_player" };

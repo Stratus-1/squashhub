@@ -10676,7 +10676,9 @@ export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = nu
                                             onChange={() =>
                                               setLeaguePlannedPlayoffRounds((m) => {
                                                 const list = m[key] ?? [];
-                                                return { ...m, [key]: list.includes(o.v) ? list.filter((x) => x !== o.v) : [...list, o.v] };
+                                                const next = list.includes(o.v) ? list.filter((x) => x !== o.v) : [...list, o.v];
+                                                // 3rd place needs both a semifinal and a final; never keep a hidden tick.
+                                                return { ...m, [key]: next.includes("sf") && next.includes("final") ? next : next.filter((x) => x !== "third") };
                                               })
                                             }
                                           />

@@ -5169,3 +5169,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - The public venue QR resolver returns only this display preference. `ScanPay` opens that division when available; a customer's explicit division choice wins, missing divisions fall back safely, and product QR codes remain unchanged. Opening a menu never creates a customer tab or changes payments, stock or financial records.
 - Nelspruit Squash Club was set to **Shop** through the signed-in admin control. A signed-out scan of its real venue code opened **Shop items** first, allowed Bar selection, and restored Shop on reload; no `open_bar_guest_tab` request or page errors occurred.
 - Verification: 20 focused QR/default-tab tests passed after correcting stale shop-item RPC mocks; TypeScript and preview build passed. Frontend is preview-only until published; the shared backend setting is saved.
+
+## 2026-11-30 · No Frills Men A play-offs came back
+- Cause: a setup screen opened before the no-play-off fix saved its older copy over it (Semifinal/Final + hidden 3rd place). No games/bookings created.
+- Fix: stale-copy guard on every setup save (`stale-setup.ts`); 3rd-place tick cleared when SF/Final unticked; Uitsig answers restored to no play-offs / no follow-up.

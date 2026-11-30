@@ -1,3 +1,4 @@
+import { canonicalJson, setupChangedElsewhere, STALE_SETUP_MESSAGE } from "@/lib/smart-builder/stale-setup";
 import type { SquadRow } from "@/lib/juniors/squads";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
@@ -22,14 +23,16 @@ import { assertTournamentPairingWritable, isFrozenUitsigTournament } from "@/lib
  * saved setup answers in step, otherwise reopening loads the older server copy and
  * the structure picks (e.g. planned play-offs) appear lost. Games/bookings untouched.
  */
-async function persistStructureAnswers(tid: string | null | undefined, answers: any, nameOnly = false) {
+async function persistStructureAnswers(tid: string | null | undefined, answers: any, nameOnly = false, baseline?: { current: string | null }) {
   if (!tid || !answers) return;
   try {
     assertTournamentPairingWritable(tid);
     const cur = await loadLifecycle(tid);
     if (!cur) return;
+    if (baseline && setupChangedElsewhere(cur.answers, baseline.current)) throw new Error(STALE_SETUP_MESSAGE);
     const plan = drawPlanOf(answers);
     await saveLifecycle(tid, { ...cur, answers, format_plan: nameOnly ? cur.format_plan : plan });
+    if (baseline) baseline.current = canonicalJson(answers);
     if (nameOnly) return;
     const added = await attachTimelinePlayoffs(tid, plan);
     const n = await createPlannedPlayoffFixtures(tid, plan);
@@ -103,7 +106,7 @@ import { clearDraft, draftKey, migrateLegacy, tournamentKey } from "@/lib/smart-
 import { ConflictPanel } from "./ConflictPanel";
 import { resolveConflict, setupConflicts } from "@/lib/smart-builder/consistency";
 import { SaveAsTemplateButton, TemplateReviewBanner } from "./StepTemplates";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { plannedPlayoffsByUnit, playoffLaterLocked, syncPlayoffStages, samePlayoffStages } from "@/lib/smart-builder/structure-playoffs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { fieldReviewMode } from "@/lib/smart-builder/field-review-mode";
@@ -431,6 +434,8 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
   // When editing a created tournament the copy saved on the tournament is authoritative, so nothing is
   // pushed back to it until that copy has been read (a stale device-local copy must never overwrite it).
   const [serverReady, setServerReady] = useState(!tournamentId);
+  /** The tournament's saved setup as this screen last read or wrote it; saves refuse when it changed elsewhere. */
+  const serverBaselineRef = useRef<string | null>(null);
   /** Weeks between the previous main round and the next one added (copy-forward). */
   const [nextRoundGapWeeks, setNextRoundGapWeeks] = useState("1");
   useEffect(() => {
@@ -442,6 +447,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
         fromExt("club_champs").select("name, start_date").eq("id", tournamentId).eq("club_id", clubId).maybeSingle().then((r: any) => r.data).catch(() => null),
       ]);
       if (!live) return;
+      if (life) serverBaselineRef.current = canonicalJson(life.answers ?? null);
       const saved = (life?.answers ?? null) as Partial<StepAnswers> | null;
       const fromServer = saved && hasRealAnswers(saved) ? saved : null;
       const fallback = { ...(life?.format_plan ?? {}), ...(row?.name ? { name: row.name } : {}), ...(row?.start_date ? { periodStart: row.start_date } : {}) } as Partial<StepAnswers>;
@@ -821,8 +827,10 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
       assertTournamentPairingWritable(tid);
       const cur = await loadLifecycle(tid);
       if (!cur) throw new Error("The saved tournament couldn't be read. Nothing was saved.");
+      if (setupChangedElsewhere(cur.answers, serverBaselineRef.current)) throw new Error(STALE_SETUP_MESSAGE);
       const snapshot = answersJson;
       await saveLifecycle(tid, { ...cur, answers: JSON.parse(snapshot), format_plan: JSON.parse(drawPlanJson), ...(partnerPayAnswer === undefined ? {} : { partner_pay: partnerPayAnswer }) });
+      serverBaselineRef.current = canonicalJson(JSON.parse(snapshot));
       const { attached, made } = await updateTournamentFixtures(tid, JSON.parse(drawPlanJson));
       setSavedAnswersJson(snapshot);
       toast.success(attached || made ? `Setup saved and fixtures updated${made ? ` — ${made} play-off fixtures created` : ""}. Existing games, results and bookings unchanged.` : "Setup saved. Fixtures already up to date; existing games and court bookings unchanged.");
@@ -1618,7 +1626,9 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
       if (setupComplete) { await completeSetup(true); }
       else {
         const life = await loadLifecycle(tid).catch(() => null);
+        if (setupChangedElsewhere(life?.answers, serverBaselineRef.current)) throw new Error(STALE_SETUP_MESSAGE);
         await saveLifecycle(tid, { ...(life ?? {}), answers: JSON.parse(JSON.stringify(a)) });
+        serverBaselineRef.current = canonicalJson(a);
         toast.message("Player list saved. Entries update when you finish the remaining setup steps.");
       }
       setSavedPickSig(curPickSig);
@@ -1631,6 +1641,8 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
     if (cardStructure && rowStructureDirty) { toast.message("Save the structure first."); return; }
     setCompleting(true); setCompleteErr(null);
     try {
+      // Refuse before anything is written when this screen holds an older copy of the saved setup.
+      if (a.createdTournamentId) { const before = await loadLifecycle(a.createdTournamentId); if (setupChangedElsewhere(before?.answers, serverBaselineRef.current)) throw new Error(STALE_SETUP_MESSAGE); }
       const dates = a.days.map((d) => d.date).filter(Boolean).sort();
       const amounts = units.map((u) => Number(feeFor(u.key)) || 0);
       const feeCents = fee.has ? Math.round(Math.max(0, ...amounts) * 100) : 0;
@@ -1669,7 +1681,9 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
       if (!tournamentId) { clearDraft(clubId); setKey(tournamentKey(tid)); }
       setA(nextA);
       const currentLifecycle = await loadLifecycle(tid);
+      if (a.createdTournamentId && setupChangedElsewhere(currentLifecycle?.answers, serverBaselineRef.current)) throw new Error(STALE_SETUP_MESSAGE);
       await saveLifecycle(tid, { ...(currentLifecycle ?? { stage: "invite", completed: ["planning"] }), answers: JSON.parse(JSON.stringify(nextA)), format_plan: drawPlanOf(nextA as any), ...(partnerPayAnswer === undefined ? {} : { partner_pay: partnerPayAnswer }) });
+      serverBaselineRef.current = canonicalJson(nextA);
       if (a.createdTournamentId) { await updateTournamentFixtures(tid, drawPlanOf(nextA as any)); setSavedAnswersJson(JSON.stringify(nextA)); }
       if (!stay) onCompleted?.(tid);
     } catch (e: any) {
@@ -1799,7 +1813,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
           )}
 
           {cardStructure && cur === "Structure" && !serverReady && <p className="text-xs text-muted-foreground" role="status">Loading the saved tournament structure…</p>}
-          {cardStructure && cur === "Structure" && serverReady && <CardStructureEditor key={`structure-${tournamentId ?? "new"}`} clubId={clubId} answers={a} junior={isJuniorBody} onSave={(next) => { const nameOnly = categoryLabelOnlyChange(a, next); setA(next); void persistStructureAnswers(tournamentId ?? a.createdTournamentId, next, nameOnly); if (!nameOnly) void pushStructureRoundsLive(clubId, tournamentId ?? a.createdTournamentId, next); }} onDirtyChange={setRowStructureDirty} />}
+          {cardStructure && cur === "Structure" && serverReady && <CardStructureEditor key={`structure-${tournamentId ?? "new"}`} clubId={clubId} answers={a} junior={isJuniorBody} onSave={(next) => { const nameOnly = categoryLabelOnlyChange(a, next); setA(next); void persistStructureAnswers(tournamentId ?? a.createdTournamentId, next, nameOnly, serverBaselineRef); if (!nameOnly) void pushStructureRoundsLive(clubId, tournamentId ?? a.createdTournamentId, next); }} onDirtyChange={setRowStructureDirty} />}
           {cardStructure && cur === "StructureReview" && <CardStructureReview answers={a} onSave={setA} onDirtyChange={setRowStructureDirty} dirty={rowStructureDirty} onEdit={() => go("Structure")} />}
           {isStruct && <>
             <Q t="Tournament structure" h="One place for categories, subcategories/pools and every stage each category will play. Match scoring lives in Match format." />

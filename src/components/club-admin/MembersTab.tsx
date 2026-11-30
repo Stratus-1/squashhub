@@ -1,4 +1,5 @@
 import { computeJoinFee } from "@/lib/fee-proration";
+import { memberRemovalNeedsRetire } from "@/lib/member-removal";
 import { useHasPermission } from "@/hooks/use-club-permissions";
 import { useState, useRef, useEffect } from "react";
 import { toTitleCase, formatPhoneNumber } from "@/lib/input-formatting";
@@ -752,8 +753,13 @@ export function MembersTab({ clubId }: { clubId: string }) {
   const handleDelete = async (id: string) => {
     if (!confirm("Remove this member from the club?")) return;
     const { error } = await fromExt("club_members").delete().eq("id", id);
-    if (error) toast.error(error.message);
-    else { toast.success("Member removed"); qc.invalidateQueries({ queryKey: ["club-members"] }); }
+    if (!error) { toast.success("Member removed"); qc.invalidateQueries({ queryKey: ["club-members"] }); return; }
+    // A member with history (games, bookings, account lines) cannot be erased without
+    // destroying those records — end the membership instead so the history stays intact.
+    if (!memberRemovalNeedsRetire(error)) { toast.error(error.message); return; }
+    const { error: retireError } = await fromExt("club_members").update({ status: "resigned" }).eq("id", id);
+    if (retireError) toast.error(retireError.message);
+    else { toast.success("Member removed from the club (their history was kept)"); qc.invalidateQueries({ queryKey: ["club-members"] }); }
   };
 
   /**

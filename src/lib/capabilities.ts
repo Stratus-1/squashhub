@@ -192,7 +192,7 @@ export const CAPABILITY_META: Record<Capability, CapabilityMeta> = {
   },
   ladder: {
     slug: "ladder",
-    label: "Ladder & Ranking",
+    label: "Club Rankings",
     question: "Do you run a club ladder?",
     description: "Ladder positions, challenges and ranking rules. Switch off to hide the ladder from members while you set it up — admins always keep access.",
     group: "competition",
@@ -209,7 +209,7 @@ export const CAPABILITY_META: Record<Capability, CapabilityMeta> = {
     group: "competition",
     requires: ["ladder"],
     defaultOn: false,
-    tabs: ["ranking-points"],
+    tabs: [],
   },
   visitors: {
     slug: "visitors",

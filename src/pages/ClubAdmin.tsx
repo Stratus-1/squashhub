@@ -14,7 +14,6 @@ import { Navigate } from "react-router-dom";
 import { Building2, Users, Trophy, DollarSign, Settings, ListOrdered, Medal, Landmark, LayoutGrid, Banknote, Beer, UserCheck, Globe, ShieldCheck, Mail, Sparkles, CreditCard, MessageCircle, Router, ScrollText, HeartHandshake, Zap, ChevronsUpDown, Info, Megaphone } from "lucide-react";
 import { ClubTournamentBeta } from "@/components/smart-builder/ClubTournamentBeta";
 import { useSetupStatus, type SetupStatusMap } from "@/hooks/use-setup-status";
-import { RankingPointsTab } from "@/components/club-admin/RankingPointsTab";
 import { RulesTab } from "@/components/club-admin/RulesTab";
 import { SkillsDirectoryTab } from "@/components/club-admin/SkillsDirectoryTab";
 
@@ -23,7 +22,7 @@ import { FinanceTab } from "@/components/club-admin/FinanceTab";
 import { BankingTab } from "@/components/club-admin/BankingTab";
 import { CourtsTab } from "@/components/club-admin/CourtsTab";
 import { MembersTab } from "@/components/club-admin/MembersTab";
-import { LadderTab } from "@/components/club-admin/LadderTab";
+import { ClubRankingsTab } from "@/components/club-admin/ClubRankingsTab";
 import { LeaguesTab } from "@/components/club-admin/LeaguesTab";
 import { FeesTab } from "@/components/club-admin/FeesTab";
 import { TournamentPlanner } from "@/components/tournaments/TournamentPlanner";
@@ -100,8 +99,7 @@ const SETUP_TABS: AdminTab[] = [
   { value: "whatsapp", label: "Messaging", icon: MessageCircle, color: "green", noStatus: true, capability: "whatsapp" },
   { value: "subscription", label: "Subscription", icon: CreditCard, color: "emerald", noStatus: true },
   { value: "devices", label: "IoT / Shelly", icon: Zap, permission: "devices", color: "sky", noStatus: true, capability: "gadgets" },
-  { value: "ladder", label: "Ladder & Ranking", icon: ListOrdered, permission: "ladder", color: "orange", noStatus: true, capability: "ladder" },
-  { value: "ranking-points", label: "Player Ratings", icon: Sparkles, permission: "ladder", color: "yellow", noStatus: true, capability: "ranking_points" },
+  { value: "ladder", label: "Club Rankings", icon: ListOrdered, permission: "ladder", color: "orange", noStatus: true, capability: "ladder" },
   { value: "router", label: "Member Wi-Fi", icon: Router, color: "cyan", noStatus: true, capability: "wifi" },
 ];
 
@@ -134,8 +132,7 @@ const TAB_DESCRIPTIONS: Record<string, string> = {
   whatsapp: "Member messaging channels and costs",
   subscription: "Your SquashHub plan and billing",
   devices: "Lights, doors and connected gadgets",
-  ladder: "Ladder order and ranking moves",
-  "ranking-points": "Player rating points",
+  ladder: "Ladder, ratings and ranking rules in one place",
   router: "Member Wi-Fi access",
   members: "Member roster and details",
   users: "App logins linked to members",
@@ -169,11 +166,12 @@ export default function ClubAdmin() {
   const [searchParams] = useSearchParams();
   // Phones without an explicit tab open on the Operations / Setup menu instead
   // of the Features page; desktop keeps the sidebar plus the Features default.
-  const [activeTab, setActiveTab] = useState(() => searchParams.get("tab")
+  const [activeTab, setActiveTab] = useState(() => (searchParams.get("tab") === "ranking-points" ? "ladder" : searchParams.get("tab"))
     || (typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px)").matches ? "" : "features"));
   useEffect(() => {
     const t = searchParams.get("tab");
-    if (t) setActiveTab(t === "champs_beta" ? "champs" : t);
+    // "ranking-points" was the separate Player Ratings page; it now lives inside Club Rankings.
+    if (t) setActiveTab(t === "champs_beta" ? "champs" : t === "ranking-points" ? "ladder" : t);
   }, [searchParams]);
 
   const baseClub = data?.club;
@@ -301,8 +299,7 @@ export default function ClubAdmin() {
       case "members": return <MembersTab clubId={club.id} />;
       case "users": return <UsersTab clubId={club.id} />;
       case "visitors": return <VisitorsTab clubId={club.id} />;
-      case "ladder": return <LadderTab clubId={club.id} />;
-      case "ranking-points": return <RankingPointsTab clubId={club.id} />;
+      case "ladder": return <ClubRankingsTab clubId={club.id} />;
       case "leagues": return <LeaguesTab clubId={club.id} />;
       case "champs":
       case "champs_beta":

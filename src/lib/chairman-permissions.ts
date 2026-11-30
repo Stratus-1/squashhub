@@ -21,3 +21,12 @@ export function chairmanCapabilityAllowed(capability: string): boolean {
 export function chairmanMayEditFeeCategories(isChairman: boolean, canChangeFinance: boolean): boolean {
   return canChangeFinance || isChairman;
 }
+/** True when one of the login's own member records is the club's Chairman or Vice Chairman. */
+export function holdsChairOffice(
+  ownMemberIds: string[],
+  offices: { chairman_member_id?: string | null; vice_chairman_member_id?: string | null } | null | undefined,
+): boolean {
+  if (!offices) return false;
+  const chairs = [offices.chairman_member_id, offices.vice_chairman_member_id].filter(Boolean) as string[];
+  return ownMemberIds.some((id) => chairs.includes(id));
+}

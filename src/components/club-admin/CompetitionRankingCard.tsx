@@ -182,7 +182,7 @@ export function CompetitionRankingCard({
           <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0 text-destructive" />
           <p className="text-[11px] text-destructive">
             {clubOff
-              ? "Ratings are switched off for this club, so no rating changes will be awarded. Turn them on under Ladder & Ranking."
+              ? "Ratings are switched off for this club, so no rating changes will be awarded. Turn them on under Club Rankings."
               : `Rating changes from ${sourceLabel} results are switched off for this club, so nothing will be awarded. Enable it under Ladder & Ranking.`}
 
           </p>

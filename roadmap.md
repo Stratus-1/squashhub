@@ -1,4 +1,7 @@
 # Roadmap
+- [x] Chairman full member admin: must see suspended/resigned/all statuses, and see stats and other information when viewing another member (Susan, Nelspruit). — fixed in app (banner + stats when viewing a member); not yet confirmed on Susan's own login.
+- [x] Check whether the Chairman can delete members and visitors; they must be able to. Fix if blocked.
+- [x] Unified Club Rankings: audit, merged admin screen, provisional rating engine + sandbox + tests, seed preview; live recalculation stays behind an off switch pending approval. — built; open decisions reported to Willem.
 - [x] Nelspruit internal league games added to member stats: 581 name-only Singles/Doubles results linked to member records (audited); ladder, points, scores and league tables verified unchanged.
 - [x] Make the ladder rating label smaller and a contrasting colour; signed-in check confirms 11px amber ratings beside 14px names, values unchanged and preview build OK.
 - [x] Display existing active club ratings beside players on the member pyramid/list and admin ladder, without overwriting earned points or ladder positions; 23 focused tests and preview build pass.

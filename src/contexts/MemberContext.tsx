@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from "react";
+import { holdsChairOffice } from "@/lib/chairman-permissions";
 import { useAuth } from "@/contexts/AuthContext";
 import { useClubContext } from "@/contexts/ClubContext";
 import { useMyClub } from "@/hooks/use-club";
@@ -116,15 +117,21 @@ export function MemberProvider({ children }: { children: ReactNode }) {
 
         const myMembership = (ownMembers || [])[0] as any;
 
-        // Captain is league-scoped only. Officer positions (chairman/secretary/club_captain)
-        // are auto-assigned the matching permission role on the server, but that role can be
-        // revoked or changed by an admin — so we no longer hardcode them as full admin here.
+        // Captain is league-scoped only. Other officer positions follow their (revocable) permission
+        // role; only the Chairman / Vice Chairman are treated as member admins here (see below).
         let adminRole = myMembership?.role === "admin";
         if (!adminRole) {
           // Platform super-admins have no membership row at the club, but must
           // still be able to view-as any member.
           const { data: isPlatform } = await (supabase.rpc as any)("is_platform_admin", { _user_id: user.id });
           if (isPlatform) adminRole = true;
+        }
+        if (!adminRole && myMembership) {
+          // The Chairman / Vice Chairman has full member administration (view any member,
+          // every status) even on a normal member record; finance stays view-only elsewhere.
+          const { data: offices } = await fromExt("clubs")
+            .select("chairman_member_id, vice_chairman_member_id").eq("id", club.id).maybeSingle();
+          if (holdsChairOffice(((ownMembers || []) as any[]).map((m) => m.id), offices as any)) adminRole = true;
         }
         setIsAdmin(adminRole);
 

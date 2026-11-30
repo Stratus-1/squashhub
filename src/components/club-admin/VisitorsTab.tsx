@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { memberRemovalNeedsRetire } from "@/lib/member-removal";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fromExt } from "@/lib/supabase-ext";
 import { Card } from "@/components/ui/card";
@@ -263,7 +264,7 @@ export function VisitorsTab({ clubId }: { clubId: string }) {
           // A visitor with history (matches, tournament entries, payments) cannot be
           // erased without destroying those records — retire the record instead so it
           // drops off the list while the history stays intact.
-          const hasHistory = String((error as any).code) === "23503";
+          const hasHistory = memberRemovalNeedsRetire(error);
           if (!hasHistory) throw error;
           const { error: retireError } = await fromExt("club_members")
             .update({ status: "resigned" })

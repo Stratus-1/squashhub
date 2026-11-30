@@ -836,10 +836,11 @@ export function LadderTab({ clubId }: { clubId: string }) {
               setRatingReview(null);
               setSearchParams((current) => {
                 const next = new URLSearchParams(current);
-                next.set("tab", "ranking-points");
+                next.set("tab", "ladder");
+                next.set("view", "ratings");
                 return next;
               });
-            }}>Open Player Ratings</AlertDialogAction>
+            }}>Open Ratings</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

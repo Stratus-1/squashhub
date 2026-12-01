@@ -1,6 +1,7 @@
 ## 2026-12-01 — Mobile doubles standings show points beside wrapped names
 - Owner reported that long doubles names pushed all points off a phone screen. Bells standings now use a compact fixed phone table, short For / Agst headings and one partner per line where a pair contains ` & `; the secondary fixed draw-position column is hidden on phones to leave readable name width. Singles and desktop remain unchanged, with horizontal scrolling retained as a fallback.
-- Display only: saved player names, fixtures, rankings, pools and results are untouched. All 6 focused rendering regressions pass. Signed-in 384px No Frills Mixed verification shows both partners, P / For / Agst and 269px table width with no horizontal overflow or page errors; preview build OK.
+- Follow-up: applied the identical compact Bells layout to single-pool categories after the owner spotted Ladies had been missed; both single-pool and combined multi-pool standings now share the same name wrapping and phone columns.
+- Display only: saved player names, fixtures, rankings, pools and results are untouched. All 7 focused rendering regressions pass. Signed-in 384px No Frills Mens, Ladies and Mixed verification shows both partners, P / For / Agst and 269px table width with no horizontal overflow or page errors; preview build OK.
 
 ## 2026-12-01 — Vertical pool names in combined round-robin standings
 - Owner requested sideways pool names in the combined standings' first column. Pool labels now use vertical writing in a narrow centred cell; names, rankings, fixtures, pool groupings and results are unchanged.

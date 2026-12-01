@@ -2247,6 +2247,7 @@ export type Database = {
           confirmed_at: string | null
           confirmed_by: string | null
           created_at: string
+          earned_period: string | null
           id: string
           period: string
           status: string
@@ -2257,6 +2258,7 @@ export type Database = {
           confirmed_at?: string | null
           confirmed_by?: string | null
           created_at?: string
+          earned_period?: string | null
           id?: string
           period: string
           status?: string
@@ -2267,6 +2269,7 @@ export type Database = {
           confirmed_at?: string | null
           confirmed_by?: string | null
           created_at?: string
+          earned_period?: string | null
           id?: string
           period?: string
           status?: string
@@ -23031,7 +23034,23 @@ export type Database = {
         Returns: string
       }
       _bar_order_json: { Args: { _order_id: string }; Returns: Json }
+      _bar_payroll_expense_month: {
+        Args: { _club: string; _cutoff: string; _since: string }
+        Returns: string
+      }
       _bar_payroll_period: { Args: { _club_id: string }; Returns: string }
+      _bar_payroll_post: {
+        Args: {
+          _account: Database["public"]["Enums"]["gl_account"]
+          _amount: number
+          _club: string
+          _description: string
+          _earned: string
+          _paid: string
+          _ref: string
+        }
+        Returns: undefined
+      }
       _bar_payroll_since: { Args: { _club_id: string }; Returns: string }
       _bar_prepare_payroll_runs: { Args: never; Returns: number }
       _bar_prepare_tip: {

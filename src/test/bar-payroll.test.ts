@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { isPayrollAmountInput, payrollAmount, payrollLineError, payrollLinePayable, payrollErrorMessage } from "@/lib/bar/payroll";
+import { isPayrollAmountInput, payrollAmount, payrollLineError, payrollLinePayable, payrollErrorMessage, payrollExpensePeriod } from "@/lib/bar/payroll";
+
+describe("payroll earned month", () => {
+  it("uses November for November work paid in the December cycle", () => {
+    expect(payrollExpensePeriod({ period: "2026-12-01", earned_period: "2026-11-01" })).toBe("2026-11-01");
+  });
+  it("retains the reviewed month without changing the payout cycle", () => {
+    const run = { period: "2026-12-01", earned_period: "2026-12-01" };
+    expect(payrollExpensePeriod(run, "2026-11")).toBe("2026-11-01");
+    expect(run.period).toBe("2026-12-01");
+  });
+  it("preserves historical labels without a saved earned month", () => {
+    expect(payrollExpensePeriod({ period: "2026-10-01" })).toBe("2026-10-01");
+  });
+});
 
 describe("payroll database error extraction", () => {
   it("extracts a plain database error object rather than discarding it", () => {

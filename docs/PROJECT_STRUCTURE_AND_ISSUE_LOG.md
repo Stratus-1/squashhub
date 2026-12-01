@@ -1,3 +1,8 @@
+## 2026-12-01 — November payroll expenses paid in December
+- Owner approved Expense Nov, bank Dec for Uitsig's R12,418.90 November payroll paid 1 December. Corrected only that run: R8,410.40 salary_wages and R4,008.50 bar_cost_of_sales at November month-end, creditors accrual/settlement; original Bank credits, dates, references and staff payouts unchanged. Audit records approval; no member balances changed.
+- Migration 0563 separates earned_period from payout-cycle period. Existing authorized confirmation retains all guards and uses private posting; work-month review and downloaded reports use earned month while recording actual payment date. Older clients still default from club-scoped unpaid attendance; other historical runs are untouched.
+- All 22 focused tests pass, including rollback-only installed-accounting-body regressions (actor lookup stubbed, no grants changed) for November expense/December Bank, same-month payment and private-helper isolation. Signed-in Uitsig previous payout shows November 2026, paid 2026/12/01; downloaded PDF verifies R8,410.40 salary, R4,008.50 tips and R12,418.90 total. Month-worked input and preview verified without processing. Shared web/PWA/native payroll writer remains authoritative; no new native API or real test payout.
+
 ## 2026-11-30 — Nelspruit internal league games missing from member stats
 - Symptom: member stats left out 572 Singles League and 17 Doubles League games.
 - Finding: those `league_match_results` rows stored only player names / league numbers (member ids NULL); stats read member-linked rows only. Doubles fixtures also had no team rows.

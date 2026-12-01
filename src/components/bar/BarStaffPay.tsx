@@ -3,7 +3,7 @@ import { useFinancialAccess } from "@/hooks/use-financial-access";
  * Bar staff pay — monthly salaries and the monthly tips+salary payout.
  * On the club's chosen pay day a payout run is prepared automatically;
  * management reviews, adjusts and confirms it here. Confirming settles each
- * person's outstanding tips and records salary + tips under Bar cost of sales.
+ * person's outstanding tips; expense month and bank payment date stay separate.
  */
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { isPayrollAmountInput, payrollAmount, payrollLineError, payrollLinePayable, payrollErrorMessage, suggestedPay, editPayrollReview, type PayrollReview, type PayBasis } from "@/lib/bar/payroll";
+import { isPayrollAmountInput, payrollAmount, payrollLineError, payrollLinePayable, payrollErrorMessage, payrollExpensePeriod, suggestedPay, editPayrollReview, type PayrollReview, type PayBasis } from "@/lib/bar/payroll";
 import { StaffAttendanceLog } from "@/components/bar/StaffAttendanceLog";
 import { TipTransferDialog } from "@/components/bar/TipTransferDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -23,10 +23,10 @@ const basisLabel = (b?: PayBasis | string | null) => b === "hourly" ? "Per hour"
 
 interface StaffPay { id: string; name: string; pay_basis: PayBasis; salary: number; shift_rate: number; hourly_rate: number; hours: number; shifts: number; earned: number; paid: number; remaining: number }
 interface PayrollLine { id: string; staff_id: string; name: string; salary: number; tips: number; pay_basis?: PayBasis; hours?: number; hourly_rate?: number; shifts?: number | null; shift_rate?: number | null; calculated_salary?: number | null }
-interface PendingRun { id: string; period: string; lines: PayrollLine[] }
+interface PendingRun { id: string; period: string; earned_period?: string | null; lines: PayrollLine[] }
 interface PayrollReviewSnapshot { original?: { hours: number; shifts: number; rate: number; salary: number; tips: number }; approved?: { quantity: number; rate: number; salary: number; tips: number; total: number } }
-interface ConfirmedRun { id: string; period: string; confirmed_at: string; lines: { review?: PayrollReviewSnapshot; name: string; salary: number; tips: number; pay_basis?: PayBasis; hours?: number; hourly_rate?: number; shifts?: number | null; shift_rate?: number | null; calculated_salary?: number | null }[] }
-interface Overview { payday: number | null; opening?: string; shifts_since?: string; staff: StaffPay[]; pending_run: PendingRun | null; confirmed_runs: ConfirmedRun[] }
+interface ConfirmedRun { id: string; period: string; earned_period?: string | null; confirmed_at: string; lines: { review?: PayrollReviewSnapshot; name: string; salary: number; tips: number; pay_basis?: PayBasis; hours?: number; hourly_rate?: number; shifts?: number | null; shift_rate?: number | null; calculated_salary?: number | null }[] }
+interface Overview { payday: number | null; suggested_earned_period?: string; opening?: string; shifts_since?: string; staff: StaffPay[]; pending_run: PendingRun | null; confirmed_runs: ConfirmedRun[] }
 
 const money = (n: number) => `R${Number(n).toFixed(2)}`;
 const monthLabel = (period: string) => new Date(`${period}T00:00:00`).toLocaleDateString("en-ZA", { month: "long", year: "numeric" });
@@ -40,6 +40,7 @@ export function BarStaffPay({ clubId }: { clubId: string }) {
   const [basisEdits, setBasisEdits] = useState<Record<string, PayBasis>>({});
   const [lineEdits, setLineEdits] = useState<Record<string, PayrollReview> | null>(null);
   const [previewMonthEnd, setPreviewMonthEnd] = useState(false);
+  const [earnedMonth, setEarnedMonth] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [hoursFor, setHoursFor] = useState<{ id: string; name: string } | null>(null);
   const [moveFrom, setMoveFrom] = useState<StaffPay | null>(null);
@@ -89,7 +90,7 @@ export function BarStaffPay({ clubId }: { clubId: string }) {
     finally { setBusy(false); }
   }
 
-  const previewRun: PendingRun | null = data ? { id: "preview", period: new Intl.DateTimeFormat("sv-SE", { timeZone: "Africa/Johannesburg", year: "numeric", month: "2-digit" }).format(new Date()) + "-01", lines: data.staff.map(p => ({ id: p.id, staff_id: p.id, name: p.name, pay_basis: p.pay_basis, hours: p.hours, shifts: p.shifts, hourly_rate: p.hourly_rate, shift_rate: p.shift_rate, salary: suggestedPay(p.pay_basis, p.salary, p.shift_rate, p.shifts, p.hourly_rate, p.hours), tips: Math.max(0, Number(p.remaining)), calculated_salary: suggestedPay(p.pay_basis, p.salary, p.shift_rate, p.shifts, p.hourly_rate, p.hours) })) } : null;
+  const previewRun: PendingRun | null = data ? { id: "preview", earned_period: data.suggested_earned_period, period: new Intl.DateTimeFormat("sv-SE", { timeZone: "Africa/Johannesburg", year: "numeric", month: "2-digit" }).format(new Date()) + "-01", lines: data.staff.map(p => ({ id: p.id, staff_id: p.id, name: p.name, pay_basis: p.pay_basis, hours: p.hours, shifts: p.shifts, hourly_rate: p.hourly_rate, shift_rate: p.shift_rate, salary: suggestedPay(p.pay_basis, p.salary, p.shift_rate, p.shifts, p.hourly_rate, p.hours), tips: Math.max(0, Number(p.remaining)), calculated_salary: suggestedPay(p.pay_basis, p.salary, p.shift_rate, p.shifts, p.hourly_rate, p.hours) })) } : null;
   const run = previewMonthEnd ? previewRun : data?.pending_run ?? null;
   const edits = useMemo(() => lineEdits ?? Object.fromEntries((run?.lines ?? []).map(l => [l.id, { quantity: String(Number(l.pay_basis === "hourly" ? l.hours ?? 0 : l.pay_basis === "shift" ? l.shifts ?? 0 : 1).toFixed(l.pay_basis === "shift" ? 0 : 2)), rate: Number(l.pay_basis === "hourly" ? l.hourly_rate ?? 0 : l.pay_basis === "shift" ? l.shift_rate ?? 0 : l.salary).toFixed(2), salary: Number(l.salary).toFixed(2), tips: Number(l.tips).toFixed(2), total: (Number(l.salary) + Number(l.tips)).toFixed(2) }])), [lineEdits, run]);
   const lineErrors = useMemo(() => Object.fromEntries((run?.lines ?? []).map(l => {
@@ -113,14 +114,16 @@ export function BarStaffPay({ clubId }: { clubId: string }) {
   });
 
   async function submitLines(runId: string, mapId: (l: PendingRun["lines"][number]) => string | undefined, src: PendingRun) {
-    const lines = src.lines.flatMap(l => { const id = mapId(l); if (!id) return []; return [{ id, salary: payrollAmount(edits[l.id]?.salary ?? "0") || 0, tips: payrollAmount(edits[l.id]?.tips ?? "0") || 0, quantity: Number(edits[l.id]?.quantity ?? 0), rate: payrollAmount(edits[l.id]?.rate ?? "0") || 0 }]; });
+    const expensePeriod = payrollExpensePeriod(src, earnedMonth);
+    const lines = src.lines.flatMap(l => { const id = mapId(l); if (!id) return []; return [{ id, earned_period: expensePeriod, salary: payrollAmount(edits[l.id]?.salary ?? "0") || 0, tips: payrollAmount(edits[l.id]?.tips ?? "0") || 0, quantity: Number(edits[l.id]?.quantity ?? 0), rate: payrollAmount(edits[l.id]?.rate ?? "0") || 0 }]; });
     const { error } = await supabase.rpc("bar_confirm_payroll_run" as any, { _run_id: runId, _lines: lines });
     if (error) throw error;
-    downloadPayrollReport(monthLabel(src.period), reportLines(src));
+    downloadPayrollReport(monthLabel(expensePeriod), reportLines(src));
     setLineEdits(null);
+    setEarnedMonth(null);
     setPreviewMonthEnd(false);
     await refresh();
-    toast.success(`Payroll for ${monthLabel(src.period)} processed — salaries and tips recorded under Cost of sales — Bar`);
+    toast.success(`Payroll for ${monthLabel(expensePeriod)} processed — bank payment recorded today`);
   }
 
   async function confirmRun() {
@@ -217,13 +220,17 @@ export function BarStaffPay({ clubId }: { clubId: string }) {
       <StaffAttendanceLog clubId={clubId} />
       <Dialog open={Boolean(hoursFor)} onOpenChange={o => { if (!o) setHoursFor(null); }}><DialogContent className="max-w-2xl"><DialogHeader><DialogTitle>Shifts · {hoursFor?.name}</DialogTitle><DialogDescription>Edit From–To times per date (Johannesburg time). A reason is required and kept.</DialogDescription></DialogHeader>{hoursFor && <StaffAttendanceLog clubId={clubId} focusName={hoursFor.name} focusStaffId={hoursFor.id} />}</DialogContent></Dialog>
       <TipTransferDialog clubId={clubId} from={moveFrom} staff={data?.staff ?? []} onClose={() => setMoveFrom(null)} />
-      <Button variant="outline" disabled={busy || !data} onClick={() => { setLineEdits(null); setPreviewMonthEnd(v => !v); }}>{previewMonthEnd ? "Close month-end preview" : "Run month end — preview"}</Button>
+      <Button variant="outline" disabled={busy || !data} onClick={() => { setLineEdits(null); setEarnedMonth(null); setPreviewMonthEnd(v => !v); }}>{previewMonthEnd ? "Close month-end preview" : "Run month end — preview"}</Button>
 
       {run && (
         <Card className="p-4 space-y-3 border-primary/40">
           <div>
-            <h3 className="text-sm font-semibold">{previewMonthEnd ? "Month-end preview" : "Payout ready"} — {monthLabel(run.period)}</h3>
+            <h3 className="text-sm font-semibold">{previewMonthEnd ? "Month-end preview" : "Payout ready"} — {monthLabel(payrollExpensePeriod(run, earnedMonth))}</h3>
             <p className="text-xs text-muted-foreground">{previewMonthEnd ? "Check accrued pay and outstanding tips so far. No payout is prepared or processed." : "Review hours, rate, pay and tips before confirming the bank payout."}</p>
+            <div className="mt-2 space-y-1">
+              <Label htmlFor="payroll-earned-month">Month worked</Label>
+              <Input id="payroll-earned-month" type="month" className="h-9 w-44" value={payrollExpensePeriod(run, earnedMonth).slice(0, 7)} disabled={!canChange || busy} onChange={e => setEarnedMonth(e.target.value || null)} />
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
@@ -257,7 +264,7 @@ export function BarStaffPay({ clubId }: { clubId: string }) {
             </table>
           </div>
           {previewMonthEnd
-            ? <div className="space-y-1"><Button onClick={processPreview} disabled={!canChange || busy || hasLineErrors}>Process payroll & generate report</Button><p className="text-[11px] text-muted-foreground">Records these salaries and tips under Cost of sales — Bar and downloads the paymaster report.</p></div>
+            ? <div className="space-y-1"><Button onClick={processPreview} disabled={!canChange || busy || hasLineErrors}>Process payroll & generate report</Button><p className="text-[11px] text-muted-foreground">Salaries: Salaries &amp; Wages · Tips: Bar cost of sales · Bank: payment date.</p></div>
             : <Button onClick={confirmRun} disabled={!canChange || busy || hasLineErrors}>Confirm payout & generate report</Button>}
         </Card>
       )}
@@ -267,8 +274,8 @@ export function BarStaffPay({ clubId }: { clubId: string }) {
           <h3 className="text-sm font-semibold">Previous payouts</h3>
           {data?.confirmed_runs.map(r => (
             <details key={r.id} className="border rounded-md p-2">
-              <summary className="text-xs font-medium cursor-pointer">{monthLabel(r.period)} — confirmed {new Date(r.confirmed_at).toLocaleDateString("en-ZA")}</summary>
-              <Button size="sm" variant="outline" className="mt-2" onClick={() => downloadPayrollReport(monthLabel(r.period), r.lines.map(l => ({ name: l.name, basis: basisLabel(l.pay_basis), quantity: l.pay_basis === "hourly" ? `${Number(l.hours ?? 0).toFixed(2)} h` : l.pay_basis === "shift" ? `${l.shifts ?? 0}` : "", salary: Number(l.salary), tips: Number(l.tips) })), new Date(r.confirmed_at))}>Download paymaster report</Button>
+              <summary className="text-xs font-medium cursor-pointer">{monthLabel(payrollExpensePeriod(r))} — paid {new Date(r.confirmed_at).toLocaleDateString("en-ZA", { timeZone: "Africa/Johannesburg" })}</summary>
+              <Button size="sm" variant="outline" className="mt-2" onClick={() => downloadPayrollReport(monthLabel(payrollExpensePeriod(r)), r.lines.map(l => ({ name: l.name, basis: basisLabel(l.pay_basis), quantity: l.pay_basis === "hourly" ? `${Number(l.hours ?? 0).toFixed(2)} h` : l.pay_basis === "shift" ? `${l.shifts ?? 0}` : "", salary: Number(l.salary), tips: Number(l.tips) })), new Date(r.confirmed_at))}>Download paymaster report</Button>
               <table className="w-full text-xs mt-2">
                 <tbody>{r.lines.map((l, i) => (
                   <tr className="border-b last:border-0" key={i}><td className="py-1">{l.name}</td><td className="text-right tabular-nums px-1">{l.pay_basis === "hourly" ? `${Number(l.hours ?? 0).toFixed(2)} h · ` : l.pay_basis === "shift" ? `${l.shifts ?? 0} shifts · ` : ""}Pay {money(l.salary)}{l.review?.original && <p className="text-muted-foreground">Original pay {money(l.review.original.salary)} · Rate {money(l.review.original.rate)}</p>}{l.review?.approved && <p className="text-muted-foreground">Approved {l.review.approved.quantity} × {money(l.review.approved.rate)} · Total {money(l.review.approved.total)}</p>}</td><td className="text-right tabular-nums px-1">Tips {money(l.tips)}</td></tr>

@@ -50,3 +50,8 @@ export function payrollErrorMessage(error: unknown, fallback: string): string {
   }
   return fallback;
 }
+
+/** Expense month is independent of the unique payout-cycle key. */
+export function payrollExpensePeriod(run: { period: string; earned_period?: string | null }, selectedMonth?: string | null): string {
+  return selectedMonth ? `${selectedMonth}-01` : run.earned_period ?? run.period;
+}

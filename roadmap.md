@@ -1,4 +1,6 @@
 # Roadmap
+- [x] No Frills QR visibility: both days contain 32 games but daily_schedule.released is empty; explained that Release Tuesday/Wednesday makes them public. No release or notices made.
+- [x] Approved payroll expense Nov / Bank Dec: corrected only Uitsig's R12,418.90 run with November expenses and creditors accrual/December settlement; original Bank credits and staff payouts unchanged. Future month-worked review and 22 passing tests; signed-in November report downloaded and totals/payment date verified. No real test payout.
 - [x] Chairman full member admin: must see suspended/resigned/all statuses, and see stats and other information when viewing another member (Susan, Nelspruit). — fixed in app (banner + stats when viewing a member); not yet confirmed on Susan's own login.
 - [x] Check whether the Chairman can delete members and visitors; they must be able to. Fix if blocked.
 - [x] Unified Club Rankings: audit, merged admin screen, provisional rating engine + sandbox + tests, seed preview; live recalculation stays behind an off switch pending approval. — built; open decisions reported to Willem.

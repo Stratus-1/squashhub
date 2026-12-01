@@ -7,7 +7,7 @@ import { TournamentInteractiveViewer } from "@/components/tournaments/viewer/Tou
 import { FixtureCalendar } from "@/components/tournaments/FixtureCalendar";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { WhenTag } from "@/components/tournaments/SwissPositionGrid";
-import { Trophy, Utensils } from "lucide-react";
+import { Trophy } from "lucide-react";
 import { rrCurrentHonours, type RRPoolView, type RRRound } from "@/lib/tournaments/round-robin-view";
 import { allocationAfterDeadline } from "@/lib/tournaments/uitsig-ladies-b-round-labels";
 
@@ -19,6 +19,15 @@ const ROUND_STATUS: Record<RRRound["status"], string> = { complete: "Complete", 
 /** Status accent colours, same palette as the Swiss round panels. */
 const ROUND_STATUS_VAR: Record<RRRound["status"], string> = { complete: "--success", in_progress: "--warning", not_started: "--round-1" };
 
+/** Wooden spoon mark (no spoon in the icon set). */
+function SpoonIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <ellipse cx="16.5" cy="7.5" rx="3.6" ry="5" transform="rotate(45 16.5 7.5)" fill="currentColor" fillOpacity="0.25" />
+      <path d="M13.4 10.6 3.5 20.5" />
+    </svg>
+  );
+}
 /** Current champion leader / wooden spooner for one category (all its pools). Display only. */
 export function RRHonoursStrip({ views }: { views: RRPoolView[] }) {
   const h = rrCurrentHonours(views);
@@ -32,7 +41,7 @@ export function RRHonoursStrip({ views }: { views: RRPoolView[] }) {
         <div className={cell} data-testid="rr-honours-leader"><Trophy className="h-4 w-4 shrink-0 text-primary" aria-hidden />
           <div className="min-w-0"><div className="text-[10px] uppercase tracking-wide text-muted-foreground">{h.final ? "Champion leader" : "Current champion leader"}</div>
             <div className="truncate font-semibold">{h.leader.name} <span className="font-normal text-muted-foreground">· {value(h.leader)}</span></div></div></div>
-        <div className={cell} data-testid="rr-honours-spooner"><Utensils className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+        <div className={cell} data-testid="rr-honours-spooner"><SpoonIcon className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-500" />
           <div className="min-w-0"><div className="text-[10px] uppercase tracking-wide text-muted-foreground">{h.final ? "Wooden spooner" : "Current wooden spooner"}</div>
             <div className="truncate font-semibold">{h.spooner.name} <span className="font-normal text-muted-foreground">· {value(h.spooner)}</span></div></div></div>
       </div>

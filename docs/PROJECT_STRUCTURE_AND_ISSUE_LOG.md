@@ -1,3 +1,7 @@
+## 2026-12-01 — Vertical pool names in combined round-robin standings
+- Owner requested sideways pool names in the combined standings' first column. Pool labels now use vertical writing in a narrow centred cell; names, rankings, fixtures, pool groupings and results are unchanged.
+- Signed-in 384px No Frills Mixed standings verified Mixed A / Mixed B vertical with no page errors. Focused round-robin rendering and standings regressions run; the existing zoom test passed on isolated rerun after one timeout. Preview build OK; no data or notification changes.
+
 ## 2026-12-01 — No Frills men's category display name
 - Owner requested the category formerly labelled Men A be named like the other doubles categories. Removed only the saved `categoryLabels.Mens` display override and reset its original setup label to Mens; the existing group label now displays Mens · Doubles. The Men A / Men B pool names remain intentional and unchanged.
 - Audited owner-approved data correction on No Frills Doubles (`47997e49-9378-4a8e-a55c-82d0613cf4e8`). Signed-in standings verification shows the corrected category tab and heading with no page errors; all 151 games, 376 registrations and 44 pairs remain intact. No results, schedules, payments or messages changed.

@@ -97,7 +97,7 @@ export function RoundRobinPilotView({ title, view, calendar, matrixOnly = false,
               <div key={rd.label} data-round-tone={ri % 5 + 1} className="round-panel border border-border border-l-4">
                 <div className="round-header flex flex-wrap items-center gap-2 px-2 py-1 font-semibold">
                   <span>{rd.label}</span><Badge variant="outline" className="text-[10px]">{ROUND_STATUS[rd.status]}</Badge>
-                  {rd.sittingOut.length > 0 && <span className="ml-auto text-[11px] font-normal text-muted-foreground">Sitting out: {rd.sittingOut.join(", ")}</span>}
+                  {rd.sittingOut.length > 0 && <span className="ml-auto text-[11px] font-normal text-muted-foreground">{pointsScoring ? "Not scheduled" : "Sitting out"}: {rd.sittingOut.join(", ")}</span>}
                 </div>
                 <table className="w-full border-collapse">
                   <thead><tr className="text-left text-muted-foreground"><th className="px-2">Pos</th><th className="px-2">Player</th><th className="px-2">v</th><th className="px-2">Pos</th><th className="px-2">Player</th><th className="px-2">Result</th><th className="px-2">Score</th><th className="px-2">Day / time · court</th></tr></thead>
@@ -179,7 +179,7 @@ export function RoundRobinCleanView({ view, group, groupLabel }: { view: RRPoolV
                       <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: `hsl(var(${ROUND_STATUS_VAR[rd.status]}))` }} />{ROUND_STATUS[rd.status]}
                     </span>
                   </div>
-                  {rd.sittingOut.length > 0 && <div className="text-[11px] font-normal text-muted-foreground">Bye: {rd.sittingOut.join(", ")}</div>}
+                  {rd.sittingOut.length > 0 && <div className="text-[11px] font-normal text-muted-foreground">{pointsScoring ? "Not scheduled" : "Bye"}: {rd.sittingOut.join(", ")}</div>}
                 </th>
               </tr>
               <tr className="text-left text-[11px] text-muted-foreground">
@@ -329,7 +329,7 @@ export function RoundRobinCombinedCleanView({ pools }: { pools: { view: RRPoolVi
               <Fragment key={p.group}>
                 <tbody className="border-t-[3px] border-foreground/60">
                   <tr className="riverside-rr-band" data-rr-group={tone}>
-                    <td colSpan={4} className="px-2 py-1 font-semibold">{p.groupLabel}{rd.sittingOut.length > 0 ? <span className="ml-2 text-[11px] font-normal text-muted-foreground">Bye: {rd.sittingOut.join(", ")}</span> : null}</td>
+                    <td colSpan={4} className="px-2 py-1 font-semibold">{p.groupLabel}{rd.sittingOut.length > 0 ? <span className="ml-2 text-[11px] font-normal text-muted-foreground">{p.view.pointsScoring ? "Not scheduled" : "Bye"}: {rd.sittingOut.join(", ")}</span> : null}</td>
                   </tr>
                 </tbody>
                 {rd.matches.map((m) => <RrMatchRows key={m.id} m={m} tone={tone} />)}

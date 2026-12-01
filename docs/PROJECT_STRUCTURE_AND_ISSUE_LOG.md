@@ -1,3 +1,6 @@
+## 2026-12-01 — No Frills unscheduled teams labelled as byes
+- Bells pool round headers now label teams absent from that round as Not scheduled, not Bye. Applied across combined, single-pool and legacy presentations; explicit saved bye fixtures and standard competition displays are unchanged. Presentation only: no fixture, score, schedule or notification writes.
+
 ## 2026-12-01 — November payroll expenses paid in December
 - Owner approved Expense Nov, bank Dec for Uitsig's R12,418.90 November payroll paid 1 December. Corrected only that run: R8,410.40 salary_wages and R4,008.50 bar_cost_of_sales at November month-end, creditors accrual/settlement; original Bank credits, dates, references and staff payouts unchanged. Audit records approval; no member balances changed.
 - Migration 0563 separates earned_period from payout-cycle period. Existing authorized confirmation retains all guards and uses private posting; work-month review and downloaded reports use earned month while recording actual payment date. Older clients still default from club-scoped unpaid attendance; other historical runs are untouched.

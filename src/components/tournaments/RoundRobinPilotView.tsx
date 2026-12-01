@@ -28,6 +28,13 @@ function SpoonIcon({ className }: { className?: string }) {
     </svg>
   );
 }
+/** Keep doubles pairs readable on narrow standings without changing the saved player name. */
+function StandingPlayerName({ name }: { name: string }) {
+  const [first, ...rest] = name.split(/\s+&\s+/);
+  if (!rest.length) return <>{name}</>;
+  return <><span className="block sm:inline">{first}</span><span className="hidden sm:inline"> &amp; </span><span className="block sm:inline">{rest.join(" & ")}</span></>;
+}
+
 /** Current champion leader / wooden spooner for one category (all its pools). Display only. */
 export function RRHonoursStrip({ views }: { views: RRPoolView[] }) {
   const h = rrCurrentHonours(views);
@@ -308,8 +315,8 @@ export function RoundRobinCombinedCleanView({ pools }: { pools: { view: RRPoolVi
       <section className="space-y-2 overflow-x-auto rounded-md border border-border p-2" data-testid="rr-clean-standings">
         <h4 className="font-semibold">Standings{allComplete ? " — final" : " — live"}</h4>
         <p className="text-muted-foreground">"Pos." is the fixed draw position and never moves; Rank updates with each result, within each pool.</p>
-        <div className="overflow-x-auto"><table className="w-full border-collapse">
-          <thead><tr className="text-left text-muted-foreground"><th className="w-8 px-1 text-center">Pool</th><th className="px-2">Rank</th><th className="px-2">Pos.</th><th className="px-2">Player</th><th className="px-2">P</th>{pointsScoring ? <><th className="px-2">Total points</th><th className="px-2">Points against</th></> : <><th className="px-2">W</th><th className="px-2">L</th><th className="px-2">Games</th><th className="px-2">GD</th><th className="px-2">Pts F/A</th></>}</tr></thead>
+        <div className="overflow-x-auto"><table className={cn("w-full border-collapse", pointsScoring && "table-fixed sm:table-auto")}>
+          <thead><tr className="text-left text-muted-foreground"><th className="w-5 px-1 text-center sm:w-8" aria-label="Pool"><span className="hidden sm:inline">Pool</span></th><th className="w-6 px-1 sm:px-2" aria-label="Rank"><span className="sm:hidden">R</span><span className="hidden sm:inline">Rank</span></th><th className={cn("w-8 px-1 sm:px-2", pointsScoring && "hidden sm:table-cell")}>Pos.</th><th className="px-1 sm:px-2">Player</th><th className="w-6 px-1 text-center sm:px-2" aria-label="Games played">P</th>{pointsScoring ? <><th className="w-9 px-1 text-center sm:px-2" aria-label="Total points"><span className="sm:hidden">For</span><span className="hidden sm:inline">Total points</span></th><th className="w-9 px-1 text-center sm:px-2" aria-label="Points against"><span className="sm:hidden">Agst</span><span className="hidden sm:inline">Points against</span></th></> : <><th className="px-1 sm:px-2">W</th><th className="px-1 sm:px-2">L</th><th className="px-1 sm:px-2">Games</th><th className="px-1 sm:px-2">GD</th><th className="px-1 sm:px-2">Pts F/A</th></>}</tr></thead>
           {pools.map((p) => {
             const tone = ((p.group - 1) % 6) + 1;
             const anyPlayed = Object.values(p.view.totals).some((t) => t.played > 0);
@@ -320,11 +327,11 @@ export function RoundRobinCombinedCleanView({ pools }: { pools: { view: RRPoolVi
             <tbody key={p.group}>
               {standings.map((pl, ri) => { const t = p.view.totals[pl.id]; return (
                 <tr key={pl.id} className="riverside-rr-band border-t border-border" data-rr-group={tone} data-testid={`rr-clean-row-${pl.id}`}>
-                  {ri === 0 ? <td rowSpan={standings.length} className="w-8 px-1 py-2 text-center align-middle font-semibold"><span className="inline-block whitespace-nowrap [writing-mode:vertical-rl] rotate-180">{p.groupLabel}</span></td> : null}
-                  <td className="px-2 py-1 font-semibold">{anyPlayed ? p.view.rank[pl.id] ?? "—" : ri + 1}</td><td className="px-2 tabular-nums">{pos(pl.id)}</td>
-                  <td className="px-2 whitespace-nowrap">{pl.name}</td><td className="px-2">{t.played}</td>{pointsScoring ? <><td className="px-2 font-semibold">{t.played ? t.pointsFor : "—"}</td><td className="px-2">{t.played ? t.pointsAgainst : "—"}</td></> : <><td className="px-2">{t.wins}</td><td className="px-2">{t.losses}</td>
-                  <td className="px-2">{t.gamesFor}–{t.gamesAgainst}</td><td className="px-2">{t.gamesFor - t.gamesAgainst}</td>
-                  <td className="px-2 whitespace-nowrap">{t.pointsKnown && t.played ? `${t.pointsFor}/${t.pointsAgainst}` : "—"}</td></>}
+                  {ri === 0 ? <td rowSpan={standings.length} className="w-5 px-1 py-2 text-center align-middle font-semibold sm:w-8"><span className="inline-block whitespace-nowrap [writing-mode:vertical-rl] rotate-180">{p.groupLabel}</span></td> : null}
+                  <td className="px-1 py-1 text-center font-semibold tabular-nums sm:px-2">{anyPlayed ? p.view.rank[pl.id] ?? "—" : ri + 1}</td><td className={cn("px-1 text-center tabular-nums sm:px-2", pointsScoring && "hidden sm:table-cell")}>{pos(pl.id)}</td>
+                  <td className="min-w-0 break-words px-1 py-1 align-top leading-tight whitespace-normal sm:px-2 sm:whitespace-nowrap"><StandingPlayerName name={pl.name} /></td><td className="px-1 text-center tabular-nums sm:px-2">{t.played}</td>{pointsScoring ? <><td className="px-1 text-center font-semibold tabular-nums sm:px-2">{t.played ? t.pointsFor : "—"}</td><td className="px-1 text-center tabular-nums sm:px-2">{t.played ? t.pointsAgainst : "—"}</td></> : <><td className="px-1 sm:px-2">{t.wins}</td><td className="px-1 sm:px-2">{t.losses}</td>
+                  <td className="px-1 sm:px-2">{t.gamesFor}–{t.gamesAgainst}</td><td className="px-1 sm:px-2">{t.gamesFor - t.gamesAgainst}</td>
+                  <td className="px-1 whitespace-nowrap sm:px-2">{t.pointsKnown && t.played ? `${t.pointsFor}/${t.pointsAgainst}` : "—"}</td></>}
                 </tr>); })}
             </tbody>
           ); })}

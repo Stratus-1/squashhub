@@ -55,6 +55,23 @@ describe("Riverside standalone round robin clean view", () => {
     expect(within(screen.getByTestId("rr-clean-round-1")).getAllByText("Bye").length).toBeGreaterThan(0);
     expect(within(screen.getByTestId("rr-clean-row-p5")).getAllByRole("cell")[3].textContent).toBe("0");
   });
+  it("wraps doubles partners and keeps Bells points columns in a compact phone table", () => {
+    const view = buildRoundRobinView({
+      players: [{ id: "a1", name: "Jarrod Cousins & Jordin Phillips" }, { id: "a2", name: "Karla Hunt & Jan-Hendrik Mulder" }],
+      pointsScoring: true,
+      matches: [{ id: "bells", round: 1, a: "a1", b: "a2", winner: "a1", status: "completed", score: "39-22", sideAPoints: 39, sideBPoints: 22 }] as any,
+    });
+    render(<RoundRobinCombinedCleanView pools={[{ view, group: 1, groupLabel: "Mixed A" }]} />);
+    const standings = screen.getByTestId("rr-clean-standings");
+    expect(within(standings).getByRole("table")).toHaveClass("table-fixed", "sm:table-auto");
+    expect(within(standings).getByText("For")).toBeInTheDocument();
+    expect(within(standings).getByText("Agst")).toBeInTheDocument();
+    const row = screen.getByTestId("rr-clean-row-a1");
+    expect(within(row).getByText("Jarrod Cousins")).toHaveClass("block", "sm:inline");
+    expect(within(row).getByText("Jordin Phillips")).toHaveClass("block", "sm:inline");
+    expect(row).toHaveTextContent("39");
+    expect(JSON.stringify(view.players)).toBe(JSON.stringify([{ id: "a1", name: "Jarrod Cousins & Jordin Phillips" }, { id: "a2", name: "Karla Hunt & Jan-Hendrik Mulder" }]));
+  });
   it("two pools share one round table and one standings table, colour-banded per pool", () => {
     const mk = (ids: string[], tag: string) => buildRoundRobinView({
       players: ids.map((id, i) => ({ id, name: `${tag} Player ${i + 1}` })),

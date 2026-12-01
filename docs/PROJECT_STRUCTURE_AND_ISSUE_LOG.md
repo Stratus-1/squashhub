@@ -5310,3 +5310,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 1 Dec 2026 — Daily schedule refused drops with "Another court booking occupies this slot"
 - Cause: `champ_day_changes` treated the club's own GoBook reservation in the tournament's name (Uitsig "No Frills Doubles") as a foreign booking; not a refresh fault.
 - Fix (migration 0567): a same-club GoBook reservation with no member and exactly the tournament's name no longer blocks the slot; all other bookings still do.
+
+### 1 Dec 2026 — Daily schedule unassigned list was cluttered
+- Finding: the list correctly opened on games not placed yet, but each game also carried per-player "Already playing" commentary and a repeated Unscheduled line.
+- Fix: the default Unassigned games list now shows only the pair names and selection/drag controls; the category filter and server/player-clash protection remain unchanged. Placed-game location and replacement problems still show in the other list modes. No fixtures or tournament data changed.

@@ -86,15 +86,6 @@ export function chronological<T extends DailyGame>(games: T[]): T[] {
   return [...games].sort((a, b) => key(a).localeCompare(key(b)));
 }
 
-/** Where the players of `game` already play on `date` in other placed games, earliest first. Display only. */
-export function commitmentsOn<T extends DailyGame>(game: T, date: string, all: T[]): { memberId: string; time: string; courtId: number | null }[] {
-  const mine = players(game);
-  return all
-    .filter((o) => o.id !== game.id && o.scheduled_date === date && !!o.scheduled_time)
-    .flatMap((o) => players(o).filter((p) => mine.includes(p)).map((p) => ({ memberId: p, time: o.scheduled_time!.slice(0, 5), courtId: o.court_id ?? null })))
-    .sort((a, b) => a.time.localeCompare(b.time));
-}
-
 /** Organiser list filter: "all", a category ("2") or one pool of it ("2:1"). */
 export function inCategory(g: { group_number?: number | null; pool_number?: number | null }, filter: string): boolean {
   if (filter === "all") return true;

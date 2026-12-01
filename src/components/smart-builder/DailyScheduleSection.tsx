@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { fromExt, rpcExt } from "@/lib/supabase-ext";
 import { getGroupLabel } from "@/lib/tournament-formats/group-labels";
-import { chronological, daySlots, fillDay, gameSlotKey, isLocked, slotKey, gameSlot, moveProblem, commitmentsOn, inCategory, type DailyGame, type DayPlan, type Slot } from "@/lib/tournaments/daily-schedule";
+import { chronological, daySlots, fillDay, gameSlotKey, isLocked, slotKey, gameSlot, moveProblem, inCategory, type DailyGame, type DayPlan, type Slot } from "@/lib/tournaments/daily-schedule";
 
 type Game = DailyGame & { group_number?: number | null; pool_number?: number | null };
 type Change = { id: string; date: string | null; time: string | null; courtId: number | null; expected: { date: string | null; time: string | null; courtId: number | null } };
@@ -59,12 +59,6 @@ export function DailyScheduleSection({ tournamentId }: Props) {
       return [{ value: String(n), label: name }, ...(set.size > 1 ? [...set].sort((a, b) => a - b).map((p) => ({ value: `${n}:${p}`, label: `${name} · Pool ${String.fromCharCode(64 + p)}` })) : [])];
     });
   }, [games, champ]);
-  const dayLabel = day ? new Date(day + "T12:00").toLocaleDateString("en-ZA", { weekday: "short", day: "numeric", month: "short" }) : "";
-  const playing = (g: Game) => {
-    const byPlayer = new Map<string, string[]>();
-    if (day) for (const c of commitmentsOn(g, day, games)) byPlayer.set(c.memberId, [...(byPlayer.get(c.memberId) ?? []), `${c.time}${c.courtId != null ? ` ${courts.get(c.courtId) ?? `Court ${c.courtId}`}` : ""}`]);
-    return [...byPlayer.entries()].map(([id, at]) => `${names.get(id) ?? "?"} ${at.join(", ")}`);
-  };
   const unscheduled = games.filter((g) => !isLocked(g) && !g.scheduled_date);
   const label = (g: Game) => {
     const side = (a?: string | null, b?: string | null) => [a, b].filter((id): id is string => !!id).map((id) => names.get(id) ?? "?").join(" & ") || "TBD";
@@ -151,7 +145,7 @@ export function DailyScheduleSection({ tournamentId }: Props) {
           <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
             <div className="space-y-1" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const g = games.find((g) => g.id === e.dataTransfer.getData("text/plain")); if (g && gameSlot(g)) removeGames([g]); setDragging(null); }}>
               <div className="flex items-center justify-between font-semibold">
-                <span>{replacing ? "Choose the replacement game" : "All fixtures"}</span>
+                <span>{replacing ? "Choose the replacement game" : listDay === "none" ? "Unassigned games" : "Fixtures"}</span>
                 {replacing ? <Button size="sm" variant="ghost" onClick={() => setReplacing(null)}>Cancel</Button>
                   : <Button size="sm" disabled={busy || !picked.size} onClick={addPicked}>Add {picked.size || ""} to day</Button>}
               </div>
@@ -166,14 +160,13 @@ export function DailyScheduleSection({ tournamentId }: Props) {
               <div className="max-h-[36rem] space-y-1 overflow-auto rounded border p-1">
                 {available.map((g) => {
                   const problem = replacing ? moveProblem(g, replacing, games) : null;
-                  const busyAt = playing(g);
+                  const slot = gameSlot(g);
                   return <div key={g.id} draggable={!busy} onDragStart={(e) => { e.dataTransfer.setData("text/plain", g.id); e.dataTransfer.effectAllowed = "move"; setDragging(g.id); }} onDragEnd={() => setDragging(null)} className="rounded border p-2">
                     <div className="flex items-start gap-1"><GripVertical aria-label="Drag game" className="mt-0.5 h-4 w-4 shrink-0 cursor-grab text-muted-foreground" />
                       {replacing ? <Button variant="ghost" disabled={busy || !!problem} title={problem ?? undefined} className="h-auto whitespace-normal p-0 text-left justify-start" onClick={() => propose(g, replacing)}>{label(g)}</Button>
                         : <label className="flex items-start gap-1">{!g.scheduled_date && <input type="checkbox" checked={picked.has(g.id)} onChange={(e) => { const n = new Set(picked); e.target.checked ? n.add(g.id) : n.delete(g.id); setPicked(n); }} />}<span>{label(g)}</span></label>}
                     </div>
-                    <div className="mt-1 text-muted-foreground">{location(gameSlot(g))}{problem ? ` · ${problem}` : ""}</div>
-                    {busyAt.length > 0 && <div className="mt-0.5 text-amber-600 dark:text-amber-400">Already playing {dayLabel}: {busyAt.join(" · ")}</div>}
+                    {(slot || problem) && <div className="mt-1 text-muted-foreground">{location(slot)}{problem ? ` · ${problem}` : ""}</div>}
                   </div>;
                 })}
                 {!available.length && <p className="p-1 text-muted-foreground">No games in this list.</p>}

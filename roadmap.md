@@ -354,3 +354,7 @@
 - [x] No Frills games page (1 Dec): day-by-day tournaments now list games by day and time (was internal "Round 1" opening at 20:55 with mostly TBD); saved times were correct. Planning court hours 3-4 Dec extended to 21:20 like 1-2 Dec. Not viewed signed in.
 
 - [x] Stop stale No Frills draw emails despite notifications Off: 187 cancelled, zero pending, 881 prior sends retained; current-setting/cancellation checks deployed in both send functions; 8 focused tests pass. No global email or fixture changes.
+
+## St John's stock count (1 Dec)
+- [x] George's count loaded as stock on hand for 15 matched bar items (movement source `george_stock_count_2026_12_01`); no prices or money changed.
+- [ ] Waiting on Willem/Rutendo: Savanna Dry 24, Mineral water 24, Sprite cans 48, Castle Light 221 are not bar items yet (need sell and cost prices); Energade, Famous Grouse, Gordon's Gin, Vodka, Mazoe and wine were not counted and still hold setup placeholders.

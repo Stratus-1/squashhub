@@ -20,3 +20,19 @@ it("rejects incomplete and tied games", () => {
   expect(validateCorrectionGames([{ a: 7, b: 7 }], rules)).not.toBeNull();
   expect(validateCorrectionGames([{ a: 7, b: 5 }], rules)).not.toBeNull();
 });
+const bells = effectiveTournamentSettings({ league_scoring_modes: { 3: "time_capped_points" }, league_play_all_games: { 3: true }, league_best_of: { 3: 3 } }, 3);
+it("accepts Brett's Bells correction from 37–22 to 39–22 as rally totals", () => {
+  expect(savedCorrectionGames({ game_scores: '{"sets":[{"a":37,"b":22}]}' })).toEqual([{ a: 37, b: 22 }]);
+  expect(validateCorrectionGames([{ a: 39, b: 22 }], bells)).toBeNull();
+});
+it("accepts a timed draw without inventing a winner or requiring a PAR target", () => {
+  expect(validateCorrectionGames([{ a: 8, b: 8 }], bells)).toBeNull();
+});
+it("rejects negative and fractional Bells points", () => {
+  expect(validateCorrectionGames([{ a: -1, b: 22 }], bells)).not.toBeNull();
+  expect(validateCorrectionGames([{ a: 39.5, b: 22 }], bells)).not.toBeNull();
+});
+it("requires exactly one pair of timed totals, not three PAR games", () => {
+  expect(validateCorrectionGames([], bells)).not.toBeNull();
+  expect(validateCorrectionGames([{ a: 39, b: 22 }, { a: 10, b: 5 }], bells)).not.toBeNull();
+});

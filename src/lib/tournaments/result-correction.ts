@@ -10,6 +10,11 @@ export function savedCorrectionGames(match: { game_scores?: unknown; score?: str
 }
 
 export function validateCorrectionGames(games: GameScore[], rules: EffectiveTournamentSettings): string | null {
+  if (rules.scoringMode === "time_capped_points") {
+    if (games.length !== 1) return "Enter the total points for this timed game.";
+    return [games[0].a, games[0].b].every(n => Number.isSafeInteger(n) && n >= 0)
+      ? null : "Enter non-negative whole-number point totals.";
+  }
   if (!["standard", "swiss"].includes(rules.scoringMode)) return "This scoring format needs manual review before a correction.";
   for (const [i, game] of games.entries()) {
     if (![game.a, game.b].every(n => Number.isInteger(n) && n >= 0) || game.a === game.b) return `Game ${i + 1}: enter unequal whole-number scores.`;

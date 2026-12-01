@@ -38,7 +38,7 @@ export function RRHonoursStrip({ views }: { views: RRPoolView[] }) {
   return (
     <div className="space-y-1 text-xs" data-testid="rr-honours">
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <div className={cell} data-testid="rr-honours-leader"><Trophy className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+        <div className={cell} data-testid="rr-honours-leader"><Trophy className="h-4 w-4 shrink-0 text-yellow-500 dark:text-yellow-400" aria-hidden />
           <div className="min-w-0"><div className="text-[10px] uppercase tracking-wide text-muted-foreground">{h.final ? "Champion leader" : "Current champion leader"}</div>
             <div className="truncate font-semibold">{h.leader.name} <span className="font-normal text-muted-foreground">· {value(h.leader)}</span></div></div></div>
         <div className={cell} data-testid="rr-honours-spooner"><SpoonIcon className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-500" />

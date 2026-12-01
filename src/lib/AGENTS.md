@@ -7,6 +7,7 @@
 - Bar item bulk import: parsing/validation/matching is pure in `src/lib/bar-import.ts` (club-scoped matching by name+variant or barcode, specials rejected, existing stock never changed — stocktake only); `ImportItemsDialog` writes only after explicit confirm; why: imports must never create duplicates, phantom stock or cross-club changes.
 - Bar item kind `made_to_order` (Restaurant category food like burgers): holds no stock, always on the menu (`onMenu` skips the stock check, QR menu lists it at zero stock), and `bar_consume_sale` deducts nothing; why: food is prepared to order, never stocked.
 <!-- LOVABLE:BEGIN -->
+- Member view restoration accepts only the login's linked family IDs via `restoredMemberId`; administrator inspection stays in memory and legacy persisted outsider IDs are removed. Why: reopening or signing in must not silently adopt an inspected member's profile.
 - Club Google registration uses a public same-origin callback with club context and reuses existing club_members identity; only a unique exact-email unclaimed match auto-claims; why: preserve member history without guessing across shared family emails.
 <!-- LOVABLE:END -->
 - A new-member application is complete only once its signup steps saved a fee category (`src/lib/membership-application.ts`), never because a member number exists; why: clubs may auto-number applicants at account creation.

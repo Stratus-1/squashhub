@@ -5317,3 +5317,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 
 ### 1 Dec 2026 — Daily schedule drag clash explanation
 - Invalid court slots now show a controlled tooltip during drag-over explaining that a player is already playing in that time slot (or the existing move restriction). Native title hints were not reliable while dragging. The unassigned list stays uncluttered; clash rules, saved fixtures and server checks are unchanged.
+
+### 1 Dec 2026 — Zelda still reopened Andre after signing out
+- Finding: MemberContext saved administrator View as selections in the same persistent preference as family profile selections, restored any saved ID for admins, and sign-out did not remove it. Clearing browsing history alone need not remove this preference. The current Zelda/Andre membership links each match their respective login emails; no account changes required.
+- Fix: restore only the login's linked family profiles, discard legacy outsider selections, and keep new administrator inspection selections in memory only. Shared-login family switching remains persistent; permissions, member records and balances unchanged.

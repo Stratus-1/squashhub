@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from "react";
 import { holdsChairOffice } from "@/lib/chairman-permissions";
+import { restoredMemberId } from "@/lib/member-view-selection";
 import { useAuth } from "@/contexts/AuthContext";
 import { useClubContext } from "@/contexts/ClubContext";
 import { useMyClub } from "@/hooks/use-club";
@@ -178,12 +179,11 @@ export function MemberProvider({ children }: { children: ReactNode }) {
         const selfId = myMembership?.id || linked[0]?.id || null;
         setSelfMemberId(selfId);
 
-        if (stored) {
-          const validStored = adminRole ? true : linked.find((m) => m.id === stored);
-          setActiveMemberId(validStored ? stored : selfId);
-        } else {
-          setActiveMemberId(selfId);
-        }
+        // Admin inspection is temporary, not a family-profile preference.
+        // Discard legacy saved view-as IDs so reopening/signing in returns to self.
+        const restored = restoredMemberId(stored, selfId, linked);
+        if (stored && restored !== stored) localStorage.removeItem(`active_member_${club.id}_${user.id}`);
+        setActiveMemberId(restored);
         return true;
       } catch (e) {
         console.warn("[MemberContext] Failed to fetch members:", e);
@@ -213,9 +213,11 @@ export function MemberProvider({ children }: { children: ReactNode }) {
   const switchMember = useCallback((memberId: string) => {
     setActiveMemberId(memberId);
     if (club?.id && user?.id) {
-      localStorage.setItem(`active_member_${club.id}_${user.id}`, memberId);
+      const key = `active_member_${club.id}_${user.id}`;
+      if (linkedMembers.some((m) => m.id === memberId)) localStorage.setItem(key, memberId);
+      else localStorage.removeItem(key);
     }
-  }, [club?.id, user?.id]);
+  }, [club?.id, user?.id, linkedMembers]);
 
   const resetToSelf = useCallback(() => {
     setActiveMemberId(selfMemberId);

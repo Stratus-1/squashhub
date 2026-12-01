@@ -99,6 +99,7 @@ Deno.serve(async (req) => {
 
   let sent = 0;
   let failed = 0;
+  let skipped = 0;
 
   for (const row of rows) {
     if (!internalSecret) {
@@ -130,6 +131,16 @@ Deno.serve(async (req) => {
         }),
       });
       const text = await res.text().catch(() => "");
+      if (res.ok && text) {
+        const result = JSON.parse(text);
+        if (result.skipped === true) {
+          await supabase.from("email_outbox")
+            .update({ status: "cancelled", last_error: String(result.reason || "Send cancelled"), updated_at: new Date().toISOString() })
+            .eq("id", row.id).in("status", ["queued", "sending"]);
+          skipped++;
+          continue;
+        }
+      }
       ok = res.ok && !text.includes('"ok":false');
       if (!ok) errorText = text || `HTTP ${res.status}`;
     } catch (e) {
@@ -140,7 +151,7 @@ Deno.serve(async (req) => {
       await supabase
         .from("email_outbox")
         .update({ status: "sent", sent_at: new Date().toISOString(), last_error: null })
-        .eq("id", row.id);
+        .eq("id", row.id).eq("status", "sending");
       sent++;
     } else {
       const attempts = Number(row.attempts || 1);
@@ -154,7 +165,7 @@ Deno.serve(async (req) => {
             ? row.scheduled_for
             : new Date(Date.now() + RETRY_DELAY_MINUTES * 60_000).toISOString(),
         })
-        .eq("id", row.id);
+        .eq("id", row.id).eq("status", "sending");
       failed++;
     }
 
@@ -163,7 +174,7 @@ Deno.serve(async (req) => {
 
   await supabase.rpc("release_email_outbox_lease");
 
-  return new Response(JSON.stringify({ ok: true, processed: rows.length, sent, failed }), {
+  return new Response(JSON.stringify({ ok: true, processed: rows.length, sent, failed, skipped }), {
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 });

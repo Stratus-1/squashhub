@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.98.0";
+import { checkDrawEmailPolicy } from '../_shared/draw-email-policy.ts'
 import { sendAppEmail } from '../_shared/send-app-email.ts'
 import { eventInvitationTarget, eventInvitationUrl } from '../_shared/event-invite.ts'
 import { DRAW_CTA_LABEL, champIdFromUrl, drawCtaCopy, tournamentDestinationUrl, tournamentFallbackUrl } from '../_shared/match-day-cta.ts'
@@ -807,6 +808,23 @@ Deno.serve(async (req) => {
     const notifUrl = String(payload?.url || "/notifications");
     const type = String(payload?.type || "");
     const data = payload?.data ?? null;
+    let policyContext = { type, body, url: notifUrl, data, clubId: payload?.clubId };
+    if (data?.outbox_id) {
+      const { data: queued, error: queuedError } = await supabaseAdmin.from("email_outbox")
+        .select("status,kind,body,url,club_id").eq("id", data.outbox_id).maybeSingle();
+      if (queuedError) throw queuedError;
+      if (!queued || !["queued", "sending"].includes(queued.status)) {
+        return new Response(JSON.stringify({ ok: true, skipped: true, reason: "outbox_not_pending" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      policyContext = { type: queued.kind, body: queued.body, url: queued.url, data, clubId: queued.club_id };
+    }
+    if (!(await checkDrawEmailPolicy(supabaseAdmin, policyContext))) {
+      return new Response(JSON.stringify({ ok: true, skipped: true, reason: "draw_notifications_off_or_unresolved" }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     const ccEmails: string[] = Array.isArray(payload?.ccEmails)
       ? Array.from(
           new Set<string>(

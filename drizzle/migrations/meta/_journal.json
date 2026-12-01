@@ -3963,6 +3963,13 @@
       "when": 1796128026700,
       "tag": "0565_grant_rating_proposals_read",
       "breakpoints": true
+    },
+    {
+      "idx": 566,
+      "version": "7",
+      "when": 1796128785341,
+      "tag": "0566_fix_bar_tab_to_member_account_logger",
+      "breakpoints": true
     }
   ]
 }

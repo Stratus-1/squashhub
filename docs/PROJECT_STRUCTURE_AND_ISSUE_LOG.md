@@ -1,3 +1,8 @@
+## 2026-12-01 — Brett unable to correct Bells results
+- Symptom: Brett's 37–22 → 39–22 correction was blocked as an unsupported format. Finding: both the editor and audited correction helper accepted only standard/Swiss PAR games despite saved Bells scoring.
+- Fix: Bells accepts one pair of non-negative whole-number rally totals (including draws), preserves scoring metadata, and retains existing manager permissions, stale checks, reason/audit and downstream blockers. No scoring/permission changes to other formats.
+- Guard: 40 correction, Bells standings, standard RR and assistant tests pass; signed in as Brett, reviewed and saved the owner-approved correction, then reloaded Past Fixtures and confirmed 39–22. Brett's Edit result and Reset game controls are visible. No other fixture, balance or message changes.
+
 ## 2026-12-01 — General ledger account reports and period trial balance
 - Added one report window (Finance > Reports > Account Reports; also from Trial Balance rows, Chart of Accounts balances, By Account and All GL Entries): whole ledger or one account between dates, opening/running/closing balance, PDF/Excel/CSV via the shared report model. Trial Balance gained an as-at/period filter (display only). Read-only; no ledger rows, balances or permissions changed.
 - Guard: `src/lib/finance/ledger-report.test.ts` (opening balance, normal side, club-made accounts, ledger in balance, three formats). Signed-in Uitsig check downloaded all three files; Current Account closing matched the stored ledger total. Preview only.

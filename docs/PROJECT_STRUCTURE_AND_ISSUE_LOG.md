@@ -1,3 +1,7 @@
+## 2026-12-01 — General ledger account reports and period trial balance
+- Added one report window (Finance > Reports > Account Reports; also from Trial Balance rows, Chart of Accounts balances, By Account and All GL Entries): whole ledger or one account between dates, opening/running/closing balance, PDF/Excel/CSV via the shared report model. Trial Balance gained an as-at/period filter (display only). Read-only; no ledger rows, balances or permissions changed.
+- Guard: `src/lib/finance/ledger-report.test.ts` (opening balance, normal side, club-made accounts, ledger in balance, three formats). Signed-in Uitsig check downloaded all three files; Current Account closing matched the stored ledger total. Preview only.
+
 ## 2026-12-01 — No Frills unscheduled teams labelled as byes
 - Bells pool round headers now label teams absent from that round as Not scheduled, not Bye. Applied across combined, single-pool and legacy presentations; explicit saved bye fixtures and standard competition displays are unchanged. Presentation only: no fixture, score, schedule or notification writes.
 

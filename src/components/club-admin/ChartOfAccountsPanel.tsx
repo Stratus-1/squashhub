@@ -31,9 +31,11 @@ interface Props {
   getCustomBalance: (customAccountId: string) => number;
   money: (n: number) => string;
   onOpeningBalances?: () => void;
+  /** Opens the account report; custom accounts pass `custom:<id>`. */
+  onAccountReport?: (account: string) => void;
 }
 
-export function ChartOfAccountsPanel({ clubId, accounts, getBalance, getCustomBalance, money, onOpeningBalances }: Props) {
+export function ChartOfAccountsPanel({ clubId, accounts, getBalance, getCustomBalance, money, onOpeningBalances, onAccountReport }: Props) {
   const { data: customAccounts = [], isLoading } = useClubGLAccounts(clubId);
   const { canChange } = useFinancialAccess(clubId);
   const mutations = useClubGLAccountMutations(clubId);
@@ -135,12 +137,12 @@ export function ChartOfAccountsPanel({ clubId, accounts, getBalance, getCustomBa
                     <span className="font-medium break-words min-w-0">{meta.label}</span>
                     <Badge variant="outline" className="text-[10px] w-fit">{meta.type}</Badge>
                     <span className="text-[10px] text-muted-foreground">{meta.normal}</span>
-                    <span className={cn("text-right tabular-nums font-medium",
+                    <button type="button" onClick={() => onAccountReport?.(account)} title={`Open the ${meta.label} report`} className={cn("text-right tabular-nums font-medium underline decoration-dotted underline-offset-2 hover:decoration-solid",
                       balance > 0 ? (meta.category === "Expense" ? "text-destructive" : "text-green-600") :
                       balance < 0 ? "text-destructive" : "text-muted-foreground"
                     )}>
                       {money(Math.abs(balance))}{balance < 0 ? " Cr" : balance > 0 ? " Dr" : ""}
-                    </span>
+                    </button>
                     <span />
                   </div>
                 );
@@ -158,12 +160,12 @@ export function ChartOfAccountsPanel({ clubId, accounts, getBalance, getCustomBa
                     </span>
                     <Badge variant="outline" className="text-[10px] w-fit">{acc.category === "Income" || acc.category === "Expense" ? "IS" : "BS"}</Badge>
                     <span className="text-[10px] text-muted-foreground">{normal}</span>
-                    <span className={cn("text-right tabular-nums font-medium",
+                    <button type="button" onClick={() => onAccountReport?.(`custom:${acc.id}`)} title={`Open the ${acc.name} report`} className={cn("text-right tabular-nums font-medium underline decoration-dotted underline-offset-2 hover:decoration-solid",
                       balance > 0 ? (acc.category === "Expense" ? "text-destructive" : "text-green-600") :
                       balance < 0 ? "text-destructive" : "text-muted-foreground"
                     )}>
                       {money(Math.abs(balance))}{balance < 0 ? " Cr" : balance > 0 ? " Dr" : ""}
-                    </span>
+                    </button>
                     <span className="flex items-center justify-end gap-0.5">
                       <Button size="icon" variant="ghost" className="h-6 w-6" disabled={!canChange} onClick={() => setEditing(acc)} aria-label={`Edit ${acc.name}`}>
                         <Pencil className="w-3 h-3" />

@@ -50,6 +50,9 @@ import { compareLabel } from "@/lib/finance/sort-label";
 import { trialBalanceReport } from "@/lib/finance/report-export";
 import { ReportDownloadMenu } from "./finance/ReportDownloadMenu";
 import { JournalEntryDialog } from "./finance/JournalEntryDialog";
+import { LedgerReportDialog, type LedgerReportRequest } from "./finance/LedgerReportDialog";
+import { PeriodPicker, ALL_DATES, type Period } from "./finance/PeriodPicker";
+import { CUSTOM_PREFIX, type LedgerAccountMeta } from "@/lib/finance/ledger-report";
 import { CreditTransfersPanel } from "./finance/CreditTransfersPanel";
 import { mergeLedgerAudit, applyAuditView, AUDIT_VIEWS, countable, isDeleted, auditLabel, type AuditView, type AuditedEntry, type LedgerAuditRow } from "@/lib/finance/ledger-audit";
 
@@ -415,7 +418,24 @@ export function FinanceTab({ club, clubId, party = "member" }: { club: Club; clu
   type BalEntry = { debit: number; credit: number };
   type TrialBal = Record<string, BalEntry>;
 
-  // Calculate trial balance from ALL journal entries
+  // Trial balance: every entry up to the chosen date, or only the chosen period's movement
+  const [tbPeriod, setTbPeriod] = useState<Period>(ALL_DATES);
+  const [ledgerReportRequest, setLedgerReportRequest] = useState<LedgerReportRequest | null>(null);
+  const tbEntries = !tbPeriod.from && !tbPeriod.to ? (journalEntries || []) : (journalEntries || []).filter((e: any) => {
+    const d = format(new Date(e.created_at), "yyyy-MM-dd");
+    return (!tbPeriod.from || d >= tbPeriod.from) && (!tbPeriod.to || d <= tbPeriod.to);
+  });
+  const periodBalance: TrialBal = tbEntries.reduce(
+    (acc: TrialBal, entry: any) => {
+      const account = entry.account as string;
+      if (!acc[account]) acc[account] = { debit: 0, credit: 0 };
+      acc[account].debit += Number(entry.debit);
+      acc[account].credit += Number(entry.credit);
+      return acc;
+    },
+    {}
+  );
+  // Balances used across Finance always cover ALL journal entries
   const trialBalance: TrialBal = (journalEntries || []).reduce(
     (acc: TrialBal, entry: any) => {
       const account = entry.account as string;
@@ -455,6 +475,10 @@ export function FinanceTab({ club, clubId, party = "member" }: { club: Club; clu
     return normalDr ? b.debit - b.credit : b.credit - b.debit;
   };
   const txAccountGroups = transactionAccountGroups(txDirection, CHART_OF_ACCOUNTS, customAccounts.filter((a) => a.is_active));
+  const ledgerAccounts: LedgerAccountMeta[] = [
+    ...ALL_ACCOUNTS.map(a => ({ key: a as string, label: CHART_OF_ACCOUNTS[a].label, category: CHART_OF_ACCOUNTS[a].category as string, normal: CHART_OF_ACCOUNTS[a].normal })),
+    ...customAccounts.map((a: any) => ({ key: CUSTOM_PREFIX + a.id, label: a.name as string, category: a.category as string, normal: (a.category === "Asset" || a.category === "Expense" ? "Dr" : "Cr") as "Dr" | "Cr" })),
+  ];
   const getAccountLabel = (value: string) => {
     if (value?.startsWith("custom:")) {
       return customAccounts.find((a) => a.id === value.slice(7))?.name || "Club account";
@@ -967,6 +991,7 @@ export function FinanceTab({ club, clubId, party = "member" }: { club: Club; clu
         onEnterTx={() => { setTxMemberSearch(""); setTxMemberId(""); setTxOpen(true); }}
         onJournal={() => setJournalOpen(true)}
         onImportBank={() => setBankImportOpen(true)}
+        onLedgerReport={() => setLedgerReportRequest({ account: "all" })}
         onOpeningBalances={() => setOpeningBalancesOpen(true)}
         moneyAccounts={["bank_current", "bank", "cash"]
           .filter((a) => CHART_OF_ACCOUNTS[a as keyof typeof CHART_OF_ACCOUNTS])
@@ -1143,6 +1168,7 @@ export function FinanceTab({ club, clubId, party = "member" }: { club: Club; clu
               </Select>
               <Button size="sm" variant="outline" className="h-8 gap-1" onClick={() => exportGl("csv")}><Download className="w-3.5 h-3.5" /> CSV / Excel</Button>
               <Button size="sm" variant="outline" className="h-8 gap-1" onClick={() => exportGl("print")}><FileText className="w-3.5 h-3.5" /> Print / PDF</Button>
+              <Button size="sm" className="h-8 gap-1" onClick={() => setLedgerReportRequest({ account: "all", period: { preset: glPreset, from: glFrom, to: glTo } })}><BarChart3 className="w-3.5 h-3.5" /> Account reports</Button>
             </div>
 
             {isLoading ? (
@@ -1228,6 +1254,7 @@ export function FinanceTab({ club, clubId, party = "member" }: { club: Club; clu
 
                 </SelectContent>
               </Select>
+              <Button size="sm" variant="outline" className="h-8 gap-1" onClick={() => setLedgerReportRequest({ account: accountFilter })}><Download className="w-3.5 h-3.5" /> Report / download</Button>
             </div>
 
             {accountFilter === "all" ? (
@@ -1354,13 +1381,18 @@ export function FinanceTab({ club, clubId, party = "member" }: { club: Club; clu
                 build={() => trialBalanceReport({
                   clubName: club?.name,
                   currencyCode,
-                  asAt: format(new Date(), "yyyy-MM-dd"),
-                  rows: ALL_ACCOUNTS.filter(a => { const b = trialBalance[a]; return b && (b.debit > 0 || b.credit > 0); })
+                  asAt: tbPeriod.to || format(new Date(), "yyyy-MM-dd"),
+                  from: tbPeriod.from || undefined,
+                  rows: ALL_ACCOUNTS.filter(a => { const b = periodBalance[a]; return b && (b.debit > 0 || b.credit > 0); })
                     .sort((a, b) => compareLabel(CHART_OF_ACCOUNTS[a].label, CHART_OF_ACCOUNTS[b].label))
-                    .map(a => ({ label: CHART_OF_ACCOUNTS[a].label, category: CHART_OF_ACCOUNTS[a].category, debit: trialBalance[a].debit, credit: trialBalance[a].credit })),
+                    .map(a => ({ label: CHART_OF_ACCOUNTS[a].label, category: CHART_OF_ACCOUNTS[a].category, debit: periodBalance[a].debit, credit: periodBalance[a].credit })),
                 })}
               />
             </div>
+            <PeriodPicker value={tbPeriod} onChange={setTbPeriod} fyEndMonth={fyEndMonth} />
+            <p className="text-[11px] text-muted-foreground">
+              {tbPeriod.from ? "Showing only the movement between the chosen dates." : tbPeriod.to ? "Showing all entries up to the chosen date." : "Showing all entries to date."} Tap an account for its report.
+            </p>
             <div className="overflow-hidden border rounded-lg">
               <div className="grid grid-cols-[1fr_80px_90px_90px] gap-1 px-3 py-2 bg-muted/60 border-b text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                 <span>Account</span>
@@ -1369,25 +1401,26 @@ export function FinanceTab({ club, clubId, party = "member" }: { club: Club; clu
                 <span className="text-right">Credit</span>
               </div>
               {ALL_ACCOUNTS.filter(a => {
-                const b = trialBalance[a];
+                const b = periodBalance[a];
                 return b && (b.debit > 0 || b.credit > 0);
               }).sort((a, b) => compareLabel(CHART_OF_ACCOUNTS[a].label, CHART_OF_ACCOUNTS[b].label)).map(account => {
-                const bal = trialBalance[account] || { debit: 0, credit: 0 };
+                const bal = periodBalance[account] || { debit: 0, credit: 0 };
                 const meta = CHART_OF_ACCOUNTS[account];
                 return (
-                  <div key={account} className="grid grid-cols-[1fr_80px_90px_90px] gap-1 px-3 py-2.5 text-sm items-center border-b last:border-b-0">
-                    <span className="font-medium text-xs">{meta.label}</span>
+                  <button type="button" key={account} title={`Open the ${meta.label} report`} onClick={() => setLedgerReportRequest({ account, period: tbPeriod })}
+                    className="grid w-full grid-cols-[1fr_80px_90px_90px] gap-1 px-3 py-2.5 text-sm items-center text-left border-b last:border-b-0 hover:bg-muted/50">
+                    <span className="font-medium text-xs text-primary underline-offset-2 hover:underline">{meta.label}</span>
                     <Badge variant="outline" className={cn("text-[10px] w-fit", categoryColor[meta.category])}>
                       {meta.category}
                     </Badge>
                     <span className="text-right tabular-nums font-medium text-xs">{money(bal.debit)}</span>
                     <span className="text-right tabular-nums font-medium text-xs">{money(bal.credit)}</span>
-                  </div>
+                  </button>
                 );
               })}
               {(() => {
-                const totalDebit = Object.values(trialBalance).reduce((s: number, b: any) => s + (b.debit || 0), 0);
-                const totalCredit = Object.values(trialBalance).reduce((s: number, b: any) => s + (b.credit || 0), 0);
+                const totalDebit = Object.values(periodBalance).reduce((s: number, b: any) => s + (b.debit || 0), 0);
+                const totalCredit = Object.values(periodBalance).reduce((s: number, b: any) => s + (b.credit || 0), 0);
                 return (
                   <div className="grid grid-cols-[1fr_80px_90px_90px] gap-1 px-3 py-2.5 text-sm items-center bg-muted/40 font-bold border-t-2">
                     <span>Total</span>
@@ -1399,8 +1432,8 @@ export function FinanceTab({ club, clubId, party = "member" }: { club: Club; clu
               })()}
             </div>
             {(() => {
-              const totalDebit = Object.values(trialBalance).reduce((s: number, b: any) => s + (b.debit || 0), 0);
-              const totalCredit = Object.values(trialBalance).reduce((s: number, b: any) => s + (b.credit || 0), 0);
+              const totalDebit = Object.values(periodBalance).reduce((s: number, b: any) => s + (b.debit || 0), 0);
+              const totalCredit = Object.values(periodBalance).reduce((s: number, b: any) => s + (b.credit || 0), 0);
               return (
                 <p className="text-[10px] text-muted-foreground text-center">
                   {totalDebit.toFixed(2) === totalCredit.toFixed(2)
@@ -1421,6 +1454,7 @@ export function FinanceTab({ club, clubId, party = "member" }: { club: Club; clu
             getCustomBalance={getCustomBalance}
             money={money}
             onOpeningBalances={() => setOpeningBalancesOpen(true)}
+            onAccountReport={(account) => setLedgerReportRequest({ account })}
           />
 
         </TabsContent>
@@ -1429,6 +1463,10 @@ export function FinanceTab({ club, clubId, party = "member" }: { club: Club; clu
         )}
       </FinanceHub>
 
+
+      <LedgerReportDialog request={ledgerReportRequest} onClose={() => setLedgerReportRequest(null)}
+        entries={journalEntries || []} accounts={ledgerAccounts} memberName={getMemberName} money={money}
+        clubName={club?.name} currencyCode={currencyCode} fyEndMonth={fyEndMonth} loading={isLoading} />
 
       <JournalEntryDialog clubId={clubId} open={journalOpen} onOpenChange={setJournalOpen}
         accounts={CHART_OF_ACCOUNTS} customAccounts={customAccounts as any} money={money} />
@@ -2426,6 +2464,7 @@ interface FinanceHubProps {
   onEnterTx: () => void;
   onJournal: () => void;
   onImportBank: () => void;
+  onLedgerReport?: () => void;
   /** Finer finance parts the viewer holds (defaults to all when omitted). */
   allow?: { enter: boolean; bill: boolean; bank: boolean };
   onOpeningBalances: () => void;
@@ -2435,7 +2474,7 @@ interface FinanceHubProps {
   children: (view: FinanceView, setView: (v: string) => void) => ReactNode;
 }
 
-function FinanceHub({ readOnly = false, allow = { enter: true, bill: true, bank: true }, pendingCount, onStatement, onBalances, onBill, onEnterTx, onJournal, onImportBank, onOpeningBalances, moneyAccounts, onSelectAccount, party = "member", children }: FinanceHubProps) {
+function FinanceHub({ readOnly = false, allow = { enter: true, bill: true, bank: true }, pendingCount, onStatement, onBalances, onBill, onEnterTx, onJournal, onImportBank, onLedgerReport, onOpeningBalances, moneyAccounts, onSelectAccount, party = "member", children }: FinanceHubProps) {
   const Party = party === "club" ? "Club" : "Member";
   const partyLower = party === "club" ? "club" : "member";
   // Approval emails link to ?tab=finance&view=pending&tx=<id>.
@@ -2506,7 +2545,8 @@ function FinanceHub({ readOnly = false, allow = { enter: true, bill: true, bank:
       description: "Accounting reports & chart structure",
       tiles: [
         { key: "journal", label: "All GL Entries", desc: "Every double-entry line, newest first", icon: BookOpen },
-        { key: "trial", label: "Trial Balance", desc: "Debits vs credits across all accounts", icon: BarChart3 },
+        { key: "" as FinanceView, label: "Account Reports", desc: "Whole ledger or one account between dates — PDF, Excel, CSV", icon: Download, onClick: onLedgerReport },
+        { key: "trial", label: "Trial Balance", desc: "Debits vs credits, as at a date or for a period", icon: BarChart3 },
         { key: "income", label: "Income Statement", desc: "Revenue & expenses for the period", icon: BarChart3 },
         { key: "balance", label: "Balance Sheet", desc: "Assets, liabilities & equity from the trial balance", icon: BarChart3 },
         { key: "coa", label: "Chart of Accounts", desc: "All GL accounts and balances", icon: ListTree },

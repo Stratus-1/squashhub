@@ -23,6 +23,9 @@ export interface FinancialReport {
   valueColumns: string[];
   sections: ReportSection[];
   filename: string;
+  /** PDF only: page orientation and value-column widths (mm). */
+  landscape?: boolean;
+  valueWidths?: number[];
 }
 
 const day = (iso: string) => format(new Date(`${iso}T12:00:00`), "d MMM yyyy");
@@ -61,14 +64,14 @@ export function incomeStatementReport(input: { report: IncomeReport; basis: Trad
 }
 
 export interface TrialBalanceRow { label: string; category: string; debit: number; credit: number }
-export function trialBalanceReport(input: { rows: TrialBalanceRow[]; asAt: string; clubName?: string; currencyCode: string }): FinancialReport {
-  const { rows, asAt, clubName, currencyCode } = input;
+export function trialBalanceReport(input: { rows: TrialBalanceRow[]; asAt: string; from?: string; clubName?: string; currencyCode: string }): FinancialReport {
+  const { rows, asAt, from, clubName, currencyCode } = input;
   const debit = rows.reduce((s, r) => s + r.debit, 0), credit = rows.reduce((s, r) => s + r.credit, 0);
   return {
-    title: "Trial Balance", clubName, period: `As at ${day(asAt)}`,
+    title: "Trial Balance", clubName, period: from ? `Movement for the period ${day(from)} to ${day(asAt)}` : `As at ${day(asAt)}`,
     labelColumn: "Account", valueColumns: ["Category", `Debit (${currencyCode})`, `Credit (${currencyCode})`],
     sections: [{ rows: [...rows.map(r => ({ label: r.label, values: [r.category, round2(r.debit), round2(r.credit)] })), { label: "Total", values: [null, round2(debit), round2(credit)], kind: "total" as const }] }],
-    filename: fileBase("trial-balance", clubName, asAt),
+    filename: fileBase("trial-balance", clubName, from ? `${from}_to_${asAt}` : asAt),
   };
 }
 
@@ -131,7 +134,7 @@ export function reportWorkbook(r: FinancialReport): XLSX.WorkBook {
   }
   ws["!cols"] = [{ wch: Math.min(60, Math.max(28, ...rows.map(x => String(x[0] ?? "").length))) }, ...r.valueColumns.map(c => ({ wch: Math.max(16, c.length + 2) }))];
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, r.title.slice(0, 31));
+  XLSX.utils.book_append_sheet(wb, ws, r.title.replace(/[:\\/?*[\]]/g, "-").slice(0, 31));
   return wb;
 }
 
@@ -144,11 +147,11 @@ export function downloadReportXlsx(r: FinancialReport) {
 const pdfText = (s: string) => s.replace(/[\u2013\u2014]/g, "-").replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u00a0\u202f]/g, " ").replace(/\u2026/g, "...");
 
 export function reportPdf(r: FinancialReport, money: (n: number) => string): jsPDF {
-  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const doc = new jsPDF({ unit: "mm", format: "a4", orientation: r.landscape ? "landscape" : "portrait" });
   let y = 16;
   doc.setFont("helvetica", "bold"); doc.setFontSize(14);
   if (r.clubName) { doc.text(pdfText(r.clubName), 14, y); y += 7; }
-  doc.setFontSize(12); doc.text(r.title, 14, y); y += 6;
+  doc.setFontSize(12); doc.text(pdfText(r.title), 14, y); y += 6;
   doc.setFont("helvetica", "normal"); doc.setFontSize(9);
   doc.text(pdfText(r.period), 14, y); y += 5;
   for (const n of r.notes ?? []) { doc.text(pdfText(n), 14, y); y += 5; }
@@ -171,7 +174,7 @@ export function reportPdf(r: FinancialReport, money: (n: number) => string): jsP
     headStyles: { fillColor: [30, 58, 95], textColor: 255 },
     body,
     styles: { fontSize: 9, cellPadding: 1.8, valign: "middle" },
-    columnStyles: Object.fromEntries(r.valueColumns.map((c, i) => [i + 1, { cellWidth: c.startsWith("Category") ? 26 : 34, halign: "right" as const }])),
+    columnStyles: Object.fromEntries(r.valueColumns.map((c, i) => [i + 1, { cellWidth: r.valueWidths?.[i] ?? (c.startsWith("Category") ? 26 : 34), halign: "right" as const }])),
     theme: "plain",
     didDrawPage: () => {
       const page = doc.getNumberOfPages();

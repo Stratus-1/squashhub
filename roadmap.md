@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Confirmed Willem's choices: both Thursday 20:05 conflicts and both Friday 17:55 conflicts remain unscheduled for Brett to place; all four saved games have no date, time or court, with players preserved. No fixture changes or messages needed.
 - [x] No Frills inferred bye labels: Bells round headers use Not scheduled for absent teams; draw and explicit bye records unchanged.
 - [x] Admin past-fixture Reset: reviewed confirmation + audit; result/timer clears, players/slots stay; scorer/downstream/history effects protected. SQL rollback checks and signed-in phone review verified; Cancel means dismiss unsaved edits, renamed Close. Feature not published; no existing game reset.
 - [x] No Frills visiting names: signed-in Men A/Mixed and public QR verified without Unknown entries; both partners visible using authorised tournament names, no privacy-policy changes.

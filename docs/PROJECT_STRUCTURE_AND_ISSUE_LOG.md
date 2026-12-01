@@ -5270,3 +5270,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Cause: many logins signed up by phone, so `profiles.name` holds the mobile number; a few screens read `profiles.name` before `club_members.name`.
 - Fix: member name first in `RatingSeedPreviewCard`, `ClubChampsView`, `Tournaments`, `KnockoutCard`, `MembersTab` messages. No data changed.
 - Verification: Nelspruit Seed & activate preview shows 118 names, no phone-like names.
+
+### 2026-12-01 — No Frills Doubles (Uitsig): draw sheets loaded, Men A partner replaced
+- Data only, no code change. Mark Schickerling replaced Jarrod Cousins as Bradley Hunt's Men A partner (pair row, draw entry, `builder_spec` pool key, `answers.poolPicks/seedOrder/picks`, both registrations); audited as `pair_partner_replaced`. Fees and journals untouched.
+- Lesson: updating `champ_doubles_pairs.member_a` and partner fields on registrations fires partner invite/confirmed notifications with `send_email`. The three queued emails were cancelled and the in-app notices removed. For future organiser pair swaps, expect and suppress these before they are delivered.
+- 151 pool games created from the engine's own `generateStructuredTournament` output (dry-run buffer compared row-for-row with the SQL that inserted them); 64 placed on 1-2 Dec per the organiser's sheets, 87 unscheduled, no day released. `format_plan.days` window for 1-2 Dec extended 21:10 -> 21:20 so the 20:55 slot exists on the daily grid.

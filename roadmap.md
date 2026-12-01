@@ -341,3 +341,5 @@
 - [ ] Total revamp of the Ladder + Rating setup screens — awaiting Willem's layout answer (two simple cards).
 - [ ] Decide how the old Player Ratings points are retired (data kept for now).
 - [x] Ladder-seeded ratings final, with admin switch (Player Ratings)
+- [x] No Frills draw sheets (1 Dec): Mark Schickerling replaces Jarrod Cousins with Bradley Hunt in Men A (no fee/balance change); 151 pool games created, 64 pictured games placed on Courts 1-4 for Tue 1 and Wed 2 Dec 18:00-20:55, 87 unscheduled, both days unreleased. Verified: 64 unique slots, no player double-booked, journal totals and ladder unchanged, draw notices off.
+- [ ] No Frills follow-ups waiting on Willem: Jarrod paid R310 for two categories but now plays one; Mark's R210 entry fee is not raised; sheet says "Wynand & Marizelle" but the saved Mixed B pair is Wynand van den Heever & Marli Kat; 20:55 games run past the 21:00 GoBook reservation.

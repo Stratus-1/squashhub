@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { fromExt, rpcExt } from "@/lib/supabase-ext";
-import { chronological, daySlots, fillDay, gameSlotKey, isLocked, slotKey, gameSlot, moveProblem, type DailyGame, type DayPlan, type Slot } from "@/lib/tournaments/daily-schedule";
+import { getGroupLabel } from "@/lib/tournament-formats/group-labels";
+import { chronological, daySlots, fillDay, gameSlotKey, isLocked, slotKey, gameSlot, moveProblem, commitmentsOn, inCategory, type DailyGame, type DayPlan, type Slot } from "@/lib/tournaments/daily-schedule";
 
 type Game = DailyGame & { group_number?: number | null; pool_number?: number | null };
 type Change = { id: string; date: string | null; time: string | null; courtId: number | null; expected: { date: string | null; time: string | null; courtId: number | null } };
@@ -23,19 +24,21 @@ export function DailyScheduleSection({ tournamentId }: Props) {
   const [courts, setCourts] = useState<Map<number, string>>(new Map());
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [replacing, setReplacing] = useState<Slot | null>(null);
-  const [listDay, setListDay] = useState("all");
+  const [listDay, setListDay] = useState("none");
+  const [category, setCategory] = useState("all");
+  const [champ, setChamp] = useState<any>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const [pending, setPending] = useState<{ title: string; changes: Change[] } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = async () => {
     const [{ data: t }, { data: m }, { data: n }] = await Promise.all([
-      fromExt("tournaments").select("beta_lifecycle,match_duration_minutes,club_id").eq("id", tournamentId).maybeSingle(),
+      fromExt("tournaments").select("beta_lifecycle,group_labels,match_duration_minutes,club_id").eq("id", tournamentId).maybeSingle(),
       fromExt("club_champs_matches").select("id,status,winner_member_id,is_bye,scheduled_date,scheduled_time,court_id,player_a_member_id,partner_a_member_id,player_b_member_id,partner_b_member_id,group_number,pool_number").eq("champ_id", tournamentId),
       rpcExt("tournament_member_names", { p_champ_id: tournamentId }),
     ]);
     const d: DayPlan[] = t?.beta_lifecycle?.format_plan?.days ?? [];
-    setDays(d); setSettings(t?.beta_lifecycle?.daily_schedule ?? {});
+    setChamp(t ?? null); setDays(d); setSettings(t?.beta_lifecycle?.daily_schedule ?? {});
     if (t?.match_duration_minutes) setSlotMin(t.match_duration_minutes);
     setDay((cur) => cur || d[0]?.date || "");
     setGames((m ?? []) as Game[]);
@@ -47,7 +50,21 @@ export function DailyScheduleSection({ tournamentId }: Props) {
   const dayPlan = days.find((d) => d.date === day);
   const slots = useMemo(() => (dayPlan ? daySlots(dayPlan, slotMin) : []), [dayPlan, slotMin]);
   const bySlot = useMemo(() => new Map(games.map((g) => [gameSlotKey(g), g] as const).filter(([k]) => k)), [games]);
-  const available = chronological(games.filter((g) => !isLocked(g) && (listDay === "all" || (listDay === "none" ? !g.scheduled_date : g.scheduled_date === listDay))));
+  const available = chronological(games.filter((g) => !isLocked(g) && inCategory(g, category) && (listDay === "all" || (listDay === "none" ? !g.scheduled_date : g.scheduled_date === listDay))));
+  const categories = useMemo(() => {
+    const pools = new Map<number, Set<number>>();
+    for (const g of games) if (g.group_number != null) { const set = pools.get(g.group_number) ?? new Set<number>(); if (g.pool_number != null) set.add(g.pool_number); pools.set(g.group_number, set); }
+    return [...pools.entries()].sort((a, b) => a[0] - b[0]).flatMap(([n, set]) => {
+      const name = getGroupLabel(champ, n);
+      return [{ value: String(n), label: name }, ...(set.size > 1 ? [...set].sort((a, b) => a - b).map((p) => ({ value: `${n}:${p}`, label: `${name} · Pool ${String.fromCharCode(64 + p)}` })) : [])];
+    });
+  }, [games, champ]);
+  const dayLabel = day ? new Date(day + "T12:00").toLocaleDateString("en-ZA", { weekday: "short", day: "numeric", month: "short" }) : "";
+  const playing = (g: Game) => {
+    const byPlayer = new Map<string, string[]>();
+    if (day) for (const c of commitmentsOn(g, day, games)) byPlayer.set(c.memberId, [...(byPlayer.get(c.memberId) ?? []), `${c.time}${c.courtId != null ? ` ${courts.get(c.courtId) ?? `Court ${c.courtId}`}` : ""}`]);
+    return [...byPlayer.entries()].map(([id, at]) => `${names.get(id) ?? "?"} ${at.join(", ")}`);
+  };
   const unscheduled = games.filter((g) => !isLocked(g) && !g.scheduled_date);
   const label = (g: Game) => {
     const side = (a?: string | null, b?: string | null) => [a, b].filter((id): id is string => !!id).map((id) => names.get(id) ?? "?").join(" & ") || "TBD";
@@ -139,18 +156,24 @@ export function DailyScheduleSection({ tournamentId }: Props) {
                   : <Button size="sm" disabled={busy || !picked.size} onClick={addPicked}>Add {picked.size || ""} to day</Button>}
               </div>
               <select aria-label="Fixture day" className="w-full rounded border bg-background p-1" value={listDay} onChange={(e) => setListDay(e.target.value)}>
-                <option value="all">Whole tournament</option><option value="none">Unscheduled</option>
+                <option value="none">Not placed yet</option><option value="all">Whole tournament (placed and not placed)</option>
                 {days.map((d) => <option key={d.date} value={d.date}>{new Date(d.date + "T12:00").toLocaleDateString("en-ZA", { weekday: "short", day: "numeric", month: "short" })}</option>)}
               </select>
+              {categories.length > 1 && <select aria-label="Category" className="w-full rounded border bg-background p-1" value={category} onChange={(e) => setCategory(e.target.value)}>
+                <option value="all">All categories</option>
+                {categories.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+              </select>}
               <div className="max-h-[36rem] space-y-1 overflow-auto rounded border p-1">
                 {available.map((g) => {
                   const problem = replacing ? moveProblem(g, replacing, games) : null;
+                  const busyAt = playing(g);
                   return <div key={g.id} draggable={!busy} onDragStart={(e) => { e.dataTransfer.setData("text/plain", g.id); e.dataTransfer.effectAllowed = "move"; setDragging(g.id); }} onDragEnd={() => setDragging(null)} className="rounded border p-2">
                     <div className="flex items-start gap-1"><GripVertical aria-label="Drag game" className="mt-0.5 h-4 w-4 shrink-0 cursor-grab text-muted-foreground" />
                       {replacing ? <Button variant="ghost" disabled={busy || !!problem} title={problem ?? undefined} className="h-auto whitespace-normal p-0 text-left justify-start" onClick={() => propose(g, replacing)}>{label(g)}</Button>
                         : <label className="flex items-start gap-1">{!g.scheduled_date && <input type="checkbox" checked={picked.has(g.id)} onChange={(e) => { const n = new Set(picked); e.target.checked ? n.add(g.id) : n.delete(g.id); setPicked(n); }} />}<span>{label(g)}</span></label>}
                     </div>
                     <div className="mt-1 text-muted-foreground">{location(gameSlot(g))}{problem ? ` · ${problem}` : ""}</div>
+                    {busyAt.length > 0 && <div className="mt-0.5 text-amber-600 dark:text-amber-400">Already playing {dayLabel}: {busyAt.join(" · ")}</div>}
                   </div>;
                 })}
                 {!available.length && <p className="p-1 text-muted-foreground">No games in this list.</p>}

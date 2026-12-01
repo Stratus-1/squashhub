@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { chronological, daySlots, fillDay, clashAt, hiddenFromPlayers, moveProblem, gameSlot } from "@/lib/tournaments/daily-schedule";
+import { chronological, daySlots, fillDay, clashAt, hiddenFromPlayers, moveProblem, gameSlot, commitmentsOn, inCategory } from "@/lib/tournaments/daily-schedule";
 
 const day = { date: "2026-12-01", windows: [{ from: "18:00", to: "19:00" }], courtIds: ["1", "2"] };
 const g = (id: string, a: string, b: string, extra = {}) => ({ id, player_a_member_id: a, player_b_member_id: b, ...extra });
@@ -45,5 +45,15 @@ describe("daily schedule", () => {
   });
   it("rejects replacing a played fixture", () => {
     expect(moveProblem(second, target, [{ ...first, status: "completed" }, second])).toBe("Played or started games cannot be moved");
+  });
+  it("shows where a game's players already play that day", () => {
+    const all = [g("x", "A", "B", { scheduled_date: day.date, scheduled_time: "18:25:00", court_id: 2 }), g("z", "C", "D", { scheduled_date: day.date, scheduled_time: "18:00:00", court_id: 1 }), g("other", "A", "E", { scheduled_date: "2026-12-02", scheduled_time: "18:00:00", court_id: 1 }), g("y", "A", "C")];
+    expect(commitmentsOn(all[3], day.date, all)).toEqual([{ memberId: "C", time: "18:00", courtId: 1 }, { memberId: "A", time: "18:25", courtId: 2 }]);
+  });
+  it("filters the list by category and pool", () => {
+    const mixedA = { group_number: 2, pool_number: 1 }, mixedB = { group_number: 2, pool_number: 2 }, mens = { group_number: 1, pool_number: 1 };
+    expect([mixedA, mixedB, mens].filter((x) => inCategory(x, "2"))).toEqual([mixedA, mixedB]);
+    expect([mixedA, mixedB, mens].filter((x) => inCategory(x, "2:2"))).toEqual([mixedB]);
+    expect([mixedA, mixedB, mens].filter((x) => inCategory(x, "all"))).toHaveLength(3);
   });
 });

@@ -50,7 +50,7 @@ import { Sparkles } from "lucide-react";
 import { compareLadderPositions } from "@/lib/ladder/ladder-order";
 import { useLadderConfig } from "@/hooks/use-ladder-config";
 import { useLadderActivity, useUnrankLadderPlayer, useClubRatings } from "@/hooks/use-ladder-activity";
-import { isAdminLadderUnranked } from "@/lib/ladder/active-ladder";
+import { isOffAdminLadder } from "@/lib/ladder/active-ladder";
 import { clubRatingDisplay, type ClubRatingDisplay } from "@/lib/ladder/club-rating-display";
 import { ClubRatingBadge } from "@/components/ladder/ClubRatingBadge";
 
@@ -655,7 +655,7 @@ export function LadderTab({ clubId }: { clubId: string }) {
       members
         // Visitors are never part of the club ladder.
         .filter((m: any) => m.role !== "visitor")
-        .filter((m: any) => m.status !== "resigned" && (!ladderConfig?.active_only || !isAdminLadderUnranked(m.ladder_position ?? null, m.ladder_admin_status, activity?.get(m.id)?.results ?? 0)))
+        .filter((m: any) => m.status !== "resigned" && !isOffAdminLadder(!!ladderConfig?.active_only, m.ladder_position ?? null, m.ladder_admin_status, activity?.get(m.id)?.results ?? 0))
         .map((m: any) => ({
           id: m.id,
           club_id: m.club_id,

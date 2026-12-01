@@ -26,6 +26,14 @@ export function isAdminLadderUnranked(savedPosition: number | null, adminStatus:
   return adminStatus !== "ranked" && results === 0;
 }
 
+/**
+ * Who the admin screen keeps off the draggable ladder and lists under "Unranked players".
+ * With "Only active players" off, only an explicit admin Unrank removes a player.
+ */
+export function isOffAdminLadder(activeOnly: boolean, savedPosition: number | null, adminStatus: AdminLadderStatus, results: number): boolean {
+  return activeOnly ? isAdminLadderUnranked(savedPosition, adminStatus, results) : adminStatus === "unranked";
+}
+
 /** An admin's choice (ranked/unranked) always wins over the automatic recent-results rule. */
 export function competitionLadderPlacement(savedPosition: number | null, recentResults: number, points: number, minimumPoints: number, adminStatus?: AdminLadderStatus) {
   if (adminStatus === "unranked") return { position: null, points: minimumPoints };

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { hasStats, isReadyToJoin, startRating, nextRating, isProvisional, competitionLadderPlacement, isAdminLadderUnranked } from "./active-ladder";
+import { hasStats, isReadyToJoin, startRating, nextRating, isProvisional, competitionLadderPlacement, isAdminLadderUnranked, isOffAdminLadder } from "./active-ladder";
 import { evaluateChallenge, DEFAULT_LADDER_CONFIG } from "./eligibility";
 
 const act = (results: number, has_external = false) => ({ club_member_id: "m", results, has_external });
@@ -70,5 +70,17 @@ describe("challenge-only entry", () => {
   });
   it("other entry rules keep unranked players from challenging", () => {
     expect(evaluateChallenge({ config: { ...cfg, unranked_entry_mode: "manual" }, myPosition: null, opponentPosition: 10, sameGenderGroup: true, groupSize: 10 }).allowed).toBe(false);
+  });
+});
+
+describe("isOffAdminLadder", () => {
+  it("lists an admin-unranked player for re-ranking even when Only active players is off", () => {
+    expect(isOffAdminLadder(false, null, "unranked", 5)).toBe(true);
+    expect(isOffAdminLadder(false, 4, null, 0)).toBe(false);
+    expect(isOffAdminLadder(false, null, null, 0)).toBe(false);
+  });
+  it("keeps the active-only rule when the switch is on", () => {
+    expect(isOffAdminLadder(true, 12, null, 0)).toBe(true);
+    expect(isOffAdminLadder(true, 12, "ranked", 0)).toBe(false);
   });
 });

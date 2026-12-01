@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { UserPlus } from "lucide-react";
 import { useLadderConfig } from "@/hooks/use-ladder-config";
 import { useAddUnrankedToLadder, useLadderActivity } from "@/hooks/use-ladder-activity";
-import { hasStats, isAdminLadderUnranked, isReadyToJoin } from "@/lib/ladder/active-ladder";
+import { hasStats, isOffAdminLadder, isReadyToJoin } from "@/lib/ladder/active-ladder";
 
 /** Admin list of members not on the ladder, with Add to ladder (bottom or chosen position). */
 export function LadderUnrankedCard({ clubId }: { clubId: string }) {
@@ -20,7 +20,8 @@ export function LadderUnrankedCard({ clubId }: { clubId: string }) {
 
   const { data: members = [], refetch } = useQuery({
     queryKey: ["ladder-unranked", clubId],
-    enabled: on,
+    // Also needed when "Only active players" is off: an admin Unrank must stay reversible here.
+    enabled: !!config,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("club_members")
@@ -37,15 +38,15 @@ export function LadderUnrankedCard({ clubId }: { clubId: string }) {
   const rows = useMemo(() => {
     if (!config) return [];
     return members
-      .filter((m: any) => isAdminLadderUnranked(m.ladder_position, m.ladder_admin_status, activity?.get(m.id)?.results ?? 0))
+      .filter((m: any) => isOffAdminLadder(on, m.ladder_position, m.ladder_admin_status, activity?.get(m.id)?.results ?? 0))
       .map((m) => {
         const a = activity?.get(m.id);
         return { ...m, results: a?.results ?? 0, active: hasStats(a), ready: isReadyToJoin(a, config.unranked_entry_mode, config.unranked_entry_results) };
       })
       .sort((x, y) => Number(y.ready) - Number(x.ready) || Number(y.active) - Number(x.active) || x.name.localeCompare(y.name));
-  }, [members, activity, config]);
+  }, [members, activity, config, on]);
 
-  if (!on) return null;
+  if (!on && rows.length === 0) return null;
 
   return (
     <Card className="p-4 space-y-3">

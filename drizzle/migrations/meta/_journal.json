@@ -3984,6 +3984,13 @@
       "when": 1796145159896,
       "tag": "0568_bells_result_correction",
       "breakpoints": true
+    },
+    {
+      "idx": 569,
+      "version": "7",
+      "when": 1796146348449,
+      "tag": "0569_bells_correction_sync_side_points",
+      "breakpoints": true
     }
   ]
 }

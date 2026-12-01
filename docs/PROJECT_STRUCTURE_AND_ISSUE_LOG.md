@@ -5330,3 +5330,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 1 Dec 2026 — Zelda still reopened Andre after signing out
 - Finding: MemberContext saved administrator View as selections in the same persistent preference as family profile selections, restored any saved ID for admins, and sign-out did not remove it. Clearing browsing history alone need not remove this preference. The current Zelda/Andre membership links each match their respective login emails; no account changes required.
 - Fix: restore only the login's linked family profiles, discard legacy outsider selections, and keep new administrator inspection selections in memory only. Shared-login family switching remains persistent; permissions, member records and balances unchanged.
+
+### 2026-12-01 — Bells corrections did not reach standings
+- Symptom: organiser corrected a timed (Bells) game's points; fixture showed the new score, standings kept the old totals.
+- Cause: `ai_correct_champ_result` updated `score`/`game_scores` but not `side_a_points`/`side_b_points`, which Bells standings read first.
+- Fix: migration `0569_bells_correction_sync_side_points` — timed corrections write both side totals; two already-corrected No Frills games re-synced. No winner, fee or balance changes.

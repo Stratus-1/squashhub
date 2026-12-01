@@ -1,3 +1,7 @@
+## 2026-12-01 — No Frills men's category display name
+- Owner requested the category formerly labelled Men A be named like the other doubles categories. Removed only the saved `categoryLabels.Mens` display override and reset its original setup label to Mens; the existing group label now displays Mens · Doubles. The Men A / Men B pool names remain intentional and unchanged.
+- Audited owner-approved data correction on No Frills Doubles (`47997e49-9378-4a8e-a55c-82d0613cf4e8`). Signed-in standings verification shows the corrected category tab and heading with no page errors; all 151 games, 376 registrations and 44 pairs remain intact. No results, schedules, payments or messages changed.
+
 ## 2026-12-01 — Brett unable to correct Bells results
 - Symptom: Brett's 37–22 → 39–22 correction was blocked as an unsupported format. Finding: both the editor and audited correction helper accepted only standard/Swiss PAR games despite saved Bells scoring.
 - Fix: Bells accepts one pair of non-negative whole-number rally totals (including draws), preserves scoring metadata, and retains existing manager permissions, stale checks, reason/audit and downstream blockers. No scoring/permission changes to other formats.

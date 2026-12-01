@@ -79,3 +79,9 @@ export function hiddenFromPlayers(g: { scheduled_date?: string | null }, daily: 
   if (!daily) return false;
   return !g.scheduled_date || !released[g.scheduled_date];
 }
+
+/** Organiser list order: placed games by day, time then court; unscheduled games last. */
+export function chronological<T extends DailyGame>(games: T[]): T[] {
+  const key = (g: T) => (g.scheduled_date ? `${g.scheduled_date}|${(g.scheduled_time ?? "99:99").slice(0, 5)}|${String(g.court_id ?? 0).padStart(6, "0")}` : "9999");
+  return [...games].sort((a, b) => key(a).localeCompare(key(b)));
+}

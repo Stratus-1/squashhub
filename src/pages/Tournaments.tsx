@@ -304,6 +304,18 @@ export default function Tournaments() {
     }, enabled: champIds.length > 0,
   });
   const diamondTournamentSet = useMemo(() => new Set(diamondTournamentIds), [diamondTournamentIds]);
+  // Day-by-day tournaments: the organiser places games per day, so generated
+  // round numbers say nothing about when a game is played.
+  const { data: dailyTournamentIds = [] } = useQuery({
+    queryKey: ["tournaments-daily-schedule-ids", champIds],
+    queryFn: async () => {
+      if (!champIds.length) return [];
+      const { data, error } = await fromExt("tournaments").select("id, daily:beta_lifecycle->daily_schedule->enabled").in("id", champIds);
+      if (error) throw error;
+      return (data || []).filter((row: any) => row.daily === true).map((row: any) => row.id) as string[];
+    }, enabled: champIds.length > 0,
+  });
+  const dayProgrammeSet = useMemo(() => new Set([...diamondTournamentIds, ...dailyTournamentIds]), [diamondTournamentIds, dailyTournamentIds]);
 
 
   // Supabase caps a single response at 1000 rows. Busy clubs have far more
@@ -1297,7 +1309,7 @@ export default function Tournaments() {
    */
   const champIsChronological = (champId: string, list: any[]) => {
     const champ = champById.get(champId) as any;
-    if (diamondTournamentSet.has(champId)) return true;
+    if (dayProgrammeSet.has(champId)) return true;
     if (champ?.scoring_mode === "time_capped_points") return true;
     const own = list.filter((m: any) => m.champ_id === champId);
     return own.some((m: any) => m.scheduled_time) && !hasAdminRounds(own);
@@ -1313,7 +1325,8 @@ export default function Tournaments() {
   const renderMatchList = (list: any[]) => {
     // Diamond's generated week numbers span different division nights;
     // only the actual match date can group its public programme.
-    if (list.length > 0 && list.every((m: any) => diamondTournamentSet.has(m.champ_id))) {
+    // Day-by-day tournaments are grouped the same way: by the day each game is placed on.
+    if (list.length > 0 && list.every((m: any) => dayProgrammeSet.has(m.champ_id))) {
       return (
         <div className="space-y-2">
           {tournamentMatchDays(list).map(([date, items]) => (

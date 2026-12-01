@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { fromExt, rpcExt } from "@/lib/supabase-ext";
-import { daySlots, fillDay, gameSlotKey, isLocked, slotKey, gameSlot, moveProblem, type DailyGame, type DayPlan, type Slot } from "@/lib/tournaments/daily-schedule";
+import { chronological, daySlots, fillDay, gameSlotKey, isLocked, slotKey, gameSlot, moveProblem, type DailyGame, type DayPlan, type Slot } from "@/lib/tournaments/daily-schedule";
 
 type Game = DailyGame & { group_number?: number | null; pool_number?: number | null };
 type Change = { id: string; date: string | null; time: string | null; courtId: number | null; expected: { date: string | null; time: string | null; courtId: number | null } };
@@ -47,7 +47,7 @@ export function DailyScheduleSection({ tournamentId }: Props) {
   const dayPlan = days.find((d) => d.date === day);
   const slots = useMemo(() => (dayPlan ? daySlots(dayPlan, slotMin) : []), [dayPlan, slotMin]);
   const bySlot = useMemo(() => new Map(games.map((g) => [gameSlotKey(g), g] as const).filter(([k]) => k)), [games]);
-  const available = games.filter((g) => !isLocked(g) && (listDay === "all" || (listDay === "none" ? !g.scheduled_date : g.scheduled_date === listDay)));
+  const available = chronological(games.filter((g) => !isLocked(g) && (listDay === "all" || (listDay === "none" ? !g.scheduled_date : g.scheduled_date === listDay))));
   const unscheduled = games.filter((g) => !isLocked(g) && !g.scheduled_date);
   const label = (g: Game) => {
     const side = (a?: string | null, b?: string | null) => [a, b].filter((id): id is string => !!id).map((id) => names.get(id) ?? "?").join(" & ") || "TBD";

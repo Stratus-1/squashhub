@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { daySlots, fillDay, clashAt, hiddenFromPlayers, moveProblem, gameSlot } from "@/lib/tournaments/daily-schedule";
+import { chronological, daySlots, fillDay, clashAt, hiddenFromPlayers, moveProblem, gameSlot } from "@/lib/tournaments/daily-schedule";
 
 const day = { date: "2026-12-01", windows: [{ from: "18:00", to: "19:00" }], courtIds: ["1", "2"] };
 const g = (id: string, a: string, b: string, extra = {}) => ({ id, player_a_member_id: a, player_b_member_id: b, ...extra });
@@ -20,6 +20,10 @@ describe("daily schedule", () => {
   it("detects a clash at the same time", () => {
     const all = [g("x", "A", "B", { scheduled_date: day.date, scheduled_time: "18:00:00", court_id: 1 }), g("y", "B", "C")];
     expect(clashAt(all[1], day.date, "18:00", all)).toBe(true);
+  });
+  it("lists placed games earliest first and unscheduled games last", () => {
+    const list = [g("late", "A", "B", { scheduled_date: day.date, scheduled_time: "20:55:00", court_id: 1 }), g("none", "C", "D"), g("early", "E", "F", { scheduled_date: day.date, scheduled_time: "18:00:00", court_id: 2 })];
+    expect(chronological(list).map((x) => x.id)).toEqual(["early", "late", "none"]);
   });
   it("hides unreleased days from players only in daily mode", () => {
     expect(hiddenFromPlayers({ scheduled_date: day.date }, true, {})).toBe(true);

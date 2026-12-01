@@ -27861,6 +27861,15 @@ export type Database = {
       }
       reset_club_finances: { Args: { p_club_id: string }; Returns: Json }
       reset_event_invites: { Args: { _event_id: string }; Returns: number }
+      reset_tournament_result: {
+        Args: {
+          p_expected_updated_at: string
+          p_match_id: string
+          p_preview?: boolean
+          p_reason?: string
+        }
+        Returns: Json
+      }
       resolve_host_billing_member: {
         Args: { p_club_member_id: string; p_host_club_id: string }
         Returns: string

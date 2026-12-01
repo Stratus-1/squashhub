@@ -48,6 +48,7 @@ import { MarkerTakeoverDialog } from "@/components/tournaments/MarkerTakeoverDia
 import { splitTournamentsByLifecycle, todayISO, isCancelledTournament } from "@/lib/tournaments/lifecycle";
 import { EnterResultDialog } from "@/components/tournaments/EnterResultDialog";
 import { CorrectResultDialog } from "@/components/tournaments/CorrectResultDialog";
+import { ResetResultDialog } from "@/components/tournaments/ResetResultDialog";
 import { EnterResultConfirmDialog } from "@/components/tournaments/EnterResultConfirmDialog";
 import { canEnterChampResult } from "@/lib/tournaments/quick-result";
 import { ScheduleMatchDialog } from "@/components/tournaments/ScheduleMatchDialog";
@@ -116,6 +117,7 @@ export default function Tournaments() {
   const canResultsChamps = (useHasPermission("champs.results") && !md) || canManageChamps;
   const [resultMatch, setResultMatch] = useState<any | null>(null);
   const [correctionMatch, setCorrectionMatch] = useState<any | null>(null);
+  const [resetMatch, setResetMatch] = useState<any | null>(null);
   // Game the player is being asked to confirm before scoring (not a participant).
   const [confirmResultMatch, setConfirmResultMatch] = useState<any | null>(null);
   const [scheduleMatch, setScheduleMatch] = useState<any | null>(null);
@@ -2535,6 +2537,7 @@ export default function Tournaments() {
                             <span className="ml-2 text-muted-foreground">{getGroupLabel(pilotChamp, Number(m.group_number ?? 1) || 1)}{m.round_number ? ` · R${m.round_number}` : ""}</span></span>
                           <span className="flex flex-wrap items-center gap-2 tabular-nums"><Badge variant="secondary" className="text-[10px]">{m.score ?? games ?? "Completed"}</Badge><span className="text-muted-foreground">{m.scheduled_date ?? ""} {m.scheduled_time?.slice(0, 5) ?? ""} {m.court?.name ?? ""}</span>
                             {(canManageChamps || isClubAdmin) && !m.is_bye && !m.forfeit_member_id && <Button variant="outline" size="sm" className="h-8 shrink-0 gap-1 text-xs" onClick={() => setCorrectionMatch(m)}><ClipboardCheck className="h-3.5 w-3.5" />Edit result</Button>}
+                            {(canManageChamps || isClubAdmin) && !m.is_bye && !m.forfeit_member_id && <Button variant="outline" size="sm" className="h-8 shrink-0 gap-1 text-xs" onClick={() => setResetMatch(m)}><Eraser className="h-3.5 w-3.5" />Reset game</Button>}
                           </span>
                         </div>
                       );
@@ -2689,6 +2692,9 @@ export default function Tournaments() {
         playerBName={correctionMatch ? sideLabel(correctionMatch.player_b, correctionMatch.partner_b, correctionMatch.placeholder_b, champById.get(correctionMatch.champ_id)?.match_type === "doubles", correctionMatch) : ""}
         onSaved={() => qc.invalidateQueries({ queryKey: ["tournaments-all-matches", champIds] })}
       />
+      <ResetResultDialog match={resetMatch} onClose={() => setResetMatch(null)}
+        playerAName={resetMatch ? sideLabel(resetMatch.player_a, resetMatch.partner_a, resetMatch.placeholder_a, champById.get(resetMatch.champ_id)?.match_type === "doubles", resetMatch) : ""}
+        playerBName={resetMatch ? sideLabel(resetMatch.player_b, resetMatch.partner_b, resetMatch.placeholder_b, champById.get(resetMatch.champ_id)?.match_type === "doubles", resetMatch) : ""} />
       <EnterResultDialog
         open={!!resultMatch}
         onOpenChange={(o) => { if (!o) setResultMatch(null); }}

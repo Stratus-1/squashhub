@@ -80,7 +80,7 @@ export function CorrectResultDialog({ open, onOpenChange, match, playerAName, pl
           {preview.blockers?.map((blocker, i) => <p key={i} role="alert" className="text-destructive">{blocker.replace("by the assistant", "here")}</p>)}
         </div>}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <div className="flex justify-end gap-2"><Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>Cancel</Button>
+        <div className="flex justify-end gap-2"><Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>Close</Button>
           <Button disabled={busy || !!validation || !reason.trim() || !!preview?.blockers?.length} onClick={() => reviewOrSave(!!preview)}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}{preview ? "Save correction" : "Review correction"}</Button>
         </div>
       </>}

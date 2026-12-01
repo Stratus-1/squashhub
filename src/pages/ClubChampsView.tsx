@@ -61,6 +61,7 @@ import { ChampLadderSuggestions } from "@/components/tournaments/ChampLadderSugg
 import { RequestCorrectionDialog } from "@/components/tournaments/RequestCorrectionDialog";
 import { EnterResultDialog } from "@/components/tournaments/EnterResultDialog";
 import { CorrectResultDialog } from "@/components/tournaments/CorrectResultDialog";
+import { ResetResultDialog } from "@/components/tournaments/ResetResultDialog";
 import { EnterResultConfirmDialog } from "@/components/tournaments/EnterResultConfirmDialog";
 import { canEnterChampResult } from "@/lib/tournaments/quick-result";
 import { isParticipant } from "@/lib/tournaments/self-schedule";
@@ -1996,6 +1997,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
   const [noShowMatch, setNoShowMatch] = useState<any | null>(null);
   const [replaceMatch, setReplaceMatch] = useState<any | null>(null);
   const [resultMatch, setResultMatch] = useState<any | null>(null);
+  const [resetMatch, setResetMatch] = useState<any | null>(null);
   // Game the player is being asked to confirm before scoring (not a participant).
   const [confirmResultMatch, setConfirmResultMatch] = useState<any | null>(null);
   const [scheduleMatch, setScheduleMatch] = useState<any | null>(null);
@@ -3299,6 +3301,9 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
         scoringMode={(champ as any)?.scoring_mode ?? null}
         onSaved={() => qc.invalidateQueries({ queryKey: ["club-champ-matches", champId] })}
       />
+      <ResetResultDialog match={resetMatch} onClose={() => setResetMatch(null)}
+        playerAName={resetMatch ? getMatchTeamA(resetMatch) : ""}
+        playerBName={resetMatch ? getMatchTeamB(resetMatch) : ""} />
 
       <EnterResultConfirmDialog
         open={!!confirmResultMatch}
@@ -3736,6 +3741,12 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
           >
             <RotateCcw className="h-3 w-3 mr-1" />
             Edit result
+          </Button>
+        )}
+        {canManageResults && completed && !isBye && !m.forfeit_member_id && (
+          <Button type="button" variant="outline" size="sm" className="h-6 px-2 text-[10px]"
+            onClick={() => setResetMatch(m)} title="Review and reset this result to mark the game again">
+            <RotateCcw className="h-3 w-3 mr-1" />Reset game
           </Button>
         )}
         </>)}

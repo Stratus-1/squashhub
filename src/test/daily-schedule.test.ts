@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { chronological, daySlots, fillDay, clashAt, hiddenFromPlayers, moveProblem, gameSlot, inCategory } from "@/lib/tournaments/daily-schedule";
+import { chronological, daySlots, fillDay, clashAt, hiddenFromPlayers, moveProblem, gameSlot, inCategory, matchesPlayerName } from "@/lib/tournaments/daily-schedule";
 
 const day = { date: "2026-12-01", windows: [{ from: "18:00", to: "19:00" }], courtIds: ["1", "2"] };
 const g = (id: string, a: string, b: string, extra = {}) => ({ id, player_a_member_id: a, player_b_member_id: b, ...extra });
@@ -51,5 +51,13 @@ describe("daily schedule", () => {
     expect([mixedA, mixedB, mens].filter((x) => inCategory(x, "2"))).toEqual([mixedA, mixedB]);
     expect([mixedA, mixedB, mens].filter((x) => inCategory(x, "2:2"))).toEqual([mixedB]);
     expect([mixedA, mixedB, mens].filter((x) => inCategory(x, "all"))).toHaveLength(3);
+  });
+  it("finds any player or partner by a case-insensitive name search", () => {
+    const names = new Map([["A", "Berni la Grange"], ["B", "Jan Goosen"], ["C", "Kasavan Reddy"], ["D", "Kaleigh Reddy"]]);
+    const game = g("game", "A", "B", { partner_a_member_id: "C", partner_b_member_id: "D" });
+    expect(matchesPlayerName(game, "bern", names)).toBe(true);
+    expect(matchesPlayerName(game, "KASAVAN", names)).toBe(true);
+    expect(matchesPlayerName(game, "Zelda", names)).toBe(false);
+    expect(matchesPlayerName(game, " ", names)).toBe(true);
   });
 });

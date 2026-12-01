@@ -92,3 +92,10 @@ export function inCategory(g: { group_number?: number | null; pool_number?: numb
   const [group, pool] = filter.split(":");
   return String(g.group_number ?? "") === group && (pool === undefined || String(g.pool_number ?? "") === pool);
 }
+
+/** Case-insensitive player or partner search; an empty search keeps every game. */
+export function matchesPlayerName(g: DailyGame, query: string, names: ReadonlyMap<string, string>): boolean {
+  const search = query.trim().toLocaleLowerCase();
+  if (!search) return true;
+  return players(g).some((id) => (names.get(id) ?? "").toLocaleLowerCase().includes(search));
+}

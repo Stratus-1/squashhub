@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { fromExt, rpcExt } from "@/lib/supabase-ext";
 import { getGroupLabel } from "@/lib/tournament-formats/group-labels";
-import { chronological, daySlots, fillDay, gameSlotKey, isLocked, slotKey, gameSlot, moveProblem, inCategory, type DailyGame, type DayPlan, type Slot } from "@/lib/tournaments/daily-schedule";
+import { chronological, daySlots, fillDay, gameSlotKey, isLocked, slotKey, gameSlot, moveProblem, inCategory, matchesPlayerName, type DailyGame, type DayPlan, type Slot } from "@/lib/tournaments/daily-schedule";
 
 type Game = DailyGame & { group_number?: number | null; pool_number?: number | null };
 type Change = { id: string; date: string | null; time: string | null; courtId: number | null; expected: { date: string | null; time: string | null; courtId: number | null } };
@@ -26,6 +26,7 @@ export function DailyScheduleSection({ tournamentId }: Props) {
   const [replacing, setReplacing] = useState<Slot | null>(null);
   const [listDay, setListDay] = useState("none");
   const [category, setCategory] = useState("all");
+  const [playerName, setPlayerName] = useState("");
   const [champ, setChamp] = useState<any>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const [pending, setPending] = useState<{ title: string; changes: Change[] } | null>(null);
@@ -50,7 +51,7 @@ export function DailyScheduleSection({ tournamentId }: Props) {
   const dayPlan = days.find((d) => d.date === day);
   const slots = useMemo(() => (dayPlan ? daySlots(dayPlan, slotMin) : []), [dayPlan, slotMin]);
   const bySlot = useMemo(() => new Map(games.map((g) => [gameSlotKey(g), g] as const).filter(([k]) => k)), [games]);
-  const available = chronological(games.filter((g) => !isLocked(g) && inCategory(g, category) && (listDay === "all" || (listDay === "none" ? !g.scheduled_date : g.scheduled_date === listDay))));
+  const available = chronological(games.filter((g) => !isLocked(g) && inCategory(g, category) && matchesPlayerName(g, playerName, names) && (listDay === "all" || (listDay === "none" ? !g.scheduled_date : g.scheduled_date === listDay))));
   const categories = useMemo(() => {
     const pools = new Map<number, Set<number>>();
     for (const g of games) if (g.group_number != null) { const set = pools.get(g.group_number) ?? new Set<number>(); if (g.pool_number != null) set.add(g.pool_number); pools.set(g.group_number, set); }
@@ -157,6 +158,7 @@ export function DailyScheduleSection({ tournamentId }: Props) {
                 <option value="all">All categories</option>
                 {categories.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
               </select>}
+              <input aria-label="Player name" type="search" placeholder="Filter by player name" className="w-full rounded border bg-background p-1" value={playerName} onChange={(e) => setPlayerName(e.target.value)} />
               <div className="max-h-[36rem] space-y-1 overflow-auto rounded border p-1">
                 {available.map((g) => {
                   const problem = replacing ? moveProblem(g, replacing, games) : null;

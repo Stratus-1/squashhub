@@ -100,6 +100,11 @@ export function MemberStandingDialog({ memberId, memberName, hasEmail, target, o
             )}
           </div>
         )}
+        {!canChangeStatus && (
+          <p role="alert" data-testid="standing-permission-note" className="rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
+            You need the 'Suspend or resign members' permission to do this. Ask your Chairman to add it, or to make this change for you.
+          </p>
+        )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
           <Button onClick={submit} disabled={busy || !canChangeStatus} title={canChangeStatus ? undefined : "Needs the 'Suspend or resign members' permission"} variant={isSuspend ? "destructive" : "default"}>

@@ -1,3 +1,4 @@
+import { useClubCurrency } from "@/hooks/use-currency";
 import { Fragment, useMemo, useState } from "react";
 import { useFinancialAccess } from "@/hooks/use-financial-access";
 import { ChevronDown } from "lucide-react";
@@ -13,6 +14,7 @@ interface Attendance { id: string; name: string; start: string; end: string | nu
 const local = (s: string) => new Date(Date.parse(s) + 7_200_000).toISOString().slice(0, 16);
 const when = (s: string) => new Date(s).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", dateStyle: "medium", timeStyle: "short" });
 export function StaffAttendanceLog({ clubId, focusName, focusStaffId }: { clubId: string; focusName?: string; focusStaffId?: string }) {
+  const { symbol: cur } = useClubCurrency();
   const { canChange } = useFinancialAccess(clubId);
   const qc = useQueryClient();
   const [row, setRow] = useState<Attendance | null>(null);
@@ -85,7 +87,7 @@ export function StaffAttendanceLog({ clubId, focusName, focusStaffId }: { clubId
         );
       })}</tbody></table></div>}
     </CollapsibleSection>
-    {Number(review.data?.unallocated_tips ?? 0) > 0 && <div className="border rounded-md p-3 space-y-2 text-xs"><p className="text-destructive">R{Number(review.data?.unallocated_tips).toFixed(2)} shared tips await working-hours review.</p><Button size="sm" disabled={busy} onClick={async () => { setBusy(true); try { const { error } = await supabase.rpc("bar_review_shift_tips" as any, { _club_id: clubId }); if (error) throw error; await Promise.all(["bar-shared-tip-review", "bar-staff-pay", "bar-staff-tips", "income-statement"].map(k => qc.invalidateQueries({ queryKey: [k] }))); toast.success("Shared tips reviewed"); } catch (e) { toast.error(e instanceof Error ? e.message : "Could not review tips"); } finally { setBusy(false); } }}>Allocate reviewed tips</Button></div>}
+    {Number(review.data?.unallocated_tips ?? 0) > 0 && <div className="border rounded-md p-3 space-y-2 text-xs"><p className="text-destructive">{cur}{Number(review.data?.unallocated_tips).toFixed(2)} shared tips await working-hours review.</p><Button size="sm" disabled={busy} onClick={async () => { setBusy(true); try { const { error } = await supabase.rpc("bar_review_shift_tips" as any, { _club_id: clubId }); if (error) throw error; await Promise.all(["bar-shared-tip-review", "bar-staff-pay", "bar-staff-tips", "income-statement"].map(k => qc.invalidateQueries({ queryKey: [k] }))); toast.success("Shared tips reviewed"); } catch (e) { toast.error(e instanceof Error ? e.message : "Could not review tips"); } finally { setBusy(false); } }}>Allocate reviewed tips</Button></div>}
     {editDialog}
   </section>;
 }

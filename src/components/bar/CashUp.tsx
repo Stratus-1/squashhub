@@ -1,3 +1,4 @@
+import { useClubCurrency } from "@/hooks/use-currency";
 import type React from "react";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -19,10 +20,11 @@ interface Closed { id: string; period_start: string; period_end: string; totals:
 interface Balance { staff_id: string; name: string; earned: number; paid: number; remaining: number }
 const MONEY = /^\d+(\.\d{1,2})?$/;
 
-const R = (n: number | string | undefined) => `R${Number(n ?? 0).toFixed(2)}`;
 const when = (s: string) => new Date(s).toLocaleString("en-ZA", { dateStyle: "medium", timeStyle: "short" });
 
 export function CashUp({ clubId, token = null, tipsEnabled }: { clubId: string; token?: string | null; tipsEnabled: boolean }) {
+  const { symbol: cur } = useClubCurrency();
+  const R = (n: number | string | null | undefined) => `${cur}${Number(n ?? 0).toFixed(2)}`;
   const qc = useQueryClient();
   const isSuperAdmin = useIsSuperAdmin();
   const [manageHistory, setManageHistory] = useState(false);

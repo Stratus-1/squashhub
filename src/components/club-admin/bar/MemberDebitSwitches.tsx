@@ -1,3 +1,4 @@
+import { useClubCurrency } from "@/hooks/use-currency";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Switch } from "@/components/ui/switch";
@@ -9,6 +10,7 @@ const db = supabase as any;
 
 /** Bar / Shop: allow member-account purchases to take the account into debit (default on). */
 export function MemberDebitSwitches({ clubId }: { clubId: string }) {
+  const { symbol: cur } = useClubCurrency();
   const qc = useQueryClient();
   const { data: settings } = useQuery({
     queryKey: ["bar-costing-settings", clubId],
@@ -47,7 +49,7 @@ export function MemberDebitSwitches({ clubId }: { clubId: string }) {
         </p>
         {creditDefault !== undefined && (
           <p className="text-[11px] leading-tight mt-1 text-emerald-700 dark:text-emerald-300">
-            Club default Credit allowed for {clubName ?? "your"} members: <strong>R{amount.toFixed(0)}</strong>{" "}
+            Club default Credit allowed for {clubName ?? "your"} members: <strong>{cur}{amount.toFixed(0)}</strong>{" "}
             <span className="text-muted-foreground">(set under member billing settings; a member's own amount takes priority).</span>
           </p>
         )}

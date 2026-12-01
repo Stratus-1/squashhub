@@ -47,7 +47,7 @@ export function PurchaseOtherLines({ lines, onChange, customAccounts, money, dis
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_110px] gap-2">
             <SearchableAccountPicker value={line.account} onChange={v => update(idx, { account: v })} groups={groups} placeholder="Choose expense account..." />
-            <Input type="number" min={0} step={0.01} className="h-9 text-xs" placeholder="Amount (R)" aria-label="Other item amount"
+            <Input type="number" min={0} step={0.01} className="h-9 text-xs" placeholder="Amount" aria-label="Other item amount"
               value={line.amount} disabled={disabled} onChange={e => update(idx, { amount: e.target.value })} />
           </div>
           {otherLineAmount(line) > 0 && <p className="text-[11px] text-muted-foreground text-right">{money(otherLineAmount(line))}</p>}

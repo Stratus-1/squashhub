@@ -1,3 +1,4 @@
+import { useClubCurrency } from "@/hooks/use-currency";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
@@ -8,7 +9,6 @@ export interface ShiftData {
   tabs: { id: string; name: string; method: string | null; operator: string | null; at: string; sales: number; tip: number }[];
   staff_tips: { name: string; amount: number }[];
 }
-const R = (n: number | string | undefined) => `R${Number(n ?? 0).toFixed(2)}`;
 const when = (s: string) => new Date(s).toLocaleString("en-ZA", { dateStyle: "medium", timeStyle: "short" });
 const METHOD: Record<string, string> = { terminal: "Card at bar", card: "Online card", online: "Online card", cash: "Cash", member_account: "Member account" };
 const ROWS: [string, string][] = [["card_bar", "Card at the club"], ["online", "Online card"], ["member_account", "Member account"], ["cash", "Cash"]];
@@ -22,6 +22,8 @@ export function useShiftOverview(clubId: string | undefined, token: string | nul
 }
 
 export function ShiftSummary({ data, tipsEnabled }: { data?: ShiftData; tipsEnabled: boolean }) {
+  const { symbol: cur } = useClubCurrency();
+  const R = (n: number | string | null | undefined) => `${cur}${Number(n ?? 0).toFixed(2)}`;
   if (!data) return null;
   return <Card className="p-3 space-y-3 text-xs" aria-label="Running totals">
     <div><h2 className="text-sm font-semibold">Since last cash-up</h2><p className="text-muted-foreground">From {when(data.period_start)}</p></div>
@@ -41,6 +43,8 @@ export function ShiftSummary({ data, tipsEnabled }: { data?: ShiftData; tipsEnab
 }
 
 export function ShiftTabs({ data, loading }: { data?: ShiftData; loading: boolean }) {
+  const { symbol: cur } = useClubCurrency();
+  const R = (n: number | string | null | undefined) => `${cur}${Number(n ?? 0).toFixed(2)}`;
   if (loading) return <p className="text-xs text-muted-foreground">Loading…</p>;
   if (!data?.tabs.length) return <Card className="p-6 text-center text-xs text-muted-foreground">No paid tabs since the last cash-up.</Card>;
   return <Card className="p-0 overflow-x-auto"><table className="w-full text-xs">

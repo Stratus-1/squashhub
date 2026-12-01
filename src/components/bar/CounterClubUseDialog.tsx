@@ -1,3 +1,4 @@
+import { useClubCurrency } from "@/hooks/use-currency";
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,7 +10,6 @@ import { Gift, Loader2, Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 interface StockItem { id: string; name: string; item_kind?: string | null; division?: string | null; avg_unit_cost?: number | null; cost_price?: number | null; unit_yield?: number | null; club_use_unit_cost?: number | null }
-const money = (n: number) => `R${n.toFixed(2)}`;
 // Cost per sold unit at cost price: average stock-unit cost when known, else purchase price spread over the yield.
 export function clubUseUnitCost(i: StockItem) {
   if (i.club_use_unit_cost != null) return Number(i.club_use_unit_cost);
@@ -19,6 +19,8 @@ export function clubUseUnitCost(i: StockItem) {
   return y * perStockUnit;
 }
 export function CounterClubUseDialog({ token, operator, items, onClose }: { token: string; operator: string; items: StockItem[]; onClose: () => void }) {
+  const { symbol: cur } = useClubCurrency();
+  const money = (n: number) => `${cur}${Number(n || 0).toFixed(2)}`;
   const qc = useQueryClient();
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [reason, setReason] = useState("");

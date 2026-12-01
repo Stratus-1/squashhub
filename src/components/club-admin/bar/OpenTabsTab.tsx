@@ -1,3 +1,4 @@
+import { useClubCurrency } from "@/hooks/use-currency";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,7 +27,6 @@ type OpenTab = {
 };
 type MemberHit = { id: string; name: string | null; club_member_number: string | null };
 
-const money = (n: number) => `R${Number(n || 0).toFixed(2)}`;
 
 function fmtWhen(iso: string) {
   const d = new Date(iso);
@@ -43,6 +43,8 @@ function isPreviousDay(iso: string) {
 }
 
 export function OpenTabsTab({ clubId }: { clubId: string }) {
+  const { symbol: cur } = useClubCurrency();
+  const money = (n: number) => `${cur}${Number(n || 0).toFixed(2)}`;
   const [expanded, setExpanded] = useState<string | null>(null);
   const [removing, setRemoving] = useState<OpenTab | null>(null);
   const [moving, setMoving] = useState<OpenTab | null>(null);
@@ -234,7 +236,7 @@ export function OpenTabsTab({ clubId }: { clubId: string }) {
             })}
           </div>
           <p className="text-xs text-muted-foreground">
-            Only open tabs with R0.00 outstanding can be removed. Sales and payment history are retained.
+            Only open tabs with {money(0)} outstanding can be removed. Sales and payment history are retained.
           </p>
         </>
       )}
@@ -295,7 +297,7 @@ export function OpenTabsTab({ clubId }: { clubId: string }) {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Remove zero-outstanding tab?</AlertDialogTitle>
-            <AlertDialogDescription>{removing?.guest_name} · R0.00 outstanding. Sales and payment history will be retained.</AlertDialogDescription>
+            <AlertDialogDescription>{removing?.guest_name} · {money(0)} outstanding. Sales and payment history will be retained.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={removeTab.isPending}>Cancel</AlertDialogCancel>

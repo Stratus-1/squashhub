@@ -431,7 +431,7 @@ const emptyForm = (division = "bar", category = "") => ({
 });
 
 function ItemManager({ clubId, items: allItems, soldCounts, loading, onQrLabels }: { clubId: string; items: BarItem[]; soldCounts: Map<string, number>; loading: boolean; onQrLabels?: (itemId?: string) => void }) {
-  const { format: money } = useClubCurrency();
+  const { format: money, symbol: cur } = useClubCurrency();
   const qc = useQueryClient();
   const canPrices = useHasPermission("bar.prices");
   const kitEnabled = useHasCapability("club_kit", clubId);
@@ -681,12 +681,12 @@ function ItemManager({ clubId, items: allItems, soldCounts, loading, onQrLabels 
             placeholder={form.item_kind === "special" ? "e.g. Friday Night Special" : form.item_kind === "option" ? "e.g. Klipdrift · Double" : "e.g. Castle Lite"} />
         </div>
         <div>
-          <Label className="text-xs">Sell price (R){form.item_kind === "stock" && !form.sellable ? " — not sold directly" : ""}</Label>
+          <Label className="text-xs">Sell price ({cur}){form.item_kind === "stock" && !form.sellable ? " — not sold directly" : ""}</Label>
           <Input type="number" min={0} step={0.5} value={form.price} onChange={e => setForm(p => ({ ...p, price: e.target.value }))} placeholder="0.00" />
         </div>
         {kitEnabled && form.item_kind === "made_to_order" && form.kit_on && <>
           <div>
-            <Label className="text-xs" htmlFor="shop-special-price">Special price (R)</Label>
+            <Label className="text-xs" htmlFor="shop-special-price">Special price ({cur})</Label>
             <Input id="shop-special-price" type="number" min={0} step={0.01} value={form.special_price} onChange={e => setForm(p => ({ ...p, special_price: e.target.value }))} />
           </div>
           <div>
@@ -805,11 +805,11 @@ function ItemManager({ clubId, items: allItems, soldCounts, loading, onQrLabels 
             </div>
           )}
           <div>
-            <Label className="text-xs">Cost price per {yieldN > 1 ? form.stock_unit_label : "unit"} (R)</Label>
+            <Label className="text-xs">Cost price per {yieldN > 1 ? form.stock_unit_label : "unit"} ({cur})</Label>
             <Input type="number" min={0} step={0.01} value={form.cost_price} onChange={e => setForm(p => ({ ...p, cost_price: e.target.value }))} placeholder="0.00" />
           </div>
           <div>
-            <Label className="text-xs" htmlFor="item-average-cost">Average cost price per {yieldN > 1 ? form.stock_unit_label : "unit"} (R)</Label>
+            <Label className="text-xs" htmlFor="item-average-cost">Average cost price per {yieldN > 1 ? form.stock_unit_label : "unit"} ({cur})</Label>
             <Input id="item-average-cost" readOnly aria-readonly="true"
               value={perContainer(editItem?.avg_unit_cost, editItem?.unit_yield || 1)?.toFixed(2) ?? ""}
               placeholder="Not recorded" className="bg-muted tabular-nums" />
@@ -872,7 +872,7 @@ function ItemManager({ clubId, items: allItems, soldCounts, loading, onQrLabels 
 
       {form.item_kind === "made_to_order" && (
         <div>
-          <Label className="text-xs">Cost price per serving (R)</Label>
+          <Label className="text-xs">Cost price per serving ({cur})</Label>
           <Input type="number" min={0} step={0.01} value={form.cost_price} onChange={e => setForm(p => ({ ...p, cost_price: e.target.value }))} placeholder="0.00" />
           <p className="text-[11px] text-muted-foreground mt-1">
             What one serving roughly costs you to make. Used on the income statement for cost of sales — leaving it 0 shows those sales as provisional.
@@ -914,9 +914,9 @@ function ItemManager({ clubId, items: allItems, soldCounts, loading, onQrLabels 
       {form.item_kind === "special" && (
         <div className="space-y-2 rounded-md border p-2.5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <div><Label htmlFor="bundle-current-cost" className="text-xs">Calculated bundle cost (R)</Label>
+            <div><Label htmlFor="bundle-current-cost" className="text-xs">Calculated bundle cost ({cur})</Label>
               <Input id="bundle-current-cost" readOnly value={draftBundleCosts.current?.toFixed(2) ?? ""} placeholder="Component cost missing" className="bg-muted tabular-nums" /></div>
-            <div><Label htmlFor="bundle-average-cost" className="text-xs">Average bundle cost (R)</Label>
+            <div><Label htmlFor="bundle-average-cost" className="text-xs">Average bundle cost ({cur})</Label>
               <Input id="bundle-average-cost" readOnly value={draftBundleCosts.average?.toFixed(2) ?? ""} placeholder="Component average missing" className="bg-muted tabular-nums" /></div>
           </div>
           <p className="text-xs font-medium">Components (stock is deducted from these when the special is sold)</p>
@@ -1198,7 +1198,7 @@ interface InvoiceLine {
 }
 
 function PurchaseInvoice({ clubId, items }: { clubId: string; items: BarItem[] }) {
-  const { format: money } = useClubCurrency();
+  const { format: money, symbol: cur } = useClubCurrency();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [invoiceNumber, setInvoiceNumber] = useState("");
@@ -1405,7 +1405,7 @@ function PurchaseInvoice({ clubId, items }: { clubId: string; items: BarItem[] }
                         />
                       </div>
                       <div>
-                        {idx === 0 && <Label className="text-[10px] text-muted-foreground">Cost (R)</Label>}
+                        {idx === 0 && <Label className="text-[10px] text-muted-foreground">Cost ({cur})</Label>}
                         <Input
                           type="number" min={0} step={0.01} className="h-8 text-xs"
                           value={line.unit_cost}

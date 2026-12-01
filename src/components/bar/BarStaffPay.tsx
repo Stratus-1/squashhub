@@ -1,3 +1,4 @@
+import { useClubCurrency } from "@/hooks/use-currency";
 import { useFinancialAccess } from "@/hooks/use-financial-access";
 /**
  * Bar staff pay — monthly salaries and the monthly tips+salary payout.
@@ -28,10 +29,11 @@ interface PayrollReviewSnapshot { original?: { hours: number; shifts: number; ra
 interface ConfirmedRun { id: string; period: string; earned_period?: string | null; confirmed_at: string; lines: { review?: PayrollReviewSnapshot; name: string; salary: number; tips: number; pay_basis?: PayBasis; hours?: number; hourly_rate?: number; shifts?: number | null; shift_rate?: number | null; calculated_salary?: number | null }[] }
 interface Overview { payday: number | null; suggested_earned_period?: string; opening?: string; shifts_since?: string; staff: StaffPay[]; pending_run: PendingRun | null; confirmed_runs: ConfirmedRun[] }
 
-const money = (n: number) => `R${Number(n).toFixed(2)}`;
 const monthLabel = (period: string) => new Date(`${period}T00:00:00`).toLocaleDateString("en-ZA", { month: "long", year: "numeric" });
 
 export function BarStaffPay({ clubId }: { clubId: string }) {
+  const { symbol: cur } = useClubCurrency();
+  const money = (n: number) => `${cur}${Number(n || 0).toFixed(2)}`;
   const { canChange } = useFinancialAccess(clubId);
   const qc = useQueryClient();
   const [payday, setPayday] = useState<string | null>(null);
@@ -181,7 +183,7 @@ export function BarStaffPay({ clubId }: { clubId: string }) {
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead><tr className="border-b">
-              <th className="text-left py-2">Staff</th><th className="text-left px-1">Paid</th><th className="text-right">Amount (R)</th><th className="text-right">Shifts / hours</th><th className="text-right">Pay so far</th><th className="text-right">Tips earned</th><th className="text-right">Tips paid</th><th className="text-right">Outstanding tips</th><th />
+              <th className="text-left py-2">Staff</th><th className="text-left px-1">Paid</th><th className="text-right">Amount ({cur})</th><th className="text-right">Shifts / hours</th><th className="text-right">Pay so far</th><th className="text-right">Tips earned</th><th className="text-right">Tips paid</th><th className="text-right">Outstanding tips</th><th />
             </tr></thead>
             <tbody>{(data?.staff ?? []).map(person => {
               const edited = salaryEdits[person.id];
@@ -234,7 +236,7 @@ export function BarStaffPay({ clubId }: { clubId: string }) {
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
-              <thead><tr className="border-b"><th className="text-left py-2">Staff</th><th className="text-right">Hours / shifts</th><th className="text-right">Rate (R)</th><th className="text-right">Pay (R)</th><th className="text-right">Tips (R)</th><th className="text-right">Total</th></tr></thead>
+              <thead><tr className="border-b"><th className="text-left py-2">Staff</th><th className="text-right">Hours / shifts</th><th className="text-right">Rate ({cur})</th><th className="text-right">Pay ({cur})</th><th className="text-right">Tips ({cur})</th><th className="text-right">Total</th></tr></thead>
               <tbody>{payableLines.map(l => {
                 const e = edits[l.id];
                 if (!e) return null;

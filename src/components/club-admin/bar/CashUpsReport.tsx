@@ -1,3 +1,4 @@
+import { useClubCurrency } from "@/hooks/use-currency";
 import { useState } from "react";
 import { useHasPermission } from "@/hooks/use-club-permissions";
 import type React from "react";
@@ -23,7 +24,6 @@ interface CashUpRow {
   totals: { methods?: Record<string, MethodTotal>; total_sales?: number; total_tips?: number; tip_payouts?: number; cash_opening?: number; cash_movements?: number; cash_up_date?: string } | null;
 }
 const MONEY = /^\d+(\.\d{1,2})?$/;
-const R = (n: number | string | null | undefined) => `R${Number(n ?? 0).toFixed(2)}`;
 const when = (s: string) => new Date(s).toLocaleString("en-ZA", { dateStyle: "medium", timeStyle: "short" });
 
 /** Running cash: the opening balance is the cash counted at the previous cash-up. */
@@ -37,6 +37,8 @@ export function cashUpFigures(c: CashUpRow, previous: CashUpRow | undefined) {
 }
 
 export function CashUpsReport({ clubId }: { clubId: string }) {
+  const { symbol: cur } = useClubCurrency();
+  const R = (n: number | string | null | undefined) => `${cur}${Number(n ?? 0).toFixed(2)}`;
   const qc = useQueryClient();
   // Editing a saved cash-up needs the "Cash-up" part; others may view it.
   const canCashup = useHasPermission("bar.cashup");

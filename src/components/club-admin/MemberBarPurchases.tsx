@@ -1,9 +1,9 @@
+import { useClubCurrency } from "@/hooks/use-currency";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 
 const db = supabase as any;
-const money = (n: number) => `R${n.toFixed(2).replace(".", ",")}`;
 const OPEN = ["open", "closing"];
 
 /**
@@ -13,6 +13,8 @@ const OPEN = ["open", "closing"];
  * member's My Account page).
  */
 export function MemberBarPurchases({ clubId, memberId }: { clubId: string; memberId: string }) {
+  const { symbol: cur } = useClubCurrency();
+  const money = (n: number) => `${cur}${n.toFixed(2).replace(".", ",")}`;
   const { data = [], isLoading } = useQuery({
     queryKey: ["member-bar-open-tab-items", clubId, memberId],
     enabled: !!clubId && !!memberId,

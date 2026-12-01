@@ -1,3 +1,4 @@
+import { useClubCurrency } from "@/hooks/use-currency";
 import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +11,7 @@ export function TipEditor({ subtotal, choice, onChange, staff, disabled = false,
   subtotal: number; choice: TipChoice; onChange: (choice: TipChoice) => void; staff: TipStaff[]; disabled?: boolean; fixedStaff?: boolean;
 }) {
   const id = useId();
+  const { symbol: cur } = useClubCurrency();
   let quote: ReturnType<typeof tipQuote> | undefined;
   let error = "";
   try { quote = tipQuote(subtotal, choice); } catch (e) { error = e instanceof Error ? e.message : "Invalid tip"; }
@@ -27,14 +29,14 @@ export function TipEditor({ subtotal, choice, onChange, staff, disabled = false,
         </Select>}
       </div>
       {(choice.mode === "amount" || choice.mode === "total") && <div className="space-y-1">
-        <Label htmlFor={`${id}-amount`}>{choice.mode === "total" ? "Total to pay (R)" : "Tip amount (R)"}</Label>
+        <Label htmlFor={`${id}-amount`}>{choice.mode === "total" ? `Total to pay (${cur})` : `Tip amount (${cur})`}</Label>
         <Input id={`${id}-amount`} inputMode="decimal" value={choice.value} disabled={disabled} onChange={e => onChange({ ...choice, value: e.target.value })} />
       </div>}
     </div>}
     {quote && <dl className="grid grid-cols-3 gap-2 text-xs tabular-nums">
-      <div><dt className="text-muted-foreground">Sale</dt><dd>R{quote.subtotal.toFixed(2)}</dd></div>
-      <div><dt className="text-muted-foreground">Tip</dt><dd>R{quote.tip.toFixed(2)}</dd></div>
-      <div><dt className="text-muted-foreground">Total to pay</dt><dd className="font-semibold">R{quote.total.toFixed(2)}</dd></div>
+      <div><dt className="text-muted-foreground">Sale</dt><dd>{cur}{quote.subtotal.toFixed(2)}</dd></div>
+      <div><dt className="text-muted-foreground">Tip</dt><dd>{cur}{quote.tip.toFixed(2)}</dd></div>
+      <div><dt className="text-muted-foreground">Total to pay</dt><dd className="font-semibold">{cur}{quote.total.toFixed(2)}</dd></div>
     </dl>}
     {error && choice.mode !== "none" && <p role="alert" className="text-xs text-destructive">{error}</p>}
   </section>;

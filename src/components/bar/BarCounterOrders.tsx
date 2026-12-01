@@ -1,3 +1,4 @@
+import { useClubCurrency } from "@/hooks/use-currency";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -27,6 +28,7 @@ function ago(iso: string) {
 
 /** Counter Mode → Orders: club-wide list, item-level delivery with automatic refresh. */
 export function BarCounterOrders({ token, clubId }: { token: string | null; clubId: string | null }) {
+  const { symbol: cur } = useClubCurrency();
   const qc = useQueryClient();
   const [view, setView] = useState<"open" | "done">("open");
   const [busy, setBusy] = useState<string | null>(null);
@@ -76,7 +78,7 @@ export function BarCounterOrders({ token, clubId }: { token: string | null; club
   /** Payment is independent of fulfilment: staff confirm only after the card machine shows APPROVED. */
   const confirmPayment = async (o: BarOrder) => {
     const m = o.tab_settled_method as "terminal" | "cash";
-    const amount = `R${Number(o.tab_total ?? 0).toFixed(2)}`;
+    const amount = `${cur}${Number(o.tab_total ?? 0).toFixed(2)}`;
     if (!window.confirm(`Confirm ${amount} ${m === "terminal" ? "card machine" : "cash"} payment received for order #${o.order_number} (${o.customer_name})?${m === "terminal" ? "\n\nOnly confirm if the card machine showed APPROVED." : ""}`)) return;
     setBusy(`pay-${o.id}`);
     const { data, error } = await (supabase as any).rpc("bar_counter_settle_tab", {
@@ -149,7 +151,7 @@ export function BarCounterOrders({ token, clubId }: { token: string | null; club
             {!o.account_charged && o.tab_status === "closing" && (o.tab_settled_method === "terminal" || o.tab_settled_method === "cash") && (
               <div className="rounded-md border-2 border-amber-500/70 bg-amber-500/10 p-2 space-y-2" aria-live="polite">
                 <p className="text-xs font-semibold">
-                  {o.tab_settled_method === "terminal" ? "Awaiting card machine payment" : "Awaiting cash payment"} · R{Number(o.tab_total ?? 0).toFixed(2)} — not paid yet
+                  {o.tab_settled_method === "terminal" ? "Awaiting card machine payment" : "Awaiting cash payment"} · {cur}{Number(o.tab_total ?? 0).toFixed(2)} — not paid yet
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <Button size="sm" className="h-9 gap-1 text-[11px]" disabled={busy === `pay-${o.id}`} onClick={() => confirmPayment(o)}>

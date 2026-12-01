@@ -1,3 +1,4 @@
+import { useClubCurrency } from "@/hooks/use-currency";
 import { showBarChargeError } from "@/lib/bar-charge-toast";
 import { useBarTips } from "@/hooks/use-bar-tips";
 import { TipEditor } from "@/components/bar/TipEditor";
@@ -348,7 +349,8 @@ export default function BarCounter() {
     [cart, board],
   );
 
-  const money = (n: number) => `R${Number(n || 0).toFixed(2)}`;
+  const { symbol: cur } = useClubCurrency();
+  const money = (n: number) => `${cur}${Number(n || 0).toFixed(2)}`;
   const invalidate = () => qc.invalidateQueries({ queryKey: ["bar-counter-board"] });
 
   // Each staff member has their own PIN (allocated by the club). The PIN

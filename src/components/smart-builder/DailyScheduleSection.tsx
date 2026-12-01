@@ -4,6 +4,7 @@ import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, A
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { fromExt, rpcExt } from "@/lib/supabase-ext";
 import { getGroupLabel } from "@/lib/tournament-formats/group-labels";
 import { chronological, daySlots, fillDay, gameSlotKey, isLocked, slotKey, gameSlot, moveProblem, inCategory, matchesPlayerName, type DailyGame, type DayPlan, type Slot } from "@/lib/tournaments/daily-schedule";
@@ -29,6 +30,7 @@ export function DailyScheduleSection({ tournamentId }: Props) {
   const [playerName, setPlayerName] = useState("");
   const [champ, setChamp] = useState<any>(null);
   const [dragging, setDragging] = useState<string | null>(null);
+  const [hoveredSlot, setHoveredSlot] = useState<string | null>(null);
   const [pending, setPending] = useState<{ title: string; changes: Change[] } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -182,13 +184,13 @@ export function DailyScheduleSection({ tournamentId }: Props) {
                   {courtIds.map((c) => { const s = { date: day, time: t, courtId: c }; const g = bySlot.get(slotKey(s));
                     const dragged = games.find((g) => g.id === dragging);
                     const invalid = dragged ? moveProblem(dragged, s, games) : null;
-                    return <td key={c} data-slot={slotKey(s)} title={invalid ?? undefined} onDragOver={(e) => { if (dragged && !busy && !invalid) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; } }} onDrop={(e) => { e.preventDefault(); const incoming = games.find((g) => g.id === e.dataTransfer.getData("text/plain")); if (incoming && !busy) propose(incoming, s); }} className={`p-1 align-top ${dragged ? (invalid ? "bg-destructive/10" : "bg-muted") : ""}`}>{g ? <div draggable={!busy && !isLocked(g)} onDragStart={(e) => { e.dataTransfer.setData("text/plain", g.id); e.dataTransfer.effectAllowed = "move"; setDragging(g.id); }} onDragEnd={() => setDragging(null)} className="rounded border p-1">
+                    return <Tooltip key={c} open={!!dragged && !!invalid && hoveredSlot === slotKey(s)}><TooltipTrigger asChild><td data-slot={slotKey(s)} onDragOver={(e) => { setHoveredSlot(slotKey(s)); if (dragged && !busy && !invalid) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHoveredSlot(null); }} onDrop={(e) => { e.preventDefault(); setHoveredSlot(null); const incoming = games.find((g) => g.id === e.dataTransfer.getData("text/plain")); if (incoming && !busy) propose(incoming, s); }} className={`p-1 align-top ${dragged ? (invalid ? "bg-destructive/10" : "bg-muted") : ""}`}>{g ? <div draggable={!busy && !isLocked(g)} onDragStart={(e) => { e.dataTransfer.setData("text/plain", g.id); e.dataTransfer.effectAllowed = "move"; setDragging(g.id); }} onDragEnd={() => setDragging(null)} className="rounded border p-1">
                       <div className="flex gap-1">{!isLocked(g) && <GripVertical aria-label="Drag game" className="h-4 w-4 shrink-0 cursor-grab text-muted-foreground" />}<span>{label(g)}</span></div>
                       {!isLocked(g) && <div className="mt-0.5 flex flex-wrap gap-2">
                         <Button size="sm" variant="link" className="h-auto p-0" disabled={busy} onClick={() => removeGames([g])}>Remove</Button>
                         <Button size="sm" variant="link" className="h-auto whitespace-normal p-0" disabled={busy} onClick={() => setReplacing(s)}>Replace with…</Button>
                       </div>}
-                    </div> : <Button variant="ghost" className="h-auto w-full rounded border border-dashed p-1 text-muted-foreground" disabled={busy} onClick={() => setReplacing(s)}>Free · add game</Button>}</td>; })}
+                    </div> : <Button variant="ghost" className="h-auto w-full rounded border border-dashed p-1 text-muted-foreground" disabled={busy} onClick={() => setReplacing(s)}>Free · add game</Button>}</td></TooltipTrigger><TooltipContent side="top" className="pointer-events-none max-w-64 text-xs">{invalid === "A player already plays at the destination time" ? "A player in this game is already playing in this time slot." : invalid}</TooltipContent></Tooltip>; })}
                 </tr>)}</tbody>
               </table>
             </div>

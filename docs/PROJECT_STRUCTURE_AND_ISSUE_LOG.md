@@ -5314,3 +5314,6 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 1 Dec 2026 — Daily schedule unassigned list was cluttered
 - Finding: the list correctly opened on games not placed yet, but each game also carried per-player "Already playing" commentary and a repeated Unscheduled line.
 - Fix: the default Unassigned games list now shows only the pair names and selection/drag controls; the category filter and server/player-clash protection remain unchanged. Placed-game location and replacement problems still show in the other list modes. No fixtures or tournament data changed.
+
+### 1 Dec 2026 — Daily schedule drag clash explanation
+- Invalid court slots now show a controlled tooltip during drag-over explaining that a player is already playing in that time slot (or the existing move restriction). Native title hints were not reliable while dragging. The unassigned list stays uncluttered; clash rules, saved fixtures and server checks are unchanged.

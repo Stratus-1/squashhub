@@ -3956,6 +3956,13 @@
       "when": 1796104467503,
       "tag": "0564_reset_tournament_result",
       "breakpoints": true
+    },
+    {
+      "idx": 565,
+      "version": "7",
+      "when": 1796128026700,
+      "tag": "0565_grant_rating_proposals_read",
+      "breakpoints": true
     }
   ]
 }

@@ -3970,6 +3970,13 @@
       "when": 1796128785341,
       "tag": "0566_fix_bar_tab_to_member_account_logger",
       "breakpoints": true
+    },
+    {
+      "idx": 567,
+      "version": "7",
+      "when": 1796132823464,
+      "tag": "0567_daily_schedule_own_gobook_reservation",
+      "breakpoints": true
     }
   ]
 }

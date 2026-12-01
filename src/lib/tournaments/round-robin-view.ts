@@ -213,3 +213,27 @@ export function rrSeedOrder(matches: { round: number | null; a: string | null; b
   for (const id of [...tops, ...bottoms, ...fallback]) if (!out.includes(id)) out.push(id);
   return out;
 }
+
+export interface RRHonour { id: string; name: string; played: number; pointsFor: number; pointsAgainst: number; wins: number }
+export interface RRHonours { leader: RRHonour; spooner: RRHonour; final: boolean; games: number }
+/**
+ * Current champion leader / wooden spooner for one category, across all its pools. Display only.
+ * Shown from `minGames` finished games; only pairs that have played the MOST games so far are
+ * compared, so nobody leads or trails merely by having played more or fewer games.
+ */
+export function rrCurrentHonours(views: RRPoolView[], minGames = 2): RRHonours | null {
+  const rows = views.flatMap((v) => v.players.map((p) => ({ p, t: v.totals[p.id], rank: v.rank[p.id] ?? 1e9, points: !!v.pointsScoring }))).filter((r) => r.t && r.t.played > 0);
+  const games = rows.reduce((n, r) => n + r.t.played, 0) / 2;
+  if (!rows.length || games < minGames) return null;
+  const most = Math.max(...rows.map((r) => r.t.played));
+  const eligible = rows.filter((r) => r.t.played === most);
+  if (eligible.length < 2) return null;
+  const points = rows.every((r) => r.points);
+  const pd = (t: RRTotals) => t.pointsFor - t.pointsAgainst;
+  eligible.sort((x, y) => { const a = x.t, b = y.t;
+    const main = points ? (b.pointsFor - a.pointsFor) || (pd(b) - pd(a))
+      : (b.wins - a.wins) || ((b.gamesFor - b.gamesAgainst) - (a.gamesFor - a.gamesAgainst)) || (pd(b) - pd(a));
+    return main || (x.rank - y.rank) || x.p.name.localeCompare(y.p.name); });
+  const out = (r: typeof eligible[number]): RRHonour => ({ id: r.p.id, name: r.p.name, played: r.t.played, pointsFor: r.t.pointsFor, pointsAgainst: r.t.pointsAgainst, wins: r.t.wins });
+  return { leader: out(eligible[0]), spooner: out(eligible[eligible.length - 1]), final: views.every((v) => v.complete), games };
+}

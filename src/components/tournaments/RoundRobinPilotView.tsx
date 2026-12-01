@@ -7,7 +7,8 @@ import { TournamentInteractiveViewer } from "@/components/tournaments/viewer/Tou
 import { FixtureCalendar } from "@/components/tournaments/FixtureCalendar";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { WhenTag } from "@/components/tournaments/SwissPositionGrid";
-import type { RRPoolView, RRRound } from "@/lib/tournaments/round-robin-view";
+import { Trophy, Utensils } from "lucide-react";
+import { rrCurrentHonours, type RRPoolView, type RRRound } from "@/lib/tournaments/round-robin-view";
 import { allocationAfterDeadline } from "@/lib/tournaments/uitsig-ladies-b-round-labels";
 
 /** Display bands only: caller supplies existing official order, independently per pool. */
@@ -18,8 +19,29 @@ const ROUND_STATUS: Record<RRRound["status"], string> = { complete: "Complete", 
 /** Status accent colours, same palette as the Swiss round panels. */
 const ROUND_STATUS_VAR: Record<RRRound["status"], string> = { complete: "--success", in_progress: "--warning", not_started: "--round-1" };
 
+/** Current champion leader / wooden spooner for one category (all its pools). Display only. */
+export function RRHonoursStrip({ views }: { views: RRPoolView[] }) {
+  const h = rrCurrentHonours(views);
+  if (!h) return null;
+  const points = views.every((v) => v.pointsScoring);
+  const value = (x: typeof h.leader) => points ? `${x.pointsFor} pts` : `${x.wins} won`;
+  const cell = "flex min-w-0 items-center gap-2 rounded-md border border-border bg-muted/40 px-2 py-1.5";
+  return (
+    <div className="space-y-1 text-xs" data-testid="rr-honours">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className={cell} data-testid="rr-honours-leader"><Trophy className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+          <div className="min-w-0"><div className="text-[10px] uppercase tracking-wide text-muted-foreground">{h.final ? "Champion leader" : "Current champion leader"}</div>
+            <div className="truncate font-semibold">{h.leader.name} <span className="font-normal text-muted-foreground">· {value(h.leader)}</span></div></div></div>
+        <div className={cell} data-testid="rr-honours-spooner"><Utensils className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+          <div className="min-w-0"><div className="text-[10px] uppercase tracking-wide text-muted-foreground">{h.final ? "Wooden spooner" : "Current wooden spooner"}</div>
+            <div className="truncate font-semibold">{h.spooner.name} <span className="font-normal text-muted-foreground">· {value(h.spooner)}</span></div></div></div>
+      </div>
+      {!h.final && <p className="text-muted-foreground">Compares only those who have played {h.leader.played} {h.leader.played === 1 ? "game" : "games"} so far; changes as results come in.</p>}
+    </div>
+  );
+}
 /** Standard read-only fixtures, results and standings for one round-robin pool. */
-export function RoundRobinPilotView({ title, view, calendar, matrixOnly = false, showSlots = false, withCalendar = false, clean = true, group = 1, groupLabel }: { clean?: boolean; group?: number; groupLabel?: string; calendar?: ReactNode; title: string; view: RRPoolView; matrixOnly?: boolean; showSlots?: boolean; withCalendar?: boolean }) {
+export function RoundRobinPilotView({ title, view, calendar, matrixOnly = false, showSlots = false, withCalendar = false, clean = true, group = 1, groupLabel, honours = false }: { honours?: boolean; clean?: boolean; group?: number; groupLabel?: string; calendar?: ReactNode; title: string; view: RRPoolView; matrixOnly?: boolean; showSlots?: boolean; withCalendar?: boolean }) {
   const { players, matrix, totals, rounds, pointsScoring } = view;
   const [mode, setMode] = useState<"matrix" | "calendar">("matrix");
   const calEvents = rounds.flatMap((rd) => rd.matches.filter((m) => m.status !== "bye" && (m.date || m.playBy)).map((m) => ({
@@ -48,7 +70,7 @@ export function RoundRobinPilotView({ title, view, calendar, matrixOnly = false,
           <p className="text-muted-foreground">Read-only calendar for this pool. Solid blocks are saved fixtures; play-by rounds show their deadline day.</p>
           <FixtureCalendar events={calEvents} />
         </div>
-      ) : clean && !matrixOnly ? <RoundRobinCleanView view={view} group={group} groupLabel={groupLabel ?? `Group ${group}`} /> : (
+      ) : clean && !matrixOnly ? <>{honours && <RRHonoursStrip views={[view]} />}<RoundRobinCleanView view={view} group={group} groupLabel={groupLabel ?? `Group ${group}`} /></> : (
       <TournamentInteractiveViewer title={`${title} — ${matrixOnly ? "Rankings & results" : "pool matrix & order of play"}`} inlineHeight={matrixOnly ? 240 : 460} defaultFit="none" wheelZoom="direct">
         <div className="riverside-round-visuals space-y-4 bg-background p-3 text-xs text-foreground">
           <table className="border-collapse" data-testid="rr-matrix">
@@ -345,7 +367,7 @@ export function RoundRobinCombinedCleanView({ pools }: { pools: { view: RRPoolVi
 }
 
 /** Pools of one category in one tabbed view: combined fixtures & standings, or the shared calendar. Display only. */
-export function RoundRobinCombinedPilotView({ title, pools, calendar }: { title: string; pools: { view: RRPoolView; group: number; groupLabel: string }[]; calendar?: ReactNode }) {
+export function RoundRobinCombinedPilotView({ title, pools, calendar, honours = false }: { honours?: boolean; title: string; pools: { view: RRPoolView; group: number; groupLabel: string }[]; calendar?: ReactNode }) {
   const [mode, setMode] = useState<"matrix" | "calendar">("matrix");
   const calEvents = pools.flatMap((p) => p.view.rounds.flatMap((rd) => rd.matches.filter((m) => m.status !== "bye" && (m.date || m.playBy)).map((m) => ({
     id: m.id, date: (m.date ?? m.playBy)!, time: m.date ? m.time ?? null : null, court: m.court ?? null,
@@ -368,7 +390,7 @@ export function RoundRobinCombinedPilotView({ title, pools, calendar }: { title:
           <p className="text-muted-foreground">Read-only calendar for these pools. Solid blocks are saved fixtures; play-by rounds show their deadline day.</p>
           <FixtureCalendar events={calEvents} />
         </div>
-      ) : <RoundRobinCombinedCleanView pools={pools} />}
+      ) : <>{honours && <RRHonoursStrip views={pools.map((p) => p.view)} />}<RoundRobinCombinedCleanView pools={pools} /></>}
     </div>
   );
 }

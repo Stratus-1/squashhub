@@ -1296,6 +1296,9 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
     const rrDivision = isStructured ? arch?.builder_spec?.divisions?.find((d: any) => divisionGroup(arch.builder_spec, d) === gn) : null;
     const rrStage = rrDivision?.stages?.find((s: any) => s.kind === "round_robin");
     const bells = ((champForScoring as any)?.league_scoring_modes?.[String(gn)] ?? (champ as any)?.scoring_mode) === "time_capped_points";
+    // Quick events only (Bells, or a round robin played within a week): show the current champion leader / wooden spooner.
+    const spanDays = (champ as any)?.start_date && (champ as any)?.end_date ? (new Date((champ as any).end_date).getTime() - new Date((champ as any).start_date).getTime()) / 86400000 : null;
+    const quickHonours = bells || (spanDays != null && spanDays >= 0 && spanDays <= 7);
     if (!gm.length) return null;
     // Round robin finished (or play-offs running): play-offs go on top, pool results move below.
     const rrDone = gm.every((m: any) => m.is_bye || !!m.winner_member_id || m.status === "completed") || (matches as any[]).some((m: any) => m.group_number === gn && (m.stage || "group") !== "group");
@@ -1327,9 +1330,9 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
             }).filter((p): p is { pn: number; view: RRPoolView } => !!p);
             // Several pools share one set of colour-banded round tables; a single pool keeps its own view.
             if (poolViews.length > 1) {
-              return <RoundRobinCombinedPilotView title={getGroupLabel(labelChamp, gn)} pools={poolViews.map((p) => ({ view: p.view, group: p.pn, groupLabel: poolName(gn, p.pn) }))} calendar={renderCategoryCalendar(gn)} />;
+              return <RoundRobinCombinedPilotView title={getGroupLabel(labelChamp, gn)} pools={poolViews.map((p) => ({ view: p.view, group: p.pn, groupLabel: poolName(gn, p.pn) }))} calendar={renderCategoryCalendar(gn)} honours={quickHonours} />;
             }
-            return poolViews.map((p) => <RoundRobinPilotView key={p.pn} title={getGroupLabel(labelChamp, gn)} view={p.view} showSlots withCalendar calendar={renderCategoryCalendar(gn)} group={p.pn} groupLabel={getGroupLabel(labelChamp, gn)} />);
+            return poolViews.map((p) => <RoundRobinPilotView key={p.pn} title={getGroupLabel(labelChamp, gn)} view={p.view} showSlots withCalendar calendar={renderCategoryCalendar(gn)} group={p.pn} groupLabel={getGroupLabel(labelChamp, gn)} honours={quickHonours} />);
           })()}
           {(() => {
             // Play-offs after the pools (quarterfinals → final) as a knockout draw below the pool logs.

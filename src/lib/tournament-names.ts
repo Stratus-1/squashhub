@@ -5,11 +5,15 @@ const SIDES = [
   ["player_b", "player_b_member_id"],
   ["partner_a", "partner_a_member_id"],
   ["partner_b", "partner_b_member_id"],
+  ["club_members", "club_member_id"],
+  ["member", "club_member_id"],
+  ["partner", "partner_member_id"],
 ] as const;
 
 /**
  * Players from other clubs are hidden by club privacy, so the joined member is
- * null and the UI shows "Unknown". Fill those names from the tournament-scoped
+ * null and the UI shows "Unknown". QR reads also omit expensive profile joins.
+ * Fill fixture, entry and registration names from the tournament-scoped
  * lookup (names/member numbers only, for people in that tournament).
  */
 export async function hydrateTournamentNames<T extends Record<string, any>>(rows: T[]): Promise<T[]> {

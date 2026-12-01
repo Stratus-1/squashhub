@@ -1,5 +1,8 @@
 # Roadmap
-- [x] No Frills QR visibility: both days contain 32 games but daily_schedule.released is empty; explained that Release Tuesday/Wednesday makes them public. No release or notices made.
+- [x] No Frills visiting names: signed-in Men A/Mixed and public QR verified without Unknown entries; both partners visible using authorised tournament names, no privacy-policy changes.
+- [x] No Frills Brett test: only 0–0 test reset with audit; still 1 Dec 18:00 Court 2, scheduled, score cleared, no history mirror found.
+- [x] No Frills Bells standings: actual side-point totals and accumulated-point ranks, no set-win scores; 27–19 response-only preview verified without saving test points; standard RR regressions pass.
+- [x] No Frills QR visibility: released 1–2 December; real QR list/detail verified with 32 games each evening, 87 unplaced games hidden; zero court/player clashes and no notices sent. Fixed timing-out nested profile joins.
 - [x] Approved payroll expense Nov / Bank Dec: corrected only Uitsig's R12,418.90 run with November expenses and creditors accrual/December settlement; original Bank credits and staff payouts unchanged. Future month-worked review and 22 passing tests; signed-in November report downloaded and totals/payment date verified. No real test payout.
 - [x] Chairman full member admin: must see suspended/resigned/all statuses, and see stats and other information when viewing another member (Susan, Nelspruit). — fixed in app (banner + stats when viewing a member); not yet confirmed on Susan's own login.
 - [x] Check whether the Chairman can delete members and visitors; they must be able to. Fix if blocked.

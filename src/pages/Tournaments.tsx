@@ -338,12 +338,13 @@ export default function Tournaments() {
     queryKey: ["tournaments-all-entries", champIds],
     queryFn: async () => {
       if (!champIds.length) return [];
-      return fetchAllPages(() =>
+      const rows = await fetchAllPages(() =>
         fromExt("club_champs_entries")
-          .select("*, club_members:club_member_id(id, name, user_id, ladder_position, profiles:user_id(name, avatar_url)), partner:partner_member_id(id, name, ladder_position, profiles:user_id(name))")
+          .select(md ? "*" : "*, club_members:club_member_id(id, name, user_id, ladder_position, profiles:user_id(name, avatar_url)), partner:partner_member_id(id, name, ladder_position, profiles:user_id(name))")
           .in("champ_id", champIds)
           .order("id"),
       );
+      return hydrateTournamentNames(rows);
     },
     enabled: champIds.length > 0,
   });
@@ -355,13 +356,14 @@ export default function Tournaments() {
       if (!champIds.length) return [];
       const rows = await fetchAllPages(() =>
         fromExt("club_champs_matches")
-          .select("*, player_a:player_a_member_id(id, name, profiles:user_id(name)), player_b:player_b_member_id(id, name, profiles:user_id(name)), partner_a:partner_a_member_id(id, name, profiles:user_id(name)), partner_b:partner_b_member_id(id, name, profiles:user_id(name)), court:court_id(name)")
+          .select(md ? "*" : "*, player_a:player_a_member_id(id, name, profiles:user_id(name)), player_b:player_b_member_id(id, name, profiles:user_id(name)), partner_a:partner_a_member_id(id, name, profiles:user_id(name)), partner_b:partner_b_member_id(id, name, profiles:user_id(name)), court:court_id(name)")
           .in("champ_id", champIds)
           .order("scheduled_date")
           .order("scheduled_time")
           .order("id"),
       );
       const named = await hydrateTournamentNames(rows as any[]);
+      if (md) for (const m of named) m.court = md.courts.find((c) => c.id === m.court_id) ?? null;
       // Court-specific Match Day link: only that court's games.
       return md?.court != null ? (named as any[]).filter((m: any) => m.court_id === md.court) : named;
     },

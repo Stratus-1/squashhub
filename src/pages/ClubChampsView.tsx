@@ -1,4 +1,5 @@
 import { foldDoublesEntries } from "@/lib/tournaments/doubles-display-entries";
+import { hydrateTournamentNames } from "@/lib/tournament-names";
 import { stageSchedules, stageSchedulesForUnit } from "@/lib/tournaments/round-scheduling";
 import { isTournamentViewPilotClub } from "@/lib/tournaments/pilot-clubs";
 import { supabase } from "@/integrations/supabase/client";
@@ -184,10 +185,10 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
     queryKey: ["club-champ-entries", champId],
     queryFn: async () => {
       const { data, error } = await fromExt("club_champs_entries")
-        .select("*, club_members:club_member_id(id, name, user_id, ladder_position, profiles:user_id(name, avatar_url)), partner:partner_member_id(id, name, ladder_position, profiles:user_id(name))")
+        .select(md ? "*" : "*, club_members:club_member_id(id, name, user_id, ladder_position, profiles:user_id(name, avatar_url)), partner:partner_member_id(id, name, ladder_position, profiles:user_id(name))")
         .eq("champ_id", champId!);
       if (error) throw error;
-      return data || [];
+      return hydrateTournamentNames((data || []) as any[]);
     },
     enabled: !!champId && !inlineStandings,
   });
@@ -258,12 +259,17 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
     queryKey: ["club-champ-matches", champId],
     queryFn: async () => {
       const { data, error } = await fromExt("club_champs_matches")
-        .select("*, player_a:player_a_member_id(id, name, profiles:user_id(name)), player_b:player_b_member_id(id, name, profiles:user_id(name)), partner_a:partner_a_member_id(id, name, profiles:user_id(name)), partner_b:partner_b_member_id(id, name, profiles:user_id(name)), court:court_id(name)")
+        .select(md ? "*" : "*, player_a:player_a_member_id(id, name, profiles:user_id(name)), player_b:player_b_member_id(id, name, profiles:user_id(name)), partner_a:partner_a_member_id(id, name, profiles:user_id(name)), partner_b:partner_b_member_id(id, name, profiles:user_id(name)), court:court_id(name)")
         .eq("champ_id", champId!)
         .order("scheduled_date")
         .order("scheduled_time");
       if (error) throw error;
       const rows = (data || []) as any[];
+      if (md) {
+        const named = await hydrateTournamentNames(rows);
+        for (const m of named) m.court = md.courts.find((c) => c.id === m.court_id) ?? null;
+        return named;
+      }
       // Players from other clubs come back blank under club privacy rules;
       // fill their names from the tournament-scoped lookup.
       const needs = rows.some((m) =>
@@ -357,11 +363,12 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
     queryKey: ["club-champ-registrations", champId],
     queryFn: async () => {
       const { data, error } = await fromExt("club_champs_registrations")
-        .select("id, status, partner_confirmed, club_member_id, partner_member_id, confirmed_at, division_choices, withdrawn_keep_position, member:club_member_id(id, name, ladder_position, profiles:user_id(name, avatar_url)), partner:partner_member_id(id, name, ladder_position, profiles:user_id(name))")
+        .select(md ? "champ_id, id, status, partner_confirmed, club_member_id, partner_member_id, confirmed_at, division_choices, withdrawn_keep_position" : "champ_id, id, status, partner_confirmed, club_member_id, partner_member_id, confirmed_at, division_choices, withdrawn_keep_position, member:club_member_id(id, name, ladder_position, profiles:user_id(name, avatar_url)), partner:partner_member_id(id, name, ladder_position, profiles:user_id(name))")
         .eq("champ_id", champId!)
         .neq("status", "cancelled");
       if (error) throw error;
       const rows = (data || []) as any[];
+      if (md) return hydrateTournamentNames(rows);
       if (rows.some((r) => (r.club_member_id && !r.member) || (r.partner_member_id && !r.partner))) {
         const { data: names } = await rpcExt("tournament_member_names", { p_champ_id: champId });
         const byId = new Map(((names || []) as any[]).map((n) => [n.id, { id: n.id, name: n.name }]));
@@ -385,7 +392,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
       if (error) throw error;
       return (data || []) as any[];
     },
-    enabled: !!champId && !inlineStandings,
+    enabled: !!champId && !inlineStandings && !md,
   });
 
   // Doubles pairings (names only) so a doubles tournament lists teams, not singles.
@@ -1306,7 +1313,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
                 if (r.partner_member_id) byMember.set(r.partner_member_id, r.club_member_id);
               });
               const unit = (id: string | null | undefined) => id ? byMember.get(id) ?? id : null;
-              const poolMatches = pm.map((m: any) => ({ id: m.id, round: m.round_number ?? null, a: unit(m.player_a_member_id ?? m.bye_member_id), b: m.is_bye ? null : unit(m.player_b_member_id), winner: unit(m.winner_member_id), score: m.score, gameScores: m.game_scores, forfeitMemberId: unit(m.forfeit_member_id), status: m.status, isBye: !!m.is_bye, date: m.scheduled_date, time: m.scheduled_time, court: m.court?.name ?? null, playBy: m.play_by }));
+              const poolMatches = pm.map((m: any) => ({ id: m.id, round: m.round_number ?? null, a: unit(m.player_a_member_id ?? m.bye_member_id), b: m.is_bye ? null : unit(m.player_b_member_id), winner: unit(m.winner_member_id), score: m.score, gameScores: m.game_scores, sideAPoints: m.side_a_points, sideBPoints: m.side_b_points, forfeitMemberId: unit(m.forfeit_member_id), status: m.status, isBye: !!m.is_bye, date: m.scheduled_date, time: m.scheduled_time, court: m.court?.name ?? null, playBy: m.play_by }));
               const view = buildRoundRobinView({
                 players: rows.map((r: any) => ({ id: r.club_member_id, name: r.name })),
                 rankOrder: rows.map((r: any) => r.club_member_id),
@@ -4481,13 +4488,14 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
           const division = arch.builder_spec.divisions.find((d: any) => divisionGroup(arch.builder_spec, d) === g);
           return { group: g, label: getGroupLabel(labelChamp, g), format: formatLabelFor(g), standings: renderStandingsTable(rows),
             matrix: division?.stages?.[0]?.kind === "round_robin" ? buildRoundRobinView({
+              pointsScoring: getTournamentFormat((champForScoring as any)?.league_scoring_modes?.[String(g)] ?? (champ as any)?.scoring_mode).key === "time_capped_points",
               players: rows.map((r: any) => ({ id: r.club_member_id, name: r.name })), rankOrder: rows.map((r: any) => r.club_member_id),
               matches: childMatches.map((m: any) => {
                 const mStage = division?.stages?.find((s: any) => s.id === m.stage_key);
                 const mSchedule = resolveFixtureSchedule(m, { stage: stageSched.get(m.stage_key), rows: champRounds as any[] });
                 const mDeadline = m.play_by ?? mSchedule.playBy ?? (mStage?.schedule?.rule === "play_by" ? mStage.schedule.roundDates?.[(Number(m.round_number) || 1) - 1] ?? mStage.schedule.deadline : null);
                 return { id: m.id, round: m.round_number ?? null, a: m.player_a_member_id, b: m.player_b_member_id,
-                  winner: m.winner_member_id, score: m.score, gameScores: m.game_scores, status: m.status, isBye: !!m.is_bye, forfeitMemberId: m.forfeit_member_id,
+                  winner: m.winner_member_id, score: m.score, gameScores: m.game_scores, sideAPoints: m.side_a_points, sideBPoints: m.side_b_points, status: m.status, isBye: !!m.is_bye, forfeitMemberId: m.forfeit_member_id,
                   date: m.scheduled_date ?? null, time: m.scheduled_time ?? null, court: m.court?.name ?? null, playBy: mDeadline ?? null };
               }),
             }) : null,

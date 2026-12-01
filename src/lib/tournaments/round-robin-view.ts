@@ -15,6 +15,7 @@ export interface RRMatchInput {
   id: string; round: number | null; a: string | null; b: string | null;
   winner?: string | null; score?: string | null; status?: string | null; isBye?: boolean;
   gameScores?: unknown;
+  sideAPoints?: number | null; sideBPoints?: number | null;
   forfeitMemberId?: string | null;
   date?: string | null; time?: string | null; court?: string | null; playBy?: string | null;
 }
@@ -144,15 +145,17 @@ export function buildRoundRobinView(input: { players: RRPlayer[]; matches: RRMat
     if (matrix[m.a][m.b]) issues.push(`${name(m.a)} v ${name(m.b)} appears more than once; the first saved match is shown.`);
     if (matrix[m.a][m.b]) continue;
     const played = isPlayed(m);
-    const sc = parseScore(m.score);
+    const savedPoints: [number, number] | null = m.sideAPoints != null && m.sideBPoints != null && Number.isFinite(m.sideAPoints) && Number.isFinite(m.sideBPoints)
+      ? [m.sideAPoints, m.sideBPoints] : null;
+    const sc = (input.pointsScoring ? savedPoints : null) ?? parseScore(m.score);
     const { sets, pointsKnown } = savedGames(m);
     const payload = savedGamePayload(m);
     const walkover = !!m.forfeitMemberId || (typeof payload === "object" && payload !== null && "walkover" in payload && payload.walkover === true) || /w\/o|walkover|no show/i.test(m.score ?? "");
-    const rallyPoints = !walkover && pointsKnown && sets?.length ? sets.reduce((sum, s) => [sum[0] + s.a, sum[1] + s.b] as [number, number], [0, 0] as [number, number]) : null;
+    const rallyPoints = walkover ? null : input.pointsScoring ? sc : pointsKnown && sets?.length ? sets.reduce((sum, s) => [sum[0] + s.a, sum[1] + s.b] as [number, number], [0, 0] as [number, number]) : null;
     const cell = (me: string, opp: string, flip: boolean): RRCell => ({
       matchId: m.id, round: m.round, status: played ? "played" : "to_play",
       result: played && m.winner ? (m.winner === me ? "W" : "L") : null,
-      setSummary: played ? rrSetSummary(m, flip) : null,
+      setSummary: played ? input.pointsScoring && sc ? (flip ? `${sc[1]}–${sc[0]}` : `${sc[0]}–${sc[1]}`) : rrSetSummary(m, flip) : null,
       live: !played && m.status === "in_progress",
       slot: rrSlot(m) ?? rrPlayBySlot(m),
       score: sc ? (flip ? `${sc[1]}-${sc[0]}` : `${sc[0]}-${sc[1]}`) : m.score ?? null,
@@ -163,7 +166,7 @@ export function buildRoundRobinView(input: { players: RRPlayer[]; matches: RRMat
       for (const [me, flip] of [[m.a, false], [m.b, true]] as const) {
         const t = totals[me]; t.played++;
         if (m.winner === me) t.wins++; else if (m.winner) t.losses++;
-        if (sets?.length && !walkover) for (const st of sets) { const mine = flip ? st.b : st.a, theirs = flip ? st.a : st.b; if (mine > theirs) t.gamesFor++; else if (theirs > mine) t.gamesAgainst++; }
+        if (!input.pointsScoring && sets?.length && !walkover) for (const st of sets) { const mine = flip ? st.b : st.a, theirs = flip ? st.a : st.b; if (mine > theirs) t.gamesFor++; else if (theirs > mine) t.gamesAgainst++; }
         if (rallyPoints) { t.pointsFor += flip ? rallyPoints[1] : rallyPoints[0]; t.pointsAgainst += flip ? rallyPoints[0] : rallyPoints[1]; }
         else if (!walkover) t.pointsKnown = false;
       }
@@ -192,6 +195,7 @@ export function buildRoundRobinView(input: { players: RRPlayer[]; matches: RRMat
   if (input.seedOrder?.length) {
     if (input.rankOrder?.length) rankIds = [...rankIds].sort((x, y) => { const ix = input.rankOrder!.indexOf(x), iy = input.rankOrder!.indexOf(y); return (ix < 0 ? 1e9 : ix) - (iy < 0 ? 1e9 : iy); });
     else rankIds = [...rankIds].sort((x, y) => { const a = totals[x], b = totals[y];
+      if (input.pointsScoring) return (b.pointsFor - a.pointsFor) || ((b.pointsFor - b.pointsAgainst) - (a.pointsFor - a.pointsAgainst)) || (b.played - a.played) || (order.indexOf(x) - order.indexOf(y));
       return (b.wins - a.wins) || ((b.gamesFor - b.gamesAgainst) - (a.gamesFor - a.gamesAgainst)) || (b.gamesFor - a.gamesFor) || ((b.pointsFor - b.pointsAgainst) - (a.pointsFor - a.pointsAgainst)) || (order.indexOf(x) - order.indexOf(y)); });
   }
   const rank = Object.fromEntries(rankIds.map((id, i) => [id, i + 1]));

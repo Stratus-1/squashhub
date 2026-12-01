@@ -20,7 +20,7 @@ const ROUND_STATUS_VAR: Record<RRRound["status"], string> = { complete: "--succe
 
 /** Standard read-only fixtures, results and standings for one round-robin pool. */
 export function RoundRobinPilotView({ title, view, calendar, matrixOnly = false, showSlots = false, withCalendar = false, clean = true, group = 1, groupLabel }: { clean?: boolean; group?: number; groupLabel?: string; calendar?: ReactNode; title: string; view: RRPoolView; matrixOnly?: boolean; showSlots?: boolean; withCalendar?: boolean }) {
-  const { players, matrix, totals, rounds } = view;
+  const { players, matrix, totals, rounds, pointsScoring } = view;
   const [mode, setMode] = useState<"matrix" | "calendar">("matrix");
   const calEvents = rounds.flatMap((rd) => rd.matches.filter((m) => m.status !== "bye" && (m.date || m.playBy)).map((m) => ({
     id: m.id, date: (m.date ?? m.playBy)!, time: m.date ? m.time ?? null : null, court: m.court ?? null,
@@ -57,7 +57,7 @@ export function RoundRobinPilotView({ title, view, calendar, matrixOnly = false,
                 <th className="border border-border px-2 py-1 text-left">#</th>
                 <th className="border border-border px-2 py-1 text-left">Player</th>
                 {players.map((p, i) => <th key={p.id} className="border border-border px-2 py-1 min-w-[64px]" title={p.name}>{i + 1}</th>)}
-                <th className="border border-border px-2 py-1">W</th><th className="border border-border px-2 py-1">L</th><th className="border border-border px-2 py-1" title="Games won">GF</th><th className="border border-border px-2 py-1" title="Games lost">GA</th><th className="border border-border px-2 py-1" title="Game difference">GD</th><th className="border border-border px-2 py-1 whitespace-nowrap" title="Recorded rally points for / against; excludes live games and walkover awards">Pts F/A</th><th className="border border-border px-2 py-1">Rank</th>
+                {pointsScoring ? <><th className="border border-border px-2 py-1">P</th><th className="border border-border px-2 py-1 whitespace-nowrap">Total points</th><th className="border border-border px-2 py-1 whitespace-nowrap">Points against</th></> : <><th className="border border-border px-2 py-1">W</th><th className="border border-border px-2 py-1">L</th><th className="border border-border px-2 py-1" title="Games won">GF</th><th className="border border-border px-2 py-1" title="Games lost">GA</th><th className="border border-border px-2 py-1" title="Game difference">GD</th><th className="border border-border px-2 py-1 whitespace-nowrap" title="Recorded rally points for / against; excludes live games and walkover awards">Pts F/A</th></>}<th className="border border-border px-2 py-1">Rank</th>
               </tr>
             </thead>
             <tbody>
@@ -74,10 +74,10 @@ export function RoundRobinPilotView({ title, view, calendar, matrixOnly = false,
                       </td>
                     );
                   })}
-                  <td className="border border-border px-2 text-center tabular-nums">{totals[p.id].wins}</td>
+                  {pointsScoring ? <><td className="border border-border px-2 text-center tabular-nums">{totals[p.id].played}</td><td className="border border-border px-2 text-center tabular-nums font-semibold">{totals[p.id].pointsFor}</td><td className="border border-border px-2 text-center tabular-nums">{totals[p.id].pointsAgainst}</td></> : <><td className="border border-border px-2 text-center tabular-nums">{totals[p.id].wins}</td>
                   <td className="border border-border px-2 text-center tabular-nums">{totals[p.id].losses}</td>
                   <td className="border border-border px-2 text-center tabular-nums">{totals[p.id].gamesFor}</td><td className="border border-border px-2 text-center tabular-nums">{totals[p.id].gamesAgainst}</td><td className="border border-border px-2 text-center tabular-nums">{(g => g > 0 ? `+${g}` : `${g}`)(totals[p.id].gamesFor - totals[p.id].gamesAgainst)}</td>
-                  <td data-testid={`rr-points-${p.id}`} title={totals[p.id].pointsKnown ? "Recorded rally points for / against" : "Incomplete recorded rally-point detail"} className="border border-border px-2 text-center tabular-nums whitespace-nowrap">{totals[p.id].pointsKnown ? `${totals[p.id].pointsFor}/${totals[p.id].pointsAgainst}` : "—"}</td>
+                  <td data-testid={`rr-points-${p.id}`} title={totals[p.id].pointsKnown ? "Recorded rally points for / against" : "Incomplete recorded rally-point detail"} className="border border-border px-2 text-center tabular-nums whitespace-nowrap">{totals[p.id].pointsKnown ? `${totals[p.id].pointsFor}/${totals[p.id].pointsAgainst}` : "—"}</td></>}
                   <td data-testid={`rr-rank-${p.id}`} className="border border-border px-2 text-center tabular-nums font-semibold">{view.rank[p.id] ?? i + 1}</td>
                 </tr>
               ))}
@@ -87,7 +87,7 @@ export function RoundRobinPilotView({ title, view, calendar, matrixOnly = false,
             <h4 className="font-semibold">Final standing</h4>
             <table className="border-collapse"><tbody>
               {[...players].sort((a, b) => (view.rank[a.id] ?? 0) - (view.rank[b.id] ?? 0)).map((p) => (
-                <tr key={p.id}><td className="border border-border px-2 py-1 tabular-nums font-semibold text-success">{view.rank[p.id]}</td><td className="border border-border px-2 py-1 whitespace-nowrap">{p.name}</td><td className="border border-border px-2 py-1 tabular-nums">{totals[p.id].wins}W {totals[p.id].losses}L</td></tr>
+                <tr key={p.id}><td className="border border-border px-2 py-1 tabular-nums font-semibold text-success">{view.rank[p.id]}</td><td className="border border-border px-2 py-1 whitespace-nowrap">{p.name}</td><td className="border border-border px-2 py-1 tabular-nums">{pointsScoring ? `${totals[p.id].pointsFor} pts` : `${totals[p.id].wins}W ${totals[p.id].losses}L`}</td></tr>
               ))}
             </tbody></table>
           </div>}

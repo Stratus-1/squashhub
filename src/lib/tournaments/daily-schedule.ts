@@ -99,3 +99,8 @@ export function matchesPlayerName(g: DailyGame, query: string, names: ReadonlyMa
   if (!search) return true;
   return players(g).some((id) => (names.get(id) ?? "").toLocaleLowerCase().includes(search));
 }
+
+/** "Primary categories for the day": Auto-fill uses only the ticked categories; none ticked means every category. */
+export function inPrimaryCategories(g: { group_number?: number | null }, primary: readonly string[]): boolean {
+  return !primary.length || primary.includes(String(g.group_number ?? ""));
+}

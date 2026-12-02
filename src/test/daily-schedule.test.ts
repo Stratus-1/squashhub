@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { chronological, daySlots, fillDay, clashAt, hiddenFromPlayers, moveProblem, gameSlot, inCategory, matchesPlayerName } from "@/lib/tournaments/daily-schedule";
+import { chronological, daySlots, fillDay, clashAt, hiddenFromPlayers, moveProblem, gameSlot, inCategory, inPrimaryCategories, matchesPlayerName } from "@/lib/tournaments/daily-schedule";
 
 const day = { date: "2026-12-01", windows: [{ from: "18:00", to: "19:00" }], courtIds: ["1", "2"] };
 const g = (id: string, a: string, b: string, extra = {}) => ({ id, player_a_member_id: a, player_b_member_id: b, ...extra });
@@ -59,5 +59,15 @@ describe("daily schedule", () => {
     expect(matchesPlayerName(game, "KASAVAN", names)).toBe(true);
     expect(matchesPlayerName(game, "Zelda", names)).toBe(false);
     expect(matchesPlayerName(game, " ", names)).toBe(true);
+  });
+});
+
+describe("primary categories for the day", () => {
+  const games = [{ id: "m", group_number: 1 }, { id: "l", group_number: 2 }, { id: "x", group_number: 3 }];
+  it("auto-fill uses only the ticked categories", () => {
+    expect(games.filter((g) => inPrimaryCategories(g, ["1", "3"])).map((g) => g.id)).toEqual(["m", "x"]);
+  });
+  it("uses every category when none is ticked", () => {
+    expect(games.filter((g) => inPrimaryCategories(g, [])).length).toBe(3);
   });
 });

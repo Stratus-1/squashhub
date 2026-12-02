@@ -7,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { fromExt, rpcExt } from "@/lib/supabase-ext";
 import { getGroupLabel } from "@/lib/tournament-formats/group-labels";
-import { chronological, daySlots, fillDay, gameSlotKey, isLocked, slotKey, gameSlot, moveProblem, inCategory, matchesPlayerName, type DailyGame, type DayPlan, type Slot } from "@/lib/tournaments/daily-schedule";
+import { chronological, daySlots, fillDay, gameSlotKey, isLocked, slotKey, gameSlot, moveProblem, inCategory, inPrimaryCategories, matchesPlayerName, type DailyGame, type DayPlan, type Slot } from "@/lib/tournaments/daily-schedule";
 
 type Game = DailyGame & { group_number?: number | null; pool_number?: number | null };
 type Change = { id: string; date: string | null; time: string | null; courtId: number | null; expected: { date: string | null; time: string | null; courtId: number | null } };
@@ -28,6 +28,7 @@ export function DailyScheduleSection({ tournamentId }: Props) {
   const [listDay, setListDay] = useState("none");
   const [category, setCategory] = useState("all");
   const [playerName, setPlayerName] = useState("");
+  const [primary, setPrimary] = useState<Record<string, string[]>>({});
   const [champ, setChamp] = useState<any>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const [hoveredSlot, setHoveredSlot] = useState<string | null>(null);
@@ -63,6 +64,9 @@ export function DailyScheduleSection({ tournamentId }: Props) {
     });
   }, [games, champ]);
   const unscheduled = games.filter((g) => !isLocked(g) && !g.scheduled_date);
+  const mainCategories = categories.filter((c) => !c.value.includes(":"));
+  const dayPrimary = primary[day] ?? [];
+  const autoPool = unscheduled.filter((g) => inPrimaryCategories(g, dayPrimary));
   const label = (g: Game) => {
     const side = (a?: string | null, b?: string | null) => [a, b].filter((id): id is string => !!id).map((id) => names.get(id) ?? "?").join(" & ") || "TBD";
     return `${side(g.player_a_member_id, g.partner_a_member_id)} v ${side(g.player_b_member_id, g.partner_b_member_id)}`;
@@ -107,8 +111,8 @@ export function DailyScheduleSection({ tournamentId }: Props) {
   });
   const autoFill = () => run(async () => {
     const left = new Map<string, number>();
-    for (const g of unscheduled) for (const p of [g.player_a_member_id, g.player_b_member_id]) if (p) left.set(p, (left.get(p) ?? 0) + 1);
-    const order = [...unscheduled].sort((a, b) => ((left.get(b.player_a_member_id ?? "") ?? 0) + (left.get(b.player_b_member_id ?? "") ?? 0)) - ((left.get(a.player_a_member_id ?? "") ?? 0) + (left.get(a.player_b_member_id ?? "") ?? 0)));
+    for (const g of autoPool) for (const p of [g.player_a_member_id, g.player_b_member_id]) if (p) left.set(p, (left.get(p) ?? 0) + 1);
+    const order = [...autoPool].sort((a, b) => ((left.get(b.player_a_member_id ?? "") ?? 0) + (left.get(b.player_b_member_id ?? "") ?? 0)) - ((left.get(a.player_a_member_id ?? "") ?? 0) + (left.get(a.player_b_member_id ?? "") ?? 0)));
     const r = fillDay(order, slots, games);
     await saveChanges(r.placed.flatMap((p) => { const g = games.find((g) => g.id === p.id); return g ? [change(g, p.slot)] : []; }));
     toast.success(`${r.placed.length} game(s) suggested and placed — remove or replace any you don't want.`);
@@ -141,9 +145,17 @@ export function DailyScheduleSection({ tournamentId }: Props) {
             <span className="text-muted-foreground">{unscheduled.length} games left · {remainingSlots} free slots from this day on</span>
             <Button size="sm" variant="outline" disabled={busy || !games.some((g) => gameSlot(g) && !isLocked(g))} onClick={() => removeGames(games)}>Remove all</Button>
             <Button size="sm" variant="outline" disabled={busy || !settings.defaults} onClick={restoreDefaults}>Restore default</Button>
-            <Button size="sm" variant="outline" disabled={busy || !unscheduled.length} onClick={autoFill}>Auto-fill day</Button>
+            <Button size="sm" variant="outline" disabled={busy || !autoPool.length} onClick={autoFill}>Auto-fill day</Button>
             {settings.enabled && <Button size="sm" disabled={busy} variant={released ? "outline" : "default"} onClick={() => toggle({ date: day, released: !released })}>{released ? "Unrelease day" : "Release day"}</Button>}
           </div>
+          {mainCategories.length > 1 && <div className="flex flex-wrap items-center gap-x-3 gap-y-1" role="group" aria-label="Primary categories for the day">
+            <span className="font-semibold">Primary categories for the day</span>
+            {mainCategories.map((c) => <label key={c.value} className="flex items-center gap-1">
+              <input type="checkbox" checked={dayPrimary.includes(c.value)} onChange={(e) => setPrimary({ ...primary, [day]: e.target.checked ? [...dayPrimary, c.value] : dayPrimary.filter((v) => v !== c.value) })} />
+              {c.label}
+            </label>)}
+            <span className="text-muted-foreground">{dayPrimary.length ? `Auto-fill day places only these: ${autoPool.length} game(s) not placed yet` : "None ticked: Auto-fill day uses every category"}</span>
+          </div>}
           {unscheduled.length > 0 && remainingSlots < unscheduled.length && <p className="text-destructive">Not enough free slots left for all unscheduled games.</p>}
           <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
             <div className="space-y-1" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const g = games.find((g) => g.id === e.dataTransfer.getData("text/plain")); if (g && gameSlot(g)) removeGames([g]); setDragging(null); }}>

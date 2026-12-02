@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Daily schedule: Switch with opens the selected day's candidate games, clears stale list filters, excludes the original game and shows the target slot; signed-in swap confirmation verified without saving.
+- [x] Daily schedule: separate day-wide player search, narrower filter column and compact court text; display only, no schedule writes.
 - [x] Full-schedule import: all configured days from dated tables or selected Excel/CSV sheets/files, one reviewed undoable allocation with existing release/messaging safeguards. Signed-in No Frills two-day no-op readback, explicit missing-date resolution, duplicate refusal, template and phone checks verified; no live allocations changed, preview only.
 - [x] Day-schedule Excel/CSV import: court-grid or fixture-ID template, explicit unmatched-name resolution, final-plan clash validation and reviewed undoable allocation. Signed-in Uitsig three-game import saved and reimported as a no-op; phone/template checks and 30 tests pass. Screen preview-only; no automatic releases/messages.
 - [x] Supplied Friday Court 4 XB 6 / MB 7 swap: Mixed Neill/Bernice v Riaan/Lisa at 18:45 Court 4, Men Kelsey/Kirsten-Lee v Riaan/AJ at 19:10 Court 4; Ladies Adele/Jeanine v Bernice/Michelle placed at 19:10 Court 2. All other fixture fields, games, releases and messaging settings verified unchanged.

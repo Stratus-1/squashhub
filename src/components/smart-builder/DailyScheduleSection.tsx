@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { GripVertical } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { GripVertical, Search } from "lucide-react";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,7 @@ export function DailyScheduleSection({ tournamentId, reloadKey }: Props) {
   const [listDay, setListDay] = useState("none");
   const [category, setCategory] = useState("all");
   const [playerName, setPlayerName] = useState("");
+  const [dayPlayerName, setDayPlayerName] = useState("");
   const [primary, setPrimary] = useState<Record<string, string[]>>({});
   const [champ, setChamp] = useState<any>(null);
   const [dragging, setDragging] = useState<string | null>(null);
@@ -39,6 +40,7 @@ export function DailyScheduleSection({ tournamentId, reloadKey }: Props) {
   const [pending, setPending] = useState<{ title: string; changes: Change[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState<Change[][]>([]);
+  const fixtureList = useRef<HTMLDivElement>(null);
 
   const load = async () => {
     const [{ data: t }, { data: m }, { data: n }] = await Promise.all([
@@ -61,7 +63,7 @@ export function DailyScheduleSection({ tournamentId, reloadKey }: Props) {
   const slots = useMemo(() => (dayPlan ? daySlots(dayPlan, slotMin) : []), [dayPlan, slotMin]);
   const allSlots = useMemo(() => days.flatMap((d) => daySlots(d, slotMin)), [days, slotMin]);
   const bySlot = useMemo(() => new Map(games.map((g) => [gameSlotKey(g), g] as const).filter(([k]) => k)), [games]);
-  const available = chronological(games.filter((g) => !isLocked(g) && inCategory(g, category) && matchesPlayerName(g, playerName, names) && (listDay === "all" || (listDay === "none" ? isUnplaced(g) : g.scheduled_date === listDay && !isUnplaced(g)))));
+  const available = chronological(games.filter((g) => !isLocked(g) && (!replacing || gameSlotKey(g) !== slotKey(replacing)) && inCategory(g, category) && matchesPlayerName(g, playerName, names) && (listDay === "all" || (listDay === "none" ? isUnplaced(g) : g.scheduled_date === listDay && !isUnplaced(g)))));
   const categories = useMemo(() => {
     const pools = new Map<number, Set<number>>();
     for (const g of games) if (g.group_number != null) { const set = pools.get(g.group_number) ?? new Set<number>(); if (g.pool_number != null) set.add(g.pool_number); pools.set(g.group_number, set); }
@@ -100,6 +102,13 @@ export function DailyScheduleSection({ tournamentId, reloadKey }: Props) {
     toast.success(`Undone: ${last.length} game(s) put back`);
   });
   const location = (s: Slot | null) => s ? `${new Date(s.date + "T12:00").toLocaleDateString("en-ZA", { day: "numeric", month: "short" })} · ${s.time} · ${courts.get(s.courtId) ?? `Court ${s.courtId}`}` : "Unscheduled";
+  const chooseSwitch = (slot: Slot) => {
+    setReplacing(slot);
+    setListDay(slot.date);
+    setCategory("all");
+    setPlayerName("");
+    fixtureList.current?.scrollIntoView({ behavior: "instant", block: "nearest" });
+  };
   const propose = (g: Game, target: Slot) => {
     const problem = moveProblem(g, target, games);
     if (problem) { toast.error(problem); return; }
@@ -145,7 +154,8 @@ export function DailyScheduleSection({ tournamentId, reloadKey }: Props) {
     if (error) throw error;
   });
 
-  const times = [...new Set(slots.map((s) => s.time))];
+  const matchingDayGames = games.filter((g) => g.scheduled_date === day && gameSlot(g) && matchesPlayerName(g, dayPlayerName, names));
+  const times = [...new Set(slots.map((s) => s.time))].filter((time) => !dayPlayerName.trim() || matchingDayGames.some((g) => g.scheduled_time?.slice(0, 5) === time));
   const courtIds = [...new Set(slots.map((s) => s.courtId))];
 
   return (
@@ -182,13 +192,21 @@ export function DailyScheduleSection({ tournamentId, reloadKey }: Props) {
             <span className="text-muted-foreground">{dayPrimary.length ? `Auto-fill places only these on ${dayName}: ${autoPool.length} game(s) not placed yet` : "None ticked: Auto-fill day uses every category"}</span>
           </div>}
           {unscheduled.length > 0 && remainingSlots < unscheduled.length && <p className="text-destructive">Not enough free slots left for all unscheduled games.</p>}
-          <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
-            <div className="space-y-1" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const g = games.find((g) => g.id === e.dataTransfer.getData("text/plain")); if (g && gameSlot(g)) removeGames([g]); setDragging(null); }}>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-full sm:w-72">
+              <Search className="pointer-events-none absolute left-2 top-2 h-4 w-4 text-muted-foreground" />
+              <input aria-label="Search this day's games by player" type="search" placeholder="Search this day's games by player" className="h-8 w-full rounded border bg-background pl-8 pr-2 text-xs" value={dayPlayerName} onChange={(e) => setDayPlayerName(e.target.value)} />
+            </div>
+            {dayPlayerName.trim() && <span className="text-muted-foreground" role="status">{matchingDayGames.length} game(s) on {dayName}</span>}
+          </div>
+          <div className="grid gap-2 text-xs leading-4 md:grid-cols-[minmax(0,10rem)_minmax(0,1fr)] lg:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
+            <div ref={fixtureList} className="space-y-1" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const g = games.find((g) => g.id === e.dataTransfer.getData("text/plain")); if (g && gameSlot(g)) removeGames([g]); setDragging(null); }}>
               <div className="flex items-center justify-between font-semibold">
-                <span>{replacing ? "Choose the replacement game" : listDay === "none" ? "Unassigned games" : "Fixtures"}</span>
+                <span>{replacing ? "Choose a game to switch with" : listDay === "none" ? "Unassigned games" : "Fixtures"}</span>
                 {replacing ? <Button size="sm" variant="ghost" onClick={() => setReplacing(null)}>Cancel</Button>
                   : <Button size="sm" disabled={busy || !picked.size} onClick={addPicked}>Add {picked.size || ""} to day</Button>}
               </div>
+              {replacing && <p role="status" className="rounded border border-primary bg-primary/10 p-2 text-xs">{location(replacing)}</p>}
               <select aria-label="Fixture day" className="w-full rounded border bg-background p-1" value={listDay} onChange={(e) => setListDay(e.target.value)}>
                 <option value="none">Not placed yet</option><option value="all">Whole tournament (placed and not placed)</option>
                 {days.map((d) => <option key={d.date} value={d.date}>{new Date(d.date + "T12:00").toLocaleDateString("en-ZA", { weekday: "short", day: "numeric", month: "short" })}</option>)}
@@ -202,9 +220,9 @@ export function DailyScheduleSection({ tournamentId, reloadKey }: Props) {
                 {available.map((g) => {
                   const problem = replacing ? moveProblem(g, replacing, games) : null;
                   const slot = gameSlot(g);
-                  return <div key={g.id} draggable={!busy} onDragStart={(e) => { e.dataTransfer.setData("text/plain", g.id); e.dataTransfer.effectAllowed = "move"; setDragging(g.id); }} onDragEnd={() => setDragging(null)} className="rounded border p-2">
+                  return <div key={g.id} draggable={!busy} onDragStart={(e) => { e.dataTransfer.setData("text/plain", g.id); e.dataTransfer.effectAllowed = "move"; setDragging(g.id); }} onDragEnd={() => setDragging(null)} className="rounded border p-1.5">
                     <div className="flex items-start gap-1"><GripVertical aria-label="Drag game" className="mt-0.5 h-4 w-4 shrink-0 cursor-grab text-muted-foreground" />
-                      {replacing ? <Button variant="ghost" disabled={busy || !!problem} title={problem ?? undefined} className="h-auto whitespace-normal p-0 text-left justify-start" onClick={() => propose(g, replacing)}>{label(g)}</Button>
+                      {replacing ? <Button variant="ghost" disabled={busy || !!problem} title={problem ?? undefined} className="h-auto whitespace-normal p-0 text-xs text-left justify-start" onClick={() => propose(g, replacing)}>{label(g)}</Button>
                         : <label className="flex items-start gap-1">{isUnplaced(g) && <input type="checkbox" checked={picked.has(g.id)} onChange={(e) => { const n = new Set(picked); e.target.checked ? n.add(g.id) : n.delete(g.id); setPicked(n); }} />}<span>{label(g)}</span></label>}
                     </div>
                     {(slot || problem) && <div className="mt-1 text-muted-foreground">{location(slot)}{problem ? ` · ${problem}` : ""}</div>}
@@ -213,23 +231,25 @@ export function DailyScheduleSection({ tournamentId, reloadKey }: Props) {
                 {!available.length && <p className="p-1 text-muted-foreground">No games in this list.</p>}
               </div>
             </div>
-            <div className="overflow-auto">
-              <table className="w-full border-collapse">
-                <thead><tr><th className="p-1 text-left">Time</th>{courtIds.map((c) => <th key={c} className="p-1 text-left">{courts.get(c) ?? `Court ${c}`}</th>)}</tr></thead>
+            <div className="min-w-0 overflow-auto">
+              <table aria-label="Day court schedule" className="w-full min-w-[24rem] table-fixed border-collapse text-xs leading-4">
+                <thead><tr><th className="w-12 p-1 text-left">Time</th>{courtIds.map((c) => <th key={c} className="p-1 text-left">{courts.get(c) ?? `Court ${c}`}</th>)}</tr></thead>
                 <tbody>{times.map((t) => <tr key={t} className="border-t">
                   <td className="p-1 tabular-nums">{t}</td>
                   {courtIds.map((c) => { const s = { date: day, time: t, courtId: c }; const g = bySlot.get(slotKey(s));
+                    if (dayPlayerName.trim() && (!g || !matchesPlayerName(g, dayPlayerName, names))) return <td key={c} className="p-1 align-top text-muted-foreground">{g ? "Other game" : "—"}</td>;
                     const dragged = games.find((g) => g.id === dragging);
                     const invalid = dragged ? moveProblem(dragged, s, games) : null;
                     return <Tooltip key={c} open={!!dragged && !!invalid && hoveredSlot === slotKey(s)}><TooltipTrigger asChild><td data-slot={slotKey(s)} onDragOver={(e) => { setHoveredSlot(slotKey(s)); if (dragged && !busy && !invalid) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHoveredSlot(null); }} onDrop={(e) => { e.preventDefault(); setHoveredSlot(null); const incoming = games.find((g) => g.id === e.dataTransfer.getData("text/plain")); if (incoming && !busy) propose(incoming, s); }} className={`p-1 align-top ${dragged ? (invalid ? "bg-destructive/10" : "bg-muted") : ""}`}>{g ? <div draggable={!busy && !isLocked(g)} onDragStart={(e) => { e.dataTransfer.setData("text/plain", g.id); e.dataTransfer.effectAllowed = "move"; setDragging(g.id); }} onDragEnd={() => setDragging(null)} className="rounded border p-1">
-                      <div className="flex gap-1">{!isLocked(g) && <GripVertical aria-label="Drag game" className="h-4 w-4 shrink-0 cursor-grab text-muted-foreground" />}<span>{label(g)}</span></div>
+                      <div className="flex gap-1">{!isLocked(g) && <GripVertical aria-label="Drag game" className="h-3 w-3 shrink-0 cursor-grab text-muted-foreground" />}<span className="min-w-0 break-words">{label(g)}</span></div>
                       {!isLocked(g) && <div className="mt-0.5 flex flex-wrap gap-2">
-                        <Button size="sm" variant="link" className="h-auto p-0" disabled={busy} onClick={() => removeGames([g])}>Remove</Button>
-                        <Button size="sm" variant="link" className="h-auto whitespace-normal p-0" disabled={busy} onClick={() => setReplacing(s)}>Replace with…</Button>
+                        <Button size="sm" variant="link" className="h-auto p-0 text-xs" disabled={busy} onClick={() => removeGames([g])}>Remove</Button>
+                        <Button size="sm" variant="link" className="h-auto whitespace-normal p-0 text-xs" disabled={busy} onClick={() => chooseSwitch(s)}>Switch with…</Button>
                       </div>}
-                    </div> : <Button variant="ghost" className="h-auto w-full rounded border border-dashed p-1 text-muted-foreground" disabled={busy} onClick={() => setReplacing(s)}>Free · add game</Button>}</td></TooltipTrigger><TooltipContent side="top" className="pointer-events-none max-w-64 text-xs">{invalid === "A player already plays at the destination time" ? "A player in this game is already playing in this time slot." : invalid}</TooltipContent></Tooltip>; })}
+                    </div> : <Button variant="ghost" className="h-auto w-full whitespace-normal rounded border border-dashed p-1 text-xs text-muted-foreground" disabled={busy} onClick={() => setReplacing(s)}>Free · add game</Button>}</td></TooltipTrigger><TooltipContent side="top" className="pointer-events-none max-w-64 text-xs">{invalid === "A player already plays at the destination time" ? "A player in this game is already playing in this time slot." : invalid}</TooltipContent></Tooltip>; })}
                 </tr>)}</tbody>
               </table>
+              {dayPlayerName.trim() && !times.length && <p className="p-2 text-muted-foreground">No games match this player on {dayName}.</p>}
             </div>
           </div>
         </>}

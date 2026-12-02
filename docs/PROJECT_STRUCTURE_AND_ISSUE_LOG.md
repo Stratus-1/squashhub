@@ -5391,3 +5391,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - The complete final plan is reviewed and validated together, then uses one existing `champ_day_changes` call and one undo step. No draw generation, automatic release, messages or silent changes to omitted fixtures.
 - Full-schedule templates retain existing allocation dates; each configured day's own court/time windows bound the offered targets.
 - Signed-in No Frills checks: full template download, two-file/two-day no-op import, missing-date refusal/resolution, duplicate-fixture refusal and 390px display. Browser verification caught CSV character encoding; UTF-8 CSV now preserves accented names and category separators. No allocations saved or days released during checks.
+
+### 2 Dec 2026 — Daily schedule player search, density and Switch with feedback
+- Added a separate top search for the selected day's scheduled games, matching either player/partner via the existing name matcher. Matching games retain their real time/court positions; filtered occupied slots say Other game, never Free.
+- Narrowed the working list, kept four equal court columns and compacted game/action text to 12px. Existing unassigned-list search remains independent.
+- Replace with is now Switch with: opens the selected day's movable fixtures, clears stale category/name filters, excludes the original game, shows the target slot and brings the chooser into view. Existing clash checks and reviewed atomic swap remain unchanged.
+- Verified signed in as Willem at Riverside: Albert has three matching games on 2 December; no-match state and 22 switch candidates work, and choosing a candidate opens the two-game swap confirmation. Cancelled without saving; 19 scheduling regressions pass and preview build OK. No fixture, release or message changes; preview only.

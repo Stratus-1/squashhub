@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Remove duplicate court/time setup controls where the Manage allocation page is available; keep tournament dates for invitations and preserve saved allocations. Verify signed-in setup and management, preview only.
 - [x] Daily schedule: Switch with opens the selected day's candidate games, clears stale list filters, excludes the original game and shows the target slot; signed-in swap confirmation verified without saving.
 - [x] Daily schedule: separate day-wide player search, narrower filter column and compact court text; display only, no schedule writes.
 - [x] Full-schedule import: all configured days from dated tables or selected Excel/CSV sheets/files, one reviewed undoable allocation with existing release/messaging safeguards. Signed-in No Frills two-day no-op readback, explicit missing-date resolution, duplicate refusal, template and phone checks verified; no live allocations changed, preview only.

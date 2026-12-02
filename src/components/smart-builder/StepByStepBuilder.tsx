@@ -16,6 +16,7 @@ import { syncSwissRoundsToSpec } from "@/lib/smart-builder/sync-live-rounds";
 import { RIVERSIDE_CLUB_ID } from "@/lib/tournaments/swiss-riverside-aabb-charts";
 import { dayPlanPilot, mirrorAnswerDays } from "@/lib/tournaments/day-plan-edit";
 import { canonicalDays } from "@/lib/smart-builder/day-plan-store";
+import { setupDaySteps } from "@/lib/smart-builder/setup-day-steps";
 import { roundCountCheck } from "@/lib/smart-builder/round-count-check";
 import { assertTournamentPairingWritable, isFrozenUitsigTournament } from "@/lib/tournaments/swiss-sequencing-policy";
 
@@ -1352,11 +1353,12 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
   const unitEntriesOk = units.length > 0 && units.every((u) => Number(a.unitEntries?.[u.key]) > 0);
   /** Invitations only when players self-enter; admin-entered players still get an entry notification. */
   const commsSteps: StepKey[] = selfEntry ? ["Invites", "Messaging"] : notifyOnly ? ["Messaging"] : [];
+  const managedCourts = dayPlanPilot(clubId);
   const steps: StepKey[] = isChamps
     ? ["Type", "Basics", "What", "Match", "Categories", "Guide", "Subcategories", ...(units.length > 1 ? ["Overrides" as const] : []), "Format", "Seeding", ...(dblUnits.length ? ["Partners" as const] : []), "Players", "Eligibility",
       ...(showPickStep ? ["Pick" as const] : []), ...commsSteps, "Fees", "Schedule", "Summary"]
     : ["Type", "Basics", "Entries", "What", "Match", "Categories", "Guide", "Subcategories", ...(units.length > 1 ? ["Overrides" as const] : []), "Format", "Seeding", ...(dblUnits.length ? ["Partners" as const] : []), "Players", "Eligibility",
-      ...(showPickStep ? ["Pick" as const] : []), ...commsSteps, "Fees", "Dates", "Courts", "Playoffs", "Summary"];
+      ...(showPickStep ? ["Pick" as const] : []), ...commsSteps, "Fees", ...setupDaySteps(managedCourts), "Playoffs", "Summary"];
   if (structureStep) {
     const merged = steps.filter((k) => !["Guide", "Subcategories", "Overrides", "Format"].includes(k));
     merged.splice(merged.indexOf("Categories") + 1, 0, "Structure");
@@ -1378,7 +1380,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
   const cur = steps[Math.min(step, steps.length - 1)];
   const isStruct = cur === "Structure" && !cardStructure;
   // "ExpEntries" was merged into the Structure guide; old links/resume points land there.
-  const go = (k: StepKey) => { const t: StepKey = k === "ExpEntries" ? "Guide" : k; const i = steps.indexOf(cardStructure && (MERGED_STRUCTURE_STEPS.includes(t) || t === "Seeding") ? "Structure" : cardStructure && t === "Entries" ? "Eligibility" : rowStructure && ["Guide", "Subcategories", "Format", "Structure", "What"].includes(t) ? "Categories" : structureStep && ["Guide", "Subcategories", "Format"].includes(t) ? "Structure" : structureStep && t === "Overrides" ? "Match" : t); if (i >= 0 && !rowStructureDirty) setStep(i); };
+  const go = (k: StepKey) => { const t: StepKey = k === "Courts" && managedCourts ? "Dates" : k === "ExpEntries" ? "Guide" : k; const i = steps.indexOf(cardStructure && (MERGED_STRUCTURE_STEPS.includes(t) || t === "Seeding") ? "Structure" : cardStructure && t === "Entries" ? "Eligibility" : rowStructure && ["Guide", "Subcategories", "Format", "Structure", "What"].includes(t) ? "Categories" : structureStep && ["Guide", "Subcategories", "Format"].includes(t) ? "Structure" : structureStep && t === "Overrides" ? "Match" : t); if (i >= 0 && !rowStructureDirty) setStep(i); };
 
   const expectedTotal = cardStructure ? structureEstimateTotal(a, cats) : Number(a.entries);
   const entriesOk = expectedTotal > 0 && Number.isFinite(expectedTotal);
@@ -1737,8 +1739,8 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
   </span>;
   const playerLockControls = <div className="flex flex-wrap items-center gap-2">{playerLockStatus}{playerLockButtons}</div>;
 
-  const dayPlanNotice = a.createdTournamentId && dayPlanPilot(clubId)
-    ? <p className="rounded border border-primary/50 bg-primary/5 p-2 text-xs">This tournament already exists: change its days, courts and hours in <b>Manage Tournament → Dates, courts &amp; times</b>. Both screens use the same saved record.</p>
+  const dayPlanNotice = managedCourts
+    ? <div className="space-y-2 rounded border border-primary/50 bg-primary/5 p-2 text-xs"><p>Tournament dates are saved here for invitations. Courts and playing times are set in <b>Manage Tournament → Dates, courts &amp; times</b>.</p>{a.createdTournamentId && onCompleted && <Button size="sm" variant="outline" onClick={() => { const tid = a.createdTournamentId; if (!tid) return; if (JSON.stringify(a) !== savedAnswersJson && !window.confirm("Open management? Unsaved setup changes have not been applied to the tournament. Save setup first if you want to apply them.")) return; onCompleted(tid); }}>Manage Tournament</Button>}</div>
     : null;
 
   return (
@@ -2607,7 +2609,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
             </>
           )}
 
-          {cur === "Courts" && (
+          {cur === "Courts" && !managedCourts && (
             <>
               {dayPlanNotice}
               <Q t="Where and when are courts available?" h="Each day can be different — e.g. Friday evening only, Saturday all day." />
@@ -3137,13 +3139,14 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                 <span className="text-xs text-muted-foreground">Deadlines and sessions attach to real fixtures only after the Final Format Review. Each category progresses on its own.</span>
               </SummaryRow>}
               {!isChamps && <SummaryRow icon={<CalendarDays className="h-4 w-4" />} label="Tournament dates" onEdit={() => go("Dates")}>{a.days.map((d) => fmtDay(d.date)).join(", ")}</SummaryRow>}
-              {!isChamps && <SummaryRow icon={<MapPin className="h-4 w-4" />} label="Venue & courts" onEdit={() => go("Courts")}>
+              {!isChamps && !managedCourts && <SummaryRow icon={<MapPin className="h-4 w-4" />} label="Venue & courts" onEdit={() => go("Courts")}>
                 <ul className="space-y-0.5">{a.days.map((d, i) => (
                   <li key={i}>{fmtDay(d.date)}: {d.venue}, {d.courts} court{Number(d.courts) === 1 ? "" : "s"}{courtNames(d) && ` (${courtNames(d)})`}, {d.windows.map((w) => `${w.from}–${w.to}`).join(" & ")}</li>
                 ))}</ul>
               </SummaryRow>}
+              {!isChamps && managedCourts && dayPlanNotice}
               <div className="rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm font-medium">
-                SquashHub now knows your {knownField ? "players" : "expected entries"}, categories, who may enter, dates and available court time.
+                SquashHub now knows your {knownField ? "players" : "expected entries"}, categories, who may enter, dates{managedCourts ? ". Court allocation follows in Manage Tournament." : " and available court time."}
                 {!knownField && <span className="block text-xs font-normal text-muted-foreground">The field is provisional until entries close.</span>}
               </div>
               {!isChamps && tipReady && (

@@ -5397,3 +5397,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Narrowed the working list, kept four equal court columns and compacted game/action text to 12px. Existing unassigned-list search remains independent.
 - Replace with is now Switch with: opens the selected day's movable fixtures, clears stale category/name filters, excludes the original game, shows the target slot and brings the chooser into view. Existing clash checks and reviewed atomic swap remain unchanged.
 - Verified signed in as Willem at Riverside: Albert has three matching games on 2 December; no-match state and 22 switch candidates work, and choosing a candidate opens the two-game swap confirmation. Cancelled without saving; 19 scheduling regressions pass and preview build OK. No fixture, release or message changes; preview only.
+
+### 2 Dec 2026 — Duplicate setup court/time controls
+- The Riverside management allocation page had been added without removing setup's Courts step. Setup now retains Dates for invitations and omits Courts wherever the existing management-page pilot is enabled; saved court/time answers remain intact.
+- Clubs without the management allocation page retain their existing setup. Summary points to Manage instead of exposing a duplicate court editor. No fixtures, bookings, messages or saved tournament settings changed by this presentation update.

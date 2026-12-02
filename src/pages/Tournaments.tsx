@@ -14,7 +14,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Trophy, ChevronRight, Loader2, Calendar, User, BarChart3, Gavel, Settings2, Printer, BellRing, GripVertical, MoreVertical, Plus, Trash2, Eraser, PauseCircle } from "lucide-react";
-import { ClipboardCheck, CalendarClock } from "lucide-react";
+import { ClipboardCheck, CalendarClock, Search, X } from "lucide-react";
+import { fixtureHasPlayer } from "@/lib/tournaments/fixture-player-search";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AddSlotDialog } from "@/components/tournaments/AddSlotDialog";
 import { SchedulePrintDialog, printableDoublesMatch } from "@/components/tournaments/SchedulePrintDialog";
@@ -699,6 +700,7 @@ export default function Tournaments() {
   const [showAllPast, setShowAllPast] = useState(false);
   const [poolFilter, setPoolFilter] = useState<string>("all");
   const [dateFilter, setDateFilter] = useState<string>("all");
+  const [playerSearch, setPlayerSearch] = useState("");
   const [printScheduleOpen, setPrintScheduleOpen] = useState(false);
   const gamesCardRef = useRef<HTMLDivElement | null>(null);
   // "round" (default) | "slot" | "flat"
@@ -749,7 +751,8 @@ export default function Tournaments() {
       (m) =>
         (champFilter === "all" || m.champ_id === champFilter) &&
         (poolFilter === "all" || bucketKeyOf(m) === poolFilter) &&
-        (dateFilter === "all" || m.scheduled_date === dateFilter),
+        (dateFilter === "all" || m.scheduled_date === dateFilter) &&
+        fixtureHasPlayer([m.player_a, m.partner_a, m.player_b, m.partner_b].map((p: any) => p?.name || p?.profiles?.name), playerSearch),
     );
   const filteredUpcoming = applyFilters(upcomingMatches);
   // "All mine" ignores the date filter's upcoming-only option list but still honours it.
@@ -2300,7 +2303,7 @@ export default function Tournaments() {
                   </div>
                 </CardHeader>
                 <CardContent>
-                  {(buckets.length > 1 || availableDates.length > 1 || champFilter !== "all") && (
+                  {(buckets.length > 1 || availableDates.length > 1 || champFilter !== "all" || upcomingMatches.length > 1) && (
                     <div className="mb-3 flex flex-col sm:flex-row sm:items-center gap-2">
                       <label className="text-xs text-muted-foreground shrink-0">Filter:</label>
                       {champs.length > 1 && !fixturesPilot && (
@@ -2360,6 +2363,22 @@ export default function Tournaments() {
                           </SelectContent>
                         </Select>
                       )}
+                      <div className="relative w-full sm:max-w-[200px]">
+                        <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                        <input
+                          type="search"
+                          aria-label="Search player"
+                          placeholder="Search player…"
+                          value={playerSearch}
+                          onChange={(e) => setPlayerSearch(e.target.value)}
+                          className="h-8 w-full rounded-md border border-input bg-background pl-7 pr-7 text-xs outline-none focus-visible:ring-1 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden"
+                        />
+                        {playerSearch && (
+                          <button type="button" aria-label="Clear player search" onClick={() => setPlayerSearch("")} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
                       {!listIsChronological(filteredUpcoming) && (
                         <div className="inline-flex rounded-md border overflow-hidden">
                           {([
@@ -2382,12 +2401,12 @@ export default function Tournaments() {
                         </div>
                       )}
 
-                      {(poolFilter !== "all" || dateFilter !== "all" || champFilter !== "all") && (
+                      {(poolFilter !== "all" || dateFilter !== "all" || champFilter !== "all" || playerSearch.trim() !== "") && (
                         <Button
                           variant="ghost"
                           size="sm"
                           className="h-8 text-xs"
-                          onClick={() => { setPoolFilter("all"); setDateFilter("all"); setChampFilter("all"); }}
+                          onClick={() => { setPoolFilter("all"); setDateFilter("all"); setChampFilter("all"); setPlayerSearch(""); }}
                         >
                           Clear
                         </Button>

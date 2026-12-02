@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, FlaskConical, Gem, Layers, ListChecks, Trash2, Wand2 } from "lucide-react";
 import { SmartTournamentBuilderCore, type BuilderNav } from "@/pages/admin/SmartTournamentBuilder";
@@ -26,7 +26,7 @@ export function ClubTournamentBeta({ clubId, clubName, renderList }: {
   renderList?: (manage: (tournamentId: string) => void) => ReactNode;
 }) {
   const home = !!renderList;
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const legacy = searchParams.get("legacy") === "1";
   const [legacyOpen, setLegacyOpen] = useState(false);
   const [stepByStepOpen, setStepByStepOpen] = useState(() => !!searchParams.get("setup"));
@@ -43,6 +43,13 @@ export function ClubTournamentBeta({ clubId, clubName, renderList }: {
   const [editAt, setEditAt] = useState<"Summary" | "Messaging" | "Courts" | "Guide" | "Schedule" | null>(() => (searchParams.get("setup") && searchParams.get("step") === "Courts" ? "Courts" : null));
   // ?manage=<id> deep-links straight into Manage (e.g. Standings "Review & approve next round").
   const [managing, setManaging] = useState<string | null>(() => searchParams.get("manage"));
+  // The address always names the tournament actually open in Manage, so a reload or shared link never opens another one.
+  useEffect(() => {
+    if ((searchParams.get("manage") ?? null) === managing) return;
+    const next = new URLSearchParams(searchParams);
+    if (managing) next.set("manage", managing); else next.delete("manage");
+    setSearchParams(next, { replace: true });
+  }, [managing]); // eslint-disable-line react-hooks/exhaustive-deps
   const [picker, setPicker] = useState<"mine" | "prebuilt" | null>(null);
   const [draftId, setDraftId] = useState<string | null>(null);
   const [removeTarget, setRemoveTarget] = useState<"draft" | null>(null);

@@ -2255,7 +2255,9 @@ export default function Tournaments() {
                     <div className="flex flex-wrap items-center justify-end gap-1.5">
                       {(isClubAdmin || canManageChamps) && !md && champs.length > 0 && (() => {
                         // Shortcut for organisers: straight to Manage for the tournament on screen (the list when several are shown).
-                        const manageId = champFilter !== "all" ? champFilter : pilotChampId ?? (champs.length === 1 ? champs[0].id : null);
+                        // Only a tournament of THIS club: a ?champ= left in the address from another club must never be opened in Manage.
+                        const own = (id: string | null) => (id && [...champs, ...pastChamps].some((c: any) => c.id === id) ? id : null);
+                        const manageId = own(champFilter) ?? own(pilotChampId) ?? (champs.length === 1 ? champs[0].id : null);
                         return (
                           <Button size="sm" className="gap-1 h-7" title="Open Manage Tournament (organisers only)"
                             onClick={() => {

@@ -59,7 +59,8 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
   useEffect(() => {
     if (h || rebuilding || diamond !== false) return;
     let active = true;
-    loadLifecycle(tournamentId).then((l) => { if (active && !l) onUnavailable?.(); }).catch(() => {});
+    // A Step-by-Step tournament that still cannot be opened here belongs to another club (stale link): show this club's list.
+    loadLifecycle(tournamentId).then((l) => { if (!active) return; if (!l) onUnavailable?.(); else onBack(); }).catch(() => {});
     return () => { active = false; };
   }, [h, rebuilding, diamond, tournamentId]); // eslint-disable-line react-hooks/exhaustive-deps
   const clubParam = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("club") : null;

@@ -134,8 +134,11 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
 
   // Pilot layout: Dates, courts & times → the draw step with the Daily schedule → the stage panel → messages last.
   const drawFirst = dayPlanPilot(clubId);
-  const drawPanel = shown === "generate" ? (
-    <StepGenerateDrawPanel reloadKey={daysTick} noticeSlot={drawFirst ? noticeSlot : undefined} clubId={clubId} tournamentId={tournamentId} revisiting={revisiting} onEditSetup={() => askEdit()}
+  // Pilot: the draw step is always in the Daily schedule box once the tournament reached Generate draw (read-only
+  // when a draw exists), so the provisional draw never depends on first opening the "Generate draw" chip.
+  const drawAlways = drawFirst && cur >= lifecycleIndex("generate");
+  const drawPanel = shown === "generate" || drawAlways ? (
+    <StepGenerateDrawPanel reloadKey={daysTick} noticeSlot={drawFirst ? noticeSlot : undefined} clubId={clubId} tournamentId={tournamentId} revisiting={drawAlways ? h.stage !== "generate" : revisiting} onEditSetup={() => askEdit()}
       onDrawDeleted={async () => {
         // The server put the tournament back on "Generate draw & fixtures": mirror it here.
         const l = await loadLifecycle(tournamentId).catch(() => null);

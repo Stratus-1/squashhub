@@ -165,12 +165,13 @@ export default function Tournaments() {
         .order("start_date");
       if (error) throw error;
       const own = data || [];
-      // Also include tournaments hosted by OTHER clubs that this login is
-      // entered in (e.g. inter-club league get-togethers), so visiting
-      // players see and can mark their games.
+      // Also include tournaments hosted by OTHER clubs that this login's member of
+      // THIS club is entered in (e.g. inter-club league get-togethers), so visiting
+      // players see and can mark their games. Memberships of other clubs never count:
+      // each club's page shows that club's tournaments, whoever is signed in.
       if (!user?.id || md) return own;
       const { data: mine } = await supabase
-        .from("club_members").select("id").eq("user_id", user.id);
+        .from("club_members").select("id").eq("user_id", user.id).eq("club_id", clubId!);
       const memberIds = (mine || []).map((m: any) => m.id);
       if (!memberIds.length) return own;
       const list = memberIds.join(",");

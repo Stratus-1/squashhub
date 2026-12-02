@@ -841,7 +841,7 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
             {hasDraw && <Button type="button" variant="outline" onClick={() => navigate(fixturesUrl())}>Go to Fixtures</Button>}
             {!hasDraw && dayPlanPilot(clubId) && (
               <p className="min-w-[16rem] flex-1 text-xs text-muted-foreground" data-testid="provisional-draw-explainer">
-                This works out the full draw — every fixture for every category, so none are missed — and places the games on your days as a starting point. Nothing is published and no messages go out. If you are happy with the fixtures as they are, confirm them as the final draw. Otherwise choose Daily release & manual allocation: the Daily schedule section then opens, where you sort the games by category or move them wherever you need and release one day at a time.
+                This works out the full draw — every fixture for every category, so none are missed — and places the games on your days as a starting point. Nothing is published and no messages go out. If you are happy with the fixtures as they are, confirm them as the final draw. Otherwise choose Daily release & manual allocation and release one day at a time. Either way, the Daily schedule below lets you sort the games by category or move them wherever you need.
               </p>
             )}
           </div>

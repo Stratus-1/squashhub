@@ -202,10 +202,10 @@ export function ProvisionalDrawCard({ tournamentId, reloadKey, onChanged }: { to
   return (
     <div className="space-y-2 rounded border border-primary/60 bg-primary/5 p-3 text-sm" aria-label="Provisional draw">
       <div className="font-semibold">Provisional draw · {games.length} games, {placedCount} placed on courts, {games.length - placedCount} not placed yet</div>
-      <p className="text-xs text-muted-foreground">Players cannot see this draw yet and no messages have been sent. Check it, then choose: confirm it as the final draw, or choose daily release & manual allocation to open the Daily schedule section, where you move games and release one day at a time.</p>
+      <p className="text-xs text-muted-foreground">Players cannot see this draw yet and no messages have been sent. Check it, then choose: confirm it as the final draw, or choose daily release & manual allocation to release one day at a time. You can move games by hand in the Daily schedule below either way.</p>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" disabled={busy} onClick={() => { if (confirm("Confirm the final draw as is? Players will see every game straight away. No messages are sent.")) finish("as_is"); }}>Confirm final draw as is</Button>
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => { if (confirm("Use daily release & manual allocation? The Daily schedule section opens below so you can move games by hand, and players only see each day once you release it.")) finish("daily"); }}>Daily release &amp; manual allocation</Button>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => { if (confirm("Use daily release & manual allocation? You move games by hand in the Daily schedule below, and players only see each day once you release it.")) finish("daily"); }}>Daily release &amp; manual allocation</Button>
       </div>
     </div>
   );

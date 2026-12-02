@@ -104,16 +104,6 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
   const [daysTick, setDaysTick] = useState(0); // Dates, courts & times saved: the Daily schedule re-reads the record
   const [qrOpen, setQrOpen] = useState(false); // must stay above the early returns below
   const [noticeSlot, setNoticeSlot] = useState<HTMLElement | null>(null); // last section of the page: the draw message editor
-  const [dailyChosen, setDailyChosen] = useState(false);
-  useEffect(() => {
-    if (!dayPlanPilot(clubId)) return;
-    let live = true;
-    fromExt("tournaments").select("beta_lifecycle").eq("id", tournamentId).maybeSingle().then(({ data }: any) => {
-      const bl = data?.beta_lifecycle;
-      if (live) setDailyChosen(!!bl?.daily_schedule?.enabled && bl?.draw_status !== "provisional");
-    });
-    return () => { live = false; };
-  }, [clubId, tournamentId, pendingTick, daysTick]);
   useEffect(() => { if (h?.feeDue) loadConfirmNeedsPay(tournamentId).then(setNeedPay).catch(() => {}); }, [tournamentId, h?.feeDue]);
   if (diamond !== false) return diamond ? <div className="text-sm">Diamond League keeps its existing tournament view. <Link className="underline" to={`/club-champs/${tournamentId}`}>Open tournament</Link></div> : null;
   if (!h && rebuilding) return <div className="text-sm text-muted-foreground">Loading tournament…</div>;
@@ -158,9 +148,7 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
       }}
       onGenerated={() => { if (h.stage === "generate") advance("generate", "activate"); setPendingTick((n) => n + 1); }} />
   ) : null;
-  // Pilot: the Daily schedule section exists only once the organiser chose "Daily release & manual allocation"
-  // (daily mode on and the draw no longer provisional); a draw confirmed as is, or none yet, shows no section.
-  const dailySection = !qrOpen && cur >= lifecycleIndex("generate") && (!drawFirst || dailyChosen)
+  const dailySection = !qrOpen && cur >= lifecycleIndex("generate")
     ? <DailyScheduleSection tournamentId={tournamentId} reloadKey={pendingTick + daysTick * 1000} />
     : null;
   // Pilot: draw generation is its own collapsible box between Dates, courts & times and the Daily schedule.
@@ -171,7 +159,7 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
         <span className="flex items-center gap-2"><Shuffle className="h-4 w-4" />Draw generation</span><span>{drawOpen ? "Hide ▲" : "Open ▼"}</span>
       </Button>
       <div className={drawOpen ? "space-y-3" : "hidden"}>
-        <p className="text-muted-foreground">Once the days, courts, times and primary categories above are saved, generate the provisional draw here. Then confirm it as final, or choose daily release & manual allocation to open the Daily schedule section.</p>
+        <p className="text-muted-foreground">Once the days, courts, times and primary categories above are saved, generate the provisional draw here. Then confirm it as final, or choose daily release & manual allocation. You can adjust games by hand in the Daily schedule below at any time.</p>
         {drawPanel}
         <ProvisionalDrawCard tournamentId={tournamentId} reloadKey={pendingTick + daysTick * 1000} onChanged={() => { setDaysTick((n) => n + 1); setPendingTick((n) => n + 1); }} />
       </div>

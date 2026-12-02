@@ -839,6 +839,11 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
           <div className="flex flex-wrap items-center gap-2">
             <Button disabled={!canGenerate} onClick={generate}>{busy && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}{hasDraw ? "Rebuild draw & fixtures" : dayPlanPilot(clubId) ? "Generate provisional draw" : "Generate draw & fixtures"}</Button>
             {hasDraw && <Button type="button" variant="outline" onClick={() => navigate(fixturesUrl())}>Go to Fixtures</Button>}
+            {!hasDraw && dayPlanPilot(clubId) && (
+              <p className="min-w-[16rem] flex-1 text-xs text-muted-foreground" data-testid="provisional-draw-explainer">
+                This works out the full draw — every fixture for every category, so none are missed — and places the games on your days as a starting point. Nothing is published and no messages go out. Afterwards you can sort the games by category or move them wherever you need in the Daily schedule, then release each day when you are ready.
+              </p>
+            )}
           </div>
           {!canGenerate && !busy && (
             <p className="text-muted-foreground" data-testid="draw-blocked-reason">

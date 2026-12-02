@@ -16,6 +16,8 @@ import { MatchDayAccessCard } from "@/components/match-day/MatchDayAccessCard";
 import { QrCode } from "lucide-react";
 import { StepRunOverview } from "./StepRunOverview";
 import { DailyScheduleSection } from "./DailyScheduleSection";
+import { DatesCourtsTimesSection } from "./DatesCourtsTimesSection";
+import { dayPlanPilot } from "@/lib/tournaments/day-plan-edit";
 import { PlayerNotificationsSection } from "./PlayerNotificationsSection";
 import { PendingDrawNoticePrompt } from "./PendingDrawNoticePrompt";
 import { FixtureDrawNoticePrompt } from "./FixtureDrawNoticePrompt";
@@ -86,6 +88,7 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
   };
   const [needPay, setNeedPay] = useState(false);
   const [pendingTick, setPendingTick] = useState(0);
+  const [daysTick, setDaysTick] = useState(0); // Dates, courts & times saved: the Daily schedule re-reads the record
   const [qrOpen, setQrOpen] = useState(false); // must stay above the early returns below
   useEffect(() => { if (h?.feeDue) loadConfirmNeedsPay(tournamentId).then(setNeedPay).catch(() => {}); }, [tournamentId, h?.feeDue]);
   if (diamond !== false) return diamond ? <div className="text-sm">Diamond League keeps its existing tournament view. <Link className="underline" to={`/club-champs/${tournamentId}`}>Open tournament</Link></div> : null;
@@ -171,6 +174,9 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
           {cur >= lifecycleIndex("finalise") && <Button disabled={h.stage === "finalise" && (prereqs.length > 0 || blockersFor(h, "finalise").length > 0)} onClick={() => { if (h.stage === "finalise") { if (payWarn && !confirm(`${payWarn}. Continue anyway?`)) return; advance("finalise", "generate"); } setQrOpen(false); setView(null); }}>Continue to {cur <= lifecycleIndex("generate") ? "Generate draw & fixtures" : "current stage"}<ChevronRight className="ml-1 h-4 w-4" /></Button>}
         </CardContent></Card>
       )}
+
+      {/* One page and one saved record for days, courts and hours — sits before Generate draw. Riverside pilot first. */}
+      {!qrOpen && dayPlanPilot(clubId) && <DatesCourtsTimesSection clubId={clubId} tournamentId={tournamentId} period={h.kind === "period"} reloadKey={pendingTick} onEditSchedule={() => onEditSetup("Schedule")} onChanged={() => setDaysTick((n) => n + 1)} />}
 
       {/* The link & QR tab shows only the link card; the stage panel (incl. Generate draw & fixtures) is hidden so nothing is duplicated. */}
       {!qrOpen && (
@@ -266,7 +272,7 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
 
       <PendingDrawNoticePrompt clubId={clubId} tournamentId={tournamentId} tournamentName={h.name} reloadKey={pendingTick} />
       <FixtureDrawNoticePrompt clubId={clubId} tournamentId={tournamentId} reloadKey={pendingTick} />
-      {!qrOpen && cur >= lifecycleIndex("generate") && <DailyScheduleSection tournamentId={tournamentId} />}
+      {!qrOpen && cur >= lifecycleIndex("generate") && <DailyScheduleSection tournamentId={tournamentId} reloadKey={pendingTick + daysTick * 1000} />}
       {!qrOpen && cur >= lifecycleIndex("generate") && <PlayerNotificationsSection clubId={clubId} tournamentId={tournamentId} tournamentName={h.name} />}
 
       <div className="grid gap-3 md:grid-cols-2 text-xs">

@@ -2,7 +2,7 @@ import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-type SetupStep = { key: string; label: string; validated: boolean };
+type SetupStep = { key: string; label: string; validated: boolean; disabled?: boolean };
 
 /** Presentation only: reachability and validation remain owned by the builder. */
 export function TournamentSetupNavigator({ steps, current, reached, onSelect }: {
@@ -17,13 +17,13 @@ export function TournamentSetupNavigator({ steps, current, reached, onSelect }: 
     <ol className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 xl:grid-cols-4">
       {steps.map((s, i) => {
         const active = i === position;
-        const checked = i < reached && s.validated;
+        const checked = i < reached && s.validated && !s.disabled;
         return <li key={s.key} className="min-w-0">
-          <Button type="button" variant="ghost" disabled={i > reached} onClick={() => onSelect(i)}
+          <Button type="button" variant="ghost" disabled={i > reached || !!s.disabled} onClick={() => onSelect(i)}
             aria-current={active ? "step" : undefined} data-state={active ? "current" : checked ? "validated" : "incomplete"}
             title={checked ? `${s.label} — validated` : s.label}
             className={cn("tournament-setup-step h-auto min-h-11 w-full justify-start whitespace-normal rounded-md px-2.5 py-2 text-left text-xs leading-snug",
-              active ? "bg-primary font-semibold text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground" : checked ? "bg-win/10 text-foreground hover:bg-win/15" : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground")}>
+              s.disabled && !active ? "bg-muted/30 italic text-muted-foreground/70 line-through decoration-transparent" : active ? "bg-primary font-semibold text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground" : checked ? "bg-win/10 text-foreground hover:bg-win/15" : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground")}>
             <span aria-hidden="true" className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded text-xs font-semibold tabular-nums",
               active ? "bg-primary-foreground/15 text-primary-foreground" : checked ? "bg-win/15 text-win" : "bg-secondary text-muted-foreground")}>
               {checked && !active ? <Check /> : i + 1}

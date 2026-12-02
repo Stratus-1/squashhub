@@ -21,6 +21,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { fromExt } from "@/lib/supabase-ext";
 import { applySetupSessions } from "@/lib/smart-builder/session-slots";
 import { allocateAllFixedStages } from "@/lib/tournaments/formal-stage-schedule";
+import { dayPlanPilot, placeByDayCategories } from "@/lib/tournaments/day-plan-edit";
+import { canonicalDays, setDrawStatus } from "@/lib/smart-builder/day-plan-store";
 import { DEFAULT_SCHEDULING_PREFS } from "@/lib/tournaments/scheduling-prefs";
 import { assertNotDiamondTournament } from "@/lib/tournaments/diamond-guard";
 import { rowStages } from "@/lib/smart-builder/structure-rows";
@@ -660,6 +662,12 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
           if (n) toast.success(`${n} planned play-off fixtures listed (players to be decided)`);
         } catch (e: any) { toast.error(`Planned play-off fixtures not listed: ${e.message ?? e}`); }
       }
+      // Provisional draw (pilot): the days saved in Dates, courts & times decide where games go; nothing is shown to players yet.
+      const { data: dayRow } = dayPlanPilot(clubId) ? await fromExt("tournaments").select("beta_lifecycle,match_duration_minutes").eq("id", tournamentId).maybeSingle() : { data: null };
+      const planDays = canonicalDays((dayRow as any)?.beta_lifecycle) ?? [];
+      const provisional = planDays.length > 0;
+      const byCategory = planDays.some((d) => d.categories?.length);
+      if (!byCategory) {
       // Universal fixed-stage rule: games of any fixed date/window/courts stage get real slots before any notice.
       for (const r of await allocateAllFixedStages(tournamentId)) {
         if (r.issues?.length) toast.error(`Games not given times — ${r.issues.join(" ")} Add courts, widen the time window or add a match date.`);
@@ -667,6 +675,24 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
       }
       try { reportSessions(await applySetupSessions(supabase, tournamentId)); }
       catch (e: any) { toast.error(`Games not placed on courts: ${e.message ?? e}`); }
+      }
+      if (provisional) {
+        try {
+          if (byCategory) {
+            const { data: ms } = await fromExt("club_champs_matches").select("id,status,winner_member_id,is_bye,scheduled_date,scheduled_time,court_id,player_a_member_id,partner_a_member_id,player_b_member_id,partner_b_member_id,group_number").eq("champ_id", tournamentId);
+            const r = placeByDayCategories(planDays, (ms ?? []) as any[], Number((dayRow as any)?.match_duration_minutes) || 25);
+            if (r.placed.length) {
+              const { error: placeError } = await (supabase as any).rpc("champ_day_changes", { p_tournament: tournamentId, p_changes: r.placed.map((p) => ({ id: p.id, date: p.slot.date, time: p.slot.time, courtId: p.slot.courtId, expected: { date: null, time: null, courtId: null } })) });
+              if (placeError) throw new Error(placeError.message);
+            }
+            toast.success(`${r.placed.length} games placed on their categories' days${r.unplaced.length ? ` · ${r.unplaced.length} did not fit and stay unassigned` : ""}`);
+          }
+          // Hidden from players until the organiser confirms the draw (as is, or with daily release).
+          const { error: hideError } = await (supabase as any).rpc("champ_daily_schedule_set", { p_tournament: tournamentId, p_enabled: true, p_date: null, p_released: null });
+          if (hideError) throw new Error(hideError.message);
+          await setDrawStatus(tournamentId, "provisional");
+        } catch (e: any) { toast.error(`Provisional draw not completed: ${e.message ?? e}`); }
+      }
       {
         // Reuse the existing round-draw notice (opponent, phone, play-by date) via the tournament's channels.
         // Never sent automatically: ask the organiser now (unless setup chose Off).
@@ -677,7 +703,7 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
       if (notifyDraw) await markDrawNoticePending(tournamentId, { round: 1 }).catch(() => {});
       await load();
       onGenerated({ games });
-      if (notifyDraw) return;
+      if (notifyDraw || provisional) return;
       // Success only: take the organiser straight to this tournament's fixtures/games view.
       navigate(fixturesUrl());
     } catch (e: any) {
@@ -786,7 +812,7 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
           <label className="flex items-start gap-2"><Checkbox checked={confirmed} onCheckedChange={(v) => setConfirmed(!!v)} /><span>I confirm this is the final format for these entries.</span></label>
           {false && <label className="flex items-start gap-2"><Checkbox checked={notifyDraw} onCheckedChange={(v) => setNotifyDraw(!!v)} /><span>{hasDraw ? "New draw — " : ""}Tell players their Round 1 opponent (name and phone number, and in doubles their partner too), the play-by date, and — when every round was drawn upfront — all rounds and their booking dates, so they can book all their courts at once (uses the tournament's message channels).</span></label>}
           <div className="flex flex-wrap items-center gap-2">
-            <Button disabled={!canGenerate} onClick={generate}>{busy && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}{hasDraw ? "Rebuild draw & fixtures" : "Generate draw & fixtures"}</Button>
+            <Button disabled={!canGenerate} onClick={generate}>{busy && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}{hasDraw ? "Rebuild draw & fixtures" : dayPlanPilot(clubId) ? "Generate provisional draw" : "Generate draw & fixtures"}</Button>
             {hasDraw && <Button type="button" variant="outline" onClick={() => navigate(fixturesUrl())}>Go to Fixtures</Button>}
           </div>
           {!canGenerate && !busy && (

@@ -1,15 +1,16 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, FileUp, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { gameSlotKey, isLocked, slotKey, type Slot } from "@/lib/tournaments/daily-schedule";
+import { extendToFit, type EditDay, type Window } from "@/lib/tournaments/day-plan-edit";
 import { combineScheduleSheets, importCourtId, matchingScheduleGames, parseScheduleSheet, previewScheduleImport, type ImportChange, type ImportGame, type ScheduleSheet } from "@/lib/tournaments/day-schedule-import";
 
-type Props = { day: string; games: ImportGame[]; slots: Slot[]; allSlots: Slot[]; minutes: number; names: ReadonlyMap<string, string>; courts: ReadonlyMap<number, string>; categories: ReadonlyMap<number, string>; label: (game: ImportGame) => string; disabled: boolean; onReview: (changes: ImportChange[]) => void };
+type Props = { days?: EditDay[]; onExtendHours?: (ext: { date: string; windows: Window[] }[]) => Promise<void>; day: string; games: ImportGame[]; slots: Slot[]; allSlots: Slot[]; minutes: number; names: ReadonlyMap<string, string>; courts: ReadonlyMap<number, string>; categories: ReadonlyMap<number, string>; label: (game: ImportGame) => string; disabled: boolean; onReview: (changes: ImportChange[]) => void };
 type Selection = { gameId: string; slot: string; date: string };
 
-export function DayScheduleImportDialog({ day, games, slots, allSlots, minutes, names, courts, categories, label, disabled, onReview }: Props) {
+export function DayScheduleImportDialog({ days, onExtendHours, day, games, slots, allSlots, minutes, names, courts, categories, label, disabled, onReview }: Props) {
   const [open, setOpen] = useState(false);
   const [scope, setScope] = useState<"day" | "full">("day");
   const [included, setIncluded] = useState<string[]>([]);
@@ -68,6 +69,22 @@ export function DayScheduleImportDialog({ day, games, slots, allSlots, minutes, 
     const result = previewScheduleImport(placements, games, activeSlots, minutes);
     return { changes: result.changes, errors: [...new Set([...errors, ...result.errors])] };
   }, [sheet, selected, games, activeSlots, minutes, day, scope]);
+  // Rows the sheet places outside the saved court hours: offer to extend those days (never done silently).
+  const extensions = useMemo(() => {
+    if (!days?.length || !sheet) return [];
+    const byDate = new Map<string, Window[]>();
+    sheet.rows.forEach((row, index) => {
+      const choice = selected[index];
+      const date = choice?.date, d = days.find((x) => x.date === date);
+      if (!d || choice?.slot || importCourtId(row.court, courts) == null) return;
+      const windows = extendToFit({ windows: byDate.get(d.date) ?? d.windows }, row.time, minutes);
+      if (windows) byDate.set(d.date, windows);
+    });
+    return [...byDate].map(([date, windows]) => ({ date, windows }));
+  }, [days, sheet, selected, courts, minutes]);
+  // After the hours change, map the sheet's rows onto the new slots again.
+  const slotSig = allSlots.length + ":" + (allSlots[0] ? slotKey(allSlots[0]) : "");
+  useEffect(() => { if (open && sheetName && Object.keys(sheets).length) loadSheet(sheetName, sheets, included); }, [slotSig]);
   const template = async () => {
     const XLSX = await import("xlsx");
     const rows = games.filter((g) => (scope === "full" || (!isLocked(g) && (!g.scheduled_date || g.scheduled_date === day)))).map((g) => ({ "Fixture ID": g.id, Date: scope === "full" ? g.scheduled_date ?? "" : day, Time: (scope === "full" || g.scheduled_date === day) ? g.scheduled_time?.slice(0, 5) ?? "" : "", Court: (scope === "full" || g.scheduled_date === day) ? courts.get(g.court_id ?? 0) ?? "" : "", Category: categories.get(g.group_number ?? 0) ?? "", Pool: g.pool_number ?? "", "Side A": [g.player_a_member_id, g.partner_a_member_id].filter(Boolean).map((id) => names.get(id ?? "") ?? "").join(" & "), "Side B": [g.player_b_member_id, g.partner_b_member_id].filter(Boolean).map((id) => names.get(id ?? "") ?? "").join(" & ") }));
@@ -121,6 +138,11 @@ export function DayScheduleImportDialog({ day, games, slots, allSlots, minutes, 
               {game && <p className="text-muted-foreground">{gameSlotKey(game) ? `Currently: ${game.scheduled_date} · ${game.scheduled_time?.slice(0, 5)} · ${courts.get(game.court_id ?? 0)}` : "Currently: unassigned"}</p>}
             </div>;
           })}
+          {sheet && onExtendHours && extensions.length > 0 && <div className="space-y-1 rounded border border-primary/60 p-2">
+            <p className="font-semibold">Some games in this sheet start outside the saved court hours.</p>
+            {extensions.map((e) => <p key={e.date}>{new Date(e.date + "T12:00").toLocaleDateString("en-ZA", { weekday: "short", day: "numeric", month: "short" })}: hours would become {e.windows.map((w) => `${w.from}–${w.to}`).join(", ")}</p>)}
+            <Button size="sm" disabled={disabled} onClick={() => onExtendHours(extensions)}>Extend court hours to fit</Button>
+          </div>}
           {sheet && preview.errors.length > 0 && <ul className="space-y-1 text-destructive" role="alert">{preview.errors.map((error) => <li key={error}>{error}</li>)}</ul>}
           {sheet && !preview.errors.length && !preview.changes.length && <p className="text-muted-foreground">No changes needed.</p>}
         </div>

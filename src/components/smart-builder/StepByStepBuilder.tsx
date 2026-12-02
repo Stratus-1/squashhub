@@ -14,6 +14,8 @@ import { fetchClubVisitors, promoteVisitors, type ClubVisitor } from "@/lib/tour
 import { categoryDisplayName, categoryLabelOnlyChange } from "@/lib/smart-builder/category-labels";
 import { syncSwissRoundsToSpec } from "@/lib/smart-builder/sync-live-rounds";
 import { RIVERSIDE_CLUB_ID } from "@/lib/tournaments/swiss-riverside-aabb-charts";
+import { dayPlanPilot, mirrorAnswerDays } from "@/lib/tournaments/day-plan-edit";
+import { canonicalDays } from "@/lib/smart-builder/day-plan-store";
 import { roundCountCheck } from "@/lib/smart-builder/round-count-check";
 import { assertTournamentPairingWritable, isFrozenUitsigTournament } from "@/lib/tournaments/swiss-sequencing-policy";
 
@@ -107,7 +109,7 @@ import { ConflictPanel } from "./ConflictPanel";
 import { resolveConflict, setupConflicts } from "@/lib/smart-builder/consistency";
 import { SaveAsTemplateButton, TemplateReviewBanner } from "./StepTemplates";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { plannedPlayoffsByUnit, playoffLaterLocked, syncPlayoffStages, samePlayoffStages } from "@/lib/smart-builder/structure-playoffs";
+import { plannedPlayoffsByUnit, playoffLaterLocked, syncPlayoffStages, samePlayoffStages, noPlayoffStep, skipStep } from "@/lib/smart-builder/structure-playoffs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { fieldReviewMode } from "@/lib/smart-builder/field-review-mode";
 import { Button } from "@/components/ui/button";
@@ -449,7 +451,9 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
       if (!live) return;
       if (life) serverBaselineRef.current = canonicalJson(life.answers ?? null);
       const saved = (life?.answers ?? null) as Partial<StepAnswers> | null;
-      const fromServer = saved && hasRealAnswers(saved) ? saved : null;
+      // Dates, courts & times: the saved record is the single source; the answers' own copy never wins over it.
+      const savedDays = canonicalDays(life);
+      const fromServer = saved && hasRealAnswers(saved) ? (savedDays ? { ...saved, days: mirrorAnswerDays((saved as any).days, savedDays) } : saved) : null;
       const fallback = { ...(life?.format_plan ?? {}), ...(row?.name ? { name: row.name } : {}), ...(row?.start_date ? { periodStart: row.start_date } : {}) } as Partial<StepAnswers>;
       if (fromServer) {
         // The tournament's saved setup wins over this device's copy (it may hold newer picks made elsewhere).
@@ -1088,6 +1092,8 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
   const structurePlayoffs = useMemo(() => plannedPlayoffsByUnit(a.originalStructure as Record<string, any> | undefined), [a.originalStructure]);
   /** Play-offs ticked anywhere on the structure page: that category cannot be left on "Decide later". */
   const anyStructurePlayoffs = playoffLaterLocked(structurePlayoffs);
+  /** The structure page decided on no play-off for any category: the Playoffs step is greyed out and skipped. */
+  const noPlayoffsPlanned = noPlayoffStep(structurePlayoffs);
   useEffect(() => {
     if (!structurePlayoffs) return;
     const next = syncPlayoffStages(stages, structurePlayoffs, (n, u) => newStage(n, "scheduled", u, "playoff"));
@@ -1731,13 +1737,19 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
   </span>;
   const playerLockControls = <div className="flex flex-wrap items-center gap-2">{playerLockStatus}{playerLockButtons}</div>;
 
+  const dayPlanNotice = a.createdTournamentId && dayPlanPilot(clubId)
+    ? <p className="rounded border border-primary/50 bg-primary/5 p-2 text-xs">This tournament already exists: change its days, courts and hours in <b>Manage Tournament → Dates, courts &amp; times</b>. Both screens use the same saved record.</p>
+    : null;
+
   return (
     <div className={`tournament-admin tournament-setup grid items-start gap-5 ${rowStructure || cardStructure ? "tournament-setup-row-pilot" : "xl:grid-cols-[minmax(0,1fr)_300px]"}`}>
       <div className="min-w-0 space-y-5">
         {!tournamentId && <TemplateReviewBanner clubId={clubId} />}
         {/* progress */}
         <TournamentSetupNavigator current={step} reached={reached} onSelect={(i) => { if (!rowStructureDirty) setStep(i); }} steps={steps.map((s) => ({
-          key: s, label: rowStructure && s === "Categories" ? "Tournament structure" : s === "Pick" && pairMode ? "Select & pair players" : s === "Messaging" && notifyOnly ? "Entry notification" : STEP_LABEL[s],
+          key: s,
+          label: s === "Playoffs" && noPlayoffsPlanned ? "No play-off" : rowStructure && s === "Categories" ? "Tournament structure" : s === "Pick" && pairMode ? "Select & pair players" : s === "Messaging" && notifyOnly ? "Entry notification" : STEP_LABEL[s],
+          disabled: s === "Playoffs" && noPlayoffsPlanned,
           validated: okFor[s] && !["Guide", "Playoffs", "Split", "Summary"].includes(s),
         }))} />
 
@@ -2580,6 +2592,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
           {cur === "Dates" && (
             <>
               {renderFieldReview()}
+              {dayPlanNotice}
               <Q t="On which days will it be played?" h="Add one line for each tournament day." />
               <div className="space-y-2">
                 {a.days.map((d, i) => (
@@ -2596,6 +2609,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
 
           {cur === "Courts" && (
             <>
+              {dayPlanNotice}
               <Q t="Where and when are courts available?" h="Each day can be different — e.g. Friday evening only, Saturday all day." />
               <CourtsCapacitySummary answers={a} days={a.days} units={units.map((u) => {
                 const players = guideCounts[u.key]?.total ?? 0;
@@ -3164,14 +3178,14 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
           )}
           {cur !== "Summary" && (
             <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
-              <Button variant="outline" size="sm" className="min-h-10 min-w-24" disabled={step === 0 || rowStructureDirty} onClick={() => setStep(step - 1)}><ChevronLeft className="mr-1 h-4 w-4" />Back</Button>
+              <Button variant="outline" size="sm" className="min-h-10 min-w-24" disabled={step === 0 || rowStructureDirty} onClick={() => setStep(skipStep(steps, step, -1, noPlayoffsPlanned ? ["Playoffs"] : []))}><ChevronLeft className="mr-1 h-4 w-4" />Back</Button>
               <div className="flex items-center gap-2">
                 {a.createdTournamentId && (
                   <Button size="sm" className={"min-h-10 min-w-40 font-semibold shadow-sm " + (setupUnsaved ? "ring-2 ring-primary/50" : "")} disabled={!serverReady || savingDraft || rowStructureDirty} onClick={() => void saveSetupDraft()}>
                     {savingDraft ? "Saving…" : <><Save className="mr-1 h-4 w-4" />{setupUnsaved ? "Save & update fixtures •" : "Save & update fixtures"}</>}
                   </Button>
                 )}
-                <Button size="sm" className="min-h-10 min-w-24" disabled={!canNext} onClick={() => setStep(step + 1)}>Next<ChevronRight className="ml-1 h-4 w-4" /></Button>
+                <Button size="sm" className="min-h-10 min-w-24" disabled={!canNext} onClick={() => setStep(skipStep(steps, step, 1, noPlayoffsPlanned ? ["Playoffs"] : []))}>Next<ChevronRight className="ml-1 h-4 w-4" /></Button>
               </div>
             </div>
           )}

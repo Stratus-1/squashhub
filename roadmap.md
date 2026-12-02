@@ -374,4 +374,7 @@
 - [x] Constitution under Documents as the single source: club setup points to it, Stitch application takes its copy from Documents, constitution summary (year end, suspension, committee meetings, AGM, voting) with corrections and "checked" mark, suspend dialog ticks suspension clauses or shows the upload hint. Uitsig read (23 clauses, year end December); other clubs press "Read the constitution" once. Stitch form not opened in the app.
 
 ## Tournament dates, times & courts (planning only, 2 Dec)
-- [ ] Plan agreed with Willem before any build: one "Dates, courts & times" page in Manage Tournament (before Generate draw) as the single source; covers once-off (weekend/week) and long-running tournaments. Found: No Frills setup copy says Fri 18:00-21:10 while the copy the schedule uses says 17:30-21:20.
+- [x] Plan agreed with Willem (approved 2 Dec): one "Dates, courts & times" page in Manage Tournament (before Generate draw) as the single source; covers once-off (weekend/week) and long-running tournaments. Found: No Frills setup copy says Fri 18:00-21:10 while the copy the schedule uses says 17:30-21:20.
+- [x] Dates, courts & times build (Riverside pilot): shared days record + page in Manage (save checked in Riverside), extend-hours offer in import, provisional draw with per-day categories, No Frills copies aligned (17:30–21:20). Not run in the app: confirm dialog for displaced games, import extend offer, provisional draw end to end.
+- [ ] Rollout reminder: Dates, courts & times + provisional draw are Riverside-only until Willem signs off, then all clubs.
+- [x] Play-off option greyed out and labelled "No play-off" when the structure setup has no play-off (Willem, 2 Dec, screenshot image-564).

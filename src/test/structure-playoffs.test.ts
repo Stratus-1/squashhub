@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { plannedPlayoffsByUnit, syncPlayoffStages } from "@/lib/smart-builder/structure-playoffs";
+import { plannedPlayoffsByUnit, syncPlayoffStages, noPlayoffStep, skipStep } from "@/lib/smart-builder/structure-playoffs";
 
 const st = (id: string, name: string, unit = "", phase = "playoff") => ({ id, name, unit, phase, date: "2026-11-14" });
 const make = (name: string, unit: string) => st("new-" + name + unit, name, unit);
@@ -58,5 +58,19 @@ describe("adding a quarterfinal keeps the saved pairing", () => {
   it("never invents a pairing when none was saved", () => {
     const out = syncQ([{ id: "sf", name: "Semifinal", unit: "M", phase: "playoff", pairing: "later" }], { M: ["qf", "sf"] }, (n, u) => ({ id: "qf", name: n, unit: u, phase: "playoff", pairing: "later" }));
     expect(out.map((s) => s.pairing)).toEqual(["later", "later"]);
+  });
+});
+
+describe("Playoffs step when the structure has no play-off", () => {
+  it("is greyed out only when every category decided on no play-off", () => {
+    expect(noPlayoffStep({ Open: [], Ladies: [] })).toBe(true);
+    expect(noPlayoffStep({ Open: [], Ladies: ["final"] })).toBe(false);
+    expect(noPlayoffStep(null)).toBe(false); // no decision yet: the step stays available
+  });
+  it("Next and Back pass over the greyed-out step", () => {
+    const steps = ["Fees", "Dates", "Courts", "Playoffs", "Summary"];
+    expect(skipStep(steps, 2, 1, ["Playoffs"])).toBe(4);
+    expect(skipStep(steps, 4, -1, ["Playoffs"])).toBe(2);
+    expect(skipStep(steps, 2, 1, [])).toBe(3);
   });
 });

@@ -8,18 +8,21 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { fromExt, rpcExt } from "@/lib/supabase-ext";
 import { getGroupLabel } from "@/lib/tournament-formats/group-labels";
 import { DayScheduleImportDialog } from "./DayScheduleImportDialog";
+import { dayPlanPilot, type EditDay, type Window } from "@/lib/tournaments/day-plan-edit";
+import { canonicalDays, saveDayPlan } from "@/lib/smart-builder/day-plan-store";
 import { chronological, daySlots, fillDay, gameSlotKey, isLocked, slotKey, gameSlot, moveProblem, inCategory, inPrimaryCategories, matchesPlayerName, restoreDayPlan, undoChanges, type DailyGame, type DayPlan, type Slot } from "@/lib/tournaments/daily-schedule";
 
 type Game = DailyGame & { group_number?: number | null; pool_number?: number | null };
 type Change = { id: string; date: string | null; time: string | null; courtId: number | null; expected: { date: string | null; time: string | null; courtId: number | null } };
-type Props = { tournamentId: string };
+type Props = { tournamentId: string; reloadKey?: number };
 
 /** Manage Tournament → Daily schedule: pick which games play each day and place them in court slots. */
-export function DailyScheduleSection({ tournamentId }: Props) {
+export function DailyScheduleSection({ tournamentId, reloadKey }: Props) {
   const [open, setOpen] = useState(false);
   const [days, setDays] = useState<DayPlan[]>([]);
   const [settings, setSettings] = useState<{ enabled?: boolean; released?: Record<string, string | null>; defaults?: { id: string; date: string | null; time: string | null; courtId: number | null }[] }>({});
   const [slotMin, setSlotMin] = useState(25);
+  const [savedDays, setSavedDays] = useState<EditDay[]>([]);
   const [day, setDay] = useState("");
   const [games, setGames] = useState<Game[]>([]);
   const [names, setNames] = useState<Map<string, string>>(new Map());
@@ -44,6 +47,7 @@ export function DailyScheduleSection({ tournamentId }: Props) {
       rpcExt("tournament_member_names", { p_champ_id: tournamentId }),
     ]);
     const d: DayPlan[] = t?.beta_lifecycle?.format_plan?.days ?? [];
+    setSavedDays(canonicalDays(t?.beta_lifecycle) ?? []);
     setChamp(t ?? null); setDays(d); setSettings(t?.beta_lifecycle?.daily_schedule ?? {});
     if (t?.match_duration_minutes) setSlotMin(t.match_duration_minutes);
     setDay((cur) => cur || d[0]?.date || "");
@@ -51,7 +55,7 @@ export function DailyScheduleSection({ tournamentId }: Props) {
     setNames(new Map(((n ?? []) as any[]).map((r) => [r.id, r.name])));
     if (t?.club_id) { const { data: c } = await fromExt("courts").select("id,name").eq("club_id", t.club_id); setCourts(new Map(((c ?? []) as any[]).map((r) => [Number(r.id), r.name]))); }
   };
-  useEffect(() => { if (open) load().catch((e) => toast.error(e.message)); }, [open, tournamentId]);
+  useEffect(() => { if (open) load().catch((e) => toast.error(e.message)); }, [open, tournamentId, reloadKey]);
 
   const dayPlan = days.find((d) => d.date === day);
   const slots = useMemo(() => (dayPlan ? daySlots(dayPlan, slotMin) : []), [dayPlan, slotMin]);
@@ -125,6 +129,16 @@ export function DailyScheduleSection({ tournamentId }: Props) {
     await saveChanges(r.placed.flatMap((p) => { const g = games.find((g) => g.id === p.id); return g ? [change(g, p.slot)] : []; }));
     toast.success(`${r.placed.length} game(s) suggested and placed — remove or replace any you don't want.`);
   });
+  /** Import review "Extend hours": an explicit organiser choice, saved to the one days record (never silent). */
+  const extendHours = async (ext: { date: string; windows: Window[] }[]) => {
+    setBusy(true);
+    try {
+      await saveDayPlan(tournamentId, savedDays.map((d) => { const e = ext.find((x) => x.date === d.date); return e ? { ...d, windows: e.windows } : d; }), savedDays);
+      await load();
+      toast.success("Court hours extended. No games were moved and no messages were sent.");
+    } catch (e: any) { toast.error(e.message ?? String(e)); }
+    finally { setBusy(false); }
+  };
   const toggle = (patch: { enabled?: boolean; date?: string; released?: boolean }) => run(async () => {
     const { error } = await rpcExt("champ_daily_schedule_set", { p_tournament: tournamentId, p_enabled: patch.enabled ?? !!settings.enabled, p_date: patch.date ?? null, p_released: patch.released ?? null });
     if (error) throw error;
@@ -155,7 +169,7 @@ export function DailyScheduleSection({ tournamentId }: Props) {
             <Button size="sm" variant="outline" disabled={busy || !dayGames.length} onClick={() => setPending({ title: `Remove all games on ${dayName}?`, changes: dayGames.map((g) => change(g, null)) })}>Remove all for the day</Button>
             <Button size="sm" variant="outline" disabled={busy || !settings.defaults} onClick={restoreDefaults}>Restore default for the day</Button>
             <Button size="sm" variant="outline" disabled={busy || !autoPool.length} onClick={autoFill}>{dayPrimary.length ? "Auto-fill day with primary categories" : "Auto-fill day"}</Button>
-            <DayScheduleImportDialog day={day} games={games} slots={slots} allSlots={allSlots} minutes={slotMin} names={names} courts={courts} categories={new Map(mainCategories.map((c) => [Number(c.value), c.label]))} label={label} disabled={busy} onReview={(changes) => setPending({ title: `Apply imported schedule for ${[...new Set(changes.map((c) => c.date))].sort().map((date) => date ? new Date(date + "T12:00").toLocaleDateString("en-ZA", { day: "numeric", month: "short" }) : "unassigned").join(", ")}?`, changes })} />
+            <DayScheduleImportDialog days={dayPlanPilot(champ?.club_id) ? savedDays : undefined} onExtendHours={extendHours} day={day} games={games} slots={slots} allSlots={allSlots} minutes={slotMin} names={names} courts={courts} categories={new Map(mainCategories.map((c) => [Number(c.value), c.label]))} label={label} disabled={busy} onReview={(changes) => setPending({ title: `Apply imported schedule for ${[...new Set(changes.map((c) => c.date))].sort().map((date) => date ? new Date(date + "T12:00").toLocaleDateString("en-ZA", { day: "numeric", month: "short" }) : "unassigned").join(", ")}?`, changes })} />
             {settings.enabled && <Button size="sm" disabled={busy} variant={released ? "outline" : "default"} onClick={() => toggle({ date: day, released: !released })}>{released ? "Unrelease day" : "Release day"}</Button>}
           </div>
           {mainCategories.length > 1 && <div className="flex flex-wrap items-center gap-x-3 gap-y-1" role="group" aria-label="Primary categories for the day">

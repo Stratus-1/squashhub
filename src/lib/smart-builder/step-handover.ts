@@ -403,6 +403,8 @@ export type BetaLifecycle = {
   /** Draw-relevant setup answers (format incl. within/between/custom matchups, seeding, stages, play-offs) so Generate draw works on any device. */
   format_plan?: Record<string, unknown> | null;
   category_types?: Record<string, string>;
+  /** Generate provisional draw: hidden from players until the organiser confirms it (as is, or with daily release). */
+  draw_status?: "provisional" | "final";
   /** Full Step-by-Step setup answers, so "Edit setup" opens the same answers on any device. */
   answers?: Record<string, unknown> | null;
   inform?: { method: "sent" | "manual"; campaign_id?: string | null; at: string; by?: string | null; note?: string; resend_campaign_ids?: string[] };

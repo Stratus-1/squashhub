@@ -108,3 +108,14 @@ export function samePlayoffStages(a: PlayoffStageLike[], b: PlayoffStageLike[]):
   const k = (l: PlayoffStageLike[]) => l.filter((s) => s.phase === "playoff").map((s) => `${s.id}|${s.unit}|${s.name}|${String(s.pairing ?? "")}`).join(",");
   return k(a) === k(b) && a.length === b.length;
 }
+
+/** True only when the structure page made a decision and no category plans any play-off round. */
+export const noPlayoffStep = (planned: Record<string, string[]> | null): boolean =>
+  !!planned && Object.keys(planned).length > 0 && Object.values(planned).every((rounds) => rounds.length === 0);
+
+/** Next/Back target that passes over greyed-out steps (never leaves the list). */
+export function skipStep(steps: readonly string[], from: number, dir: 1 | -1, skipped: readonly string[]): number {
+  let i = from + dir;
+  while (i > 0 && i < steps.length - 1 && skipped.includes(steps[i])) i += dir;
+  return Math.max(0, Math.min(steps.length - 1, i));
+}

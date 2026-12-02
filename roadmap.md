@@ -1,4 +1,5 @@
 # Roadmap
+- [x] No Frills Thursday 3 December: updated to the owner’s 27-game XLSX through stale-checked organizer actions and released only Thursday; two omitted Thursday games returned to unassigned and two Friday games moved per the sheet. Results/players unchanged; no court/player clashes; public QR shows 27 Thursday games.
 - [x] Court print/download: defaults to viewed tournament; tournament/date/court selection shared by print and CSV. Signed-in No Frills 2 Dec Court 1 output excluded other tournaments; five focused tests pass.
 - [x] Doubles print/CSV detection now uses saved partners as well as match type; initial real print check exposed the legacy singles flag. Final browser recheck blocked by existing Google membership-confirmation prompt; no identity changes made.
 - [x] Fix Brett's Bells result correction and verify his own signed-in Edit result / Save correction: approved 37–22 → 39–22 saved and read back after reload; 40 focused regressions pass.

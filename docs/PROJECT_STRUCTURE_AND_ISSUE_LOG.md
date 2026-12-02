@@ -1,3 +1,8 @@
+## 2026-12-02 — No Frills revised Thursday schedule released
+- Owner supplied `No_Frills_Thursday_CA.xlsx`: matched all 27 games by category, pool and both partners, preserving saved fixture identities and confirmed sheet aliases.
+- Applied 18 slot changes atomically via authenticated `champ_day_changes`: two Friday games moved to Thursday as specified, two Thursday games omitted from the revised sheet returned to unassigned; two previously conflicting games now placed at 19:40 Court 4 and 20:30 Court 3.
+- Released only 3 December via `champ_daily_schedule_set` after readback. Thursday runs 18:00–20:30 starts, 25-minute slots; zero court/player clashes. All 151 fixtures, scores, participants and nonaffected slots retained; draw notices stay Off. Public QR reads back 27 Thursday games without runtime errors.
+
 ## 2026-12-02 — Court schedule printing respects tournament and date
 - Symptom: printing Court 1 while viewing No Frills included Club Champs fixtures. Finding: every print-menu path used the unscoped upcoming list.
 - Fix: one print/download window defaults to the viewed tournament and date, with explicit tournament, date and court selectors shared by print/PDF and CSV. Full schedules retain already-played games; fixtures and bookings are never changed.

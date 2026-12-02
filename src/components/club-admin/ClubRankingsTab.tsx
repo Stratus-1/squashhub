@@ -30,7 +30,7 @@ export function ClubRankingsTab({ clubId }: { clubId: string }) {
         <TabsTrigger value="model">Rating model (draft)</TabsTrigger>
       </TabsList>
       <TabsContent value="ladder"><LadderTab clubId={clubId} /></TabsContent>
-      <TabsContent value="ratings"><RankingPointsTab clubId={clubId} /></TabsContent>
+      <TabsContent value="ratings" className="space-y-4"><RatingProposalCard clubId={clubId} pendingOnly /><RankingPointsTab clubId={clubId} /></TabsContent>
       <TabsContent value="activate" className="space-y-4"><RatingProposalCard clubId={clubId} /><RatingSeedPreviewCard clubId={clubId} /></TabsContent>
       <TabsContent value="model"><RatingModelSandbox /></TabsContent>
     </Tabs>

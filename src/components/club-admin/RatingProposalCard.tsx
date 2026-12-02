@@ -24,7 +24,7 @@ const signed = (n: number) => (n > 0 ? `+${n.toFixed(2)}` : n.toFixed(2));
 const tone = (n: number) => (n > 0 ? "text-emerald-600 dark:text-emerald-400" : n < 0 ? "text-destructive" : "text-muted-foreground");
 
 /** Proposed ratings waiting for a club admin's decision. Approve / reject go through the server, which re-checks admin rights. */
-export function RatingProposalCard({ clubId }: { clubId: string }) {
+export function RatingProposalCard({ clubId, pendingOnly = false }: { clubId: string; pendingOnly?: boolean }) {
   const qc = useQueryClient();
   const [confirm, setConfirm] = useState<"approve" | "reject" | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -56,7 +56,8 @@ export function RatingProposalCard({ clubId }: { clubId: string }) {
   });
 
   const rows = useMemo(() => [...(proposal?.payload.rows ?? [])].sort((a, b) => a.proposedRank - b.proposedRank), [proposal]);
-  if (!proposal) return null;
+  // On the Ratings tab only a proposal still waiting for a decision is shown; decided ones stay under Seed & activate.
+  if (!proposal || (pendingOnly && proposal.status !== "pending")) return null;
   const applies = rows.filter((r) => r.onLadderNow);
   const played = rows.filter((r) => r.games > 0);
   const shown = showAll ? rows : played;

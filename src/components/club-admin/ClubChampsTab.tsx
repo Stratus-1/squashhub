@@ -11955,7 +11955,7 @@ export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = nu
                                 variant="ghost"
                                 size="sm"
                                 className={diamondMode ? "h-8 invisible" : "h-8"}
-                                onClick={() => setDaySchedules((prev) => prev.filter((_, i) => i !== idx))}
+                                onClick={() => { if (window.confirm(`Remove ${d.date || "this day"}? Other days are not affected.`)) setDaySchedules((prev) => prev.filter((x) => x !== d)); }}
                               >
                                 Remove
                               </Button>

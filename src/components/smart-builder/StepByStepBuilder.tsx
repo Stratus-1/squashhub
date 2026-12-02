@@ -1321,7 +1321,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
               <div className="space-y-1"><Label>Day {i + 2}</Label><Input type="date" aria-label={`Day ${i + 2} date`} value={d.date} onChange={(e) => setDay({ date: e.target.value })} /></div>
               <div className="space-y-1"><Label>From</Label>{slotSelect(`Day ${i + 2} from`, d.from, (v) => setDay({ from: v }), slotStarts)}</div>
               <div className="space-y-1"><Label>To</Label>{slotSelect(`Day ${i + 2} to`, d.to, (v) => setDay({ to: v }), d.from ? slotEnds.filter((t) => t > d.from) : slotEnds)}</div>
-              <Button variant="ghost" size="icon" aria-label={`Remove day ${i + 2}`} onClick={() => updStage(s.id, { extraDays: (s.extraDays ?? []).filter((_, j) => j !== i) })}><Trash2 className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" aria-label={`Remove day ${i + 2}`} onClick={() => { if (window.confirm(`Remove ${d.date ? fmtDay(d.date) : `day ${i + 2}`}? Other days are not affected.`)) updStage(s.id, { extraDays: (s.extraDays ?? []).filter((_, j) => j !== i) }); }}><Trash2 className="h-4 w-4" /></Button>
             </div>
             {courtChips(d.courtIds, (ids) => setDay({ courtIds: ids }))}
           </div>;
@@ -2599,7 +2599,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                   <div key={i} className="flex items-center gap-2">
                     <Input type="date" aria-label={`Day ${i + 1}`} className="max-w-[200px]" value={d.date} onChange={(e) => updDay(i, { date: e.target.value })} />
                     <span className="text-xs text-muted-foreground">{d.date && fmtDay(d.date)}</span>
-                    <Button variant="ghost" size="icon" aria-label="Remove day" onClick={() => setDays(a.days.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></Button>
+                    <Button variant="ghost" size="icon" aria-label="Remove day" onClick={() => { if (window.confirm(`Remove ${d.date ? fmtDay(d.date) : `day ${i + 1}`}? Other days are not affected.`)) setDays(a.days.filter((_, j) => j !== i)); }}><Trash2 className="h-4 w-4" /></Button>
                   </div>
                 ))}
                 <Button variant="outline" size="sm" onClick={addDay}><Plus className="mr-1 h-4 w-4" />{a.days.length ? "Add another day" : "Add a day"}</Button>

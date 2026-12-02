@@ -3,14 +3,13 @@
  * every screen; this module works out what an edit to it means (games left outside the hours, released days
  * touched, hours to extend, per-day category placement). Nothing here writes.
  */
-import { RIVERSIDE_CLUB_ID } from "./swiss-riverside-aabb-charts";
 import { daySlots, fillDay, gameSlot, isLocked, type DailyGame, type DayPlan, type RestRule, type Slot } from "./daily-schedule";
 
 export type Window = { from: string; to: string };
 export type EditDay = Omit<DayPlan, "windows" | "courtIds"> & { windows: Window[]; courtIds: string[]; venue?: string; courts?: string; categories?: string[] };
 
-/** Pilot gate: Riverside first, then rolled out to every club. */
-export const dayPlanPilot = (clubId?: string | null) => clubId === RIVERSIDE_CLUB_ID;
+/** Rolled out to every club (2 Dec 2026) after the Riverside pilot; kept as one switch so call sites stay unchanged. */
+export const dayPlanPilot = (_clubId?: string | null) => true;
 
 const toMin = (t: string) => { const [h, m] = t.slice(0, 5).split(":").map(Number); return h * 60 + (m || 0); };
 const toTime = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;

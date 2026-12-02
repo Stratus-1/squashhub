@@ -35,6 +35,7 @@ import { distributeIntoPools, moveToPool, normalisePoolAllocation, type PoolAllo
 import { venueBlocker } from "@/lib/tournaments/bookable-courts";
 import { atomically, generateStructuredTournament } from "@/lib/tournaments/structured-persist";
 import { isEnteredRegistration } from "@/lib/smart-builder/step-handover";
+import { fetchClubSeedingRatings, seedingStrength } from "@/lib/ladder/seeding-strength";
 import {
   divisionIssues, defaultCrossAll, crossOpponents, crossEdges, crossPlayerMatchesFor, finalDrawSpec, isPooledKnockout, knockoutNeedText, withKnockoutChoice, pooledKnockoutTarget, formatWithPoolRule, unitParentOf, poolsFor, poolWarnings, unitId, orderUnits, previewDraw, proposeFormat, rankingIssue, readStepPlan, unitKeyOf, unitsFor, currentDrawRegistrations, NO_PARTNER_ERROR,
   type DivFormat, type DivSchedule, type DrawDivision, type DrawKind, type DrawSeeding, type RegLite,
@@ -207,7 +208,9 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
     const ids = [...new Set(currentRegs.flatMap((r) => [r.club_member_id, r.partner_member_id, ...Object.values(r.division_partners ?? {})]).filter(Boolean))];
     const { data: mem } = ids.length ? await supabase.from("club_members").select("id, name, ladder_position, ranking_points").in("id", ids) : { data: [] as any[] };
     const memberNames = new Map(((mem ?? []) as any[]).map((m) => [m.id, m.name ?? "Unknown"]));
-    setPoints(new Map(((mem ?? []) as any[]).map((m) => [m.id, m.ranking_points ?? null])));
+    // Clubs that stopped the old points seed "Use rankings" from the club rating instead.
+    const seedRatings = await fetchClubSeedingRatings(clubId);
+    setPoints(new Map(((mem ?? []) as any[]).map((m) => [m.id, seedingStrength(seedRatings, String(m.id), m.ranking_points)])));
     setScope(plan?.scope ?? null);
     setPlanConflicts(setupConflicts(plan).map((c) => c.message));
     setNames(memberNames);
@@ -461,7 +464,7 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
   const seedData = (d: DrawDivision, id: string, idx: number): string => {
     const ps = id.split("+");
     if (manual[d.group]?.order) return "";
-    if (d.format.seeding === "ranking") { const v = ps.map((x) => points.get(x) ?? 0); return `ranking pts ${v.join(" + ")} = ${v.reduce((a, b) => a + b, 0)}`; }
+    if (d.format.seeding === "ranking") { const v = ps.map((x) => points.get(x) ?? 0); return `rating ${v.join(" + ")} = ${v.reduce((a, b) => a + b, 0)}`; }
     if (d.format.seeding === "ladder") { const v = ps.map((x) => ladder.get(x)); return v.map((x) => (x == null ? "—" : `#${x}`)).join(" / "); }
     if (d.format.seeding === "random") return "random draw";
     return `entry #${(baseUnits[d.group - 1] ?? []).findIndex((u) => unitId(u) === id) + 1}`;

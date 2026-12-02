@@ -4019,6 +4019,13 @@
       "when": 1796211255611,
       "tag": "0573_delete_draw_resets_to_no_draw",
       "breakpoints": true
+    },
+    {
+      "idx": 574,
+      "version": "7",
+      "when": 1796236390736,
+      "tag": "0574_stop_old_points_when_club_opts_out",
+      "breakpoints": true
     }
   ]
 }

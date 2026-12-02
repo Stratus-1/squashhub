@@ -857,7 +857,7 @@ export default function AddMatchResult() {
                 <div className="min-w-0">
                   <Label className="text-xs font-medium">Counts towards ranking (changes rating)?</Label>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
-                    Submits a pending points movement for admin approval.
+                    Counts this result towards the club rating.
                   </p>
                 </div>
                 <Switch checked={affectsRanking} onCheckedChange={setAffectsRanking} />

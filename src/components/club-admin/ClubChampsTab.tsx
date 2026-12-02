@@ -21,6 +21,7 @@ import { useNavigate } from "react-router-dom";
 import { fromExt } from "@/lib/supabase-ext";
 import { leaguePositionLabel, loadLeagueAverageScores, loadLeagueAverageStandings } from "@/lib/tournament-formats/league-average-handicap";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchClubSeedingRatings, seedingStrength } from "@/lib/ladder/seeding-strength";
 import { buildInviteTestUrl, buildInviteUrl } from "@/lib/tournaments/invite-link";
 import {
   buildDefaultTournamentInviteText,
@@ -2163,13 +2164,19 @@ export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = nu
    * Anyone missing from the chosen list falls back to the club ladder rather
    * than dropping to the bottom.
    */
+  // Clubs that stopped the old points seed "Club ranking" from the club rating instead.
+  const { data: clubSeedRatings = null } = useQuery({
+    queryKey: ["club-seeding-ratings", clubId],
+    enabled: !!clubId,
+    queryFn: () => fetchClubSeedingRatings(clubId),
+  });
   const seedRankOf = useCallback(
     (p: any): number | null => {
       const ladder =
         typeof p?.ladder_position === "number" && p.ladder_position > 0 ? p.ladder_position : null;
       switch (seedingSource) {
         case "club_ranking": {
-          const pts = Number(p?.ranking_points ?? 0);
+          const pts = Number(seedingStrength(clubSeedRatings, String(p?.id ?? ""), p?.ranking_points) ?? 0);
           return pts > 0 ? -pts : ladder;
         }
         case "regional_ranking":
@@ -2180,7 +2187,7 @@ export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = nu
           return ladder;
       }
     },
-    [seedingSource, seedRankMaps],
+    [seedingSource, seedRankMaps, clubSeedRatings],
   );
 
   const seedingSourceLabel = SEEDING_SOURCE_LABELS[seedingSource] ?? "club ladder";
@@ -11457,7 +11464,7 @@ export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = nu
                     <SelectTrigger className="mt-1 bg-white dark:bg-slate-950 border-2 border-input shadow-sm"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ladder">Club ladder</SelectItem>
-                      <SelectItem value="club_ranking">Club ranking (rating points)</SelectItem>
+                      <SelectItem value="club_ranking">Club ranking (club rating)</SelectItem>
                       <SelectItem value="regional_ranking">Regional ranking</SelectItem>
                       <SelectItem value="ranking">National ranking</SelectItem>
                       <SelectItem value="manual">Manual order</SelectItem>

@@ -158,6 +158,7 @@ import { RoundSchedulingEditor } from "./RoundSchedulingEditor";
 import { TournamentOrganiserField } from "./TournamentOrganiserField";
 import { TournamentPlayerInfoEditor } from "@/components/tournaments/TournamentPlayerInfo";
 import type { TournamentOrganiser } from "@/lib/smart-builder/tournament-organiser";
+import { fetchClubSeedingRatings, seedingStrength } from "@/lib/ladder/seeding-strength";
 
 /**
  * Step by Step (Version 1): guided capture of organiser constraints only.
@@ -559,12 +560,13 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
     // Fetch every page: the backend caps each request at 1000 rows, so a single .limit() silently truncates.
     let cancelled = false;
     (async () => {
+      const seedRatings = await fetchClubSeedingRatings(clubId);
       const PAGE = 1000; const all: { id: string; name: string; ladder?: number | null; points?: number | null }[] = []; const genders = new Map<string, string | null>(); const contactMap = new Map<string, { email: string | null; phone: string | null }>();
       for (let from = 0; ; from += PAGE) {
         const { data, error } = await supabase.from("club_members").select("id, name, gender, email, phone, ladder_position, ranking_points").eq("club_id", clubId).eq("status", "active").neq("role", "visitor")
           .order("name").order("id").range(from, from + PAGE - 1);
         if (error || !data) break;
-        all.push(...(data as any[]).map((m) => ({ id: String(m.id), name: m.name || "Member", ladder: m.ladder_position ?? null, points: m.ranking_points ?? null })));
+        all.push(...(data as any[]).map((m) => ({ id: String(m.id), name: m.name || "Member", ladder: m.ladder_position ?? null, points: seedingStrength(seedRatings, String(m.id), m.ranking_points) })));
         (data as any[]).forEach((m) => { genders.set(String(m.id), m.gender ?? null); contactMap.set(String(m.id), { email: m.email ?? null, phone: m.phone ?? null }); });
         if (data.length < PAGE) break;
       }
@@ -601,7 +603,9 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
           .eq("club_id", clubId).eq("role", "visitor").eq("status", "active").order("name");
         if (error) throw error;
         if (cancelled) return;
-        const rows = ((data ?? []) as any[]).map((m) => ({ id: String(m.id), name: m.name || "Visitor", ladder: m.ladder_position ?? null, points: m.ranking_points ?? null, gender: m.gender ?? null }));
+        const visitorRatings = await fetchClubSeedingRatings(clubId);
+        if (cancelled) return;
+        const rows = ((data ?? []) as any[]).map((m) => ({ id: String(m.id), name: m.name || "Visitor", ladder: m.ladder_position ?? null, points: seedingStrength(visitorRatings, String(m.id), m.ranking_points), gender: m.gender ?? null }));
         setVisitorMembers(rows.map(({ gender, ...r }) => r));
         setGenderByMember((m) => { const n = new Map(m); rows.forEach((r) => n.set(r.id, r.gender)); return n; });
       } catch { /* leave visitors out rather than block the step */ }

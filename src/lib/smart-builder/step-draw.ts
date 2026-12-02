@@ -155,8 +155,8 @@ export function orderUnits(units: DrawUnit[], seeding: DrawSeeding, opts: { seed
 }
 
 /**
- * "Use rankings" must use the ranking matching the event level. SquashHub holds club ranking points per member
- * (club_members.ranking_points); it holds no regional or national ranking. Returns a blocking message, never a fallback.
+ * "Use rankings" must use the ranking matching the event level. SquashHub holds one club strength figure per member
+ * (the club rating where the club stopped the old points, else club_members.ranking_points — see ladder/seeding-strength); it holds no regional or national ranking. Returns a blocking message, never a fallback.
  */
 export function rankingIssue(units: DrawUnit[], scope: string | null | undefined, points: Map<string, number | null>): string | null {
   if (scope === "regional" || scope === "national")
@@ -164,7 +164,7 @@ export function rankingIssue(units: DrawUnit[], scope: string | null | undefined
   if (scope !== "club") return `Seeding is "Use rankings" but the event level (club, regional or national) isn't known, so the right ranking can't be chosen. Set the event level in your setup first.`;
   const ids = units.flatMap((u) => [u.member, u.partner]).filter(Boolean) as string[];
   if (!ids.some((id) => (points.get(id) ?? 0) > 0))
-    return `Seeding is "Use rankings" but none of these players has club ranking points yet. Record ranking points before generating, or change the seeding in your setup.`;
+    return `Seeding is "Use rankings" but none of these players has a club rating yet. Rate the players under Club Rankings before generating, or change the seeding in your setup.`;
   return null;
 }
 

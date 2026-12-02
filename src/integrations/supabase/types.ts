@@ -12398,6 +12398,7 @@ export type Database = {
           ladder_from_system_leagues: boolean
           ladder_from_tournaments: boolean
           league_movement_policy: string | null
+          legacy_points_awarding: boolean
           max_active_incoming: number
           max_active_outgoing: number
           movement_policy: string
@@ -12445,6 +12446,7 @@ export type Database = {
           ladder_from_system_leagues?: boolean
           ladder_from_tournaments?: boolean
           league_movement_policy?: string | null
+          legacy_points_awarding?: boolean
           max_active_incoming?: number
           max_active_outgoing?: number
           movement_policy?: string
@@ -12491,6 +12493,7 @@ export type Database = {
           ladder_from_system_leagues?: boolean
           ladder_from_tournaments?: boolean
           league_movement_policy?: string | null
+          legacy_points_awarding?: boolean
           max_active_incoming?: number
           max_active_outgoing?: number
           movement_policy?: string

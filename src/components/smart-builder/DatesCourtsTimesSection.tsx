@@ -192,7 +192,7 @@ export function ProvisionalDrawCard({ tournamentId, reloadKey, onChanged }: { to
     try {
       if (how === "as_is") { const { error } = await rpcExt("champ_daily_schedule_set", { p_tournament: tournamentId, p_enabled: false, p_date: null, p_released: null }); if (error) throw error; }
       await setDrawStatus(tournamentId, "final");
-      toast.success(how === "as_is" ? "Final draw confirmed — players can now see every game. No messages were sent." : "Final draw confirmed with daily release — adjust and release each day in Daily schedule.");
+      toast.success(how === "as_is" ? "Final draw confirmed — players can now see every game. No messages were sent." : "Daily release & manual allocation chosen — move games and release each day in the Daily schedule section below.");
       await load(); onChanged?.();
     } catch (e: any) { toast.error(e.message ?? String(e)); }
     finally { setBusy(false); }
@@ -202,10 +202,10 @@ export function ProvisionalDrawCard({ tournamentId, reloadKey, onChanged }: { to
   return (
     <div className="space-y-2 rounded border border-primary/60 bg-primary/5 p-3 text-sm" aria-label="Provisional draw">
       <div className="font-semibold">Provisional draw · {games.length} games, {placedCount} placed on courts, {games.length - placedCount} not placed yet</div>
-      <p className="text-xs text-muted-foreground">Players cannot see this draw yet and no messages have been sent. Check it, adjust the days in Daily schedule below, then choose how to finalise it.</p>
+      <p className="text-xs text-muted-foreground">Players cannot see this draw yet and no messages have been sent. Check it, then choose: confirm it as the final draw, or choose daily release & manual allocation to open the Daily schedule section, where you move games and release one day at a time.</p>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" disabled={busy} onClick={() => { if (confirm("Confirm the final draw as is? Players will see every game straight away. No messages are sent.")) finish("as_is"); }}>Confirm final draw as is</Button>
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => { if (confirm("Use daily release? The draw becomes final, and players only see each day once you release it in Daily schedule.")) finish("daily"); }}>Use daily release</Button>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => { if (confirm("Use daily release & manual allocation? The Daily schedule section opens below so you can move games by hand, and players only see each day once you release it.")) finish("daily"); }}>Daily release &amp; manual allocation</Button>
       </div>
     </div>
   );

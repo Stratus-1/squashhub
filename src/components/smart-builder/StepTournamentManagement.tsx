@@ -266,6 +266,12 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
         )}
         {shown === "generate" && (
           <StepGenerateDrawPanel clubId={clubId} tournamentId={tournamentId} revisiting={revisiting} onEditSetup={() => askEdit()}
+            onDrawDeleted={async () => {
+              // The server put the tournament back on "Generate draw & fixtures": mirror it here.
+              const l = await loadLifecycle(tournamentId).catch(() => null);
+              if (l) { setLife(l); setH((cur) => { if (!cur) return cur; const n = { ...cur, stage: l.stage, completed: l.completed ?? [] }; saveHandover(n); return n; }); }
+              setView(null); setDaysTick((n) => n + 1); setPendingTick((n) => n + 1);
+            }}
             onGenerated={() => { if (h.stage === "generate") advance("generate", "activate"); setPendingTick((n) => n + 1); }} />
         )}
         {shown === "generate" && diamond === false && <StandingsAwardsSection tournamentId={tournamentId} />}

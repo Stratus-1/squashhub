@@ -4012,6 +4012,13 @@
       "when": 1796195763781,
       "tag": "0572_tournament_messages_off_by_default",
       "breakpoints": true
+    },
+    {
+      "idx": 573,
+      "version": "7",
+      "when": 1796211255611,
+      "tag": "0573_delete_draw_resets_to_no_draw",
+      "breakpoints": true
     }
   ]
 }

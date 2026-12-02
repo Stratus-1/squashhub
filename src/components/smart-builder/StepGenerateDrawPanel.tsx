@@ -51,7 +51,9 @@ const SEED_LABEL: Record<DrawSeeding, string> = { entry_order: "Entry order", ra
  */
 const fmtDay = (iso: string) => { const t = new Date(`${iso}T00:00:00`); return isNaN(+t) ? iso : t.toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" }); };
 
-export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revisiting, onEditSetup }: {
+export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revisiting, onEditSetup, onDrawDeleted }: {
+  /** After the draw was deleted (server reset the tournament to "no draw yet"): the host re-reads its step. */
+  onDrawDeleted?: () => void | Promise<void>;
   clubId: string; tournamentId: string; revisiting: boolean; onGenerated: (info: { games: number }) => void; onEditSetup?: () => void;
 }) {
   const waEnabled = useWhatsAppEnabled(clubId);
@@ -714,14 +716,15 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
 
   // Delete the whole draw without regenerating: server refuses played/started or court-booked games.
   const deleteDraw = async () => {
-    if (!window.confirm(`Delete this draw? All ${existing.games} saved games and rounds are removed; entries and setup are kept, and you can generate a fresh draw afterwards. This cannot be undone.`)) return;
+    if (!window.confirm(`Delete the current draw? All ${existing.games} saved games, their court times and any released days are removed. Entries, pairs, payments and setup are kept. The tournament goes back to "no draw yet" so you can generate a fresh draw. This cannot be undone.`)) return;
     setBusy(true);
     try {
       const { error } = await (supabase as any).rpc("delete_tournament_draw", { p_champ_id: tournamentId });
       if (error) throw new Error(error.message);
-      toast.success("Draw deleted — generate a fresh draw when you're ready");
+      toast.success("Draw deleted — this tournament now has no draw. Generate a fresh one when you're ready.");
       setConfirmed(false); setRebuildOk(false);
       await load();
+      await onDrawDeleted?.();
     } catch (e: any) {
       toast.error(String(e.message ?? e).replace(/^.*?(no_draw|results_exist|bookings_exist):\s*/, ""));
       await load();
@@ -759,7 +762,7 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
         <p>This step was used to create the draw. It's shown read-only so nothing is regenerated or overwritten by accident. Player draw and round messages are managed under <b>Player Notifications</b> below.</p>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" asChild><Link to={`/club-champs/${tournamentId}`}>Open draw & fixtures<ChevronRight className="ml-1 h-4 w-4" /></Link></Button>
-          <Button size="sm" variant="outline" onClick={() => { if (confirm(`Amend the saved draw? You'll see the impact first; replacing it deletes all ${existing.games} unplayed games and needs a second confirmation. Nothing changes until you confirm there.`)) setAmendOk(true); }}>Amend draw (controlled)…</Button>
+          <Button size="sm" variant="outline" onClick={() => setAmendOk(true)}>Change or delete the draw…</Button>
         </div>
       </div>
     );
@@ -776,8 +779,6 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
             <Button size="sm" variant="outline" asChild><Link to={`/beta-tournament/${tournamentId}`}>Manage stages / play-offs</Link></Button>
             <Button size="sm" variant="outline" onClick={() => setAskSend({ after: false })}>Send draw to players</Button>
             <Button size="sm" variant="outline" disabled={busy} onClick={placeOnCourts}>Place games on courts (as per setup)</Button>
-            {existing.played === 0 && !rebuildOk && <Button size="sm" variant="destructive" onClick={() => setRebuildOk(true)}>Make a new draw (replace this one)</Button>}
-            {existing.played === 0 && !rebuildOk && <Button size="sm" variant="destructive" disabled={busy} onClick={deleteDraw}>Delete draw</Button>}
           </div>
           <p className="text-muted-foreground">Results are entered on the draw page as usual. Play-off stages you planned are kept as "Define later" and are set up from Manage stages once the first stage finishes.</p>
         </div>
@@ -788,7 +789,7 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="font-medium">{hasDraw ? "Rebuild the draw (optional)" : "Confirm final format"} — using the {seeded.reduce((s, d) => s + d.units.length, 0)} current entries</div>
+        <div className="font-medium">{hasDraw ? "Change the draw" : "Confirm final format"} — using the {seeded.reduce((s, d) => s + d.units.length, 0)} current entries</div>
       </div>
       <p className="text-muted-foreground">Only current active entries are used; replaced or withdrawn players are left out. Outstanding fees don't exclude anyone because entries here are confirmed without payment. Doubles pairs are kept exactly as you paired them.</p>
 
@@ -803,7 +804,17 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
           <ul className="list-disc pl-4">{[...new Set(errors)].map((e) => <li key={e}>{e}</li>)}</ul>
         </div>
       )}
-      {!(hasDraw && existing.played > 0) && (
+      {hasDraw && existing.played === 0 && (
+        <div className="space-y-2 rounded border border-destructive/50 bg-destructive/5 p-3" data-testid="draw-delete-panel">
+          <div className="font-medium">To make a different draw, delete the current one first</div>
+          <p>Deleting removes all {existing.games} unplayed games, their court times and any released days. Entries, pairs, payments and setup are kept. This page then resets as if no draw was made, so you can generate a fresh {dayPlanPilot(clubId) ? "provisional draw (and choose daily release)" : "draw"}. Players who already saw their games should be told.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="destructive" disabled={busy} onClick={deleteDraw}>{busy && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}Delete current draw & start again</Button>
+            <Button type="button" variant="outline" onClick={() => navigate(fixturesUrl())}>Go to Fixtures</Button>
+          </div>
+        </div>
+      )}
+      {!hasDraw && (
         <div className="space-y-2 rounded border border-primary/40 bg-primary/5 p-3" data-testid="draw-action-panel">
           {hasDraw && existing.played === 0 && (
             <label className="flex items-start gap-2"><Checkbox checked={rebuildOk} onCheckedChange={(v) => setRebuildOk(!!v)} />

@@ -793,6 +793,7 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
             <Button size="sm" variant="outline" asChild><Link to={`/beta-tournament/${tournamentId}`}>Manage stages / play-offs</Link></Button>
             <Button size="sm" variant="outline" onClick={() => setAskSend({ after: false })}>Send draw to players</Button>
             <Button size="sm" variant="outline" disabled={busy} onClick={placeOnCourts}>Place games on courts (as per setup)</Button>
+            {existing.played === 0 && <Button size="sm" variant="destructive" className="ml-auto" disabled={busy} onClick={deleteDraw} data-testid="draw-delete-button">{busy && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}Delete current draw & start again</Button>}
           </div>
           <p className="text-muted-foreground">Results are entered on the draw page as usual. Play-off stages you planned are kept as "Define later" and are set up from Manage stages once the first stage finishes.</p>
         </div>
@@ -816,16 +817,6 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
         <div className="rounded border border-destructive/50 bg-destructive/10 p-2">
           <div className="flex items-center gap-1 font-medium"><AlertTriangle className="h-3 w-3" />Can't generate yet</div>
           <ul className="list-disc pl-4">{[...new Set(errors)].map((e) => <li key={e}>{e}</li>)}</ul>
-        </div>
-      )}
-      {hasDraw && existing.played === 0 && (
-        <div className="space-y-2 rounded border border-destructive/50 bg-destructive/5 p-3" data-testid="draw-delete-panel">
-          <div className="font-medium">To make a different draw, delete the current one first</div>
-          <p>Deleting removes all {existing.games} unplayed games, their court times and any released days. Entries, pairs, payments and setup are kept. This page then resets as if no draw was made, so you can generate a fresh {dayPlanPilot(clubId) ? "provisional draw (and choose daily release)" : "draw"}. Players who already saw their games should be told.</p>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="destructive" disabled={busy} onClick={deleteDraw}>{busy && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}Delete current draw & start again</Button>
-            <Button type="button" variant="outline" onClick={() => navigate(fixturesUrl())}>Go to Fixtures</Button>
-          </div>
         </div>
       )}
       {!hasDraw && (

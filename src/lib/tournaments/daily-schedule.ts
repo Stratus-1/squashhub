@@ -122,3 +122,9 @@ export function restoreDayPlan(defaults: DefaultSlot[], games: DailyGame[], day:
   }
   return out;
 }
+
+type Placement = { date: string | null; time: string | null; courtId: number | null };
+/** Step-by-step undo: the exact reverse of one saved step (each game back where it was, stale-checked against where the step put it). */
+export function undoChanges<T extends Placement & { id: string; expected: Placement }>(changes: T[]): (Placement & { id: string; expected: Placement })[] {
+  return changes.map((c) => ({ id: c.id, ...c.expected, expected: { date: c.date, time: c.time, courtId: c.courtId } }));
+}

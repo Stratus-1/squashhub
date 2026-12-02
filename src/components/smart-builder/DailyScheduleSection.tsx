@@ -7,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { fromExt, rpcExt } from "@/lib/supabase-ext";
 import { getGroupLabel } from "@/lib/tournament-formats/group-labels";
-import { chronological, daySlots, fillDay, gameSlotKey, isLocked, slotKey, gameSlot, moveProblem, inCategory, inPrimaryCategories, matchesPlayerName, restoreDayPlan, type DailyGame, type DayPlan, type Slot } from "@/lib/tournaments/daily-schedule";
+import { chronological, daySlots, fillDay, gameSlotKey, isLocked, slotKey, gameSlot, moveProblem, inCategory, inPrimaryCategories, matchesPlayerName, restoreDayPlan, undoChanges, type DailyGame, type DayPlan, type Slot } from "@/lib/tournaments/daily-schedule";
 
 type Game = DailyGame & { group_number?: number | null; pool_number?: number | null };
 type Change = { id: string; date: string | null; time: string | null; courtId: number | null; expected: { date: string | null; time: string | null; courtId: number | null } };
@@ -34,6 +34,7 @@ export function DailyScheduleSection({ tournamentId }: Props) {
   const [hoveredSlot, setHoveredSlot] = useState<string | null>(null);
   const [pending, setPending] = useState<{ title: string; changes: Change[] } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [history, setHistory] = useState<Change[][]>([]);
 
   const load = async () => {
     const [{ data: t }, { data: m }, { data: n }] = await Promise.all([
@@ -78,11 +79,19 @@ export function DailyScheduleSection({ tournamentId }: Props) {
   const dayGames = games.filter((g) => g.scheduled_date === day && gameSlot(g) && !isLocked(g));
 
   const change = (g: Game, s: Slot | null): Change => ({ id: g.id, date: s?.date ?? null, time: s?.time ?? null, courtId: s?.courtId ?? null, expected: { date: g.scheduled_date ?? null, time: g.scheduled_time?.slice(0, 5) ?? null, courtId: g.court_id ?? null } });
-  const saveChanges = async (changes: Change[]) => {
+  const saveChanges = async (changes: Change[], record = true) => {
     if (!changes.length) return;
     const { error } = await rpcExt("champ_day_changes", { p_tournament: tournamentId, p_changes: changes });
     if (error) throw error;
+    if (record) setHistory((h) => [...h, changes]);
   };
+  const undo = () => run(async () => {
+    const last = history[history.length - 1];
+    if (!last) return;
+    await saveChanges(undoChanges(last), false);
+    setHistory((h) => h.slice(0, -1));
+    toast.success(`Undone: ${last.length} game(s) put back`);
+  });
   const location = (s: Slot | null) => s ? `${new Date(s.date + "T12:00").toLocaleDateString("en-ZA", { day: "numeric", month: "short" })} · ${s.time} · ${courts.get(s.courtId) ?? `Court ${s.courtId}`}` : "Unscheduled";
   const propose = (g: Game, target: Slot) => {
     const problem = moveProblem(g, target, games);
@@ -140,6 +149,7 @@ export function DailyScheduleSection({ tournamentId }: Props) {
             <label className="flex items-center gap-1">Slot <input type="number" min={5} className="w-14 rounded border bg-background px-1 py-0.5" value={slotMin} onChange={(e) => setSlotMin(Number(e.target.value) || 25)} /> min</label>
             <span>{slots.length} slots · {slots.filter((s) => bySlot.has(slotKey(s))).length} filled</span>
             <span className="text-muted-foreground">{unscheduled.length} games left · {remainingSlots} free slots from this day on</span>
+            <Button size="sm" variant="outline" disabled={busy || !history.length} onClick={undo} title="Each click undoes one more step, newest first">Undo last step{history.length ? ` (${history.length})` : ""}</Button>
             <Button size="sm" variant="outline" disabled={busy || !dayGames.length} onClick={() => setPending({ title: `Remove all games on ${dayName}?`, changes: dayGames.map((g) => change(g, null)) })}>Remove all for the day</Button>
             <Button size="sm" variant="outline" disabled={busy || !settings.defaults} onClick={restoreDefaults}>Restore default for the day</Button>
             <Button size="sm" variant="outline" disabled={busy || !autoPool.length} onClick={autoFill}>{dayPrimary.length ? "Auto-fill day with primary categories" : "Auto-fill day"}</Button>

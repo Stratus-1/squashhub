@@ -362,3 +362,7 @@
 ## St John's stock count (1 Dec)
 - [x] George's count loaded as stock on hand for 15 matched bar items (movement source `george_stock_count_2026_12_01`); no prices or money changed.
 - [ ] Waiting on Willem/Rutendo: Savanna Dry 24, Mineral water 24, Sprite cans 48, Castle Light 221 are not bar items yet (need sell and cost prices); Energade, Famous Grouse, Gordon's Gin, Vodka, Mazoe and wine were not counted and still hold setup placeholders.
+
+## Constitution as one source (2 Dec)
+- [x] Suspension letter: prompted, editable wording, club default, preview (preview only until published).
+- [ ] Constitution under Documents as the single source (club setup rules and Stitch application read it from there); extract financial year end, suspension, committee-meeting, AGM and voting clauses for admins; suspend dialog offers the suspension clauses to tick, or a hint to upload the constitution. Plan sent to Willem 2 Dec — awaiting his go-ahead and answers.

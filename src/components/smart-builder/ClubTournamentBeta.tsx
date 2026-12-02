@@ -66,6 +66,7 @@ export function ClubTournamentBeta({ clubId, clubName, renderList }: {
       <div className="rounded-xl bg-background p-4 text-foreground">
         <StepTournamentManagement key={managing} clubId={clubId} tournamentId={managing}
           onBack={() => { setManaging(null); setEditTid(null); }}
+          onUnavailable={() => { try { window.sessionStorage.setItem("champs.openSetup", managing); } catch { /* ignore */ } setManaging(null); setEditTid(null); }}
           onEditSetup={(at) => { setEditTid(managing); setManaging(null); setEditAt(at ?? "Summary"); setBuilderKey((k) => k + 1); setStepByStepOpen(true); }} />
       </div>
     );

@@ -1118,6 +1118,19 @@ export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = nu
     enabled: !!champIdsKey,
   });
 
+  // "Manage Tournament" shortcut handover: a tournament the Step-by-Step management cannot open
+  // (older or Diamond setup) opens its existing setup here, exactly as its Manage button does.
+  useEffect(() => {
+    if (structureOnly || launchDiamond) return;
+    let id: string | null = null;
+    try { id = window.sessionStorage.getItem("champs.openSetup"); } catch { return; }
+    if (!id) return;
+    const champ = (existingChamps as any[]).find((c: any) => c.id === id);
+    if (!champ || !tournamentExtras?.[champ.id]) return; // setup details must be loaded first
+    try { window.sessionStorage.removeItem("champs.openSetup"); } catch { /* ignore */ }
+    void loadChampForEdit(champ);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [champIdsKey, tournamentExtras]);
 
   const [step, setStep] = useState<WizardStep>("category");
   const [showWizard, setShowWizard] = useState(false);

@@ -37,7 +37,9 @@ const money = (c: number) => `R${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
  * Completed stages stay clickable (revisiting never undoes later progress); future stages are locked.
  * Payment status comes from club_champs_registrations.status (the tournament's normal payment flow).
  */
-export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, onBack }: {
+export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, onBack, onUnavailable }: {
+  /** Called once when this tournament has no Step-by-Step management (older setup): the host opens its existing setup instead. */
+  onUnavailable?: () => void;
   clubId: string; tournamentId: string; onEditSetup: (at?: "Summary" | "Messaging" | "Guide" | "Schedule") => void; onBack: () => void;
 }) {
   const [h, setH] = useState<Handover | null>(() => loadHandover(clubId, tournamentId));
@@ -52,6 +54,7 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
   }, [clubId, tournamentId]);
   const [diamond, setDiamond] = useState<boolean | null>(null);
   useEffect(() => { let active = true; isDiamondTournament(tournamentId).then((yes) => { if (active) setDiamond(yes); }).catch(() => { if (active) setDiamond(true); }); return () => { active = false; }; }, [tournamentId]);
+  useEffect(() => { if (!h && !rebuilding && diamond === false) onUnavailable?.(); }, [h, rebuilding, diamond]); // eslint-disable-line react-hooks/exhaustive-deps
   const [open, setOpen] = useState(false);
   const [regs, setRegs] = useState<{ rows: RegRow[]; feeCents: number; invitedCount?: number; entries?: EntryGroup[] | null } | null>(null);
   const [showRegs, setShowRegs] = useState(false);

@@ -5414,3 +5414,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 2 Dec 2026 — Extended hours still reported 20 games without slots
 - The refreshed preview used legacy structured round-date pins, while provisional generation uses saved primary-category days. Earlier rounds consumed Thursday and the pinned third round could not use extended Friday/Saturday hours.
 - Riverside's new-draw preview now runs the existing day-category allocator with the saved match duration, matching generation and the day grid; external occupied slots remain excluded. Saved draws and other clubs retain their existing round-date policies. No fixtures, reservations, settings, releases or messages changed.
+
+### 2026-12-02 — Nelspruit rating proposal rebuilt (owner decisions)
+- Owner: Club Champs counts this once (club switch `rating_from_tournament_singles` stays off); only games from 3 Sep 2026; league singles included.
+- Data: previous pending proposal marked rejected; new pending proposal = 76 games (62 Club Champs singles from 3 Sep, 13 club league singles on 6 Oct, 1 ladder challenge), 70 players. Left out: 25 Club Champs games before 3 Sep, 9 walkovers, 4 games with a player not on the 3 Sep ladder (2 league: Zac Esterhuizen, Nicolize). No ratings changed.
+- UI: a pending proposal also shows on Club Rankings → Ratings (`RatingProposalCard pendingOnly`).

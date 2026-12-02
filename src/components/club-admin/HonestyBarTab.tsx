@@ -50,7 +50,7 @@ import {
   useBarDivisions,
 } from "@/lib/bar-categories";
 import {
-  DEFAULT_TOTS_PER_BOTTLE, WEEKDAYS, formatStock, splitUnits, validitySummary, unitsPerSale,
+  DEFAULT_TOTS_PER_BOTTLE, WEEKDAYS, formatStock, limitingStockLabel, splitUnits, validitySummary, unitsPerSale,
   type InventoryItem, type SpecialComponent,
 } from "@/lib/bar-inventory";
 import { CategoryManagerDialog } from "./bar/CategoryManagerDialog";
@@ -1081,7 +1081,7 @@ function ItemManager({ clubId, items: allItems, soldCounts, loading, onQrLabels 
               <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                 <span className="text-[10px] text-muted-foreground">{s.active ? "Active" : "Inactive"} · {validitySummary(s as unknown as InventoryItem)}</span>
                 {s.stock_qty > 0
-                  ? <Badge variant="outline" className="text-[10px]">{s.stock_qty} can be sold</Badge>
+                  ? <Badge variant="outline" className="text-[10px]">{s.stock_qty} can be sold{(() => { const l = limitingStockLabel(s as unknown as InventoryItem, byId, allComponents); return l ? ` · ${l}` : ""; })()}</Badge>
                   : <Badge variant="destructive" className="text-[10px] gap-0.5"><AlertTriangle className="w-3 h-3" /> Unavailable</Badge>}
               </div>
             </div>
@@ -1147,7 +1147,7 @@ function ItemManager({ clubId, items: allItems, soldCounts, loading, onQrLabels 
                               {isLowStock && <AlertTriangle className="w-3 h-3 mr-0.5" />}{formatStock(item as unknown as InventoryItem)} in stock
                             </Badge>
                           ) : (
-                            <Badge variant="outline" className="text-[10px]">{item.stock_qty} can be sold</Badge>
+                            <Badge variant="outline" className="text-[10px]">{item.stock_qty} can be sold{(() => { const l = limitingStockLabel(item as unknown as InventoryItem, byId, allComponents); return l ? ` · ${l}` : ""; })()}</Badge>
                           )}
                         </div>
                       </div>

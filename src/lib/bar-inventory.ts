@@ -106,6 +106,30 @@ export function specialAvailable(
   return Number.isFinite(min) ? min : 0;
 }
 
+/**
+ * The stock that caps how many of a special or selling option can be sold,
+ * e.g. "Klipdrift Premium: 4.00 bottles". Display only; null when nothing to show.
+ */
+export function limitingStockLabel(
+  item: InventoryItem,
+  byId: Map<string, InventoryItem>,
+  components: SpecialComponent[],
+): string | null {
+  const need = stockRequirement(item, 1, byId, components);
+  let best: InventoryItem | null = null;
+  let min = Infinity;
+  for (const [root, units] of need) {
+    const r = byId.get(root);
+    if (!r || r.id === item.id) continue;
+    const n = Math.floor((r.stock_units ?? 0) / Math.max(1, units));
+    if (n < min) { min = n; best = r; }
+  }
+  if (!best) return null;
+  const y = Math.max(1, best.unit_yield || 1);
+  const stock = y === 1 && measureOf(best) !== "volume" ? `${formatStock(best)} in stock` : formatStock(best);
+  return `${best.name}: ${stock}`;
+}
+
 /** Split a unit count into whole stock units + open remainder (e.g. 10 bottles + 20 tots). */
 export function splitUnits(units: number, yieldPer: number): { whole: number; open: number } {
   const y = Math.max(1, yieldPer || 1);

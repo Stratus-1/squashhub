@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  formatStock, groupForPos, litresToUnits, servingMlFromPerLitre, servingsAvailable, totsToStockUnits, wholeEquivalent, isValidNow, onMenu, specialAvailable, splitUnits, stockRequirement, unitsPerSale,
+  formatStock, limitingStockLabel, groupForPos, litresToUnits, servingMlFromPerLitre, servingsAvailable, totsToStockUnits, wholeEquivalent, isValidNow, onMenu, specialAvailable, splitUnits, stockRequirement, unitsPerSale,
   type InventoryItem, type SpecialComponent,
 } from "@/lib/bar-inventory";
 import { allCategories, categoriesForDivision, resolveDivisions } from "@/lib/bar-categories";
@@ -158,5 +158,25 @@ describe("Uitzig-style 28-tot spirits and mixers", () => {
     for (let k = 0; k < 17; k++) units -= stockRequirement(sp, 1, m, cc).get("g")!;
     expect(units).toBe(2);
     expect(formatStock({ ...gin, stock_units: units })).toBe("0.07 bottles (0 + 2/28 tots)");
+  });
+});
+
+describe("what limits a special", () => {
+  it("names the stock behind the number: 4 bottles of 28 tots allow 28 two-double specials", () => {
+    const klip = base({ id: "kp", name: "Klipdrift Premium", unit_yield: 28, stock_units: 112, stock_qty: 4, sellable: false });
+    const dbl = base({ id: "kpd", name: "Klipdrift Premium · Double", item_kind: "option", stock_parent_id: "kp", consume_units: 2 });
+    const water = base({ id: "w", name: "500ML Water", stock_units: 85, stock_qty: 85 });
+    const sp = base({ id: "sp", name: "2 x Double Klippies plus 1 X Water", item_kind: "special" });
+    const comps = [
+      { special_item_id: "sp", component_item_id: "kpd", quantity: 2 },
+      { special_item_id: "sp", component_item_id: "w", quantity: 1 },
+    ];
+    const m = new Map([klip, dbl, water, sp].map(i => [i.id, i]));
+    expect(specialAvailable("sp", m, comps)).toBe(28);
+    expect(limitingStockLabel(sp, m, comps)).toBe("Klipdrift Premium: 4.00 bottles");
+    expect(limitingStockLabel(dbl, m, comps)).toBe("Klipdrift Premium: 4.00 bottles");
+    expect(limitingStockLabel(klip, m, comps)).toBeNull();
+    m.set("w", { ...water, stock_units: 3 });
+    expect(limitingStockLabel(sp, m, comps)).toBe("500ML Water: 3 in stock");
   });
 });

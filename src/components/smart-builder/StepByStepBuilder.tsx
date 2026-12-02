@@ -16,7 +16,7 @@ import { syncSwissRoundsToSpec } from "@/lib/smart-builder/sync-live-rounds";
 import { RIVERSIDE_CLUB_ID } from "@/lib/tournaments/swiss-riverside-aabb-charts";
 import { dayPlanPilot, mirrorAnswerDays } from "@/lib/tournaments/day-plan-edit";
 import { canonicalDays } from "@/lib/smart-builder/day-plan-store";
-import { setupDaySteps } from "@/lib/smart-builder/setup-day-steps";
+import { dateRangeValid, setupDaySteps, tournamentDateRange } from "@/lib/smart-builder/setup-day-steps";
 import { roundCountCheck } from "@/lib/smart-builder/round-count-check";
 import { assertTournamentPairingWritable, isFrozenUitsigTournament } from "@/lib/tournaments/swiss-sequencing-policy";
 
@@ -1072,7 +1072,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
     partner_name: firstPair ? memberName(firstPair.p![1]) : "[assigned partner]",
     entry_link: "[entry link added when the tournament is created]",
     closing_date: a.entriesClose ? fmtDay(a.entriesClose) : "[set later]",
-    dates: a.kind === "period" ? (a.periodStart ? `from ${fmtDay(a.periodStart)}, running until the last planned stage` : "[start date set in Basics]") : a.days.filter((d) => d.date).map((d) => fmtDay(d.date)).join(", ") || "[set in the Dates step]",
+    dates: a.kind === "period" ? (a.periodStart ? `from ${fmtDay(a.periodStart)}, running until the last planned stage` : "[start date set in Basics]") : dayPlanPilot(clubId) ? (() => { const r = tournamentDateRange(a); return r.start ? `${fmtDay(r.start)}${r.end && r.end !== r.start ? ` – ${fmtDay(r.end)}` : ""}` : "[set in Basics]"; })() : a.days.filter((d) => d.date).map((d) => fmtDay(d.date)).join(", ") || "[set in the Dates step]",
   };
   const wa = a.waGroup ?? { use: null, url: "", include: true };
   const waUrl = wa.use ? normaliseGroupInviteUrl(wa.url) : null;
@@ -1380,7 +1380,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
   const cur = steps[Math.min(step, steps.length - 1)];
   const isStruct = cur === "Structure" && !cardStructure;
   // "ExpEntries" was merged into the Structure guide; old links/resume points land there.
-  const go = (k: StepKey) => { const t: StepKey = k === "Courts" && managedCourts ? "Dates" : k === "ExpEntries" ? "Guide" : k; const i = steps.indexOf(cardStructure && (MERGED_STRUCTURE_STEPS.includes(t) || t === "Seeding") ? "Structure" : cardStructure && t === "Entries" ? "Eligibility" : rowStructure && ["Guide", "Subcategories", "Format", "Structure", "What"].includes(t) ? "Categories" : structureStep && ["Guide", "Subcategories", "Format"].includes(t) ? "Structure" : structureStep && t === "Overrides" ? "Match" : t); if (i >= 0 && !rowStructureDirty) setStep(i); };
+  const go = (k: StepKey) => { const t: StepKey = ["Courts", "Dates"].includes(k) && managedCourts ? "Basics" : k === "ExpEntries" ? "Guide" : k; const i = steps.indexOf(cardStructure && (MERGED_STRUCTURE_STEPS.includes(t) || t === "Seeding") ? "Structure" : cardStructure && t === "Entries" ? "Eligibility" : rowStructure && ["Guide", "Subcategories", "Format", "Structure", "What"].includes(t) ? "Categories" : structureStep && ["Guide", "Subcategories", "Format"].includes(t) ? "Structure" : structureStep && t === "Overrides" ? "Match" : t); if (i >= 0 && !rowStructureDirty) setStep(i); };
 
   const expectedTotal = cardStructure ? structureEstimateTotal(a, cats) : Number(a.entries);
   const entriesOk = expectedTotal > 0 && Number.isFinite(expectedTotal);
@@ -1411,7 +1411,8 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
   })();
   const pickOk = pickProblems.length === 0;
   const periodOk = !!a.periodStart;
-  const basicsOk = !!a.name?.trim() && !!a.scope && !!derivedOwner && (!isChamps || periodOk);
+  const eventRange = tournamentDateRange(a);
+  const basicsOk = !!a.name?.trim() && !!a.scope && !!derivedOwner && (!isChamps || periodOk) && (!managedCourts || ((isChamps || (!!eventRange.start && !!eventRange.end)) && dateRangeValid(eventRange.start, eventRange.end) && dateRangeValid(a.entriesOpen, a.entriesClose)));
   const ownerText = a.scope ? `${SCOPE_LABEL[a.scope]} · ${derivedOwner ?? (ownerLoading ? "looking up…" : "owner not found")}` : "Level not chosen";
   /** Riverside pilot: each category must have exactly the Structure's round count (manual rounds; check only). */
   const roundCounts = clubId === RIVERSIDE_CLUB_ID ? roundCountCheck(a as any, units, stages) : [];
@@ -1659,7 +1660,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
       const entrants = notifyOnly || showPickStep ? entrantsFromPicks(a.picks, units.map((u) => u.key), pairPartner) : [];
       const tid = await persistStepTournament({
         clubId, name: a.name || "Tournament", existingId: a.createdTournamentId ?? null,
-        startDate: isChamps ? a.periodStart || null : dates[0] ?? null, endDate: isChamps ? null : dates[dates.length - 1] ?? null,
+        startDate: isChamps ? a.periodStart || null : managedCourts ? eventRange.start || null : dates[0] ?? null, endDate: isChamps ? null : managedCourts ? eventRange.end || null : dates[dates.length - 1] ?? null,
         entriesOpen: a.entriesOpen || null, entriesClose: a.entriesClose || null,
         feeBasis: fee.has ? { basis: fee.basis ?? null, mixedRule: fee.basis === "per_player" && feeAmountsVary ? fee.mixedRule ?? null : null, tiers: fee.basis === "tiered" ? tiersFromFee(fee.amount, fee.tiers) : null } : undefined,
         feeCents, confirmNeedsPay: fee.has ? fee.confirmNeedsPay !== false : undefined, partnerPay: fee.has && dblUnits.length ? fee.doublesCover : undefined, paymentMethods: fee.has ? chosenMethods : [], partnerMode: pms.length && pms.every((p) => p === pms[0]) ? pms[0] : null, entrants,
@@ -2383,7 +2384,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                 <Choice active={a.invite === "selected"} onClick={() => setA({ ...a, invite: "selected" })} title={INVITE_LABEL.selected} desc="You'll choose individual members when sending." />
                 <Choice active={a.invite === "later"} onClick={() => setA({ ...a, invite: "later" })} title={INVITE_LABEL.later} desc="Skip for now and decide when the tournament is created." />
               </div>
-              <div className="space-y-2 rounded-md border p-3">
+              {!managedCourts && <div className="space-y-2 rounded-md border p-3">
                 <SectionHead>Entry window (optional)</SectionHead>
                 <p className="text-xs text-muted-foreground">When players may enter. The close date fills the "Entries close" line in the invitation and stops late entries; leave blank to keep entries open.</p>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -2397,7 +2398,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                   </div>
                 </div>
                 {a.entriesOpen && a.entriesClose && a.entriesClose < a.entriesOpen && <p className="text-xs text-destructive">Entries can't close before they open.</p>}
-              </div>
+              </div>}
             </>
           )}
 
@@ -2852,10 +2853,22 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                 </p>
                 <p className="text-xs text-muted-foreground">Set automatically — it can't be typed or changed here.</p>
               </div>}
-              {isChamps && <div className="grid gap-3 sm:grid-cols-2">
+              {isChamps && !managedCourts && <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1"><Label htmlFor="sbs-start">Starts</Label><Input id="sbs-start" type="date" value={a.periodStart ?? ""} onChange={(e) => setA({ ...a, periodStart: e.target.value })} /></div>
                 </div>}
               {isChamps && <p className="text-xs text-muted-foreground">No end date needed — the championships end with the last stage you plan (normally the final) in Stages &amp; scheduling.</p>}
+              {managedCourts && <div className="space-y-3 border-t border-border pt-3">
+                <SectionHead>Tournament &amp; entry dates</SectionHead>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1"><Label htmlFor="sbs-event-start">Tournament starts</Label><Input id="sbs-event-start" type="date" value={isChamps ? a.periodStart : eventRange.start} onChange={(e) => setA({ ...a, periodStart: e.target.value })} /></div>
+                  {!isChamps && <div className="space-y-1"><Label htmlFor="sbs-event-end">Tournament ends</Label><Input id="sbs-event-end" type="date" min={eventRange.start || undefined} value={eventRange.end} onChange={(e) => setA({ ...a, periodEnd: e.target.value })} /></div>}
+                  <div className="space-y-1"><Label htmlFor="sbs-entries-open">Entries open (optional)</Label><Input id="sbs-entries-open" type="date" value={a.entriesOpen ?? ""} onChange={(e) => setA({ ...a, entriesOpen: e.target.value })} /></div>
+                  <div className="space-y-1"><Label htmlFor="sbs-entries-close">Entries close (optional)</Label><Input id="sbs-entries-close" type="date" min={a.entriesOpen || undefined} value={a.entriesClose ?? ""} onChange={(e) => setA({ ...a, entriesClose: e.target.value })} /></div>
+                </div>
+                {!dateRangeValid(eventRange.start, eventRange.end) && <p role="alert" className="text-xs text-destructive">Tournament end cannot be before its start.</p>}
+                {!dateRangeValid(a.entriesOpen, a.entriesClose) && <p role="alert" className="text-xs text-destructive">Entries cannot close before they open.</p>}
+                {dayPlanNotice}
+              </div>}
             </>
           )}
 
@@ -3138,7 +3151,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                 <StageTable stages={stages} unitName={stageUnit} when={stageWhen} />
                 <span className="text-xs text-muted-foreground">Deadlines and sessions attach to real fixtures only after the Final Format Review. Each category progresses on its own.</span>
               </SummaryRow>}
-              {!isChamps && <SummaryRow icon={<CalendarDays className="h-4 w-4" />} label="Tournament dates" onEdit={() => go("Dates")}>{a.days.map((d) => fmtDay(d.date)).join(", ")}</SummaryRow>}
+              {!isChamps && <SummaryRow icon={<CalendarDays className="h-4 w-4" />} label="Tournament dates" onEdit={() => go(managedCourts ? "Basics" : "Dates")}>{managedCourts ? `${fmtDay(eventRange.start)} – ${fmtDay(eventRange.end)}` : a.days.map((d) => fmtDay(d.date)).join(", ")}</SummaryRow>}
               {!isChamps && !managedCourts && <SummaryRow icon={<MapPin className="h-4 w-4" />} label="Venue & courts" onEdit={() => go("Courts")}>
                 <ul className="space-y-0.5">{a.days.map((d, i) => (
                   <li key={i}>{fmtDay(d.date)}: {d.venue}, {d.courts} court{Number(d.courts) === 1 ? "" : "s"}{courtNames(d) && ` (${courtNames(d)})`}, {d.windows.map((w) => `${w.from}–${w.to}`).join(" & ")}</li>

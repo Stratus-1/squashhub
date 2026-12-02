@@ -5401,3 +5401,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 2 Dec 2026 — Duplicate setup court/time controls
 - The Riverside management allocation page had been added without removing setup's Courts step. Setup now retains Dates for invitations and omits Courts wherever the existing management-page pilot is enabled; saved court/time answers remain intact.
 - Clubs without the management allocation page retain their existing setup. Summary points to Manage instead of exposing a duplicate court editor. No fixtures, bookings, messages or saved tournament settings changed by this presentation update.
+
+### 2 Dec 2026 — Tournament and entry dates together in Basics
+- Riverside pilot Basics now holds tournament start/end plus entry opening/closing dates. Removed its separate Dates step and moved its entry fields out of Invitations; other clubs retain their existing flow.
+- Existing playing days supply the initial range without being rewritten. Explicit start/end dates feed the tournament row and invitation preview, not allocation; invalid end/closing ranges block Basics completion.
+- Signed-in desktop/390px check confirmed all four fields, existing 1–5 December dates, reversed-range refusal and no extra Dates/Courts step. Twelve focused tests pass; no hosted setup save, fixture change, release or message; preview only.

@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Consolidate tournament start/end and entry opening/closing dates in Basics, omit the separate Dates step in the Riverside management pilot; saved playing days retained, invitation preview and tournament save use the chosen range. Signed-in desktop/390px fields and invalid-range refusal verified; 12 tests pass. Preview only; no hosted saves.
 - [x] Remove duplicate court/time setup controls where the Manage allocation page is available (Riverside pilot); tournament dates retained for invitations, saved allocations preserved. Signed-in Dates and management court/time editor verified; 9 focused tests pass, preview only.
 - [x] Consider start/end dates in setup with playing days, courts and times in Manage: recommended separating invitation date range from actual playing days; proposed only, no date-model changes requested or applied.
 - [x] Daily schedule: Switch with opens the selected day's candidate games, clears stale list filters, excludes the original game and shows the target slot; signed-in swap confirmation verified without saving.

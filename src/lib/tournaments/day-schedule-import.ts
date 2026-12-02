@@ -1,7 +1,7 @@
 import { gameSlotKey, isLocked, players, slotKey, type DailyGame, type Slot } from "./daily-schedule";
 
 export type ImportGame = DailyGame & { group_number?: number | null; pool_number?: number | null };
-export type ScheduleRow = { row: number; time: string; court: string; sideA: string; sideB: string; category: string; pool: string; fixtureId: string; date: string };
+export type ScheduleRow = { row: number; time: string; court: string; sideA: string; sideB: string; category: string; pool: string; fixtureId: string; date: string; source?: string };
 export type ScheduleSheet = { rows: ScheduleRow[]; errors: string[]; weekday?: number };
 export type ImportPlacement = { id: string; slot: Slot };
 export type ImportChange = { id: string; date: string | null; time: string | null; courtId: number | null; expected: { date: string | null; time: string | null; courtId: number | null } };
@@ -61,6 +61,22 @@ export function parseScheduleSheet(cells: unknown[][]): ScheduleSheet {
   }
   if (!result.rows.length) result.errors.push("The sheet contains no fixture rows.");
   return result;
+}
+
+/** Full-workbook projection: preserve explicit dates; infer a weekday only when exactly one configured date fits. */
+export function combineScheduleSheets(sheets: Record<string, unknown[][]>, included: string[], dates: string[]): ScheduleSheet {
+  const rows: ScheduleRow[] = [], errors: string[] = [];
+  for (const source of included) {
+    const parsed = parseScheduleSheet(sheets[source] ?? []);
+    errors.push(...parsed.errors.map((error) => `${source}: ${error}`));
+    const weekdayNames = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+    const weekday = parsed.weekday ?? weekdayNames.findIndex((name) => source.toLowerCase().includes(name));
+    const matchingDates = dates.filter((date) => date === source || (weekday >= 0 && new Date(date + "T12:00").getDay() === weekday));
+    const inferred = matchingDates.length === 1 ? matchingDates[0] : "";
+    rows.push(...parsed.rows.map((row) => ({ ...row, source, date: row.date || inferred })));
+  }
+  if (!included.length) errors.push("Select at least one schedule sheet.");
+  return { rows, errors };
 }
 
 function sideMatches(input: string, ids: (string | null | undefined)[], names: ReadonlyMap<string, string>) {

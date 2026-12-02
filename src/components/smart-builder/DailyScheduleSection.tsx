@@ -55,6 +55,7 @@ export function DailyScheduleSection({ tournamentId }: Props) {
 
   const dayPlan = days.find((d) => d.date === day);
   const slots = useMemo(() => (dayPlan ? daySlots(dayPlan, slotMin) : []), [dayPlan, slotMin]);
+  const allSlots = useMemo(() => days.flatMap((d) => daySlots(d, slotMin)), [days, slotMin]);
   const bySlot = useMemo(() => new Map(games.map((g) => [gameSlotKey(g), g] as const).filter(([k]) => k)), [games]);
   const available = chronological(games.filter((g) => !isLocked(g) && inCategory(g, category) && matchesPlayerName(g, playerName, names) && (listDay === "all" || (listDay === "none" ? !g.scheduled_date : g.scheduled_date === listDay))));
   const categories = useMemo(() => {
@@ -154,7 +155,7 @@ export function DailyScheduleSection({ tournamentId }: Props) {
             <Button size="sm" variant="outline" disabled={busy || !dayGames.length} onClick={() => setPending({ title: `Remove all games on ${dayName}?`, changes: dayGames.map((g) => change(g, null)) })}>Remove all for the day</Button>
             <Button size="sm" variant="outline" disabled={busy || !settings.defaults} onClick={restoreDefaults}>Restore default for the day</Button>
             <Button size="sm" variant="outline" disabled={busy || !autoPool.length} onClick={autoFill}>{dayPrimary.length ? "Auto-fill day with primary categories" : "Auto-fill day"}</Button>
-            <DayScheduleImportDialog day={day} games={games} slots={slots} minutes={slotMin} names={names} courts={courts} categories={new Map(mainCategories.map((c) => [Number(c.value), c.label]))} label={label} disabled={busy} onReview={(changes) => setPending({ title: `Apply imported schedule for ${dayName}?`, changes })} />
+            <DayScheduleImportDialog day={day} games={games} slots={slots} allSlots={allSlots} minutes={slotMin} names={names} courts={courts} categories={new Map(mainCategories.map((c) => [Number(c.value), c.label]))} label={label} disabled={busy} onReview={(changes) => setPending({ title: `Apply imported schedule for ${[...new Set(changes.map((c) => c.date))].sort().map((date) => date ? new Date(date + "T12:00").toLocaleDateString("en-ZA", { day: "numeric", month: "short" }) : "unassigned").join(", ")}?`, changes })} />
             {settings.enabled && <Button size="sm" disabled={busy} variant={released ? "outline" : "default"} onClick={() => toggle({ date: day, released: !released })}>{released ? "Unrelease day" : "Release day"}</Button>}
           </div>
           {mainCategories.length > 1 && <div className="flex flex-wrap items-center gap-x-3 gap-y-1" role="group" aria-label="Primary categories for the day">

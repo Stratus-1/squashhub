@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchingScheduleGames, parseScheduleSheet, previewScheduleImport, scheduleTime, importCourtId, type ImportGame, type ScheduleRow } from "@/lib/tournaments/day-schedule-import";
+import { combineScheduleSheets, matchingScheduleGames, parseScheduleSheet, previewScheduleImport, scheduleTime, importCourtId, type ImportGame, type ScheduleRow } from "@/lib/tournaments/day-schedule-import";
 import { daySlots } from "@/lib/tournaments/daily-schedule";
 import * as XLSX from "xlsx";
 
@@ -10,6 +10,54 @@ const row: ScheduleRow = { row: 3, time: "18:00", court: "Court 1", sideA: "Fred
 const slots = daySlots({ date: "2026-12-03", courtIds: [27, 28], windows: [{ from: "18:00", to: "19:15" }] }, 25);
 
 describe("day schedule spreadsheet import", () => {
+  it("preserves accented player and category names from UTF-8 CSV files", () => {
+    const data = new TextEncoder().encode("Time,Court,Side A,Side B,Category\n18:00,Court 1,René & André,Berni & Neill,Mens · Doubles");
+    const workbook = XLSX.read(data, { type: "array", raw: true, cellDates: true, codepage: 65001 });
+    const cells = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[workbook.SheetNames[0]], { header: 1 });
+    expect(parseScheduleSheet(cells).rows[0]).toMatchObject({ sideA: "René & André", category: "Mens · Doubles" });
+  });
+  it("combines Thursday and Friday sheets with their configured dates and source names", () => {
+    const sheets = {
+      Thursday: [["Fixture ID", "Time", "Court"], ["fixture-1", "18:00", "Court 1"]],
+      Friday: [["Fixture ID", "Time", "Court"], ["fixture-2", "18:00", "Court 1"]],
+    };
+    const result = combineScheduleSheets(sheets, ["Thursday", "Friday"], ["2026-12-03", "2026-12-04"]);
+    expect(result.errors).toEqual([]);
+    expect(result.rows.map((r) => [r.fixtureId, r.date, r.source])).toEqual([["fixture-1", "2026-12-03", "Thursday"], ["fixture-2", "2026-12-04", "Friday"]]);
+  });
+  it("preserves row dates across all days in one sheet, even with a different sheet weekday", () => {
+    const result = combineScheduleSheets({ Thursday: [["Fixture ID", "Date", "Time", "Court"], ["fixture-1", "2026-12-03", "18:00", "Court 1"], ["fixture-2", "2026-12-04", "18:00", "Court 1"]] }, ["Thursday"], ["2026-12-03", "2026-12-04"]);
+    expect(result.rows.map((r) => r.date)).toEqual(["2026-12-03", "2026-12-04"]);
+  });
+  it("does not guess an ambiguous weekday or an undated sheet", () => {
+    const table = [["Fixture ID", "Time", "Court"], ["fixture-1", "18:00", "Court 1"]];
+    expect(combineScheduleSheets({ Thursday: table }, ["Thursday"], ["2026-12-03", "2026-12-10"]).rows[0].date).toBe("");
+    expect(combineScheduleSheets({ Sheet1: table }, ["Sheet1"], ["2026-12-03", "2026-12-04"]).rows[0].date).toBe("");
+  });
+  it("allows excluding non-schedule sheets without losing included-day rows", () => {
+    const sheets = { Thursday: [["Fixture ID", "Time", "Court"], ["fixture-1", "18:00", "Court 1"]], Notes: [["notes"]] };
+    expect(combineScheduleSheets(sheets, ["Thursday", "Notes"], ["2026-12-03"]).errors).toHaveLength(1);
+    const result = combineScheduleSheets(sheets, ["Thursday"], ["2026-12-03"]);
+    expect(result.errors).toEqual([]); expect(result.rows).toHaveLength(1);
+    expect(combineScheduleSheets(sheets, [], ["2026-12-03"]).errors).toHaveLength(1);
+  });
+  it("validates all days together, allows the same court/time on distinct dates and preserves original slots", () => {
+    const thursday = slots[0], friday = { ...thursday, date: "2026-12-04" };
+    const second = { ...game, id: "fixture-2" };
+    const result = previewScheduleImport([{ id: game.id, slot: thursday }, { id: second.id, slot: friday }], [game, second], [thursday, friday], 25);
+    expect(result.errors).toEqual([]);
+    expect(result.changes.map((c) => c.date)).toEqual(["2026-12-03", "2026-12-04"]);
+    expect(result.changes.every((c) => c.expected.date === null)).toBe(true);
+    expect(previewScheduleImport([{ id: game.id, slot: thursday }, { id: game.id, slot: friday }], [game], [thursday, friday], 25).errors).toContain("The same fixture appears more than once.");
+  });
+  it("blocks a full import if any day's placement clashes or moves a played game", () => {
+    const thursday = slots[0], friday = { ...thursday, date: "2026-12-04" };
+    const second = { ...game, id: "fixture-2" };
+    const occupied = { ...game, id: "occupied", scheduled_date: friday.date, scheduled_time: friday.time, court_id: friday.courtId };
+    const placements = [{ id: game.id, slot: thursday }, { id: second.id, slot: friday }];
+    expect(previewScheduleImport(placements, [game, second, occupied], [thursday, friday], 25).errors).toContain("18:00: court already occupied by another fixture.");
+    expect(previewScheduleImport(placements, [game, { ...second, status: "completed" }], [thursday, friday], 25).errors).toContain("Played or started games cannot be moved.");
+  });
   it("preserves ISO dates in CSV instead of converting them into Excel serial numbers", () => {
     const workbook = XLSX.read("Fixture ID,Date,Time,Court\nfixture-1,2026-12-04,18:45,Court 4", { type: "string", raw: true, cellDates: true });
     const cells = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[workbook.SheetNames[0]], { header: 1 });

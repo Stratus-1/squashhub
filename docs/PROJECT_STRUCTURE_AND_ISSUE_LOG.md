@@ -5385,3 +5385,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Added `club_constitution_summaries` (migration 0571; committee read, document managers correct), edge function `club-constitution-extract`, `src/lib/constitution-summary.ts`, `use-constitution-summary.ts`, `ConstitutionSummaryCard` (in the document library), clause tick boxes + upload hint in `MemberStandingDialog`, a pointer in Rules tab, and the Stitch form's constitution slot now copies the library file (`fromDocumentId`, skipped by `club-documents-import-stitch`).
 - The financial year end is reported only; club books are never changed. Existing uploads kept.
 - Verified signed in at Uitsig: constitution read (23 clauses, December year end), ticked clause appears in the letter preview; nothing submitted. Stitch form not exercised.
+
+### 2 Dec 2026 — Full tournament schedule spreadsheet import
+- Extended the existing Daily schedule import with Selected day / Full schedule modes, multiple Excel/CSV files, selected workbook sheets, dated rows and explicit date resolution where weekday inference is ambiguous.
+- The complete final plan is reviewed and validated together, then uses one existing `champ_day_changes` call and one undo step. No draw generation, automatic release, messages or silent changes to omitted fixtures.
+- Full-schedule templates retain existing allocation dates; each configured day's own court/time windows bound the offered targets.
+- Signed-in No Frills checks: full template download, two-file/two-day no-op import, missing-date refusal/resolution, duplicate-fixture refusal and 390px display. Browser verification caught CSV character encoding; UTF-8 CSV now preserves accented names and category separators. No allocations saved or days released during checks.

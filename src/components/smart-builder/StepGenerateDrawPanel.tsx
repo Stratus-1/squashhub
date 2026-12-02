@@ -51,7 +51,9 @@ const SEED_LABEL: Record<DrawSeeding, string> = { entry_order: "Entry order", ra
  */
 const fmtDay = (iso: string) => { const t = new Date(`${iso}T00:00:00`); return isNaN(+t) ? iso : t.toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" }); };
 
-export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revisiting, onEditSetup, onDrawDeleted, noticeSlot }: {
+export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revisiting, onEditSetup, onDrawDeleted, noticeSlot, reloadKey }: {
+  /** Refresh the preview and date validation after Manage saves playing days. */
+  reloadKey?: number;
   /** Where the draw message editor is shown (the last, collapsible section of the page) instead of inside the draw step. */
   noticeSlot?: HTMLElement | null;
   /** After the draw was deleted (server reset the tournament to "no draw yet"): the host re-reads its step. */
@@ -246,7 +248,7 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
     });
     setBaseUnits(units); setDivs(defaultCrossAll(list, unspecifiedCross)); setPairErrors(errs); setLoading(false);
   };
-  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [tournamentId]);
+  useEffect(() => { setConfirmed(false); void load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [clubId, tournamentId, reloadKey]);
 
   // Seeded order follows the chosen seeding; the preview and the saved draw use the same order.
   /** Follow-up stages wait for their first stage's final rankings — they are not part of the Round 1 draw. */
@@ -797,7 +799,7 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
       )}
 
       {(seeded.some((d) => d.format.schedule.rule === "fixed") || hasDraw) && (
-        <SchedulingPreferencesSection tournamentId={tournamentId} categories={seeded.map((d) => ({ group: d.group, label: d.label }))} previewGames={timedPreview} useSaved={hasDraw && !rebuildOk} onFeasible={setSchedOk} />
+        <SchedulingPreferencesSection reloadKey={reloadKey} tournamentId={tournamentId} categories={seeded.map((d) => ({ group: d.group, label: d.label }))} previewGames={timedPreview} useSaved={hasDraw && !rebuildOk} onFeasible={setSchedOk} />
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">

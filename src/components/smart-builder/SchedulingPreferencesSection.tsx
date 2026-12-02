@@ -19,7 +19,8 @@ const fmtShort = (iso: string) => { const t = new Date(`${iso}T00:00:00`); retur
  * dates/windows/courts configured earlier. The feasibility line runs the SAME planner the allocation
  * uses (`planTimedSchedule`) and never writes fixtures.
  */
-export function SchedulingPreferencesSection({ tournamentId, categories, previewGames, useSaved, onFeasible }: {
+export function SchedulingPreferencesSection({ tournamentId, categories, previewGames, useSaved, onFeasible, reloadKey }: {
+  reloadKey?: number;
   tournamentId: string;
   categories: Array<{ group: number; label: string }>;
   /** Games Generate would create (dry run); used when no saved draw is being kept. */
@@ -48,7 +49,7 @@ export function SchedulingPreferencesSection({ tournamentId, categories, preview
     const { data: rows } = await fromExt("club_champs_matches").select("id, round_number, group_number, bracket_position, status, winner_member_id, booking_id, stage_label, player_a_member_id, player_b_member_id, partner_a_member_id, partner_b_member_id").eq("champ_id", tournamentId);
     setSaved(((rows ?? []) as any[]).filter((m) => !m.winner_member_id && !m.booking_id && !TERMINAL.includes(String(m.status ?? "").toLowerCase()) && m.player_a_member_id && m.player_b_member_id && !findStep(steps, String(m.stage_label ?? ""))).map((m) => timedGameFromRow(m, c.entryGroup)));
   };
-  useEffect(() => { void load(); }, [tournamentId]);
+  useEffect(() => { void load(); }, [tournamentId, reloadKey]);
 
   const save = async (next: SchedulingPrefs) => {
     setPrefs(next);

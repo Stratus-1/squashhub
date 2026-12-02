@@ -5406,3 +5406,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Riverside pilot Basics now holds tournament start/end plus entry opening/closing dates. Removed its separate Dates step and moved its entry fields out of Invitations; other clubs retain their existing flow.
 - Existing playing days supply the initial range without being rewritten. Explicit start/end dates feed the tournament row and invitation preview, not allocation; invalid end/closing ranges block Basics completion.
 - Signed-in desktop/390px check confirmed all four fields, existing 1–5 December dates, reversed-range refusal and no extra Dates/Courts step. Twelve focused tests pass; no hosted setup save, fixture change, release or message; preview only.
+
+### 2 Dec 2026 — Removed playing days lingered below Manage dates
+- Dates saved correctly, but the draw preview and Scheduling preferences loaded only on tournament change. Passed the existing day-save refresh key to both readers; reloading also clears format confirmation so an old preview cannot remain confirmed.
+- Eight focused tests pass, including removal of 1–2 December from the planner after a save refresh. Signed in as Willem at Riverside: deleted dates absent from the schedule summary and old date validation (zero warnings for 1–2 December); no runtime errors. Current remaining-day capacity reports insufficient slots; no fixtures/settings/bookings/messages changed during verification. Preview only.

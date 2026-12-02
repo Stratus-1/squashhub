@@ -386,3 +386,5 @@
 - [x] Play-off option greyed out and labelled "No play-off" when the structure setup has no play-off (Willem, 2 Dec, screenshot image-564).
 
 - [x] Manage Tournament (pilot): each collapsible section (Dates/courts/times, Daily schedule, Draw message, Player Notifications) gets its own header colour
+
+- [x] Removed playing-day refresh (2 Dec): saved date changes immediately refresh draw validation and capacity; 1–2 December absent in signed-in Riverside check. No hosted changes; preview only.

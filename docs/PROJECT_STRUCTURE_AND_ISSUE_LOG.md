@@ -1,3 +1,9 @@
+## 2026-12-02 — Court schedule printing respects tournament and date
+- Symptom: printing Court 1 while viewing No Frills included Club Champs fixtures. Finding: every print-menu path used the unscoped upcoming list.
+- Fix: one print/download window defaults to the viewed tournament and date, with explicit tournament, date and court selectors shared by print/PDF and CSV. Full schedules retain already-played games; fixtures and bookings are never changed.
+- Doubles print/CSV now detects saved partner IDs even when the tournament carries a legacy singles match type; this prevents losing both partners on the sheet.
+- Guard: five focused selection/doubles tests pass. Signed-in No Frills 2 Dec Court 1 print excluded other tournaments; its missing-partner check exposed the legacy flag and was corrected. Final browser repeat blocked by the existing Google membership-confirmation prompt; no identity/member changes made. Preview build OK.
+
 ## 2026-12-01 — Mobile doubles standings show points beside wrapped names
 - Owner reported that long doubles names pushed all points off a phone screen. Bells standings now use a compact fixed phone table, short For / Agst headings and one partner per line where a pair contains ` & `; the secondary fixed draw-position column is hidden on phones to leave readable name width. Singles and desktop remain unchanged, with horizontal scrolling retained as a fallback.
 - Follow-up: applied the identical compact Bells layout to single-pool categories after the owner spotted Ladies had been missed; both single-pool and combined multi-pool standings now share the same name wrapping and phone columns.

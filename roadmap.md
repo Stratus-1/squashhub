@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Court print/download: defaults to viewed tournament; tournament/date/court selection shared by print and CSV. Signed-in No Frills 2 Dec Court 1 output excluded other tournaments; five focused tests pass.
+- [x] Doubles print/CSV detection now uses saved partners as well as match type; initial real print check exposed the legacy singles flag. Final browser recheck blocked by existing Google membership-confirmation prompt; no identity changes made.
 - [x] Fix Brett's Bells result correction and verify his own signed-in Edit result / Save correction: approved 37–22 → 39–22 saved and read back after reload; 40 focused regressions pass.
 - [x] Requested publication of verified Bells correction after build OK, 40 tests and current database/security checks without findings; deployment completion not yet confirmed.
 - [x] Confirmed Willem's choices: both Thursday 20:05 conflicts and both Friday 17:55 conflicts remain unscheduled for Brett to place; all four saved games have no date, time or court, with players preserved. No fixture changes or messages needed.

@@ -16,6 +16,7 @@ import { Trophy, ChevronRight, Loader2, Calendar, User, BarChart3, Gavel, Settin
 import { ClipboardCheck, CalendarClock } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AddSlotDialog } from "@/components/tournaments/AddSlotDialog";
+import { SchedulePrintDialog, printableDoublesMatch } from "@/components/tournaments/SchedulePrintDialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -681,6 +682,7 @@ export default function Tournaments() {
   const [showAllPast, setShowAllPast] = useState(false);
   const [poolFilter, setPoolFilter] = useState<string>("all");
   const [dateFilter, setDateFilter] = useState<string>("all");
+  const [printScheduleOpen, setPrintScheduleOpen] = useState(false);
   const gamesCardRef = useRef<HTMLDivElement | null>(null);
   // "round" (default) | "slot" | "flat"
   const [groupMode, setGroupMode] = useState<"round" | "slot" | "flat">(() => {
@@ -1950,7 +1952,7 @@ export default function Tournaments() {
     const rows = matches
       .map((m) => {
         const champ = champById.get(m.champ_id);
-        const isDoubles = champ?.match_type === "doubles";
+        const isDoubles = printableDoublesMatch(m, champ?.match_type);
         const teamA = sideLabel(m.player_a, m.partner_a, m.placeholder_a, isDoubles, m) + hcLabel(m.handicap_a);
         const teamB = sideLabel(m.player_b, m.partner_b, m.placeholder_b, isDoubles, m) + hcLabel(m.handicap_b);
 
@@ -2027,7 +2029,7 @@ export default function Tournaments() {
     const lines = [header.join(",")];
     matches.forEach((m) => {
       const champ = champById.get(m.champ_id);
-      const isDoubles = champ?.match_type === "doubles";
+      const isDoubles = printableDoublesMatch(m, champ?.match_type);
       const teamA = sideLabel(m.player_a, m.partner_a, m.placeholder_a, isDoubles, m) + hcLabel(m.handicap_a);
       const teamB = sideLabel(m.player_b, m.partner_b, m.placeholder_b, isDoubles, m) + hcLabel(m.handicap_b);
 
@@ -2049,9 +2051,11 @@ export default function Tournaments() {
     URL.revokeObjectURL(url);
   };
 
-  const courtNames = Array.from(
-    new Set(upcomingMatches.map((m: any) => m.court?.name).filter(Boolean)),
-  ).sort() as string[];
+  const printableMatches = [...allMatches, ...projectedRows].filter((m: any) =>
+    activeChampIds.has(m.champ_id) &&
+    ["scheduled", "in_progress", "completed", "placeholder"].includes(m.status) &&
+    !isByeFixture(m) && !isProvisionalSwissSlot(m, champById.get(m.champ_id)),
+  );
 
 
 
@@ -2059,6 +2063,12 @@ export default function Tournaments() {
     <div className="bottom-nav-safe">
       <SEO title="Tournaments" description="Club championships and internal leagues" path="/tournaments" noIndex />
       <PageHeader title="Tournaments" subtitle="Championships & internal leagues" />
+      {printScheduleOpen && <SchedulePrintDialog
+        open={printScheduleOpen} onOpenChange={setPrintScheduleOpen}
+        tournaments={champs} matches={printableMatches}
+        initialTournament={champFilter !== "all" ? champFilter : pilotChampId ?? (champs.length === 1 ? champs[0].id : "all")}
+        initialDate={dateFilter} onPrint={openSchedule} onCsv={downloadScheduleCsv}
+      />}
       <AssignStageSlotsDialog open={!!assignFor} champId={assignFor?.champId ?? null} matchIds={assignFor?.ids} onClose={() => setAssignFor(null)}
         onDone={() => { qc.invalidateQueries({ queryKey: ["tournaments-all-matches"] }); qc.invalidateQueries({ queryKey: ["timed-round-capacity"] }); }} />
 
@@ -2250,51 +2260,9 @@ export default function Tournaments() {
                         <WithdrawPlayerButton champs={champs} />
                       )}
                       {champs.length === 1 && <JoinWhatsAppGroupButton champId={champs[0].id} />}
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="outline" size="sm" className="gap-1 h-7">
-                          <Printer className="w-3.5 h-3.5" /> Print / Download
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-56">
-                        <DropdownMenuLabel>Full schedule</DropdownMenuLabel>
-                        <DropdownMenuItem onClick={() => openSchedule("Full Tournament Schedule", upcomingMatches)}>
-                          <Printer className="w-3.5 h-3.5 mr-2" /> Print full schedule
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => downloadScheduleCsv("Full Tournament Schedule", upcomingMatches)}>
-                          <Calendar className="w-3.5 h-3.5 mr-2" /> Download CSV
-                        </DropdownMenuItem>
-                        {champs.length > 1 && <DropdownMenuSeparator />}
-                        {champs.length > 1 && <DropdownMenuLabel>Per tournament</DropdownMenuLabel>}
-                        {champs.length > 1 && champs.map((c: any) => {
-                          const list = upcomingMatches.filter((m: any) => m.champ_id === c.id);
-                          if (list.length === 0) return null;
-                          return (
-                            <React.Fragment key={c.id}>
-                              <DropdownMenuItem onClick={() => openSchedule(`${c.name} – Schedule`, list)}>
-                                <Printer className="w-3.5 h-3.5 mr-2" /> Print {c.name} ({list.length})
-                              </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => downloadScheduleCsv(`${c.name} – Schedule`, list)}>
-                                <Calendar className="w-3.5 h-3.5 mr-2" /> CSV {c.name}
-                              </DropdownMenuItem>
-                            </React.Fragment>
-                          );
-                        })}
-                        {courtNames.length > 0 && <DropdownMenuSeparator />}
-                        {courtNames.length > 0 && <DropdownMenuLabel>Per court</DropdownMenuLabel>}
-                        {courtNames.map((c) => {
-                          const list = upcomingMatches.filter((m: any) => m.court?.name === c);
-                          return (
-                            <DropdownMenuItem
-                              key={c}
-                              onClick={() => openSchedule(`${c} – Schedule`, list)}
-                            >
-                              <Printer className="w-3.5 h-3.5 mr-2" /> {c} ({list.length})
-                            </DropdownMenuItem>
-                          );
-                        })}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                    <Button variant="outline" size="sm" className="gap-1 h-7" onClick={() => setPrintScheduleOpen(true)}>
+                      <Printer className="w-3.5 h-3.5" /> Print / Download
+                    </Button>
                     </div>
                   </div>
                 </CardHeader>

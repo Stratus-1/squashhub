@@ -1,12 +1,13 @@
 /**
- * PROVISIONAL shared rating model — draft for review, NOT used for live rating updates.
+ * Reviewed score-based rating model, approved by Willem on 2 December 2026.
+ * Shared-identity activation/recalculation remains separate and disabled.
  *
  * Inputs are only: who won, the games score (3-0, 3-1, 3-2) and the two pre-match ratings.
  * Game-point scores are never used. Pure and deterministic: same inputs, same output,
  * whichever player is listed first.
  */
 
-/** Live recalculation stays off until the model is approved. Never flip without owner sign-off. */
+/** Shared-identity migration/recalculation is not authorized by formula approval. */
 export const LIVE_SHARED_RATING_APPROVED = false;
 /** Per-club pilot switch (club_beta_features row, set from Super Admin only). */
 export const SHARED_RATING_FEATURE = "club_rankings_shared_rating";
@@ -22,14 +23,14 @@ export interface RatingModelConfig {
   scoreValue: Record<"3-0" | "3-1" | "3-2", number>;
   /** Hard limit on any one player's change in one match, applied to each player separately. */
   maxChange: number;
-  /** PENDING DECISION: when true the match winner never loses rating points. */
+  /** Reviewed winner protection: the match winner never loses rating points. */
   winnerNeverLoses: boolean;
   decimals: number;
 }
 
-export const PROVISIONAL_RATING_MODEL: RatingModelConfig = {
-  version: "provisional-0.1",
-  status: "provisional",
+export const STANDARD_RATING_MODEL: RatingModelConfig = {
+  version: "score-based-1.0",
+  status: "approved",
   k: 10,
   scale: 575,
   scoreValue: { "3-0": 0.75, "3-1": 0.65, "3-2": 0.55 },
@@ -37,6 +38,9 @@ export const PROVISIONAL_RATING_MODEL: RatingModelConfig = {
   winnerNeverLoses: true,
   decimals: 2,
 };
+
+/** Compatibility name for existing proposal/sandbox consumers; numerical rules are unchanged. */
+export const PROVISIONAL_RATING_MODEL = STANDARD_RATING_MODEL;
 
 export interface MatchRatingInput {
   ratingA: number;

@@ -34,13 +34,13 @@ export async function fetchClubSeedingRatings(clubId: string): Promise<Map<strin
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase
       .from("club_member_ratings")
-      .select("club_member_id, rating")
+      .select("club_member_id, rating, rating_exact")
       .eq("club_id", clubId)
       .order("club_member_id")
       .range(from, from + PAGE - 1);
     if (error || !data) break;
     for (const r of data as any[]) {
-      const v = Number(r.rating);
+      const v = Number(r.rating_exact ?? r.rating);
       if (Number.isFinite(v)) out.set(String(r.club_member_id), v);
     }
     if (data.length < PAGE) break;

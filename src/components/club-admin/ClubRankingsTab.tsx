@@ -9,7 +9,7 @@ import { RatingModelSandbox } from "@/components/club-admin/RatingModelSandbox";
 const VIEWS = ["ladder", "ratings", "activate", "model"] as const;
 type View = (typeof VIEWS)[number];
 
-/** One Club Rankings area: the ladder, the ratings, activation preview and the draft rating model. */
+/** One Club Rankings area: ladder, ratings, activation preview and standard formula. */
 export function ClubRankingsTab({ clubId }: { clubId: string }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const wanted = searchParams.get("view") as View | null;
@@ -27,7 +27,7 @@ export function ClubRankingsTab({ clubId }: { clubId: string }) {
         <TabsTrigger value="ladder">Ladder</TabsTrigger>
         <TabsTrigger value="ratings">Ratings</TabsTrigger>
         <TabsTrigger value="activate">Seed &amp; activate</TabsTrigger>
-        <TabsTrigger value="model">Rating model (draft)</TabsTrigger>
+        <TabsTrigger value="model">Rating formula</TabsTrigger>
       </TabsList>
       <TabsContent value="ladder"><LadderTab clubId={clubId} /></TabsContent>
       <TabsContent value="ratings" className="space-y-4"><RatingProposalCard clubId={clubId} pendingOnly /><RankingPointsTab clubId={clubId} /></TabsContent>

@@ -33,11 +33,11 @@ export function useClubRatings(clubId?: string | null, enabled = true) {
     queryFn: async (): Promise<Map<string, MemberRating>> => {
       const { data, error } = await (supabase as any)
         .from("club_member_ratings")
-        .select("club_member_id, rating, rated_results, seeded_from_ladder")
+        .select("club_member_id, rating, rating_exact, rated_results, seeded_from_ladder")
         .eq("club_id", clubId);
       if (error) throw error;
       const map = new Map<string, MemberRating>();
-      for (const r of data || []) map.set(r.club_member_id, { rating: Number(r.rating), rated_results: Number(r.rated_results), seeded_from_ladder: !!r.seeded_from_ladder });
+      for (const r of data || []) map.set(r.club_member_id, { rating: Number(r.rating_exact ?? r.rating), rated_results: Number(r.rated_results), seeded_from_ladder: !!r.seeded_from_ladder });
       return map;
     },
   });

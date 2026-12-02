@@ -5423,3 +5423,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Owner: Club Champs counts this once (club switch `rating_from_tournament_singles` stays off); only games from 3 Sep 2026; league singles included.
 - Data: previous pending proposal marked rejected; new pending proposal = 76 games (62 Club Champs singles from 3 Sep, 13 club league singles on 6 Oct, 1 ladder challenge), 70 players. Left out: 25 Club Champs games before 3 Sep, 9 walkovers, 4 games with a player not on the 3 Sep ladder (2 league: Zac Esterhuizen, Nicolize). No ratings changed.
 - UI: a pending proposal also shows on Club Rankings → Ratings (`RatingProposalCard pendingOnly`).
+
+
+### 2026-12-02 — Standard reviewed score-based rating formula approved
+- Willem selected the reviewed score-based formula for future rated games. Adopted score-based-1.0 (k=10, scale=575; 3-0/3-1/3-2 values .75/.65/.55; winner protected; independent ±10 caps), retaining club category switches and forfeit exclusions. Unsupported results, including Bells rally totals, never fall back to the old win/loss formula.
+- Migration 0575 adds exact two-decimal columns without changing legacy column types or existing row values; existing admin proposal writers remain compatible. Result identities dedupe aliases/retries; challenge rating runs after the confirmed row is stored. No reseeding, shared-person migration, live fixture/result edits, messages or historical recalculation.
+- Verification: 29 focused Vitest tests; disposable SQL tests exercise saved confirmation, exact 800-v-802 = +2.52/-2.52, unequal 920-v-690 changes, category-off/forfeit/unsupported/historical/tenant checks, private access and duplicate aliases. Signed-in Riverside calculator returns 802.52 / 799.48. Before/after digest unchanged for all 250 existing rating rows; rating history remains empty and one Nelspruit proposal remains pending. UI remains preview-only.

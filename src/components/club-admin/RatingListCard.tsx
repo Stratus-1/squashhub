@@ -35,7 +35,7 @@ export function RatingListCard({ clubId }: { clubId: string }) {
       const [ratingsRes, membersRes] = await Promise.all([
         (supabase as any)
           .from("club_member_ratings")
-          .select("club_member_id, rating, rated_results, seeded_from_ladder, updated_at")
+          .select("club_member_id, rating, rating_exact, rated_results, seeded_from_ladder, updated_at")
           .eq("club_id", clubId),
         (supabase as any)
           .from("club_members")
@@ -56,7 +56,7 @@ export function RatingListCard({ clubId }: { clubId: string }) {
           return {
             clubMemberId: r.club_member_id,
             name: member.name,
-            rating: Number(r.rating),
+            rating: Number(r.rating_exact ?? r.rating),
             ratedResults: Number(r.rated_results ?? 0),
             seededFromLadder: !!r.seeded_from_ladder && config?.rating_seeded_final !== false,
             ladderPosition: member.ladder_position ?? null,

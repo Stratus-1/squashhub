@@ -10,7 +10,7 @@ import { buildTestMatrix, calculateMatchRating, PROVISIONAL_RATING_MODEL, type R
 const signed = (n: number) => (n > 0 ? `+${n.toFixed(2)}` : n.toFixed(2));
 const tone = (n: number) => (n > 0 ? "text-emerald-600 dark:text-emerald-400" : n < 0 ? "text-destructive" : "text-muted-foreground");
 
-/** Try-out calculator for the draft rating model. Nothing typed here is saved or changes any rating. */
+/** Try-out calculator for the approved rating model. Nothing here saves player ratings. */
 export function RatingModelSandbox() {
   const [ratingA, setRatingA] = useState("920");
   const [ratingB, setRatingB] = useState("690");
@@ -30,13 +30,13 @@ export function RatingModelSandbox() {
     <div className="space-y-4">
       <Card className="p-4 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-sm font-semibold">Draft rating model</h3>
-          <Badge variant="outline" className="border-amber-500/60 text-amber-600 dark:text-amber-400">Provisional · {cfg.version}</Badge>
-          <Badge variant="outline">Not live</Badge>
+          <h3 className="text-sm font-semibold">Standard rating formula</h3>
+          <Badge variant="outline">Approved · {cfg.version}</Badge>
+          <Badge variant="outline">Calculator only</Badge>
         </div>
         <p className="text-xs text-muted-foreground">
           A try-out only. It uses who won, the games score and the two ratings before the match — never the points in each game.
-          No player's rating changes from anything on this page; today's ratings keep working as they do now until this model is approved.
+          No player's rating changes from anything on this page. Existing ratings are kept; historical proposals require separate admin approval.
         </p>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <div className="space-y-1">
@@ -62,7 +62,7 @@ export function RatingModelSandbox() {
             </Select>
           </div>
         </div>
-        <p className="text-xs text-muted-foreground">Reviewed formula: winner protection is on; changes are limited to {cfg.maxChange} points per player. Formula settings are not adjustable per club. Live adoption still requires approval.</p>
+        <p className="text-xs text-muted-foreground">Reviewed formula: winner protection is on; changes are limited to {cfg.maxChange} points per player. Formula settings are not adjustable per club.</p>
         {result ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" data-testid="sandbox-result">
             {([["Player A", result.a], ["Player B", result.b]] as const).map(([name, p]) => (
@@ -84,7 +84,7 @@ export function RatingModelSandbox() {
 
       <Card className="p-4 space-y-2">
         <h3 className="text-sm font-semibold">Test matrix</h3>
-        <p className="text-xs text-muted-foreground">Reference results for the draft model. Maximum change per match: {cfg.maxChange} points for each player.</p>
+        <p className="text-xs text-muted-foreground">Reference results for the standard formula. Maximum change per match: {cfg.maxChange} points for each player.</p>
         <Table>
           <TableHeader>
             <TableRow><TableHead>Scenario</TableHead><TableHead>Score</TableHead><TableHead className="text-right">Winner</TableHead><TableHead className="text-right">Loser</TableHead></TableRow>

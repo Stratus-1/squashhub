@@ -4,6 +4,8 @@ Last verified against the repository on 2026-08-25.
 
 ## System purpose
 
+The reviewed score-based rating formula (`score-based-1.0`) uses games won and pre-match ratings, with independent ±10 caps and winner protection. The existing private club rating writer remains authoritative; saved result scores are resolved server-side and unsupported scores/forfeits do not fall back to win/loss Elo. Formula approval does not activate shared-person migration, reseeding, or historical proposals. Additive `rating_exact` and history exact-value columns retain two decimals; legacy columns remain readable and existing historical values stay unchanged. Current club displays and seeding prefer exact values with a legacy fallback.
+
 External-player invitation contact completion uses token-bound `champ_actor_member` verification and audited, missing-only updates to the player's own `club_members` row. Public contact context exposes only missing-field booleans; existing contacts/account links, membership status and fees remain unchanged. No account or activation email is created by contact saving.
 
 Registration-only opening is an explicit public action recorded privately in `club_registration_openings`. The availability RPC reads its existence alongside existing SLA/trial gates; it does not create memberships, assign roles, sign agreements or change subscriptions. First-person registration then follows normal email verification and club approval.

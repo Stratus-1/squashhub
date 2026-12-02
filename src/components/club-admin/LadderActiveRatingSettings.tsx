@@ -98,6 +98,7 @@ export function LadderActiveRatingSettings({ clubId, draft, set, savedRatingEnab
         {draft.rating_enabled && (
           <>
             <p className="text-xs text-muted-foreground">Standard starting scale: {STANDARD_RATING_SEED.top}–{STANDARD_RATING_SEED.bottom} · the same for every club.</p>
+            <p className="text-xs text-muted-foreground">Standard formula: 3–0, 3–1 or 3–2 and the ratings before the match; at most 10 points change per player. Winners never lose rating points. Forfeits, walkovers and unsupported score formats do not count.</p>
             <div className="grid gap-3 sm:grid-cols-2">
               <Num label="Provisional until (results)" value={draft.rating_provisional_results} min={0} max={50}
                 onChange={(n) => set("rating_provisional_results", n)} hint="New and Unranked players start at the lowest rating." />

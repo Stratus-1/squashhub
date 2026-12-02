@@ -1,0 +1,15 @@
+DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated; END IF; END $$;
+DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role; END IF; END $$;
+CREATE TABLE club_members(id uuid PRIMARY KEY,club_id uuid);
+CREATE TABLE tournaments(id uuid PRIMARY KEY,club_id uuid);
+CREATE TABLE ladder_configs(club_id uuid PRIMARY KEY,rating_enabled boolean,rating_from_challenges boolean,rating_from_league_singles boolean,rating_from_tournament_singles boolean,rating_from_tournament_doubles boolean);
+CREATE TABLE club_member_ratings(club_member_id uuid PRIMARY KEY,club_id uuid,rating numeric(8,1),rated_results integer DEFAULT 0,updated_at timestamptz);
+CREATE TABLE club_member_rating_history(club_id uuid,club_member_id uuid,old_rating numeric(8,1),new_rating numeric(8,1),source text,source_id uuid);
+CREATE TABLE club_champs_matches(id uuid PRIMARY KEY,champ_id uuid,player_a_member_id uuid,player_b_member_id uuid,partner_a_member_id uuid,partner_b_member_id uuid,winner_member_id uuid,is_bye boolean DEFAULT false,forfeit_member_id uuid,status text,score text,game_scores text,scheduled_date date);
+CREATE TABLE platform_league_fixtures(id uuid PRIMARY KEY,fixture_date date);
+CREATE TABLE league_match_results(id uuid PRIMARY KEY,fixture_id uuid,home_player_member_id uuid,away_player_member_id uuid,home_player2_member_id uuid,away_player2_member_id uuid,winner text,is_forfeit boolean,home_games_won integer,away_games_won integer);
+CREATE TABLE matches(id uuid PRIMARY KEY,club_id uuid,player_a_member_id uuid,player_b_member_id uuid,winner_member_id uuid,confirmed boolean,disputed boolean,score text,game_scores text,match_date date,challenge_id uuid,source_type text);
+CREATE FUNCTION _ladder_rating_of(uuid,uuid) RETURNS numeric LANGUAGE sql AS $$ SELECT coalesce((SELECT rating FROM club_member_ratings WHERE club_id=$1 AND club_member_id=$2),800) $$;
+CREATE FUNCTION _ladder_unranked_check(uuid,uuid,text) RETURNS void LANGUAGE plpgsql AS $$ BEGIN RETURN; END $$;
+CREATE FUNCTION _ladder_start_rating(uuid,uuid) RETURNS numeric LANGUAGE sql AS $$ SELECT 800::numeric $$;

@@ -59,13 +59,13 @@ export function useMemberRankings(clubId?: string | null, memberId?: string | nu
         // One club rating: where ratings are on, the old points never show.
         const { data: ratings } = await (supabase as any)
           .from("club_member_ratings")
-          .select("club_member_id, rating")
+          .select("club_member_id, rating, rating_exact")
           .eq("club_id", clubId!);
         const ids = ((ratings ?? []) as any[]).map((r) => r.club_member_id);
         const { data: people } = ids.length
           ? await (supabase as any).from("club_members").select("id, gender").eq("club_id", clubId!).not("ladder_position", "is", null).in("id", ids)
           : { data: [] };
-        const byId = new Map(((ratings ?? []) as any[]).map((r) => [r.club_member_id, Number(r.rating)]));
+        const byId = new Map(((ratings ?? []) as any[]).map((r) => [r.club_member_id, Number(r.rating_exact ?? r.rating)]));
         const st = clubRatingStanding(((people ?? []) as any[]).map((m) => ({ id: m.id, gender: m.gender, rating: byId.get(m.id) as number })), memberId!, !!club?.mixed_ladder_enabled);
         if (st) out.club = { scope: "club", rank: st.rank, previousRank: null, points: st.rating, total: st.total, snapshotId: null, associationId: null, playerCode: null };
       } else if (club?.ranking_points_enabled) {

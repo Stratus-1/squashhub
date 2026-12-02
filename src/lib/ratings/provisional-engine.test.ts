@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { buildTestMatrix, calculateMatchRating, LIVE_SHARED_RATING_APPROVED, PROVISIONAL_RATING_MODEL } from "./provisional-engine";
+import { buildTestMatrix, calculateMatchRating, LIVE_SHARED_RATING_APPROVED, PROVISIONAL_RATING_MODEL, STANDARD_RATING_MODEL } from "./provisional-engine";
 
 const win = (winner: number, loser: number, lost: number, cfg = PROVISIONAL_RATING_MODEL) =>
   calculateMatchRating({ ratingA: winner, ratingB: loser, gamesA: 3, gamesB: lost }, cfg);
 
-describe("provisional rating model", () => {
-  it("is provisional and not approved for live updates", () => {
-    expect(PROVISIONAL_RATING_MODEL.status).toBe("provisional");
+describe("standard score-based rating model", () => {
+  it("is approved without authorizing shared-identity recalculation", () => {
+    expect(STANDARD_RATING_MODEL.status).toBe("approved");
+    expect(STANDARD_RATING_MODEL.version).toBe("score-based-1.0");
     expect(LIVE_SHARED_RATING_APPROVED).toBe(false);
   });
 
@@ -38,7 +39,7 @@ describe("provisional rating model", () => {
     expect(win(920, 690, 0).a.change).toBeCloseTo(0.35, 2);
     expect(win(920, 690, 0).b.change).toBeCloseTo(-0.35, 2);
     const oneGame = win(920, 690, 1);
-    expect(oneGame.a.change).toBe(0); // winner protected (pending decision)
+    expect(oneGame.a.change).toBe(0); // reviewed winner protection
     expect(oneGame.b.change).toBeCloseTo(0.65, 2);
     expect(oneGame.zeroSum).toBe(false);
     const twoGames = win(920, 690, 2);

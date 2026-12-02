@@ -8057,8 +8057,11 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          model_version: string | null
           new_rating: number
+          new_rating_exact: number | null
           old_rating: number | null
+          old_rating_exact: number | null
           source: string
           source_id: string | null
         }
@@ -8069,8 +8072,11 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          model_version?: string | null
           new_rating: number
+          new_rating_exact?: number | null
           old_rating?: number | null
+          old_rating_exact?: number | null
           source: string
           source_id?: string | null
         }
@@ -8080,8 +8086,11 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          model_version?: string | null
           new_rating?: number
+          new_rating_exact?: number | null
           old_rating?: number | null
+          old_rating_exact?: number | null
           source?: string
           source_id?: string | null
         }
@@ -8108,6 +8117,7 @@ export type Database = {
           club_member_id: string
           rated_results: number
           rating: number
+          rating_exact: number | null
           seeded_from_ladder: boolean
           updated_at: string
         }
@@ -8117,6 +8127,7 @@ export type Database = {
           club_member_id: string
           rated_results?: number
           rating: number
+          rating_exact?: number | null
           seeded_from_ladder?: boolean
           updated_at?: string
         }
@@ -8125,6 +8136,7 @@ export type Database = {
           club_member_id?: string
           rated_results?: number
           rating?: number
+          rating_exact?: number | null
           seeded_from_ladder?: boolean
           updated_at?: string
         }
@@ -24352,9 +24364,29 @@ export type Database = {
         }
         Returns: string
       }
+      _rating_games_from_score: { Args: { _score: string }; Returns: number[] }
       _rating_result_is_forfeit: {
         Args: { _source_id: string }
         Returns: boolean
+      }
+      _rating_saved_games: {
+        Args: {
+          _club_id: string
+          _member_id: string
+          _source: string
+          _source_id: string
+          _won: boolean
+        }
+        Returns: number[]
+      }
+      _rating_score_based_delta: {
+        Args: {
+          _loser_games: number
+          _opponent: number
+          _rating: number
+          _won: boolean
+        }
+        Returns: number
       }
       _settle_member_renewal_invoices: {
         Args: { _member: string }

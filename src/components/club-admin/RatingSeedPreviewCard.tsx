@@ -16,7 +16,7 @@ const isLady = (g?: string | null) => ["female", "ladies", "f"].includes((g || "
 
 /**
  * Preview of the starting ratings the current ladder order would give, and the explicit
- * "Seed & Activate Ratings" step. Activation stays locked until the rating model is approved.
+ * "Seed & Activate Ratings" step. Shared-identity activation has its own approval gate.
  */
 export function RatingSeedPreviewCard({ clubId }: { clubId: string }) {
   const { data: members = [] } = useClubMembers(clubId);
@@ -62,7 +62,7 @@ export function RatingSeedPreviewCard({ clubId }: { clubId: string }) {
     <Card className="p-4 space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-sm font-semibold">Seed &amp; activate ratings</h3>
-        <Badge variant="outline">{canActivate ? "Ready" : "Locked — awaiting approval"}</Badge>
+        <Badge variant="outline">{canActivate ? "Ready" : "Shared activation locked"}</Badge>
       </div>
       <p className="text-xs text-muted-foreground">
         All clubs use the same starting scale: {top} at the top and {bottom} at the bottom, evenly spaced by ranked ladder position. Arrange the ladder first (Ladder tab), then check the starting ratings below.
@@ -96,7 +96,7 @@ export function RatingSeedPreviewCard({ clubId }: { clubId: string }) {
         </div>
       ))}
       <div className="flex flex-wrap items-center justify-end gap-2">
-        {!canActivate && <p className="text-[11px] text-muted-foreground">Activation opens once the rating model is approved and switched on for this club.</p>}
+        {!canActivate && <p className="text-[11px] text-muted-foreground">The score-based formula is approved. Shared ratings across clubs and reseeding require separate activation approval.</p>}
         <Button size="sm" disabled={!canActivate || total === 0} onClick={() => setConfirmOpen(true)}>Seed &amp; Activate Ratings</Button>
       </div>
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>

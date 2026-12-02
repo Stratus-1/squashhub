@@ -7,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { fromExt, rpcExt } from "@/lib/supabase-ext";
 import { getGroupLabel } from "@/lib/tournament-formats/group-labels";
-import { chronological, daySlots, fillDay, gameSlotKey, isLocked, slotKey, gameSlot, moveProblem, inCategory, inPrimaryCategories, matchesPlayerName, type DailyGame, type DayPlan, type Slot } from "@/lib/tournaments/daily-schedule";
+import { chronological, daySlots, fillDay, gameSlotKey, isLocked, slotKey, gameSlot, moveProblem, inCategory, inPrimaryCategories, matchesPlayerName, restoreDayPlan, type DailyGame, type DayPlan, type Slot } from "@/lib/tournaments/daily-schedule";
 
 type Game = DailyGame & { group_number?: number | null; pool_number?: number | null };
 type Change = { id: string; date: string | null; time: string | null; courtId: number | null; expected: { date: string | null; time: string | null; courtId: number | null } };
@@ -74,6 +74,8 @@ export function DailyScheduleSection({ tournamentId }: Props) {
   const remainingSlots = days.filter((d) => d.date >= day).reduce((n, d) => n + daySlots(d, slotMin).length, 0)
     - games.filter((g) => g.scheduled_date && g.scheduled_date >= day && !isLocked(g)).length;
   const released = !!settings.released?.[day];
+  const dayName = day ? new Date(day + "T12:00").toLocaleDateString("en-ZA", { weekday: "short", day: "numeric", month: "short" }) : "this day";
+  const dayGames = games.filter((g) => g.scheduled_date === day && gameSlot(g) && !isLocked(g));
 
   const change = (g: Game, s: Slot | null): Change => ({ id: g.id, date: s?.date ?? null, time: s?.time ?? null, courtId: s?.courtId ?? null, expected: { date: g.scheduled_date ?? null, time: g.scheduled_time?.slice(0, 5) ?? null, courtId: g.court_id ?? null } });
   const saveChanges = async (changes: Change[]) => {
@@ -91,14 +93,9 @@ export function DailyScheduleSection({ tournamentId }: Props) {
   };
   const removeGames = (list: Game[]) => setPending({ title: "Return games to the list?", changes: list.filter((g) => !isLocked(g) && gameSlot(g)).map((g) => change(g, null)) });
   const restoreDefaults = () => {
-    const changes = (settings.defaults ?? []).flatMap((d) => {
-      const g = games.find((g) => g.id === d.id);
-      if (!g || isLocked(g)) return [];
-      const target = d.date && d.time && d.courtId != null ? { date: d.date, time: d.time, courtId: d.courtId } : null;
-      return gameSlotKey(g) === (target ? slotKey(target) : null) ? [] : [change(g, target)];
-    });
-    if (!changes.length) { toast.info("The default schedule is already in place."); return; }
-    setPending({ title: "Restore the original schedule?", changes });
+    const changes = restoreDayPlan(settings.defaults ?? [], games, day).flatMap((r) => { const g = games.find((g) => g.id === r.id); return g ? [change(g, r.target)] : []; });
+    if (!changes.length) { toast.info(`The default schedule for ${dayName} is already in place.`); return; }
+    setPending({ title: `Restore the default schedule for ${dayName}?`, changes });
   };
   const run = async (f: () => Promise<void>) => { setBusy(true); try { await f(); await load(); } catch (e: any) { toast.error(e.message ?? String(e)); } finally { setBusy(false); } };
 
@@ -143,9 +140,9 @@ export function DailyScheduleSection({ tournamentId }: Props) {
             <label className="flex items-center gap-1">Slot <input type="number" min={5} className="w-14 rounded border bg-background px-1 py-0.5" value={slotMin} onChange={(e) => setSlotMin(Number(e.target.value) || 25)} /> min</label>
             <span>{slots.length} slots · {slots.filter((s) => bySlot.has(slotKey(s))).length} filled</span>
             <span className="text-muted-foreground">{unscheduled.length} games left · {remainingSlots} free slots from this day on</span>
-            <Button size="sm" variant="outline" disabled={busy || !games.some((g) => gameSlot(g) && !isLocked(g))} onClick={() => removeGames(games)}>Remove all</Button>
-            <Button size="sm" variant="outline" disabled={busy || !settings.defaults} onClick={restoreDefaults}>Restore default</Button>
-            <Button size="sm" variant="outline" disabled={busy || !autoPool.length} onClick={autoFill}>Auto-fill day</Button>
+            <Button size="sm" variant="outline" disabled={busy || !dayGames.length} onClick={() => setPending({ title: `Remove all games on ${dayName}?`, changes: dayGames.map((g) => change(g, null)) })}>Remove all for the day</Button>
+            <Button size="sm" variant="outline" disabled={busy || !settings.defaults} onClick={restoreDefaults}>Restore default for the day</Button>
+            <Button size="sm" variant="outline" disabled={busy || !autoPool.length} onClick={autoFill}>{dayPrimary.length ? "Auto-fill day with primary categories" : "Auto-fill day"}</Button>
             {settings.enabled && <Button size="sm" disabled={busy} variant={released ? "outline" : "default"} onClick={() => toggle({ date: day, released: !released })}>{released ? "Unrelease day" : "Release day"}</Button>}
           </div>
           {mainCategories.length > 1 && <div className="flex flex-wrap items-center gap-x-3 gap-y-1" role="group" aria-label="Primary categories for the day">
@@ -154,7 +151,7 @@ export function DailyScheduleSection({ tournamentId }: Props) {
               <input type="checkbox" checked={dayPrimary.includes(c.value)} onChange={(e) => setPrimary({ ...primary, [day]: e.target.checked ? [...dayPrimary, c.value] : dayPrimary.filter((v) => v !== c.value) })} />
               {c.label}
             </label>)}
-            <span className="text-muted-foreground">{dayPrimary.length ? `Auto-fill day places only these: ${autoPool.length} game(s) not placed yet` : "None ticked: Auto-fill day uses every category"}</span>
+            <span className="text-muted-foreground">{dayPrimary.length ? `Auto-fill places only these on ${dayName}: ${autoPool.length} game(s) not placed yet` : "None ticked: Auto-fill day uses every category"}</span>
           </div>}
           {unscheduled.length > 0 && remainingSlots < unscheduled.length && <p className="text-destructive">Not enough free slots left for all unscheduled games.</p>}
           <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">

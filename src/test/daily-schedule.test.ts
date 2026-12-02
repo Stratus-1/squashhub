@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { chronological, daySlots, fillDay, clashAt, hiddenFromPlayers, moveProblem, gameSlot, inCategory, inPrimaryCategories, matchesPlayerName } from "@/lib/tournaments/daily-schedule";
+import { chronological, daySlots, fillDay, clashAt, hiddenFromPlayers, moveProblem, gameSlot, inCategory, inPrimaryCategories, matchesPlayerName, restoreDayPlan } from "@/lib/tournaments/daily-schedule";
 
 const day = { date: "2026-12-01", windows: [{ from: "18:00", to: "19:00" }], courtIds: ["1", "2"] };
 const g = (id: string, a: string, b: string, extra = {}) => ({ id, player_a_member_id: a, player_b_member_id: b, ...extra });
@@ -69,5 +69,28 @@ describe("primary categories for the day", () => {
   });
   it("uses every category when none is ticked", () => {
     expect(games.filter((g) => inPrimaryCategories(g, [])).length).toBe(3);
+  });
+});
+
+describe("restore default for the day", () => {
+  const defaults = [
+    { id: "a", date: "2026-12-01", time: "18:00", courtId: 1 },
+    { id: "b", date: "2026-12-02", time: "18:00", courtId: 1 },
+    { id: "c", date: null, time: null, courtId: null },
+  ];
+  const games = [
+    { id: "a", scheduled_date: "2026-12-01", scheduled_time: "18:25:00", court_id: 2 },
+    { id: "b", scheduled_date: "2026-12-02", scheduled_time: "19:00:00", court_id: 3 },
+    { id: "c", scheduled_date: "2026-12-01", scheduled_time: "18:00:00", court_id: 1 },
+    { id: "d", scheduled_date: "2026-12-03", scheduled_time: "18:00:00", court_id: 1 },
+  ];
+  it("changes only the chosen day", () => {
+    expect(restoreDayPlan(defaults, games, "2026-12-01")).toEqual([
+      { id: "a", target: { date: "2026-12-01", time: "18:00", courtId: 1 } },
+      { id: "c", target: null },
+    ]);
+  });
+  it("leaves played games alone", () => {
+    expect(restoreDayPlan(defaults, [{ ...games[0], status: "completed" }], "2026-12-01")).toEqual([]);
   });
 });

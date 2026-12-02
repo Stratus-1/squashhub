@@ -104,3 +104,21 @@ export function matchesPlayerName(g: DailyGame, query: string, names: ReadonlyMa
 export function inPrimaryCategories(g: { group_number?: number | null }, primary: readonly string[]): boolean {
   return !primary.length || primary.includes(String(g.group_number ?? ""));
 }
+
+export type DefaultSlot = { id: string; date: string | null; time: string | null; courtId: number | null };
+/**
+ * "Restore default for the day": only the chosen day changes. Games whose default slot is on that day go back to it;
+ * any other movable game sitting on that day returns to the unassigned list. Other days are never touched.
+ */
+export function restoreDayPlan(defaults: DefaultSlot[], games: DailyGame[], day: string): { id: string; target: Slot | null }[] {
+  const out: { id: string; target: Slot | null }[] = [];
+  const byId = new Map(defaults.map((d) => [d.id, d]));
+  for (const g of games) {
+    if (isLocked(g)) continue;
+    const d = byId.get(g.id);
+    const target = d && d.date === day && d.time && d.courtId != null ? { date: d.date, time: d.time.slice(0, 5), courtId: d.courtId } : null;
+    if (target) { if (gameSlotKey(g) !== slotKey(target)) out.push({ id: g.id, target }); }
+    else if (g.scheduled_date === day && gameSlot(g)) out.push({ id: g.id, target: null });
+  }
+  return out;
+}

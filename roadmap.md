@@ -1,5 +1,7 @@
 # Roadmap
-- [ ] Place Friday’s two Bernice 19:10 games — awaiting owner choice; both safely unassigned, the other 22 sheet games updated and Friday released. Public QR readback verified, scores/players unchanged.
+- [x] Day-schedule Excel/CSV import: court-grid or fixture-ID template, explicit unmatched-name resolution, final-plan clash validation and reviewed undoable allocation. Signed-in Uitsig three-game import saved and reimported as a no-op; phone/template checks and 30 tests pass. Screen preview-only; no automatic releases/messages.
+- [x] Supplied Friday Court 4 XB 6 / MB 7 swap: Mixed Neill/Bernice v Riaan/Lisa at 18:45 Court 4, Men Kelsey/Kirsten-Lee v Riaan/AJ at 19:10 Court 4; Ladies Adele/Jeanine v Bernice/Michelle placed at 19:10 Court 2. All other fixture fields, games, releases and messaging settings verified unchanged.
+- [x] Friday’s Bernice clash resolved by the owner's Court 4 swap; both previously unassigned games now placed, Friday remains released.
 - [x] Uitsig ordinary tournament programme now shows only released days even for organizers; full planning games remain in Manage → Daily schedule. Signed-in No Frills shows Wednesday/Thursday/Friday, no Saturday; 18 tests pass. Display fix preview-only.
 - [x] No Frills Thursday 3 December: updated to the owner’s 27-game XLSX through stale-checked organizer actions and released only Thursday; two omitted Thursday games returned to unassigned and two Friday games moved per the sheet. Results/players unchanged; no court/player clashes; public QR shows 27 Thursday games.
 - [x] Court print/download: defaults to viewed tournament; tournament/date/court selection shared by print and CSV. Signed-in No Frills 2 Dec Court 1 output excluded other tournaments; five focused tests pass.

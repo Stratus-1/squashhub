@@ -124,7 +124,12 @@ export function DatesCourtsTimesSection({ clubId, tournamentId, period, reloadKe
                   <div className="text-sm font-bold">{fmt(d.date)}</div>
                   {released[d.date] && <span className="rounded-full border border-primary px-2 py-0.5 text-[11px] font-semibold text-primary">Released to players</span>}
                   {count > 0 && <span className="text-muted-foreground">{count} game{count === 1 ? "" : "s"} placed</span>}
-                  <Button variant="ghost" size="icon" className="ml-auto h-7 w-7" aria-label={`Remove ${fmt(d.date)}`} onClick={() => setDays(days.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></Button>
+                  <Button variant="ghost" size="icon" className="ml-auto h-7 w-7" aria-label={`Remove ${fmt(d.date)}`} onClick={() => {
+                    // Each day stands alone: name the day and ask first, because the next day slides up under the
+                    // pointer once this one is gone and a second click would otherwise remove that one too.
+                    if (!window.confirm(`Remove ${d.date ? fmt(d.date) : "this day"}?${count ? ` Its ${count} placed game${count === 1 ? "" : "s"} are dealt with when you save.` : ""} Other days are not affected.`)) return;
+                    setDays((all) => all.filter((x) => x !== d));
+                  }}><Trash2 className="h-4 w-4" /></Button>
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
                   <div className="space-y-1"><Label>Date</Label><Input type="date" aria-label={`Date of day ${i + 1}`} value={d.date} onChange={(e) => upd(i, { date: e.target.value })} /></div>

@@ -16,6 +16,6 @@ describe("pending draw notices", () => {
   });
   it("Off skips the prompt; default asks", () => {
     expect(drawNotifyOn({ draw_notify: false })).toBe(false);
-    expect(drawNotifyOn({})).toBe(true);
+    expect(drawNotifyOn({})).toBe(false);
   });
 });

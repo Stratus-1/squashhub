@@ -1657,12 +1657,12 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
         feeCents, confirmNeedsPay: fee.has ? fee.confirmNeedsPay !== false : undefined, partnerPay: fee.has && dblUnits.length ? fee.doublesCover : undefined, paymentMethods: fee.has ? chosenMethods : [], partnerMode: pms.length && pms.every((p) => p === pms[0]) ? pms[0] : null, entrants,
         waGroup: wa.use === null ? undefined : waUrl ? { url: waUrl, include: wa.include, name: a.name || "Tournament" } : null,
         drawChannels: msg.channels.filter(chAvail),
-        drawNotify: a.drawNotify === "auto" ? "auto" : a.drawNotify !== false,
+        drawNotify: a.drawNotify === "auto" ? "auto" : a.drawNotify === true,
         ladderAffects: a.ladderAffects, avoidBackToBack: a.scheduling?.avoidBackToBack ?? true, eventLevel: (a.scope === "zone" ? "regional" : a.scope) ?? undefined, allowExternalEntries: a.allowExternalEntries,
         // A Zone event is owned by the zone the organiser picked, so its invitations and
         // entry rules cover every district under it — not just the body that created it.
         ownerOrgId: a.scope === "zone" ? (a.zoneId ?? ownZone?.id ?? null) : ownOrgId ?? null,
-        resultNotify: am.on === null ? undefined : am.on && am.channels.length ? { scope: am.scope, channels: am.channels.filter((c) => chAvail(c as Channel)) } : { scope: "never", channels: [] },
+        resultNotify: am.on && am.channels.length ? { scope: am.scope, channels: am.channels.filter((c) => chAvail(c as Channel)) } : { scope: "never", channels: [] },
         categoryTypes: units.map((u) => { const t = String(u.categoryType ?? "open").toLowerCase(); return t === "men" ? "mens" : (["mens", "ladies", "mixed", "open"].includes(t) ? t : "open"); }),
         divisions: units.map((u) => { const sc = scoringFor(u.key); return { leagueIds: eligOf(u.key).mode === "leagues" ? eligOf(u.key).leagueIds : [], gender: u.categoryType, label: `${u.key.split("::").join(" › ")} · ${u.disc ? PLAY_LABEL[u.disc] : "Singles or Doubles?"}` /* unit identity — downstream matches on it; display names resolve via categoryLabels */, matchType: u.disc === "doubles" ? "doubles" as const : "singles" as const, serving: a.serving === undefined ? undefined : u.disc === "doubles" ? a.serving[u.key] ?? null : null, feeCents: fee.has ? Math.round((Number(feeFor(u.key)) || 0) * 100) : null, scoring: sc ? { mode: sc.mode, pointsPerGame: sc.pointsPerGame, bestOf: sc.bestOf, playAllGames: sc.playAllGames ?? false, winCondition: sc.winCondition, playoffPointsPerGame: sc.playoffPointsPerGame ?? null, playoffMatchFormat: sc.playoffMatchFormat ?? null, slotMinutes: sc.mode === "time_capped_points" ? slotMinutes(sc) || null : null, breakMinutes: sc.mode === "time_capped_points" && Number(sc.timeCapPlay) > 0 ? Math.max(0, Number(sc.timeCapBreak) || 0) : null } : null }; }),
       });
@@ -2448,19 +2448,19 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                   </div>
                   <div className="space-y-2 rounded-md border p-3">
                     <SectionHead>Draw notifications</SectionHead>
-                    <p className="text-[11px] text-muted-foreground">A draw notice goes to a player only once their match is confirmed — both players known (including later Swiss rounds and knockout winners), never for an empty "Position vs Position" slot. It names the opponent and round, and the court, date and time if set (or the play-by date). <b>Automatic</b>: sent once per match as soon as it is confirmed. <b>Prompt me to send</b>: you are asked to approve; choose Later and send any time from the tournament page. <b>Off</b>: no draw notices or prompts.</p>
+                    <p className="text-[11px] text-muted-foreground">A draw notice goes to a player only once their match is confirmed — both players known (including later Swiss rounds and knockout winners), never for an empty "Position vs Position" slot. It names the opponent and round, and the court, date and time if set (or the play-by date). <b>Automatic</b>: sent once per match as soon as it is confirmed. <b>Prompt me to send</b>: you are asked to approve; choose Later and send any time from the tournament page. <b>Off</b> (the default): no draw notices or prompts until you switch one of the others on.</p>
                     <div className="flex flex-wrap gap-1">{([["auto", "Automatic"], [true, "Prompt me to send"], [false, "Off"]] as const).map(([v, l]) => {
-                      const cur = a.drawNotify === "auto" ? "auto" : a.drawNotify !== false;
+                      const cur = a.drawNotify === "auto" ? "auto" : a.drawNotify === true;
                       return <button key={l} type="button" aria-pressed={cur === v} onClick={() => setA((prev) => ({ ...prev, drawNotify: v }))}
                         className={cn("rounded-full border px-3 py-1 text-xs", cur === v ? "border-primary bg-primary font-semibold text-primary-foreground" : "border-border")}>{l}</button>; })}</div>
-                    {a.drawNotify !== false && !msg.channels.filter(chAvail).some((c) => c !== "sms") && <p className="text-xs text-destructive">Choose at least one message channel above, otherwise nobody is told about the draw.</p>}
+                    {(a.drawNotify === true || a.drawNotify === "auto") && !msg.channels.filter(chAvail).some((c) => c !== "sms") && <p className="text-xs text-destructive">Choose at least one message channel above, otherwise nobody is told about the draw.</p>}
                   </div>
                   <div className="space-y-2 rounded-md border p-3">
                     <SectionHead>After-match notifications</SectionHead>
                     <p className="text-[11px] text-muted-foreground">When a result is recorded, players can automatically get a message: the winner gets congratulations and who they play next, the other player gets the result (and, in a knockout, that they're out). Uses SquashHub's existing tournament result messages, including the semifinal and final wording.</p>
                     <div className="flex flex-wrap gap-1">{([[false, "Off"], [true, "On"]] as const).map(([v, l]) => (
-                      <button key={l} type="button" aria-pressed={am.on === v} onClick={() => setAm({ on: v })}
-                        className={cn("rounded-full border px-3 py-1 text-xs", am.on === v ? "border-primary bg-primary font-semibold text-primary-foreground" : "border-border")}>{l}</button>))}</div>
+                      <button key={l} type="button" aria-pressed={!!am.on === v} onClick={() => setAm({ on: v })}
+                        className={cn("rounded-full border px-3 py-1 text-xs", !!am.on === v ? "border-primary bg-primary font-semibold text-primary-foreground" : "border-border")}>{l}</button>))}</div>
                     {am.on && <div className="space-y-1 text-xs">
                       <div className="flex flex-wrap gap-1">{(["in_app", "email", "whatsapp", "sms"] as Channel[]).map((c) => {
                         const ok = chAvail(c); const on = ok && am.channels.includes(c);

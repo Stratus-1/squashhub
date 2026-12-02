@@ -14,6 +14,7 @@ describe("draw emails respect the current tournament switch", () => {
   });
   it("preserves enabled explicit draw sends", async () => {
     expect(await drawEmailAllowed(legacy, async () => [{ beta_lifecycle: { draw_notify: true } }])).toBe(true);
+    expect(await drawEmailAllowed(legacy, async () => [{ beta_lifecycle: {} }])).toBe(false);
   });
   it("does not change booking, entry or authentication emails", async () => {
     const lookup = vi.fn();

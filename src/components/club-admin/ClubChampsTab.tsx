@@ -2061,7 +2061,7 @@ export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = nu
   /** Rotating doubles: player pairs that must never be drawn as partners. */
   const [rotationAvoidPairs, setRotationAvoidPairs] = useState<string[][]>([]);
   const [rotationStrengthMode, setRotationStrengthMode] = useState<"any" | "mixed" | "balanced">("mixed");
-  const [resultNotifyScope, setResultNotifyScope] = useState<ResultNotifyScope>("all");
+  const [resultNotifyScope, setResultNotifyScope] = useState<ResultNotifyScope>("never");
   const [resultNotifyChannels, setResultNotifyChannels] = useState<ResultNotifyChannel[]>(["email"]);
   const [resultNotifyForfeits, setResultNotifyForfeits] = useState(false);
   const [resultVerifyEmail, setResultVerifyEmail] = useState(true);

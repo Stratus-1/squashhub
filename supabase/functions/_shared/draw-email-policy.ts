@@ -24,7 +24,7 @@ export async function drawEmailAllowed(
   const tournaments = await lookup({ id, name, clubId: context.clubId });
   if (tournaments.length !== 1) return false;
   const mode = tournaments[0].beta_lifecycle?.draw_notify;
-  return mode !== false && mode !== "off";
+  return mode === true || mode === "prompt" || mode === "auto";
 }
 
 export async function checkDrawEmailPolicy(client: any, context: DrawEmailContext): Promise<boolean> {

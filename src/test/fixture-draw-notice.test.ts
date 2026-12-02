@@ -4,7 +4,7 @@ import { isOpenNoticeState, splitOpenNotices } from "@/lib/tournaments/fixture-d
 
 describe("draw notice mode", () => {
   it("maps saved values; default stays Prompt (existing behaviour)", () => {
-    expect(drawNoticeMode({})).toBe("prompt");
+    expect(drawNoticeMode({})).toBe("off");
     expect(drawNoticeMode({ draw_notify: true })).toBe("prompt");
     expect(drawNoticeMode({ draw_notify: "auto" })).toBe("auto");
     expect(drawNoticeMode({ draw_notify: false })).toBe("off");
@@ -12,7 +12,7 @@ describe("draw notice mode", () => {
   it("legacy round prompt only runs in Prompt mode", () => {
     expect(drawNotifyOn({ draw_notify: "auto" })).toBe(false);
     expect(drawNotifyOn({ draw_notify: false })).toBe(false);
-    expect(drawNotifyOn(undefined)).toBe(true);
+    expect(drawNotifyOn(undefined)).toBe(false);
   });
 });
 describe("open fixture notices", () => {

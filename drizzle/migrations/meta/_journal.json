@@ -4005,6 +4005,13 @@
       "when": 1796193149667,
       "tag": "0571_club_constitution_summaries",
       "breakpoints": true
+    },
+    {
+      "idx": 572,
+      "version": "7",
+      "when": 1796195763781,
+      "tag": "0572_tournament_messages_off_by_default",
+      "breakpoints": true
     }
   ]
 }

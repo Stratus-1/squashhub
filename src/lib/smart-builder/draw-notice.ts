@@ -47,11 +47,11 @@ const scopeQuery = (tournamentId: string, scope: DrawScope) => {
   if (scope.stageKey) q = q.eq("stage_key", scope.stageKey);
   return q;
 };
-/** Draw notification mode: "auto" (send each newly confirmed fixture), "prompt" (default, ask the organiser), "off". */
+/** Draw notification mode: "auto" (send each newly confirmed fixture), "prompt" (ask the organiser), "off" (default: nothing until the organiser switches it on). */
 export type DrawNoticeMode = "auto" | "prompt" | "off";
 export function drawNoticeMode(betaLifecycle: any): DrawNoticeMode {
   const v = betaLifecycle?.draw_notify;
-  return v === "auto" ? "auto" : v === false || v === "off" ? "off" : "prompt";
+  return v === "auto" ? "auto" : v === true || v === "prompt" ? "prompt" : "off";
 }
 /** The legacy round-level "Send draw to players now?" prompt only runs in Prompt mode (Automatic sends per fixture server-side). */
 export function drawNotifyOn(betaLifecycle: any): boolean { return drawNoticeMode(betaLifecycle) === "prompt"; }

@@ -5,7 +5,7 @@ vi.mock("@/lib/smart-builder/step-handover", () => ({ entryPayLinks: vi.fn(), em
 import { drawNotifyOn, drawNoticeKey, drawNoticeSent, drawNoticeRecipients } from "@/lib/smart-builder/draw-notice";
 describe("draw notice setting and scope", () => {
   it("Ask me after each draw is default; only explicit Off skips the prompt", () => {
-    expect(drawNotifyOn(null)).toBe(true);
+    expect(drawNotifyOn(null)).toBe(false);
     expect(drawNotifyOn({ draw_notify: true })).toBe(true);
     expect(drawNotifyOn({ draw_notify: false })).toBe(false);
   });

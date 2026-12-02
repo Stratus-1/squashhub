@@ -2252,7 +2252,17 @@ export default function Tournaments() {
                     <CardTitle className="text-base flex items-center gap-2">
                       <Calendar className="w-4 h-4" /> Tournament Games
                     </CardTitle>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      {(isClubAdmin || canManageChamps) && !md && champs.length > 0 && (() => {
+                        // Shortcut for organisers: straight to Manage for the tournament on screen (the list when several are shown).
+                        const manageId = champFilter !== "all" ? champFilter : pilotChampId ?? (champs.length === 1 ? champs[0].id : null);
+                        return (
+                          <Button size="sm" className="gap-1 h-7" title="Open Manage Tournament (organisers only)"
+                            onClick={() => navigate(manageId ? `/club-admin?tab=champs&manage=${manageId}` : "/club-admin?tab=champs")}>
+                            <Settings2 className="w-3.5 h-3.5" /> Manage Tournament
+                          </Button>
+                        );
+                      })()}
                       {isClubAdmin && champs.length > 0 && (
                         <Button
                           variant="outline"

@@ -13,7 +13,7 @@ import { StepInformPanel } from "./StepInformPanel";
 import { StepInvitePanel } from "./StepInvitePanel";
 import { StepGenerateDrawPanel } from "./StepGenerateDrawPanel";
 import { MatchDayAccessCard } from "@/components/match-day/MatchDayAccessCard";
-import { QrCode } from "lucide-react";
+import { QrCode, Eye } from "lucide-react";
 import { StepRunOverview } from "./StepRunOverview";
 import { DailyScheduleSection } from "./DailyScheduleSection";
 import { DatesCourtsTimesSection } from "./DatesCourtsTimesSection";
@@ -136,7 +136,10 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
           <p className="text-xs text-muted-foreground">{h.kind === "period" ? "Club Championships" : "Once-off / weekend"}</p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2 self-start md:mt-2">
-          <Button variant="default" className="shrink-0" onClick={onBack}><ListChecks className="mr-1 h-4 w-4" />All tournaments</Button>
+          <Button asChild variant="default" className="shrink-0" title="Open the tournament page players see: fixtures, standings and results">
+            <Link to={`/tournaments?champ=${tournamentId}`}><Eye className="mr-1 h-4 w-4" />View fixtures &amp; standings</Link>
+          </Button>
+          <Button variant="outline" className="shrink-0" onClick={onBack}><ListChecks className="mr-1 h-4 w-4" />All tournaments</Button>
           <Button variant="outline" className="shrink-0" onClick={() => askEdit()}><Pencil className="mr-1 h-4 w-4" />Edit tournament setup</Button>
         </div>
       </div>

@@ -13,7 +13,7 @@ import { StepInformPanel } from "./StepInformPanel";
 import { StepInvitePanel } from "./StepInvitePanel";
 import { StepGenerateDrawPanel } from "./StepGenerateDrawPanel";
 import { MatchDayAccessCard } from "@/components/match-day/MatchDayAccessCard";
-import { QrCode, Eye } from "lucide-react";
+import { QrCode, Eye, Shuffle } from "lucide-react";
 import { StepRunOverview } from "./StepRunOverview";
 import { DailyScheduleSection } from "./DailyScheduleSection";
 import { DatesCourtsTimesSection, ProvisionalDrawCard } from "./DatesCourtsTimesSection";
@@ -68,6 +68,7 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
   const [regs, setRegs] = useState<{ rows: RegRow[]; feeCents: number; invitedCount?: number; entries?: EntryGroup[] | null } | null>(null);
   const [showRegs, setShowRegs] = useState(false);
   const [view, setView] = useState<LifecycleKey | null>(null);
+  const [drawOpen, setDrawOpen] = useState(true);
   const [payDlg, setPayDlg] = useState<any>(null);
   const openPayments = async () => { const { data } = await fromExt("club_champs").select("*").eq("id", tournamentId).maybeSingle(); if (data) setPayDlg(data); };
   const [_unpaidOk, _setUnpaidOk] = useState(false);
@@ -148,13 +149,22 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
       onGenerated={() => { if (h.stage === "generate") advance("generate", "activate"); setPendingTick((n) => n + 1); }} />
   ) : null;
   const dailySection = !qrOpen && cur >= lifecycleIndex("generate")
-    ? <DailyScheduleSection tournamentId={tournamentId} reloadKey={pendingTick + daysTick * 1000}
-        top={drawFirst && drawPanel ? <>
-          <div className="text-sm font-semibold">Draw &amp; fixtures</div>
-          {drawPanel}
-          <ProvisionalDrawCard tournamentId={tournamentId} reloadKey={pendingTick + daysTick * 1000} onChanged={() => { setDaysTick((n) => n + 1); setPendingTick((n) => n + 1); }} />
-        </> : undefined} />
+    ? <DailyScheduleSection tournamentId={tournamentId} reloadKey={pendingTick + daysTick * 1000} />
     : null;
+  // Pilot: draw generation is its own collapsible box between Dates, courts & times and the Daily schedule.
+  // The panel stays mounted while closed so the draw-message section it feeds keeps showing.
+  const drawSection = !qrOpen && drawFirst && drawPanel ? (
+    <Card className="border-primary/50"><CardContent className="space-y-3 p-4 text-xs">
+      <Button variant="ghost" aria-expanded={drawOpen} className="flex h-auto w-full items-center justify-between rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-500 hover:text-white" onClick={() => setDrawOpen(!drawOpen)}>
+        <span className="flex items-center gap-2"><Shuffle className="h-4 w-4" />Draw generation</span><span>{drawOpen ? "Hide ▲" : "Open ▼"}</span>
+      </Button>
+      <div className={drawOpen ? "space-y-3" : "hidden"}>
+        <p className="text-muted-foreground">Once the days, courts, times and primary categories above are saved, generate the provisional draw here. Then adjust it in the Daily schedule below.</p>
+        {drawPanel}
+        <ProvisionalDrawCard tournamentId={tournamentId} reloadKey={pendingTick + daysTick * 1000} onChanged={() => { setDaysTick((n) => n + 1); setPendingTick((n) => n + 1); }} />
+      </div>
+    </CardContent></Card>
+  ) : null;
 
   return (
     <div className="tournament-admin space-y-4">
@@ -219,6 +229,7 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
       {!qrOpen && dayPlanPilot(clubId) && <DatesCourtsTimesSection clubId={clubId} tournamentId={tournamentId} period={h.kind === "period"} reloadKey={pendingTick} onEditSchedule={() => onEditSetup("Schedule")} onChanged={() => setDaysTick((n) => n + 1)} />}
 
       {/* Pilot: the draw step (generate, provisional draw, confirm) and the Daily schedule share the second box, above the stage panel. */}
+      {drawSection}
       {drawFirst && dailySection}
 
       {/* The link & QR tab shows only the link card; the stage panel (incl. Generate draw & fixtures) is hidden so nothing is duplicated. */}

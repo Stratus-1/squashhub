@@ -389,3 +389,5 @@
 - [x] Manage Tournament (pilot): each collapsible section (Dates/courts/times, Daily schedule, Draw message, Player Notifications) gets its own header colour
 
 - [x] Removed playing-day refresh (2 Dec): saved date changes immediately refresh draw validation and capacity; 1–2 December absent in signed-in Riverside check. No hosted changes; preview only.
+
+- [x] Manage Tournament (pilot, 2 Dec): draw step always shown once the tournament reached Generate draw, in its own collapsible "Draw generation" section between Dates and Daily schedule. Preview only.

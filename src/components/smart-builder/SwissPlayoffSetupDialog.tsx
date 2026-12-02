@@ -18,6 +18,8 @@ export function SwissPlayoffSetupDialog({ champId, spec, status, tournament, div
   champId: string; spec: TournamentSpec; status: StageStatus; tournament: any; division: SpecDivision; source: PlannedStage;
   exec: Exec; nameOf: (id: string | null) => string; onClose: () => void; onDone: () => void;
 }) {
+  // Keep the club chosen in the address so setup opens for the same club.
+  const clubParam = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("club") : null;
   const { data: order, error, isLoading } = useQuery({
     queryKey: ["setup-swiss-order", champId, status.divisionKey, source.id],
     queryFn: async () => {
@@ -101,7 +103,7 @@ export function SwissPlayoffSetupDialog({ champId, spec, status, tournament, div
         <p className="text-xs text-muted-foreground">Final Swiss standings: wins → Buchholz → Sonneborn-Berger → seed. Generation checks the latest results again.</p>
       </div>}
       <div data-testid="inherited-match-format" className="border-t border-border pt-2"><p>Match format: {scoring.ok ? scoring.text : "Not confirmed"} — inherited from {division.label}</p></div>
-      <Link className="text-primary underline" to={`/club-admin?club=riverside&tab=champs&setup=${champId}`}>{saved.existing ? "Edit Tournament Setup" : "Return to Tournament Setup"}</Link>
+      <Link className="text-primary underline" to={`/club-admin?tab=champs&setup=${champId}${clubParam ? `&club=${encodeURIComponent(clubParam)}` : ""}`}>{saved.existing ? "Edit Tournament Setup" : "Return to Tournament Setup"}</Link>
       <p className="text-xs text-muted-foreground">To change the scoring format or confirm qualification, edit this category in Tournament Setup.</p>
       <p>Scheduled: {saved.existing?.schedule.date ?? saved.existing?.schedule.deadline ?? saved.schedule?.date ?? saved.schedule?.deadline ?? plan?.date ?? plan?.deadline ?? "Not set"}</p>
       <p className="text-muted-foreground">{(saved.schedule?.timeFrom ?? plan?.from) ? `${saved.schedule?.timeFrom ?? plan?.from}–${saved.schedule?.timeTo ?? plan?.to ?? ""} · ` : ""}{(saved.existing?.schedule.courtIds ?? saved.schedule?.courtIds ?? plan?.courtIds)?.length ?? 0} saved courts</p>

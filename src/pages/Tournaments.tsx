@@ -494,6 +494,11 @@ export default function Tournaments() {
     if (typeof window === "undefined") return "all";
     return new URLSearchParams(window.location.search).get("champ") ?? "all";
   });
+  // A ?champ= that is not one of this page's tournaments (e.g. left over from another club) shows everything instead of an empty list.
+  useEffect(() => {
+    if (champsLoading || !(allChamps as any[]).length || champFilter === "all") return;
+    if (!(allChamps as any[]).some((c: any) => c.id === champFilter)) setChampFilter("all");
+  }, [champsLoading, allChamps, champFilter]);
   // Pilot: counts/options derive ONLY from the selected tournament (no cross-tournament leakage).
   const scopedUpcoming = (fixturesPilot && champFilter !== "all" ? upcomingMatches.filter((m: any) => m.champ_id === champFilter) : upcomingMatches)
     .filter((m: any) => m.projected || !isProvisionalSwissSlot(m, champById.get(m.champ_id)));
@@ -2256,7 +2261,7 @@ export default function Tournaments() {
                       {(isClubAdmin || canManageChamps) && !md && champs.length > 0 && (() => {
                         // Shortcut for organisers: straight to Manage for the tournament on screen (the list when several are shown).
                         // Only a tournament of THIS club: a ?champ= left in the address from another club must never be opened in Manage.
-                        const own = (id: string | null) => (id && [...champs, ...pastChamps].some((c: any) => c.id === id) ? id : null);
+                        const own = (id: string | null) => (id && [...champs, ...pastChamps].some((c: any) => c.id === id && c.club_id === clubId) ? id : null);
                         const manageId = own(champFilter) ?? own(pilotChampId) ?? (champs.length === 1 ? champs[0].id : null);
                         return (
                           <Button size="sm" className="gap-1 h-7" title="Open Manage Tournament (organisers only)"

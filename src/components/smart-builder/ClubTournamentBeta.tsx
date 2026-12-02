@@ -7,6 +7,7 @@ import { clearDraft, readDraft } from "@/lib/smart-builder/step-storage";
 import { StepTournamentManagement } from "./StepTournamentManagement";
 import { TemplatePicker } from "./StepTemplates";
 import { Button } from "@/components/ui/button";
+import { fromExt } from "@/lib/supabase-ext";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { ClubChampsTab } from "@/components/club-admin/ClubChampsTab";
 
@@ -50,6 +51,19 @@ export function ClubTournamentBeta({ clubId, clubName, renderList }: {
     if (managing) next.set("manage", managing); else next.delete("manage");
     setSearchParams(next, { replace: true });
   }, [managing]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ?setup=<id> may only open a tournament of THIS club; a link left over from another club shows this club's list.
+  useEffect(() => {
+    const setupId = searchParams.get("setup");
+    if (!setupId) return;
+    let active = true;
+    fromExt("club_champs").select("id").eq("id", setupId).eq("club_id", clubId).maybeSingle().then(({ data, error }: any) => {
+      if (!active || error || data) return;
+      setStepByStepOpen(false); setEditTid(null); setEditAt(null);
+      const next = new URLSearchParams(searchParams); next.delete("setup"); next.delete("step");
+      setSearchParams(next, { replace: true });
+    });
+    return () => { active = false; };
+  }, [clubId]); // eslint-disable-line react-hooks/exhaustive-deps
   const [picker, setPicker] = useState<"mine" | "prebuilt" | null>(null);
   const [draftId, setDraftId] = useState<string | null>(null);
   const [removeTarget, setRemoveTarget] = useState<"draft" | null>(null);

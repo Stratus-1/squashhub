@@ -126,3 +126,28 @@ describe("round-date-only games", () => {
     expect(hiddenFromPlayers({ ...g, scheduled_time: "18:00" }, true, { "2026-12-01": "x" })).toBe(false);
   });
 });
+
+describe("rest between games (Manage → Draw generation)", () => {
+  const day = { date: "2026-12-03", windows: [{ from: "18:00", to: "19:40" }], courtIds: [1] };
+  const mk = (id: string, a: string, b: string) => ({ id, player_a_member_id: a, player_b_member_id: b });
+  const games = [mk("g1", "p1", "p2"), mk("g2", "p1", "p3"), mk("g3", "p4", "p5")];
+  const times = (rest?: any) => Object.fromEntries(fillDay(games, daySlots(day, 25), games, new Set(), rest).placed.map((p) => [p.id, p.slot.time]));
+
+  it("no restriction places a player back-to-back", () => {
+    expect(times()).toEqual({ g1: "18:00", g2: "18:25", g3: "18:50" });
+  });
+  it("avoid keeps a slot between a player's games when there is room", () => {
+    expect(times({ pref: "avoid", minutes: 25 })).toEqual({ g1: "18:00", g2: "18:50", g3: "18:25" });
+  });
+  it("avoid still places the game back-to-back when nothing else is free", () => {
+    const two = games.slice(0, 2);
+    const r = fillDay(two, daySlots({ ...day, windows: [{ from: "18:00", to: "18:50" }] }, 25), two, new Set(), { pref: "avoid", minutes: 25 });
+    expect(r.placed.map((p) => p.slot.time)).toEqual(["18:00", "18:25"]);
+  });
+  it("required rest leaves the game unplaced rather than breaking the rule", () => {
+    const two = games.slice(0, 2);
+    const r = fillDay(two, daySlots({ ...day, windows: [{ from: "18:00", to: "18:50" }] }, 25), two, new Set(), { pref: "one", minutes: 25 });
+    expect(r.unplaced).toEqual(["g2"]);
+    expect(times({ pref: "two", minutes: 25 }).g2).toBe("19:15");
+  });
+});

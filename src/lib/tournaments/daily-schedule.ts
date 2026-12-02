@@ -59,15 +59,32 @@ export function clashAt(g: DailyGame, date: string, time: string, all: DailyGame
   return all.some((o) => o.id !== g.id && o.scheduled_date === date && o.scheduled_time?.slice(0, 5) === time.slice(0, 5) && players(o).some((p) => mine.has(p)));
 }
 
-/** Places games into the earliest free, clash-free slots of the day. Returns assignments + games that did not fit. */
-export function fillDay(picked: DailyGame[], slots: Slot[], all: DailyGame[], busy: Set<string> = new Set()) {
+/** Manage → Draw generation "Rest between games" (`scheduling_prefs.rest`) as the day allocator reads it; `minutes` = one slot. */
+export type RestRule = { pref?: "none" | "avoid" | "one" | "two" | null; minutes: number };
+
+/** Someone in `g` starts another game on that date within `gap` minutes of `time` (gap = slots of rest × slot length). */
+export function tooClose(g: DailyGame, date: string, time: string, all: DailyGame[], gap: number): boolean {
+  if (!(gap > 0)) return false;
+  const mine = new Set(players(g)), at = toMin(time);
+  return all.some((o) => o.id !== g.id && o.scheduled_date === date && !!o.scheduled_time && Math.abs(toMin(o.scheduled_time) - at) <= gap && players(o).some((p) => mine.has(p)));
+}
+
+/**
+ * Places games into the earliest free, clash-free slots of the day. Returns assignments + games that did not fit.
+ * `rest`: "one"/"two" never place a player within that many slots of another of their games (the game stays
+ * unplaced instead); "avoid" prefers a slot that is not back-to-back and falls back to any clash-free slot.
+ */
+export function fillDay(picked: DailyGame[], slots: Slot[], all: DailyGame[], busy: Set<string> = new Set(), rest?: RestRule) {
+  const step = rest && rest.minutes > 0 ? rest.minutes : 0;
+  const hard = step * (rest?.pref === "one" ? 1 : rest?.pref === "two" ? 2 : 0), soft = rest?.pref === "avoid" ? step : 0;
   const state = all.map((g) => ({ ...g }));
   const taken = new Set([...busy, ...state.map(gameSlotKey).filter(Boolean) as string[]]);
   const placed: { id: string; slot: Slot }[] = [], unplaced: string[] = [];
   for (const p of picked) {
     const g = state.find((x) => x.id === p.id) ?? { ...p };
     if (isLocked(g)) { unplaced.push(p.id); continue; }
-    const s = slots.find((s) => !taken.has(slotKey(s)) && !clashAt(g, s.date, s.time, state));
+    const open = slots.filter((s) => !taken.has(slotKey(s)) && !clashAt(g, s.date, s.time, state) && !tooClose(g, s.date, s.time, state, hard));
+    const s = (soft ? open.find((s) => !tooClose(g, s.date, s.time, state, soft)) : undefined) ?? open[0];
     if (!s) { unplaced.push(p.id); continue; }
     taken.add(slotKey(s));
     g.scheduled_date = s.date; g.scheduled_time = s.time; g.court_id = s.courtId;

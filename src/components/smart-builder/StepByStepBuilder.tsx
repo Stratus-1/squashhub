@@ -2904,14 +2904,14 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                   <p className="text-xs text-muted-foreground">Court-time estimates used by the "Will this round fit?" guide and court planning. Planning only — they don't change scoring or time-capped rules.</p></div>
                 <div className="grid gap-3 sm:grid-cols-3">
                   {units.filter((u) => structureSlotTimes(a, u.key).inherited).map((u) => <div key={u.key}><Label>{u.base}</Label>{structureSlotTimes(a, u.key).poolSlots.map((n, i, all) => <div key={i} className="text-sm">{all.length > 1 ? `Pool ${String.fromCharCode(65 + i)}: ` : ""}{n > 0 ? `${n} min` : "Not set"}</div>)}</div>)}
-                  {(([["singles", "Court time per Singles match", units.some((u) => u.disc !== "doubles" && !isBellsUnit(u.key) && !structureSlotTimes(a, u.key).inherited)], ["doubles", "Court time per Doubles match", units.some((u) => u.disc === "doubles" && !isBellsUnit(u.key) && !structureSlotTimes(a, u.key).inherited)], ["rest", "Minimum rest for the same player/pair", true]]) as Array<["singles" | "doubles" | "rest", string, boolean]>).filter((x) => x[2]).map(([k, lbl]) => (
+                  {(([["singles", "Court time per Singles match", units.some((u) => u.disc !== "doubles" && !isBellsUnit(u.key) && !structureSlotTimes(a, u.key).inherited)], ["doubles", "Court time per Doubles match", units.some((u) => u.disc === "doubles" && !isBellsUnit(u.key) && !structureSlotTimes(a, u.key).inherited)], ["rest", "Minimum rest for the same player/pair", !managedCourts]]) as Array<["singles" | "doubles" | "rest", string, boolean]>).filter((x) => x[2]).map(([k, lbl]) => (
                     <label key={k} className="space-y-1 text-sm"><span className="block">{lbl}</span>
                       <span className="flex items-center gap-2"><Input type="number" min={0} step={5} className="max-w-[110px]" aria-label={lbl} value={a.scheduling?.[k] || (k !== "rest" ? structureMinutes(k) : "")}
                         onChange={(e) => setA({ ...a, scheduling: { singles: "", doubles: "", rest: "", ...(a.scheduling ?? {}), [k]: e.target.value } })} />
                         <span className="text-xs text-muted-foreground">min</span></span></label>
                   ))}
                 </div>
-                {avoidB2BControl}
+                {managedCourts ? <p className="text-xs text-muted-foreground">Rest between a player's games is set once, under Manage → Draw generation → Rest between games.</p> : avoidB2BControl}
                 {usesGoBook && <label className="block space-y-1 text-sm"><span className="block font-medium">Block booking name (GoBook)</span>
                   <Input className="max-w-xs" aria-label="Block booking name" placeholder="e.g. Club Championships" value={a.scheduling?.blockName ?? ""}
                     onChange={(e) => setA({ ...a, scheduling: { singles: "", doubles: "", rest: "", ...(a.scheduling ?? {}), blockName: e.target.value } })} />

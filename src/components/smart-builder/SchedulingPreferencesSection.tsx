@@ -74,7 +74,7 @@ export function SchedulingPreferencesSection({ tournamentId, categories, preview
     const blocked = new Set(slots.filter((s) => ctx.busyOther.some((b) => b.date === s.date && b.courtId === s.courtId && toMin(b.start) < toMin(s.time) + minutes && toMin(b.end) > toMin(s.time))).map(slotKey));
     const r = placeByDayCategories(ctx.categoryDays, games.map((g) => ({ id: g.id, group_number: g.group,
       player_a_member_id: g.people[0], player_b_member_id: g.people[1], partner_a_member_id: g.people[2], partner_b_member_id: g.people[3],
-    })), minutes, blocked);
+    })), minutes, blocked, prefs.rest);
     const unselected = games.length - r.placed.length - r.unplaced.length;
     return { required: games.length, available: slots.length - blocked.size, slots: r.placed,
       issues: r.unplaced.length ? [`${r.placed.length} of ${games.length} games could be placed on their primary categories' days; ${r.unplaced.length} still need slots. Extend those days' court hours or select the category on another day.`] : [],

@@ -23,7 +23,7 @@ import { applySetupSessions } from "@/lib/smart-builder/session-slots";
 import { allocateAllFixedStages } from "@/lib/tournaments/formal-stage-schedule";
 import { dayPlanPilot, placeByDayCategories } from "@/lib/tournaments/day-plan-edit";
 import { canonicalDays, setDrawStatus } from "@/lib/smart-builder/day-plan-store";
-import { DEFAULT_SCHEDULING_PREFS } from "@/lib/tournaments/scheduling-prefs";
+import { DEFAULT_SCHEDULING_PREFS, normaliseSchedulingPrefs } from "@/lib/tournaments/scheduling-prefs";
 import { assertNotDiamondTournament } from "@/lib/tournaments/diamond-guard";
 import { rowStages } from "@/lib/smart-builder/structure-rows";
 import { proposedKnockoutRound1, previewTimedGames, followUpStageGroups, attachFollowUpStages } from "@/lib/smart-builder/step-draw";
@@ -650,7 +650,7 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
         // court allocation / category court & evening ticks don't cling to the new draw.
         const { data: t } = await fromExt("tournaments").select("beta_lifecycle").eq("id", tournamentId).maybeSingle();
         const bl: any = (t as any)?.beta_lifecycle ?? {};
-        await fromExt("tournaments").update({ beta_lifecycle: { ...bl, scheduling_prefs: DEFAULT_SCHEDULING_PREFS } } as any).eq("id", tournamentId);
+        await fromExt("tournaments").update({ beta_lifecycle: { ...bl, scheduling_prefs: { ...DEFAULT_SCHEDULING_PREFS, rest: normaliseSchedulingPrefs(bl.scheduling_prefs).rest } } } as any).eq("id", tournamentId);
       }
       // Cross-league: standings attribute games to each pair's own league (existing Club Champs cross-league view).
       if (seeded.some((d) => d.format.kind === "cross")) await fromExt("tournaments").update({ round_format: "cross_league" }).eq("id", tournamentId);
@@ -687,7 +687,7 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
         try {
           if (byCategory) {
             const { data: ms } = await fromExt("club_champs_matches").select("id,status,winner_member_id,is_bye,scheduled_date,scheduled_time,court_id,player_a_member_id,partner_a_member_id,player_b_member_id,partner_b_member_id,group_number").eq("champ_id", tournamentId);
-            const r = placeByDayCategories(planDays, (ms ?? []) as any[], Number((dayRow as any)?.match_duration_minutes) || 25);
+            const r = placeByDayCategories(planDays, (ms ?? []) as any[], Number((dayRow as any)?.match_duration_minutes) || 25, new Set(), normaliseSchedulingPrefs((dayRow as any)?.beta_lifecycle?.scheduling_prefs).rest);
             if (r.placed.length) {
               const { error: placeError } = await (supabase as any).rpc("champ_day_changes", { p_tournament: tournamentId, p_changes: r.placed.map((p) => { const g = ((ms ?? []) as any[]).find((x) => x.id === p.id); return { id: p.id, date: p.slot.date, time: p.slot.time, courtId: p.slot.courtId, expected: { date: g?.scheduled_date ?? null, time: g?.scheduled_time?.slice(0, 5) ?? null, courtId: g?.court_id ?? null } }; }) });
               if (placeError) throw new Error(placeError.message);

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, Plus, Trash2 } from "lucide-react";
+import { CalendarDays, ChevronDown, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -47,7 +47,6 @@ export function DatesCourtsTimesSection({ clubId, tournamentId, period, reloadKe
   const life = champ?.beta_lifecycle ?? {};
   const minutes = Number(champ?.match_duration_minutes) || 25;
   const released: Record<string, string | null> = life.daily_schedule?.released ?? {};
-  const status: DrawStatus | undefined = life.draw_status;
   const categories = useMemo(() => {
     const ids = new Set<number>([...Object.keys(life.category_types ?? {}).map(Number), ...games.map((g) => g.group_number ?? NaN)].filter(Number.isFinite));
     return [...ids].sort((a, b) => a - b).map((n) => ({ value: String(n), label: getGroupLabel(champ, n) || `Category ${n}` }));
@@ -84,32 +83,12 @@ export function DatesCourtsTimesSection({ clubId, tournamentId, period, reloadKe
     if (rel.length || r.move.length || r.locked.length) setAsk({ released: rel, move: r.move, locked: r.locked });
     else commit([]);
   };
-  const finish = async (how: "as_is" | "daily") => {
-    setBusy(true);
-    try {
-      if (how === "as_is") { const { error } = await rpcExt("champ_daily_schedule_set", { p_tournament: tournamentId, p_enabled: false, p_date: null, p_released: null }); if (error) throw error; }
-      await setDrawStatus(tournamentId, "final");
-      toast.success(how === "as_is" ? "Final draw confirmed — players can now see every game. No messages were sent." : "Final draw confirmed with daily release — adjust and release each day in Daily schedule.");
-      await load(); onChanged?.();
-    } catch (e: any) { toast.error(e.message ?? String(e)); }
-    finally { setBusy(false); }
-  };
-  const placedCount = games.filter((g) => g.scheduled_date).length;
 
   return (<>
-    {status === "provisional" && (
-      <Card className="border-primary/60"><CardContent className="space-y-2 p-4 text-sm" aria-label="Provisional draw">
-        <div className="font-semibold">Provisional draw · {games.length} games, {placedCount} placed on courts, {games.length - placedCount} unassigned</div>
-        <p className="text-xs text-muted-foreground">Players cannot see this draw yet and no messages have been sent. Check it, change days or hours above if needed, then choose how to finalise it.</p>
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" disabled={busy} onClick={() => { if (confirm("Confirm the final draw as is? Players will see every game straight away. No messages are sent.")) finish("as_is"); }}>Confirm final draw as is</Button>
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => { if (confirm("Use daily release? The draw becomes final, and players only see each day once you release it in Daily schedule.")) finish("daily"); }}>Use daily release</Button>
-        </div>
-      </CardContent></Card>
-    )}
     <Card><CardContent className="space-y-3 p-4 text-xs">
-      <Button variant="ghost" className="flex h-auto w-full items-center justify-between px-0 text-sm font-semibold" onClick={() => setOpen(!open)}>
-        <span>Dates, courts &amp; times{saved.length ? ` · ${saved.length} day${saved.length === 1 ? "" : "s"}` : ""}</span><span>{open ? "Hide" : "Open"}</span>
+      <Button variant="ghost" aria-expanded={open} className="flex h-auto w-full items-center justify-between rounded-md bg-amber-500 px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-amber-400 hover:text-slate-900" onClick={() => setOpen(!open)}>
+        <span className="flex items-center gap-2"><CalendarDays className="h-4 w-4" />Dates, courts &amp; times{saved.length ? ` · ${saved.length} day${saved.length === 1 ? "" : "s"}` : ""}</span>
+        <span className="flex items-center gap-1">{open ? "Hide" : "Open"}<ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} /></span>
       </Button>
       {open && <>
         <p className="text-muted-foreground">The single place for this tournament's playing days, courts and hours. The draw, court allocation, daily schedule and schedule import all use what is saved here.</p>
@@ -190,4 +169,44 @@ export function DatesCourtsTimesSection({ clubId, tournamentId, period, reloadKe
       </AlertDialogContent>
     </AlertDialog>
   </>);
+}
+
+/**
+ * The provisional draw's status and the two ways to make it final. Sits with the draw and the Daily schedule,
+ * never with the player messages: confirming here sends nothing.
+ */
+export function ProvisionalDrawCard({ tournamentId, reloadKey, onChanged }: { tournamentId: string; reloadKey?: number; onChanged?: () => void }) {
+  const [status, setStatus] = useState<DrawStatus | undefined>();
+  const [games, setGames] = useState<Game[]>([]);
+  const [busy, setBusy] = useState(false);
+  const load = async () => {
+    const [{ data: t }, { data: m }] = await Promise.all([
+      fromExt("tournaments").select("beta_lifecycle").eq("id", tournamentId).maybeSingle(),
+      fromExt("club_champs_matches").select("id,scheduled_date,scheduled_time,court_id").eq("champ_id", tournamentId),
+    ]);
+    setStatus((t as any)?.beta_lifecycle?.draw_status); setGames((m ?? []) as Game[]);
+  };
+  useEffect(() => { load().catch(() => {}); }, [tournamentId, reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const finish = async (how: "as_is" | "daily") => {
+    setBusy(true);
+    try {
+      if (how === "as_is") { const { error } = await rpcExt("champ_daily_schedule_set", { p_tournament: tournamentId, p_enabled: false, p_date: null, p_released: null }); if (error) throw error; }
+      await setDrawStatus(tournamentId, "final");
+      toast.success(how === "as_is" ? "Final draw confirmed — players can now see every game. No messages were sent." : "Final draw confirmed with daily release — adjust and release each day in Daily schedule.");
+      await load(); onChanged?.();
+    } catch (e: any) { toast.error(e.message ?? String(e)); }
+    finally { setBusy(false); }
+  };
+  if (status !== "provisional") return null;
+  const placedCount = games.filter((g) => g.scheduled_date && g.scheduled_time && g.court_id != null).length;
+  return (
+    <div className="space-y-2 rounded border border-primary/60 bg-primary/5 p-3 text-sm" aria-label="Provisional draw">
+      <div className="font-semibold">Provisional draw · {games.length} games, {placedCount} placed on courts, {games.length - placedCount} not placed yet</div>
+      <p className="text-xs text-muted-foreground">Players cannot see this draw yet and no messages have been sent. Check it, adjust the days in Daily schedule below, then choose how to finalise it.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" disabled={busy} onClick={() => { if (confirm("Confirm the final draw as is? Players will see every game straight away. No messages are sent.")) finish("as_is"); }}>Confirm final draw as is</Button>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => { if (confirm("Use daily release? The draw becomes final, and players only see each day once you release it in Daily schedule.")) finish("daily"); }}>Use daily release</Button>
+      </div>
+    </div>
+  );
 }

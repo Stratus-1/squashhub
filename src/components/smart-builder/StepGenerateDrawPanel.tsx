@@ -51,7 +51,9 @@ const SEED_LABEL: Record<DrawSeeding, string> = { entry_order: "Entry order", ra
  */
 const fmtDay = (iso: string) => { const t = new Date(`${iso}T00:00:00`); return isNaN(+t) ? iso : t.toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" }); };
 
-export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revisiting, onEditSetup, onDrawDeleted }: {
+export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revisiting, onEditSetup, onDrawDeleted, noticeSlot }: {
+  /** Where the draw message editor is shown (the last, collapsible section of the page) instead of inside the draw step. */
+  noticeSlot?: HTMLElement | null;
   /** After the draw was deleted (server reset the tournament to "no draw yet"): the host re-reads its step. */
   onDrawDeleted?: () => void | Promise<void>;
   clubId: string; tournamentId: string; revisiting: boolean; onGenerated: (info: { games: number }) => void; onEditSetup?: () => void;
@@ -87,6 +89,7 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
   const [sending, setSending] = useState(false);
   const notice = useDrawNoticeSettings(tournamentId, "all:r1", DEFAULT_DRAW_NOTICE);
   const drawMessage = notice.value.message;
+  const [noticeOpen, setNoticeOpen] = useState(false);
   const [rebuildOk, setRebuildOk] = useState(false);
   const [amendOk, setAmendOk] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -759,7 +762,7 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
     return (
       <div className="space-y-2 rounded border border-border bg-muted/40 p-3 text-xs" data-testid="draw-readonly-revisit">
         <div className="font-medium">Draw completed · {existing.games} game{existing.games === 1 ? "" : "s"} saved{existing.played ? ` · ${existing.played} played or started` : " · none played yet"} (read-only)</div>
-        <p>This step was used to create the draw. It's shown read-only so nothing is regenerated or overwritten by accident. Player draw and round messages are managed under <b>Player Notifications</b> below.</p>
+        <p>This step was used to create the draw. It's shown read-only so nothing is regenerated or overwritten by accident. Player draw and round messages are managed under <b>Player Notifications</b> at the bottom of this page.</p>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" asChild><Link to={`/club-champs/${tournamentId}`}>Open draw & fixtures<ChevronRight className="ml-1 h-4 w-4" /></Link></Button>
           <Button size="sm" variant="outline" onClick={() => setAmendOk(true)}>Change or delete the draw…</Button>
@@ -770,7 +773,16 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
 
   return (
     <div className="space-y-3 text-xs">
-      {!hasDraw && <DrawNoticeEditor notice={notice} disabled={sending} />}
+      {!hasDraw && noticeSlot === undefined && <DrawNoticeEditor notice={notice} disabled={sending} />}
+      {!hasDraw && noticeSlot && createPortal(
+        <section className="tournament-primary-panel rounded border border-border" data-testid="draw-message-section">
+          <button type="button" className="flex w-full flex-wrap items-center gap-2 rounded bg-violet-600 px-3 py-2 text-left text-white hover:bg-violet-500" onClick={() => setNoticeOpen((o) => !o)} aria-expanded={noticeOpen}>
+            <ChevronRight className={`h-4 w-4 transition-transform ${noticeOpen ? "rotate-90" : ""}`} />
+            <span className="text-sm font-semibold">Draw message to players</span>
+            <span className="text-xs text-white/80">Wording and switches only — generating or confirming the draw sends nothing</span>
+          </button>
+          {noticeOpen && <div className="border-t border-border p-3 text-xs"><DrawNoticeEditor notice={notice} disabled={sending} /></div>}
+        </section>, noticeSlot)}
       {hasDraw && (
         <div className="rounded border border-primary/50 bg-primary/10 p-2 space-y-1">
           <div className="font-medium">Draw saved · {existing.games} game{existing.games === 1 ? "" : "s"}{existing.played ? ` · ${existing.played} played or started` : " · none played yet"}</div>

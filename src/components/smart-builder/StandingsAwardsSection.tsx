@@ -63,9 +63,9 @@ export function StandingsAwardsSection({ tournamentId, onSaved }: { tournamentId
   ];
   return (
     <div className="rounded border border-border p-2 text-xs space-y-2" data-testid="standings-awards">
-      <button type="button" className="flex w-full items-center justify-between font-medium" onClick={() => setOpen((v) => !v)}>
+      <button type="button" aria-expanded={open} className="flex w-full items-center justify-between rounded bg-rose-600 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-500" onClick={() => setOpen((v) => !v)}>
         <span>Standings &amp; awards</span>
-        <span className="text-muted-foreground font-normal">{saved ? `${OUTCOME_LABEL[cfg.outcome]}` : "Not set — current behaviour"} · {open ? "Hide" : "Edit"}</span>
+        <span className="text-xs font-normal text-white/80">{saved ? `${OUTCOME_LABEL[cfg.outcome]}` : "Not set — current behaviour"} · {open ? "Hide" : "Edit"}</span>
       </button>
       {open && <>
         <label className="flex flex-wrap items-center gap-2">Championship outcome

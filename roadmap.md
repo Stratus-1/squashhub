@@ -384,3 +384,5 @@
 - [x] Dates, courts & times build (Riverside pilot): shared days record + page in Manage (save checked in Riverside), extend-hours offer in import, provisional draw with per-day categories, No Frills copies aligned (17:30–21:20). Not run in the app: confirm dialog for displaced games, import extend offer, provisional draw end to end.
 - [ ] Rollout reminder: Dates, courts & times + provisional draw are Riverside-only until Willem signs off, then all clubs.
 - [x] Play-off option greyed out and labelled "No play-off" when the structure setup has no play-off (Willem, 2 Dec, screenshot image-564).
+
+- [x] Manage Tournament (pilot): each collapsible section (Dates/courts/times, Daily schedule, Draw message, Player Notifications) gets its own header colour

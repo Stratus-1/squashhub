@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GripVertical, Search } from "lucide-react";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
@@ -14,10 +14,10 @@ import { chronological, daySlots, fillDay, gameSlotKey, isLocked, isUnplaced, sl
 
 type Game = DailyGame & { group_number?: number | null; pool_number?: number | null };
 type Change = { id: string; date: string | null; time: string | null; courtId: number | null; expected: { date: string | null; time: string | null; courtId: number | null } };
-type Props = { tournamentId: string; reloadKey?: number };
+type Props = { tournamentId: string; reloadKey?: number; /** The draw step itself (generate, provisional draw, confirm): shown above the day planner in the same box. */ top?: ReactNode };
 
 /** Manage Tournament → Daily schedule: pick which games play each day and place them in court slots. */
-export function DailyScheduleSection({ tournamentId, reloadKey }: Props) {
+export function DailyScheduleSection({ tournamentId, reloadKey, top }: Props) {
   const [open, setOpen] = useState(false);
   const [days, setDays] = useState<DayPlan[]>([]);
   const [settings, setSettings] = useState<{ enabled?: boolean; released?: Record<string, string | null>; defaults?: { id: string; date: string | null; time: string | null; courtId: number | null }[] }>({});
@@ -159,9 +159,10 @@ export function DailyScheduleSection({ tournamentId, reloadKey }: Props) {
   const courtIds = [...new Set(slots.map((s) => s.courtId))];
 
   return (
-    <Card><CardContent className="space-y-3 p-4 text-xs">
-      <Button variant="ghost" className="flex h-auto w-full items-center justify-between px-0 font-semibold text-sm" onClick={() => setOpen(!open)}>
-        <span>Daily schedule {settings.enabled ? "· day by day" : ""}</span><span>{open ? "Hide" : "Open"}</span>
+    <Card className={top ? "border-primary/50" : undefined}><CardContent className="space-y-3 p-4 text-xs">
+      {top && <div className="space-y-3 border-b border-border pb-3">{top}</div>}
+      <Button variant="ghost" aria-expanded={open} className="flex h-auto w-full items-center justify-between rounded-md bg-sky-600 px-3 py-2 text-sm font-semibold text-white hover:bg-sky-500 hover:text-white" onClick={() => setOpen(!open)}>
+        <span>Daily schedule {settings.enabled ? "· day by day" : ""}</span><span>{open ? "Hide ▲" : "Open ▼"}</span>
       </Button>
       {open && <>
         <label className="flex items-center gap-2">

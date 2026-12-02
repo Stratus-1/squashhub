@@ -16,7 +16,7 @@ import { MatchDayAccessCard } from "@/components/match-day/MatchDayAccessCard";
 import { QrCode, Eye } from "lucide-react";
 import { StepRunOverview } from "./StepRunOverview";
 import { DailyScheduleSection } from "./DailyScheduleSection";
-import { DatesCourtsTimesSection } from "./DatesCourtsTimesSection";
+import { DatesCourtsTimesSection, ProvisionalDrawCard } from "./DatesCourtsTimesSection";
 import { dayPlanPilot } from "@/lib/tournaments/day-plan-edit";
 import { PlayerNotificationsSection } from "./PlayerNotificationsSection";
 import { PendingDrawNoticePrompt } from "./PendingDrawNoticePrompt";
@@ -102,6 +102,7 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
   const [pendingTick, setPendingTick] = useState(0);
   const [daysTick, setDaysTick] = useState(0); // Dates, courts & times saved: the Daily schedule re-reads the record
   const [qrOpen, setQrOpen] = useState(false); // must stay above the early returns below
+  const [noticeSlot, setNoticeSlot] = useState<HTMLElement | null>(null); // last section of the page: the draw message editor
   useEffect(() => { if (h?.feeDue) loadConfirmNeedsPay(tournamentId).then(setNeedPay).catch(() => {}); }, [tournamentId, h?.feeDue]);
   if (diamond !== false) return diamond ? <div className="text-sm">Diamond League keeps its existing tournament view. <Link className="underline" to={`/club-champs/${tournamentId}`}>Open tournament</Link></div> : null;
   if (!h && rebuilding) return <div className="text-sm text-muted-foreground">Loading tournament…</div>;
@@ -130,6 +131,27 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
   // Anything past Invite means real registrations / payments may depend on setup.
   const downstream = cur >= lifecycleIndex("registrations");
   const askEdit = (at?: "Summary" | "Messaging") => downstream ? setEditWarn(at ?? "default") : onEditSetup(at);
+
+  // Pilot layout: Dates, courts & times → the draw step with the Daily schedule → the stage panel → messages last.
+  const drawFirst = dayPlanPilot(clubId);
+  const drawPanel = shown === "generate" ? (
+    <StepGenerateDrawPanel noticeSlot={drawFirst ? noticeSlot : undefined} clubId={clubId} tournamentId={tournamentId} revisiting={revisiting} onEditSetup={() => askEdit()}
+      onDrawDeleted={async () => {
+        // The server put the tournament back on "Generate draw & fixtures": mirror it here.
+        const l = await loadLifecycle(tournamentId).catch(() => null);
+        if (l) { setLife(l); setH((cur) => { if (!cur) return cur; const n = { ...cur, stage: l.stage, completed: l.completed ?? [] }; saveHandover(n); return n; }); }
+        setView(null); setDaysTick((n) => n + 1); setPendingTick((n) => n + 1);
+      }}
+      onGenerated={() => { if (h.stage === "generate") advance("generate", "activate"); setPendingTick((n) => n + 1); }} />
+  ) : null;
+  const dailySection = !qrOpen && cur >= lifecycleIndex("generate")
+    ? <DailyScheduleSection tournamentId={tournamentId} reloadKey={pendingTick + daysTick * 1000}
+        top={drawFirst && drawPanel ? <>
+          <div className="text-sm font-semibold">Draw &amp; fixtures</div>
+          {drawPanel}
+          <ProvisionalDrawCard tournamentId={tournamentId} reloadKey={pendingTick + daysTick * 1000} onChanged={() => { setDaysTick((n) => n + 1); setPendingTick((n) => n + 1); }} />
+        </> : undefined} />
+    : null;
 
   return (
     <div className="tournament-admin space-y-4">
@@ -192,6 +214,9 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
 
       {/* One page and one saved record for days, courts and hours — sits before Generate draw. Riverside pilot first. */}
       {!qrOpen && dayPlanPilot(clubId) && <DatesCourtsTimesSection clubId={clubId} tournamentId={tournamentId} period={h.kind === "period"} reloadKey={pendingTick} onEditSchedule={() => onEditSetup("Schedule")} onChanged={() => setDaysTick((n) => n + 1)} />}
+
+      {/* Pilot: the draw step (generate, provisional draw, confirm) and the Daily schedule share the second box, above the stage panel. */}
+      {drawFirst && dailySection}
 
       {/* The link & QR tab shows only the link card; the stage panel (incl. Generate draw & fixtures) is hidden so nothing is duplicated. */}
       {!qrOpen && (
@@ -265,16 +290,7 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
             })()}
           </div>
         )}
-        {shown === "generate" && (
-          <StepGenerateDrawPanel clubId={clubId} tournamentId={tournamentId} revisiting={revisiting} onEditSetup={() => askEdit()}
-            onDrawDeleted={async () => {
-              // The server put the tournament back on "Generate draw & fixtures": mirror it here.
-              const l = await loadLifecycle(tournamentId).catch(() => null);
-              if (l) { setLife(l); setH((cur) => { if (!cur) return cur; const n = { ...cur, stage: l.stage, completed: l.completed ?? [] }; saveHandover(n); return n; }); }
-              setView(null); setDaysTick((n) => n + 1); setPendingTick((n) => n + 1);
-            }}
-            onGenerated={() => { if (h.stage === "generate") advance("generate", "activate"); setPendingTick((n) => n + 1); }} />
-        )}
+        {!drawFirst && drawPanel}
         {shown === "generate" && diamond === false && <StandingsAwardsSection tournamentId={tournamentId} />}
         {revisiting && shown === "generate" && diamond === false && <StepSwissRoundsPanel clubId={clubId} tournamentId={tournamentId} onSetupRound={() => onEditSetup("Schedule")} />}
         {diamond === false && <CategoryProgressPanel tournamentId={tournamentId} />}
@@ -293,7 +309,9 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
 
       <PendingDrawNoticePrompt clubId={clubId} tournamentId={tournamentId} tournamentName={h.name} reloadKey={pendingTick} />
       <FixtureDrawNoticePrompt clubId={clubId} tournamentId={tournamentId} reloadKey={pendingTick} />
-      {!qrOpen && cur >= lifecycleIndex("generate") && <DailyScheduleSection tournamentId={tournamentId} reloadKey={pendingTick + daysTick * 1000} />}
+      {!drawFirst && dailySection}
+      {/* Messages are the last section; the draw step shows its message editor here (collapsed) in the pilot. */}
+      <div ref={setNoticeSlot} className="empty:hidden" />
       {!qrOpen && cur >= lifecycleIndex("generate") && <PlayerNotificationsSection clubId={clubId} tournamentId={tournamentId} tournamentName={h.name} />}
 
       <div className="grid gap-3 md:grid-cols-2 text-xs">

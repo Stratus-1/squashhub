@@ -24,11 +24,11 @@ export function PlayerNotificationsSection({ clubId, tournamentId, tournamentNam
 
   return (
     <section className="tournament-primary-panel rounded border border-border" data-testid="player-notifications">
-      <button type="button" className="tournament-notification-heading flex w-full items-center gap-2 p-3 text-left" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+      <button type="button" className="tournament-notification-heading flex w-full items-center gap-2 rounded bg-emerald-600 px-3 py-2 text-left text-white hover:bg-emerald-500" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
         {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-        <Bell className="h-4 w-4 text-primary" />
+        <Bell className="h-4 w-4" />
         <span className="text-sm font-semibold">Player Notifications</span>
-        <span className="text-xs text-muted-foreground">Draw &amp; round messages per category — edit, preview, test, send or resend</span>
+        <span className="text-xs text-white/80">Draw &amp; round messages per category — edit, preview, test, send or resend</span>
       </button>
       {open && (
         <div className="space-y-3 border-t border-border p-3 text-xs">

@@ -74,3 +74,15 @@ describe("Playoffs step when the structure has no play-off", () => {
     expect(skipStep(steps, 2, 1, [])).toBe(3);
   });
 });
+
+import { structurePlayoffSummary } from "@/lib/smart-builder/structure-playoffs";
+describe("structurePlayoffSummary (structure page is the source of truth)", () => {
+  it("says No playoffs when the structure ticked none", () => {
+    expect(structurePlayoffSummary([])).toBe("No playoffs");
+    expect(structurePlayoffSummary(undefined, true)).toBe("No playoffs");
+  });
+  it("lists the ticked rounds in playing order, with the bottom half", () => {
+    expect(structurePlayoffSummary(["final", "sf"])).toBe("Semifinals + Final");
+    expect(structurePlayoffSummary(["qf", "sf", "final"], true)).toBe("Quarterfinals + Semifinals + Final · top and bottom half");
+  });
+});

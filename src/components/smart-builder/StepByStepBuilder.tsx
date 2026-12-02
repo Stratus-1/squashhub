@@ -110,7 +110,7 @@ import { ConflictPanel } from "./ConflictPanel";
 import { resolveConflict, setupConflicts } from "@/lib/smart-builder/consistency";
 import { SaveAsTemplateButton, TemplateReviewBanner } from "./StepTemplates";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { plannedPlayoffsByUnit, playoffLaterLocked, syncPlayoffStages, samePlayoffStages, noPlayoffStep, skipStep } from "@/lib/smart-builder/structure-playoffs";
+import { plannedPlayoffsByUnit, structurePlayoffSummary, playoffLaterLocked, syncPlayoffStages, samePlayoffStages, noPlayoffStep, skipStep } from "@/lib/smart-builder/structure-playoffs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { fieldReviewMode } from "@/lib/smart-builder/field-review-mode";
 import { Button } from "@/components/ui/button";
@@ -2987,7 +2987,10 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
 
           {cur === "Playoffs" && (
             <>
-              <Q t="Will there be playoffs?" h="Playoffs follow your planned format. Categories inherit the tournament plan unless you choose an exception below. Planning only — no draw or fixtures are made, and this is revisited at Confirm final format." />
+              {cardStructure && structurePlayoffs
+                ? <><Q t="Playoffs" h="Whether a category has playoffs, and which rounds, is chosen once in Tournament structure. This page only uses that choice — add the pairing, date, time and courts for each round below." />
+                  <Button type="button" size="sm" variant="outline" onClick={() => go("Structure")}>Change playoffs in Tournament structure</Button></>
+                : <Q t="Will there be playoffs?" h="Playoffs follow your planned format. Categories inherit the tournament plan unless you choose an exception below. Planning only — no draw or fixtures are made, and this is revisited at Confirm final format." />}
               {!cardStructure && <PlayoffFields value={playoff} onChange={setPlayoff} format={format.kind} laterLocked={anyStructurePlayoffs} />}
               {cardStructure && units.map((u) => {
                 const p = playoffFor(u.key);
@@ -2995,8 +2998,10 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                 const places = 2 ** p.rounds * (bottomHalfUnits.includes(u.key) ? 2 : 1);
                 return <section key={u.key} aria-label={`Play-offs for ${u.base}`} className="space-y-3 border-b border-border py-3">
                   <h3 className="text-sm font-semibold">{u.base} · {pools} pool{pools === 1 ? "" : "s"}</h3>
-                  <PlayoffFields value={p} onChange={(patch) => setPlayoffOverride(u.key, patch)} format={formatFor(u.key).kind} roundsLocked={!!structurePlayoffs} laterLocked={playoffLaterLocked(structurePlayoffs, u.key)} />
-                  {pools > 1 && p.choice === "playoffs" && <div className="space-y-2 text-xs">
+                  {structurePlayoffs
+                    ? <p className="text-sm" data-testid="structure-playoff-summary"><span className={structurePlayoffs[u.key]?.length ? "font-medium text-foreground" : "text-muted-foreground"}>{formatFor(u.key).kind === "knockout" ? "Knockout rounds (no separate playoffs)" : structurePlayoffSummary(structurePlayoffs[u.key], bottomHalfUnits.includes(u.key))}</span><span className="text-muted-foreground"> · chosen in Tournament structure</span></p>
+                    : <PlayoffFields value={p} onChange={(patch) => setPlayoffOverride(u.key, patch)} format={formatFor(u.key).kind} laterLocked={playoffLaterLocked(structurePlayoffs, u.key)} />}
+                  {!structurePlayoffs && pools > 1 && p.choice === "playoffs" && <div className="space-y-2 text-xs">
                     <p>{pools} pools · {places} places in {playoffText(p)}{bottomHalfUnits.includes(u.key) ? " (top and bottom half)" : ""} · selected in Tournament structure.</p>
                   </div>}
                 </section>;

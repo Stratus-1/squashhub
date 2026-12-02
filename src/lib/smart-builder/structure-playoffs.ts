@@ -119,3 +119,13 @@ export function skipStep(steps: readonly string[], from: number, dir: 1 | -1, sk
   while (i > 0 && i < steps.length - 1 && skipped.includes(steps[i])) i += dir;
   return Math.max(0, Math.min(steps.length - 1, i));
 }
+
+/**
+ * Read-only wording for one category's play-offs as chosen on the structure page
+ * (the single source of truth): "No playoffs" or the rounds in playing order.
+ */
+export function structurePlayoffSummary(rounds: readonly string[] | undefined, bottomHalf = false): string {
+  const names = ORDER.filter((o) => (rounds ?? []).includes(o.code)).map((o) => (o.code === "final" ? "Final" : `${o.name}s`));
+  if (!names.length) return "No playoffs";
+  return `${names.join(" + ")}${bottomHalf ? " · top and bottom half" : ""}`;
+}

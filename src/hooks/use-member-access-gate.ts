@@ -36,6 +36,9 @@ export interface MemberAccessGate {
    *  member_access_blocked(). Automatic arrears suspension is NOT included; it
    *  only blocks the actions listed in the club's configured `blocks`. */
   membershipBlocked: boolean;
+  /** Suspended by the club (membership status or manual hold), not resigned and
+   *  not automatic arrears: the member keeps only their account and payments. */
+  committeeSuspended: boolean;
   warning: boolean;
   reason: string | null;
   outstanding: number;
@@ -151,6 +154,7 @@ export function useMemberAccessGate(): MemberAccessGate {
     status,
     suspended,
     membershipBlocked,
+    committeeSuspended: membershipBlocked && memberStatus !== "resigned",
     warning: status === "warning",
     reason,
     outstanding,

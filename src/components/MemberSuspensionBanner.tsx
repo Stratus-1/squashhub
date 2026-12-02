@@ -43,7 +43,7 @@ export function MemberSuspensionBanner() {
         <Button
           size="sm"
           variant={isSuspended ? "destructive" : "default"}
-          onClick={() => navigate("/account#fees")}
+          onClick={() => navigate("/my-account")}
           className="gap-1.5 shrink-0"
         >
           <CreditCard className="w-3.5 h-3.5" />

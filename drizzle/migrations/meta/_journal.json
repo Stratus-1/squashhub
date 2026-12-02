@@ -3991,6 +3991,13 @@
       "when": 1796146348449,
       "tag": "0569_bells_correction_sync_side_points",
       "breakpoints": true
+    },
+    {
+      "idx": 570,
+      "version": "7",
+      "when": 1796190685918,
+      "tag": "0570_member_standing_permission_holder_save",
+      "breakpoints": true
     }
   ]
 }

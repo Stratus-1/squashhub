@@ -553,6 +553,11 @@
 - Nelspruit's R2,705.76 purchase expense was correctly reclassified into stock, but Purchases-basis reporting only read expense balances and consequently showed zero.
 - Report-only reconciliation now includes invoice-linked stock debits and explicit expense-to-stock transfers, excluding stocktakes. Bar/Shop trading rows remain visible at zero and Cost of sales switches to historical sold-item snapshots; bank, stock and journals are unchanged.
 
+
+### 2026-12-02 — Suspensions by permission holders showed Active; suspended members limited to account
+- Uitsig Treasurer (has `members.status`, not full admin) suspended three members; `member_suspension_log` recorded it but `club_members_guard_self_fields` silently restored status/suspension fields for non-admin actors. Drizzle 0570: `admin_set_member_standing` sets transaction-local `app.member_standing`, honoured by the guard for that member's status/suspension fields only. Re-applied the three suspensions (reason "D/O Failed"); no balances changed.
+- `SuspendedMemberGate` + `src/lib/suspended-access.ts`: club-suspended members reach only My account, payment pages, profile/settings/support; admins exempt. Banner "Pay now" pointed at non-existent `/account`, now `/my-account`. Not verified with a suspended member's own login (the three have no login) nor from the Treasurer's login.
+
 ### 2026-10-18 — Order first, member-account settlement later
 - Replaced immediate HonestyBar member-account checkout with Place order. The selected items go to a reused/automatically opened shared member tab via the existing unpaid order RPC, then ScanPay provides separate settlement. Retry keys remain stable for an unchanged basket; failed ordering retains items. Existing order-process permission/settings are unchanged. 18 focused checks passed; real member UI submission remains unavailable in the selected Riverside identity; no live sales or publication.
 

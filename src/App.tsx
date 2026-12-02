@@ -10,6 +10,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation, useSearchParams } 
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { ClubProvider, useClubContext } from "@/contexts/ClubContext";
 import { MemberProvider } from "@/contexts/MemberContext";
+import { SuspendedMemberGate } from "@/components/SuspendedMemberGate";
 import { BottomNav } from "@/components/BottomNav";
 import { DesktopShell } from "@/components/DesktopShell";
 // MenuEditAnnouncement removed: blocking popups are banned (mem://style/interstitial-elements).
@@ -529,6 +530,7 @@ function AppRoutes() {
       {/* No blocking announcements: mem://style/interstitial-elements */}
       <DesktopShell enabled={shellEnabled}>
         <Suspense fallback={routeFallback}>
+          <SuspendedMemberGate pathname={routeLocation.pathname} signedIn={!!user}>
           <Routes location={routeLocation}>
         <Route path="/" element={
           isClubSubdomain && !user
@@ -690,6 +692,7 @@ function AppRoutes() {
               <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
             </Routes>
           )}
+          </SuspendedMemberGate>
         </Suspense>
       </DesktopShell>
       {showFooter && <SiteFooter compact={!!user} withBottomNav={!!user} />}

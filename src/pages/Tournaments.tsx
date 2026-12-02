@@ -1,4 +1,5 @@
 import { isTournamentViewPilotClub } from "@/lib/tournaments/pilot-clubs";
+import { hiddenFromPlayers } from "@/lib/tournaments/daily-schedule";
 import { allocateAllFixedStages, scheduleTimedRounds } from "@/lib/tournaments/formal-stage-schedule";
 import { isProvisionalSwissSlot } from "@/lib/tournaments/fixture-split";
 import { useMatchDayDevice, useMdNavigate } from "@/contexts/MatchDayDevice";
@@ -309,15 +310,18 @@ export default function Tournaments() {
   const diamondTournamentSet = useMemo(() => new Set(diamondTournamentIds), [diamondTournamentIds]);
   // Day-by-day tournaments: the organiser places games per day, so generated
   // round numbers say nothing about when a game is played.
-  const { data: dailyTournamentIds = [] } = useQuery({
-    queryKey: ["tournaments-daily-schedule-ids", champIds],
+  const { data: dailyScheduleRows = [], isSuccess: dailySchedulesLoaded } = useQuery({
+    queryKey: ["tournaments-daily-schedules", champIdsKey],
     queryFn: async () => {
       if (!champIds.length) return [];
-      const { data, error } = await fromExt("tournaments").select("id, daily:beta_lifecycle->daily_schedule->enabled").in("id", champIds);
+      const { data, error } = await fromExt("tournaments").select("id, daily_schedule:beta_lifecycle->daily_schedule").in("id", champIds);
       if (error) throw error;
-      return (data || []).filter((row: any) => row.daily === true).map((row: any) => row.id) as string[];
+      return (data || []) as { id: string; daily_schedule: { enabled?: boolean; released?: Record<string, string | null> } | null }[];
     }, enabled: champIds.length > 0,
+    refetchInterval: 5000,
   });
+  const dailyScheduleByChamp = useMemo(() => new Map(dailyScheduleRows.map((row) => [row.id, row.daily_schedule])), [dailyScheduleRows]);
+  const dailyTournamentIds = dailyScheduleRows.filter((row) => row.daily_schedule?.enabled).map((row) => row.id);
   const dayProgrammeSet = useMemo(() => new Set([...diamondTournamentIds, ...dailyTournamentIds]), [diamondTournamentIds, dailyTournamentIds]);
 
 
@@ -433,6 +437,13 @@ export default function Tournaments() {
       player_a: { name: a }, player_b: { name: b } };
   });
   const upcomingMatches = [...allMatches, ...projectedRows]
+    // The ordinary programme shows released days even for organisers;
+    // their full unreleased draw remains in Manage → Daily schedule.
+    .filter((m: any) => {
+      if (!dailySchedulesLoaded) return false;
+      const daily = dailyScheduleByChamp.get(m.champ_id);
+      return !hiddenFromPlayers(m, daily?.enabled === true, daily?.released ?? {});
+    })
     .filter((m: any) => activeChampIds.has(m.champ_id) && (m.status === "scheduled" || m.status === "in_progress" || m.status === "placeholder" || isLive(m)) && m.status !== "completed" && (!m.scheduled_date || m.scheduled_date >= today || isOverdueFixture(m)))
     .sort((a: any, b: any) => {
       // Live (actively marked) matches float to the top, paused ones just below

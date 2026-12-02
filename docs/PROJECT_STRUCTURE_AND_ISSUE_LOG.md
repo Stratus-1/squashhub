@@ -1,3 +1,8 @@
+## 2026-12-02 — Released-day programme and revised Friday schedule
+- Ordinary Tournaments Upcoming fixtures now filter daily tournaments by their saved released-day map even for organizers; unreleased/unassigned games remain available in Manage → Daily schedule. Release settings refresh every five seconds and the programme waits for that scoped read; RLS remains unchanged.
+- Friday XLSX matched all 24 existing fixtures, but Bernice Barnard is on Courts 2 and 4 at 19:10. Both games held unassigned awaiting owner choice. Updated the remaining 22 games and released 4 December with the authenticated, stale-checked organizer actions; one omitted Friday game returned to unassigned. Scores, participants and all other days unchanged.
+- Signed-in organizer No Frills programme and public QR read back Wednesday 32 / Thursday 27 / Friday 22 games, with Saturday hidden; zero runtime errors, 18 focused tests pass. Friday data/release live; ordinary organizer programme filtering preview-only.
+
 ## 2026-12-02 — No Frills revised Thursday schedule released
 - Owner supplied `No_Frills_Thursday_CA.xlsx`: matched all 27 games by category, pool and both partners, preserving saved fixture identities and confirmed sheet aliases.
 - Applied 18 slot changes atomically via authenticated `champ_day_changes`: two Friday games moved to Thursday as specified, two Thursday games omitted from the revised sheet returned to unassigned; two previously conflicting games now placed at 19:40 Court 4 and 20:30 Court 3.

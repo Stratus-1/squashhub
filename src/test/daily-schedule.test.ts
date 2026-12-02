@@ -30,6 +30,14 @@ describe("daily schedule", () => {
     expect(hiddenFromPlayers({ scheduled_date: day.date }, true, { [day.date]: "now" })).toBe(false);
     expect(hiddenFromPlayers({ scheduled_date: day.date }, false, {})).toBe(false);
   });
+  it("keeps Friday and Saturday out of the programme until each day is released", () => {
+    const released = { "2026-12-01": "now", "2026-12-02": "now", "2026-12-03": "now" };
+    const dates = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", null];
+    expect(dates.filter((scheduled_date) => !hiddenFromPlayers({ scheduled_date }, true, released)))
+      .toEqual(["2026-12-01", "2026-12-02", "2026-12-03"]);
+    expect(hiddenFromPlayers({ scheduled_date: "2026-12-04" }, true, { ...released, "2026-12-04": "now" })).toBe(false);
+    expect(hiddenFromPlayers({ scheduled_date: "2026-12-03" }, true, { ...released, "2026-12-03": null })).toBe(true);
+  });
   const first = g("first", "A", "B", { scheduled_date: "2026-12-01", scheduled_time: "18:00", court_id: 1 });
   const second = g("second", "C", "D", { scheduled_date: "2026-12-02", scheduled_time: "18:25", court_id: 2 });
   const target = { date: "2026-12-01", time: "18:00", courtId: 1 };

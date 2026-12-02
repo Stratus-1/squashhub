@@ -2258,7 +2258,11 @@ export default function Tournaments() {
                         const manageId = champFilter !== "all" ? champFilter : pilotChampId ?? (champs.length === 1 ? champs[0].id : null);
                         return (
                           <Button size="sm" className="gap-1 h-7" title="Open Manage Tournament (organisers only)"
-                            onClick={() => navigate(manageId ? `/club-admin?tab=champs&manage=${manageId}` : "/club-admin?tab=champs")}>
+                            onClick={() => {
+                              // Keep the club chosen in the address (?club=…) so Manage opens for the same club.
+                              const club = new URLSearchParams(window.location.search).get("club");
+                              navigate(`/club-admin?tab=champs${manageId ? `&manage=${manageId}` : ""}${club ? `&club=${encodeURIComponent(club)}` : ""}`);
+                            }}>
                             <Settings2 className="w-3.5 h-3.5" /> Manage Tournament
                           </Button>
                         );

@@ -54,7 +54,15 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
   }, [clubId, tournamentId]);
   const [diamond, setDiamond] = useState<boolean | null>(null);
   useEffect(() => { let active = true; isDiamondTournament(tournamentId).then((yes) => { if (active) setDiamond(yes); }).catch(() => { if (active) setDiamond(true); }); return () => { active = false; }; }, [tournamentId]);
-  useEffect(() => { if (!h && !rebuilding && diamond === false) onUnavailable?.(); }, [h, rebuilding, diamond]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Only a tournament with no Step-by-Step record at all is handed to the older setup; a club still
+  // loading (or a different club) must never bounce the organiser back to the list.
+  useEffect(() => {
+    if (h || rebuilding || diamond !== false) return;
+    let active = true;
+    loadLifecycle(tournamentId).then((l) => { if (active && !l) onUnavailable?.(); }).catch(() => {});
+    return () => { active = false; };
+  }, [h, rebuilding, diamond, tournamentId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const clubParam = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("club") : null;
   const [open, setOpen] = useState(false);
   const [regs, setRegs] = useState<{ rows: RegRow[]; feeCents: number; invitedCount?: number; entries?: EntryGroup[] | null } | null>(null);
   const [showRegs, setShowRegs] = useState(false);
@@ -140,7 +148,7 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2 self-start md:mt-2">
           <Button asChild variant="default" className="shrink-0" title="Open the tournament page players see: fixtures, standings and results">
-            <Link to={`/tournaments?champ=${tournamentId}`}><Eye className="mr-1 h-4 w-4" />View fixtures &amp; standings</Link>
+            <Link to={`/tournaments?champ=${tournamentId}${clubParam ? `&club=${encodeURIComponent(clubParam)}` : ""}`}><Eye className="mr-1 h-4 w-4" />View fixtures &amp; standings</Link>
           </Button>
           <Button variant="outline" className="shrink-0" onClick={onBack}><ListChecks className="mr-1 h-4 w-4" />All tournaments</Button>
           <Button variant="outline" className="shrink-0" onClick={() => askEdit()}><Pencil className="mr-1 h-4 w-4" />Edit tournament setup</Button>

@@ -72,7 +72,8 @@ export function DailyScheduleSection({ tournamentId, reloadKey }: Props) {
   }, [games, champ]);
   const unscheduled = games.filter((g) => !isLocked(g) && isUnplaced(g));
   const mainCategories = categories.filter((c) => !c.value.includes(":"));
-  const dayPrimary = primary[day] ?? [];
+  // Starts from the categories chosen for this day in Dates, courts & times; ticks here only change this screen.
+  const dayPrimary = primary[day] ?? ((savedDays.find((d) => d.date === day)?.categories ?? (days.find((d) => d.date === day) as any)?.categories ?? []) as string[]).map(String);
   const autoPool = unscheduled.filter((g) => inPrimaryCategories(g, dayPrimary));
   const label = (g: Game) => {
     const side = (a?: string | null, b?: string | null) => [a, b].filter((id): id is string => !!id).map((id) => names.get(id) ?? "?").join(" & ") || "TBD";

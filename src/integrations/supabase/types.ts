@@ -4589,6 +4589,106 @@ export type Database = {
         }
         Relationships: []
       }
+      club_afs_statements: {
+        Row: {
+          approved_at: string
+          approved_name: string | null
+          club_id: string
+          created_at: string
+          created_by: string
+          document_id: string | null
+          format: string
+          id: string
+          snapshot: NonNullable<Json>
+          version: number
+          year_end: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string
+          approved_name?: string | null
+          club_id: string
+          created_at?: string
+          created_by: string
+          document_id?: string | null
+          format: string
+          id?: string
+          snapshot?: NonNullable<Json>
+          version?: number
+          year_end: string
+        }
+        Update: {
+          approved_at?: string
+          approved_name?: string | null
+          club_id?: string
+          created_at?: string
+          created_by?: string
+          document_id?: string | null
+          format?: string
+          id?: string
+          snapshot?: NonNullable<Json>
+          version?: number
+          year_end?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_afs_statements_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_afs_statements_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "club_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      club_afs_templates: {
+        Row: {
+          account_mapping: NonNullable<Json>
+          club_id: string
+          created_at: string
+          prior_figures: NonNullable<Json>
+          sections: NonNullable<Json>
+          settings: NonNullable<Json>
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_mapping?: NonNullable<Json>
+          club_id: string
+          created_at?: string
+          prior_figures?: NonNullable<Json>
+          sections?: NonNullable<Json>
+          settings?: NonNullable<Json>
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          account_mapping?: NonNullable<Json>
+          club_id?: string
+          created_at?: string
+          prior_figures?: NonNullable<Json>
+          sections?: NonNullable<Json>
+          settings?: NonNullable<Json>
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_afs_templates_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: true
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_ai_settings: {
         Row: {
           actions_enabled: boolean
@@ -24624,6 +24724,10 @@ export type Database = {
       admin_waive_booking_penalty: {
         Args: { _penalty_id: string; _reason: string }
         Returns: Json
+      }
+      afs_can_prepare: {
+        Args: { _club_id: string; _user_id: string }
+        Returns: boolean
       }
       age_from_id_prefix: { Args: { _id: string }; Returns: number }
       age_group_for_age: { Args: { _age: number }; Returns: string }

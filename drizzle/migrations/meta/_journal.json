@@ -4033,6 +4033,13 @@
       "when": 1796242049130,
       "tag": "0575_standard_score_based_ratings",
       "breakpoints": true
+    },
+    {
+      "idx": 576,
+      "version": "7",
+      "when": 1796243491044,
+      "tag": "0576_annual_financial_statements",
+      "breakpoints": true
     }
   ]
 }

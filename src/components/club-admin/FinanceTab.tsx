@@ -48,6 +48,7 @@ import { transactionAccountGroups } from "@/lib/finance/transaction-accounts";
 import { SearchableAccountPicker } from "./finance/SearchableAccountPicker";
 import { compareLabel } from "@/lib/finance/sort-label";
 import { trialBalanceReport } from "@/lib/finance/report-export";
+import { AnnualFinancialStatements } from "./finance/afs/AnnualFinancialStatements";
 import { ReportDownloadMenu } from "./finance/ReportDownloadMenu";
 import { JournalEntryDialog } from "./finance/JournalEntryDialog";
 import { LedgerReportDialog, type LedgerReportRequest } from "./finance/LedgerReportDialog";
@@ -166,7 +167,7 @@ const getLabel = (account: string) => CHART_OF_ACCOUNTS[account as GLAccount]?.l
 const getMeta = (account: string) => CHART_OF_ACCOUNTS[account as GLAccount];
 
 export function FinanceTab({ club, clubId, party = "member" }: { club: Club; clubId: string; party?: "member" | "club" }) {
-  const { canChange } = useFinancialAccess(clubId);
+  const { canChange, isChairman } = useFinancialAccess(clubId);
   // Finer finance permissions: a whole "Finance" grant includes every part.
   const permEnter = useHasPermission("finance.enter");
   const permApprove = useHasPermission("finance.approve");
@@ -1080,6 +1081,20 @@ export function FinanceTab({ club, clubId, party = "member" }: { club: Club; clu
 
         <TabsContent value="income">
           <IncomeStatementTab clubId={clubId} clubName={club?.name} accounts={CHART_OF_ACCOUNTS as any} endMonth={Number((club as any)?.financial_year_end_month || 2)} />
+        </TabsContent>
+
+        <TabsContent value="afs">
+          <AnnualFinancialStatements
+            clubId={clubId}
+            clubName={club?.name}
+            clubAddress={(club as any)?.address}
+            logoUrl={(club as any)?.logo_url}
+            endMonth={Number((club as any)?.financial_year_end_month || 2)}
+            lines={(journalEntries || []) as any}
+            accounts={CHART_OF_ACCOUNTS as any}
+            customAccounts={customAccounts as any}
+            canPrepare={canChange || isChairman}
+          />
         </TabsContent>
 
         <TabsContent value="balance">
@@ -2453,7 +2468,7 @@ export function FinanceTab({ club, clubId, party = "member" }: { club: Club; clu
 }
 
 /* ─── Finance Hub: tile-based navigation ─── */
-type FinanceView = "" | "by-account" | "journal" | "pending" | "association-payables" | "renewals" | "trial" | "income" | "balance" | "coa" | "debit-orders" | "banking" | "billing-settings" | "credit-transfers";
+type FinanceView = "" | "afs" | "by-account" | "journal" | "pending" | "association-payables" | "renewals" | "trial" | "income" | "balance" | "coa" | "debit-orders" | "banking" | "billing-settings" | "credit-transfers";
 
 interface FinanceHubProps {
   readOnly?: boolean;
@@ -2481,7 +2496,7 @@ function FinanceHub({ readOnly = false, allow = { enter: true, bill: true, bank:
   const [view, setView] = useState<FinanceView>(() => {
     try {
       const v = new URLSearchParams(window.location.search).get("view");
-      return v === "pending" || v === "debit-orders" ? (v as FinanceView) : "";
+      return v === "pending" || v === "debit-orders" || v === "afs" ? (v as FinanceView) : "";
     } catch { return ""; }
   });
   const [hubStep, setHubStep] = useState("0");
@@ -2550,6 +2565,7 @@ function FinanceHub({ readOnly = false, allow = { enter: true, bill: true, bank:
         { key: "income", label: "Income Statement", desc: "Revenue & expenses for the period", icon: BarChart3 },
         { key: "balance", label: "Balance Sheet", desc: "Assets, liabilities & equity from the trial balance", icon: BarChart3 },
         { key: "coa", label: "Chart of Accounts", desc: "All GL accounts and balances", icon: ListTree },
+        { key: "afs", label: "Annual Financial Statements", desc: "Year-end statements from the ledger — edit, approve and publish to members", icon: FileText },
       ],
     },
   ];

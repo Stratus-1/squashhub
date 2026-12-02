@@ -1,3 +1,4 @@
+import { clubRatingStanding } from "@/lib/ladder/club-rating-standing";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { OVERALL_CATEGORY } from "@/hooks/use-nsa-rankings";
@@ -45,11 +46,29 @@ export function useMemberRankings(clubId?: string | null, memberId?: string | nu
       // ---- Club ----------------------------------------------------------
       const { data: club } = await (supabase as any)
         .from("clubs")
-        .select("ranking_points_enabled")
+        .select("ranking_points_enabled, mixed_ladder_enabled")
         .eq("id", clubId!)
         .maybeSingle();
+      const { data: ladderConfig } = await (supabase as any)
+        .from("ladder_configs")
+        .select("rating_enabled")
+        .eq("club_id", clubId!)
+        .maybeSingle();
 
-      if (club?.ranking_points_enabled) {
+      if (ladderConfig?.rating_enabled) {
+        // One club rating: where ratings are on, the old points never show.
+        const { data: ratings } = await (supabase as any)
+          .from("club_member_ratings")
+          .select("club_member_id, rating")
+          .eq("club_id", clubId!);
+        const ids = ((ratings ?? []) as any[]).map((r) => r.club_member_id);
+        const { data: people } = ids.length
+          ? await (supabase as any).from("club_members").select("id, gender").eq("club_id", clubId!).not("ladder_position", "is", null).in("id", ids)
+          : { data: [] };
+        const byId = new Map(((ratings ?? []) as any[]).map((r) => [r.club_member_id, Number(r.rating)]));
+        const st = clubRatingStanding(((people ?? []) as any[]).map((m) => ({ id: m.id, gender: m.gender, rating: byId.get(m.id) as number })), memberId!, !!club?.mixed_ladder_enabled);
+        if (st) out.club = { scope: "club", rank: st.rank, previousRank: null, points: st.rating, total: st.total, snapshotId: null, associationId: null, playerCode: null };
+      } else if (club?.ranking_points_enabled) {
         const myPoints = Number(me.ranking_points ?? 0);
         const { count } = await (supabase as any)
           .from("club_members")

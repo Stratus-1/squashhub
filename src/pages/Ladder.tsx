@@ -368,7 +368,8 @@ export default function Ladder() {
       return data;
     },
   });
-  const rpEnabled = !!ladderClubSettings?.ranking_points_enabled;
+  // One club rating: where the new rating is on, the old points list and "N points" labels are not shown (data kept).
+  const rpEnabled = !!ladderClubSettings?.ranking_points_enabled && !ratingOn;
   const mixedLadderEnabled = !!ladderClubSettings?.mixed_ladder_enabled;
   const { data: rpBoard = [] } = useQuery({
     queryKey: ["ladder-rp-board", clubId],

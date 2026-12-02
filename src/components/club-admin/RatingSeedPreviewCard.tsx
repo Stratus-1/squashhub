@@ -7,10 +7,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useClubMembers } from "@/hooks/use-club";
-import { useLadderConfig } from "@/hooks/use-ladder-config";
 import { useClubRatings } from "@/hooks/use-ladder-activity";
 import { useClubBetaFeature } from "@/hooks/use-club-beta-feature";
-import { seedPreview, type SeedRow } from "@/lib/ratings/seed-preview";
+import { seedPreview, STANDARD_RATING_SEED, type SeedRow } from "@/lib/ratings/seed-preview";
 import { LIVE_SHARED_RATING_APPROVED, SHARED_RATING_FEATURE } from "@/lib/ratings/provisional-engine";
 
 const isLady = (g?: string | null) => ["female", "ladies", "f"].includes((g || "").toLowerCase());
@@ -21,7 +20,6 @@ const isLady = (g?: string | null) => ["female", "ladies", "f"].includes((g || "
  */
 export function RatingSeedPreviewCard({ clubId }: { clubId: string }) {
   const { data: members = [] } = useClubMembers(clubId);
-  const { data: config } = useLadderConfig(clubId);
   const { data: ratings } = useClubRatings(clubId);
   const { data: pilotOn = false } = useClubBetaFeature(clubId, SHARED_RATING_FEATURE);
   const { data: mixed = false } = useQuery({
@@ -34,8 +32,7 @@ export function RatingSeedPreviewCard({ clubId }: { clubId: string }) {
     },
   });
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const top = config?.rating_top ?? 1000;
-  const bottom = config?.rating_bottom ?? 600;
+  const { top, bottom } = STANDARD_RATING_SEED;
   const canActivate = LIVE_SHARED_RATING_APPROVED && pilotOn;
 
   const groups = useMemo(() => {
@@ -68,7 +65,7 @@ export function RatingSeedPreviewCard({ clubId }: { clubId: string }) {
         <Badge variant="outline">{canActivate ? "Ready" : "Locked — awaiting approval"}</Badge>
       </div>
       <p className="text-xs text-muted-foreground">
-        Arrange the ladder first (Ladder tab), then check the starting ratings below: the top of each ladder starts at {top} and the bottom at {bottom}.
+        All clubs use the same starting scale: {top} at the top and {bottom} at the bottom, evenly spaced by ranked ladder position. Arrange the ladder first (Ladder tab), then check the starting ratings below.
         Once activated, ratings alone decide the ranking order and the ladder can no longer be dragged by hand. This is a preview — nothing is saved.
       </p>
       <p className="text-xs text-muted-foreground" data-testid="seed-summary">

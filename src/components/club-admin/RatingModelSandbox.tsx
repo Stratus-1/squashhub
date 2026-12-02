@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -17,8 +16,7 @@ export function RatingModelSandbox() {
   const [ratingB, setRatingB] = useState("690");
   const [score, setScore] = useState("3-1");
   const [winner, setWinner] = useState<"a" | "b">("a");
-  const [protect, setProtect] = useState(PROVISIONAL_RATING_MODEL.winnerNeverLoses);
-  const cfg: RatingModelConfig = useMemo(() => ({ ...PROVISIONAL_RATING_MODEL, winnerNeverLoses: protect }), [protect]);
+  const cfg: RatingModelConfig = PROVISIONAL_RATING_MODEL;
   const lost = Number(score.split("-")[1]);
   const a = Number(ratingA);
   const b = Number(ratingB);
@@ -64,10 +62,7 @@ export function RatingModelSandbox() {
             </Select>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Switch id="sandbox-protect" checked={protect} onCheckedChange={setProtect} />
-          <Label htmlFor="sandbox-protect" className="text-xs">Winner never loses points <span className="text-amber-600 dark:text-amber-400">(decision pending)</span></Label>
-        </div>
+        <p className="text-xs text-muted-foreground">Reviewed formula: winner protection is on; changes are limited to {cfg.maxChange} points per player. Formula settings are not adjustable per club. Live adoption still requires approval.</p>
         {result ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" data-testid="sandbox-result">
             {([["Player A", result.a], ["Player B", result.b]] as const).map(([name, p]) => (

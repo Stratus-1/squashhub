@@ -5392,6 +5392,10 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Full-schedule templates retain existing allocation dates; each configured day's own court/time windows bound the offered targets.
 - Signed-in No Frills checks: full template download, two-file/two-day no-op import, missing-date refusal/resolution, duplicate-fixture refusal and 390px display. Browser verification caught CSV character encoding; UTF-8 CSV now preserves accented names and category separators. No allocations saved or days released during checks.
 
+### 2 Dec 2026 — Standard rating seed controls
+- Rating settings now explain the fixed, evenly spaced 1000–600 ladder seed instead of editable endpoints; settings writes use the shared seed constants and the admin seed preview reads the same defaults.
+- Reviewed sandbox formula settings are read-only. The existing live win/loss formula differs from the reviewed games-score formula, so replacement awaits the owner's choice. No ratings, pending proposals, result switches or member notices were changed.
+
 ### 2 Dec 2026 — Daily schedule player search, density and Switch with feedback
 - Added a separate top search for the selected day's scheduled games, matching either player/partner via the existing name matcher. Matching games retain their real time/court positions; filtered occupied slots say Other game, never Free.
 - Narrowed the working list, kept four equal court columns and compacted game/action text to 12px. Existing unassigned-list search remains independent.

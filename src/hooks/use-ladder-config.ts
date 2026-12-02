@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { DEFAULT_LADDER_CONFIG, type LadderConfig } from "@/lib/ladder/eligibility";
 import { toast } from "sonner";
+import { withStandardRatingSeed } from "@/lib/ratings/seed-preview";
 
 function normalise(row: any): LadderConfig {
   if (!row) return DEFAULT_LADDER_CONFIG;
@@ -88,7 +89,7 @@ export function useUpdateLadderConfig(clubId?: string | null) {
       if (!clubId) throw new Error("No club selected");
       const { error } = await (supabase as any)
         .from("ladder_configs")
-        .upsert({ club_id: clubId, ...patch }, { onConflict: "club_id" });
+        .upsert({ club_id: clubId, ...withStandardRatingSeed(patch) }, { onConflict: "club_id" });
       if (error) throw error;
     },
     onSuccess: () => {

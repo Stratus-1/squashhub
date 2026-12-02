@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { LadderConfig } from "@/lib/ladder/eligibility";
 import { useSeedRatings, useRedoStartRatings } from "@/hooks/use-ladder-activity";
+import { STANDARD_RATING_SEED } from "@/lib/ratings/seed-preview";
 
 interface Props {
   clubId: string;
@@ -26,11 +27,10 @@ function Num({ label, value, onChange, min, max, hint }: { label: string; value:
   );
 }
 
-/** "Who is on the ladder" (active players / Unranked rule) and the admin-set Rating scale and sources. */
+/** Ladder membership and rating sources; starting scale is shared, not club-editable. */
 export function LadderActiveRatingSettings({ clubId, draft, set, savedRatingEnabled, section }: Props) {
   const seed = useSeedRatings(clubId);
   const redo = useRedoStartRatings(clubId);
-  const scaleInvalid = draft.rating_top <= draft.rating_bottom;
 
   return (
     <>
@@ -90,16 +90,15 @@ export function LadderActiveRatingSettings({ clubId, draft, set, savedRatingEnab
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium">Rating active</p>
             <p className="text-[11px] text-muted-foreground">
-              A rating between your top and lowest numbers, changed by the results you tick below. Starts from today; past results are not counted.
+              Initial ratings follow the ranked club ladder: {STANDARD_RATING_SEED.top} at the top down to {STANDARD_RATING_SEED.bottom} at the bottom, evenly spaced. Existing earned ratings are kept. Only the selected results below count; historical proposals require separate approval.
             </p>
           </div>
           <Switch aria-label="Rating active" checked={draft.rating_enabled} onCheckedChange={(v) => set("rating_enabled", v)} />
         </div>
         {draft.rating_enabled && (
           <>
-            <div className="grid gap-3 grid-cols-2 sm:grid-cols-3">
-              <Num label="Top rating" value={draft.rating_top} min={1} max={10000} onChange={(n) => set("rating_top", n)} />
-              <Num label="Lowest rating" value={draft.rating_bottom} min={0} max={9999} onChange={(n) => set("rating_bottom", n)} />
+            <p className="text-xs text-muted-foreground">Standard starting scale: {STANDARD_RATING_SEED.top}–{STANDARD_RATING_SEED.bottom} · the same for every club.</p>
+            <div className="grid gap-3 sm:grid-cols-2">
               <Num label="Provisional until (results)" value={draft.rating_provisional_results} min={0} max={50}
                 onChange={(n) => set("rating_provisional_results", n)} hint="New and Unranked players start at the lowest rating." />
             </div>
@@ -110,7 +109,6 @@ export function LadderActiveRatingSettings({ clubId, draft, set, savedRatingEnab
               </div>
               <Switch aria-label="Ladder ratings count as final" checked={draft.rating_seeded_final} onCheckedChange={(v) => set("rating_seeded_final", v)} />
             </div>
-            {scaleInvalid && <p className="text-[11px] text-destructive">Top rating must be higher than the lowest rating.</p>}
             <div className="space-y-1.5">
               <p className="text-xs font-semibold">What changes Rating</p>
               {([
@@ -139,7 +137,7 @@ export function LadderActiveRatingSettings({ clubId, draft, set, savedRatingEnab
                   onClick={() => { if (confirm("Redo starting ratings from the current ladder? Players who already have rated results keep their rating.")) redo.mutate(); }}>
                   {redo.isPending ? "Redoing…" : "Redo starting ratings (follows Mixed / separate ladder)"}
                 </Button>
-                <p className="text-[10px] text-muted-foreground">Separate ladders get separate Men's and Ladies' ratings, each from top to bottom of the scale.</p>
+                <p className="text-[10px] text-muted-foreground">Separate Men's and Ladies' ladders each start from {STANDARD_RATING_SEED.top} down to {STANDARD_RATING_SEED.bottom}. Players with rated results keep their earned rating.</p>
               </div>
             )}
           </>

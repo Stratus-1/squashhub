@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { correctResult, countsForRatings, DEFAULT_RATING_SETTINGS, emptyLedger, initialSharedRating, matchKey, processResult, reverseResult, type RatedMatch } from "./rating-ledger";
-import { seedPreview } from "./seed-preview";
+import { seedPreview, withStandardRatingSeed } from "./seed-preview";
 
 const base: RatedMatch = { source: "club_champs_matches", sourceId: "m1", category: "tournament", playerA: "p1", playerB: "p2", gamesA: 3, gamesB: 0 };
 const start = () => emptyLedger({ p1: 800, p2: 800, p3: 700 });
 
 describe("draft rating result processing", () => {
+  it("always saves the standard 1000–600 seed range instead of club-specific endpoints", () => {
+    expect(withStandardRatingSeed({ rating_top: 2000, rating_bottom: 1800, rating_enabled: true }))
+      .toEqual({ rating_top: 1000, rating_bottom: 600, rating_enabled: true });
+  });
   it("processing the same match twice changes nothing the second time", () => {
     const first = processResult(start(), base);
     expect(first.outcome).toBe("applied");

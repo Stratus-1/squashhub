@@ -6451,6 +6451,70 @@ export type Database = {
           },
         ]
       }
+      club_constitution_summaries: {
+        Row: {
+          clauses: NonNullable<Json>
+          club_id: string
+          confirmed_at: string | null
+          confirmed_by: string | null
+          created_at: string
+          document_id: string
+          error: string | null
+          extracted_at: string | null
+          financial_year_end_month: number | null
+          financial_year_end_text: string | null
+          id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          clauses?: NonNullable<Json>
+          club_id: string
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          created_at?: string
+          document_id: string
+          error?: string | null
+          extracted_at?: string | null
+          financial_year_end_month?: number | null
+          financial_year_end_text?: string | null
+          id?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          clauses?: NonNullable<Json>
+          club_id?: string
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          created_at?: string
+          document_id?: string
+          error?: string | null
+          extracted_at?: string | null
+          financial_year_end_month?: number | null
+          financial_year_end_text?: string | null
+          id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_constitution_summaries_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_constitution_summaries_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: true
+            referencedRelation: "club_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_data_bundles: {
         Row: {
           archived_at: string | null

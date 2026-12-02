@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { resolveSuspensionNotice, suspensionNoticeOpening, SUSPENSION_NOTICE_MAX } from "@/lib/member-suspension-notice";
 import { useHasPermission } from "@/hooks/use-club-permissions";
+import { useClubConstitution } from "@/hooks/use-constitution-summary";
+import { clausesForTopic, ruleFromClauses } from "@/lib/constitution-summary";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -51,6 +53,12 @@ export function MemberStandingDialog({ memberId, memberName, hasEmail, clubId, t
   // Suspending, resigning or reinstating needs "Suspend or resign members".
   const canChangeStatus = useHasPermission("members.status");
   const isSuspend = target === "suspended";
+  // Suspension clauses listed from the constitution under Documents; the ticked ones replace the typed rule.
+  const { data: constitution, isLoading: constitutionLoading } = useClubConstitution(clubId, isSuspend);
+  const suspensionClauses = clausesForTopic(constitution?.current?.summary, "suspension");
+  const [ticked, setTicked] = useState<string[]>([]);
+  const tickedRule = ruleFromClauses(suspensionClauses.filter((c) => ticked.includes(c.id)));
+  const effectiveRule = tickedRule || rule.trim();
   const tomorrow = new Date(Date.now() + 86400000);
   const minDate = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, "0")}-${String(tomorrow.getDate()).padStart(2, "0")}`;
 
@@ -59,7 +67,7 @@ export function MemberStandingDialog({ memberId, memberName, hasEmail, clubId, t
     if (isSuspend && until && until < minDate) { toast.error("The end date must be in the future"); return; }
     setBusy(true);
     const { data, error } = await supabase.functions.invoke("set-member-standing", {
-      body: { member_id: memberId, status: target, rule: rule.trim() || null, reason: reason.trim() || null, until: isSuspend && until ? until : null, send_email: isSuspend && sendEmail && hasEmail, message: isSuspend && sendEmail && hasEmail ? letterBody.trim() || null : null },
+      body: { member_id: memberId, status: target, rule: effectiveRule || null, reason: reason.trim() || null, until: isSuspend && until ? until : null, send_email: isSuspend && sendEmail && hasEmail, message: isSuspend && sendEmail && hasEmail ? letterBody.trim() || null : null },
     });
     setBusy(false);
     if (error || (data as any)?.error) {
@@ -88,10 +96,36 @@ export function MemberStandingDialog({ memberId, memberName, hasEmail, clubId, t
         </DialogHeader>
         {target !== "active" && (
           <div className="space-y-3">
+            {isSuspend && suspensionClauses.length > 0 && (
+              <div className="space-y-1" data-testid="suspension-clauses">
+                <Label className="text-xs">Constitution clauses that apply (tick to cite them in the letter)</Label>
+                <ul className="max-h-44 space-y-1 overflow-y-auto rounded-md border p-2">
+                  {suspensionClauses.map((c) => (
+                    <li key={c.id}>
+                      <label className="flex items-start gap-2 text-[11px] leading-snug">
+                        <Checkbox className="mt-0.5" checked={ticked.includes(c.id)}
+                          onCheckedChange={(v) => setTicked((t) => (v ? [...t, c.id] : t.filter((x) => x !== c.id)))} />
+                        <span>
+                          {c.ref ? <span className="font-medium">{c.ref} </span> : <span className="italic text-muted-foreground">(no clause number) </span>}
+                          <span className="text-muted-foreground">{c.text}</span>
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {isSuspend && !constitutionLoading && suspensionClauses.length === 0 && (
+              <p data-testid="suspension-clauses-hint" className="rounded-md border border-dashed px-3 py-2 text-[11px] text-muted-foreground">
+                {constitution?.latest
+                  ? "No suspension clauses are listed from your constitution yet. Open Club Admin → Rules & Documents → Constitution summary to read it or add them."
+                  : "Upload your constitution under Documents so the suspension clauses can be listed here."}
+              </p>
+            )}
             {isSuspend && (
               <div className="space-y-1">
-                <Label className="text-xs">Club rule / constitution clause</Label>
-                <Input value={rule} onChange={(e) => setRule(e.target.value)} placeholder="e.g. Rule 7.3" maxLength={200} />
+                <Label className="text-xs">{suspensionClauses.length > 0 ? "Or type the rule yourself" : "Club rule / constitution clause"}</Label>
+                <Input value={tickedRule || rule} disabled={!!tickedRule} onChange={(e) => setRule(e.target.value)} placeholder="e.g. Rule 7.3" maxLength={200} />
               </div>
             )}
             {isSuspend && (
@@ -126,7 +160,7 @@ export function MemberStandingDialog({ memberId, memberName, hasEmail, clubId, t
                 <div className="rounded-md border bg-muted/40 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground" data-testid="suspension-letter-preview">
                   <p className="mb-1 font-medium text-foreground">What {memberName} will receive</p>
                   <p>Dear {memberName},</p>
-                  <p>{suspensionNoticeOpening({ clubName: clubNotice?.name || "the club", rule, untilText: until ? new Date(until + "T12:00:00").toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric" }) : null })}</p>
+                  <p>{suspensionNoticeOpening({ clubName: clubNotice?.name || "the club", rule: effectiveRule, untilText: until ? new Date(until + "T12:00:00").toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric" }) : null })}</p>
                   <p><span className="font-medium text-foreground">Reason:</span> {reason.trim() || "(the reason you type above)"}</p>
                   <p className="whitespace-pre-line">{letterBody}</p>
                 </div>

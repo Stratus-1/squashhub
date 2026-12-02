@@ -365,4 +365,4 @@
 
 ## Constitution as one source (2 Dec)
 - [x] Suspension letter: prompted, editable wording, club default, preview (preview only until published).
-- [ ] Constitution under Documents as the single source (club setup rules and Stitch application read it from there); extract financial year end, suspension, committee-meeting, AGM and voting clauses for admins; suspend dialog offers the suspension clauses to tick, or a hint to upload the constitution. Plan sent to Willem 2 Dec — awaiting his go-ahead and answers.
+- [x] Constitution under Documents as the single source: club setup points to it, Stitch application takes its copy from Documents, constitution summary (year end, suspension, committee meetings, AGM, voting) with corrections and "checked" mark, suspend dialog ticks suspension clauses or shows the upload hint. Uitsig read (23 clauses, year end December); other clubs press "Read the constitution" once. Stitch form not opened in the app.

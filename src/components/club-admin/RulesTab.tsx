@@ -196,6 +196,14 @@ export function RulesTab({ clubId, club, canEditRules = true }: { clubId: string
             <Upload className="w-3.5 h-3.5 mr-1" /> {uploading ? "Uploading..." : "Upload document"}
           </Button>
           <p className="text-[10px] text-muted-foreground">Max 10MB per file.</p>
+          <p className="text-[11px] text-muted-foreground" data-testid="constitution-single-source">
+            The club constitution is kept in one place: upload it under{" "}
+            <a href="#club-documents" className="text-primary underline"
+              onClick={(e) => { e.preventDefault(); document.getElementById("club-documents")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
+              Club documents → Constitution &amp; amendments
+            </a>{" "}
+            below. The suspension letter and the Stitch application use that copy.
+          </p>
         </div>
 
         <Separator />

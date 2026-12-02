@@ -7,8 +7,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Landmark, Upload, FileText, X, Loader2, CheckCircle2, Plus, Save } from "lucide-react";
 import { toast } from "sonner";
+import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { fromExt } from "@/lib/supabase-ext";
+import { useClubConstitution } from "@/hooks/use-constitution-summary";
 
 type Slot = {
   key: string;
@@ -23,7 +25,7 @@ const SLOTS: Slot[] = [
   { key: "address_proof", label: "Proof of Address of Main Member" },
 ];
 
-type Uploaded = { path: string; filename: string; label: string; slotKey?: string };
+type Uploaded = { path: string; filename: string; label: string; slotKey?: string; /** Taken from the club document library. */ fromDocumentId?: string };
 
 export default function StitchOnboardingCard({
   clubId,
@@ -193,6 +195,42 @@ export default function StitchOnboardingCard({
     }
   };
 
+  // The constitution lives once, under Documents; the application takes a copy from there.
+  const { data: constitution } = useClubConstitution(clubId);
+  const libraryConstitution = constitution?.latest ?? null;
+  const [attachingConstitution, setAttachingConstitution] = useState(false);
+  const attachLibraryConstitution = async () => {
+    if (!libraryConstitution || attachingConstitution) return;
+    setAttachingConstitution(true);
+    try {
+      const { data: blob, error: dlErr } = await supabase.storage.from("club-documents").download(libraryConstitution.file_path);
+      if (dlErr || !blob) throw new Error("Could not open the constitution under Documents");
+      if (blob.size > 10 * 1024 * 1024) throw new Error("The constitution under Documents is larger than 10MB");
+      const slot = SLOTS[0];
+      const safeName = (libraryConstitution.file_name || "constitution").replace(/[^a-zA-Z0-9._-]+/g, "_");
+      const path = `${clubId}/${slot.key}/${Date.now()}_${safeName}`;
+      const { error } = await supabase.storage.from("stitch-onboarding")
+        .upload(path, blob, { upsert: false, contentType: libraryConstitution.mime_type || blob.type || undefined });
+      if (error) throw new Error(error.message);
+      const old = uploads[slot.key] || [];
+      if (old.length) await supabase.storage.from("stitch-onboarding").remove(old.map((f) => f.path)).catch(() => null);
+      setUploads((prev) => ({
+        ...prev,
+        [slot.key]: [{ path, filename: libraryConstitution.file_name, label: slot.label, slotKey: slot.key, fromDocumentId: libraryConstitution.id }],
+      }));
+    } catch (err: any) {
+      toast.error(err?.message || "Could not use the constitution under Documents");
+    } finally {
+      setAttachingConstitution(false);
+    }
+  };
+  // First time the form is open with no constitution attached: take the one under Documents.
+  const constitutionAttached = (uploads.constitution?.length || 0) > 0;
+  useEffect(() => {
+    if (expanded && !sent && !loadingDraft && !constitutionAttached && libraryConstitution) void attachLibraryConstitution();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [expanded, sent, loadingDraft, constitutionAttached, libraryConstitution?.id]);
+
   const handleRemove = async (slotKey: string, path: string) => {
     await supabase.storage.from("stitch-onboarding").remove([path]);
     setUploads((prev) => ({
@@ -361,6 +399,23 @@ export default function StitchOnboardingCard({
                       {slot.label}
                       {slot.multi && <Badge variant="outline" className="text-[10px] h-4">multiple allowed</Badge>}
                     </div>
+                    {slot.key === "constitution" ? (
+                      libraryConstitution ? (
+                        list.some((f) => f.fromDocumentId === libraryConstitution.id) ? (
+                          <span className="text-[11px] text-muted-foreground">From Documents</span>
+                        ) : (
+                          <button type="button" disabled={attachingConstitution} onClick={attachLibraryConstitution}
+                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded-md border hover:bg-muted">
+                            {attachingConstitution ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileText className="h-3 w-3" />}
+                            Use the one under Documents
+                          </button>
+                        )
+                      ) : (
+                        <Link to="/club-admin?tab=rules#club-documents" className="text-[11px] text-primary underline" data-testid="stitch-constitution-link">
+                          Upload under Documents
+                        </Link>
+                      )
+                    ) : (
                     <label className="inline-flex">
                       <input
                         type="file"
@@ -384,7 +439,13 @@ export default function StitchOnboardingCard({
                         {slot.multi && done ? "Add more" : done ? "Replace" : "Upload"}
                       </span>
                     </label>
+                    )}
                   </div>
+                  {slot.key === "constitution" && !libraryConstitution && (
+                    <p className="text-[11px] text-muted-foreground">
+                      The constitution is kept in one place. Upload it under Club Admin → Rules &amp; Documents → Constitution &amp; amendments and it is attached here.
+                    </p>
+                  )}
                   {list.length > 0 && (
                     <ul className="space-y-1">
                       {list.map((f) => (

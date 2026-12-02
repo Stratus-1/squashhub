@@ -17,6 +17,9 @@ import {
 import {
   useClubDocumentCategories, useClubDocumentMutations, useClubDocuments, openClubDocument,
 } from "@/hooks/use-club-documents";
+import { useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { ConstitutionSummaryCard } from "@/components/club-admin/ConstitutionSummaryCard";
 import {
   CLUB_LIBRARY_MAX_BYTES, documentMetaLine, groupByCategory, isDocumentVisibleToMembers, titleFromFileName,
   type ClubDocument, type ClubDocumentCategory,
@@ -40,6 +43,19 @@ export function ClubDocumentsLibrary({ clubId }: { clubId: string }) {
   const [editOriginalDescription, setEditOriginalDescription] = useState<string>("");
   // Documents Lovable AI is currently describing.
   const [describing, setDescribing] = useState<Set<string>>(new Set());
+  // Constitutions being read for the summary (started right after upload).
+  const [readingConstitution, setReadingConstitution] = useState<Set<string>>(new Set());
+  const qc = useQueryClient();
+
+  const readConstitution = async (id: string) => {
+    setReadingConstitution((prev) => new Set(prev).add(id));
+    qc.invalidateQueries({ queryKey: ["club-constitution", clubId] });
+    try {
+      await supabase.functions.invoke("club-constitution-extract", { body: { document_id: id } });
+    } catch { /* the summary card shows what went wrong */ }
+    setReadingConstitution((prev) => { const next = new Set(prev); next.delete(id); return next; });
+    qc.invalidateQueries({ queryKey: ["club-constitution", clubId] });
+  };
 
   const describeDoc = async (id: string, force = false) => {
     setDescribing((prev) => new Set(prev).add(id));
@@ -96,6 +112,8 @@ export function ClubDocumentsLibrary({ clubId }: { clubId: string }) {
       setDraft(null);
       // Description is written in the background; the list shows progress.
       void describeDoc(id);
+      // A constitution is also read for its key clauses (summary above the list).
+      if (categories.find((c) => c.id === draft.categoryId)?.standard_key === "constitution") void readConstitution(id);
     } catch (err: any) {
       toast.error(err?.message || "Something went wrong");
     }
@@ -131,6 +149,8 @@ export function ClubDocumentsLibrary({ clubId }: { clubId: string }) {
       </div>
       <input ref={fileRef} type="file" className="hidden" onChange={onFile}
         accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt" />
+
+      <ConstitutionSummaryCard clubId={clubId} readingIds={readingConstitution} />
 
       <div className="space-y-3">
         {groups.map(({ category, documents: docs }) => (

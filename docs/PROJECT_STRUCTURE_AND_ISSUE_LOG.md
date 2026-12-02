@@ -5364,3 +5364,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - The suspend dialog already emailed a fixed letter when ticked; it said nothing about viewing/paying the account and could not be changed.
 - Now the dialog shows the letter (rule, reason, wording) before sending, the wording is editable per member, and the club default lives under Settings → Arrears & Suspension Rules (`suspension_rules.manual_notice_message`). Default wording tells the member he can still view and pay his account. `set-member-standing` accepts `message`.
 - Sending stays prompted (tick + "Suspend and send letter"), never automatic.
+
+### 2 Dec 2026 — Constitution as one source, with a clause summary
+- Owner request: constitution uploaded once under Documents; list financial year end, suspension, committee-meeting, AGM and voting clauses; suspension screen offers the suspension clauses to tick.
+- Added `club_constitution_summaries` (migration 0571; committee read, document managers correct), edge function `club-constitution-extract`, `src/lib/constitution-summary.ts`, `use-constitution-summary.ts`, `ConstitutionSummaryCard` (in the document library), clause tick boxes + upload hint in `MemberStandingDialog`, a pointer in Rules tab, and the Stitch form's constitution slot now copies the library file (`fromDocumentId`, skipped by `club-documents-import-stitch`).
+- The financial year end is reported only; club books are never changed. Existing uploads kept.
+- Verified signed in at Uitsig: constitution read (23 clauses, December year end), ticked clause appears in the letter preview; nothing submitted. Stitch form not exercised.

@@ -46,8 +46,9 @@ Deno.serve(async (req) => {
   const results: Array<{ club_id: string; file: string; status: string }> = [];
   for (const clubId of clubIds) {
     const { data: draft } = await admin.from("stitch_onboarding_drafts").select("files").eq("club_id", clubId).maybeSingle();
+    // Files taken from the document library (fromDocumentId) are already there.
     const files = (Array.isArray(draft?.files) ? draft!.files : []).filter((f: any) =>
-      f?.slotKey === "constitution" || /constitution/i.test(String(f?.label || "")));
+      !f?.fromDocumentId && (f?.slotKey === "constitution" || /constitution/i.test(String(f?.label || ""))));
     if (files.length === 0) continue;
 
     await admin.rpc("seed_club_document_categories", { _club_id: clubId });

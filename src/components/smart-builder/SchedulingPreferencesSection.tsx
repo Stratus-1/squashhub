@@ -3,6 +3,8 @@ import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { fromExt } from "@/lib/supabase-ext";
+import { placeByDayCategories } from "@/lib/tournaments/day-plan-edit";
+import { daySlots, slotKey } from "@/lib/tournaments/daily-schedule";
 import {
   findStep, loadPlanSteps, loadTimedContext, planTimedSchedule, prefsApplicable, scheduleTimedRounds, timedGameFromRow, type TimedContext, type TimedGame,
 } from "@/lib/tournaments/formal-stage-schedule";
@@ -62,7 +64,23 @@ export function SchedulingPreferencesSection({ tournamentId, categories, preview
   };
 
   const games = useSaved ? saved : previewGames;
-  const plan = useMemo(() => (ctx && ctx.days.length && games.length ? planTimedSchedule({ ...ctx, prefs }, games) : null), [ctx, prefs, games]);
+  const categoryPreview = !useSaved && !!ctx?.categoryDays;
+  const plan = useMemo(() => {
+    if (!ctx || !ctx.days.length || !games.length) return null;
+    if (!categoryPreview || !ctx.categoryDays) return planTimedSchedule({ ...ctx, prefs }, games);
+    const minutes = ctx.categoryMinutes ?? ctx.minutes;
+    const slots = ctx.categoryDays.flatMap((d) => daySlots(d, minutes));
+    const toMin = (time: string) => { const [h, m] = time.slice(0, 5).split(":").map(Number); return h * 60 + m; };
+    const blocked = new Set(slots.filter((s) => ctx.busyOther.some((b) => b.date === s.date && b.courtId === s.courtId && toMin(b.start) < toMin(s.time) + minutes && toMin(b.end) > toMin(s.time))).map(slotKey));
+    const r = placeByDayCategories(ctx.categoryDays, games.map((g) => ({ id: g.id, group_number: g.group,
+      player_a_member_id: g.people[0], player_b_member_id: g.people[1], partner_a_member_id: g.people[2], partner_b_member_id: g.people[3],
+    })), minutes, blocked);
+    const unselected = games.length - r.placed.length - r.unplaced.length;
+    return { required: games.length, available: slots.length - blocked.size, slots: r.placed,
+      issues: r.unplaced.length ? [`${r.placed.length} of ${games.length} games could be placed on their primary categories' days; ${r.unplaced.length} still need slots. Extend those days' court hours or select the category on another day.`] : [],
+      notes: unselected ? [`${unselected} games have no primary-category day and stay unassigned for Daily schedule.`] : [],
+    };
+  }, [ctx, prefs, games, categoryPreview]);
   useEffect(() => { onFeasible?.(scheduleFitsForDraw(plan)); }, [plan]);
 
   if (ctx === undefined) return <div className="flex items-center gap-2 text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" />Checking scheduling…</div>;
@@ -73,7 +91,7 @@ export function SchedulingPreferencesSection({ tournamentId, categories, preview
   );
   const applicable = prefsApplicable(ctx);
   const allCourts = [...new Set(ctx.days.flatMap((d) => d.courtIds))];
-  const step = ctx.minutes;
+  const step = categoryPreview ? ctx.categoryMinutes ?? ctx.minutes : ctx.minutes;
   const own = (key: string) => prefs.categoryCourts.find((r) => r.key === key);
   const rule = (key: string): CategoryCourtRule => own(key) ?? { key, courtIds: [], rule: "preferred", weekdays: [] };
   const setRule = (key: string, patch: Partial<CategoryCourtRule>) => {

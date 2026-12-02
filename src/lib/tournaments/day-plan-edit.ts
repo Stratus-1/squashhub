@@ -103,7 +103,7 @@ type CategoryGame = DailyGame & { group_number?: number | null };
  * Provisional draw: each day that names primary categories takes those categories' unplaced games, earliest day first,
  * into its free, clash-free slots. Days without categories are left for the organiser; games that do not fit stay unassigned.
  */
-export function placeByDayCategories<T extends CategoryGame>(days: readonly EditDay[], games: readonly T[], minutes: number): { placed: { id: string; slot: Slot }[]; unplaced: string[] } {
+export function placeByDayCategories<T extends CategoryGame>(days: readonly EditDay[], games: readonly T[], minutes: number, busy: Set<string> = new Set()): { placed: { id: string; slot: Slot }[]; unplaced: string[] } {
   const state = games.map((g) => ({ ...g }));
   const placed: { id: string; slot: Slot }[] = [];
   const wanted = new Set<string>();
@@ -116,7 +116,7 @@ export function placeByDayCategories<T extends CategoryGame>(days: readonly Edit
     const left = new Map<string, number>();
     for (const g of pool) for (const p of [g.player_a_member_id, g.player_b_member_id]) if (p) left.set(p, (left.get(p) ?? 0) + 1);
     const load = (g: T) => (left.get(g.player_a_member_id ?? "") ?? 0) + (left.get(g.player_b_member_id ?? "") ?? 0);
-    const r = fillDay([...pool].sort((a, b) => load(b) - load(a)), daySlots(day, minutes), state);
+    const r = fillDay([...pool].sort((a, b) => load(b) - load(a)), daySlots(day, minutes), state, busy);
     for (const p of r.placed) {
       const g = state.find((x) => x.id === p.id);
       if (g) { g.scheduled_date = p.slot.date; g.scheduled_time = p.slot.time; g.court_id = p.slot.courtId; }

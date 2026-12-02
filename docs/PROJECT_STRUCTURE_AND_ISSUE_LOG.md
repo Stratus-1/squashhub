@@ -5410,3 +5410,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 2 Dec 2026 — Removed playing days lingered below Manage dates
 - Dates saved correctly, but the draw preview and Scheduling preferences loaded only on tournament change. Passed the existing day-save refresh key to both readers; reloading also clears format confirmation so an old preview cannot remain confirmed.
 - Eight focused tests pass, including removal of 1–2 December from the planner after a save refresh. Signed in as Willem at Riverside: deleted dates absent from the schedule summary and old date validation (zero warnings for 1–2 December); no runtime errors. Current remaining-day capacity reports insufficient slots; no fixtures/settings/bookings/messages changed during verification. Preview only.
+
+### 2 Dec 2026 — Extended hours still reported 20 games without slots
+- The refreshed preview used legacy structured round-date pins, while provisional generation uses saved primary-category days. Earlier rounds consumed Thursday and the pinned third round could not use extended Friday/Saturday hours.
+- Riverside's new-draw preview now runs the existing day-category allocator with the saved match duration, matching generation and the day grid; external occupied slots remain excluded. Saved draws and other clubs retain their existing round-date policies. No fixtures, reservations, settings, releases or messages changed.

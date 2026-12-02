@@ -15,6 +15,7 @@
 import { fromExt } from "@/lib/supabase-ext";
 import { isTournamentReservation, normaliseSchedulingPrefs, planPrefWaves, prefsActive, type SchedulingPrefs } from "./scheduling-prefs";
 import { uniqueCourtIds, uniqueCourtIdStrings } from "./court-ids";
+import { dayPlanPilot, normaliseDays, type EditDay } from "./day-plan-edit";
 
 export type SlotGame = { id: string; group: number; bracket: number };
 export type Busy = { courtId: number; start: string; end: string };
@@ -319,6 +320,9 @@ export type TimedGame = { id: string; round: number; group: number; bracket: num
 
 /** Everything the timed scheduler reads from the tournament — loaded once, shared by preview and allocation. */
 export type TimedContext = {
+  /** Pilot provisional draws use saved day categories, not legacy round-date pins. */
+  categoryDays?: EditDay[];
+  categoryMinutes?: number;
   days: TimedDay[]; minutes: number; bells: boolean; waves: boolean; roundDates: string[];
   prefs: SchedulingPrefs; labels: Record<string, string>; entryGroup: Map<string, number>;
   /** Rounds (1-based) whose sessions are configured in Stages & scheduling ("Scheduled" rounds). */
@@ -333,7 +337,7 @@ export type TimedContext = {
 
 export async function loadTimedContext(champId: string): Promise<TimedContext | null> {
   const [{ data: t }, { data: entries }, { data: liveRounds }] = await Promise.all([
-    fromExt("tournaments").select("name, builder_spec, beta_lifecycle, group_labels, match_duration_minutes, rules:tournament_rules(scoring_mode)").eq("id", champId).maybeSingle(),
+    fromExt("tournaments").select("name, club_id, builder_spec, beta_lifecycle, group_labels, match_duration_minutes, rules:tournament_rules(scoring_mode)").eq("id", champId).maybeSingle(),
     fromExt("club_champs_entries").select("club_member_id, partner_member_id, group_number").eq("champ_id", champId),
     fromExt("club_champs_rounds").select("round_number, play_by, round_type").eq("champ_id", champId),
   ]);
@@ -384,6 +388,8 @@ export async function loadTimedContext(champId: string): Promise<TimedContext | 
     ];
   }
   return {
+    ...(dayPlanPilot((t as any).club_id) && plan?.days?.some((d: any) => d.categories?.length)
+      ? { categoryDays: normaliseDays(plan.days), categoryMinutes: Number((t as any).match_duration_minutes) || 25 } : {}),
     days, minutes, bells, waves: !!plan?.waves, fixedStages: fixed.length > 0,
     scheduledRounds,
     roundDates: ((fixed[0]?.schedule?.roundDates ?? []) as string[]).map((x) => String(x).slice(0, 10)),

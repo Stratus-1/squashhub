@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Extended court hours: Riverside provisional capacity uses the same saved-day category allocator and duration as generation; old round dates no longer pin 20 games to Thursday. Focused tests and signed-in verification; no hosted writes.
 - [x] Playoffs step: Tournament structure is the single source for whether/which play-off rounds; the step shows each category's choice read-only with a link back, no second yes/no question. 15 focused tests pass; signed-in screen not rechecked. Preview only.
 - [x] Consolidate tournament start/end and entry opening/closing dates in Basics, omit the separate Dates step in the Riverside management pilot; saved playing days retained, invitation preview and tournament save use the chosen range. Signed-in desktop/390px fields and invalid-range refusal verified; 12 tests pass. Preview only; no hosted saves.
 - [x] Remove duplicate court/time setup controls where the Manage allocation page is available (Riverside pilot); tournament dates retained for invitations, saved allocations preserved. Signed-in Dates and management court/time editor verified; 9 focused tests pass, preview only.

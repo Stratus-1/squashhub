@@ -59,4 +59,11 @@ describe("dates, courts & times edits", () => {
     expect(r.placed.find((p) => p.id === "m1")?.slot.date).toBe("2026-12-01");
     expect(r.placed.find((p) => p.id === "l1")?.slot.date).toBe("2026-12-02");
   });
+  it("keeps externally occupied slots unavailable in the provisional preview", () => {
+    const days = [day("2026-12-03", "18:00", "19:00", ["20"], ["1"])];
+    const games = [game("a", null, null, null, { group_number: 1 }), game("b", null, null, null, { group_number: 1 })];
+    const r = placeByDayCategories(days, games, 30, new Set(["2026-12-03|18:00|20"]));
+    expect(r.placed.map((p) => p.slot)).toEqual([{ date: "2026-12-03", time: "18:30", courtId: 20 }]);
+    expect(r.unplaced).toHaveLength(1);
+  });
 });

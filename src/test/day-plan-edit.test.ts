@@ -52,4 +52,11 @@ describe("dates, courts & times edits", () => {
     expect(r.unplaced).toHaveLength(1); // third Mens game does not fit Monday's two slots
     expect(r.placed.some((p) => p.id === "x1")).toBe(false); // Mixed has no day chosen
   });
+  it("places games that only carry the draw's round date (no time or court) on their categories' days", () => {
+    const days = [day("2026-12-01", "18:00", "18:25", ["1", "2"], ["1"]), day("2026-12-02", "18:00", "18:25", ["1", "2"], ["2"])];
+    const g = (id: string, group: number, date: string) => ({ id, group_number: group, player_a_member_id: `${id}a`, player_b_member_id: `${id}b`, scheduled_date: date, scheduled_time: null, court_id: null });
+    const r = placeByDayCategories(days, [g("m1", 1, "2026-12-02"), g("l1", 2, "2026-12-01")], 25);
+    expect(r.placed.find((p) => p.id === "m1")?.slot.date).toBe("2026-12-01");
+    expect(r.placed.find((p) => p.id === "l1")?.slot.date).toBe("2026-12-02");
+  });
 });

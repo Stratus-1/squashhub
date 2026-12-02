@@ -10,7 +10,7 @@ import { getGroupLabel } from "@/lib/tournament-formats/group-labels";
 import { DayScheduleImportDialog } from "./DayScheduleImportDialog";
 import { dayPlanPilot, type EditDay, type Window } from "@/lib/tournaments/day-plan-edit";
 import { canonicalDays, saveDayPlan } from "@/lib/smart-builder/day-plan-store";
-import { chronological, daySlots, fillDay, gameSlotKey, isLocked, slotKey, gameSlot, moveProblem, inCategory, inPrimaryCategories, matchesPlayerName, restoreDayPlan, undoChanges, type DailyGame, type DayPlan, type Slot } from "@/lib/tournaments/daily-schedule";
+import { chronological, daySlots, fillDay, gameSlotKey, isLocked, isUnplaced, slotKey, gameSlot, moveProblem, inCategory, inPrimaryCategories, matchesPlayerName, restoreDayPlan, undoChanges, type DailyGame, type DayPlan, type Slot } from "@/lib/tournaments/daily-schedule";
 
 type Game = DailyGame & { group_number?: number | null; pool_number?: number | null };
 type Change = { id: string; date: string | null; time: string | null; courtId: number | null; expected: { date: string | null; time: string | null; courtId: number | null } };
@@ -61,7 +61,7 @@ export function DailyScheduleSection({ tournamentId, reloadKey }: Props) {
   const slots = useMemo(() => (dayPlan ? daySlots(dayPlan, slotMin) : []), [dayPlan, slotMin]);
   const allSlots = useMemo(() => days.flatMap((d) => daySlots(d, slotMin)), [days, slotMin]);
   const bySlot = useMemo(() => new Map(games.map((g) => [gameSlotKey(g), g] as const).filter(([k]) => k)), [games]);
-  const available = chronological(games.filter((g) => !isLocked(g) && inCategory(g, category) && matchesPlayerName(g, playerName, names) && (listDay === "all" || (listDay === "none" ? !g.scheduled_date : g.scheduled_date === listDay))));
+  const available = chronological(games.filter((g) => !isLocked(g) && inCategory(g, category) && matchesPlayerName(g, playerName, names) && (listDay === "all" || (listDay === "none" ? isUnplaced(g) : g.scheduled_date === listDay && !isUnplaced(g)))));
   const categories = useMemo(() => {
     const pools = new Map<number, Set<number>>();
     for (const g of games) if (g.group_number != null) { const set = pools.get(g.group_number) ?? new Set<number>(); if (g.pool_number != null) set.add(g.pool_number); pools.set(g.group_number, set); }
@@ -70,7 +70,7 @@ export function DailyScheduleSection({ tournamentId, reloadKey }: Props) {
       return [{ value: String(n), label: name }, ...(set.size > 1 ? [...set].sort((a, b) => a - b).map((p) => ({ value: `${n}:${p}`, label: `${name} · Pool ${String.fromCharCode(64 + p)}` })) : [])];
     });
   }, [games, champ]);
-  const unscheduled = games.filter((g) => !isLocked(g) && !g.scheduled_date);
+  const unscheduled = games.filter((g) => !isLocked(g) && isUnplaced(g));
   const mainCategories = categories.filter((c) => !c.value.includes(":"));
   const dayPrimary = primary[day] ?? [];
   const autoPool = unscheduled.filter((g) => inPrimaryCategories(g, dayPrimary));
@@ -79,7 +79,7 @@ export function DailyScheduleSection({ tournamentId, reloadKey }: Props) {
     return `${side(g.player_a_member_id, g.partner_a_member_id)} v ${side(g.player_b_member_id, g.partner_b_member_id)}`;
   };
   const remainingSlots = days.filter((d) => d.date >= day).reduce((n, d) => n + daySlots(d, slotMin).length, 0)
-    - games.filter((g) => g.scheduled_date && g.scheduled_date >= day && !isLocked(g)).length;
+    - games.filter((g) => !isUnplaced(g) && g.scheduled_date! >= day && !isLocked(g)).length;
   const released = !!settings.released?.[day];
   const dayName = day ? new Date(day + "T12:00").toLocaleDateString("en-ZA", { weekday: "short", day: "numeric", month: "short" }) : "this day";
   const dayGames = games.filter((g) => g.scheduled_date === day && gameSlot(g) && !isLocked(g));
@@ -204,7 +204,7 @@ export function DailyScheduleSection({ tournamentId, reloadKey }: Props) {
                   return <div key={g.id} draggable={!busy} onDragStart={(e) => { e.dataTransfer.setData("text/plain", g.id); e.dataTransfer.effectAllowed = "move"; setDragging(g.id); }} onDragEnd={() => setDragging(null)} className="rounded border p-2">
                     <div className="flex items-start gap-1"><GripVertical aria-label="Drag game" className="mt-0.5 h-4 w-4 shrink-0 cursor-grab text-muted-foreground" />
                       {replacing ? <Button variant="ghost" disabled={busy || !!problem} title={problem ?? undefined} className="h-auto whitespace-normal p-0 text-left justify-start" onClick={() => propose(g, replacing)}>{label(g)}</Button>
-                        : <label className="flex items-start gap-1">{!g.scheduled_date && <input type="checkbox" checked={picked.has(g.id)} onChange={(e) => { const n = new Set(picked); e.target.checked ? n.add(g.id) : n.delete(g.id); setPicked(n); }} />}<span>{label(g)}</span></label>}
+                        : <label className="flex items-start gap-1">{isUnplaced(g) && <input type="checkbox" checked={picked.has(g.id)} onChange={(e) => { const n = new Set(picked); e.target.checked ? n.add(g.id) : n.delete(g.id); setPicked(n); }} />}<span>{label(g)}</span></label>}
                     </div>
                     {(slot || problem) && <div className="mt-1 text-muted-foreground">{location(slot)}{problem ? ` · ${problem}` : ""}</div>}
                   </div>;

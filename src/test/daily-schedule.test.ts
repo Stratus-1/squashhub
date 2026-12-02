@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { chronological, daySlots, fillDay, clashAt, hiddenFromPlayers, moveProblem, gameSlot, inCategory, inPrimaryCategories, matchesPlayerName, restoreDayPlan, undoChanges } from "@/lib/tournaments/daily-schedule";
+import { isUnplaced, chronological, daySlots, fillDay, clashAt, hiddenFromPlayers, moveProblem, gameSlot, inCategory, inPrimaryCategories, matchesPlayerName, restoreDayPlan, undoChanges } from "@/lib/tournaments/daily-schedule";
 
 const day = { date: "2026-12-01", windows: [{ from: "18:00", to: "19:00" }], courtIds: ["1", "2"] };
 const g = (id: string, a: string, b: string, extra = {}) => ({ id, player_a_member_id: a, player_b_member_id: b, ...extra });
@@ -114,5 +114,15 @@ describe("step-by-step undo", () => {
       { id: "b", date: "2026-12-01", time: "18:00", courtId: 1, expected: { date: null, time: null, courtId: null } },
     ]);
     expect(undoChanges(undoChanges(step))).toEqual(step);
+  });
+});
+
+describe("round-date-only games", () => {
+  it("counts a game with a date but no time or court as not placed and hidden from players", () => {
+    const g = { id: "g", scheduled_date: "2026-12-01", scheduled_time: null, court_id: null };
+    expect(isUnplaced(g)).toBe(true);
+    expect(isUnplaced({ ...g, scheduled_time: "18:00", court_id: 1 })).toBe(false);
+    expect(hiddenFromPlayers(g, true, { "2026-12-01": "x" })).toBe(true);
+    expect(hiddenFromPlayers({ ...g, scheduled_time: "18:00" }, true, { "2026-12-01": "x" })).toBe(false);
   });
 });

@@ -38,6 +38,9 @@ export const gameSlot = (g: DailyGame): Slot | null =>
   g.scheduled_date && g.scheduled_time && g.court_id != null
     ? { date: g.scheduled_date, time: g.scheduled_time.slice(0, 5), courtId: g.court_id } : null;
 
+/** Not placed yet: no full slot (date + time + court). A draw can stamp a game with its round's date only; that is not a placement. */
+export const isUnplaced = (g: DailyGame) => !gameSlot(g);
+
 /** Preview both sides of a move/swap; the server checks again before committing. */
 export function moveProblem(game: DailyGame, target: Slot, all: DailyGame[]): string | null {
   const other = all.find((g) => gameSlotKey(g) === slotKey(target));
@@ -75,9 +78,10 @@ export function fillDay(picked: DailyGame[], slots: Slot[], all: DailyGame[], bu
 }
 
 /** Daily-mode games on a day that has not been released stay hidden from players. */
-export function hiddenFromPlayers(g: { scheduled_date?: string | null }, daily: boolean, released: Record<string, string | null | undefined>) {
+export function hiddenFromPlayers(g: { scheduled_date?: string | null; scheduled_time?: string | null }, daily: boolean, released: Record<string, string | null | undefined>) {
   if (!daily) return false;
-  return !g.scheduled_date || !released[g.scheduled_date];
+  // A date without a time is only the draw's round date, not a placement on a released day.
+  return !g.scheduled_date || g.scheduled_time === null || !released[g.scheduled_date];
 }
 
 /** Organiser list order: placed games by day, time then court; unscheduled games last. */

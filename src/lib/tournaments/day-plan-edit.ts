@@ -110,7 +110,7 @@ export function placeByDayCategories<T extends CategoryGame>(days: readonly Edit
   for (const day of [...days].sort((a, b) => a.date.localeCompare(b.date))) {
     const cats = day.categories ?? [];
     if (!cats.length) continue;
-    const pool = state.filter((g) => !isLocked(g) && !g.scheduled_date && g.player_a_member_id && g.player_b_member_id && cats.includes(String(g.group_number ?? "")));
+    const pool = state.filter((g) => !isLocked(g) && !gameSlot(g) && g.player_a_member_id && g.player_b_member_id && cats.includes(String(g.group_number ?? "")));
     pool.forEach((g) => wanted.add(g.id));
     // Players with the most games still to place go first, so nobody is left with only clashing slots.
     const left = new Map<string, number>();

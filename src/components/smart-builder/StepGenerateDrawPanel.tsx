@@ -684,7 +684,7 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
             const { data: ms } = await fromExt("club_champs_matches").select("id,status,winner_member_id,is_bye,scheduled_date,scheduled_time,court_id,player_a_member_id,partner_a_member_id,player_b_member_id,partner_b_member_id,group_number").eq("champ_id", tournamentId);
             const r = placeByDayCategories(planDays, (ms ?? []) as any[], Number((dayRow as any)?.match_duration_minutes) || 25);
             if (r.placed.length) {
-              const { error: placeError } = await (supabase as any).rpc("champ_day_changes", { p_tournament: tournamentId, p_changes: r.placed.map((p) => ({ id: p.id, date: p.slot.date, time: p.slot.time, courtId: p.slot.courtId, expected: { date: null, time: null, courtId: null } })) });
+              const { error: placeError } = await (supabase as any).rpc("champ_day_changes", { p_tournament: tournamentId, p_changes: r.placed.map((p) => { const g = ((ms ?? []) as any[]).find((x) => x.id === p.id); return { id: p.id, date: p.slot.date, time: p.slot.time, courtId: p.slot.courtId, expected: { date: g?.scheduled_date ?? null, time: g?.scheduled_time?.slice(0, 5) ?? null, courtId: g?.court_id ?? null } }; }) });
               if (placeError) throw new Error(placeError.message);
             }
             toast.success(`${r.placed.length} games placed on their categories' days${r.unplaced.length ? ` · ${r.unplaced.length} did not fit and stay unassigned` : ""}`);

@@ -51,10 +51,13 @@ export function MyChampionships() {
         .order("start_date");
       if (error) throw error;
       let rows = (data || []) as any[];
-      // Tournaments hosted by OTHER clubs the person is entered in.
-      if (idsKey) {
+      // Tournaments hosted by OTHER clubs that this person's member of THIS club is entered in.
+      // Memberships of other clubs never count: each club's home shows that club's tournaments.
+      const { data: here } = idsKey ? await supabase.from("club_members").select("id").in("id", idsKey.split(",")).eq("club_id", clubId!) : { data: [] as any[] };
+      const hereKey = ((here || []) as any[]).map((m) => m.id).join(",");
+      if (hereKey) {
         const { data: regs } = await (supabase as any).from("club_champs_registrations").select("champ_id")
-          .or(`club_member_id.in.(${idsKey}),partner_member_id.in.(${idsKey})`).neq("status", "cancelled");
+          .or(`club_member_id.in.(${hereKey}),partner_member_id.in.(${hereKey})`).neq("status", "cancelled");
         const own = new Set(rows.map((r) => r.id));
         const extra = [...new Set(((regs || []) as any[]).map((r) => r.champ_id))].filter((id) => id && !own.has(id));
         if (extra.length) {

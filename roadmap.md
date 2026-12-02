@@ -372,3 +372,6 @@
 ## Constitution as one source (2 Dec)
 - [x] Suspension letter: prompted, editable wording, club default, preview (preview only until published).
 - [x] Constitution under Documents as the single source: club setup points to it, Stitch application takes its copy from Documents, constitution summary (year end, suspension, committee meetings, AGM, voting) with corrections and "checked" mark, suspend dialog ticks suspension clauses or shows the upload hint. Uitsig read (23 clauses, year end December); other clubs press "Read the constitution" once. Stitch form not opened in the app.
+
+## Tournament dates, times & courts (planning only, 2 Dec)
+- [ ] Plan agreed with Willem before any build: one "Dates, courts & times" page in Manage Tournament (before Generate draw) as the single source; covers once-off (weekend/week) and long-running tournaments. Found: No Frills setup copy says Fri 18:00-21:10 while the copy the schedule uses says 17:30-21:20.

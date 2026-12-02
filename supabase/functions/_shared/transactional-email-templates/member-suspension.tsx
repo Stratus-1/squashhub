@@ -10,9 +10,11 @@ interface Props {
   effectiveDate?: string
   untilDate?: string
   contactEmail?: string
+  /** Editable wording after the reason; blank lines start a new paragraph. */
+  body?: string
 }
 
-const Email = ({ memberName = 'Member', clubName = 'Your Club', rule, reason, effectiveDate, untilDate, contactEmail }: Props) => (
+const Email = ({ memberName = 'Member', clubName = 'Your Club', rule, reason, effectiveDate, untilDate, contactEmail, body }: Props) => (
   <Html lang="en" dir="ltr">
     <Head />
     <Preview>{`${clubName}: notice of temporary suspension of membership`}</Preview>
@@ -37,14 +39,13 @@ const Email = ({ memberName = 'Member', clubName = 'Your Club', rule, reason, ef
               <Text style={boxText}>{reason}</Text>
             </Section>
           )}
-          <Text style={p}>
-            During the suspension you can still sign in to the club app, but you cannot book courts and your door access
-            has been switched off.
-          </Text>
-          <Text style={p}>
-            Please contact the club committee{contactEmail ? ` at ${contactEmail}` : ''} to discuss the matter and
-            the reinstatement of your membership.
-          </Text>
+          {(body && body.trim()
+            ? body
+            : 'During the suspension you can still sign in to the club app to view your account and pay what is outstanding. You cannot book courts or use the other club features, and your door access has been switched off.\n\nPlease contact the club committee to discuss the matter and the reinstatement of your membership.'
+          ).split(/\n\s*\n/).map((para, i) => (
+            <Text key={i} style={{ ...p, whiteSpace: 'pre-line' as const }}>{para.trim()}</Text>
+          ))}
+          {contactEmail && <Text style={p}>You can reach the club committee at {contactEmail}.</Text>}
           <Hr style={hr} />
           <Text style={pMuted}>Issued on behalf of the {clubName} committee.</Text>
         </Section>

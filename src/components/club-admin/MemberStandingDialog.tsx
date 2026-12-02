@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { resolveSuspensionNotice, suspensionNoticeOpening, SUSPENSION_NOTICE_MAX } from "@/lib/member-suspension-notice";
 import { useHasPermission } from "@/hooks/use-club-permissions";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
@@ -15,6 +17,7 @@ interface Props {
   memberId: string;
   memberName: string;
   hasEmail: boolean;
+  clubId?: string;
   target: MemberStanding;
   onClose: () => void;
   onDone: () => void;
@@ -26,12 +29,25 @@ const TITLES: Record<MemberStanding, string> = {
   active: "Reinstate member",
 };
 
-export function MemberStandingDialog({ memberId, memberName, hasEmail, target, onClose, onDone }: Props) {
+export function MemberStandingDialog({ memberId, memberName, hasEmail, clubId, target, onClose, onDone }: Props) {
   const [rule, setRule] = useState("");
   const [reason, setReason] = useState("");
   const [sendEmail, setSendEmail] = useState(true);
   const [until, setUntil] = useState("");
   const [busy, setBusy] = useState(false);
+  // Letter wording: starts from the club's saved default and can be changed for this member.
+  const [message, setMessage] = useState<string | null>(null);
+  const { data: clubNotice } = useQuery({
+    queryKey: ["club-suspension-notice", clubId ?? null],
+    enabled: !!clubId && target === "suspended",
+    queryFn: async () => {
+      const { data } = await supabase.from("clubs").select("name, suspension_rules").eq("id", clubId!).maybeSingle();
+      return { name: (data as any)?.name as string | undefined, wording: (data as any)?.suspension_rules?.manual_notice_message as string | undefined };
+    },
+  });
+  const defaultMessage = resolveSuspensionNotice(null, clubNotice?.wording);
+  useEffect(() => { setMessage((m) => m ?? (clubNotice ? defaultMessage : m)); }, [clubNotice, defaultMessage]);
+  const letterBody = message ?? defaultMessage;
   // Suspending, resigning or reinstating needs "Suspend or resign members".
   const canChangeStatus = useHasPermission("members.status");
   const isSuspend = target === "suspended";
@@ -43,7 +59,7 @@ export function MemberStandingDialog({ memberId, memberName, hasEmail, target, o
     if (isSuspend && until && until < minDate) { toast.error("The end date must be in the future"); return; }
     setBusy(true);
     const { data, error } = await supabase.functions.invoke("set-member-standing", {
-      body: { member_id: memberId, status: target, rule: rule.trim() || null, reason: reason.trim() || null, until: isSuspend && until ? until : null, send_email: isSuspend && sendEmail },
+      body: { member_id: memberId, status: target, rule: rule.trim() || null, reason: reason.trim() || null, until: isSuspend && until ? until : null, send_email: isSuspend && sendEmail && hasEmail, message: isSuspend && sendEmail && hasEmail ? letterBody.trim() || null : null },
     });
     setBusy(false);
     if (error || (data as any)?.error) {
@@ -59,7 +75,7 @@ export function MemberStandingDialog({ memberId, memberName, hasEmail, target, o
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{TITLES[target]}: {memberName}</DialogTitle>
           <DialogDescription>
@@ -98,6 +114,24 @@ export function MemberStandingDialog({ memberId, memberName, hasEmail, target, o
                 {hasEmail ? "Email the suspension letter to the member" : "No email address on file — letter can't be emailed"}
               </label>
             )}
+            {isSuspend && sendEmail && hasEmail && (
+              <div className="space-y-1" data-testid="suspension-letter">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs">Letter wording (you can change it for this member)</Label>
+                  <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-[11px]" onClick={() => setMessage(defaultMessage)}>
+                    Use club default
+                  </Button>
+                </div>
+                <Textarea value={letterBody} onChange={(e) => setMessage(e.target.value)} rows={5} maxLength={SUSPENSION_NOTICE_MAX} />
+                <div className="rounded-md border bg-muted/40 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground" data-testid="suspension-letter-preview">
+                  <p className="mb-1 font-medium text-foreground">What {memberName} will receive</p>
+                  <p>Dear {memberName},</p>
+                  <p>{suspensionNoticeOpening({ clubName: clubNotice?.name || "the club", rule, untilText: until ? new Date(until + "T12:00:00").toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric" }) : null })}</p>
+                  <p><span className="font-medium text-foreground">Reason:</span> {reason.trim() || "(the reason you type above)"}</p>
+                  <p className="whitespace-pre-line">{letterBody}</p>
+                </div>
+              </div>
+            )}
           </div>
         )}
         {!canChangeStatus && (
@@ -108,7 +142,7 @@ export function MemberStandingDialog({ memberId, memberName, hasEmail, target, o
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
           <Button onClick={submit} disabled={busy || !canChangeStatus} title={canChangeStatus ? undefined : "Needs the 'Suspend or resign members' permission"} variant={isSuspend ? "destructive" : "default"}>
-            {busy ? "Saving…" : TITLES[target]}
+            {busy ? "Saving…" : isSuspend && sendEmail && hasEmail ? "Suspend and send letter" : TITLES[target]}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -11,6 +11,7 @@ import { ShieldOff, Save, Play } from "lucide-react";
 import { toast } from "sonner";
 import { useUpdateClub, type Club } from "@/hooks/use-club";
 import { supabase } from "@/integrations/supabase/client";
+import { DEFAULT_SUSPENSION_NOTICE, SUSPENSION_NOTICE_MAX } from "@/lib/member-suspension-notice";
 
 
 const BLOCK_OPTIONS: { key: string; label: string }[] = [
@@ -34,6 +35,7 @@ interface Rules {
   notification_days: number[];
   channels: string[];
   suspended_reminder_days: number;
+  manual_notice_message: string;
 }
 
 const DEFAULTS: Rules = {
@@ -48,6 +50,7 @@ const DEFAULTS: Rules = {
   notification_days: [7, 3, 1],
   channels: ["email", "push", "in_app"],
   suspended_reminder_days: 7,
+  manual_notice_message: DEFAULT_SUSPENSION_NOTICE,
 
 };
 
@@ -296,6 +299,28 @@ export function SuspensionRulesPanel({ club }: { club: Club }) {
         </div>
       </div>
 
+
+      <Separator />
+
+      <div>
+        <Label htmlFor="manual-notice">Letter when the committee suspends a member</Label>
+        <Textarea
+          id="manual-notice"
+          value={rules.manual_notice_message}
+          onChange={(e) => setRules((r) => ({ ...r, manual_notice_message: e.target.value }))}
+          rows={5}
+          maxLength={SUSPENSION_NOTICE_MAX}
+        />
+        <div className="mt-1 flex items-start justify-between gap-2">
+          <p className="text-[11px] text-muted-foreground">
+            Default wording of the suspension letter, after the rule and the reason. It can still be changed for one member before sending.
+          </p>
+          <Button type="button" variant="ghost" size="sm" className="h-6 shrink-0 px-2 text-[11px]"
+            onClick={() => setRules((r) => ({ ...r, manual_notice_message: DEFAULT_SUSPENSION_NOTICE }))}>
+            Use standard wording
+          </Button>
+        </div>
+      </div>
 
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={runNow} disabled={running} className="gap-1.5">

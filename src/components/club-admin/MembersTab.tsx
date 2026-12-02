@@ -1187,6 +1187,7 @@ export function MembersTab({ clubId }: { clubId: string }) {
           memberId={standingChange.member.id}
           memberName={standingChange.member.name || standingChange.member.profiles?.name || "Member"}
           hasEmail={!!((standingChange.member as any).email)}
+          clubId={clubId}
           target={standingChange.status}
           onClose={() => setStandingChange(null)}
           onDone={() => {

@@ -5359,3 +5359,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Symptom: organiser corrected a timed (Bells) game's points; fixture showed the new score, standings kept the old totals.
 - Cause: `ai_correct_champ_result` updated `score`/`game_scores` but not `side_a_points`/`side_b_points`, which Bells standings read first.
 - Fix: migration `0569_bells_correction_sync_side_points` — timed corrections write both side totals; two already-corrected No Frills games re-synced. No winner, fee or balance changes.
+
+### 2 Dec 2026 — Suspension letter: preview, editable wording, club default
+- The suspend dialog already emailed a fixed letter when ticked; it said nothing about viewing/paying the account and could not be changed.
+- Now the dialog shows the letter (rule, reason, wording) before sending, the wording is editable per member, and the club default lives under Settings → Arrears & Suspension Rules (`suspension_rules.manual_notice_message`). Default wording tells the member he can still view and pay his account. `set-member-standing` accepts `message`.
+- Sending stays prompted (tick + "Suspend and send letter"), never automatic.

@@ -5441,3 +5441,6 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 
 ### 2026-12-03 — Separate ranking settings tab
 - Club Rankings now separates Ladder & Rating Settings (matrix and rating controls), Ladder (player order), Ratings (player ratings and pending review) and Seed & activate. Three-step links and seed guidance point to the appropriate view. No saved settings, seeding, proposals or player records changed.
+
+### 2026-12-03 — Compact ranking settings
+- Compact per-game matrix uses small radio controls, column headers, inline approvals and expandable explanations. Removed duplicate Save rules action; secondary eligibility and rating controls remain expandable. Existing choices, guards and save actions preserved.

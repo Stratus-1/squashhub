@@ -1,4 +1,3 @@
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Check, Circle } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -29,41 +28,37 @@ export function GameEffectsTable({ draft, patch, saved }: Props) {
   ];
 
   return (
-    <section aria-label="Rating and ranking rules" className="space-y-3">
+    <section aria-label="Rating and ranking rules" className="space-y-2 max-w-4xl">
       <div>
         <h3 className="text-sm font-semibold text-primary">Rating &amp; ranking — choose per game</h3>
-        <p className="text-[11px] text-muted-foreground">
-          Choose one rule for each kind of game. It decides what a result does to the player's ladder position and rating.
-          Each tournament and Club League can still be switched off, or set to update only at the end, in its own settings.
-        </p>
         {!ratingOn && (
-          <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">
-            The rating choices become available once ratings are switched on and seeded (Ratings tab).
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            Switch on and seed ratings to enable rating choices.
           </p>
         )}
         {!saved && (
-          <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">
-            These rules match how the club works today but are not saved yet. Check them and press "Save rules" to start using them.
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            Current rules · Save rules to confirm.
           </p>
         )}
       </div>
 
-      <div className="hidden md:grid md:grid-cols-[minmax(0,1.2fr)_repeat(3,minmax(0,1fr))] gap-2 border-b pb-2 text-xs font-semibold">
+      <div className="grid grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] sm:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))_minmax(0,1fr)] gap-1 border-b pb-2 text-[11px] font-semibold">
         <span>Kind of game</span>
         {choices.map((choice) => <span key={choice.value} className="text-center">{choice.label}</span>)}
+        <span className="hidden sm:block">Approval</span>
       </div>
       {GAME_EFFECT_ROWS.map((row) => {
         const value = effects[row.key];
         const locked = row.options.length === 1;
         const doubles = row.key.endsWith("doubles");
         return (
-          <div key={row.key} className={`border-b pb-3 space-y-2 ${locked ? "opacity-60" : ""}`}>
-            <div className="grid gap-2 md:grid-cols-[minmax(0,1.2fr)_repeat(3,minmax(0,1fr))] md:items-center">
+          <div key={row.key} className={`border-b py-1 ${locked ? "opacity-60" : ""}`}>
+            <div className="grid gap-1 grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] sm:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))_minmax(0,1fr)] items-center">
               <div className="min-w-0">
-                <p className="text-xs font-semibold">{row.title}</p>
-                <p className="text-[10px] text-muted-foreground">{row.lockedNote ?? row.hint}</p>
+                <p className="text-[11px] font-medium" title={row.lockedNote ?? row.hint}>{row.title}</p>
               </div>
-              <div role="radiogroup" aria-label={`${row.title}: effect`} className="grid grid-cols-3 gap-2 md:contents">
+              <div role="radiogroup" aria-label={`${row.title}: effect`} className="contents">
                 {choices.map((choice) => {
                   const supported = row.options.includes(choice.value);
                   const selected = value === choice.value;
@@ -71,45 +66,43 @@ export function GameEffectsTable({ draft, patch, saved }: Props) {
                   return (
                     <Button key={choice.value} type="button" role="radio" aria-checked={selected}
                       aria-label={`${row.title}: ${caption}`}
-                      title={supported ? caption : row.lockedNote ?? "Not available for this kind of game"}
+                      title={supported ? gameEffectExplanation(choice.value, { ratingOn, doubles }) : row.lockedNote ?? "Not available for this kind of game"}
                       variant={selected ? "default" : "outline"}
                       disabled={locked || !supported || (choice.value === "rating" && !ratingOn)}
-                      className="h-14 min-w-0 gap-1 px-1 text-[11px] md:h-10"
+                      className="h-8 w-8 justify-self-center min-w-0 p-0"
                       onClick={() => {
                         const next = { ...effects, [row.key]: choice.value };
                         patch({ game_effects: next, ...legacyMirror(next) });
                       }}>
                       {selected ? <Check className="h-4 w-4 shrink-0" /> : <Circle className="h-3.5 w-3.5 shrink-0" />}
-                      <span className="whitespace-normal leading-tight md:sr-only">{caption}</span>
-                      {doubles && choice.value === "rating" && <span className="hidden md:inline">Rating only</span>}
+                      <span className="sr-only">{caption}</span>
                     </Button>
                   );
                 })}
               </div>
-            </div>
-            {!locked && (
-              <p className="text-[11px] text-muted-foreground" data-testid={`effect-help-${row.key}`}>
-                {gameEffectExplanation(value, { ratingOn, doubles })}
-              </p>
-            )}
             {value === "position" && row.approval && (
-              <div className="max-w-xs space-y-1">
-                <Label className="text-xs">Approval</Label>
+              <div className="col-span-4 sm:col-span-1 max-w-40 sm:max-w-none justify-self-end sm:justify-self-stretch w-full">
                 <Select value={draft[row.approval]} onValueChange={(v) => { if (row.approval) patch({ [row.approval]: v as LadderApproval }); }}>
-                  <SelectTrigger className="h-9" aria-label={`${row.title}: approval`}><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="h-7 px-2 text-[10px]" aria-label={`${row.title}: approval`}><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="auto">Apply automatically</SelectItem>
-                    <SelectItem value="approve">Admin approves first</SelectItem>
+                    <SelectItem value="auto">Automatic</SelectItem>
+                    <SelectItem value="approve">Admin first</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             )}
+            </div>
           </div>
         );
       })}
-      <p className="text-[10px] text-muted-foreground">
-        Rating changes by the formula always apply automatically. Only a lower-placed winner moves up, and only between two ranked members of the same ladder group. Forfeits and walkovers never change a rating.
-      </p>
+      <details className="text-[11px] text-muted-foreground">
+        <summary className="cursor-pointer">Rule explanations</summary>
+        <div className="space-y-2 pt-2">
+          {choices.map((choice) => <p key={choice.value}><strong>{choice.label}: </strong>{gameEffectExplanation(choice.value, { ratingOn })}</p>)}
+          <p>Doubles never move the ladder; league doubles ratings are not available yet. Tournament and Club League settings can switch effects off or apply them at the end.</p>
+          <p>Formula changes apply automatically. Position moves apply only to a lower-placed winner between ranked members of the same ladder group. Forfeits and walkovers never change a rating.</p>
+        </div>
+      </details>
     </section>
   );
 }

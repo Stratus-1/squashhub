@@ -5483,3 +5483,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 3 Dec 2026 — No back-to-back court bookings enforced on the server
 - Nelspruit: Rigard Strydom booked 12:00 (v Matthew Holing) and 50 seconds later Matthew booked 11:00 (v Rigard) on Court 1. The rule (`clubs.block_back_to_back_bookings`) was only checked in `Bookings.tsx` against the phone's loaded booking list, so a second phone with a stale list passed.
 - Migration 0586 adds trigger `trg_enforce_no_back_to_back_booking` on `bookings` (ordinary `squashhub` match bookings only; club events, tournament/league, GoBook, ops excluded; same `bookings_unlimited` / `bookings_unlimited_non_peak` exemptions as the screen). Rolled-back trial inserts: adjacent slot refused for booker and for opponent, non-adjacent accepted. No existing booking changed. The total-per-day cap is still checked on the phone only.
+
+### 3 Dec 2026 — Fee category qualifying age and committee warning
+- `member_fee_categories.qualifying_min_age` / `qualifying_under_age` (migrations 0587–0588), backfilled from names: pensioner/senior 60 or the age in the name, Nelspruit Pensioners 65, scholar / "Under N" / "< N" → younger than N (19 for scholars). Junior/School/Student categories without an age in the name were left blank.
+- Fees > Edit Fee has the two age fields (new categories are pre-suggested from the name). Members page shows `FeeAgeCheckPanel` from RPC `club_fee_age_check` (club admins / any Members permission; returns age, never DOB): members outside the age and members with no age on record. Nothing is changed automatically. Pure rules + test in `src/lib/fee-age-rules.ts`.
+- Pending owner decision: renewal-time run that moves members between categories on reaching the age.

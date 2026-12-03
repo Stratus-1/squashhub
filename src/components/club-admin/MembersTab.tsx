@@ -1,5 +1,6 @@
 import { computeJoinFee } from "@/lib/fee-proration";
 import { FeeAgeCheckPanel } from "./FeeAgeCheckPanel";
+import { FeeAgeMovesPanel } from "./FeeAgeMovesPanel";
 import { memberRemovalNeedsRetire } from "@/lib/member-removal";
 import { useHasPermission } from "@/hooks/use-club-permissions";
 import { useState, useRef, useEffect } from "react";
@@ -1071,6 +1072,7 @@ export function MembersTab({ clubId }: { clubId: string }) {
       </div>
 
       <FeeAgeCheckPanel clubId={clubId} onOpenMember={canEditMembers ? (id) => { const m = (members as any[]).find(x => x.id === id); if (m) setEditMember(m); } : undefined} />
+      <FeeAgeMovesPanel clubId={clubId} canApprove={canEditMembers} />
       {canApproveMembers && <PendingApplicationsPanel clubId={clubId} />}
       {canEditMembers && <MemberActivationPanel clubId={clubId} members={allMembersRaw as any} />}
 

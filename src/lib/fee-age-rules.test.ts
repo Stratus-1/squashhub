@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { feeAgeIssue, suggestFeeAgeRule } from "./fee-age-rules";
+import { feeAgeIssue, feeAgeMoveDue, inRenewalRunWindow, suggestFeeAgeRule } from "./fee-age-rules";
 
 describe("fee category qualifying age", () => {
   it("pensioner rates default to 60, or the age in the name", () => {
@@ -22,5 +22,18 @@ describe("fee category qualifying age", () => {
   it("flags an unknown age only when the category has a rule", () => {
     expect(feeAgeIssue(null, { minAge: 60, underAge: null })).toBe("unknown_age");
     expect(feeAgeIssue(null, { minAge: null, underAge: null })).toBeNull();
+  });
+  it("a scholar pays the normal fee from the renewal at which they are 19", () => {
+    expect(feeAgeMoveDue(19, 19, null)).toBe(true);
+    expect(feeAgeMoveDue(18, 19, null)).toBe(false);
+  });
+  it("a member moves to the pensioner rate on reaching its minimum age by renewal", () => {
+    expect(feeAgeMoveDue(65, null, 65)).toBe(true);
+    expect(feeAgeMoveDue(64, null, 65)).toBe(false);
+    expect(feeAgeMoveDue(null, null, 65)).toBe(false);
+  });
+  it("the run opens one month before the renewal date", () => {
+    expect(inRenewalRunWindow("2027-02-01", "2027-03-01")).toBe(true);
+    expect(inRenewalRunWindow("2027-01-31", "2027-03-01")).toBe(false);
   });
 });

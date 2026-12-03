@@ -527,6 +527,9 @@ function FeeDialog({ clubId, open, onOpenChange, existing, tenantType = "club", 
     existing?.source === "member_fee_categories" && (existing.raw as any).qualifying_min_age != null ? String((existing.raw as any).qualifying_min_age) : "");
   const [underAge, setUnderAge] = useState<string>(() =>
     existing?.source === "member_fee_categories" && (existing.raw as any).qualifying_under_age != null ? String((existing.raw as any).qualifying_under_age) : "");
+  const { data: allFeeCategories = [] } = useFeeCategories(clubId);
+  const [moveTo, setMoveTo] = useState<string>(() =>
+    existing?.source === "member_fee_categories" ? ((existing.raw as any).age_move_to_category_id || "") : "");
   // New categories: suggest the usual age from the name (Pensioner 60, Scholar under 19) until the admin types one.
   const [ageTouched, setAgeTouched] = useState(false);
   const suggestAges = (n: string) => {
@@ -598,7 +601,7 @@ function FeeDialog({ clubId, open, onOpenChange, existing, tenantType = "club", 
 
     if (table === "member_fee_categories") {
       const ageNum = (v: string) => { const n = parseInt(v, 10); return v.trim() !== "" && Number.isFinite(n) && n > 0 && n < 120 ? n : null; };
-      const ageFields = isVisitorPass ? {} : { qualifying_min_age: ageNum(minAge), qualifying_under_age: ageNum(underAge) };
+      const ageFields = isVisitorPass ? {} : { qualifying_min_age: ageNum(minAge), qualifying_under_age: ageNum(underAge), age_move_to_category_id: moveTo || null };
       const payload = { name: finalName, description, annual_fee: amount, sort_order: sortOrder, fee_class: feeClass, pro_rate: billingPeriod === "monthly" ? false : proRate, due_month: feeDueMonth, due_day: feeDueDay, billing_period: billingPeriod, ...debitFields, ...rateFields, ...ageFields };
       if (isEdit) {
         const { error } = await fromExt("member_fee_categories").update(payload).eq("id", existing!.id);
@@ -809,6 +812,20 @@ function FeeDialog({ clubId, open, onOpenChange, existing, tenantType = "club", 
                 </div>
               </div>
               <p className="text-[10px] text-muted-foreground">Leave blank for no age rule. Members on this category who fall outside the age are flagged on the Members page.</p>
+              <div className="space-y-1 pt-1">
+                <Label htmlFor="age-move-to">At the age limit, move members to</Label>
+                <select id="age-move-to" disabled={!canEditFees} value={moveTo} onChange={e => setMoveTo(e.target.value)}
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                  <option value="">No move</option>
+                  {(allFeeCategories as any[]).filter(c => c.id !== existing?.id && !c.visitor_pass_kind && c.active !== false).map(c => (
+                    <option key={c.id} value={c.id}>{c.name}{c.qualifying_min_age != null ? ` (from ${c.qualifying_min_age})` : ""}</option>
+                  ))}
+                </select>
+                <p className="text-[10px] text-muted-foreground">
+                  Scholars: the rate they pay once they reach the "younger than" age. A normal rate: pick the pensioner rate, and members move when they reach its minimum age.
+                  Proposed one month before renewal on the Members page; nothing changes until the committee approves.
+                </p>
+              </div>
             </div>
           )}
 

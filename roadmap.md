@@ -432,4 +432,5 @@
 - [ ] Test copy to Willem only (hkftservices@gmail.com, 083 375 9003): not sent yet, needs Willem signed in to the preview. Send to the 18 families only after his OK.
 
 - [x] Fee category qualifying ages (pensioner default 60, Nelspruit 65, scholar under 19) + committee warning on the Members page (3 Dec 2026). Rule tested; screen not checked signed in.
-- [ ] Renewal age run: one month before fee renewal, move members to Pensioner on reaching the age and scholars to the normal fee at 19 (needs Willem's choices: automatic vs approve, which "normal" category)
+- [x] Renewal age run (3 Dec 2026): per category "At the age limit, move members to"; list on Members page from one month before renewal; committee approves, audited, category change only. Rule tested and list query tried read-only; approval and screens not exercised signed in.
+- [ ] Each club must pick the "move to" category per rate (none set yet, so nothing is proposed); Nelspruit: confirm Juniors → Individuals and which rates move to Pensioners.

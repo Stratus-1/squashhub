@@ -16080,6 +16080,7 @@ export type Database = {
       member_fee_categories: {
         Row: {
           active: boolean
+          age_move_to_category_id: string | null
           annual_fee: number
           billing_period: string
           club_id: string
@@ -16112,6 +16113,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           active?: boolean
+          age_move_to_category_id?: string | null
           annual_fee?: number
           billing_period?: string
           club_id: string
@@ -16143,6 +16145,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          age_move_to_category_id?: string | null
           annual_fee?: number
           billing_period?: string
           club_id?: string
@@ -16173,6 +16176,13 @@ export type Database = {
           visitor_pass_kind?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "member_fee_categories_age_move_to_category_id_fkey"
+            columns: ["age_move_to_category_id"]
+            isOneToOne: false
+            referencedRelation: "member_fee_categories"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "member_fee_categories_club_id_fkey"
             columns: ["club_id"]
@@ -24459,6 +24469,21 @@ export type Database = {
         Args: { p_champ_id: string }
         Returns: boolean
       }
+      _club_fee_age_moves: {
+        Args: { p_club_id: string; p_today?: string }
+        Returns: {
+          age_at_renewal: number
+          from_category: string
+          from_category_id: string
+          member_id: string
+          member_name: string
+          member_number: string
+          renewal_date: string
+          to_category: string
+          to_category_id: string
+          trigger_age: number
+        }[]
+      }
       _club_junior_body_org: { Args: { _club_id: string }; Returns: string }
       _club_recent_competition_activity: {
         Args: { _as_of?: string; _club_id: string }
@@ -24749,6 +24774,7 @@ export type Database = {
         }
         Returns: number
       }
+      _sa_id_dob: { Args: { _id: string }; Returns: string }
       _settle_member_renewal_invoices: {
         Args: { _member: string }
         Returns: number
@@ -26889,6 +26915,25 @@ export type Database = {
           min_age: number
           under_age: number
         }[]
+      }
+      club_fee_age_moves: {
+        Args: { p_club_id: string }
+        Returns: {
+          age_at_renewal: number
+          from_category: string
+          from_category_id: string
+          member_id: string
+          member_name: string
+          member_number: string
+          renewal_date: string
+          to_category: string
+          to_category_id: string
+          trigger_age: number
+        }[]
+      }
+      club_fee_age_moves_approve: {
+        Args: { p_club_id: string; p_member_ids: string[] }
+        Returns: number
       }
       club_financial_access: { Args: { _club_id: string }; Returns: Json }
       club_gateway_fee_percent: {

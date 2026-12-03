@@ -44,3 +44,27 @@ export function feeAgeRuleText(rule: FeeAgeRule): string {
   if (rule.underAge != null) parts.push(`younger than ${rule.underAge}`);
   return parts.join(" and ");
 }
+
+/**
+ * Renewal-time category move (mirror of DB `_club_fee_age_moves`, which is the authority):
+ * a member moves once their age on the renewal date reaches the source category's
+ * "younger than" age, or otherwise the target category's minimum age.
+ */
+export function feeAgeMoveDue(
+  ageAtRenewal: number | null | undefined,
+  sourceUnderAge: number | null | undefined,
+  targetMinAge: number | null | undefined,
+): boolean {
+  const trigger = sourceUnderAge ?? targetMinAge ?? null;
+  if (trigger == null || ageAtRenewal == null) return false;
+  return ageAtRenewal >= trigger;
+}
+
+/** Proposals are listed from one month before the renewal date (dates as YYYY-MM-DD). */
+export function inRenewalRunWindow(today: string, renewalDate: string): boolean {
+  const r = new Date(`${renewalDate}T00:00:00Z`);
+  const start = new Date(r);
+  start.setUTCMonth(start.getUTCMonth() - 1);
+  const t = new Date(`${today}T00:00:00Z`);
+  return t >= start && t <= r;
+}

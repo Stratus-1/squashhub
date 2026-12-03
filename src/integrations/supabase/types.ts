@@ -26935,6 +26935,10 @@ export type Database = {
         Args: { p_club_id: string; p_member_ids: string[] }
         Returns: number
       }
+      club_fee_age_moves_approve_targets: {
+        Args: { p_club_id: string; p_moves: Json }
+        Returns: number
+      }
       club_financial_access: { Args: { _club_id: string }; Returns: Json }
       club_gateway_fee_percent: {
         Args: { _club_id: string; _method?: string }

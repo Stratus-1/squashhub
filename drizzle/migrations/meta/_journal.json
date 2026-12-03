@@ -4131,6 +4131,20 @@
       "when": 1796335529587,
       "tag": "0589_fee_category_age_moves",
       "breakpoints": true
+    },
+    {
+      "idx": 590,
+      "version": "7",
+      "when": 1796336464589,
+      "tag": "0590_fee_age_moves_default_targets",
+      "breakpoints": true
+    },
+    {
+      "idx": 591,
+      "version": "7",
+      "when": 1796336502804,
+      "tag": "0591_fee_age_moves_skip_free_primary",
+      "breakpoints": true
     }
   ]
 }

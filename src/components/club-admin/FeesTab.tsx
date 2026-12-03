@@ -813,17 +813,17 @@ function FeeDialog({ clubId, open, onOpenChange, existing, tenantType = "club", 
               </div>
               <p className="text-[10px] text-muted-foreground">Leave blank for no age rule. Members on this category who fall outside the age are flagged on the Members page.</p>
               <div className="space-y-1 pt-1">
-                <Label htmlFor="age-move-to">At the age limit, move members to</Label>
+                <Label htmlFor="age-move-to">Suggested rate at the age limit (optional)</Label>
                 <select id="age-move-to" disabled={!canEditFees} value={moveTo} onChange={e => setMoveTo(e.target.value)}
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                  <option value="">No move</option>
+                  <option value="">Automatic suggestion</option>
                   {(allFeeCategories as any[]).filter(c => c.id !== existing?.id && !c.visitor_pass_kind && c.active !== false).map(c => (
                     <option key={c.id} value={c.id}>{c.name}{c.qualifying_min_age != null ? ` (from ${c.qualifying_min_age})` : ""}</option>
                   ))}
                 </select>
                 <p className="text-[10px] text-muted-foreground">
-                  Scholars: the rate they pay once they reach the "younger than" age. A normal rate: pick the pensioner rate, and members move when they reach its minimum age.
-                  Proposed one month before renewal on the Members page; nothing changes until the committee approves.
+                  Left on automatic, members reaching the pensioner age are suggested the pensioner rate, and scholars over the age limit the club's most common normal rate.
+                  Proposed one month before renewal on the Members page; the admin can change the rate for each member, and nothing changes until approved.
                 </p>
               </div>
             </div>

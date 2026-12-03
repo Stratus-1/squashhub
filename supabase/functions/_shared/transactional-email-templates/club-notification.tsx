@@ -11,6 +11,8 @@ interface Props {
   messageBody?: string
   url?: string
   ctaLabel?: string
+  /** Optional zero-based paragraph after which the main button appears. */
+  ctaAfterParagraph?: number
   secondaryUrl?: string
   secondaryLabel?: string
   recipientName?: string
@@ -25,6 +27,7 @@ const ClubNotification = ({
   messageBody = '',
   url,
   ctaLabel = 'Open in SquashHub',
+  ctaAfterParagraph,
   secondaryUrl,
   secondaryLabel = 'View tournament',
   recipientName,
@@ -65,16 +68,19 @@ const ClubNotification = ({
           <Heading style={heading}>{title}</Heading>
           {recipientName ? <Text style={bodyText}>Dear {recipientName},</Text> : null}
           {paragraphs.map((paragraph, i) => (
-            <Text key={i} style={bodyText}>
-              {paragraph.split('\n').map((line, j) => (
-                <React.Fragment key={j}>
-                  {j > 0 ? <br /> : null}
-                  {line}
-                </React.Fragment>
-              ))}
-            </Text>
+            <React.Fragment key={i}>
+              <Text style={bodyText}>
+                {paragraph.split('\n').map((line, j) => (
+                  <React.Fragment key={j}>
+                    {j > 0 ? <br /> : null}
+                    {line}
+                  </React.Fragment>
+                ))}
+              </Text>
+              {url && ctaAfterParagraph === i ? <Button href={url} style={button}>{ctaLabel}</Button> : null}
+            </React.Fragment>
           ))}
-          {url ? <Button href={url} style={button}>{ctaLabel}</Button> : null}
+          {url && (ctaAfterParagraph === undefined || ctaAfterParagraph < 0 || ctaAfterParagraph >= paragraphs.length) ? <Button href={url} style={button}>{ctaLabel}</Button> : null}
           {secondaryUrl ? (
             <Button href={secondaryUrl} style={secondaryButton}>{secondaryLabel}</Button>
           ) : null}

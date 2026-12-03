@@ -48,7 +48,7 @@ export function familyEmail(m: FamilyMessageInput) {
   return {
     subject: `Finish ${list(names)}'s junior squash registration`,
     recipientName: (m.parentName ?? "").trim() || "parent or guardian",
-    body, url: m.link, ctaLabel: "Complete the registration", secondaryUrl: club.url, secondaryLabel: club.label,
+    body, url: m.link, ctaLabel: "Complete the registration", ctaAfterParagraph: 2, secondaryUrl: club.url, secondaryLabel: club.label,
   };
 }
 

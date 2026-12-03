@@ -83,7 +83,7 @@ Deno.serve(async (req) => {
         const sent = await sendAppEmail({
           templateName: "club-notification", recipientEmail: to.toLowerCase(), clubId: null, replyTo: b.leader.email,
           idempotencyKey: `junior-family-${inv.id}-${test ? "test" : "send"}-${Date.now()}`,
-          templateData: { clubName: org.name, title: (test ? "[TEST] " : "") + e.subject, recipientName: e.recipientName, messageBody: e.body, url: e.url, ctaLabel: e.ctaLabel, secondaryUrl: e.secondaryUrl, secondaryLabel: e.secondaryLabel },
+          templateData: { clubName: org.name, title: (test ? "[TEST] " : "") + e.subject, recipientName: e.recipientName, messageBody: e.body, url: e.url, ctaLabel: e.ctaLabel, ctaAfterParagraph: e.ctaAfterParagraph, secondaryUrl: e.secondaryUrl, secondaryLabel: e.secondaryLabel },
         });
         out.email = sent.ok ? ((sent as any).sent === false ? "skipped: address is suppressed" : "sent") : `failed: ${(sent as any).error}`;
         if (sent.ok && (sent as any).sent !== false && !test) await admin.from("junior_family_invites").update({ email_sent_at: new Date().toISOString() }).eq("id", inv.id);

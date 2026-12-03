@@ -10984,6 +10984,7 @@ export type Database = {
         Row: {
           active: boolean
           blocked_pair_fee_category_ids: string[]
+          blocked_pair_under_age: number | null
           club_id: string | null
           fluss_device_id: string | null
           id: number
@@ -10999,6 +11000,7 @@ export type Database = {
         Insert: {
           active?: boolean
           blocked_pair_fee_category_ids?: string[]
+          blocked_pair_under_age?: number | null
           club_id?: string | null
           fluss_device_id?: string | null
           id?: number
@@ -11013,6 +11015,7 @@ export type Database = {
         Update: {
           active?: boolean
           blocked_pair_fee_category_ids?: string[]
+          blocked_pair_under_age?: number | null
           club_id?: string | null
           fluss_device_id?: string | null
           id?: number
@@ -24731,6 +24734,10 @@ export type Database = {
           sets_against: number
           sets_for: number
         }[]
+      }
+      _member_is_under_age: {
+        Args: { p_age: number; p_member_id: string; p_on: string }
+        Returns: boolean
       }
       _member_net_credit: {
         Args: { _club_id: string; _member_id: string }

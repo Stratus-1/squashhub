@@ -1,14 +1,13 @@
 /**
  * Court pair rule (mirror of DB trigger `enforce_court_pair_category_rule`, which is the authority):
- * a court may list fee categories that may not book it together. A booking is refused only when
- * BOTH players are on a listed category; one such player with any other member is allowed.
+ * a court may carry an age; a booking is refused only when BOTH players are younger than it.
+ * A younger player with an older partner is allowed.
  */
 export function courtPairBlocked(
-  blockedCategoryIds: readonly string[] | null | undefined,
-  playerCategoryId: string | null | undefined,
-  opponentCategoryId: string | null | undefined,
+  underAge: number | null | undefined,
+  playerAge: number | null | undefined,
+  opponentAge: number | null | undefined,
 ): boolean {
-  const blocked = blockedCategoryIds || [];
-  if (blocked.length === 0 || !playerCategoryId || !opponentCategoryId) return false;
-  return blocked.includes(playerCategoryId) && blocked.includes(opponentCategoryId);
+  if (!underAge || underAge <= 0 || playerAge == null || opponentAge == null) return false;
+  return playerAge < underAge && opponentAge < underAge;
 }

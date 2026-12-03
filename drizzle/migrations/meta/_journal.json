@@ -4152,6 +4152,13 @@
       "when": 1796336666020,
       "tag": "0592_court_pair_category_rule",
       "breakpoints": true
+    },
+    {
+      "idx": 593,
+      "version": "7",
+      "when": 1796336965936,
+      "tag": "0593_court_pair_under_age_rule",
+      "breakpoints": true
     }
   ]
 }

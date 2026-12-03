@@ -1,44 +1,38 @@
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { fromExt } from "@/lib/supabase-ext";
-import { useFeeCategories } from "@/hooks/use-club";
 
 /**
- * Per-court booking rule: fee categories that may not book this court together
- * (e.g. two juniors). Enforced when the booking is saved.
+ * Per-court booking rule: two players who are both younger than the chosen age
+ * (e.g. two juniors) may not book this court together. Enforced when the booking is saved.
  */
-export function CourtPairRule({ clubId, court }: { clubId: string; court: { id: number; name: string; blocked_pair_fee_category_ids?: string[] | null } }) {
+export function CourtPairRule({ court }: { clubId?: string; court: { id: number; name: string; blocked_pair_under_age?: number | null } }) {
   const qc = useQueryClient();
-  const { data: categories = [] } = useFeeCategories(clubId);
-  const choices = (categories as any[]).filter(c => c.active !== false && !c.visitor_pass_kind);
-  const blocked = court.blocked_pair_fee_category_ids || [];
-  const names = choices.filter(c => blocked.includes(c.id)).map(c => c.name);
+  const saved = court.blocked_pair_under_age ?? null;
+  const [value, setValue] = useState(saved != null ? String(saved) : "");
+  useEffect(() => { setValue(saved != null ? String(saved) : ""); }, [saved]);
 
-  const toggle = async (id: string) => {
-    const next = blocked.includes(id) ? blocked.filter(x => x !== id) : [...blocked, id];
-    const { error } = await fromExt("courts").update({ blocked_pair_fee_category_ids: next }).eq("id", court.id);
+  const save = async () => {
+    const n = value.trim() === "" ? null : Math.round(Number(value));
+    if (n !== null && (!Number.isFinite(n) || n < 1 || n > 119)) { toast.error("Enter an age between 1 and 119, or leave it blank"); return; }
+    if (n === saved) return;
+    const { error } = await fromExt("courts").update({ blocked_pair_under_age: n }).eq("id", court.id);
     if (error) { toast.error(error.message); return; }
     toast.success(`${court.name} booking rule saved`);
     qc.invalidateQueries({ queryKey: ["club-courts"] });
   };
 
-  if (choices.length === 0) return null;
   return (
-    <details className="text-[11px]" data-testid={`court-pair-rule-${court.id}`}>
-      <summary className="cursor-pointer text-muted-foreground">
-        {names.length ? `Not for two ${names.join(" / ")} players together` : "Booking rule: none"}
-      </summary>
-      <div className="pt-1 space-y-1">
-        <p className="text-[10px] text-muted-foreground">
-          Tick the fee categories that may not book this court together. One of them with any other member can still book.
-        </p>
-        {choices.map(c => (
-          <label key={c.id} className="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" checked={blocked.includes(c.id)} onChange={() => toggle(c.id)} />
-            {c.name}
-          </label>
-        ))}
-      </div>
-    </details>
+    <div className="text-[11px] text-muted-foreground space-y-0.5" data-testid={`court-pair-rule-${court.id}`}>
+      <label className="flex flex-wrap items-center gap-1">
+        Not for two players both younger than
+        <input type="number" min={1} max={119} inputMode="numeric" value={value} placeholder="–"
+          aria-label={`${court.name}: two players both younger than this age may not book together`}
+          onChange={e => setValue(e.target.value)} onBlur={save} onKeyDown={e => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+          className="h-6 w-12 rounded-md border border-input bg-background px-1 text-xs text-foreground" />
+      </label>
+      <p className="text-[10px]">Blank = no rule. A younger player with an older partner can still book.</p>
+    </div>
   );
 }

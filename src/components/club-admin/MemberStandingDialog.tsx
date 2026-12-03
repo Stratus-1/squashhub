@@ -130,16 +130,16 @@ export function MemberStandingDialog({ memberId, memberName, hasEmail, clubId, t
             )}
             {isSuspend && (
               <div className="space-y-1">
-                <Label className="text-xs">Suspended until (optional)</Label>
-                <Input type="date" value={until} min={minDate} onChange={(e) => setUntil(e.target.value)} />
+                <Label htmlFor="suspension-until" className="text-xs">Suspended until (optional)</Label>
+                <Input id="suspension-until" type="date" value={until} min={minDate} onChange={(e) => setUntil(e.target.value)} />
                 <p className="text-[11px] text-muted-foreground">
-                  {until ? "Membership is reinstated automatically on this date." : "Leave empty to suspend until an admin reinstates the member."}
+                  {until ? "Membership is reinstated automatically on this date." : "Leave empty — the suspension stays active until the issue is resolved and an admin reinstates the member."}
                 </p>
               </div>
             )}
             <div className="space-y-1">
-              <Label className="text-xs">Reason{isSuspend ? " (included in the letter)" : " (optional)"}</Label>
-              <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={2000}
+              <Label htmlFor="standing-reason" className="text-xs">Reason{isSuspend ? " (included in the letter)" : " (optional)"}</Label>
+              <Textarea id="standing-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={2000}
                 placeholder={isSuspend ? "e.g. Brought visitors onto the courts without declaring or paying the visitor fee." : ""} />
             </div>
             {isSuspend && (

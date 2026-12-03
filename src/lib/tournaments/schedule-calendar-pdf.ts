@@ -4,6 +4,7 @@
  */
 import { format } from "date-fns";
 import { deliverFile } from "@/lib/deliver-file";
+import { drawPrintBranding, loadPrintLogo, type PrintBranding } from "./print-branding";
 
 export interface CalendarGame { date?: string | null; time?: string | null; court?: string | null; tag?: string | null; a: string; b: string }
 export interface CalendarCell { tag: string; a: string; b: string }
@@ -33,20 +34,22 @@ export function buildCalendarDays(games: CalendarGame[]): CalendarDay[] {
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const NAVY: [number, number, number] = [30, 58, 95];
 
-export async function downloadScheduleCalendarPdf(title: string, games: CalendarGame[]) {
+export async function downloadScheduleCalendarPdf(title: string, games: CalendarGame[], branding: PrintBranding = {}) {
   const days = buildCalendarDays(games);
   if (!days.length) throw new Error("None of these games has a date, time and court yet.");
   const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
   const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "landscape" });
+  const logo = await loadPrintLogo(branding.clubLogoUrl);
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 10;
   let y = M + 2;
   doc.setFont("helvetica", "bold").setFontSize(13).setTextColor(...NAVY);
-  doc.text(title, M, y); y += 4.5;
+  const titleLines = doc.splitTextToSize(title, W - 2 * M - 68);
+  doc.text(titleLines, M, y); y += titleLines.length * 4.5;
   doc.setFont("helvetica", "normal").setFontSize(8).setTextColor(100);
   doc.text(`Schedule as at ${format(new Date(), "d MMM yyyy, HH:mm")}`, M, y); y += 3;
   days.forEach((d, di) => {
     if (di > 0) { // one page per day, easy to share separately
-      doc.addPage(); y = M + 1;
+      doc.addPage(); y = 18;
       doc.setFont("helvetica", "normal").setFontSize(8).setTextColor(100); doc.text(title, M, y);
     }
     y += 5;
@@ -55,7 +58,7 @@ export async function downloadScheduleCalendarPdf(title: string, games: Calendar
     const timeW = 13, tagW = Math.min(18, Math.max(13, (W - 2 * M - timeW) / d.courts.length * 0.2));
     const teamW = (W - 2 * M - timeW) / d.courts.length - tagW;
     autoTable(doc, {
-      startY: y, margin: { left: M, right: M, top: M, bottom: M }, theme: "grid", rowPageBreak: "avoid",
+      startY: Math.max(23, y), margin: { left: M, right: M, top: 23, bottom: M }, theme: "grid", rowPageBreak: "avoid",
       head: [[{ content: "Time", styles: { halign: "center" } }, ...d.courts.map((c) => ({ content: c, colSpan: 2, styles: { halign: "center" as const } }))]],
       body: d.rows.map((r) => [r.time, ...r.cells.flatMap((cell) => cell
         ? [cell.map((g) => g.tag).join("\n\n"), cell.map((g) => `${g.a}\nv ${g.b}`).join("\n")]
@@ -71,7 +74,7 @@ export async function downloadScheduleCalendarPdf(title: string, games: Calendar
   });
   const pages = doc.getNumberOfPages();
   for (let i = 1; i <= pages; i++) {
-    doc.setPage(i); doc.setFont("helvetica", "normal").setFontSize(7).setTextColor(130);
+    doc.setPage(i); drawPrintBranding(doc, branding, logo); doc.setFont("helvetica", "normal").setFontSize(7).setTextColor(130);
     doc.text("SquashHub", M, H - 4); doc.text(`Page ${i} of ${pages}`, W - M, H - 4, { align: "right" });
   }
   await deliverFile(doc.output("blob"), `${slug(title) || "schedule"}_calendar.pdf`);

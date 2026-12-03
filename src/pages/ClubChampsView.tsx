@@ -87,6 +87,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { UserX, Trophy, Shuffle, RotateCcw, MoreVertical, UserCog, Star, Utensils, Info, Download } from "lucide-react";
 import { topRowLabel, downloadStandingsLogPdf, downloadStandingsLogExcel, type StandingsLog, type LogCategory } from "@/lib/tournaments/standings-log-export";
+import { getPrintBranding } from "@/lib/tournaments/print-branding";
 import { ReplacePlayerDialog } from "@/components/tournaments/ReplacePlayerDialog";
 
 import { assignPools, poolsFromGames, poolStandings, pairNextRound, entityIdForEntry, type Entry as SwissEntry, type Match as SwissMatch } from "@/lib/swiss-pairing";
@@ -181,6 +182,12 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
     enabled: !!champId && !inlineStandings,
   });
   const champ = inlineStandings?.champ ?? fetchedChamp;
+  const { data: printBranding } = useQuery({
+    queryKey: ["tournament-print-branding", champ?.club_id],
+    queryFn: () => getPrintBranding(champ?.club_id),
+    enabled: !!champ?.club_id,
+    staleTime: 5 * 60 * 1000,
+  });
   const { data: projectedFixtures = [] } = useProjectedChampFixtures(champ);
 
   const { data: fetchedEntries = [] } = useQuery({
@@ -2695,6 +2702,10 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
         </div>
 
 
+        <div className="hidden print:flex items-center justify-end gap-1.5 text-[10px] text-muted-foreground">
+          <span className="max-w-52 text-right">{printBranding?.clubName}</span>
+          {printBranding?.clubLogoUrl && <img src={printBranding.clubLogoUrl} alt="" className="h-8 w-8 object-contain" />}
+        </div>
         <div className="text-center">
           <h1 className="text-2xl md:text-3xl font-bold font-heading">{champ.name}</h1>
           <p className="text-muted-foreground">
@@ -4221,6 +4232,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
     const downloadLog = async (gns: number[], kind: "pdf" | "excel") => {
       try {
         const log = buildStandingsLog(gns);
+        Object.assign(log, await getPrintBranding(champ?.club_id));
         if (!log.categories.length) { toast.info("There is no log to download yet."); return; }
         await (kind === "pdf" ? downloadStandingsLogPdf(log) : downloadStandingsLogExcel(log));
       } catch (e: any) { toast.error(e?.message || "The log could not be downloaded. Please try again."); }

@@ -19,6 +19,7 @@ import { fixtureHasPlayer } from "@/lib/tournaments/fixture-player-search";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AddSlotDialog } from "@/components/tournaments/AddSlotDialog";
 import { SchedulePrintDialog, printableDoublesMatch } from "@/components/tournaments/SchedulePrintDialog";
+import { getPrintBranding, printBrandingHtml } from "@/lib/tournaments/print-branding";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -1967,7 +1968,8 @@ export default function Tournaments() {
     };
   };
 
-  const buildScheduleHtml = (title: string, matches: any[]) => {
+  const buildScheduleHtml = async (title: string, matches: any[]) => {
+    const branding = await printBrandingHtml(await getPrintBranding(clubId));
     const { a: headerA, b: headerB } = getScheduleHeaders(matches);
     const rows = matches
       .map((m) => {
@@ -2008,6 +2010,7 @@ export default function Tournaments() {
   <button onclick="setSize(1)">A+</button>
   <button style="margin-left:10px" onclick="window.print()">Print / Save PDF</button>
 </div>
+${branding}
 <h1>${title}</h1>
 <div class="sub">${matches.length} match${matches.length === 1 ? "" : "es"} · Generated ${format(new Date(), "dd MMM yyyy HH:mm")}</div>
 <table>
@@ -2033,13 +2036,15 @@ export default function Tournaments() {
 
   };
 
-  const openSchedule = (title: string, matches: any[]) => {
-    const html = buildScheduleHtml(title, matches);
+  const openSchedule = async (title: string, matches: any[]) => {
     const w = window.open("", "_blank");
     if (!w) return;
-    w.document.open();
-    w.document.write(html);
-    w.document.close();
+    try {
+      const html = await buildScheduleHtml(title, matches);
+      w.document.open();
+      w.document.write(html);
+      w.document.close();
+    } catch { w.close(); toast.error("The schedule could not be opened. Please try again."); }
   };
 
   // Calendar view (court-by-time grid per day) as a PDF to share; same games as Print / CSV, nothing saved.
@@ -2056,7 +2061,7 @@ export default function Tournaments() {
           tag: [several ? champ?.name : null, category].filter(Boolean).join(" · "),
           a: sideLabel(m.player_a, m.partner_a, m.placeholder_a, isDoubles, m), b: sideLabel(m.player_b, m.partner_b, m.placeholder_b, isDoubles, m),
         };
-      }));
+      }), await getPrintBranding(clubId));
     } catch (e: any) { toast.error(e?.message || "The calendar could not be downloaded. Please try again."); }
   };
   const downloadScheduleCsv = (title: string, matches: any[]) => {

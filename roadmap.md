@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Add small club name/logo in the top-right corner of printed standings logs (PDF/Excel) and fixture schedules (list/calendar); signed-in Riverside downloads verified, nine print/export tests pass, saved games unchanged. Preview only.
 - [x] Tournament day schedule as a shareable PDF (court-by-time grid like Brett's Excel), for one selected day or every day.
 - [x] Tournament standings: per-team "Winner" badge reads "Top position" until that group is finished (category winner separate).
 - [x] Standings log download: compact PDF and formatted Excel for Classic Log and Round-Robin Progression (log only), with current champion / Wooden Spooner at the top.

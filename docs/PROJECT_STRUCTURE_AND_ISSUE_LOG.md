@@ -1,3 +1,8 @@
+## 2026-12-03 — Compact club branding on tournament printouts
+- Symptom: shared tournament logs and fixtures did not carry the club logo. Finding: export models lacked owning-club branding.
+- Fix: a shared read-only branding helper adds the club name and a small aspect-preserving logo at the top-right of log PDFs (every page), log Excel worksheets, calendar PDFs (every page), fixture-list print/PDF and the tournament page's print header. Missing/unreadable logos do not block downloads; existing content and saved games remain unchanged.
+- Guard: nine existing print/export tests pass; signed-in Riverside fixture list/calendar and multi-category log PDF/Excel downloaded successfully, screenshots confirm compact placement, workbook contains club name and embedded logos, preview build OK. No hosted writes, messages, native changes or publication.
+
 ## 2026-12-03 — Mixed ladder switch first in Rankings settings
 - Moved the existing Mixed ladder control above the rating/ranking rules; its saved behaviour and authorization remain unchanged. No ratings, ladder positions or club settings changed.
 - Approval for all effective game types is a recommendation only in response to the owner's question; current approval controls remain position-move-only.

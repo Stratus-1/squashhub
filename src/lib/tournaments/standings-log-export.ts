@@ -3,11 +3,12 @@
  * Display/export only: rows are the standings already shown on screen; nothing is recalculated or saved.
  */
 import { deliverFile } from "@/lib/deliver-file";
+import { drawPrintBranding, loadPrintLogo, type PrintBranding } from "./print-branding";
 
 export interface LogPool { title: string; columns: string[]; rows: (string | number)[][]; complete: boolean }
 export interface LogHonour { label: string; value: string }
 export interface LogCategory { title: string; format?: string | null; honours?: LogHonour[]; pools: LogPool[] }
-export interface StandingsLog { tournament: string; clubName?: string | null; asAt: string; categories: LogCategory[] }
+export interface StandingsLog extends PrintBranding { tournament: string; asAt: string; categories: LogCategory[] }
 
 /** Badge for the top row of a log: "Winner" only once every game of that log is finished. */
 export function topRowLabel(o: { complete: boolean; historical?: boolean }): string {
@@ -25,13 +26,15 @@ const NAVY: [number, number, number] = [30, 58, 95];
 export async function downloadStandingsLogPdf(log: StandingsLog) {
   const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
   const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const logo = await loadPrintLogo(log.clubLogoUrl);
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 10;
   let y = M + 2;
-  const room = (need: number) => { if (y + need > H - M) { doc.addPage(); y = M + 2; } };
+  const room = (need: number) => { if (y + need > H - M) { doc.addPage(); y = 23; } };
   doc.setFont("helvetica", "bold").setFontSize(13).setTextColor(...NAVY);
-  doc.text(log.tournament, M, y); y += 5;
+  const titleLines = doc.splitTextToSize(log.tournament, W - 2 * M - 68);
+  doc.text(titleLines, M, y); y += titleLines.length * 5;
   doc.setFont("helvetica", "normal").setFontSize(8).setTextColor(90);
-  doc.text([log.clubName, `Log as at ${log.asAt}`].filter(Boolean).join(" · "), M, y); y += 4;
+  doc.text(`Log as at ${log.asAt}`, M, y); y = Math.max(23, y + 4);
   for (const c of log.categories) {
     const first = c.pools[0];
     room(12 + (c.honours?.length ? 4 : 0) + (first ? 6 + Math.min(first.rows.length, 4) * 4 : 0));
@@ -52,7 +55,7 @@ export async function downloadStandingsLogPdf(log: StandingsLog) {
       const stat = p.columns.length - 2;
       const statW = Math.min(10, (W - 2 * M - 7 - 70) / Math.max(stat, 1));
       autoTable(doc, {
-        startY: y, margin: { left: M, right: M, top: M, bottom: M }, theme: "grid",
+        startY: y, margin: { left: M, right: M, top: 23, bottom: M }, theme: "grid",
         head: [p.columns], body: p.rows.map((r) => r.map((v) => String(v))),
         styles: { font: "helvetica", fontSize: 7.5, cellPadding: { top: 0.7, bottom: 0.7, left: 1.2, right: 1.2 }, lineColor: 200, lineWidth: 0.1, textColor: 20, overflow: "linebreak" },
         headStyles: { fillColor: NAVY, textColor: 255, fontStyle: "bold", halign: "center" },
@@ -65,7 +68,7 @@ export async function downloadStandingsLogPdf(log: StandingsLog) {
   }
   const pages = doc.getNumberOfPages();
   for (let i = 1; i <= pages; i++) {
-    doc.setPage(i); doc.setFont("helvetica", "normal").setFontSize(7).setTextColor(130);
+    doc.setPage(i); drawPrintBranding(doc, log, logo); doc.setFont("helvetica", "normal").setFontSize(7).setTextColor(130);
     doc.text(`SquashHub · ${log.tournament}`, M, H - 5); doc.text(`Page ${i} of ${pages}`, W - M, H - 5, { align: "right" });
   }
   await deliverFile(doc.output("blob"), standingsLogFilename(log, "pdf"));
@@ -87,6 +90,8 @@ export async function downloadStandingsLogExcel(log: StandingsLog) {
   const ExcelJS = (await import("exceljs")).default;
   const wb = new ExcelJS.Workbook();
   wb.creator = "SquashHub";
+  const logo = await loadPrintLogo(log.clubLogoUrl);
+  const imageId = logo ? wb.addImage({ base64: logo.dataUrl, extension: "png" }) : null;
   const names = sheetNames(log.categories.map((c) => c.title));
   const thin = { style: "thin" as const, color: { argb: "FFD0D5DD" } };
   const border = { top: thin, bottom: thin, left: thin, right: thin };
@@ -95,10 +100,20 @@ export async function downloadStandingsLogExcel(log: StandingsLog) {
     const maxCols = Math.max(2, ...c.pools.map((p) => p.columns.length));
     ws.getColumn(1).width = 5; ws.getColumn(2).width = 40;
     for (let i = 3; i <= maxCols; i++) ws.getColumn(i).width = 7;
+    const brandRow = ws.addRow([log.clubName ?? ""]);
+    brandRow.height = 28;
+    if (maxCols > 2) ws.mergeCells(1, 1, 1, maxCols - 1);
+    brandRow.getCell(1).font = { name: "Arial", size: 8, color: { argb: "FF667085" } };
+    brandRow.getCell(1).alignment = { horizontal: "right", vertical: "middle", wrapText: true };
+    if (logo && imageId !== null) {
+      const scale = Math.min(32 / logo.width, 32 / logo.height);
+      ws.addImage(imageId, { tl: { col: maxCols - 1, row: 0 }, ext: { width: logo.width * scale, height: logo.height * scale } });
+    }
+    ws.pageSetup.printTitlesRow = "1:1";
     const line = (text: string, font: Record<string, unknown>) => { const r = ws.addRow([text]); ws.mergeCells(r.number, 1, r.number, maxCols); r.getCell(1).font = { name: "Arial", ...font }; return r; };
     line(log.tournament, { bold: true, size: 14, color: { argb: "FF1E3A5F" } });
     line([c.title, c.format].filter(Boolean).join(" · "), { bold: true, size: 11 });
-    line([log.clubName, `Log as at ${log.asAt}`].filter(Boolean).join(" · "), { size: 9, color: { argb: "FF667085" } });
+    line(`Log as at ${log.asAt}`, { size: 9, color: { argb: "FF667085" } });
     (c.honours ?? []).forEach((h) => line(`${h.label}: ${h.value}`, { size: 10, bold: true }));
     c.pools.forEach((p) => {
       ws.addRow([]);

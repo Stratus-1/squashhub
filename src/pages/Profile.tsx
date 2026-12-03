@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { MemberBirthDateField, type MemberBirthDateHandle } from "@/components/MemberBirthDateField";
 import { toTitleCase, formatPhoneNumber, validatePhoneNumber } from "@/lib/input-formatting";
 
 import { SEO } from "@/components/SEO";
@@ -229,6 +230,7 @@ export default function Profile() {
   // Club member fields
   const [gender, setGender] = useState("");
   const [idNumber, setIdNumber] = useState("");
+  const birthDateRef = useRef<MemberBirthDateHandle>(null);
   const [address, setAddress] = useState("");
   const [skillLevel, setSkillLevel] = useState("");
   const [memberNumber, setMemberNumber] = useState("");
@@ -430,6 +432,7 @@ export default function Profile() {
           .update(memberPatch)
           .eq("id", clubMember.id);
         if (memErr) throw memErr;
+        await birthDateRef.current?.save();
 
       } else {
         const { error } = await supabase.from("profiles").update({
@@ -608,6 +611,7 @@ export default function Profile() {
               <Input value={idNumber} onChange={(e) => setIdNumber(e.target.value)} placeholder="First 6 digits of ID or full ID" maxLength={13} />
               {age !== null && <p className="text-xs text-muted-foreground">Age: {age} years old</p>}
             </div>
+            <MemberBirthDateField ref={birthDateRef} memberId={clubMember?.id} idNumber={idNumber} />
             <div className="space-y-1.5">
               <Label>Mobile Number</Label>
               <Input value={phone} onChange={(e) => setPhone(formatPhoneNumber(e.target.value))} placeholder="+27 82 123 4567" />

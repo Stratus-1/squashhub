@@ -4,6 +4,7 @@ import { FeeAgeMovesPanel } from "./FeeAgeMovesPanel";
 import { memberRemovalNeedsRetire } from "@/lib/member-removal";
 import { useHasPermission } from "@/hooks/use-club-permissions";
 import { useState, useRef, useEffect } from "react";
+import { MemberBirthDateField, type MemberBirthDateHandle } from "@/components/MemberBirthDateField";
 import { toTitleCase, formatPhoneNumber } from "@/lib/input-formatting";
 import { useClubMembers, useFeeCategories, useLeagueAssociations, useNationalBodyFees, useMyClub, ClubMember, MemberFeeCategory, SKILL_LEVELS, getSkillLabel } from "@/hooks/use-club";
 import { useMyRoles } from "@/hooks/use-data";
@@ -1755,6 +1756,7 @@ function EditMemberDialog({ member, feeCategories, clubId, onClose }: { member: 
     return () => { cancelled = true; };
   }, [clubId, member.id, associations, form.club_member_number]);
 
+  const birthDateRef = useRef<MemberBirthDateHandle>(null);
   const age = form.id_number ? getAgeFromSaId(form.id_number) : null;
 
   const handleSave = async () => {
@@ -1886,6 +1888,8 @@ function EditMemberDialog({ member, feeCategories, clubId, onClose }: { member: 
       billing_exempt: form.billing_exempt,
     }).eq("id", member.id);
     if (error) { toast.error(error.message); return; }
+    try { await birthDateRef.current?.save(); }
+    catch (e: any) { toast.error(e?.message || "Could not save the date of birth"); return; }
 
     // Squash South Africa number/membership — saved through the same RPC as the
     // Status button so anything set here is marked as entered by hand and the
@@ -2151,6 +2155,7 @@ function EditMemberDialog({ member, feeCategories, clubId, onClose }: { member: 
             <Input value={form.id_number} onChange={e => setForm(p => ({ ...p, id_number: e.target.value.replace(/\D/g, "").slice(0, 13) }))} placeholder="First 6 digits of ID or full ID" maxLength={13} />
             {age !== null && <p className="text-xs text-muted-foreground">Age: {age} years old</p>}
           </div>
+          <MemberBirthDateField ref={birthDateRef} memberId={member.id} idNumber={form.id_number} />
           <div className="space-y-1 border-t border-border pt-3 mt-1">
             <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Squash South Africa</Label>
             <Input

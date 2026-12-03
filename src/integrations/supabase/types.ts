@@ -28605,6 +28605,11 @@ export type Database = {
           shortfall: number
         }[]
       }
+      member_birth_date_get: { Args: { p_member_id: string }; Returns: Json }
+      member_birth_date_set: {
+        Args: { p_dob: string; p_member_id: string; p_replace?: boolean }
+        Returns: boolean
+      }
       member_booking_eligibility: {
         Args: { _club_id: string; _club_member_id: string; _extra?: number }
         Returns: Json

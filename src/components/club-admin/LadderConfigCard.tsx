@@ -82,6 +82,16 @@ export function LadderConfigCard({ clubId }: Props) {
         <h3 className="font-semibold text-sm">Ladder</h3>
       </div>
 
+      {effectsOn && <GameEffectsTable draft={draft} patch={patch} saved={!!config?.game_effects} />}
+      {effectsOn && (
+        <div className="flex justify-end">
+          <Button size="sm" disabled={!dirty || update.isPending} onClick={() => {
+            const { id, club_id, ...changes } = draft;
+            update.mutate(changes);
+          }}>{update.isPending ? "Saving…" : "Save rules"}</Button>
+        </div>
+      )}
+
       <div className="flex items-center gap-3 rounded-md border border-primary/30 bg-primary/5 p-3">
         <div className="flex-1 min-w-0">
           <p className="text-sm font-medium">Show club ladder to members</p>
@@ -117,7 +127,7 @@ export function LadderConfigCard({ clubId }: Props) {
 
       <LadderActiveRatingSettings clubId={clubId} draft={draft} set={set} savedRatingEnabled={!!config?.rating_enabled} section="active" />
 
-      {effectsOn ? <GameEffectsTable draft={draft} patch={patch} saved={!!config?.game_effects} /> : (
+      {!effectsOn && (
       <div className="rounded-md border p-3 space-y-3">
         <div>
           <p className="text-sm font-medium">What moves the club ladder</p>

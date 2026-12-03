@@ -5432,3 +5432,6 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 
 ### 2026-12-02 — Annual Financial Statements
 - New Finance → Reports tile. Pure figures/template/document/PDF modules in `src/lib/finance/afs/`, UI in `src/components/club-admin/finance/afs/`, tables `club_afs_templates` + append-only `club_afs_statements` (migration 0576). Read-only over the ledger; approval blocked until tax status (note 5) is confirmed, the ledger balances and the year has ended. Nelspruit seeded with its reviewed 2026 figures as comparatives.
+
+### 2026-12-03 — Ranking rule matrix discoverability
+- Replaced per-game effect dropdowns with a visible three-column choice matrix at the top of Ladder settings. Labels: Ranking follows rating / Rating follows ranking / No effect; doubles retain rating-only and unsupported-option safeguards. Existing beta scope, save handler and result rules unchanged; no ratings or saved settings altered.

@@ -844,6 +844,8 @@ export function LadderTab({ clubId }: { clubId: string }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <LadderConfigCard clubId={clubId} />
+
       <Card className="p-3 flex items-center gap-3">
         <Users className="w-4 h-4 text-primary shrink-0" />
         <div className="flex-1 min-w-0">
@@ -856,8 +858,6 @@ export function LadderTab({ clubId }: { clubId: string }) {
       </Card>
 
       <LadderPendingMovesCard clubId={clubId} />
-
-      <LadderConfigCard clubId={clubId} />
 
       {!mixedEnabled && (
         <Card className="p-3 flex items-center gap-3">

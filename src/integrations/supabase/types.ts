@@ -12080,6 +12080,138 @@ export type Database = {
           },
         ]
       }
+      junior_family_invite_children: {
+        Row: {
+          child_name: string
+          club_id: string | null
+          club_member_id: string | null
+          created_at: string
+          date_of_birth: string | null
+          decided_at: string | null
+          gender: string | null
+          id: string
+          invite_id: string
+          missing_club_name: string | null
+          missing_club_town: string | null
+          request_id: string | null
+          stated_age_group: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          child_name: string
+          club_id?: string | null
+          club_member_id?: string | null
+          created_at?: string
+          date_of_birth?: string | null
+          decided_at?: string | null
+          gender?: string | null
+          id?: string
+          invite_id: string
+          missing_club_name?: string | null
+          missing_club_town?: string | null
+          request_id?: string | null
+          stated_age_group?: string | null
+          status?: string
+        }
+        Update: {
+          child_name?: string
+          club_id?: string | null
+          club_member_id?: string | null
+          created_at?: string
+          date_of_birth?: string | null
+          decided_at?: string | null
+          gender?: string | null
+          id?: string
+          invite_id?: string
+          missing_club_name?: string | null
+          missing_club_town?: string | null
+          request_id?: string | null
+          stated_age_group?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "junior_family_invite_children_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "junior_family_invite_children_club_member_id_fkey"
+            columns: ["club_member_id"]
+            isOneToOne: false
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "junior_family_invite_children_invite_id_fkey"
+            columns: ["invite_id"]
+            isOneToOne: false
+            referencedRelation: "junior_family_invites"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "junior_family_invite_children_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "junior_reg_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      junior_family_invites: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          expires_at: string
+          id: string
+          note: string | null
+          org_id: string
+          parent_email: string | null
+          parent_name: string | null
+          parent_phone: string | null
+          revoked_at: string | null
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          id?: string
+          note?: string | null
+          org_id: string
+          parent_email?: string | null
+          parent_name?: string | null
+          parent_phone?: string | null
+          revoked_at?: string | null
+          token_hash: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          id?: string
+          note?: string | null
+          org_id?: string
+          parent_email?: string | null
+          parent_name?: string | null
+          parent_phone?: string | null
+          revoked_at?: string | null
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "junior_family_invites_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       junior_group_placements: {
         Row: {
           age_group: string | null
@@ -24342,6 +24474,28 @@ export type Database = {
         Args: { p_club: string; p_dob: string; p_except: string; p_id: string }
         Returns: string
       }
+      _junior_family_invite: {
+        Args: { p_token: string }
+        Returns: {
+          created_at: string
+          created_by: string | null
+          expires_at: string
+          id: string
+          note: string | null
+          org_id: string
+          parent_email: string | null
+          parent_name: string | null
+          parent_phone: string | null
+          revoked_at: string | null
+          token_hash: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "junior_family_invites"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       _junior_gender_group: { Args: { _g: string }; Returns: string }
       _junior_link_org: { Args: { _token: string }; Returns: string }
       _junior_mark_player: {
@@ -27733,6 +27887,33 @@ export type Database = {
         Args: { _dob: string; _token: string }
         Returns: string
       }
+      junior_family_invite_missing_club: {
+        Args: {
+          p_child: string
+          p_club_name: string
+          p_token: string
+          p_town: string
+        }
+        Returns: Json
+      }
+      junior_family_invite_register: {
+        Args: {
+          p_address: string
+          p_child: string
+          p_club_id: string
+          p_consent: boolean
+          p_dob: string
+          p_gender: string
+          p_name: string
+          p_parent_email: string
+          p_parent_name: string
+          p_parent_phone: string
+          p_signed_name: string
+          p_token: string
+        }
+        Returns: Json
+      }
+      junior_family_invite_view: { Args: { p_token: string }; Returns: Json }
       junior_join_claim: {
         Args: {
           p_address: string

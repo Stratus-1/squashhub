@@ -88,6 +88,7 @@ const TournamentGroupAction = lazy(() => import("./pages/TournamentGroupAction")
 const TournamentJoin = lazy(() => import("./pages/TournamentJoin"));
 const JuniorJoin = lazy(() => import("./pages/JuniorJoin"));
 const JuniorConsent = lazy(() => import("./pages/JuniorConsent"));
+const JuniorFamilyInvite = lazy(() => import("./pages/JuniorFamilyInvite"));
 
 const MobileBillingBridge = lazy(() => import("./pages/MobileBillingBridge"));
 const MobileCheckout = lazy(() => import("./pages/MobileCheckout"));
@@ -680,6 +681,7 @@ function AppRoutes() {
         {/* Junior association registration link */}
         <Route path="/j/:token" element={<JuniorJoin />} />
         <Route path="/junior-consent/:token" element={<JuniorConsent />} />
+        <Route path="/junior-family/:token" element={<JuniorFamilyInvite />} />
 
         <Route path="/notifications" element={<ProtectedRoute><Notifications /></ProtectedRoute>} />
         <Route path="/updates" element={<ProtectedRoute><Updates /></ProtectedRoute>} />

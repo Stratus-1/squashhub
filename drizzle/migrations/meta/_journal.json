@@ -4061,6 +4061,13 @@
       "when": 1796290874017,
       "tag": "0579_position_first_rating_point_one",
       "breakpoints": true
+    },
+    {
+      "idx": 580,
+      "version": "7",
+      "when": 1796296248088,
+      "tag": "0580_junior_family_invites",
+      "breakpoints": true
     }
   ]
 }

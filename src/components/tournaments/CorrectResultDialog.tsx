@@ -12,7 +12,7 @@ import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 type CorrectionMatch = { id: string; champ_id: string; group_number?: number | null; stage?: string | null; updated_at: string; game_scores?: unknown; score?: string | null };
-type Preview = { old_score: string; new_score: string; old_winner: string; new_winner: string; blockers: string[] };
+type Preview = { old_score: string; new_score: string; old_winner: string; new_winner: string; winner_changes?: boolean; blockers: string[]; warnings?: string[] };
 export function CorrectResultDialog({ open, onOpenChange, match, playerAName, playerBName, onSaved }: {
   open: boolean; onOpenChange: (open: boolean) => void; match: CorrectionMatch | null;
   playerAName: string; playerBName: string; onSaved?: () => void;
@@ -77,11 +77,15 @@ export function CorrectResultDialog({ open, onOpenChange, match, playerAName, pl
         {preview && <div className="space-y-2 border-t border-border pt-3 text-sm">
           <p>Previous: <strong>{preview.old_score}</strong></p><p>Corrected: <strong>{preview.new_score}</strong></p>
           <p>Winner: {preview.new_winner ?? "Draw"}</p>
+          {!!preview.warnings?.length && <div role="status" className="space-y-1 rounded-md border border-primary/40 bg-primary/5 p-2.5 text-xs text-muted-foreground">
+            <p className="font-semibold text-foreground">Check the impact, then confirm</p>
+            {preview.warnings.map((warning, i) => <p key={i}>{warning}</p>)}
+          </div>}
           {preview.blockers?.map((blocker, i) => <p key={i} role="alert" className="text-destructive">{blocker.replace("by the assistant", "here")}</p>)}
         </div>}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <div className="flex justify-end gap-2"><Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>Close</Button>
-          <Button disabled={busy || !!validation || !reason.trim() || !!preview?.blockers?.length} onClick={() => reviewOrSave(!!preview)}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}{preview ? "Save correction" : "Review correction"}</Button>
+          <Button disabled={busy || !!validation || !reason.trim() || !!preview?.blockers?.length} onClick={() => reviewOrSave(!!preview)}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}{preview ? preview.winner_changes ? "Confirm winner change & save" : "Save correction" : "Review correction"}</Button>
         </div>
       </>}
     </DialogContent>

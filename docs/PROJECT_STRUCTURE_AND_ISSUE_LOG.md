@@ -5472,3 +5472,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 
 ### 3 Dec 2026 — Junior family link logins
 - Parents can create/sign in to a login on `/junior-family/:token` after registering and add the children to it; a child can be given their own email. Guardian record in `junior_guardians` (migration 0582). Linking a login to a guardian-linked junior no longer places them at the ladder bottom. Louis Trichardt Tennis Club added to Limpopo Junior Squash.
+
+### 3 Dec 2026 — Limpopo family invitation review and owner test copies
+- Re-read the parent form, login handoff, consent storage and email/WhatsApp wording. Both messages include Vian's name, login email and cell, the private family link, the 2027 SquashHub/club explanation and a club-specific public link where the listed children share one club.
+- Live staged data: 19 families / 26 children, 19 completing existing login-less club records, 25 clubs currently resolved, all links expiring 2 January 2027. No family email/WhatsApp send stamps and no registrations. Contact gaps are the Peta parent email + cell and Refilwe Mokwele's cell; the district club list remains unconfirmed and Julize's inclusion needs confirmation.
+- Fourteen focused family tests passed. One real family link opened successfully at phone size on both preview and the published site, with parent details, DOB/age-group explanation, consent and both login choices; no form was submitted and no page errors occurred.
+- At Willem's request, sent one test email and one test WhatsApp using the same real family link, redirected only to Willem. Email dispatch was recorded and WhatsApp was logged billable=false at zero cost. Test mode stamped no family as sent and changed no player or registration data. Family rollout awaits Willem's review and the remaining Vian answers.

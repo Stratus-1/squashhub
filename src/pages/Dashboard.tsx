@@ -47,6 +47,7 @@ import { LinkExistingMembershipCard } from "@/components/LinkExistingMembershipC
 
 import DebitOrderPromptCard from "@/components/DebitOrderPromptCard";
 import { DashboardDeviceControls } from "@/components/DashboardDeviceControls";
+import { BirthDatePromptCard } from "@/components/BirthDatePromptCard";
 import { DashboardWifiCard } from "@/components/DashboardWifiCard";
 import { DashboardRouterCard } from "@/components/DashboardRouterCard";
 import { MemberSuspensionBanner } from "@/components/MemberSuspensionBanner";
@@ -954,6 +955,7 @@ export default function Dashboard() {
       <div className="px-4 mt-3">
         <div className="mb-3"><LinkExistingMembershipCard /></div>
         <DashboardTournamentInvitesCard />
+        {!isPendingApplicant && !isViewingAs && <BirthDatePromptCard clubMemberId={myMemberId} />}
         <div className="mt-3"><DebitOrderPromptCard clubMemberId={myMemberId} /></div>
       </div>
 

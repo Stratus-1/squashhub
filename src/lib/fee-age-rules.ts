@@ -68,3 +68,46 @@ export function inRenewalRunWindow(today: string, renewalDate: string): boolean 
   const t = new Date(`${today}T00:00:00Z`);
   return t >= start && t <= r;
 }
+
+export interface FeeCategoryForSuggestion {
+  id: string;
+  name: string;
+  annual_fee?: number | string | null;
+  active?: boolean | null;
+  qualifying_min_age?: number | null;
+  qualifying_under_age?: number | null;
+}
+
+const ruleOf = (c: FeeCategoryForSuggestion): FeeAgeRule => ({ minAge: c.qualifying_min_age ?? null, underAge: c.qualifying_under_age ?? null });
+
+/**
+ * Fee category to suggest to a new applicant of this age. The club's own age limits decide:
+ * a rate whose limit the applicant meets wins, a rate whose limit they miss is never suggested,
+ * otherwise the ordinary rate. Only rates an applicant may pick (active, paying) are considered.
+ */
+export function suggestFeeCategoryForAge(age: number | null | undefined, cats: FeeCategoryForSuggestion[]): string | null {
+  if (age == null) return null;
+  const pickable = cats.filter(c => c.active !== false && Number(c.annual_fee) > 0
+    && String(c.name ?? "").trim().toLowerCase() !== "standard membership");
+  if (pickable.length === 0) return null;
+  const hasRule = (c: FeeCategoryForSuggestion) => c.qualifying_min_age != null || c.qualifying_under_age != null;
+
+  const qualifying = pickable.find(c => hasRule(c) && feeAgeIssue(age, ruleOf(c)) === null);
+  if (qualifying) return qualifying.id;
+
+  // Rates without a saved age limit: go by the usual meaning of the name.
+  const open = pickable.filter(c => !hasRule(c));
+  const young = open.find(c => /student/i.test(c.name) ? age < 25 : /school|junior|youth|child|scholar/i.test(c.name) && age < DEFAULT_SCHOLAR_UNDER_AGE);
+  if (young) return young.id;
+  const special = /student|school|junior|youth|child|scholar|pension|senior|retired|oap|spouse|family|visitor/i;
+  const normal = open.find(c => /^(normal|standard|adult|full|regular)$/i.test(c.name.trim())) || open.find(c => !special.test(c.name));
+  return normal ? normal.id : null;
+}
+
+/** Message for an applicant who picked a rate their age does not qualify for; null when fine. */
+export function feeCategoryAgeWarning(age: number | null | undefined, cat: FeeCategoryForSuggestion | null | undefined): string | null {
+  if (!cat || age == null) return null;
+  const rule = ruleOf(cat);
+  if (feeAgeIssue(age, rule) === null) return null;
+  return `${cat.name} is for members ${feeAgeRuleText(rule)}; your age is ${age}. The club will review this before approving.`;
+}

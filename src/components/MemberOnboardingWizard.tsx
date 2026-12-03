@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { dobFromSaId } from "@/lib/sa-id-dob";
+import { feeCategoryAgeWarning, suggestFeeCategoryForAge } from "@/lib/fee-age-rules";
 import { toTitleCase, formatPhoneNumber } from "@/lib/input-formatting";
 import {
   isSelfApplication,
@@ -528,21 +529,6 @@ export function MemberOnboardingWizard({
     return age;
   }
 
-  /** Find the best fee category for a given age */
-  function suggestCategoryForAge(age: number, cats: MemberFeeCategory[]): string | null {
-    if (cats.length === 0) return null;
-    const lower = (s: string) => s.toLowerCase();
-    const studentCat = cats.find(c => /student|school|junior|youth|child|scholar/i.test(c.name));
-    const pensionerCat = cats.find(c => /pension|senior|retired|oap/i.test(c.name));
-    const normalCat = cats.find(c => /^(normal|standard|adult|full|regular)$/i.test(c.name)) || cats.find(c => !/student|school|junior|youth|child|scholar|pension|senior|retired|oap|spouse|family/i.test(c.name));
-
-    if (age < 18 && studentCat) return studentCat.id;
-    if (age >= 18 && age < 25 && studentCat) return studentCat.id;
-    if (age >= 60 && pensionerCat) return pensionerCat.id;
-    if (normalCat) return normalCat.id;
-    return cats[0].id;
-  }
-
   // Pre-fill the date of birth from the ID number (full, or first 6 digits) until the applicant types one.
   const dobTyped = useRef(false);
   useEffect(() => {
@@ -564,7 +550,7 @@ export function MemberOnboardingWizard({
     setDetectedAge(age);
 
     if (age !== null && feeCategories.length > 0) {
-      const suggested = suggestCategoryForAge(age, feeCategories);
+      const suggested = suggestFeeCategoryForAge(age, feeCategories as any);
       if (suggested) {
         setSuggestedCategory(suggested);
         if (!categoryAutoSet) {
@@ -1386,7 +1372,7 @@ export function MemberOnboardingWizard({
                           <Badge variant="outline" className="whitespace-nowrap text-xs">Already assigned</Badge>
                         </div>
                       ) : (
-                      <Select value={feeCategoryId} onValueChange={setFeeCategoryId}>
+                      <Select value={feeCategoryId} onValueChange={(v) => { setFeeCategoryId(v); setCategoryAutoSet(true); }}>
                         <SelectTrigger><SelectValue placeholder="Select your membership category" /></SelectTrigger>
                         <SelectContent className="max-h-[320px]">
                           {[...feeCategories]
@@ -1410,6 +1396,11 @@ export function MemberOnboardingWizard({
                       {!categoryLocked && suggestedCategory && feeCategoryId === suggestedCategory && detectedAge !== null && (
                         <p className="text-[10px] text-primary mt-0.5">
                           ⭐ Auto-suggested based on your age ({detectedAge} years). You may change this if needed.
+                        </p>
+                      )}
+                      {!categoryLocked && feeCategoryAgeWarning(detectedAge, selectedCategory as any) && (
+                        <p className="text-[11px] text-destructive mt-0.5" data-testid="fee-category-age-warning">
+                          {feeCategoryAgeWarning(detectedAge, selectedCategory as any)}
                         </p>
                       )}
                       {!categoryLocked && selectedCategory && feeBreakdown.length > 0 && (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { feeAgeIssue, feeAgeMoveDue, inRenewalRunWindow, suggestFeeAgeRule } from "./fee-age-rules";
+import { feeAgeIssue, feeAgeMoveDue, feeCategoryAgeWarning, inRenewalRunWindow, suggestFeeAgeRule, suggestFeeCategoryForAge } from "./fee-age-rules";
 
 describe("fee category qualifying age", () => {
   it("pensioner rates default to 60, or the age in the name", () => {
@@ -35,5 +35,31 @@ describe("fee category qualifying age", () => {
   it("the run opens one month before the renewal date", () => {
     expect(inRenewalRunWindow("2027-02-01", "2027-03-01")).toBe(true);
     expect(inRenewalRunWindow("2027-01-31", "2027-03-01")).toBe(false);
+  });
+});
+
+describe("fee category suggested to a new applicant", () => {
+  const cats = [
+    { id: "ind", name: "Individuals", annual_fee: 2200 },
+    { id: "pen", name: "Pensioners", annual_fee: 1100, qualifying_min_age: 65 },
+    { id: "jun", name: "Juniors", annual_fee: 800, qualifying_under_age: 19 },
+    { id: "hon", name: "Honorary", annual_fee: 0 },
+  ];
+  it("uses the club's own pensioner age, not a fixed 60", () => {
+    expect(suggestFeeCategoryForAge(64, cats)).toBe("ind");
+    expect(suggestFeeCategoryForAge(65, cats)).toBe("pen");
+  });
+  it("scholar rate below 19, normal fees from 19", () => {
+    expect(suggestFeeCategoryForAge(18, cats)).toBe("jun");
+    expect(suggestFeeCategoryForAge(19, cats)).toBe("ind");
+  });
+  it("suggests nothing without an age and never a free rate", () => {
+    expect(suggestFeeCategoryForAge(null, cats)).toBeNull();
+    expect(suggestFeeCategoryForAge(40, [cats[3]])).toBeNull();
+  });
+  it("warns an applicant who picks a rate outside their age", () => {
+    expect(feeCategoryAgeWarning(40, cats[1])).toContain("65 or older");
+    expect(feeCategoryAgeWarning(70, cats[1])).toBeNull();
+    expect(feeCategoryAgeWarning(40, cats[0])).toBeNull();
   });
 });

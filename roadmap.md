@@ -436,3 +436,4 @@
 - [ ] Each club must pick the "move to" category per rate (none set yet, so nothing is proposed); Nelspruit: confirm Juniors → Individuals and which rates move to Pensioners.
 
 - [x] Date of birth (4 Dec 2026): home-page reminder when missing (not a popup, returns next sign-in); can be saved without an ID number – member is linked to their existing player record or given one; visitors excluded. Rule tried on live data and undone; screens not checked signed in.
+- [x] New applications (4 Dec 2026): fee category suggested from date of birth (ID only pre-fills it) using the club's own age limits; warning when the chosen rate does not fit the age. Rule tested; form not checked signed in.

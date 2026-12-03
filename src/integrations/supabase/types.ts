@@ -10983,6 +10983,7 @@ export type Database = {
       courts: {
         Row: {
           active: boolean
+          blocked_pair_fee_category_ids: string[]
           club_id: string | null
           fluss_device_id: string | null
           id: number
@@ -10997,6 +10998,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           active?: boolean
+          blocked_pair_fee_category_ids?: string[]
           club_id?: string | null
           fluss_device_id?: string | null
           id?: number
@@ -11010,6 +11012,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          blocked_pair_fee_category_ids?: string[]
           club_id?: string | null
           fluss_device_id?: string | null
           id?: number

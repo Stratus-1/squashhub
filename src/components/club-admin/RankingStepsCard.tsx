@@ -6,7 +6,7 @@ import { useClubRatings } from "@/hooks/use-ladder-activity";
 import { STANDARD_RATING_SEED } from "@/lib/ratings/seed-preview";
 
 /** The three steps from a hand-arranged ladder to ratings that run themselves. */
-export function RankingStepsCard({ clubId, onOpen }: { clubId: string; onOpen: (view: "ladder" | "ratings") => void }) {
+export function RankingStepsCard({ clubId, onOpen }: { clubId: string; onOpen: (view: "ladder" | "settings" | "activate") => void }) {
   const { data: config } = useLadderConfig(clubId);
   const { data: ratings } = useClubRatings(clubId);
   const seeded = !!config?.rating_enabled && (ratings?.size ?? 0) > 0;
@@ -21,12 +21,12 @@ export function RankingStepsCard({ clubId, onOpen }: { clubId: string; onOpen: (
     {
       title: "Seed the ratings",
       text: `Switch on "Rating active" and set the starting ratings from the ladder: ${STANDARD_RATING_SEED.top} at the top down to ${STANDARD_RATING_SEED.bottom} at the bottom.`,
-      action: "Open Ratings", view: "ratings" as const, done: seeded,
+      action: "Open Seed & activate", view: "activate" as const, done: seeded,
     },
     {
       title: "Apply the rules",
       text: "Choose what each kind of game does and save. From then on results update ratings and ladder positions by themselves.",
-      action: "Open Ladder rules", view: "ladder" as const, done: rulesSaved,
+      action: "Open Settings", view: "settings" as const, done: rulesSaved,
     },
   ];
 

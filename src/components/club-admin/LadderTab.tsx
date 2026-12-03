@@ -505,7 +505,7 @@ function GenderLadder({ title, players, order, setOrder, genderFilter, saving, o
 }
 
 
-export function LadderTab({ clubId }: { clubId: string }) {
+export function LadderTab({ clubId, showSettings = true, settingsOnly = false }: { clubId: string; showSettings?: boolean; settingsOnly?: boolean }) {
   const [, setSearchParams] = useSearchParams();
   const [ratingReview, setRatingReview] = useState<{ clubId: string; mixed: boolean } | null>(null);
   const [savingMixed, setSavingMixed] = useState(false);
@@ -844,9 +844,9 @@ export function LadderTab({ clubId }: { clubId: string }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <LadderConfigCard clubId={clubId} />
+      {showSettings && <LadderConfigCard clubId={clubId} />}
 
-      <Card className="p-3 flex items-center gap-3">
+      {showSettings && <Card className="p-3 flex items-center gap-3">
         <Users className="w-4 h-4 text-primary shrink-0" />
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold">Mixed ladder</p>
@@ -855,11 +855,11 @@ export function LadderTab({ clubId }: { clubId: string }) {
           </p>
         </div>
         <Switch aria-label="Mixed ladder" checked={mixedEnabled} disabled={!clubFlags || savingMixed} onCheckedChange={toggleMixed} />
-      </Card>
+      </Card>}
 
-      <LadderPendingMovesCard clubId={clubId} />
+      {!settingsOnly && <LadderPendingMovesCard clubId={clubId} />}
 
-      {!mixedEnabled && (
+      {showSettings && !mixedEnabled && (
         <Card className="p-3 flex items-center gap-3">
           <ArrowRightLeft className="w-4 h-4 text-primary shrink-0" />
           <div className="flex-1 min-w-0">
@@ -882,6 +882,7 @@ export function LadderTab({ clubId }: { clubId: string }) {
         </Card>
       )}
 
+      {!settingsOnly && <>
       <Card className="p-3 flex items-center gap-3">
         <Sparkles className="w-4 h-4 text-primary shrink-0" />
         <div className="flex-1 min-w-0">
@@ -989,6 +990,7 @@ export function LadderTab({ clubId }: { clubId: string }) {
       )}
 
       <LadderUnrankedCard clubId={clubId} />
+      </>}
     </div>
   );
 }

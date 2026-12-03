@@ -1,12 +1,13 @@
 import { useSearchParams } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LadderTab } from "@/components/club-admin/LadderTab";
-import { RankingPointsTab } from "@/components/club-admin/RankingPointsTab";
+import { RatingLadderSettingsCard } from "@/components/club-admin/RatingLadderSettingsCard";
+import { RatingListCard } from "@/components/club-admin/RatingListCard";
 import { RatingSeedPreviewCard } from "@/components/club-admin/RatingSeedPreviewCard";
 import { RatingProposalCard } from "@/components/club-admin/RatingProposalCard";
 import { RankingStepsCard } from "@/components/club-admin/RankingStepsCard";
 
-const VIEWS = ["ladder", "ratings", "activate"] as const;
+const VIEWS = ["settings", "ladder", "ratings", "activate"] as const;
 type View = (typeof VIEWS)[number];
 
 /** One Club Rankings area: steps, ladder, ratings and activation preview. The rating formula is fixed and only noted. */
@@ -26,12 +27,14 @@ export function ClubRankingsTab({ clubId }: { clubId: string }) {
     <RankingStepsCard clubId={clubId} onOpen={setView} />
     <Tabs value={view} onValueChange={setView} className="w-full">
       <TabsList className="mb-3 flex-wrap h-auto">
+        <TabsTrigger value="settings">Ladder &amp; Rating Settings</TabsTrigger>
         <TabsTrigger value="ladder">Ladder</TabsTrigger>
         <TabsTrigger value="ratings">Ratings</TabsTrigger>
         <TabsTrigger value="activate">Seed &amp; activate</TabsTrigger>
       </TabsList>
-      <TabsContent value="ladder"><LadderTab clubId={clubId} /></TabsContent>
-      <TabsContent value="ratings" className="space-y-4"><RatingProposalCard clubId={clubId} pendingOnly /><RankingPointsTab clubId={clubId} /></TabsContent>
+      <TabsContent value="settings" className="space-y-4"><LadderTab clubId={clubId} settingsOnly /><RatingLadderSettingsCard clubId={clubId} showRatings={false} /></TabsContent>
+      <TabsContent value="ladder"><LadderTab clubId={clubId} showSettings={false} /></TabsContent>
+      <TabsContent value="ratings" className="space-y-4"><RatingProposalCard clubId={clubId} pendingOnly /><RatingListCard clubId={clubId} /></TabsContent>
       <TabsContent value="activate" className="space-y-4"><RatingProposalCard clubId={clubId} /><RatingSeedPreviewCard clubId={clubId} /></TabsContent>
     </Tabs>
     </>

@@ -113,7 +113,7 @@ export function LadderActiveRatingSettings({ clubId, draft, set, savedRatingEnab
               <Switch aria-label="Ladder ratings count as final" checked={draft.rating_seeded_final} onCheckedChange={(v) => set("rating_seeded_final", v)} />
             </div>
             {rulesOnLadderTab ? (
-              <p className="text-xs text-muted-foreground">Which games change the rating is chosen on the Ladder tab, under "What each kind of game does".</p>
+              <p className="text-xs text-muted-foreground">Choose which games change the rating in Ladder &amp; Rating Settings, using the per-game matrix.</p>
             ) : (
             <div className="space-y-1.5">
               <p className="text-xs font-semibold">What changes Rating</p>

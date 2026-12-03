@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Separate Club Rankings into Ladder & Rating Settings, Ladder, Ratings and Seed & activate tabs for every club; matrix/settings removed from player-list views and step links updated.
 - [x] Ranking matrix available to all clubs; remove both Ladder/Rating pilot gates, preserving saved settings and ratings until explicit administrator action.
 - [x] Riverside ranking rules: move the per-game matrix above other ladder settings, with visible side-by-side ranking-follows-rating / rating-follows-ranking / no-effect choices; existing pilot scope and saved rules unchanged.
 - [x] AFS: club logo on the cover page and in every page header (preview and PDF); verified signed-in for Nelspruit.

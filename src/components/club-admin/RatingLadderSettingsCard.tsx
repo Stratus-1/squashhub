@@ -13,7 +13,7 @@ import { RatingListCard } from "@/components/club-admin/RatingListCard";
 import { RatingScopeHint } from "@/components/RatingScopeHint";
 
 /** Rating switches and the rating list, shown on Player Ratings (not on the Ladder page). */
-export function RatingLadderSettingsCard({ clubId }: { clubId: string }) {
+export function RatingLadderSettingsCard({ clubId, showRatings = true }: { clubId: string; showRatings?: boolean }) {
   const { data: config, isLoading } = useLadderConfig(clubId);
   const update = useUpdateLadderConfig(clubId);
   const [draft, setDraft] = useState<LadderConfig | null>(null);
@@ -51,7 +51,7 @@ export function RatingLadderSettingsCard({ clubId }: { clubId: string }) {
       </div>
     </Card>
 
-    <RatingListCard clubId={clubId} />
+    {showRatings && <RatingListCard clubId={clubId} />}
     </div>
   );
 }

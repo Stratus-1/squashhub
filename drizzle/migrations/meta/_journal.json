@@ -4166,6 +4166,13 @@
       "when": 1796337368793,
       "tag": "0594_member_birth_date_field",
       "breakpoints": true
+    },
+    {
+      "idx": 595,
+      "version": "7",
+      "when": 1796337698929,
+      "tag": "0595_age_rules_read_dob_only",
+      "breakpoints": true
     }
   ]
 }

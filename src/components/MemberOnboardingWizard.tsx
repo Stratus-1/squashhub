@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { dobFromSaId } from "@/lib/sa-id-dob";
 import { toTitleCase, formatPhoneNumber } from "@/lib/input-formatting";
 import {
   isSelfApplication,
@@ -542,19 +543,23 @@ export function MemberOnboardingWizard({
     return cats[0].id;
   }
 
+  // Pre-fill the date of birth from the ID number (full, or first 6 digits) until the applicant types one.
+  const dobTyped = useRef(false);
+  useEffect(() => {
+    const fromId = dobFromSaId(idNumber);
+    if (fromId && !dobTyped.current) setDateOfBirth(fromId);
+  }, [idNumber]);
+
   // Auto-detect gender and suggest category from ID
   useEffect(() => {
     if (idNumber.length >= 7) {
       const detectedGender = getGenderFromSAId(idNumber);
       if (detectedGender && !gender) setGender(detectedGender);
     }
-    // Try age from ID first, then from DOB
-    let age: number | null = null;
-    if (idNumber.length >= 6) {
+    // The confirmed date of birth decides the age; the ID number is only the fallback.
+    let age: number | null = dateOfBirth ? getAgeFromDob(dateOfBirth) : null;
+    if (age === null && idNumber.length >= 6) {
       age = getAgeFromSAId(idNumber);
-    }
-    if (age === null && dateOfBirth) {
-      age = getAgeFromDob(dateOfBirth);
     }
     setDetectedAge(age);
 
@@ -965,6 +970,12 @@ export function MemberOnboardingWizard({
         cmId = cmData?.id ?? null;
       }
 
+      // Save the confirmed date of birth (private). Never blocks the application.
+      if (cmId && dateOfBirth) {
+        const { error: dobErr } = await (supabase as any).rpc("member_birth_date_set", { p_member_id: cmId, p_dob: dateOfBirth, p_replace: true });
+        if (dobErr) console.warn("[onboarding] date of birth not saved", dobErr.message);
+      }
+
       // Audit record: exactly which rules version this member accepted, and when.
       if (rulesRequireAcceptance && rulesAccepted && clubId && user?.id) {
         try {
@@ -1181,7 +1192,7 @@ export function MemberOnboardingWizard({
     if (step === 1) {
       if (name.trim().length < 2) return false;
       // New applicants must give everything the club needs to place them.
-      if (!isExistingMember) return !!phone.trim() && !!gender && detectedAge !== null;
+      if (!isExistingMember) return !!phone.trim() && !!gender && !!dateOfBirth && detectedAge !== null;
       return true;
     }
     if (step === 2) return categoryLocked || feeCategories.length === 0 || !!feeCategoryId;
@@ -1279,19 +1290,19 @@ export function MemberOnboardingWizard({
                       <p className="text-[10px] text-primary mt-0.5">Age detected: {detectedAge} years</p>
                     )}
                   </div>
-                  {/* Date of birth fallback when no valid age from ID */}
-                  {(idNumber.length < 6 || getAgeFromSAId(idNumber) === null) && (
+                  {/* Date of birth: always confirmed by the applicant, pre-filled from the ID number */}
+                  {(
                     <div>
-                      <Label htmlFor="onb-dob">Date of Birth {(!idNumber || !isExistingMember) ? <span className="text-destructive">*</span> : ""}</Label>
+                      <Label htmlFor="onb-dob">Date of Birth {!isExistingMember ? <span className="text-destructive">*</span> : ""}</Label>
                       <Input
                         id="onb-dob"
                         type="date"
                         value={dateOfBirth}
-                        onChange={(e) => { setDateOfBirth(e.target.value); setCategoryAutoSet(false); }}
+                        onChange={(e) => { dobTyped.current = true; setDateOfBirth(e.target.value); setCategoryAutoSet(false); }}
                         max={new Date().toISOString().split("T")[0]}
                       />
                       <p className="text-[10px] text-muted-foreground mt-0.5">
-                        {idNumber ? "Could not determine age from ID — please enter your date of birth" : "Enter your date of birth to determine your fee category"}
+                        {dobFromSaId(idNumber) && !dobTyped.current ? "Filled in from your ID number — please check it is correct" : "Please confirm your date of birth. It is kept private; the club only sees your age."}
                       </p>
                       {detectedAge !== null && dateOfBirth && (
                         <p className="text-[10px] text-primary mt-0.5">Age: {detectedAge} years</p>

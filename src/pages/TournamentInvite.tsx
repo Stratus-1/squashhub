@@ -1,4 +1,5 @@
 import { tierSummary } from "@/lib/tournaments/entry-fee";
+import { PlayerUnavailabilityCard } from "@/components/tournaments/PlayerUnavailabilityCard";
 import { PartnerFeeOptions, type PartnerPayScope } from "@/components/tournaments/PartnerFeeOptions";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { InvitePaymentChooser } from "@/components/tournaments/InvitePaymentChooser";
@@ -879,6 +880,7 @@ export default function TournamentInvite() {
           <CheckCircle2 className="w-3 h-3 mr-1" /> You're entered
         </Badge>
         {addCategorySection}
+        {data?.champ_id && <PlayerUnavailabilityCard champId={String(data.champ_id)} token={isTest ? null : token} verify={verify.trim() || null} readOnly={isTest} />}
         {(data?.fee_settled_via === "account" || data?.fee_status === "on_account") && (
           <p className="text-xs text-muted-foreground">Entry fee charged to your member account.</p>
         )}

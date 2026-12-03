@@ -12,6 +12,8 @@ import { unitKeyOf } from "@/lib/smart-builder/step-draw";
 import { bellsSlotMinutes, planDays, type TimedDay } from "./formal-stage-schedule";
 import { uniqueCourtIds } from "./court-ids";
 import { provisionalPlayoffs } from "./provisional-playoffs";
+import { unavailabilityBusy } from "./unavailability";
+import { supabase } from "@/integrations/supabase/client";
 import { adoptPlaceholderRows } from "@/lib/smart-builder/playoff-placeholders";
 
 /** pace: "fast" = start early and finish as soon as possible; "spread" = spread qualifying rounds over the period.
@@ -281,6 +283,12 @@ export async function loadAssumed(champId: string): Promise<AssumeLoad> {
       const own = ext.startsWith("sbs:") && !(ext.includes(":po:") && !ext.startsWith(provisionalPrefix(champId)));
       if (!own) busy.push({ date: String(b.date).slice(0, 10), courtId: Number(b.court_id), start: toMin(b.start_time), end: toMin(b.end_time) });
     }
+  }
+  // Players who gave a time they can't play are kept out of it (organiser switch on the invitation step).
+  if ((t as any)?.beta_lifecycle?.invite?.allowUnavailability) {
+    // Organiser-only RPC (entries are already limited to live ones); a failed read never blocks allocation.
+    const { data: ua } = await (supabase as any).rpc("champ_unavailability_list", { p_champ_id: champId });
+    busy.push(...unavailabilityBusy((ua ?? []) as any[]));
   }
   return { plan, missing: missingAssumptions(plan, games), games, days, busy, singles, doubles, rest, rules: (plan.courtRules ?? []) as CourtRule[], clubId: (t as any)?.club_id ?? null, name: (t as any)?.name ?? "Tournament" };
 }

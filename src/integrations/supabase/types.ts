@@ -6247,6 +6247,10 @@ export type Database = {
           registration_source: string | null
           registration_status: string
           status: string
+          unavailable_date: string | null
+          unavailable_from: string | null
+          unavailable_set_at: string | null
+          unavailable_to: string | null
           updated_at: string
           whatsapp_group_opt_in: boolean
           withdrawn_keep_position: boolean
@@ -6288,6 +6292,10 @@ export type Database = {
           registration_source?: string | null
           registration_status?: string
           status?: string
+          unavailable_date?: string | null
+          unavailable_from?: string | null
+          unavailable_set_at?: string | null
+          unavailable_to?: string | null
           updated_at?: string
           whatsapp_group_opt_in?: boolean
           withdrawn_keep_position?: boolean
@@ -6328,6 +6336,10 @@ export type Database = {
           registration_source?: string | null
           registration_status?: string
           status?: string
+          unavailable_date?: string | null
+          unavailable_from?: string | null
+          unavailable_set_at?: string | null
+          unavailable_to?: string | null
           updated_at?: string
           whatsapp_group_opt_in?: boolean
           withdrawn_keep_position?: boolean
@@ -24431,6 +24443,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      _champ_unavailability_allowed: {
+        Args: { p_champ_id: string }
+        Returns: boolean
+      }
       _club_junior_body_org: { Args: { _club_id: string }; Returns: string }
       _club_recent_competition_activity: {
         Args: { _as_of?: string; _club_id: string }
@@ -26665,6 +26681,31 @@ export type Database = {
       champ_tier_fee_cents: {
         Args: { p_count: number; p_tiers: Json }
         Returns: number
+      }
+      champ_unavailability_get: {
+        Args: { p_champ_id: string; p_token?: string; p_verify?: string }
+        Returns: Json
+      }
+      champ_unavailability_list: {
+        Args: { p_champ_id: string }
+        Returns: {
+          club_member_id: string
+          name: string
+          time_from: string
+          time_to: string
+          unavailable_date: string
+        }[]
+      }
+      champ_unavailability_set: {
+        Args: {
+          p_champ_id: string
+          p_date: string
+          p_from: string
+          p_to: string
+          p_token?: string
+          p_verify?: string
+        }
+        Returns: Json
       }
       champ_user_can_act_for_member: {
         Args: { p_member: string; p_user: string }

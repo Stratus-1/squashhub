@@ -1,4 +1,5 @@
 import { useChampEntrySummary } from "@/hooks/use-champ-entry-summary";
+import { PlayerUnavailabilityCard } from "@/components/tournaments/PlayerUnavailabilityCard";
 import { entryDueCents, ownEvents, feeBreakdownLabel } from "@/lib/tournaments/entry-fee";
 import { useChampFeeTiers } from "@/hooks/use-champ-fee-tiers";
 import { useTournamentEntrySafeguards } from "@/hooks/use-tournament-entry-safeguards";
@@ -599,6 +600,8 @@ export function TournamentInviteRegisterDialog({
               )}
             </div>
           )}
+
+          {accepted && <PlayerUnavailabilityCard champId={String(champ.id)} token={playerToken} />}
 
           {/* Step 2 — partner (required for every doubles entry) */}
           {canPickPartner && (

@@ -1,4 +1,5 @@
 import { CategoryProgressPanel } from "./CategoryProgressPanel";
+import { UnavailabilityList } from "@/components/tournaments/PlayerUnavailabilityCard";
 import { Fragment, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -366,6 +367,12 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
             </li>
           ))}</ul>}
         </div>
+        {(life as any)?.invite?.allowUnavailability && (
+          <div className="rounded border border-border p-3">
+            <div className="mb-1 font-semibold">Times players can't play</div>
+            <UnavailabilityList champId={tournamentId} />
+          </div>
+        )}
         <div className="rounded border border-border p-3">
           <div className="mb-1 font-semibold">Decided later — coming up</div>
           {later.length ? <ul className="space-y-0.5">{later.map((d) => <li key={d.id}>{d.label} <span className="text-muted-foreground">· at {LIFECYCLE[lifecycleIndex(d.neededAt)].label}</span></li>)}</ul> : <div className="text-muted-foreground">Nothing outstanding.</div>}

@@ -404,6 +404,16 @@ export function StepInvitePanel({ h, lifecycle, onLifecycle, onSent }: {
         {avail && <p className="mt-1 text-muted-foreground">{ALL.filter((c) => !avail[c]).map((c) => `${CH_LABEL[c]} not connected`).join(" · ") || "All channels connected."}{wide ? " Cross-club contact details are checked at send time — unreachable players show as Not reached below." : ""}</p>}
       </div>
 
+      {/* Players may give one day and time they can't play */}
+      <label className="flex items-start gap-2 rounded border border-border p-2 text-xs">
+        <input type="checkbox" className="mt-0.5" checked={!!(lifecycle.invite as any)?.allowUnavailability}
+          onChange={(e) => onLifecycle({ ...lifecycle, invite: { ...(lifecycle.invite ?? {}), allowUnavailability: e.target.checked } as any })} />
+        <span>
+          <span className="font-semibold">Let players say when they can't play</span>
+          <span className="block text-muted-foreground">When they enter, each player may give one day and time they are not available. Automatic court and time allocation keeps their games out of it. A player with more than one such time is asked to withdraw.</span>
+        </span>
+      </label>
+
       {/* Entry window */}
       <div className="rounded border border-border p-2 text-xs">
         <div className="mb-1 font-semibold">Entry dates</div>

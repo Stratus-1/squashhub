@@ -1,3 +1,7 @@
+## 2026-12-03 — Mixed ladder switch first in Rankings settings
+- Moved the existing Mixed ladder control above the rating/ranking rules; its saved behaviour and authorization remain unchanged. No ratings, ladder positions or club settings changed.
+- Approval for all effective game types is a recommendation only in response to the owner's question; current approval controls remain position-move-only.
+
 ## 2026-12-02 — Reviewed day spreadsheet import and Friday Court 4 swap
 - Added Import day schedule beside the daily controls: Excel/CSV court grids (including the provided No Frills layout) or downloaded fixture-ID template; workbook sheet selection, existing tournament-only matching by both partners/category/pool, manual resolution of ambiguous names/aliases and slots, row exclusion, full-plan court/player overlap validation, then explicit allocation review/confirm through the existing atomic undoable writer. Omitted fixtures retain slots; no draw generation, release or messages.
 - Owner's screenshot swaps XB 6 and MB 7 on Friday Court 4: Neill/Bernice v Riaan/Lisa now 18:45, Kelsey/Kirsten-Lee v Riaan/AJ now 19:10; Bernice's Ladies fixture placed at 19:10 Court 2. Applied all three via the actual import UI, verified unchanged other fixture fields/games and identical lifecycle/release/message settings; reimport shows zero changes and Undo records one step.

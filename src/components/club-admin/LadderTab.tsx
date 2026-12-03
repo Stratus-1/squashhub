@@ -844,8 +844,6 @@ export function LadderTab({ clubId, showSettings = true, settingsOnly = false }:
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      {showSettings && <LadderConfigCard clubId={clubId} />}
-
       {showSettings && <Card className="p-3 flex items-center gap-3">
         <Users className="w-4 h-4 text-primary shrink-0" />
         <div className="flex-1 min-w-0">
@@ -856,6 +854,8 @@ export function LadderTab({ clubId, showSettings = true, settingsOnly = false }:
         </div>
         <Switch aria-label="Mixed ladder" checked={mixedEnabled} disabled={!clubFlags || savingMixed} onCheckedChange={toggleMixed} />
       </Card>}
+
+      {showSettings && <LadderConfigCard clubId={clubId} />}
 
       {!settingsOnly && <LadderPendingMovesCard clubId={clubId} />}
 

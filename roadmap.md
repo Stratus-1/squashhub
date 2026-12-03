@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Limpopo family links sending: email (with personal link) plus short WhatsApp notice without link; sample wording given to Willem 3 Dec; waits on his approval of wording, then test copy to Willem, then send. Vian is leader; only club list, Peta contact details and Julize asked of him.
 - [x] Add small club name/logo in the top-right corner of printed standings logs (PDF/Excel) and fixture schedules (list/calendar); signed-in Riverside downloads verified, nine print/export tests pass, saved games unchanged. Preview only.
 - [x] Tournament day schedule as a shareable PDF (court-by-time grid like Brett's Excel), for one selected day or every day.
 - [x] Tournament standings: per-team "Winner" badge reads "Top position" until that group is finished (category winner separate).

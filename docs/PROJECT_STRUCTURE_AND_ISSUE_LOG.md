@@ -5435,3 +5435,6 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 
 ### 2026-12-03 — Ranking rule matrix discoverability
 - Replaced per-game effect dropdowns with a visible three-column choice matrix at the top of Ladder settings. Labels: Ranking follows rating / Rating follows ranking / No effect; doubles retain rating-only and unsupported-option safeguards. Existing beta scope, save handler and result rules unchanged; no ratings or saved settings altered.
+
+### 2026-12-03 — All-club ranking matrix rollout
+- Owner removed Riverside-only scope. Ladder shows the matrix for every club; Ratings no longer shows competing per-source switches. Removed client beta lookups only; existing server rules, ratings, proposals and permissions unchanged.

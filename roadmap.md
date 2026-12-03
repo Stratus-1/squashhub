@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Ranking matrix available to all clubs; remove both Ladder/Rating pilot gates, preserving saved settings and ratings until explicit administrator action.
 - [x] Riverside ranking rules: move the per-game matrix above other ladder settings, with visible side-by-side ranking-follows-rating / rating-follows-ranking / no-effect choices; existing pilot scope and saved rules unchanged.
 - [x] AFS: club logo on the cover page and in every page header (preview and PDF); verified signed-in for Nelspruit.
 - [x] Annual Financial Statements (Finance → Reports, all clubs in preview): Compact / Detailed formats, editable template per club, figures from GL/TB, prior-year screen, note 5 tax confirmation for every club, approve & publish to Documents → Financial reports (migration 0576). Nelspruit 2026 comparatives seeded and its 2026 PDF filed for members. 10 tests pass; signed-in Nelspruit preview, tabs and draft PDF verified; publishing itself not exercised (year not ended). Not published to the live app.

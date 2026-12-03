@@ -4,9 +4,6 @@
  * The server (`_ladder_game_effect`, `apply_ladder_result`, `ladder_rating_after_result`) is the authority;
  * this module only describes, derives and previews.
  */
-/** Pilot switch (club_beta_features): clubs with it see the single rules table. */
-export const GAME_EFFECTS_FEATURE = "ladder_game_effects";
-
 export type GameEffect = "rating" | "position" | "none";
 
 export const GAME_EFFECT_KEYS = [

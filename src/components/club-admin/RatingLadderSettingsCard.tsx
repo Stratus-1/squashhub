@@ -11,15 +11,12 @@ import type { LadderConfig } from "@/lib/ladder/eligibility";
 import { LadderActiveRatingSettings } from "@/components/club-admin/LadderActiveRatingSettings";
 import { RatingListCard } from "@/components/club-admin/RatingListCard";
 import { RatingScopeHint } from "@/components/RatingScopeHint";
-import { useClubBetaFeature } from "@/hooks/use-club-beta-feature";
-import { GAME_EFFECTS_FEATURE } from "@/lib/ratings/game-effects";
 
 /** Rating switches and the rating list, shown on Player Ratings (not on the Ladder page). */
 export function RatingLadderSettingsCard({ clubId }: { clubId: string }) {
   const { data: config, isLoading } = useLadderConfig(clubId);
   const update = useUpdateLadderConfig(clubId);
   const [draft, setDraft] = useState<LadderConfig | null>(null);
-  const { data: effectsOn = false } = useClubBetaFeature(clubId, GAME_EFFECTS_FEATURE);
   useEffect(() => { if (config) setDraft(config); }, [config]);
 
   if (isLoading || !draft) {
@@ -43,7 +40,7 @@ export function RatingLadderSettingsCard({ clubId }: { clubId: string }) {
         <h3 className="text-sm font-semibold">Rating</h3>
         <RatingScopeHint />
       </div>
-      <LadderActiveRatingSettings clubId={clubId} draft={draft} set={set} savedRatingEnabled={!!config?.rating_enabled} section="rating" rulesOnLadderTab={effectsOn} />
+      <LadderActiveRatingSettings clubId={clubId} draft={draft} set={set} savedRatingEnabled={!!config?.rating_enabled} section="rating" rulesOnLadderTab />
 
       <div className="flex justify-end gap-2">
         {dirty && <Button variant="ghost" size="sm" onClick={() => config && setDraft(config)}>Cancel</Button>}

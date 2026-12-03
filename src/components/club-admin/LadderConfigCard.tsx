@@ -12,8 +12,7 @@ import { useCapabilities, useSetCapability } from "@/hooks/use-club-capabilities
 import { toast } from "sonner";
 import { LadderActiveRatingSettings } from "@/components/club-admin/LadderActiveRatingSettings";
 import { GameEffectsTable } from "@/components/club-admin/GameEffectsTable";
-import { useClubBetaFeature } from "@/hooks/use-club-beta-feature";
-import { GAME_EFFECTS_FEATURE, effectsFromConfig, legacyMirror } from "@/lib/ratings/game-effects";
+import { effectsFromConfig, legacyMirror } from "@/lib/ratings/game-effects";
 
 interface Props {
   clubId: string;
@@ -27,16 +26,15 @@ export function LadderConfigCard({ clubId }: Props) {
   const setCapability = useSetCapability(clubId);
   const [draft, setDraft] = useState<LadderConfig | null>(null);
 
-  const { data: effectsOn = false } = useClubBetaFeature(clubId, GAME_EFFECTS_FEATURE);
 
   useEffect(() => {
     if (!config) return;
-    // Pilot clubs: show the rules the club's switches amount to today, ready to be saved.
-    if (effectsOn && !config.game_effects) {
+    // Show existing club rules as an editable draft; viewing never saves them.
+    if (!config.game_effects) {
       const e = effectsFromConfig(config);
       setDraft({ ...config, game_effects: e, ...legacyMirror(e) });
     } else setDraft(config);
-  }, [config, effectsOn]);
+  }, [config]);
 
   if (isLoading || !draft) {
     return (
@@ -82,15 +80,13 @@ export function LadderConfigCard({ clubId }: Props) {
         <h3 className="font-semibold text-sm">Ladder</h3>
       </div>
 
-      {effectsOn && <GameEffectsTable draft={draft} patch={patch} saved={!!config?.game_effects} />}
-      {effectsOn && (
-        <div className="flex justify-end">
+      <GameEffectsTable draft={draft} patch={patch} saved={!!config?.game_effects} />
+      <div className="flex justify-end">
           <Button size="sm" disabled={!dirty || update.isPending} onClick={() => {
             const { id, club_id, ...changes } = draft;
             update.mutate(changes);
           }}>{update.isPending ? "Saving…" : "Save rules"}</Button>
-        </div>
-      )}
+      </div>
 
       <div className="flex items-center gap-3 rounded-md border border-primary/30 bg-primary/5 p-3">
         <div className="flex-1 min-w-0">
@@ -126,66 +122,6 @@ export function LadderConfigCard({ clubId }: Props) {
 
 
       <LadderActiveRatingSettings clubId={clubId} draft={draft} set={set} savedRatingEnabled={!!config?.rating_enabled} section="active" />
-
-      {!effectsOn && (
-      <div className="rounded-md border p-3 space-y-3">
-        <div>
-          <p className="text-sm font-medium">What moves the club ladder</p>
-          <p className="text-[11px] text-muted-foreground">
-            Switch on each kind of result that may move the ladder, and choose whether it applies straight away or
-            waits for admin approval in "Pending ladder moves". Only a lower-ranked winner moves up, and only between
-            two ranked members of the same ladder group. Each tournament and Club League can also be switched off
-            or set to update only at the end in its own settings.
-          </p>
-        </div>
-        {([
-          { key: "ladder_from_challenges", approval: "challenge_approval", move: null, title: "Ladder challenges", hint: "Confirmed challenge results." },
-          { key: "ladder_from_tournaments", approval: "tournament_approval", move: "tournament_movement_policy", title: "Tournaments", hint: "Singles results between club members." },
-          { key: "ladder_from_leagues", approval: "club_league_approval", move: "league_movement_policy", title: "Club Leagues", hint: "Club-mate rubbers in the club's own leagues." },
-          { key: "ladder_from_system_leagues", approval: "system_league_approval", move: "league_movement_policy", title: "System Leagues", hint: "Only rubbers between two members of this club." },
-        ] as const).map((row) => (
-          <div key={row.key} className="rounded-md border p-2.5 space-y-2">
-            <div className="flex items-center gap-3">
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold">{row.title}</p>
-                <p className="text-[10px] text-muted-foreground">{row.hint}</p>
-              </div>
-              <Switch checked={draft[row.key]} onCheckedChange={(v) => set(row.key, v)} />
-            </div>
-            {draft[row.key] && (
-              <div className="grid gap-2 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label className="text-xs">Approval</Label>
-                  <Select value={draft[row.approval]} onValueChange={(v) => set(row.approval, v as LadderConfig["challenge_approval"])}>
-                    <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="auto">Apply automatically</SelectItem>
-                      <SelectItem value="approve">Admin approves first</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                {row.move && (
-                  <div className="space-y-1">
-                    <Label className="text-xs">When the lower-ranked player wins</Label>
-                    <Select
-                      value={draft[row.move] ?? "inherit"}
-                      onValueChange={(v) => set(row.move!, (v === "inherit" ? null : v) as LadderConfig["league_movement_policy"])}
-                    >
-                      <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="inherit">Same as challenges ({draft.movement_policy === "swap" ? "swap" : "take the spot"})</SelectItem>
-                        <SelectItem value="swap">Swap the two positions</SelectItem>
-                        <SelectItem value="insert">Take the spot, others move down</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-      )}
 
       <details className="rounded-md border p-3 group">
         <summary className="cursor-pointer text-sm font-medium">More challenge rules</summary>
@@ -233,23 +169,6 @@ export function LadderConfigCard({ clubId }: Props) {
         {draft.format === "standard" &&
           numberField("Positions up", "challenge_levels_up", "How far up a player may challenge.", 1, 50)}
 
-        {!effectsOn && (
-        <div className="space-y-1">
-          <Label className="text-xs">When challenger wins</Label>
-          <Select
-            value={draft.movement_policy}
-            onValueChange={(v) => set("movement_policy", v as LadderConfig["movement_policy"])}
-          >
-            <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="swap">Swap the two positions</SelectItem>
-              <SelectItem value="insert">Take the spot, others move down</SelectItem>
-            </SelectContent>
-          </Select>
-          <p className="text-[10px] text-muted-foreground">Applies to accepted challenge results.</p>
-        </div>
-        )}
-
         {numberField("Accept within (hours)", "accept_deadline_hours", "Time to accept a challenge.", 1, 720)}
         {numberField("Play within (days)", "complete_deadline_days", "Time to play an accepted challenge.", 1, 120)}
         {numberField("Max open (as challenger)", "max_active_outgoing", "0 = unlimited.", 0, 10)}
@@ -262,7 +181,7 @@ export function LadderConfigCard({ clubId }: Props) {
 
       <div className="flex justify-end gap-2">
         {dirty && (
-          <Button variant="ghost" size="sm" onClick={() => { if (!config) return; if (effectsOn && !config.game_effects) { const e = effectsFromConfig(config); setDraft({ ...config, game_effects: e, ...legacyMirror(e) }); } else setDraft(config); }}>
+          <Button variant="ghost" size="sm" onClick={() => { if (!config) return; if (!config.game_effects) { const e = effectsFromConfig(config); setDraft({ ...config, game_effects: e, ...legacyMirror(e) }); } else setDraft(config); }}>
             Cancel
           </Button>
         )}

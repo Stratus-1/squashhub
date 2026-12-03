@@ -4173,6 +4173,13 @@
       "when": 1796337698929,
       "tag": "0595_age_rules_read_dob_only",
       "breakpoints": true
+    },
+    {
+      "idx": 596,
+      "version": "7",
+      "when": 1796338397029,
+      "tag": "0596_birth_date_without_player_record",
+      "breakpoints": true
     }
   ]
 }

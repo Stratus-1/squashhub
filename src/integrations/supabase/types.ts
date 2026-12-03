@@ -24744,6 +24744,10 @@ export type Database = {
         Returns: number
       }
       _member_perm_slugs: { Args: { _member_id: string }; Returns: string[] }
+      _member_person_candidate: {
+        Args: { p_member_id: string }
+        Returns: string
+      }
       _member_recent_competition_count: {
         Args: { _as_of?: string; _member_id: string }
         Returns: number

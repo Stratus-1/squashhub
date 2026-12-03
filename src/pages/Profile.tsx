@@ -608,7 +608,7 @@ export default function Profile() {
             </div>
             <div className="space-y-1.5">
               <Label>ID Number</Label>
-              <Input value={idNumber} onChange={(e) => setIdNumber(e.target.value)} placeholder="First 6 digits of ID or full ID" maxLength={13} />
+              <Input value={idNumber} onChange={(e) => setIdNumber(e.target.value)} placeholder="Optional: South African ID or its first 6 digits" maxLength={13} />
               {age !== null && <p className="text-xs text-muted-foreground">Age: {age} years old</p>}
             </div>
             <MemberBirthDateField ref={birthDateRef} memberId={clubMember?.id} idNumber={idNumber} />

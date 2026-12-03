@@ -60,10 +60,10 @@ export const MemberBirthDateField = forwardRef<MemberBirthDateHandle, { memberId
           onChange={e => { typed.current = true; setValue(e.target.value); }} />
         <p className="text-xs text-muted-foreground">
           {info?.can_store === false
-            ? "Enter the first 6 digits of the ID number instead; this member has no player record yet."
+            ? "A date of birth is not kept for visitors."
             : hiddenOnRecord
               ? `On record${info?.age != null ? ` (age ${info.age})` : ""}. The date is private; enter a date only to replace it.`
-              : "Filled in from the ID number when one is entered. Kept private: others only see the age."}
+              : "No ID number needed. A South African ID number fills this in automatically. Kept private: others only see the age."}
         </p>
       </div>
     );

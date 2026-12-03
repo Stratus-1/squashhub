@@ -5454,3 +5454,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 
 ### 2026-12-03 — Open-ended manual suspension
 - Confirmed the live `admin_set_member_standing` path accepts a null end date and the dialog submits null when the date is blank. Clarified that blank means suspended until the issue is resolved and an admin reinstates the member; associated the date/reason labels with their fields. Added a dialog regression test proving the blank-date payload saves without emailing or changing a test member. Five focused tests pass; no member standing or balance changed.
+
+### 2026-12-03 — No Frills Saturday allocation and full-draw audit
+- Parsed the owner's 36-game Saturday workbook. Existing importer matched 24 rows by names; 12 nickname/full-name rows were explicitly resolved to existing fixture IDs (including Kirsten-Lee, Kevin/Kasavan, Rigardt/Richard and Marizelle/Marli), without changing players or pairs.
+- Saved only Deon Groenewald/Siyanda Dyeshana v John Dyason/Andre de Beer at 12:20 Court 3 and Neill/Bernice Barnard v Elizane/Manie Barnard at 12:20 Court 4 through reviewed `champ_day_changes`. Saturday now has 35 allocated games; 150/151 tournament games allocated.
+- Held Yolanda Coetsee/Rico Rilanco-Coetsee Jnr v Kirsten-Lee Hunt/Bradley Hunt because the sheet also places Bradley in Mark Schickerling/Bradley Hunt v Brett Cousins/Freddy Lapage at 12:20 Court 1. Await owner's choice to move Mixed or Mens to 12:45, or leave Mixed unallocated. Audit found zero existing same-time court or player overlaps. Sixty-four played/started games and released days 1–4 Dec unchanged; Saturday remains unreleased and no messages sent.

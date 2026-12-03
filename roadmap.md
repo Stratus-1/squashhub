@@ -1,4 +1,6 @@
 # Roadmap
+- [ ] Uitsig No Frills Saturday 5 Dec 2026: 35 of 36 sheet games allocated; hold Yolanda/Rico v Kirsten-Lee/Bradley until Willem chooses which 12:20 Bradley game moves.
+- [x] Audit all 151 No Frills fixtures: 150 allocated, one pending Bradley clash choice; no existing court/player overlaps, results/releases/messages unchanged.
 - [x] Position-first upset rating = defeated player + 0.1, losing challenger unchanged; future writer and pure tests updated, no historical recalculation.
 - [x] Compact ranking settings overview: tighter matrix, inline approval and expandable explanations; preserve every rule and save action.
 - [x] Separate Club Rankings into Ladder & Rating Settings, Ladder, Ratings and Seed & activate tabs for every club; matrix/settings removed from player-list views and step links updated.

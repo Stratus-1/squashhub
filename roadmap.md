@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Position-first upset rating = defeated player + 0.1, losing challenger unchanged; future writer and pure tests updated, no historical recalculation.
 - [x] Compact ranking settings overview: tighter matrix, inline approval and expandable explanations; preserve every rule and save action.
 - [x] Separate Club Rankings into Ladder & Rating Settings, Ladder, Ratings and Seed & activate tabs for every club; matrix/settings removed from player-list views and step links updated.
 - [x] Ranking matrix available to all clubs; remove both Ladder/Rating pilot gates, preserving saved settings and ratings until explicit administrator action.

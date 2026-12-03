@@ -4054,6 +4054,13 @@
       "when": 1796287955238,
       "tag": "0578_beta_feature_ladder_game_effects",
       "breakpoints": true
+    },
+    {
+      "idx": 579,
+      "version": "7",
+      "when": 1796290874017,
+      "tag": "0579_position_first_rating_point_one",
+      "breakpoints": true
     }
   ]
 }

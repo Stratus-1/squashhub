@@ -59,7 +59,7 @@ export function gameEffectExplanation(effect: GameEffect, opts: { ratingOn: bool
       : "Both players' ratings change by the standard formula (at most 10 points). A player moves up only when his rating passes the player above.";
   }
   return opts.ratingOn
-    ? "The winner takes the loser's position and everyone between moves down one. The winner's rating is then set just above the player he replaced, so the ladder and the ratings agree."
+    ? "If a lower-ranked player wins, he takes the loser's position and everyone between moves down one. His rating becomes the loser's rating + 0.1; the loser's rating stays unchanged. If the challenger loses, his position and rating stay unchanged."
     : "The winner takes the loser's position and everyone between moves down one.";
 }
 
@@ -124,12 +124,9 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
  * "Position first, rating follows": the winner's rating after taking a position.
- * `replaced` is the player now directly below him (the one whose spot he took), `above` the player now
- * directly above (null at the top). Only the winner's rating changes and it never goes down.
+ * Only an applied upward position move changes the winner's rating. The defeated player's rating stays unchanged.
+ * `above` is retained for compatibility; the rating is not interpolated between neighbours.
  */
-export function positionAdjustedRating(input: { current: number; replaced: number; above: number | null }): number {
-  const { current, replaced, above } = input;
-  if (current > replaced && (above == null || current < above)) return current;
-  const target = above == null ? replaced + 1 : above > replaced ? (above + replaced) / 2 : replaced + 0.01;
-  return round2(Math.max(current, target));
+export function positionAdjustedRating(input: { current: number; replaced: number; above: number | null; movedUp?: boolean }): number {
+  return input.movedUp === false ? input.current : round2(input.replaced + 0.1);
 }

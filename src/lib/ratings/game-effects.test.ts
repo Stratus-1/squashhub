@@ -15,20 +15,20 @@ const base = {
 };
 
 describe("position first, rating follows", () => {
-  it("sets the winner halfway between the player above and the player he replaced", () => {
-    expect(positionAdjustedRating({ current: 700, replaced: 850, above: 860 })).toBe(855);
+  it("sets an upset winner exactly 0.1 above the defeated player's rating", () => {
+    expect(positionAdjustedRating({ current: 700, replaced: 850, above: 860 })).toBe(850.1);
   });
-  it("puts a new number one 1 point above the old top rating", () => {
-    expect(positionAdjustedRating({ current: 940, replaced: 1000, above: null })).toBe(1001);
+  it("uses the same 0.1 offset when taking the top position", () => {
+    expect(positionAdjustedRating({ current: 940, replaced: 1000, above: null })).toBe(1000.1);
   });
-  it("leaves the rating alone when it already fits between the neighbours", () => {
-    expect(positionAdjustedRating({ current: 856, replaced: 850, above: 860 })).toBe(856);
+  it("uses the exact offset rather than preserving a rating between neighbours", () => {
+    expect(positionAdjustedRating({ current: 856, replaced: 850, above: 860 })).toBe(850.1);
   });
-  it("never lowers the winner's rating", () => {
-    expect(positionAdjustedRating({ current: 900, replaced: 850, above: 860 })).toBe(900);
+  it("leaves a losing challenger's rating unchanged when no upward move occurs", () => {
+    expect(positionAdjustedRating({ current: 700, replaced: 850, above: 860, movedUp: false })).toBe(700);
   });
   it("still lands above the replaced player when the neighbours' ratings are out of order", () => {
-    expect(positionAdjustedRating({ current: 700, replaced: 850, above: 840 })).toBe(850.01);
+    expect(positionAdjustedRating({ current: 700, replaced: 850, above: 840 })).toBe(850.1);
   });
 });
 

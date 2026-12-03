@@ -5444,3 +5444,6 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 
 ### 2026-12-03 — Compact ranking settings
 - Compact per-game matrix uses small radio controls, column headers, inline approvals and expandable explanations. Removed duplicate Save rules action; secondary eligibility and rating controls remain expandable. Existing choices, guards and save actions preserved.
+
+### 2026-12-03 — Exact position-first offset
+- Owner clarified winner rating = defeated rating + 0.1 after an upward move; losing challenger stays unchanged. Migration 0579 changes the private writer to position-1.1; pure model/tests and rule note match. No historical rating or result changes.

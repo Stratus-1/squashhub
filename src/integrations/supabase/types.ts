@@ -12088,6 +12088,7 @@ export type Database = {
           created_at: string
           date_of_birth: string | null
           decided_at: string | null
+          existing_member_id: string | null
           gender: string | null
           id: string
           invite_id: string
@@ -12105,6 +12106,7 @@ export type Database = {
           created_at?: string
           date_of_birth?: string | null
           decided_at?: string | null
+          existing_member_id?: string | null
           gender?: string | null
           id?: string
           invite_id: string
@@ -12121,6 +12123,7 @@ export type Database = {
           created_at?: string
           date_of_birth?: string | null
           decided_at?: string | null
+          existing_member_id?: string | null
           gender?: string | null
           id?: string
           invite_id?: string
@@ -12141,6 +12144,13 @@ export type Database = {
           {
             foreignKeyName: "junior_family_invite_children_club_member_id_fkey"
             columns: ["club_member_id"]
+            isOneToOne: false
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "junior_family_invite_children_existing_member_id_fkey"
+            columns: ["existing_member_id"]
             isOneToOne: false
             referencedRelation: "club_members"
             referencedColumns: ["id"]

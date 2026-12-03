@@ -20,6 +20,7 @@ const db = supabase as any;
 type Child = {
   id: string; name: string; gender: "male" | "female" | null; date_of_birth: string | null; stated_age_group: string | null;
   status: "pending" | "club_missing" | "registered"; club_name: string | null; missing_club_name: string | null;
+  existing_club_id?: string | null; existing_club_name?: string | null;
 };
 type View = {
   found: boolean; expired?: boolean; org_name?: string; parent_name?: string | null; parent_phone?: string | null;
@@ -32,7 +33,7 @@ function ChildCard({ token, child, clubs, family, orgName }: {
   token: string; child: Child; clubs: { id: string; name: string }[]; family: FamilyDetails; orgName: string;
 }) {
   const qc = useQueryClient();
-  const [d, setD] = useState<ChildDraft>({ name: child.name, gender: child.gender ?? "", dob: child.date_of_birth ?? "", clubId: "" });
+  const [d, setD] = useState<ChildDraft>({ name: child.name, gender: child.gender ?? "", dob: child.date_of_birth ?? "", clubId: child.existing_club_id ?? "" });
   const [missing, setMissing] = useState({ name: "", town: "" });
   const notListed = d.clubId === NOT_LISTED;
   const refresh = () => qc.invalidateQueries({ queryKey: ["junior-family", token] });
@@ -82,7 +83,7 @@ function ChildCard({ token, child, clubs, family, orgName }: {
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor={`n-${child.id}`} className="text-xs">Player's first name and surname</Label>
-          <Input id={`n-${child.id}`} value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} />
+          <Input id={`n-${child.id}`} value={d.name} disabled={!!child.existing_club_id} onChange={(e) => setD({ ...d, name: e.target.value })} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={`g-${child.id}`} className="text-xs">Boy or girl</Label>
@@ -94,14 +95,20 @@ function ChildCard({ token, child, clubs, family, orgName }: {
           <Label htmlFor={`b-${child.id}`} className="text-xs">Date of birth</Label>
           <Input id={`b-${child.id}`} type="date" value={d.dob} onChange={(e) => setD({ ...d, dob: e.target.value })} />
         </div>
+        {child.existing_club_id ? (
+          <p className="text-xs text-muted-foreground sm:col-span-2">
+            Club or school: <span className="font-medium text-foreground">{child.existing_club_name}</span>. The player is already on this club's list, so the details you confirm here are added to that record.
+          </p>
+        ) : (
         <div className="space-y-1.5 sm:col-span-2">
-          <Label htmlFor={`c-${child.id}`} className="text-xs">Club or school the player belongs to</Label>
-          <select id={`c-${child.id}`} className={selectCls} value={d.clubId} onChange={(e) => setD({ ...d, clubId: e.target.value })}>
-            <option value="">Choose…</option>
-            {clubs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            {child.status === "pending" && <option value={NOT_LISTED}>My club or school is not on the list</option>}
-          </select>
-        </div>
+            <Label htmlFor={`c-${child.id}`} className="text-xs">Club or school the player belongs to</Label>
+            <select id={`c-${child.id}`} className={selectCls} value={d.clubId} onChange={(e) => setD({ ...d, clubId: e.target.value })}>
+              <option value="">Choose…</option>
+              {clubs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {child.status === "pending" && <option value={NOT_LISTED}>My club or school is not on the list</option>}
+            </select>
+          </div>
+        )}
       </div>
       {notListed ? (
         <div className="space-y-3">
@@ -123,7 +130,7 @@ function ChildCard({ token, child, clubs, family, orgName }: {
         <>
           {problem && d.clubId && <p className="text-xs text-muted-foreground">{problem}</p>}
           <Button className="w-full" disabled={!!problem || register.isPending} onClick={() => register.mutate()}>
-            {register.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Register {d.name.trim().split(" ")[0] || "player"}
+            {register.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{child.existing_club_id ? "Confirm" : "Register"} {d.name.trim().split(" ")[0] || "player"}
           </Button>
         </>
       )}

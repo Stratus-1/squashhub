@@ -1,5 +1,5 @@
 # Roadmap
-- [ ] Tournament player unavailability: organiser switch on the invitation step; player gives ONE day + time on their entry (more = withdraw); organiser list; automatic court/time allocation avoids it (Willem chose this 3 Dec). Migration 0583 applied.
+- [x] Tournament player unavailability: switch on the invitation step, one day+time on the player's entry (link and in-app), organiser list in Manage, "Assign courts & times" avoids it (migration 0583, 2 tests). Not done: fixed-round bell planner and manual drag do not check it; signed-in screens and a real save not exercised. Preview only.
 - [ ] Limpopo family links sending: email (with personal link) plus short WhatsApp notice without link; sample wording given to Willem 3 Dec; waits on his approval of wording, then test copy to Willem, then send. Vian is leader; only club list, Peta contact details and Julize asked of him.
 - [x] Add small club name/logo in the top-right corner of printed standings logs (PDF/Excel) and fixture schedules (list/calendar); signed-in Riverside downloads verified, nine print/export tests pass, saved games unchanged. Preview only.
 - [x] Tournament day schedule as a shareable PDF (court-by-time grid like Brett's Excel), for one selected day or every day.

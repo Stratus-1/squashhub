@@ -4,7 +4,7 @@ import { childProblem, familyLoginStep, familyProblem, isMinor, ownEmailProblem 
 
 const today = new Date(2026, 11, 3);
 const child = { name: "Test Player", gender: "female" as const, dob: "2014-12-30", clubId: "club" };
-const family = { parentName: "Test Parent", parentPhone: "0820000000", parentEmail: "", address: "1 Court Street", consent: true };
+const family = { parentName: "Test Parent", parentPhone: "0820000000", parentEmail: "parent@example.com", address: "1 Court Street", consent: true };
 
 describe("junior family link", () => {
   it("cannot be finished without a club", () => {
@@ -34,6 +34,9 @@ describe("junior family link", () => {
     const v = { loginLinked: true, loginMine: false, children: [{ status: "registered", loginState: "parent" as const }] };
     expect(familyLoginStep(v, true)).toBe("other_login");
     expect(familyLoginStep({ ...v, loginMine: true }, true)).toBe("manage");
+  });
+  it("the parent's email is required, because the parent login uses it", () => {
+    expect(familyProblem({ ...family, parentEmail: "" }, "2014-05-21", today)).toMatch(/email/i);
   });
   it("a player's own login needs the player's own email", () => {
     expect(ownEmailProblem("parent@example.com", "Parent@Example.com")).toMatch(/not yours/);

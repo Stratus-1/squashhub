@@ -75,7 +75,6 @@ function ChildCard({ token, child, clubs, family, orgName }: {
     <div className="space-y-3 rounded-md border p-3">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-medium">{child.name}</p>
-        {child.stated_age_group && <span className="text-xs text-muted-foreground">{child.stated_age_group}</span>}
       </div>
       {child.status === "club_missing" && (
         <p className="flex items-start gap-2 text-xs text-muted-foreground">
@@ -98,6 +97,7 @@ function ChildCard({ token, child, clubs, family, orgName }: {
           <Label htmlFor={`b-${child.id}`} className="text-xs">Date of birth</Label>
           <Input id={`b-${child.id}`} type="date" value={d.dob} onChange={(e) => setD({ ...d, dob: e.target.value })} />
         </div>
+        <p className="text-xs text-muted-foreground sm:col-span-2">The age group the player enters is worked out from the date of birth, so please make sure it is correct.</p>
         {child.existing_club_id ? (
           <p className="text-xs text-muted-foreground sm:col-span-2">
             Club or school: <span className="font-medium text-foreground">{child.existing_club_name}</span>. The player is already on this club's list, so the details you confirm here are added to that record.
@@ -172,8 +172,16 @@ export default function JuniorFamilyInvite() {
     return (
       <div className="space-y-4">
         <p>
-          {v.org_name} has your {children.length === 1 ? "child" : "children"} on its junior list. Please check the details, choose each player's club and give your consent to finish the registration.
+          {v.org_name} has your {children.length === 1 ? "child" : "children"} on its junior list. Please complete everything below for each player and give your consent to finish the registration.
         </p>
+        {open && (
+          <ol className="list-decimal space-y-1 rounded-md border bg-muted/40 p-3 pl-7 text-xs text-muted-foreground">
+            <li>Fill in your own details as parent or guardian.</li>
+            <li>Complete each player: name, boy or girl, date of birth and club or school.</li>
+            <li>Then create your <span className="font-medium text-foreground">parent login</span> with your own email to see all your children in one place.</li>
+            <li>A child who has their <span className="font-medium text-foreground">own email address</span> can get their own login; you add it after step 3.</li>
+          </ol>
+        )}
         {open && (
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">

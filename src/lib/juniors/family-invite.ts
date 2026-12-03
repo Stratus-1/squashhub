@@ -25,7 +25,7 @@ export function childProblem(c: ChildDraft): string | null {
 export function familyProblem(f: FamilyDetails, dob: string, today = new Date()): string | null {
   if (!fullName(f.parentName)) return "Enter the parent or guardian's first name and surname above.";
   if (f.parentPhone.replace(/\D/g, "").length < 9) return "Enter a cell number above.";
-  if (f.parentEmail.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.parentEmail.trim())) return "Check the email address above.";
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.parentEmail.trim())) return "Enter your email address above.";
   if (f.address.trim().length < 5) return "Enter the home address above.";
   if (isMinor(dob, today) && !f.consent) return "Tick the consent box above.";
   return null;

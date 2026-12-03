@@ -30,7 +30,8 @@ const pendingKey = (champId: string) => `sh.join_pending.${champId}`;
 
 /** Only a tournament join path or a junior registration link may be used as the post-sign-in return target. */
 export function isSafeJoinPath(path: string | null | undefined): path is string {
-  return !!path && (/^\/(c\/[a-z0-9-]+\/)?t\/[0-9a-f-]{36}\/join$/i.test(path) || /^\/j\/[0-9a-f]{24}$/i.test(path));
+  return !!path && (/^\/(c\/[a-z0-9-]+\/)?t\/[0-9a-f-]{36}\/join$/i.test(path) || /^\/j\/[0-9a-f]{24}$/i.test(path)
+    || /^\/junior-family\/[0-9a-f]{48}$/.test(path));
 }
 
 /** Remember where to come back after confirming an email (junior links use their own pending store). */

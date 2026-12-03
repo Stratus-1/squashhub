@@ -5,6 +5,8 @@
 - [x] Standings log download: compact PDF and formatted Excel for Classic Log and Round-Robin Progression (log only), with current champion / Wooden Spooner at the top.
 - [x] Uitsig No Frills Saturday 5 Dec 2026: all 36 games allocated per the revised CA tab and released; no messages sent.
 - [ ] Limpopo junior family links: 19 families / 26 children held aside, 18 pre-linked to their existing club record (link completes it, no duplicate); nothing sent. Waits on Willem/Vian: open questions, Louis Trichardt Tennis Club on Limpopo list (Richter Myburgh), confirmed club list, publish, OK to send.
+- [x] Limpopo: Louis Trichardt Tennis Club added to Limpopo Junior Squash list; Richter Myburgh tied to his existing record (19 of 26 now pre-linked).
+- [x] Junior family link logins: parent login holds the children; a child can be given their own email/login; parent stays on record (0582). Not built: a parent screen for children who moved to their own login (only shown on the family link while it is valid).
 - [x] Audit all 151 No Frills fixtures: 150 allocated, one pending Bradley clash choice; no existing court/player overlaps, results/releases/messages unchanged.
 - [x] Position-first upset rating = defeated player + 0.1, losing challenger unchanged; future writer and pure tests updated, no historical recalculation.
 - [x] Compact ranking settings overview: tighter matrix, inline approval and expandable explanations; preserve every rule and save action.

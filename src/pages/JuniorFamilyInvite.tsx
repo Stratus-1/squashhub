@@ -1,6 +1,7 @@
 /**
  * /junior-family/:token — private family link from a junior association.
- * The parent checks each child's details, chooses the club and gives consent without logging in.
+ * The parent checks each child's details, chooses the club and gives consent without logging in;
+ * afterwards they may add the registered players to their own login (FamilyLoginCard).
  * Database RPCs `junior_family_invite_view` / `_register` / `_missing_club` are the authority.
  */
 import { useEffect, useState } from "react";
@@ -14,6 +15,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SEO } from "@/components/SEO";
+import { FamilyLoginCard } from "@/components/juniors/FamilyLoginCard";
 import { childProblem, familyProblem, type FamilyDetails, type ChildDraft } from "@/lib/juniors/family-invite";
 
 const db = supabase as any;
@@ -21,10 +23,11 @@ type Child = {
   id: string; name: string; gender: "male" | "female" | null; date_of_birth: string | null; stated_age_group: string | null;
   status: "pending" | "club_missing" | "registered"; club_name: string | null; missing_club_name: string | null;
   existing_club_id?: string | null; existing_club_name?: string | null;
+  login_state?: "none" | "parent" | "own_pending" | "own"; own_login_email?: string | null;
 };
 type View = {
   found: boolean; expired?: boolean; org_name?: string; parent_name?: string | null; parent_phone?: string | null;
-  parent_email?: string | null; children?: Child[]; clubs?: { id: string; name: string }[];
+  parent_email?: string | null; login_linked?: boolean; login_mine?: boolean; children?: Child[]; clubs?: { id: string; name: string }[];
 };
 const NOT_LISTED = "__not_listed__";
 const selectCls = "flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
@@ -200,7 +203,10 @@ export default function JuniorFamilyInvite() {
         <div className="space-y-3">
           {children.map((c) => <ChildCard key={c.id} token={token} child={c} clubs={v.clubs ?? []} family={family} orgName={v.org_name || "the association"} />)}
         </div>
-        {!open && <p className="text-xs text-muted-foreground">Thank you. Everything is done and you can close this page.</p>}
+        <FamilyLoginCard token={token} children={children} loginLinked={!!v.login_linked} loginMine={!!v.login_mine}
+          parentName={family.parentName || v.parent_name || ""} parentPhone={family.parentPhone || v.parent_phone || ""}
+          parentEmail={v.parent_email ?? ""} onChanged={() => view.refetch()} />
+        {!open && <p className="text-xs text-muted-foreground">Thank you. The registration is done and you can close this page.</p>}
       </div>
     );
   })();

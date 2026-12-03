@@ -4075,6 +4075,13 @@
       "when": 1796296824537,
       "tag": "0581_junior_family_invite_existing_member",
       "breakpoints": true
+    },
+    {
+      "idx": 582,
+      "version": "7",
+      "when": 1796299808520,
+      "tag": "0582_junior_family_logins",
+      "breakpoints": true
     }
   ]
 }

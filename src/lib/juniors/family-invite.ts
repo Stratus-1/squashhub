@@ -30,3 +30,27 @@ export function familyProblem(f: FamilyDetails, dob: string, today = new Date())
   if (isMinor(dob, today) && !f.consent) return "Tick the consent box above.";
   return null;
 }
+
+export const familyInvitePath = (token: string) => `/junior-family/${token}`;
+
+export type ChildLoginState = "none" | "parent" | "own_pending" | "own";
+export type FamilyLoginView = { loginLinked: boolean; loginMine: boolean; children: { status: string; loginState: ChildLoginState }[] };
+
+/**
+ * What the login part of the family page offers: nothing until a player is registered (consent first),
+ * then sign in, then an explicit "add to my login", then managing each player's login.
+ */
+export function familyLoginStep(v: FamilyLoginView, signedIn: boolean): "hidden" | "sign_in" | "other_login" | "add" | "manage" {
+  if (!v.children.some((c) => c.status === "registered")) return "hidden";
+  if (!signedIn) return "sign_in";
+  if (v.loginMine) return "manage";
+  return v.loginLinked ? "other_login" : "add";
+}
+
+/** A player's own login needs the player's own email, never the parent's. */
+export function ownEmailProblem(email: string, parentEmail: string | null | undefined): string | null {
+  const e = email.trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return "Enter the player's own email address.";
+  if (parentEmail && e === parentEmail.trim().toLowerCase()) return "Enter the player's own email address, not yours.";
+  return null;
+}

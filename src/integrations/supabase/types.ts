@@ -12094,6 +12094,7 @@ export type Database = {
           invite_id: string
           missing_club_name: string | null
           missing_club_town: string | null
+          own_login_email: string | null
           request_id: string | null
           stated_age_group: string | null
           status: string
@@ -12112,6 +12113,7 @@ export type Database = {
           invite_id: string
           missing_club_name?: string | null
           missing_club_town?: string | null
+          own_login_email?: string | null
           request_id?: string | null
           stated_age_group?: string | null
           status?: string
@@ -12129,6 +12131,7 @@ export type Database = {
           invite_id?: string
           missing_club_name?: string | null
           missing_club_town?: string | null
+          own_login_email?: string | null
           request_id?: string | null
           stated_age_group?: string | null
           status?: string
@@ -12264,6 +12267,46 @@ export type Database = {
             columns: ["person_id"]
             isOneToOne: true
             referencedRelation: "people_directory"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      junior_guardians: {
+        Row: {
+          club_member_id: string
+          created_at: string
+          guardian_user_id: string
+          id: string
+          invite_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          club_member_id: string
+          created_at?: string
+          guardian_user_id: string
+          id?: string
+          invite_id?: string | null
+        }
+        Update: {
+          club_member_id?: string
+          created_at?: string
+          guardian_user_id?: string
+          id?: string
+          invite_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "junior_guardians_club_member_id_fkey"
+            columns: ["club_member_id"]
+            isOneToOne: false
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "junior_guardians_invite_id_fkey"
+            columns: ["invite_id"]
+            isOneToOne: false
+            referencedRelation: "junior_family_invites"
             referencedColumns: ["id"]
           },
         ]
@@ -27896,6 +27939,14 @@ export type Database = {
       junior_dob_submit: {
         Args: { _dob: string; _token: string }
         Returns: string
+      }
+      junior_family_invite_child_login: {
+        Args: { p_child: string; p_email: string; p_token: string }
+        Returns: Json
+      }
+      junior_family_invite_link_login: {
+        Args: { p_token: string }
+        Returns: Json
       }
       junior_family_invite_missing_club: {
         Args: {

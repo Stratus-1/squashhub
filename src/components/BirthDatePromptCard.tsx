@@ -1,10 +1,10 @@
 import { useState } from "react";
+import { BirthDateInput } from "@/components/BirthDateInput";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Cake, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 
 type Info = { on_record: boolean; age: number | null; date_of_birth: string | null; can_store: boolean };
 
@@ -55,7 +55,7 @@ export function BirthDatePromptCard({ clubMemberId }: { clubMemberId?: string | 
           <p className="text-sm font-medium">Please add your date of birth</p>
           <p className="text-xs text-muted-foreground">Your club needs it for age-based fees and court rules. It stays private: others only see your age.</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Input type="date" aria-label="Date of birth" className="h-8 w-44" value={value} max={today} onChange={e => setValue(e.target.value)} />
+            <BirthDateInput className="w-full max-w-xs" value={value} onChange={setValue} />
             <Button size="sm" className="h-8" onClick={save} disabled={saving || !value}>{saving ? "Saving…" : "Save"}</Button>
             <Button size="sm" variant="ghost" className="h-8" onClick={() => { sessionStorage.setItem(laterKey(clubMemberId), "1"); setLater(true); }}>Later</Button>
           </div>

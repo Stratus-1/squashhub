@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { BirthDateInput } from "@/components/BirthDateInput";
 import { useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -76,7 +77,7 @@ export default function JuniorBirthDate() {
               </p>
               <div className="space-y-2">
                 <Label htmlFor="dob">Date of birth</Label>
-                <Input id="dob" type="date" value={dob} onChange={(e) => setDob(e.target.value)} required />
+                <BirthDateInput id="dob" value={dob} onChange={setDob} />
               </div>
               {error && <p className="text-sm text-destructive">{error}</p>}
               <Button type="submit" className="w-full" disabled={saving || !dob}>

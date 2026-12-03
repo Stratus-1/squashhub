@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { BirthDateInput } from "@/components/BirthDateInput";
 import { dobFromSaId } from "@/lib/sa-id-dob";
 import { feeCategoryAgeWarning, suggestFeeCategoryForAge } from "@/lib/fee-age-rules";
 import { toTitleCase, formatPhoneNumber } from "@/lib/input-formatting";
@@ -1280,12 +1281,10 @@ export function MemberOnboardingWizard({
                   {(
                     <div>
                       <Label htmlFor="onb-dob">Date of Birth {!isExistingMember ? <span className="text-destructive">*</span> : ""}</Label>
-                      <Input
+                      <BirthDateInput
                         id="onb-dob"
-                        type="date"
                         value={dateOfBirth}
-                        onChange={(e) => { dobTyped.current = true; setDateOfBirth(e.target.value); setCategoryAutoSet(false); }}
-                        max={new Date().toISOString().split("T")[0]}
+                        onChange={(v) => { dobTyped.current = true; setDateOfBirth(v); setCategoryAutoSet(false); }}
                       />
                       <p className="text-[10px] text-muted-foreground mt-0.5">
                         {dobFromSaId(idNumber) && !dobTyped.current ? "Filled in from your ID number — please check it is correct" : "Please confirm your date of birth. It is kept private; the club only sees your age."}

@@ -5,6 +5,7 @@
  * Database RPCs `junior_family_invite_view` / `_register` / `_missing_club` are the authority.
  */
 import { useEffect, useState } from "react";
+import { BirthDateInput } from "@/components/BirthDateInput";
 import { useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Clock, Loader2, Users } from "lucide-react";
@@ -95,7 +96,7 @@ function ChildCard({ token, child, clubs, family, orgName }: {
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={`b-${child.id}`} className="text-xs">Date of birth</Label>
-          <Input id={`b-${child.id}`} type="date" value={d.dob} onChange={(e) => setD({ ...d, dob: e.target.value })} />
+          <BirthDateInput id={`b-${child.id}`} value={d.dob} onChange={(v) => setD({ ...d, dob: v })} />
         </div>
         <p className="text-xs text-muted-foreground sm:col-span-2">The age group the player enters is worked out from the date of birth, so please make sure it is correct.</p>
         {child.existing_club_id ? (

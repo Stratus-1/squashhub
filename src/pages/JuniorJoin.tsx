@@ -7,6 +7,7 @@
  * Database RPCs `junior_join_*` are the authority. See src/lib/juniors/join-flow.ts.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { BirthDateInput } from "@/components/BirthDateInput";
 import { useParams } from "react-router-dom";
 import { Clock, Loader2, LogIn, Search, UserCheck, UserPlus, Users, CheckCircle2, Building2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -268,7 +269,7 @@ export default function JuniorJoin() {
   const dobField = (
     <div className="space-y-1.5">
       <Label className="text-xs">Player's date of birth</Label>
-      <Input type="date" value={dob} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setDob(e.target.value)} />
+      <BirthDateInput value={dob} onChange={setDob} />
       <p className="text-[11px] text-muted-foreground">Kept private. Others only see the age group.</p>
     </div>
   );

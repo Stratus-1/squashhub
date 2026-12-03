@@ -76,3 +76,4 @@ Boundaries preserved; invariants tested; web/PWA/native impact stated; retries s
 - Ladder moves go through `apply_ladder_result` (club source switches + per-source approval; events only narrow); why: no unchosen reshuffles.
 - Permission changes: `guard_permission_allocation` allows only the strict Chairman (full admins if no Chairman); Bar holders grant equal-or-lower bar slugs only; why: no admin escalation.
 - Main-page sign-in hands members to their club via `src/lib/session-handoff.ts`; why: sessions are per address.
+- Dates of birth are entered with `BirthDateInput` (Day/Month/Year lists), never a native date input; why: phone calendars only step back month by month.

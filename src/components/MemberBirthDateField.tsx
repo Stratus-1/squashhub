@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Input } from "@/components/ui/input";
+import { BirthDateInput } from "@/components/BirthDateInput";
 import { Label } from "@/components/ui/label";
 import { dobFromSaId } from "@/lib/sa-id-dob";
 
@@ -55,9 +55,8 @@ export const MemberBirthDateField = forwardRef<MemberBirthDateHandle, { memberId
     return (
       <div className="space-y-1.5">
         <Label htmlFor={`dob-${memberId}`}>Date of birth</Label>
-        <Input id={`dob-${memberId}`} type="date" value={value} disabled={disabled || info?.can_store === false}
-          max={new Date().toISOString().slice(0, 10)}
-          onChange={e => { typed.current = true; setValue(e.target.value); }} />
+        <BirthDateInput id={`dob-${memberId}`} value={value} disabled={disabled || info?.can_store === false}
+          onChange={v => { typed.current = true; setValue(v); }} />
         <p className="text-xs text-muted-foreground">
           {info?.can_store === false
             ? "A date of birth is not kept for visitors."

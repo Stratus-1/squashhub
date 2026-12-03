@@ -4110,6 +4110,20 @@
       "when": 1796334470333,
       "tag": "0586_enforce_no_back_to_back_bookings",
       "breakpoints": true
+    },
+    {
+      "idx": 587,
+      "version": "7",
+      "when": 1796335081249,
+      "tag": "0587_fee_category_qualifying_age",
+      "breakpoints": true
+    },
+    {
+      "idx": 588,
+      "version": "7",
+      "when": 1796335124545,
+      "tag": "0588_fee_age_check_members_view",
+      "breakpoints": true
     }
   ]
 }

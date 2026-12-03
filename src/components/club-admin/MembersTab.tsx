@@ -1,4 +1,5 @@
 import { computeJoinFee } from "@/lib/fee-proration";
+import { FeeAgeCheckPanel } from "./FeeAgeCheckPanel";
 import { memberRemovalNeedsRetire } from "@/lib/member-removal";
 import { useHasPermission } from "@/hooks/use-club-permissions";
 import { useState, useRef, useEffect } from "react";
@@ -1069,6 +1070,7 @@ export function MembersTab({ clubId }: { clubId: string }) {
         </div>
       </div>
 
+      <FeeAgeCheckPanel clubId={clubId} onOpenMember={canEditMembers ? (id) => { const m = (members as any[]).find(x => x.id === id); if (m) setEditMember(m); } : undefined} />
       {canApproveMembers && <PendingApplicationsPanel clubId={clubId} />}
       {canEditMembers && <MemberActivationPanel clubId={clubId} members={allMembersRaw as any} />}
 
@@ -1173,7 +1175,7 @@ export function MembersTab({ clubId }: { clubId: string }) {
       </div>
 
 
-      {editMember && <EditMemberDialog member={editMember} feeCategories={feeCategories} clubId={clubId} onClose={() => { setEditMember(null); qc.invalidateQueries({ queryKey: ["club-members"] }); qc.invalidateQueries({ queryKey: ["club-member-affiliations"] }); qc.invalidateQueries({ queryKey: ["club-member-fee-payments"] }); refetchPayments(); }} />}
+      {editMember && <EditMemberDialog member={editMember} feeCategories={feeCategories} clubId={clubId} onClose={() => { setEditMember(null); qc.invalidateQueries({ queryKey: ["club-members"] }); qc.invalidateQueries({ queryKey: ["club-member-affiliations"] }); qc.invalidateQueries({ queryKey: ["club-member-fee-payments"] }); qc.invalidateQueries({ queryKey: ["club-fee-age-check"] }); refetchPayments(); }} />}
       {affiliateMember && (
         <AffiliateMemberDialog
           clubId={clubId}

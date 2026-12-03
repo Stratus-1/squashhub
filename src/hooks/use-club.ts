@@ -143,6 +143,8 @@ export interface MemberFeeCategory {
   annual_fee: number;
   sort_order: number;
   fee_class: "club_income" | "pass_through";
+  qualifying_min_age?: number | null;
+  qualifying_under_age?: number | null;
 }
 
 export interface LeagueAssociation {

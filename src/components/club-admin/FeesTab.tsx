@@ -1,4 +1,5 @@
 import { useFinancialAccess } from "@/hooks/use-financial-access";
+import { suggestFeeAgeRule } from "@/lib/fee-age-rules";
 import { chairmanMayEditFeeCategories } from "@/lib/chairman-permissions";
 import { useState, useMemo } from "react";
 import { useClubRecurringSettings, recurringGatewayFor, clubRecurringAvailable } from "@/lib/recurring-payments";
@@ -522,6 +523,18 @@ function FeeDialog({ clubId, open, onOpenChange, existing, tenantType = "club", 
     if (existing?.source === "member_fee_categories") return (existing.raw as MemberFeeCategory).description || "";
     return "";
   });
+  const [minAge, setMinAge] = useState<string>(() =>
+    existing?.source === "member_fee_categories" && (existing.raw as any).qualifying_min_age != null ? String((existing.raw as any).qualifying_min_age) : "");
+  const [underAge, setUnderAge] = useState<string>(() =>
+    existing?.source === "member_fee_categories" && (existing.raw as any).qualifying_under_age != null ? String((existing.raw as any).qualifying_under_age) : "");
+  // New categories: suggest the usual age from the name (Pensioner 60, Scholar under 19) until the admin types one.
+  const [ageTouched, setAgeTouched] = useState(false);
+  const suggestAges = (n: string) => {
+    if (isEdit || ageTouched || feeType !== "membership") return;
+    const r = suggestFeeAgeRule(n);
+    setMinAge(r.minAge != null ? String(r.minAge) : "");
+    setUnderAge(r.underAge != null ? String(r.underAge) : "");
+  };
   const [sortOrder, setSortOrder] = useState(() => {
     if (existing?.source === "member_fee_categories") return (existing.raw as MemberFeeCategory).sort_order ?? 0;
     return 0;
@@ -584,7 +597,9 @@ function FeeDialog({ clubId, open, onOpenChange, existing, tenantType = "club", 
       : { debit_order_eligible: debitOrderEligible, debit_order_rail: debitOrderRail };
 
     if (table === "member_fee_categories") {
-      const payload = { name: finalName, description, annual_fee: amount, sort_order: sortOrder, fee_class: feeClass, pro_rate: billingPeriod === "monthly" ? false : proRate, due_month: feeDueMonth, due_day: feeDueDay, billing_period: billingPeriod, ...debitFields, ...rateFields };
+      const ageNum = (v: string) => { const n = parseInt(v, 10); return v.trim() !== "" && Number.isFinite(n) && n > 0 && n < 120 ? n : null; };
+      const ageFields = isVisitorPass ? {} : { qualifying_min_age: ageNum(minAge), qualifying_under_age: ageNum(underAge) };
+      const payload = { name: finalName, description, annual_fee: amount, sort_order: sortOrder, fee_class: feeClass, pro_rate: billingPeriod === "monthly" ? false : proRate, due_month: feeDueMonth, due_day: feeDueDay, billing_period: billingPeriod, ...debitFields, ...rateFields, ...ageFields };
       if (isEdit) {
         const { error } = await fromExt("member_fee_categories").update(payload).eq("id", existing!.id);
         if (error) { toast.error(error.message); return; }
@@ -658,7 +673,7 @@ function FeeDialog({ clubId, open, onOpenChange, existing, tenantType = "club", 
           {!hideNameForAffiliation && (
             <div className="space-y-1">
               <Label>{nameLabel}</Label>
-              <Input value={name} onChange={e => setName(e.target.value)} placeholder={namePlaceholder} />
+              <Input value={name} onChange={e => { setName(e.target.value); suggestAges(e.target.value); }} placeholder={namePlaceholder} />
             </div>
           )}
 
@@ -775,6 +790,26 @@ function FeeDialog({ clubId, open, onOpenChange, existing, tenantType = "club", 
                 <Input value={paymentDetails} onChange={e => setPaymentDetails(e.target.value)} placeholder="Bank details or reference" />
               </div>
             </>
+          )}
+
+          {/* Qualifying age (membership categories such as Pensioner / Scholar) */}
+          {!isVisitorPass && feeType === "membership" && (
+            <div className="space-y-1">
+              <Label>Qualifying age (optional)</Label>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <Input type="number" min={1} max={119} inputMode="numeric" disabled={!canEditFees} value={minAge}
+                    onChange={e => { setAgeTouched(true); setMinAge(e.target.value); }} placeholder="e.g. 60" aria-label="Minimum age" />
+                  <p className="text-[10px] text-muted-foreground">Minimum age (pensioners)</p>
+                </div>
+                <div className="space-y-1">
+                  <Input type="number" min={1} max={119} inputMode="numeric" disabled={!canEditFees} value={underAge}
+                    onChange={e => { setAgeTouched(true); setUnderAge(e.target.value); }} placeholder="e.g. 19" aria-label="Must be younger than" />
+                  <p className="text-[10px] text-muted-foreground">Must be younger than (scholars)</p>
+                </div>
+              </div>
+              <p className="text-[10px] text-muted-foreground">Leave blank for no age rule. Members on this category who fall outside the age are flagged on the Members page.</p>
+            </div>
           )}
 
           {/* Pro-rate */}

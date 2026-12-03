@@ -16098,6 +16098,8 @@ export type Database = {
           id: string
           name: string
           pro_rate: boolean
+          qualifying_min_age: number | null
+          qualifying_under_age: number | null
           rate_season_year: number | null
           recurring_debit_day: number | null
           recurring_enabled: boolean
@@ -16128,6 +16130,8 @@ export type Database = {
           id?: string
           name: string
           pro_rate?: boolean
+          qualifying_min_age?: number | null
+          qualifying_under_age?: number | null
           rate_season_year?: number | null
           recurring_debit_day?: number | null
           recurring_enabled?: boolean
@@ -16157,6 +16161,8 @@ export type Database = {
           id?: string
           name?: string
           pro_rate?: boolean
+          qualifying_min_age?: number | null
+          qualifying_under_age?: number | null
           rate_season_year?: number | null
           recurring_debit_day?: number | null
           recurring_enabled?: boolean
@@ -26871,6 +26877,18 @@ export type Database = {
       club_document_member_visible: {
         Args: { _doc_id: string }
         Returns: boolean
+      }
+      club_fee_age_check: {
+        Args: { p_club_id: string }
+        Returns: {
+          age: number
+          category_name: string
+          member_id: string
+          member_name: string
+          member_number: string
+          min_age: number
+          under_age: number
+        }[]
       }
       club_financial_access: { Args: { _club_id: string }; Returns: Json }
       club_gateway_fee_percent: {

@@ -431,3 +431,5 @@
 - [x] Wording: Vian's contact details approved; WhatsApp carries the private link; explains everything runs on SquashHub, register under your club, linked to Limpopo Junior Squash; club address when known, else SquashHub. Sender built and deployed.
 - [ ] Test copy to Willem only (hkftservices@gmail.com, 083 375 9003): not sent yet, needs Willem signed in to the preview. Send to the 18 families only after his OK.
 
+- [ ] Fee category qualifying ages + committee warning (in progress, 3 Dec 2026)
+- [ ] Renewal age run: one month before fee renewal, move members to Pensioner on reaching the age and scholars to the normal fee at 19 (needs Willem's choices: automatic vs approve, which "normal" category)

@@ -4103,6 +4103,13 @@
       "when": 1796308379695,
       "tag": "0585_organiser_winner_change_warning",
       "breakpoints": true
+    },
+    {
+      "idx": 586,
+      "version": "7",
+      "when": 1796334470333,
+      "tag": "0586_enforce_no_back_to_back_bookings",
+      "breakpoints": true
     }
   ]
 }

@@ -54,6 +54,8 @@ export function DatesCourtsTimesSection({ clubId, tournamentId, period, reloadKe
   const clean = normaliseDays(days);
   const dirty = json(clean) !== json(saved);
   const problems = dirty ? dayProblems(clean) : [];
+  /** The option to keep games back sits on the latest dated day only. */
+  const lastDayIndex = days.reduce((best, d, i) => (d.date && (best < 0 || d.date > days[best].date) ? i : best), -1);
   const upd = (i: number, patch: Partial<EditDay>) => setDays((all) => all.map((d, j) => (j === i ? { ...d, ...patch } : d)));
   const addDay = () => {
     const last = days[days.length - 1];
@@ -141,6 +143,13 @@ export function DatesCourtsTimesSection({ clubId, tournamentId, period, reloadKe
                       ); })}
                     </div>
                   </div>
+                )}
+                {categories.length > 1 && days.length > 1 && i === lastDayIndex && (
+                  <label className="flex cursor-pointer items-start gap-2 rounded-md border border-border bg-muted/30 p-2">
+                    <Checkbox className="mt-0.5" checked={!!d.everyCategory} aria-label="Keep some games of every category for the last day" onCheckedChange={(v) => upd(i, { everyCategory: v === true })} />
+                    <span><span className="font-semibold">Keep some games of every category for the last day</span>
+                      <span className="block text-muted-foreground">The provisional draw holds back an even share of each category's games from the earlier days and fills this day with them, plus any game that did not fit earlier. Leave it off to finish each category on its own days.</span></span>
+                  </label>
                 )}
               </div>
             );

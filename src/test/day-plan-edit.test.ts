@@ -66,4 +66,29 @@ describe("dates, courts & times edits", () => {
     expect(r.placed.map((p) => p.slot)).toEqual([{ date: "2026-12-03", time: "18:30", courtId: 20 }]);
     expect(r.unplaced).toHaveLength(1);
   });
+  it("keeps an even share of every category for a last day marked for all categories", () => {
+    // Mon = Mens (4 slots), Tue = Ladies (4 slots), Sat = last day with 4 slots for every category.
+    const days: EditDay[] = [day("2026-12-07", "18:00", "18:50", ["1", "2"], ["1"]), day("2026-12-08", "18:00", "18:50", ["1", "2"], ["2"]),
+      { ...day("2026-12-12", "09:00", "09:50", ["1", "2"]), everyCategory: true }];
+    const games = [...[1, 2, 3, 4].map((n) => game(`m${n}`, null, null, null, { group_number: 1 })), ...[1, 2, 3, 4].map((n) => game(`l${n}`, null, null, null, { group_number: 2 }))];
+    const r = placeByDayCategories(days, games, 25);
+    const on = (date: string, prefix: string) => r.placed.filter((p) => p.slot.date === date && p.id.startsWith(prefix)).length;
+    expect(r.unplaced).toEqual([]);
+    expect([on("2026-12-07", "m"), on("2026-12-08", "l")]).toEqual([2, 2]); // earlier days still had room for all four
+    expect([on("2026-12-12", "m"), on("2026-12-12", "l")]).toEqual([2, 2]);
+    // Without the tick every game is finished on its own category's day.
+    const plain = placeByDayCategories(days.map(({ everyCategory, ...d }) => d), games, 25);
+    expect(plain.placed.some((p) => p.slot.date === "2026-12-12")).toBe(false);
+  });
+  it("only the last day can carry the every-category choice", () => {
+    const d = normaliseDays([{ ...day("2026-12-07"), everyCategory: true }, { ...day("2026-12-12"), everyCategory: true }]);
+    expect(d.map((x) => !!x.everyCategory)).toEqual([false, true]);
+  });
+  it("never places a game inside a time one of its players cannot play", () => {
+    const days = [day("2026-12-07", "18:00", "18:50", ["1"], ["1"])];
+    const games = [game("a", null, null, null, { group_number: 1 })];
+    const away = [{ memberId: "aa", date: "2026-12-07", start: 17 * 60, end: 18 * 60 + 10 }];
+    expect(placeByDayCategories(days, games, 25, new Set(), undefined, away).placed[0].slot.time).toBe("18:25");
+    expect(placeByDayCategories(days, games, 25, new Set(), undefined, [{ ...away[0], end: 19 * 60 }]).unplaced).toEqual(["a"]);
+  });
 });

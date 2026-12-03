@@ -22,6 +22,7 @@ import { fromExt } from "@/lib/supabase-ext";
 import { applySetupSessions } from "@/lib/smart-builder/session-slots";
 import { allocateAllFixedStages } from "@/lib/tournaments/formal-stage-schedule";
 import { dayPlanPilot, placeByDayCategories } from "@/lib/tournaments/day-plan-edit";
+import { awayTimes } from "@/lib/tournaments/unavailability";
 import { canonicalDays, setDrawStatus } from "@/lib/smart-builder/day-plan-store";
 import { DEFAULT_SCHEDULING_PREFS, normaliseSchedulingPrefs } from "@/lib/tournaments/scheduling-prefs";
 import { assertNotDiamondTournament } from "@/lib/tournaments/diamond-guard";
@@ -676,7 +677,7 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
       const { data: dayRow } = dayPlanPilot(clubId) ? await fromExt("tournaments").select("beta_lifecycle,match_duration_minutes").eq("id", tournamentId).maybeSingle() : { data: null };
       const planDays = canonicalDays((dayRow as any)?.beta_lifecycle) ?? [];
       const provisional = planDays.length > 0;
-      const byCategory = planDays.some((d) => d.categories?.length);
+      const byCategory = planDays.some((d) => d.categories?.length || d.everyCategory);
       if (!byCategory) {
       // Universal fixed-stage rule: games of any fixed date/window/courts stage get real slots before any notice.
       for (const r of await allocateAllFixedStages(tournamentId)) {
@@ -690,7 +691,9 @@ export function StepGenerateDrawPanel({ clubId, tournamentId, onGenerated, revis
         try {
           if (byCategory) {
             const { data: ms } = await fromExt("club_champs_matches").select("id,status,winner_member_id,is_bye,scheduled_date,scheduled_time,court_id,player_a_member_id,partner_a_member_id,player_b_member_id,partner_b_member_id,group_number").eq("champ_id", tournamentId);
-            const r = placeByDayCategories(planDays, (ms ?? []) as any[], Number((dayRow as any)?.match_duration_minutes) || 25, new Set(), normaliseSchedulingPrefs((dayRow as any)?.beta_lifecycle?.scheduling_prefs).rest);
+            // Times players said they cannot play (empty when the organiser did not switch that on).
+            const { data: awayRows } = await (supabase as any).rpc("champ_unavailability_list", { p_champ_id: tournamentId });
+            const r = placeByDayCategories(planDays, (ms ?? []) as any[], Number((dayRow as any)?.match_duration_minutes) || 25, new Set(), normaliseSchedulingPrefs((dayRow as any)?.beta_lifecycle?.scheduling_prefs).rest, awayTimes((awayRows ?? []) as any[]));
             if (r.placed.length) {
               const { error: placeError } = await (supabase as any).rpc("champ_day_changes", { p_tournament: tournamentId, p_changes: r.placed.map((p) => { const g = ((ms ?? []) as any[]).find((x) => x.id === p.id); return { id: p.id, date: p.slot.date, time: p.slot.time, courtId: p.slot.courtId, expected: { date: g?.scheduled_date ?? null, time: g?.scheduled_time?.slice(0, 5) ?? null, courtId: g?.court_id ?? null } }; }) });
               if (placeError) throw new Error(placeError.message);

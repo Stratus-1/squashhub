@@ -420,3 +420,12 @@
 - [x] Rating is the fixed SquashHub system: drop the separate "Rating formula" page, keep one short read-only sub-note on the Rankings page (Willem, 3 Dec)
 - [x] My Stats: once a player is seeded, replace "provisional" with "SquashHub club rating" and show the club ranking (Willem, 3 Dec)
 - [ ] Rollout reminder: "What each kind of game does" table is Riverside-only (not yet saved there); Nelspruit after its rating proposal is decided, then other clubs on Willem's approval. Not built: reversing a position adjustment when a result is reset (reset is refused instead).
+
+## Tournament last day & availability (3 Dec 2026)
+- [x] "Keep some games of every category for the last day" tick on the last day in Dates, courts & times; provisional draw holds back an even share per category. Rule tested; not run on screen.
+- [x] Provisional draw, Auto-fill day and Add picked avoid players' unavailable times. Hand moves still unchecked.
+
+## Limpopo junior family messages (3 Dec 2026)
+- [x] Wording: Vian's contact details approved; WhatsApp carries the private link; explains everything runs on SquashHub, register under your club, linked to Limpopo Junior Squash; club address when known, else SquashHub. Sender built and deployed.
+- [ ] Test copy to Willem only (hkftservices@gmail.com, 083 375 9003): not sent yet, needs Willem signed in to the preview. Send to the 18 families only after his OK.
+

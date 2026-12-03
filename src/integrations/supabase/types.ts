@@ -12190,6 +12190,7 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
+          email_sent_at: string | null
           expires_at: string
           id: string
           note: string | null
@@ -12199,11 +12200,13 @@ export type Database = {
           parent_phone: string | null
           revoked_at: string | null
           token_hash: string
+          whatsapp_sent_at: string | null
         }
         ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
+          email_sent_at?: string | null
           expires_at?: string
           id?: string
           note?: string | null
@@ -12213,10 +12216,12 @@ export type Database = {
           parent_phone?: string | null
           revoked_at?: string | null
           token_hash: string
+          whatsapp_sent_at?: string | null
         }
         Update: {
           created_at?: string
           created_by?: string | null
+          email_sent_at?: string | null
           expires_at?: string
           id?: string
           note?: string | null
@@ -12226,6 +12231,7 @@ export type Database = {
           parent_phone?: string | null
           revoked_at?: string | null
           token_hash?: string
+          whatsapp_sent_at?: string | null
         }
         Relationships: [
           {
@@ -24548,6 +24554,7 @@ export type Database = {
         Returns: {
           created_at: string
           created_by: string | null
+          email_sent_at: string | null
           expires_at: string
           id: string
           note: string | null
@@ -24557,6 +24564,7 @@ export type Database = {
           parent_phone: string | null
           revoked_at: string | null
           token_hash: string
+          whatsapp_sent_at: string | null
         }
         SetofOptions: {
           from: "*"

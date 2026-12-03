@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { fromExt, rpcExt } from "@/lib/supabase-ext";
+import { awayTimes } from "@/lib/tournaments/unavailability";
 import { normaliseSchedulingPrefs } from "@/lib/tournaments/scheduling-prefs";
 import { getGroupLabel } from "@/lib/tournament-formats/group-labels";
 import { DayScheduleImportDialog } from "./DayScheduleImportDialog";
@@ -130,9 +131,14 @@ export function DailyScheduleSection({ tournamentId, reloadKey, top }: Props) {
     const { data } = await fromExt("tournaments").select("beta_lifecycle").eq("id", tournamentId).maybeSingle();
     return { pref: normaliseSchedulingPrefs((data as any)?.beta_lifecycle?.scheduling_prefs).rest, minutes: slotMin };
   };
+  /** Times players said they cannot play: Auto-fill and Add picked never use them (a hand move still can). */
+  const awayRule = async () => {
+    const { data } = await rpcExt("champ_unavailability_list", { p_champ_id: tournamentId });
+    return { times: awayTimes((data ?? []) as any[]), minutes: slotMin };
+  };
   const addPicked = () => run(async () => {
     const list = unscheduled.filter((g) => picked.has(g.id));
-    const r = fillDay(list, slots, games, new Set(), await restRule());
+    const r = fillDay(list, slots, games, new Set(), await restRule(), await awayRule());
     await saveChanges(r.placed.flatMap((p) => { const g = games.find((g) => g.id === p.id); return g ? [change(g, p.slot)] : []; }));
     setPicked(new Set());
     toast.success(`${r.placed.length} game(s) placed${r.unplaced.length ? ` · ${r.unplaced.length} did not fit (no free slot without a clash)` : ""}`);
@@ -141,7 +147,7 @@ export function DailyScheduleSection({ tournamentId, reloadKey, top }: Props) {
     const left = new Map<string, number>();
     for (const g of autoPool) for (const p of [g.player_a_member_id, g.player_b_member_id]) if (p) left.set(p, (left.get(p) ?? 0) + 1);
     const order = [...autoPool].sort((a, b) => ((left.get(b.player_a_member_id ?? "") ?? 0) + (left.get(b.player_b_member_id ?? "") ?? 0)) - ((left.get(a.player_a_member_id ?? "") ?? 0) + (left.get(a.player_b_member_id ?? "") ?? 0)));
-    const r = fillDay(order, slots, games, new Set(), await restRule());
+    const r = fillDay(order, slots, games, new Set(), await restRule(), await awayRule());
     await saveChanges(r.placed.flatMap((p) => { const g = games.find((g) => g.id === p.id); return g ? [change(g, p.slot)] : []; }));
     toast.success(`${r.placed.length} game(s) suggested and placed — remove or replace any you don't want.`);
   });

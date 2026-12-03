@@ -30,3 +30,8 @@ export function unavailabilityBusy(rows: UnavailabilityRow[]): Array<{ date: str
     ? [{ date: String(r.unavailable_date).slice(0, 10), courtId: -1, start: toMin(r.time_from), end: toMin(r.time_to), people: [r.club_member_id] }]
     : []));
 }
+
+/** The same times for the day allocator (`fillDay` / `placeByDayCategories`). */
+export function awayTimes(rows: UnavailabilityRow[] | null | undefined): Array<{ memberId: string; date: string; start: number; end: number }> {
+  return unavailabilityBusy(rows ?? []).map((b) => ({ memberId: b.people[0], date: b.date, start: b.start, end: b.end }));
+}

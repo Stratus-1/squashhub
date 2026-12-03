@@ -388,7 +388,7 @@ export async function loadTimedContext(champId: string): Promise<TimedContext | 
     ];
   }
   return {
-    ...(dayPlanPilot((t as any).club_id) && plan?.days?.some((d: any) => d.categories?.length)
+    ...(dayPlanPilot((t as any).club_id) && plan?.days?.some((d: any) => d.categories?.length || d.everyCategory)
       ? { categoryDays: normaliseDays(plan.days), categoryMinutes: Number((t as any).match_duration_minutes) || 25 } : {}),
     days, minutes, bells, waves: !!plan?.waves, fixedStages: fixed.length > 0,
     scheduledRounds,

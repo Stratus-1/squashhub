@@ -66,7 +66,7 @@ export function RatingSeedPreviewCard({ clubId }: { clubId: string }) {
       </div>
       <p className="text-xs text-muted-foreground">
         All clubs use the same starting scale: {top} at the top and {bottom} at the bottom, evenly spaced by ranked ladder position. Arrange the ladder first (Ladder tab), then check the starting ratings below.
-        Once activated, ratings alone decide the ranking order and the ladder can no longer be dragged by hand. This is a preview — nothing is saved.
+        After seeding, each kind of game follows the rule chosen on the Ladder tab: the rating moves the ladder, or the winner takes the position and his rating follows. This is a preview — nothing is saved.
       </p>
       <p className="text-xs text-muted-foreground" data-testid="seed-summary">
         {total} ranked players{kept > 0 ? ` · ${kept} keep a rating already earned from results` : ""}.
@@ -104,8 +104,8 @@ export function RatingSeedPreviewCard({ clubId }: { clubId: string }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Seed &amp; activate ratings?</AlertDialogTitle>
             <AlertDialogDescription>
-              {total} players get the starting ratings shown{kept > 0 ? ` (${kept} keep their earned rating)` : ""}. From then on results change ratings,
-              ratings decide the ranking order, and the ladder can no longer be reordered by hand.
+              {total} players get the starting ratings shown{kept > 0 ? ` (${kept} keep their earned rating)` : ""}. From then on each kind of game
+              follows the rule chosen on the Ladder tab.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -14,6 +14,8 @@ interface Props {
   savedRatingEnabled: boolean;
   /** Ladder page shows only "active"; Player Ratings shows only "rating". */
   section?: "active" | "rating";
+  /** True when "What each kind of game does" (Ladder tab) decides which games change the rating. */
+  rulesOnLadderTab?: boolean;
 }
 
 function Num({ label, value, onChange, min, max, hint }: { label: string; value: number; onChange: (n: number) => void; min: number; max: number; hint?: string }) {
@@ -28,7 +30,7 @@ function Num({ label, value, onChange, min, max, hint }: { label: string; value:
 }
 
 /** Ladder membership and rating sources; starting scale is shared, not club-editable. */
-export function LadderActiveRatingSettings({ clubId, draft, set, savedRatingEnabled, section }: Props) {
+export function LadderActiveRatingSettings({ clubId, draft, set, savedRatingEnabled, section, rulesOnLadderTab }: Props) {
   const seed = useSeedRatings(clubId);
   const redo = useRedoStartRatings(clubId);
 
@@ -110,6 +112,9 @@ export function LadderActiveRatingSettings({ clubId, draft, set, savedRatingEnab
               </div>
               <Switch aria-label="Ladder ratings count as final" checked={draft.rating_seeded_final} onCheckedChange={(v) => set("rating_seeded_final", v)} />
             </div>
+            {rulesOnLadderTab ? (
+              <p className="text-xs text-muted-foreground">Which games change the rating is chosen on the Ladder tab, under "What each kind of game does".</p>
+            ) : (
             <div className="space-y-1.5">
               <p className="text-xs font-semibold">What changes Rating</p>
               {([
@@ -127,6 +132,7 @@ export function LadderActiveRatingSettings({ clubId, draft, set, savedRatingEnab
                 League doubles are not recorded per player yet, so they don't change Rating. Doubles never move the ladder.
               </p>
             </div>
+            )}
             {savedRatingEnabled && (
               <Button type="button" size="sm" variant="outline" disabled={seed.isPending} onClick={() => seed.mutate()}>
                 {seed.isPending ? "Setting…" : "Set starting ratings from current ladder"}

@@ -4040,6 +4040,20 @@
       "when": 1796243491044,
       "tag": "0576_annual_financial_statements",
       "breakpoints": true
+    },
+    {
+      "idx": 577,
+      "version": "7",
+      "when": 1796287813050,
+      "tag": "0577_ladder_game_effects",
+      "breakpoints": true
+    },
+    {
+      "idx": 578,
+      "version": "7",
+      "when": 1796287955238,
+      "tag": "0578_beta_feature_ladder_game_effects",
+      "breakpoints": true
     }
   ]
 }

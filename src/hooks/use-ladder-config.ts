@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { DEFAULT_LADDER_CONFIG, type LadderConfig } from "@/lib/ladder/eligibility";
 import { toast } from "sonner";
 import { withStandardRatingSeed } from "@/lib/ratings/seed-preview";
+import { normaliseGameEffects } from "@/lib/ratings/game-effects";
 
 function normalise(row: any): LadderConfig {
   if (!row) return DEFAULT_LADDER_CONFIG;
@@ -61,6 +62,7 @@ function normalise(row: any): LadderConfig {
     rating_from_tournament_singles: row.rating_from_tournament_singles !== false,
     rating_from_tournament_doubles: row.rating_from_tournament_doubles === true,
     rating_seeded_final: row.rating_seeded_final !== false,
+    game_effects: normaliseGameEffects(row.game_effects),
   };
 }
 

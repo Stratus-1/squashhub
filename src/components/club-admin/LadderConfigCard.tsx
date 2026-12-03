@@ -11,6 +11,9 @@ import { describeLadderRule, type LadderConfig } from "@/lib/ladder/eligibility"
 import { useCapabilities, useSetCapability } from "@/hooks/use-club-capabilities";
 import { toast } from "sonner";
 import { LadderActiveRatingSettings } from "@/components/club-admin/LadderActiveRatingSettings";
+import { GameEffectsTable } from "@/components/club-admin/GameEffectsTable";
+import { useClubBetaFeature } from "@/hooks/use-club-beta-feature";
+import { GAME_EFFECTS_FEATURE, effectsFromConfig, legacyMirror } from "@/lib/ratings/game-effects";
 
 interface Props {
   clubId: string;
@@ -24,9 +27,16 @@ export function LadderConfigCard({ clubId }: Props) {
   const setCapability = useSetCapability(clubId);
   const [draft, setDraft] = useState<LadderConfig | null>(null);
 
+  const { data: effectsOn = false } = useClubBetaFeature(clubId, GAME_EFFECTS_FEATURE);
+
   useEffect(() => {
-    if (config) setDraft(config);
-  }, [config]);
+    if (!config) return;
+    // Pilot clubs: show the rules the club's switches amount to today, ready to be saved.
+    if (effectsOn && !config.game_effects) {
+      const e = effectsFromConfig(config);
+      setDraft({ ...config, game_effects: e, ...legacyMirror(e) });
+    } else setDraft(config);
+  }, [config, effectsOn]);
 
   if (isLoading || !draft) {
     return (
@@ -39,6 +49,7 @@ export function LadderConfigCard({ clubId }: Props) {
   const set = <K extends keyof LadderConfig>(key: K, value: LadderConfig[K]) =>
     setDraft((d) => (d ? { ...d, [key]: value } : d));
 
+  const patch = (changes: Partial<LadderConfig>) => setDraft((d) => (d ? { ...d, ...changes } : d));
   const dirty = JSON.stringify(draft) !== JSON.stringify(config);
 
   const numberField = (
@@ -106,6 +117,7 @@ export function LadderConfigCard({ clubId }: Props) {
 
       <LadderActiveRatingSettings clubId={clubId} draft={draft} set={set} savedRatingEnabled={!!config?.rating_enabled} section="active" />
 
+      {effectsOn ? <GameEffectsTable draft={draft} patch={patch} saved={!!config?.game_effects} /> : (
       <div className="rounded-md border p-3 space-y-3">
         <div>
           <p className="text-sm font-medium">What moves the club ladder</p>
@@ -163,6 +175,7 @@ export function LadderConfigCard({ clubId }: Props) {
           </div>
         ))}
       </div>
+      )}
 
       <details className="rounded-md border p-3 group">
         <summary className="cursor-pointer text-sm font-medium">More challenge rules</summary>
@@ -210,6 +223,7 @@ export function LadderConfigCard({ clubId }: Props) {
         {draft.format === "standard" &&
           numberField("Positions up", "challenge_levels_up", "How far up a player may challenge.", 1, 50)}
 
+        {!effectsOn && (
         <div className="space-y-1">
           <Label className="text-xs">When challenger wins</Label>
           <Select
@@ -224,6 +238,7 @@ export function LadderConfigCard({ clubId }: Props) {
           </Select>
           <p className="text-[10px] text-muted-foreground">Applies to accepted challenge results.</p>
         </div>
+        )}
 
         {numberField("Accept within (hours)", "accept_deadline_hours", "Time to accept a challenge.", 1, 720)}
         {numberField("Play within (days)", "complete_deadline_days", "Time to play an accepted challenge.", 1, 120)}
@@ -237,7 +252,7 @@ export function LadderConfigCard({ clubId }: Props) {
 
       <div className="flex justify-end gap-2">
         {dirty && (
-          <Button variant="ghost" size="sm" onClick={() => config && setDraft(config)}>
+          <Button variant="ghost" size="sm" onClick={() => { if (!config) return; if (effectsOn && !config.game_effects) { const e = effectsFromConfig(config); setDraft({ ...config, game_effects: e, ...legacyMirror(e) }); } else setDraft(config); }}>
             Cancel
           </Button>
         )}

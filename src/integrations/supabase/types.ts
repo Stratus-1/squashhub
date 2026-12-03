@@ -12502,6 +12502,7 @@ export type Database = {
           complete_deadline_days: number
           created_at: string
           format: string
+          game_effects: Json | null
           id: string
           is_active: boolean
           ladder_auto_apply: boolean
@@ -12550,6 +12551,7 @@ export type Database = {
           complete_deadline_days?: number
           created_at?: string
           format?: string
+          game_effects?: Json | null
           id?: string
           is_active?: boolean
           ladder_auto_apply?: boolean
@@ -12597,6 +12599,7 @@ export type Database = {
           complete_deadline_days?: number
           created_at?: string
           format?: string
+          game_effects?: Json | null
           id?: string
           is_active?: boolean
           ladder_auto_apply?: boolean
@@ -24365,6 +24368,27 @@ export type Database = {
       _junior_squads_can_manage: {
         Args: { _club_id: string; _org_id: string; _uid: string }
         Returns: boolean
+      }
+      _ladder_follow_rating: {
+        Args: { _club_id: string; _member_id: string }
+        Returns: undefined
+      }
+      _ladder_game_effect: {
+        Args: { _club_id: string; _source: string }
+        Returns: string
+      }
+      _ladder_neighbour: {
+        Args: { _above: boolean; _club_id: string; _member_id: string }
+        Returns: string
+      }
+      _ladder_position_rating_adjust: {
+        Args: {
+          _club_id: string
+          _source: string
+          _source_id: string
+          _winner: string
+        }
+        Returns: undefined
       }
       _ladder_rating_change: {
         Args: {

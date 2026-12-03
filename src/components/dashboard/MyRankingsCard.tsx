@@ -11,6 +11,9 @@ import { useProvisionalSettings, useClubRankedMatchCounts } from "@/hooks/use-pr
 import { useCapabilities } from "@/hooks/use-club-capabilities";
 import { useIsClubAdmin } from "@/hooks/use-club";
 import { ProvisionalBadge } from "@/components/rankings/ProvisionalBadge";
+import { useLadderConfig } from "@/hooks/use-ladder-config";
+import { useClubRatings } from "@/hooks/use-ladder-activity";
+import { clubRatingLabel } from "@/lib/ladder/club-rating-label";
 import {
   DEFAULT_PROVISIONAL,
   RANKING_SCOPE_LABELS,
@@ -72,6 +75,12 @@ export function MyRankingsCard({ clubId, memberId }: Props) {
   const { data: matchCounts } = useClubRankedMatchCounts(clubId);
   const clubSettings = provisional ?? DEFAULT_PROVISIONAL;
   const myMatches = memberId ? (matchCounts?.get(memberId) ?? 0) : 0;
+
+  // Where the club runs the SquashHub club rating, a seeded player is no longer "provisional".
+  const { data: ladderConfig } = useLadderConfig(clubId);
+  const ratingOn = !!ladderConfig?.rating_enabled;
+  const { data: clubRatings } = useClubRatings(clubId, ratingOn);
+  const ratingLabel = clubRatingLabel(ratingOn, memberId ? clubRatings?.get(memberId) : undefined, ladderConfig?.rating_provisional_results ?? 3);
 
   // Club admins can hide the club ladder from members (Club Admin → Features)
   // while they set it up; admins themselves always see the club ranking row.
@@ -155,7 +164,13 @@ export function MyRankingsCard({ clubId, memberId }: Props) {
                     <span className="text-[12px] text-muted-foreground">Not ranked yet</span>
                   )}
 
-                  {scope === "club" && r && (
+                  {scope === "club" && r && ratingLabel === "established" && (
+                    <span className="text-[10px] text-primary dark:text-accent whitespace-nowrap" data-testid="club-rating-label">SquashHub club rating</span>
+                  )}
+                  {scope === "club" && r && ratingLabel === "provisional" && (
+                    <span className="text-[10px] text-amber-600 whitespace-nowrap" title="Becomes final after a few rated results">Provisional</span>
+                  )}
+                  {scope === "club" && r && ratingLabel === "none" && (
                     <ProvisionalBadge
                       matchesPlayed={myMatches}
                       settings={clubSettings}

@@ -4,12 +4,12 @@ import { LadderTab } from "@/components/club-admin/LadderTab";
 import { RankingPointsTab } from "@/components/club-admin/RankingPointsTab";
 import { RatingSeedPreviewCard } from "@/components/club-admin/RatingSeedPreviewCard";
 import { RatingProposalCard } from "@/components/club-admin/RatingProposalCard";
-import { RatingModelSandbox } from "@/components/club-admin/RatingModelSandbox";
+import { RankingStepsCard } from "@/components/club-admin/RankingStepsCard";
 
-const VIEWS = ["ladder", "ratings", "activate", "model"] as const;
+const VIEWS = ["ladder", "ratings", "activate"] as const;
 type View = (typeof VIEWS)[number];
 
-/** One Club Rankings area: ladder, ratings, activation preview and standard formula. */
+/** One Club Rankings area: steps, ladder, ratings and activation preview. The rating formula is fixed and only noted. */
 export function ClubRankingsTab({ clubId }: { clubId: string }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const wanted = searchParams.get("view") as View | null;
@@ -22,17 +22,18 @@ export function ClubRankingsTab({ clubId }: { clubId: string }) {
     }, { replace: true });
 
   return (
+    <>
+    <RankingStepsCard clubId={clubId} onOpen={setView} />
     <Tabs value={view} onValueChange={setView} className="w-full">
       <TabsList className="mb-3 flex-wrap h-auto">
         <TabsTrigger value="ladder">Ladder</TabsTrigger>
         <TabsTrigger value="ratings">Ratings</TabsTrigger>
         <TabsTrigger value="activate">Seed &amp; activate</TabsTrigger>
-        <TabsTrigger value="model">Rating formula</TabsTrigger>
       </TabsList>
       <TabsContent value="ladder"><LadderTab clubId={clubId} /></TabsContent>
       <TabsContent value="ratings" className="space-y-4"><RatingProposalCard clubId={clubId} pendingOnly /><RankingPointsTab clubId={clubId} /></TabsContent>
       <TabsContent value="activate" className="space-y-4"><RatingProposalCard clubId={clubId} /><RatingSeedPreviewCard clubId={clubId} /></TabsContent>
-      <TabsContent value="model"><RatingModelSandbox /></TabsContent>
     </Tabs>
+    </>
   );
 }

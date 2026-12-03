@@ -396,3 +396,11 @@
 - [x] Removed playing-day refresh (2 Dec): saved date changes immediately refresh draw validation and capacity; 1–2 December absent in signed-in Riverside check. No hosted changes; preview only.
 
 - [x] Manage Tournament (pilot, 2 Dec): draw step always shown once the tournament reached Generate draw, in its own collapsible "Draw generation" section between Dates and Daily schedule. Preview only.
+
+## Club Rankings: one rule per kind of game (3 Dec 2026)
+- [x] Single "What each kind of game does" table replacing "What moves the club ladder" + "What changes Rating"
+- [x] "Position first, rating follows" rule (pure logic + tests + server path, audited, reversible)
+- [x] Clear 1-2-3 steps on the Rankings & rating page: 1 rank players on the club ladder by hand, 2 seed ratings, 3 apply – then it runs itself
+- [x] Rating is the fixed SquashHub system: drop the separate "Rating formula" page, keep one short read-only sub-note on the Rankings page (Willem, 3 Dec)
+- [x] My Stats: once a player is seeded, replace "provisional" with "SquashHub club rating" and show the club ranking (Willem, 3 Dec)
+- [ ] Rollout reminder: "What each kind of game does" table is Riverside-only (not yet saved there); Nelspruit after its rating proposal is decided, then other clubs on Willem's approval. Not built: reversing a position adjustment when a result is reset (reset is refused instead).

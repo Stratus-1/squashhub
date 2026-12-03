@@ -63,6 +63,8 @@ export interface LadderConfig {
   rating_from_tournament_doubles: boolean;
   /** Ratings set from the ladder count as final (no question mark). */
   rating_seeded_final: boolean;
+  /** One rule per kind of game (see src/lib/ratings/game-effects.ts); null = older switches decide. */
+  game_effects: Record<string, "rating" | "position" | "none"> | null;
 }
 
 export type LadderApproval = "auto" | "approve";
@@ -107,6 +109,7 @@ export const DEFAULT_LADDER_CONFIG: LadderConfig = {
   rating_from_tournament_singles: true,
   rating_from_tournament_doubles: false,
   rating_seeded_final: true,
+  game_effects: null,
 };
 
 /** Size of pyramid row `row` (1-based). Defaults to the triangular 1,2,3,… shape. */

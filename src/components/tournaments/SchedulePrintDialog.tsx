@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { format } from "date-fns";
-import { Download, Printer } from "lucide-react";
+import { CalendarDays, Download, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -31,7 +31,7 @@ export function filterPrintableSchedule<T extends ScheduleMatch>(
 }
 
 export function SchedulePrintDialog<T extends ScheduleMatch>({
-  open, onOpenChange, tournaments, matches, initialTournament, initialDate, onPrint, onCsv,
+  open, onOpenChange, tournaments, matches, initialTournament, initialDate, onPrint, onCsv, onCalendar,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -41,6 +41,8 @@ export function SchedulePrintDialog<T extends ScheduleMatch>({
   initialDate: string;
   onPrint: (title: string, matches: T[]) => void;
   onCsv: (title: string, matches: T[]) => void;
+  /** Court-by-time day grid as a PDF to share with members. */
+  onCalendar?: (title: string, matches: T[]) => void;
 }) {
   const [tournament, setTournament] = useState(initialTournament);
   const [date, setDate] = useState(initialDate);
@@ -82,6 +84,7 @@ export function SchedulePrintDialog<T extends ScheduleMatch>({
       <p className="text-xs text-muted-foreground" role="status">{selected.length ? `${selected.length} games` : "No games for this selection"}</p>
       <div className="flex flex-wrap gap-2 justify-end">
         <Button variant="outline" disabled={!selected.length} onClick={() => onCsv(title, selected)}><Download className="h-4 w-4 mr-2" />CSV</Button>
+        {onCalendar && <Button variant="outline" disabled={!selected.length} onClick={() => onCalendar(title, selected)}><CalendarDays className="h-4 w-4 mr-2" />Calendar PDF</Button>}
         <Button disabled={!selected.length} onClick={() => onPrint(title, selected)}><Printer className="h-4 w-4 mr-2" />Print / Save PDF</Button>
       </div>
     </DialogContent>

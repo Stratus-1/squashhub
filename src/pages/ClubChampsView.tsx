@@ -85,7 +85,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { UserX, Trophy, Shuffle, RotateCcw, MoreVertical, UserCog, Star, Utensils, Info } from "lucide-react";
+import { UserX, Trophy, Shuffle, RotateCcw, MoreVertical, UserCog, Star, Utensils, Info, Download } from "lucide-react";
+import { topRowLabel, downloadStandingsLogPdf, downloadStandingsLogExcel, type StandingsLog, type LogCategory } from "@/lib/tournaments/standings-log-export";
 import { ReplacePlayerDialog } from "@/components/tournaments/ReplacePlayerDialog";
 
 import { assignPools, poolsFromGames, poolStandings, pairNextRound, entityIdForEntry, type Entry as SwissEntry, type Match as SwissMatch } from "@/lib/swiss-pairing";
@@ -124,7 +125,7 @@ import { OverallStandingsPanel } from "@/components/tournaments/OverallStandings
 import { overallStandings } from "@/lib/tournaments/overall-standings";
 import { twoPoolFinalRanking } from "@/lib/tournaments/two-pool-final-ranking";
 import { TournamentInteractiveViewer } from "@/components/tournaments/viewer/TournamentInteractiveViewer";
-import { rrSeedOrder, buildRoundRobinView } from "@/lib/tournaments/round-robin-view";
+import { rrSeedOrder, buildRoundRobinView, rrCurrentHonours } from "@/lib/tournaments/round-robin-view";
 import { plannedPlayoffBracket, overlayRealPlayoffWinners } from "@/lib/tournaments/planned-playoff-bracket";
 import { PlannedPlayoffBracketView } from "@/components/tournaments/PlannedPlayoffBracketView";
 import { useClubBetaFeature } from "@/hooks/use-club-beta-feature";
@@ -1019,7 +1020,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
 
 
   // Renders a standings <table>. Reused across My-Fixtures and All-Leagues views.
-  const renderStandingsTable = (standings: any[], opts?: { highlightMe?: boolean; poolLabels?: Map<string, string>; historical?: boolean; statuses?: Map<string, HistoricalPoolStatus>; koStatus?: boolean; plain?: boolean; pilotPoolColours?: boolean }) => {
+  const renderStandingsTable = (standings: any[], opts?: { highlightMe?: boolean; poolLabels?: Map<string, string>; historical?: boolean; statuses?: Map<string, HistoricalPoolStatus>; koStatus?: boolean; plain?: boolean; pilotPoolColours?: boolean; complete?: boolean }) => {
     const maxGames = Math.max(0, ...standings.map((s: any) => s.gamePoints?.length || 0));
     const highlightMe = opts?.highlightMe !== false;
     const poolLabels = opts?.poolLabels;
@@ -1089,7 +1090,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
                   <td className="py-2 font-medium min-w-24">
                     <span className={cn((isPulledOut(s) || progress?.eliminated) && "line-through decoration-2", opts?.koStatus && progress?.eliminated ? "text-destructive" : (isPulledOut(s) || progress?.eliminated) && "text-muted-foreground")}>{s.name}</span>
                     {isPulledOut(s) && <Badge variant="outline" className="text-[9px] ml-1">Withdrawn</Badge>}
-                    {isMe && <Badge variant="secondary" className="text-[9px] ml-1">You</Badge>}{isWinner && !isPulledOut(s) && (s.swissInProgress ? <Badge variant="outline" className="text-[9px] ml-1 whitespace-nowrap" title="Swiss rounds still to play — the winner is decided after the last round">Current leader</Badge> : <Badge variant="secondary" className="text-[9px] ml-1 whitespace-nowrap">🏆 {opts?.historical ? "Pool winner" : "Winner"}</Badge>)}{!opts?.historical && isLast && <Badge variant="outline" className="text-[9px] ml-1">Last</Badge>}
+                    {isMe && <Badge variant="secondary" className="text-[9px] ml-1">You</Badge>}{isWinner && !isPulledOut(s) && (s.swissInProgress ? <Badge variant="outline" className="text-[9px] ml-1 whitespace-nowrap" title="Swiss rounds still to play — the winner is decided after the last round">Current leader</Badge> : opts?.complete === false ? <Badge variant="outline" className="text-[9px] ml-1 whitespace-nowrap" title="Games still to play — the winner is decided once every game is finished">{topRowLabel({ complete: false })}</Badge> : <Badge variant="secondary" className="text-[9px] ml-1 whitespace-nowrap">🏆 {topRowLabel({ complete: true, historical: opts?.historical })}</Badge>)}{!opts?.historical && isLast && <Badge variant="outline" className="text-[9px] ml-1">Last</Badge>}
                     {progress?.label && <span className="block text-[10px] font-normal text-muted-foreground no-underline leading-tight mt-0.5">{progress.label}</span>}
                   </td>
                   {showPool && (
@@ -1289,6 +1290,39 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
   const pilotSwissModels: Record<number, any> = {};
   // Standard read-only round-robin view for every club, from the same saved matches.
   const rrPilotOn = (gn: number) => !swissStageFor(gn) && !isSwissForLeague(gn) && isRoundRobinForLeague(gn) && !matchupForGroup(matchups, gn);
+  /** A log's "Winner" is only final once every pool game of that log is finished (display only). */
+  const logComplete = (gn: number, pn: number | null) => fixturesComplete((matches as any[]).filter((m: any) =>
+    m.group_number === gn && (m.stage || "group") === "group" && (pn == null || poolCountFor(gn) <= 1 || resolvePoolNumber(m, gn) === pn)));
+  /** Read-only round-robin pool views for one category, from the saved matches. */
+  const rrPoolViewsFor = (gn: number): { pn: number; view: RRPoolView }[] => {
+    const pc = poolCountFor(gn);
+    const gm = (matches as any[]).filter((m: any) => m.group_number === gn && (m.stage || "group") === "group");
+    const rrDivision = isStructured ? arch?.builder_spec?.divisions?.find((d: any) => divisionGroup(arch.builder_spec, d) === gn) : null;
+    const rrStage = rrDivision?.stages?.find((s: any) => s.kind === "round_robin");
+    const bells = ((champForScoring as any)?.league_scoring_modes?.[String(gn)] ?? (champ as any)?.scoring_mode) === "time_capped_points";
+    return Array.from({ length: pc }, (_, i) => i + 1).map((pn) => {
+      const rows = getGroupStandings(gn, pc > 1 ? pn : null) as any[];
+      const pm = gm.filter((m: any) => pc <= 1 || resolvePoolNumber(m, gn) === pn);
+      if (!pm.length) return null;
+      // Partners resolve to their existing team row; display mapping only.
+      const byMember = new Map<string, string>();
+      rows.forEach((r: any) => {
+        byMember.set(r.club_member_id, r.club_member_id);
+        if (r.partner_member_id) byMember.set(r.partner_member_id, r.club_member_id);
+      });
+      const unit = (id: string | null | undefined) => id ? byMember.get(id) ?? id : null;
+      const poolMatches = pm.map((m: any) => ({ id: m.id, round: m.round_number ?? null, a: unit(m.player_a_member_id ?? m.bye_member_id), b: m.is_bye ? null : unit(m.player_b_member_id), winner: unit(m.winner_member_id), score: m.score, gameScores: m.game_scores, sideAPoints: m.side_a_points, sideBPoints: m.side_b_points, forfeitMemberId: unit(m.forfeit_member_id), status: m.status, isBye: !!m.is_bye, date: m.scheduled_date, time: m.scheduled_time, court: m.court?.name ?? null, playBy: m.play_by }));
+      const view = buildRoundRobinView({
+        players: rows.map((r: any) => ({ id: r.club_member_id, name: r.name })),
+        rankOrder: rows.map((r: any) => r.club_member_id),
+        seedOrder: rrSeedOrder(poolMatches, rows.map((r: any) => r.club_member_id)),
+        matches: poolMatches,
+        stageRoundCount: rrStage?.schedule?.roundDates?.length,
+        pointsScoring: bells,
+      });
+      return { pn, view };
+    }).filter((p): p is { pn: number; view: RRPoolView } => !!p);
+  };
   const renderRoundRobinPilot = (gn: number) => {
     if (!rrPilotOn(gn)) return null;
     const pc = poolCountFor(gn);
@@ -1306,28 +1340,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
       <SwissPilotBoundary fallback={null}>
         <div className="flex flex-col gap-4">
           {(() => {
-            const poolViews = Array.from({ length: pc }, (_, i) => i + 1).map((pn) => {
-              const rows = getGroupStandings(gn, pc > 1 ? pn : null) as any[];
-              const pm = gm.filter((m: any) => pc <= 1 || resolvePoolNumber(m, gn) === pn);
-              if (!pm.length) return null;
-              // Partners resolve to their existing team row; display mapping only.
-              const byMember = new Map<string, string>();
-              rows.forEach((r: any) => {
-                byMember.set(r.club_member_id, r.club_member_id);
-                if (r.partner_member_id) byMember.set(r.partner_member_id, r.club_member_id);
-              });
-              const unit = (id: string | null | undefined) => id ? byMember.get(id) ?? id : null;
-              const poolMatches = pm.map((m: any) => ({ id: m.id, round: m.round_number ?? null, a: unit(m.player_a_member_id ?? m.bye_member_id), b: m.is_bye ? null : unit(m.player_b_member_id), winner: unit(m.winner_member_id), score: m.score, gameScores: m.game_scores, sideAPoints: m.side_a_points, sideBPoints: m.side_b_points, forfeitMemberId: unit(m.forfeit_member_id), status: m.status, isBye: !!m.is_bye, date: m.scheduled_date, time: m.scheduled_time, court: m.court?.name ?? null, playBy: m.play_by }));
-              const view = buildRoundRobinView({
-                players: rows.map((r: any) => ({ id: r.club_member_id, name: r.name })),
-                rankOrder: rows.map((r: any) => r.club_member_id),
-                seedOrder: rrSeedOrder(poolMatches, rows.map((r: any) => r.club_member_id)),
-                matches: poolMatches,
-                stageRoundCount: rrStage?.schedule?.roundDates?.length,
-                pointsScoring: bells,
-              });
-              return { pn, view };
-            }).filter((p): p is { pn: number; view: RRPoolView } => !!p);
+            const poolViews = rrPoolViewsFor(gn);
             // Several pools share one set of colour-banded round tables; a single pool keeps its own view.
             if (poolViews.length > 1) {
               return <RoundRobinCombinedPilotView title={getGroupLabel(labelChamp, gn)} pools={poolViews.map((p) => ({ view: p.view, group: p.pn, groupLabel: poolName(gn, p.pn) }))} calendar={renderCategoryCalendar(gn)} honours={quickHonours} />;
@@ -1434,7 +1447,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
       // while any of their matches are still unplayed; only once every match
       // is decided does the table become a historical (untinted) final.
       const divisionDone = fixturesComplete((matches as any[]).filter((m: any) => m.group_number === gn));
-      const classic = renderStandingsTable(rows, { poolLabels, historical: !!specDivision && !swissStageFor(gn) && divisionDone, statuses });
+      const classic = renderStandingsTable(rows, { poolLabels, historical: !!specDivision && !swissStageFor(gn) && divisionDone, statuses, complete: logComplete(gn, null) });
       const swissSt = swissStageFor(gn);
       if (!swissSt || !pilotViewerOn || !pilotSwissOn || isDoublesLeague(gn)) return classic;
       const gEntries = (entries as any[]).filter((e: any) => e.group_number === gn).sort((a: any, b: any) => (a.order_index ?? 0) - (b.order_index ?? 0));
@@ -1629,9 +1642,9 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
               {s.length > 0 ? (rrPilotOn(gn) ? (
                 <div className="space-y-1" data-testid="rr-classic-log-pool">
                   {!s.some((r: any) => (r.played || 0) > 0) ? <p className="text-[11px] text-muted-foreground italic">Provisional · draw order — no results yet, not earned rankings.</p> : <p className="text-[11px] text-muted-foreground">Current pool rankings · saved results</p>}
-                  {renderStandingsTable(s, { plain: true, pilotPoolColours: true })}
+                  {renderStandingsTable(s, { plain: true, pilotPoolColours: true, complete: logComplete(gn, poolNumber) })}
                 </div>
-              ) : renderStandingsTable(s, { historical: !swissStageFor(gn), statuses })) : (
+              ) : renderStandingsTable(s, { historical: !swissStageFor(gn), statuses, complete: logComplete(gn, poolNumber) })) : (
                 <p className="text-xs text-muted-foreground italic">No entries in this pool yet.</p>
               )}
             </CollapsibleSection>
@@ -4172,6 +4185,61 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
         </CollapsibleSection>
       </div>;
     };
+    // Log-only download (PDF / Excel): the standings shown on screen, per pool, nothing recalculated.
+    const logGroups: number[] = [];
+    const buildStandingsLog = (gns: number[]): StandingsLog => ({
+      tournament: String((champ as any)?.name || "Tournament"),
+      asAt: format(new Date(), "d MMM yyyy, HH:mm"),
+      categories: gns.map((g): LogCategory | null => {
+        const pc = poolCountFor(g);
+        const team = isDoublesLeague(g);
+        const pools = Array.from({ length: pc }, (_, i) => i + 1).map((pn) => {
+          const rows = getGroupStandings(g, pc > 1 ? pn : null) as any[];
+          if (!rows.length) return null;
+          const maxGames = Math.max(0, ...rows.map((r: any) => r.gamePoints?.length || 0));
+          const text = (v: unknown) => (typeof v === "string" || typeof v === "number" ? v : "");
+          const columns = ["#", team || rows.some((r: any) => !!r.partner_member_id) ? "Team" : "Player",
+            ...(isBells ? ["GP", "W", "L", "PF", "PA", "+/-", ...Array.from({ length: maxGames }, (_, k) => `G${k + 1}`)] : ["P", "W", "L", ...standingsColumns.map((c) => c.label)])];
+          return {
+            title: pc > 1 ? poolName(g, pn) : "Log", columns, complete: logComplete(g, pc > 1 ? pn : null),
+            rows: rows.map((r: any, idx: number) => [idx + 1, `${r.name}${isPulledOut(r) ? " (withdrawn)" : ""}`,
+              ...(isBells ? [r.played ?? 0, r.won ?? 0, r.lost ?? 0, r.pointsFor ?? 0, r.pointsAgainst ?? 0, (r.pointsDiff ?? 0) > 0 ? `+${r.pointsDiff}` : r.pointsDiff ?? 0,
+                  ...Array.from({ length: maxGames }, (_, k) => r.gamePoints?.[k] ?? "–")]
+                : [r.played ?? 0, r.won ?? 0, r.lost ?? 0, ...standingsColumns.map((c) => text(c.render(r)))])]),
+          };
+        }).filter((x): x is NonNullable<typeof x> => !!x);
+        if (!pools.length) return null;
+        const h = rrPilotOn(g) ? rrCurrentHonours(rrPoolViewsFor(g).map((v) => v.view)) : null;
+        const worth = (x: { pointsFor: number; wins: number }) => (isBells ? `${x.pointsFor} pts` : `${x.wins} won`);
+        const honours = h ? [
+          { label: h.final ? "Champion" : "Current champion", value: `${h.leader.name} (${worth(h.leader)})` },
+          { label: h.final ? "Wooden Spooner" : "Current Wooden Spooner", value: `${h.spooner.name} (${worth(h.spooner)})` },
+        ] : undefined;
+        return { title: getGroupLabel(labelChamp, g), format: formatLabelFor(g), honours, pools };
+      }).filter((c): c is LogCategory => !!c),
+    });
+    const downloadLog = async (gns: number[], kind: "pdf" | "excel") => {
+      try {
+        const log = buildStandingsLog(gns);
+        if (!log.categories.length) { toast.info("There is no log to download yet."); return; }
+        await (kind === "pdf" ? downloadStandingsLogPdf(log) : downloadStandingsLogExcel(log));
+      } catch (e: any) { toast.error(e?.message || "The log could not be downloaded. Please try again."); }
+    };
+    const logDownloadMenu = (gn: number) => (
+      <div className="flex justify-end">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs"><Download className="h-3.5 w-3.5" />Download log</Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={() => downloadLog([gn], "pdf")}>This category · PDF</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => downloadLog([gn], "excel")}>This category · Excel</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => downloadLog(logGroups.length ? logGroups : [gn], "pdf")}>All categories · PDF</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => downloadLog(logGroups.length ? logGroups : [gn], "excel")}>All categories · Excel</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    );
     const categoryViews: {
       gn: number; label: string; title: JSX.Element; leading: boolean; count: number;
       standings: JSX.Element; upcoming: JSX.Element; results: JSX.Element; upcomingCount: number; resultsCount: number;
@@ -4324,6 +4392,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
           </div>
         );
         const split = splitFixtures(groupMatches.filter((m: any) => !isProvisionalSwissSlot(m, champ)));
+        logGroups.push(gn);
         categoryViews.push({
           gn,
           label: getGroupLabel(labelChamp, gn),
@@ -4333,6 +4402,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
           standings: (
             <div className="space-y-4">
               {swissControlsFor(gn)}
+              {logDownloadMenu(gn)}
               {rrPilotOn(gn) && renderRoundRobinPilot(gn) ? (
                 <Tabs defaultValue="rr-progression" className="space-y-3">
                   <TabsList className="grid w-full grid-cols-2">

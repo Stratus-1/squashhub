@@ -1,4 +1,7 @@
 # Roadmap
+- [x] Tournament day schedule as a shareable PDF (court-by-time grid like Brett's Excel), for one selected day or every day.
+- [x] Tournament standings: per-team "Winner" badge reads "Top position" until that group is finished (category winner separate).
+- [x] Standings log download: compact PDF and formatted Excel for Classic Log and Round-Robin Progression (log only), with current champion / Wooden Spooner at the top.
 - [x] Uitsig No Frills Saturday 5 Dec 2026: all 36 games allocated per the revised CA tab and released; no messages sent.
 - [ ] Limpopo junior family links: 19 families / 26 children held aside, 18 pre-linked to their existing club record (link completes it, no duplicate); nothing sent. Waits on Willem/Vian: open questions, Louis Trichardt Tennis Club on Limpopo list (Richter Myburgh), confirmed club list, publish, OK to send.
 - [x] Audit all 151 No Frills fixtures: 150 allocated, one pending Bradley clash choice; no existing court/player overlaps, results/releases/messages unchanged.

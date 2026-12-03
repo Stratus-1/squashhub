@@ -2042,6 +2042,23 @@ export default function Tournaments() {
     w.document.close();
   };
 
+  // Calendar view (court-by-time grid per day) as a PDF to share; same games as Print / CSV, nothing saved.
+  const downloadScheduleCalendar = async (title: string, matches: any[]) => {
+    const several = new Set(matches.map((m) => m.champ_id)).size > 1;
+    try {
+      const { downloadScheduleCalendarPdf } = await import("@/lib/tournaments/schedule-calendar-pdf");
+      await downloadScheduleCalendarPdf(title, matches.map((m) => {
+        const champ = champById.get(m.champ_id);
+        const isDoubles = printableDoublesMatch(m, champ?.match_type);
+        const category = champ && m.group_number != null ? getGroupLabel(champ, m.group_number) : "";
+        return {
+          date: m.scheduled_date, time: m.scheduled_time, court: m.court?.name ?? null,
+          tag: [several ? champ?.name : null, category].filter(Boolean).join(" · "),
+          a: sideLabel(m.player_a, m.partner_a, m.placeholder_a, isDoubles, m), b: sideLabel(m.player_b, m.partner_b, m.placeholder_b, isDoubles, m),
+        };
+      }));
+    } catch (e: any) { toast.error(e?.message || "The calendar could not be downloaded. Please try again."); }
+  };
   const downloadScheduleCsv = (title: string, matches: any[]) => {
     const { a: headerA, b: headerB } = getScheduleHeaders(matches);
     const header = ["Date", "Time", "Court", headerA, headerB, "Tournament"];
@@ -2087,7 +2104,7 @@ export default function Tournaments() {
         open={printScheduleOpen} onOpenChange={setPrintScheduleOpen}
         tournaments={champs} matches={printableMatches}
         initialTournament={champFilter !== "all" ? champFilter : pilotChampId ?? (champs.length === 1 ? champs[0].id : "all")}
-        initialDate={dateFilter} onPrint={openSchedule} onCsv={downloadScheduleCsv}
+        initialDate={dateFilter} onPrint={openSchedule} onCsv={downloadScheduleCsv} onCalendar={downloadScheduleCalendar}
       />}
       <AssignStageSlotsDialog open={!!assignFor} champId={assignFor?.champId ?? null} matchIds={assignFor?.ids} onClose={() => setAssignFor(null)}
         onDone={() => { qc.invalidateQueries({ queryKey: ["tournaments-all-matches"] }); qc.invalidateQueries({ queryKey: ["timed-round-capacity"] }); }} />

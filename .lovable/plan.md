@@ -43,7 +43,7 @@
 - If the club has no saved location, or a player has no way to be detected (guest bookings, visitor without login), the booking is never released; the check is skipped.
 - If the lights relay or internet is offline, the booking is not released (no arrival information can be trusted).
 - Every release is logged with time, booking, minutes waited and who was expected; admin can restore a released booking if the slot is still free.
-- Tournament, league, club event and maintenance bookings are never released (GoBook bookings: see "Still to confirm").
+- Tournament, league, club event and maintenance bookings are never released. GoBook-made bookings are never checked or released either (decided): the arrival check only applies to bookings made in SquashHub on SquashHub Shelly lights.
 
 ## Important limitation to accept
 
@@ -57,11 +57,10 @@ A phone does not report its position when SquashHub is closed and the phone is i
 
 ## Rollout (decided)
 - Built for all clubs, everything off by default; each club and each court is switched on separately.
-- First test at Gordons Bay (already on SquashHub Shelly lights), with the settings on and off. Then ready for Uitsig's installation.
+- First test at Gordons Bay (already on SquashHub Shelly lights), with the settings on and off. Then ready for Uitsig, which installs Shelly next week and moves its bookings from GoBook to SquashHub; the arrival check is switched on for its courts after that move.
 
 ## Still to confirm
-1. Uitsig: most ordinary bookings there are made through GoBook. Should the arrival check and release also apply to GoBook-made bookings at Uitsig, or only to bookings made in SquashHub? Proposed: SquashHub bookings only at first, because releasing a GoBook booking means cancelling it in GoBook too.
-2. Penalty outside peak time: the existing penalty only covers peak-time bookings. Keep it so (proposed), or charge a no-show penalty at any time of day?
+1. Penalty outside peak time: the existing penalty only covers peak-time bookings. Keep it so (proposed), or charge a no-show penalty at any time of day?
 
 ## Technical details
 

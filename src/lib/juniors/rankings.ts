@@ -5,6 +5,14 @@ export type JuniorRating = { member_id: string; rating: number | null; rating_co
 export type RankedJunior = { row: SquadRow; rating: number; confidence: number | null; position: number };
 export type JuniorRankingGroup = { gender: GenderGroup; age: AgeGroup; ranked: RankedJunior[]; unrated: SquadRow[] };
 
+/** Never fall back to the shared senior snapshot while junior scope is unresolved. */
+export function rankingWorkspaceSource(body: { found: boolean; org_id?: string } | undefined, pending: boolean, failed: boolean): "pending" | "blocked" | "junior" | "senior" {
+  if (failed) return "blocked";
+  if (pending || !body) return "pending";
+  if (body.found) return body.org_id ? "junior" : "blocked";
+  return "senior";
+}
+
 /**
  * Groups playing juniors by gender and age group and ranks each group by rating, highest first.
  * Equal ratings share a position. Juniors without a rating, gender or age group are never given a position.

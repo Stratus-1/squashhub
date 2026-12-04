@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildJuniorRankings } from "@/lib/juniors/rankings";
+import { buildJuniorRankings, rankingWorkspaceSource } from "@/lib/juniors/rankings";
 import type { SquadRow } from "@/lib/juniors/squads";
 
 const row = (id: string, name: string, gender: any, age: any, playing = true): SquadRow => ({
@@ -9,6 +9,25 @@ const row = (id: string, name: string, gender: any, age: any, playing = true): S
 const rating = (id: string, r: number | null) => ({ member_id: id, rating: r, rating_confidence: null, matches_all_time: null, fetched_at: null });
 
 describe("junior district rankings", () => {
+  it("routes Limpopo's junior workspace to district ratings, never the NSA snapshot", () => {
+    expect(rankingWorkspaceSource({ found: true, org_id: "limpopo" }, false, false)).toBe("junior");
+    expect(rankingWorkspaceSource({ found: false }, false, false)).toBe("senior");
+  });
+
+  it("blocks shared rankings until the workspace scope is safely resolved", () => {
+    expect(rankingWorkspaceSource(undefined, true, false)).toBe("pending");
+    expect(rankingWorkspaceSource(undefined, false, true)).toBe("blocked");
+    expect(rankingWorkspaceSource({ found: true }, false, false)).toBe("blocked");
+  });
+
+  it("excludes Uitsig ratings not present in the server-scoped Limpopo junior roster", () => {
+    const { groups } = buildJuniorRankings(
+      [row("limpopo-junior", "Local junior", "boys", "U15")],
+      [rating("limpopo-junior", 800), rating("uitsig-member", 1000)],
+    );
+    expect(groups[0].ranked.map(r => [r.row.member_id, r.position])).toEqual([["limpopo-junior", 1]]);
+  });
+
   it("ranks each boys/girls age group separately by SportyHQ rating, highest first", () => {
     const { groups } = buildJuniorRankings(
       [row("a", "Ann", "girls", "U13"), row("b", "Ben", "boys", "U13"), row("c", "Cy", "boys", "U13"), row("d", "Dee", "girls", "U13")],

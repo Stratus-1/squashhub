@@ -1,4 +1,7 @@
 import { useMemo, useState } from "react";
+import { useJuniorBody } from "@/components/juniors/useJuniorBody";
+import { JuniorDistrictRankings } from "@/components/juniors/JuniorDistrictRankings";
+import { rankingWorkspaceSource } from "@/lib/juniors/rankings";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +39,15 @@ interface Props {
 }
 
 export function AssociationRankingsTab({ clubId }: Props) {
+  const { data: body, isLoading, error } = useJuniorBody(clubId);
+  const source = rankingWorkspaceSource(body, isLoading, !!error);
+  if (source === "pending") return <p className="text-xs text-muted-foreground">Loading rankings…</p>;
+  if (source === "blocked") return <p className="text-xs text-destructive">Could not resolve this district's rankings.</p>;
+  if (source === "junior" && body?.org_id) return <JuniorDistrictRankings key={body.org_id} orgId={body.org_id} />;
+  return <NsaAssociationRankings />;
+}
+
+function NsaAssociationRankings() {
   const [category, setCategory] = useState(OVERALL_CATEGORY);
   const [search, setSearch] = useState("");
 

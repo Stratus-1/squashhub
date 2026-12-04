@@ -5,13 +5,14 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { JuniorSquadsBoard } from "./JuniorSquadsBoard";
+import { JuniorRankingsView } from "./JuniorRankingsView";
 import { genderLabel, type SquadRow } from "@/lib/juniors/squads";
 
 const db = supabase as any;
 
 /** Junior body Members: every junior from the clubs under the body, read-only and synced from each club record. Juniors never get logins here. */
 export function JuniorMembersTab({ orgId }: { orgId: string }) {
-  const [view, setView] = useState<"list" | "groups">("list");
+  const [view, setView] = useState<"list" | "groups" | "rankings">("list");
   const [q, setQ] = useState("");
   const { data = [], isLoading, error } = useQuery({
     queryKey: ["junior-squads", null, orgId],
@@ -48,8 +49,9 @@ export function JuniorMembersTab({ orgId }: { orgId: string }) {
       <div className="flex gap-2">
         <Button size="sm" variant={view === "list" ? "default" : "outline"} onClick={() => setView("list")}>List</Button>
         <Button size="sm" variant={view === "groups" ? "default" : "outline"} onClick={() => setView("groups")}>By age group</Button>
+        <Button size="sm" variant={view === "rankings" ? "default" : "outline"} onClick={() => setView("rankings")}>Rankings</Button>
       </div>
-      {view === "groups" ? <JuniorSquadsBoard orgId={orgId} /> : (
+      {view === "rankings" ? <JuniorRankingsView orgId={orgId} rows={data} /> : view === "groups" ? <JuniorSquadsBoard orgId={orgId} /> : (
         <>
           <Input placeholder="Search name or club" value={q} onChange={e => setQ(e.target.value)} className="max-w-xs h-8" />
           {isLoading ? <p className="text-xs text-muted-foreground">Loading…</p>

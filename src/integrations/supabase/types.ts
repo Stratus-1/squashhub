@@ -28325,6 +28325,16 @@ export type Database = {
         Args: { _child_org_id: string; _to_provincial_id: string }
         Returns: undefined
       }
+      junior_ratings_for: {
+        Args: { _org_id: string }
+        Returns: {
+          fetched_at: string
+          matches_all_time: number
+          member_id: string
+          rating: number
+          rating_confidence: number
+        }[]
+      }
       junior_reg_decide: {
         Args: { p_approve: boolean; p_reason?: string; p_request_id: string }
         Returns: Json

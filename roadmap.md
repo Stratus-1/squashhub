@@ -439,3 +439,6 @@
 - [x] Date of birth (4 Dec 2026): home-page reminder when missing (not a popup, returns next sign-in); can be saved without an ID number – member is linked to their existing player record or given one; visitors excluded. Rule tried on live data and undone; screens not checked signed in.
 - [x] New applications (4 Dec 2026): fee category suggested from date of birth (ID only pre-fills it) using the club's own age limits; warning when the chosen rate does not fit the age. Rule tested; form not checked signed in.
 - [x] Date of birth chooser (4 Dec 2026): Day / Month / Year lists replace the calendar on every date of birth field (profile, admin edit, home reminder, application, junior pages). Tested; not checked on a phone.
+
+- [x] Court age rule moved from the court list (where the bin deletes the court) to Booking rules, under "No back-to-back slots" (4 Dec 2026). Screen not checked signed in.
+- [ ] Automatic lights with arrival check (geofencing): proposal written, waiting for Willem's approval and four decisions.

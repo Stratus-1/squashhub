@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { fromExt } from "@/lib/supabase-ext";
 
@@ -24,15 +24,40 @@ export function CourtPairRule({ court }: { clubId?: string; court: { id: number;
   };
 
   return (
-    <div className="text-[11px] text-muted-foreground space-y-0.5" data-testid={`court-pair-rule-${court.id}`}>
-      <label className="flex flex-wrap items-center gap-1">
-        Not for two players both younger than
+    <label className="flex items-center justify-between gap-2 text-[11px]" data-testid={`court-pair-rule-${court.id}`}>
+      <span className="font-medium text-foreground">{court.name}</span>
+      <span className="flex items-center gap-1 text-muted-foreground">
+        younger than
         <input type="number" min={1} max={119} inputMode="numeric" value={value} placeholder="–"
           aria-label={`${court.name}: two players both younger than this age may not book together`}
           onChange={e => setValue(e.target.value)} onBlur={save} onKeyDown={e => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
           className="h-6 w-12 rounded-md border border-input bg-background px-1 text-xs text-foreground" />
-      </label>
-      <p className="text-[10px]">Blank = no rule. A younger player with an older partner can still book.</p>
+      </span>
+    </label>
+  );
+}
+
+/** Booking rules: the per-court age rule for every bookable court of the club. */
+export function CourtPairRulesList({ clubId }: { clubId: string }) {
+  const { data: courts = [] } = useQuery({
+    queryKey: ["club-courts", clubId],
+    queryFn: async () => {
+      const { data, error } = await fromExt("courts").select("*").eq("club_id", clubId).eq("is_external", false).order("name");
+      if (error) throw error;
+      return data as { id: number; name: string; blocked_pair_under_age?: number | null }[];
+    },
+    enabled: !!clubId,
+  });
+  if (!courts.length) return null;
+  return (
+    <div className="space-y-1 border-t pt-2" data-testid="court-pair-rules">
+      <p className="text-[11px] leading-tight">
+        Court not for two young players together
+        <span className="block text-[10px] text-muted-foreground">
+          Per court: two players who are both younger than the age may not book it together. Blank = no rule. A younger player with an older partner can still book.
+        </span>
+      </p>
+      {courts.map(c => <CourtPairRule key={c.id} court={c} />)}
     </div>
   );
 }

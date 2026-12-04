@@ -35,7 +35,7 @@ import type { PeakOverrides } from "@/lib/peak-hours";
 import { BookingMessagesCard } from "./BookingMessagesCard";
 import { VisitorBookingRulesCard } from "./VisitorBookingRulesCard";
 import { CourtDisplayCard } from "./CourtDisplayCard";
-import { CourtPairRule } from "./CourtPairRule";
+import { CourtPairRulesList } from "./CourtPairRule";
 
 type RelayDevice = string;
 
@@ -342,6 +342,8 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
                 </span>
               </span>
             </label>
+
+            <CourtPairRulesList clubId={clubId} />
           </div>
 
           {/* 3. Member-created events */}
@@ -735,7 +737,6 @@ export function CourtsSection({ clubId, relayDeviceType, mode }: { clubId: strin
               {showRelays && c.relay_device_id && editingRelay[courtId] === undefined && (
                 <p className="text-[10px] text-muted-foreground">✅ Relay configured</p>
               )}
-              {!showRelays && <CourtPairRule clubId={clubId} court={c as any} />}
 
             </div>
           );

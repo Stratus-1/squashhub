@@ -11,7 +11,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
 import { sendAppEmail } from "../_shared/send-app-email.ts";
-import { familyEmail, familyWhatsApp } from "../_shared/junior-family-message.ts";
+import { familyClubLink, familyEmail, familyWhatsApp } from "../_shared/junior-family-message.ts";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -67,10 +67,12 @@ Deno.serve(async (req) => {
     const { data: members } = memberIds.length
       ? await admin.from("club_members").select("id, clubs(name, subdomain)").in("id", memberIds) : { data: [] as any[] };
     const clubOf = new Map((members ?? []).map((m: any) => [m.id, m.clubs]));
+    const children = (kids ?? []).map((k) => ({ name: k.child_name, clubName: clubOf.get(k.existing_member_id)?.name ?? null, clubSubdomain: clubOf.get(k.existing_member_id)?.subdomain ?? null }));
     const input = {
       orgName: org.name, parentName: inv.parent_name, parentEmail: inv.parent_email,
-      children: (kids ?? []).map((k) => ({ name: k.child_name, clubName: clubOf.get(k.existing_member_id)?.name ?? null, clubSubdomain: clubOf.get(k.existing_member_id)?.subdomain ?? null })),
-      link: `https://squashhub.co.za/junior-family/${token}`,
+      children,
+      // On the club's own address when the family's listed children share one club, so parents learn that address.
+      link: `${familyClubLink(children).url}/junior-family/${token}`,
       validUntil: new Date(inv.expires_at).toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Johannesburg" }),
       leader: b.leader,
     };

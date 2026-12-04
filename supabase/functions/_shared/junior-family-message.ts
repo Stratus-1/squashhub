@@ -40,7 +40,7 @@ export function familyEmail(m: FamilyMessageInput) {
       "5. If a child has their own email address, you can give them their own login. You stay on record as the parent.",
     ].join("\n"),
     `This link is private to your family; please do not forward it. It stays valid until ${m.validUntil}.`,
-    `${club.clubName ? `Your club on SquashHub: ${club.url}` : `SquashHub: ${club.url}`}`,
+    `${club.clubName ? `${club.clubName} has its own SquashHub address: ${club.url}\nThe button above opens on that address. Please keep it: it is where you and your children log in from now on.` : `SquashHub: ${club.url}`}`,
     [`Questions? Please contact your ${m.orgName} leader:`, m.leader.name, `Email: ${m.leader.email}`, `Cell / WhatsApp: ${m.leader.phone}`].join("\n"),
     "For help with the SquashHub page itself: support@squashhub.co.za or WhatsApp 083 375 9003.",
     ["Kind regards,", m.leader.name, m.orgName, "via SquashHub"].join("\n"),

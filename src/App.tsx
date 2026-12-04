@@ -30,6 +30,7 @@ import { OutboxSync } from "@/components/OutboxSync";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { FeedbackFab } from "@/components/FeedbackFab";
 import { LiveSessionBanner } from "@/components/LiveSessionBanner";
+import { BookingArrivalBanner } from "@/components/BookingArrivalBanner";
 import { ViewingAsBanner } from "@/components/ViewingAsBanner";
 
 import { ClubBrandedBackground } from "@/components/ClubBrandedBackground";
@@ -701,6 +702,7 @@ function AppRoutes() {
       {user && !isAdminRoute && !isTvRoute && !isMobileCheckout && <MobileOnlyBottomNav />}
       {user && !isTvRoute && !isMobileCheckout && <OfflineBanner />}
       {user && !isTvRoute && !isMobileCheckout && <LiveSessionBanner />}
+      {user && !isTvRoute && !isMobileCheckout && <BookingArrivalBanner />}
       {user && !isTvRoute && !isMobileCheckout && <ViewingAsBanner />}
       {user && !isMobileCheckout && <PushNotificationPrompt />}
       {user && !isTvRoute && !isMobileCheckout && <InstallPrompt />}

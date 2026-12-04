@@ -486,6 +486,8 @@ export default function Bookings() {
     (!externalUrl || externalProvider === "gobook");
 
   const lightsIntegrationEnabled = !!(myClub as any)?.lights_integration_enabled;
+  // Club switch: lights go on with every booking, so the member gets no choice (the server sets it too).
+  const lightsAlwaysAuto = lightsIntegrationEnabled && !!(myClub as any)?.lights_auto_with_booking;
   const lightFeePerHour = lightsIntegrationEnabled ? ((myClub as any)?.light_fee_per_hour ?? 0) : 0;
 
   // Booking messages — club defaults, overridable per booking by the member.
@@ -1552,7 +1554,7 @@ export default function Bookings() {
       });
 
       // Mark lights_requested and fee split on the booking
-      if (lightsIntegrationEnabled && bookingDialog.lightsOn && user?.id) {
+      if (lightsIntegrationEnabled && (bookingDialog.lightsOn || lightsAlwaysAuto) && user?.id) {
         try {
           await fromExt("bookings")
             .update({
@@ -3050,7 +3052,17 @@ export default function Bookings() {
                 />
               </div>
 
-              {lightsIntegrationEnabled && (
+              {lightsAlwaysAuto && (
+                <div className="rounded-xl border p-3" data-testid="lights-always-auto">
+                  <Label className="text-xs font-semibold">Lights go on automatically</Label>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                    {lightFeePerHour > 0
+                      ? `Lights turn on when your booking starts · R${lightFeePerHour}/hr`
+                      : "Lights turn on when your booking starts"}
+                  </p>
+                </div>
+              )}
+              {lightsIntegrationEnabled && !lightsAlwaysAuto && (
                 <div className="flex items-center justify-between rounded-xl border p-3">
                   <div className="min-w-0">
                     <Label className="text-xs font-semibold">Switch on Lights Automatically</Label>

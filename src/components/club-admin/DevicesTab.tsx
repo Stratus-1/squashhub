@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { IotConnectivityAlerts } from "./IotConnectivityAlerts";
+import { ClubLocationCard } from "./ClubLocationCard";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -664,6 +665,7 @@ export function DevicesTab({ clubId }: { clubId: string }) {
 
   return (
     <div className="space-y-3 md:mt-4 md:space-y-4">
+      <ClubLocationCard clubId={clubId} />
       <Card className="border-0 shadow-none md:border md:shadow-sm">
         <CardHeader className="px-1 pb-2 pt-1 md:px-6 md:pb-3 md:pt-6">
           <div className="flex items-start justify-between gap-3">

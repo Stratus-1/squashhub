@@ -3436,6 +3436,68 @@ export type Database = {
           },
         ]
       }
+      booking_arrivals: {
+        Row: {
+          accuracy_m: number | null
+          booking_id: string
+          club_id: string
+          club_member_id: string | null
+          created_at: string
+          distance_m: number | null
+          id: string
+          recorded_by: string | null
+          source: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          accuracy_m?: number | null
+          booking_id: string
+          club_id: string
+          club_member_id?: string | null
+          created_at?: string
+          distance_m?: number | null
+          id?: string
+          recorded_by?: string | null
+          source: string
+          user_id?: string | null
+        }
+        Update: {
+          accuracy_m?: number | null
+          booking_id?: string
+          club_id?: string
+          club_member_id?: string | null
+          created_at?: string
+          distance_m?: number | null
+          id?: string
+          recorded_by?: string | null
+          source?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_arrivals_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_arrivals_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_arrivals_club_member_id_fkey"
+            columns: ["club_member_id"]
+            isOneToOne: false
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       booking_invites: {
         Row: {
           booking_id: string
@@ -3580,12 +3642,17 @@ export type Database = {
           is_friendly: boolean
           light_fee_split: string
           lights_requested: boolean
+          no_show_at: string | null
+          no_show_grace_minutes: number | null
+          no_show_lights_off_at: string | null
           notify_channels: string[] | null
           opponent_id: string | null
           opponent_member_id: string | null
           ops_note: string | null
           ops_photo_url: string | null
           ops_purpose: string | null
+          released_at: string | null
+          released_reason: string | null
           reminder_hours: number | null
           reminder_sent_at: string | null
           shelly_schedule_off_id: string | null
@@ -3595,10 +3662,14 @@ export type Database = {
           status: string
           user_id: string | null
           visitor_fee_charged_at: string | null
+          _booking_arrival_checked: boolean | null
           booking_notice_data: Json | null
           mobile_booking_row_payload: Json | null
         }
-        ComputedFields: "booking_notice_data" | "mobile_booking_row_payload"
+        ComputedFields:
+          | "_booking_arrival_checked"
+          | "booking_notice_data"
+          | "mobile_booking_row_payload"
         Insert: {
           booking_type?: string
           challenge_id?: string | null
@@ -3617,12 +3688,17 @@ export type Database = {
           is_friendly?: boolean
           light_fee_split?: string
           lights_requested?: boolean
+          no_show_at?: string | null
+          no_show_grace_minutes?: number | null
+          no_show_lights_off_at?: string | null
           notify_channels?: string[] | null
           opponent_id?: string | null
           opponent_member_id?: string | null
           ops_note?: string | null
           ops_photo_url?: string | null
           ops_purpose?: string | null
+          released_at?: string | null
+          released_reason?: string | null
           reminder_hours?: number | null
           reminder_sent_at?: string | null
           shelly_schedule_off_id?: string | null
@@ -3651,12 +3727,17 @@ export type Database = {
           is_friendly?: boolean
           light_fee_split?: string
           lights_requested?: boolean
+          no_show_at?: string | null
+          no_show_grace_minutes?: number | null
+          no_show_lights_off_at?: string | null
           notify_channels?: string[] | null
           opponent_id?: string | null
           opponent_member_id?: string | null
           ops_note?: string | null
           ops_photo_url?: string | null
           ops_purpose?: string | null
+          released_at?: string | null
+          released_reason?: string | null
           reminder_hours?: number | null
           reminder_sent_at?: string | null
           shelly_schedule_off_id?: string | null
@@ -10061,6 +10142,9 @@ export type Database = {
           annual_billing_request_note: string | null
           annual_billing_requested_at: string | null
           annual_billing_requested_by: string | null
+          arrival_grace_minutes: number
+          arrival_lights_off: boolean
+          arrival_release_slot: boolean
           auto_number_existing_onboarding: boolean
           bar_account_tab_enabled: boolean
           bar_card_provider: string | null
@@ -10123,6 +10207,9 @@ export type Database = {
           gateway_fee_pct_card_intl: number | null
           gateway_fee_pct_card_local: number | null
           gateway_fee_pct_wallet: number | null
+          geo_latitude: number | null
+          geo_longitude: number | null
+          geo_radius_m: number
           gobook_api_enabled: boolean
           gobook_provider_id: number | null
           gobook_service_id: number | null
@@ -10138,6 +10225,7 @@ export type Database = {
           league_member_annual_fee: number
           league_week_start_dow: number
           light_fee_per_hour: number | null
+          lights_auto_with_booking: boolean
           lights_integration_enabled: boolean
           logo_url: string | null
           max_bookings_per_day: number
@@ -10230,6 +10318,9 @@ export type Database = {
           annual_billing_request_note?: string | null
           annual_billing_requested_at?: string | null
           annual_billing_requested_by?: string | null
+          arrival_grace_minutes?: number
+          arrival_lights_off?: boolean
+          arrival_release_slot?: boolean
           auto_number_existing_onboarding?: boolean
           bar_account_tab_enabled?: boolean
           bar_card_provider?: string | null
@@ -10292,6 +10383,9 @@ export type Database = {
           gateway_fee_pct_card_intl?: number | null
           gateway_fee_pct_card_local?: number | null
           gateway_fee_pct_wallet?: number | null
+          geo_latitude?: number | null
+          geo_longitude?: number | null
+          geo_radius_m?: number
           gobook_api_enabled?: boolean
           gobook_provider_id?: number | null
           gobook_service_id?: number | null
@@ -10307,6 +10401,7 @@ export type Database = {
           league_member_annual_fee?: number
           league_week_start_dow?: number
           light_fee_per_hour?: number | null
+          lights_auto_with_booking?: boolean
           lights_integration_enabled?: boolean
           logo_url?: string | null
           max_bookings_per_day?: number
@@ -10398,6 +10493,9 @@ export type Database = {
           annual_billing_request_note?: string | null
           annual_billing_requested_at?: string | null
           annual_billing_requested_by?: string | null
+          arrival_grace_minutes?: number
+          arrival_lights_off?: boolean
+          arrival_release_slot?: boolean
           auto_number_existing_onboarding?: boolean
           bar_account_tab_enabled?: boolean
           bar_card_provider?: string | null
@@ -10460,6 +10558,9 @@ export type Database = {
           gateway_fee_pct_card_intl?: number | null
           gateway_fee_pct_card_local?: number | null
           gateway_fee_pct_wallet?: number | null
+          geo_latitude?: number | null
+          geo_longitude?: number | null
+          geo_radius_m?: number
           gobook_api_enabled?: boolean
           gobook_provider_id?: number | null
           gobook_service_id?: number | null
@@ -10475,6 +10576,7 @@ export type Database = {
           league_member_annual_fee?: number
           league_week_start_dow?: number
           light_fee_per_hour?: number | null
+          lights_auto_with_booking?: boolean
           lights_integration_enabled?: boolean
           logo_url?: string | null
           max_bookings_per_day?: number
@@ -10983,6 +11085,7 @@ export type Database = {
       courts: {
         Row: {
           active: boolean
+          arrival_check_enabled: boolean
           blocked_pair_fee_category_ids: string[]
           blocked_pair_under_age: number | null
           club_id: string | null
@@ -10999,6 +11102,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           active?: boolean
+          arrival_check_enabled?: boolean
           blocked_pair_fee_category_ids?: string[]
           blocked_pair_under_age?: number | null
           club_id?: string | null
@@ -11014,6 +11118,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          arrival_check_enabled?: boolean
           blocked_pair_fee_category_ids?: string[]
           blocked_pair_under_age?: number | null
           club_id?: string | null
@@ -24410,6 +24515,15 @@ export type Database = {
         Args: { _club: string; _token: string }
         Returns: string
       }
+      _booking_arrival_checked: {
+        Args: {
+          _b: Omit<
+            Database["public"]["Tables"]["bookings"]["Row"],
+            Database["public"]["Tables"]["bookings"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
       _chairman_accept_tournament_invite: {
         Args: {
           p_accept: boolean
@@ -24524,6 +24638,10 @@ export type Database = {
       }
       _family_request_email_officials: {
         Args: { _family_member_id: string; _resend?: boolean }
+        Returns: number
+      }
+      _geo_distance_m: {
+        Args: { _lat1: number; _lat2: number; _lng1: number; _lng2: number }
         Returns: number
       }
       _invite_amount_cents: { Args: { p_reg_id: string }; Returns: number }
@@ -24949,6 +25067,10 @@ export type Database = {
           phone: string
         }[]
       }
+      admin_mark_booking_arrived: {
+        Args: { _booking_id: string }
+        Returns: Json
+      }
       admin_pair_doubles_players: {
         Args: {
           p_champ_id: string
@@ -24991,6 +25113,10 @@ export type Database = {
       }
       admin_resolve_duplicate_member: {
         Args: { _reason?: string; _source_id: string; _target_id: string }
+        Returns: Json
+      }
+      admin_restore_released_booking: {
+        Args: { _booking_id: string }
         Returns: Json
       }
       admin_reverse_journal_group: {
@@ -26903,6 +27029,7 @@ export type Database = {
         }
         Returns: Json
       }
+      club_arrival_today: { Args: { _club_id: string }; Returns: Json }
       club_association_statement: {
         Args: { _club_id: string; _season_year: number }
         Returns: {
@@ -28966,6 +29093,7 @@ export type Database = {
           status: string
         }[]
       }
+      my_arrival_bookings: { Args: Record<PropertyKey, never>; Returns: Json }
       my_bar_purchases: {
         Args: {
           _club_id: string
@@ -29235,6 +29363,10 @@ export type Database = {
         }
         Returns: string
       }
+      process_booking_no_shows: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       promote_all_sportyhq_associations: {
         Args: { _create_tenants?: boolean }
         Returns: number
@@ -29338,6 +29470,16 @@ export type Database = {
           _club_id?: string
           _code?: string
           _lines: Json
+        }
+        Returns: Json
+      }
+      record_booking_arrival: {
+        Args: {
+          _accuracy_m: number
+          _booking_id: string
+          _latitude: number
+          _longitude: number
+          _manual?: boolean
         }
         Returns: Json
       }
@@ -29750,6 +29892,15 @@ export type Database = {
       set_club_billing_frequency: {
         Args: { _billing_option: string; _club_id: string }
         Returns: string
+      }
+      set_club_location: {
+        Args: {
+          _club_id: string
+          _latitude: number
+          _longitude: number
+          _radius_m?: number
+        }
+        Returns: Json
       }
       set_club_sla_payment_method: {
         Args: { _club_id: string; _method: string }

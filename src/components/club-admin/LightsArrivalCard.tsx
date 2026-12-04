@@ -1,0 +1,200 @@
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Club, useUpdateClub } from "@/hooks/use-club";
+import { fromExt, rpcExt } from "@/lib/supabase-ext";
+import { ARRIVAL_GRACE_MAX, ARRIVAL_GRACE_MIN, clampGraceMinutes } from "@/lib/booking-arrival";
+
+type CourtRow = { id: number; name: string; arrival_check_enabled?: boolean | null };
+type ArrivalRow = {
+  booking_id: string; court_name: string; date: string; start_time: string; end_time: string;
+  booker: string | null; opponent: string | null; status: string; released_at: string | null;
+  no_show_at: string | null; arrived_source: string | null; penalty: string | null;
+};
+
+const ARRIVED_BY: Record<string, string> = {
+  geofence: "arrived (phone at the club)", manual: "arrived (tapped I'm here)", door: "arrived (opened the door)", admin: "marked arrived by an admin",
+};
+
+/**
+ * Booking rules: court lights that go on with every booking, and the arrival
+ * check per court. Everything here is off until the club switches it on, and a
+ * court that is not ticked behaves exactly as before.
+ */
+export function LightsArrivalCard({ club }: { club: Club }) {
+  const c = club as any;
+  const qc = useQueryClient();
+  const updateClub = useUpdateClub();
+  const [minutes, setMinutes] = useState(String(c.arrival_grace_minutes ?? 10));
+  useEffect(() => { setMinutes(String(c.arrival_grace_minutes ?? 10)); }, [c.arrival_grace_minutes]);
+
+  const { data: courts = [] } = useQuery({
+    queryKey: ["club-courts", club.id],
+    queryFn: async () => {
+      const { data, error } = await fromExt("courts").select("*").eq("club_id", club.id).eq("is_external", false).order("name");
+      if (error) throw error;
+      return data as CourtRow[];
+    },
+  });
+  const anyCourt = courts.some((x) => x.arrival_check_enabled);
+  const hasLocation = c.geo_latitude != null && c.geo_longitude != null;
+
+  const { data: today = [] } = useQuery({
+    queryKey: ["club-arrival-today", club.id],
+    enabled: anyCourt,
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const { data, error } = await rpcExt("club_arrival_today", { _club_id: club.id });
+      if (error) throw error;
+      return (Array.isArray(data) ? data : []) as ArrivalRow[];
+    },
+  });
+
+  const saveClub = async (patch: Record<string, unknown>, done: string) => {
+    try { await updateClub.mutateAsync({ id: club.id, ...patch } as any); toast.success(done); }
+    catch (e: any) { toast.error(e.message || "Failed to save"); }
+  };
+  const toggleCourt = async (court: CourtRow, on: boolean) => {
+    const { error } = await fromExt("courts").update({ arrival_check_enabled: on }).eq("id", court.id);
+    if (error) { toast.error(error.message); return; }
+    toast.success(`${court.name}: arrival check ${on ? "on" : "off"}`);
+    qc.invalidateQueries({ queryKey: ["club-courts"] });
+  };
+  const saveMinutes = () => {
+    const n = clampGraceMinutes(minutes);
+    setMinutes(String(n));
+    if (n !== (c.arrival_grace_minutes ?? 10)) void saveClub({ arrival_grace_minutes: n }, `Players now have ${n} minutes to arrive`);
+  };
+  const act = async (fn: string, row: ArrivalRow, done: string) => {
+    const { error } = await rpcExt(fn, { _booking_id: row.booking_id });
+    if (error) { toast.error(error.message); return; }
+    toast.success(done);
+    qc.invalidateQueries({ queryKey: ["club-arrival-today"] });
+  };
+
+  if (!c.lights_integration_enabled) return null;
+
+  return (
+    <Card className="space-y-3 p-4" data-testid="lights-arrival-card">
+      <div>
+        <Label className="text-xs font-semibold">6. Court lights and arrival check</Label>
+        <p className="text-[10px] text-muted-foreground">Everything here is off until you switch it on. Changes save straight away.</p>
+      </div>
+
+      <label className="flex items-start justify-between gap-3">
+        <span className="text-[11px] leading-tight">
+          Lights go on automatically with every booking
+          <span className="block text-[10px] text-muted-foreground">
+            Members no longer choose; every ordinary member booking gets lights. Events, tournaments and maintenance bookings keep their own setting.
+          </span>
+        </span>
+        <Switch
+          aria-label="Lights go on automatically with every booking"
+          checked={!!c.lights_auto_with_booking}
+          disabled={updateClub.isPending}
+          onCheckedChange={(on) => saveClub({ lights_auto_with_booking: on }, on ? "Lights now go on with every booking" : "Members choose lights per booking again")}
+        />
+      </label>
+
+      <div className="space-y-2 border-t pt-3">
+        <p className="text-[11px] leading-tight">
+          Check that players arrive (geofence)
+          <span className="block text-[10px] text-muted-foreground">
+            Tick the courts to check. If neither player is at the club in time, the lights go off and the slot opens for others.
+            A court that is not ticked works as before and needs no location.
+          </span>
+        </p>
+        <div className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4" data-testid="arrival-courts">
+          {courts.map((court) => (
+            <label key={court.id} className="flex cursor-pointer items-center gap-2 text-[11px]">
+              <input
+                type="checkbox"
+                checked={!!court.arrival_check_enabled}
+                onChange={(e) => toggleCourt(court, e.target.checked)}
+                aria-label={`${court.name}: check that players arrive`}
+              />
+              {court.name}
+            </label>
+          ))}
+        </div>
+
+        {anyCourt && !hasLocation && (
+          <p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-[11px] text-destructive" role="alert">
+            No club location is saved yet, so nothing is checked. Set it under IoT / Shelly → Club location.
+          </p>
+        )}
+
+        {anyCourt && (
+          <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
+            <label className="flex flex-wrap items-center gap-2 text-[11px]">
+              Minutes to wait after the start time
+              <input
+                type="number" min={ARRIVAL_GRACE_MIN} max={ARRIVAL_GRACE_MAX} inputMode="numeric" value={minutes}
+                aria-label="Minutes to wait after the start time"
+                onChange={(e) => setMinutes(e.target.value)} onBlur={saveMinutes}
+                onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+                className="h-7 w-14 rounded-md border border-input bg-background px-1 text-xs text-foreground"
+              />
+              <span className="text-[10px] text-muted-foreground">({ARRIVAL_GRACE_MIN}–{ARRIVAL_GRACE_MAX})</span>
+            </label>
+            <label className="flex items-center justify-between gap-3 text-[11px]">
+              Switch the lights off if nobody arrives
+              <Switch
+                aria-label="Switch the lights off if nobody arrives"
+                checked={c.arrival_lights_off !== false || c.arrival_release_slot !== false}
+                disabled={updateClub.isPending || c.arrival_release_slot !== false}
+                onCheckedChange={(on) => saveClub({ arrival_lights_off: on }, on ? "Lights will be switched off" : "Lights stay on")}
+              />
+            </label>
+            <label className="flex items-start justify-between gap-3 text-[11px]">
+              <span className="leading-tight">
+                Open the slot for other members
+                <span className="block text-[10px] text-muted-foreground">
+                  The booking is released (the lights then go off too). Only the minutes the lights were on are charged, both players get
+                  a notice in SquashHub, and your peak no-show penalty applies if you have it switched on.
+                </span>
+              </span>
+              <Switch
+                aria-label="Open the slot for other members"
+                checked={c.arrival_release_slot !== false}
+                disabled={updateClub.isPending}
+                onCheckedChange={(on) => saveClub({ arrival_release_slot: on }, on ? "Slots will be opened for others" : "Bookings are kept")}
+              />
+            </label>
+          </div>
+        )}
+
+        {anyCourt && today.length > 0 && (
+          <div className="space-y-1" data-testid="arrival-today">
+            <p className="text-[11px] font-medium">Today and yesterday</p>
+            {today.map((row) => {
+              const released = row.status === "cancelled" && !!row.released_at;
+              const state = released
+                ? `released ${new Date(row.released_at!).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}, nobody arrived${row.penalty === "charged" ? " · penalty charged" : ""}`
+                : row.arrived_source
+                  ? ARRIVED_BY[row.arrived_source] ?? "arrived"
+                  : row.no_show_at ? "nobody arrived, lights off" : "waiting";
+              return (
+                <div key={row.booking_id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-2 py-1 text-[11px]">
+                  <span className="min-w-0">
+                    <b>{row.court_name} {row.start_time.slice(0, 5)}</b> · {row.booker || "Member"}{row.opponent ? ` v ${row.opponent}` : ""}
+                    <span className="block text-[10px] text-muted-foreground">{row.date} · {state}</span>
+                  </span>
+                  {released ? (
+                    <Button size="sm" variant="outline" className="h-6 px-2 text-[11px]" onClick={() => act("admin_restore_released_booking", row, "Booking restored")}>Restore</Button>
+                  ) : !row.arrived_source && row.status === "active" ? (
+                    <Button size="sm" variant="outline" className="h-6 px-2 text-[11px]" onClick={() => act("admin_mark_booking_arrived", row, "Marked as arrived")}>Mark arrived</Button>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}

@@ -36,6 +36,7 @@ import { BookingMessagesCard } from "./BookingMessagesCard";
 import { VisitorBookingRulesCard } from "./VisitorBookingRulesCard";
 import { CourtDisplayCard } from "./CourtDisplayCard";
 import { CourtPairRulesList } from "./CourtPairRule";
+import { LightsArrivalCard } from "./LightsArrivalCard";
 
 type RelayDevice = string;
 
@@ -370,6 +371,9 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
         {/* 5. Peak-hour cancellation & no-show penalty fees — opt-in */}
         <PeakPenaltyCard club={club} />
         <PeakNoShowPanel club={club} />
+
+        {/* 6. Lights with every booking + arrival check per court — all off by default */}
+        <LightsArrivalCard club={club} />
 
         {/* Minimum booking balance — independent of lights */}
         <Card className="p-4 space-y-3">

@@ -4187,6 +4187,13 @@
       "when": 1796364256825,
       "tag": "0597_bar_terminal_to_member_correction",
       "breakpoints": true
+    },
+    {
+      "idx": 598,
+      "version": "7",
+      "when": 1796374195677,
+      "tag": "0598_lights_arrival_check_geofence",
+      "breakpoints": true
     }
   ]
 }

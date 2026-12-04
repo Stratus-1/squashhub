@@ -349,7 +349,8 @@ Deno.serve(async (req) => {
       }
 
       // Mark lights_requested
-      await supabase.from("bookings").update({ lights_requested: true }).eq("id", bookingId);
+      // A player switching the lights on after an arrival-check switch-off keeps them on.
+      await supabase.from("bookings").update({ lights_requested: true, no_show_lights_off_at: null }).eq("id", bookingId);
 
       // Create the session
       const { data: newSession, error: insErr } = await supabase
@@ -643,6 +644,16 @@ Deno.serve(async (req) => {
     const now = new Date();
     const { date: todayStr, time: currentTimeStr } = localDateAndTime(now);
 
+    // Arrival check (only courts a club has ticked): bookings where nobody arrived
+    // in time are marked / released here, so the sweep below switches their lights
+    // off and charges only the minutes used. Never blocks the normal sweep.
+    try {
+      const { error: noShowErr } = await supabase.rpc("process_booking_no_shows");
+      if (noShowErr) console.warn("process_booking_no_shows:", noShowErr.message);
+    } catch (e) {
+      console.warn("process_booking_no_shows failed:", (e as Error).message);
+    }
+
     // Load every court — including ones without a physical Shelly relay, so we
     // can still close light sessions (and charge fees) when their booking has
     // ended. Courts without a relay simply skip the hardware call.
@@ -683,6 +694,8 @@ Deno.serve(async (req) => {
         .select("id, court_id, date, start_time, end_time, user_id, lights_requested")
         .eq("date", todayStr)
         .eq("status", "active")
+        // Lights were switched off because nobody arrived: no longer keeps the lights on.
+        .is("no_show_lights_off_at", null)
         .in("court_id", courtIds)
         .returns<{ id: string; court_id: string; date: string; start_time: string; end_time: string; user_id: string; lights_requested: boolean }[]>(),
       supabase

@@ -1262,6 +1262,101 @@ Deno.serve(async (req) => {
 
 
 
+    if (action === "junior_bulk_link") {
+      // Platform-admin batch: link junior members (ids supplied by the caller) to their SportyHQ
+      // profile for the district rankings. Saves only on one confident match; never stores a
+      // birthday or age, and never touches a member who is already linked.
+      const supabase = createClient(
+        Deno.env.get("SUPABASE_URL")!,
+        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+      );
+      const authHeader = req.headers.get("Authorization") ?? "";
+      const { data: userData } = await supabase.auth.getUser(authHeader.replace("Bearer ", ""));
+      const uid = userData?.user?.id;
+      if (!uid) return json({ error: "Not signed in" }, 401);
+      const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: uid, _role: "admin" });
+      if (!isAdmin) return json({ error: "Platform admin only" }, 403);
+
+      const ids = (Array.isArray(body.member_ids) ? body.member_ids : []).map(String).slice(0, 12);
+      const results: Array<{ id: string; status: string }> = [];
+      for (const memberId of ids) {
+        let status = "no_match";
+        let message: string | null = null;
+        let personId: string | null = null;
+        try {
+          const { data: member } = await supabase
+            .from("club_members")
+            .select("id, person_id, name, clubs!club_members_club_id_fkey(name)")
+            .eq("id", memberId)
+            .maybeSingle();
+          if (!member) throw new Error("Member not found");
+          personId = (member as any).person_id ?? null;
+          const { data: existing } = await supabase
+            .from("sportyhq_profiles")
+            .select("id")
+            .or(personId ? `person_id.eq.${personId},club_member_id.eq.${memberId}` : `club_member_id.eq.${memberId}`)
+            .limit(1)
+            .maybeSingle();
+          if (existing) { results.push({ id: memberId, status: "already_linked" }); continue; }
+          const name = String((member as any).name ?? "").trim();
+          if (name.length < 3) throw new Error("Member has no usable name");
+          const hints = [(member as any).clubs?.name].filter(Boolean);
+          const cands = await search(name);
+          const best = await deepPickBest(name, hints, cands);
+          if (!best) status = "no_match";
+          else if (!best.confident) { status = "ambiguous"; message = `${cands.length} similar SportyHQ profiles`; }
+          else {
+            const { data: taken } = await supabase
+              .from("sportyhq_profiles")
+              .select("id, person_id, club_member_id")
+              .eq("sportyhq_user_id", best.candidate.sportyhq_user_id)
+              .maybeSingle();
+            if (taken && (taken.person_id || taken.club_member_id)) {
+              status = "ambiguous"; message = "SportyHQ profile already linked to another player";
+            } else {
+              const prof = await fetchProfile(best.candidate.profile_path);
+              const { error } = await supabase.from("sportyhq_profiles").upsert({
+                sportyhq_user_id: best.candidate.sportyhq_user_id,
+                name: best.candidate.name,
+                profile_path: best.candidate.profile_path,
+                club_label: best.candidate.club_label,
+                location_label: best.candidate.location_label,
+                rating: prof.rating,
+                rating_confidence: prof.rating_confidence,
+                matches_ytd: prof.matches_ytd,
+                matches_all_time: prof.matches_all_time,
+                wins_all_time: prof.wins_all_time,
+                rankings: prof.rankings,
+                governing_bodies: prof.governing_bodies,
+                clubs: prof.clubs,
+                person_id: personId,
+                club_member_id: memberId,
+                fetched_at: new Date().toISOString(),
+              }, { onConflict: "sportyhq_user_id" });
+              if (error) throw error;
+              status = prof.rating != null ? "saved" : "saved_no_rating";
+            }
+          }
+        } catch (err) {
+          status = "error";
+          message = (err as Error).message;
+        }
+        const { data: attempt } = await supabase
+          .from("sportyhq_lookup_attempts").select("attempts").eq("club_member_id", memberId).maybeSingle();
+        await supabase.from("sportyhq_lookup_attempts").upsert({
+          club_member_id: memberId,
+          person_id: personId,
+          attempts: (attempt?.attempts ?? 0) + 1,
+          last_status: status,
+          last_message: message,
+          last_attempt_at: new Date().toISOString(),
+        }, { onConflict: "club_member_id" });
+        results.push({ id: memberId, status });
+        await new Promise((r) => setTimeout(r, 350));
+      }
+      return json({ status: "ok", results });
+    }
+
     if (action === "enrich_org_members") {
       // Deep-enrich staged players: opens each player's public SportyHQ profile
       // and stores gender, DOB/age, nationality, handedness, rating and match stats.

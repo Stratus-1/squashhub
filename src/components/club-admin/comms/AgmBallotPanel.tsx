@@ -14,6 +14,7 @@ import { AgmMeetingCard } from "./AgmMeetingCard";
 import { AgmTestEmail } from "./AgmTestEmail";
 import { AgmNominationsCard } from "./AgmNominationsCard";
 import { runoffForPosition } from "@/lib/agm/runoff";
+import { agendaEmailHtml, standardAgenda } from "@/lib/agm/agenda";
 import {
   buildInviteLink, buildNominationLink, defaultNominationMessage, nominationMessageHtml, meetingLine, buildVoteLink, DEFAULT_DECLARATION, DEFAULT_INVITATION_MESSAGE, formatBallotText, parseBallotText, positionWinners, recountFromReceipts, receiptPicks,
 } from "@/lib/agm/ballot";
@@ -48,7 +49,7 @@ export function AgmBallotPanel({ clubId, clubName }: { clubId: string; clubName:
       const deadline = new Date(Date.now() + 3 * 864e5).toISOString();
       const { data, error } = await db("agm_ballots").insert({
         club_id: clubId, title: `${clubName} AGM`, deadline,
-        declaration: DEFAULT_DECLARATION(clubName), meeting_details: DEFAULT_INVITATION_MESSAGE, created_by: user?.id ?? null,
+        declaration: DEFAULT_DECLARATION(clubName), meeting_details: DEFAULT_INVITATION_MESSAGE, agenda: standardAgenda(), created_by: user?.id ?? null,
       }).select("id").single();
       if (error) throw error;
       return data.id as string;
@@ -232,7 +233,7 @@ function DraftEditor({ clubId, ballot }: { clubId: string; ballot: any }) {
       // Our greeting is always first; drop any "Dear ..." opening line from the custom message so it isn't repeated.
       const bodyMsg = customMsg.replace(/^\s*dear[^\n]*\n/i, "").trim();
       const detailsHtml = bodyMsg ? `<p>${esc(bodyMsg).replace(/\{\s*member[ _]name\s*\}/gi, "{{name}}").replace(/\n/g, "<br/>")}</p>` : "";
-      const inviteHtml = `<p>Dear {{name}},</p><p>You are invited to the <strong>${title}</strong>: <strong>${meet}</strong>.${docs}</p>${detailsHtml}<p><a href="{{invite_link}}">View invitation &amp; confirm attendance</a></p>`;
+      const inviteHtml = `<p>Dear {{name}},</p><p>You are invited to the <strong>${title}</strong>: <strong>${meet}</strong>.${docs}</p>${detailsHtml}${agendaEmailHtml(ballot.agenda)}<p><a href="{{invite_link}}">View invitation &amp; confirm attendance</a></p>`;
       const meta = { purpose: "agm_ballot", ballot_id: ballot.id };
       if (Object.keys(varsV).length) await sendComms({
         clubId, name: title, channels: ch, audience: { type: "selected", memberIds: Object.keys(varsV) }, memberVars: varsV, meta,

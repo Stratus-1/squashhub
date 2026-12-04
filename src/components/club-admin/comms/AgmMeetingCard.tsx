@@ -8,7 +8,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "@/hooks/use-toast";
 import { FileText, Trash2, Upload, CalendarDays } from "lucide-react";
-import type { AgmDocument } from "@/lib/agm/ballot";
+import { meetingLine, type AgmDocument } from "@/lib/agm/ballot";
+import { cleanAgenda, splitAgendaDocuments, type AgendaItem } from "@/lib/agm/agenda";
+import { buildAgmAgendaPdf } from "@/lib/agm/agenda-pdf";
+import { AgmAgendaEditor } from "./AgmAgendaEditor";
 
 const toLocalInput = (iso: string | null) => {
   if (!iso) return "";
@@ -17,14 +20,16 @@ const toLocalInput = (iso: string | null) => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 };
 
-/** Meeting invitation details + documents. Editable before and after voting opens. */
+/** Meeting invitation details, agenda + documents. Editable before and after voting opens. */
 export function AgmMeetingCard({ clubId, ballot }: { clubId: string; ballot: any }) {
   const qc = useQueryClient();
   const [meetingAt, setMeetingAt] = useState(toLocalInput(ballot.meeting_at));
   const [venue, setVenue] = useState(ballot.meeting_venue ?? "");
   const [details, setDetails] = useState(ballot.meeting_details ?? "");
   const [docs, setDocs] = useState<AgmDocument[]>(ballot.documents ?? []);
+  const [agenda, setAgenda] = useState<AgendaItem[]>(Array.isArray(ballot.agenda) ? ballot.agenda : []);
   const [busy, setBusy] = useState(false);
+  const { byItem, other } = splitAgendaDocuments(agenda, docs);
 
   const persist = async (nextDocs: AgmDocument[]) => {
     const { error } = await supabase.rpc("agm_update_meeting" as any, {
@@ -32,6 +37,11 @@ export function AgmMeetingCard({ clubId, ballot }: { clubId: string; ballot: any
       p_venue: venue, p_details: details, p_documents: nextDocs,
     });
     if (error) throw error;
+    // Blank points are dropped; the server re-checks who may change the agenda.
+    const cleaned = cleanAgenda(agenda);
+    const { error: ae } = await supabase.rpc("agm_update_agenda" as any, { p_ballot_id: ballot.id, p_agenda: cleaned });
+    if (ae) throw ae;
+    setAgenda(cleaned);
     qc.invalidateQueries({ queryKey: ["agm-ballots", clubId] });
   };
 
@@ -42,13 +52,13 @@ export function AgmMeetingCard({ clubId, ballot }: { clubId: string; ballot: any
     finally { setBusy(false); }
   };
 
-  const upload = (files: FileList | null) => run(async () => {
+  const upload = (files: FileList | null, itemId?: string) => run(async () => {
     const added: AgmDocument[] = [];
     for (const f of Array.from(files ?? [])) {
       const path = `${clubId}/${ballot.id}/${crypto.randomUUID()}-${f.name.replace(/[^\w.\-]+/g, "_")}`;
       const { error } = await supabase.storage.from("agm-documents").upload(path, f);
       if (error) throw error;
-      added.push({ name: f.name, path });
+      added.push(itemId ? { name: f.name, path, item: itemId } : { name: f.name, path });
     }
     const next = [...docs, ...added];
     await persist(next);
@@ -90,9 +100,14 @@ export function AgmMeetingCard({ clubId, ballot }: { clubId: string; ballot: any
         <Textarea rows={3} value={details} onChange={(e) => setDetails(e.target.value)} placeholder="Dear {member name}, ..." />
         <span className="text-[11px] text-muted-foreground">Type <code>{"{member name}"}</code> to insert each member's name.</span></label>
 
+      <AgmAgendaEditor items={agenda} onChange={setAgenda} docsByItem={byItem} busy={busy}
+        onAttach={(itemId, files) => upload(files, itemId)} onRemoveDoc={remove}
+        onDownload={() => buildAgmAgendaPdf({ title: ballot.title, meeting: meetingLine(meetingAt ? new Date(meetingAt).toISOString() : null, venue || null), items: agenda })
+          .save(`${String(ballot.title).replace(/[^\w\-]+/g, "_")}_Agenda.pdf`)} />
+
       <div className="space-y-1">
-        <p className="text-xs font-semibold">Documents (agenda, minutes, financials…)</p>
-        {docs.map((d) => (
+        <p className="text-xs font-semibold">Other documents (previous minutes, financial statements…)</p>
+        {other.map((d) => (
           <div key={d.path} className="flex items-center gap-2 text-xs border border-border rounded px-2 py-1">
             <FileText className="w-3.5 h-3.5 text-primary" /><span className="flex-1 truncate">{d.name}</span>
             <Button size="sm" variant="ghost" className="h-6 px-1" disabled={busy} onClick={() => remove(d)} aria-label={`Remove ${d.name}`}><Trash2 className="w-3.5 h-3.5" /></Button>
@@ -105,7 +120,7 @@ export function AgmMeetingCard({ clubId, ballot }: { clubId: string; ballot: any
       </div>
 
       <div className="flex justify-end">
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => run(() => persist(docs), "Meeting details saved")}>Save meeting details</Button>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => run(() => persist(docs), "Meeting details saved")}>Save meeting details & agenda</Button>
       </div>
 
       {ballot.status !== "draft" && (

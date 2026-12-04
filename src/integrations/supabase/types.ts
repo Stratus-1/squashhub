@@ -331,6 +331,7 @@ export type Database = {
       }
       agm_ballots: {
         Row: {
+          agenda: NonNullable<Json>
           allow_self_actions: boolean
           allow_self_vote: boolean
           club_id: string
@@ -356,6 +357,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          agenda?: NonNullable<Json>
           allow_self_actions?: boolean
           allow_self_vote?: boolean
           club_id: string
@@ -380,6 +382,7 @@ export type Database = {
           title: string
         }
         Update: {
+          agenda?: NonNullable<Json>
           allow_self_actions?: boolean
           allow_self_vote?: boolean
           club_id?: string
@@ -25265,6 +25268,10 @@ export type Database = {
           club_member_id: string
           name: string
         }[]
+      }
+      agm_update_agenda: {
+        Args: { p_agenda: Json; p_ballot_id: string }
+        Returns: undefined
       }
       agm_update_meeting: {
         Args: {

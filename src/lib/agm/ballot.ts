@@ -95,7 +95,8 @@ export function buildInviteLink(token: string, origin: string): string {
   return buildVoteLink(token, origin).replace("/vote/", "/agm/");
 }
 
-export type AgmDocument = { name: string; path: string };
+/** `item` links a document to an agenda point (see agenda.ts); without it the document is a general meeting document. */
+export type AgmDocument = { name: string; path: string; item?: string };
 
 /** One-line meeting summary for messages, Johannesburg time. */
 export function meetingLine(meetingAt: string | null, venue: string | null): string {

@@ -4201,6 +4201,20 @@
       "when": 1796378416219,
       "tag": "0599_junior_body_sportyhq_ratings",
       "breakpoints": true
+    },
+    {
+      "idx": 600,
+      "version": "7",
+      "when": 1796386899772,
+      "tag": "0600_agm_agenda",
+      "breakpoints": true
+    },
+    {
+      "idx": 601,
+      "version": "7",
+      "when": 1796386944072,
+      "tag": "0601_agm_agenda_until_completed",
+      "breakpoints": true
     }
   ]
 }

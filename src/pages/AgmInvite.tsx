@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2, Lock, CalendarDays, MapPin, FileText, CheckCircle2, XCircle, UserCheck } from "lucide-react";
 import type { AgmDocument } from "@/lib/agm/ballot";
+import { cleanAgenda, splitAgendaDocuments, type AgendaItem } from "@/lib/agm/agenda";
 
 type Rsvp = "attending_in_person" | "attending_online" | "apologies" | "attending";
 const RSVP_CHOICES = ["attending_in_person", "attending_online", "apologies"] as const;
@@ -21,7 +22,7 @@ type Invite = {
   preview?: boolean;
   title?: string; club_name?: string; name?: string;
   meeting_at?: string | null; venue?: string | null; details?: string | null;
-  documents?: AgmDocument[]; vote_deadline?: string; rsvp?: Rsvp | null; locked?: boolean;
+  documents?: AgmDocument[]; agenda?: AgendaItem[]; vote_deadline?: string; rsvp?: Rsvp | null; locked?: boolean;
   my_proxy?: { id: string; name: string; status: ProxyStatus } | null;
   proxies_received?: { id: string; name: string; status: ProxyStatus }[];
   accepted_proxies?: { grantor: string; proxy: string }[];
@@ -76,6 +77,9 @@ export default function AgmInvite() {
     if (error) setError(error.message); else { setQ(""); setHits([]); await reload(); }
   };
 
+  const agenda = cleanAgenda(invite?.agenda);
+  const { byItem, other: otherDocs } = splitAgendaDocuments(agenda, invite?.documents);
+
   if (!invite) return <div className="min-h-screen grid place-items-center"><Loader2 className="w-6 h-6 animate-spin" /></div>;
 
   return (
@@ -105,10 +109,32 @@ export default function AgmInvite() {
               {!invite.meeting_at && !invite.venue && !invite.details && <p className="text-muted-foreground">Meeting details will follow.</p>}
             </Card>
 
-            {!!invite.documents?.length && (
+            {!!agenda.length && (
+              <Card className="p-4 space-y-2">
+                <p className="text-sm font-semibold">Agenda</p>
+                <ol className="space-y-2 text-sm">
+                  {agenda.map((it, k) => (
+                    <li key={it.id} className="flex gap-2">
+                      <span className="w-5 shrink-0 text-right text-muted-foreground">{k + 1}.</span>
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <p>{it.title}</p>
+                        {it.note && <p className="text-xs text-muted-foreground">{it.note}</p>}
+                        {(byItem[it.id] ?? []).map((d) => (
+                          <button key={d.path} onClick={() => openDoc(d)} className="w-full flex items-center gap-2 rounded border border-border px-2 py-1.5 text-xs text-left hover:border-primary">
+                            <FileText className="w-3.5 h-3.5 text-primary shrink-0" /><span className="truncate">{d.name}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </Card>
+            )}
+
+            {!!otherDocs.length && (
               <Card className="p-4 space-y-2">
                 <p className="text-sm font-semibold">Meeting documents</p>
-                {invite.documents.map((d) => (
+                {otherDocs.map((d) => (
                   <button key={d.path} onClick={() => openDoc(d)} className="w-full flex items-center gap-2 rounded border border-border px-3 py-2 text-sm text-left hover:border-primary">
                     <FileText className="w-4 h-4 text-primary shrink-0" /><span className="truncate">{d.name}</span>
                   </button>

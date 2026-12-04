@@ -10,13 +10,14 @@ interface Props {
   details?: string;
   deadline?: string;
   documents?: { name: string; url: string }[];
+  agenda?: { title: string; note?: string }[];
   signature?: { logo?: string; lines: string[] };
   disclaimer?: string;
   inviteUrl?: string;
   voteUrl?: string;
 }
 
-const AgmInviteTest = ({ title = 'AGM invitation', memberName = 'Member', meeting = 'Meeting date not saved yet', venue, details, deadline, documents = [], signature, disclaimer, inviteUrl, voteUrl }: Props) => {
+const AgmInviteTest = ({ title = 'AGM invitation', memberName = 'Member', meeting = 'Meeting date not saved yet', venue, details, deadline, documents = [], agenda = [], signature, disclaimer, inviteUrl, voteUrl }: Props) => {
   const body = (details ?? '').replace(/^\s*dear[^\n]*\n/i, '').trim().replace(/\{\s*member[ _]name\s*\}/gi, memberName);
   return (
   <Html lang="en" dir="ltr">
@@ -29,6 +30,7 @@ const AgmInviteTest = ({ title = 'AGM invitation', memberName = 'Member', meetin
         <Text>Dear {memberName},</Text>
         <Text>You are invited to the {title}: <strong>{meeting}</strong>{venue ? ` at ${venue}` : ''}.</Text>
         {body ? <Text>{body.split('\n').map((line, i) => <React.Fragment key={i}>{i > 0 ? <br /> : null}{line}</React.Fragment>)}</Text> : null}
+        {agenda.length ? <Text><strong>Agenda</strong>{agenda.map((a, i) => <React.Fragment key={i}><br />{i + 1}. {a.title}{a.note ? ` (${a.note})` : ''}</React.Fragment>)}</Text> : null}
         {documents.map((doc, i) => <Text key={i}><Link href={doc.url}>{doc.name}</Link></Text>)}
         <Section>{inviteUrl ? <Button href={inviteUrl} style={action}>View invitation &amp; confirm attendance</Button> : <Text style={action}>View invitation &amp; confirm attendance</Text>}</Section>
         <Text>Your personal voting link works once and only for you.</Text>

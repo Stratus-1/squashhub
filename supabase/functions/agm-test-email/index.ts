@@ -23,7 +23,7 @@ Deno.serve(async (req) => {
     const parsed = schema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) return json({ error: 'Choose a ballot, member and test destination' }, 400);
     const input = parsed.data;
-    const { data: ballot, error: be } = await admin.from('agm_ballots').select('club_id,title,meeting_at,meeting_venue,meeting_details,deadline,documents,nomination_message,nominations_close_at').eq('id', input.ballot_id).maybeSingle();
+    const { data: ballot, error: be } = await admin.from('agm_ballots').select('club_id,title,meeting_at,meeting_venue,meeting_details,deadline,documents,agenda,nomination_message,nominations_close_at').eq('id', input.ballot_id).maybeSingle();
     if (be || !ballot) return json({ error: 'Ballot not found' }, 404);
     const { data: allowed, error: pe } = await admin.rpc('is_club_admin', { _user_id: auth.user.id, _club_id: ballot.club_id });
     if (pe || !allowed) return json({ error: 'Only this club’s admins can send AGM tests' }, 403);
@@ -77,7 +77,7 @@ Deno.serve(async (req) => {
     const { error: te } = await admin.from('agm_preview_tokens').insert({ token_hash: '\\x' + Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join(''), ballot_id: input.ballot_id, club_member_id: member.id });
     if (te) return json({ error: 'Could not create preview links' }, 500);
     const origin = /^https:\/\/[a-z0-9.-]+$/i.test(req.headers.get('Origin') ?? '') ? req.headers.get('Origin') : 'https://squashhub.co.za';
-    const templateData = { title: ballot.title, memberName: member.name, meeting: ballot.meeting_at ? format(ballot.meeting_at) : undefined, venue: ballot.meeting_venue, details: ballot.meeting_details, deadline: format(ballot.deadline), documents, inviteUrl: `${origin}/agm/${rawToken}`, voteUrl: `${origin}/vote/${rawToken}`, signature: { logo, lines }, disclaimer: club?.email_disclaimer ?? undefined };
+    const templateData = { title: ballot.title, memberName: member.name, meeting: ballot.meeting_at ? format(ballot.meeting_at) : undefined, venue: ballot.meeting_venue, details: ballot.meeting_details, deadline: format(ballot.deadline), documents, agenda: (Array.isArray(ballot.agenda) ? ballot.agenda : []).filter((a: any) => a && typeof a.title === 'string' && a.title.trim()).map((a: any) => ({ title: String(a.title), note: typeof a.note === 'string' ? a.note : undefined })), inviteUrl: `${origin}/agm/${rawToken}`, voteUrl: `${origin}/vote/${rawToken}`, signature: { logo, lines }, disclaimer: club?.email_disclaimer ?? undefined };
     // Send from the club's own mailbox (same settings as live club emails) when configured.
     const { data: smtp } = await admin.from('club_secrets').select('smtp_host,smtp_port,smtp_user,smtp_pass,sender_name,sender_email').eq('club_id', ballot.club_id).maybeSingle();
     if (smtp?.smtp_host && smtp?.smtp_user && smtp?.smtp_pass && smtp?.sender_email) {

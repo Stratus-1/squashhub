@@ -9,6 +9,8 @@ export type PaymentCategory = typeof paymentCategories[number]['value'];
 export type ClosedOrderLine = {
   id: string; orderId: string; orderNumber: number | null; name: string;
   method: string; total: number; date: string; division: string | null;
+  /** Closed tab this sale belongs to, when a card-machine tab can be reviewed for correction to the member account. */
+  correctableTabId?: string | null;
 };
 export function closedOrderTotals(lines: ClosedOrderLine[], method: PaymentCategory, venue: HistoryVenue) {
   const groups = new Map<string, ClosedOrderLine>();

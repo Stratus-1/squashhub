@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
+import { cn } from "@/lib/utils";
 import { Club, useUpdateClub } from "@/hooks/use-club";
 import { useClubSecrets, useUpdateClubSecrets } from "@/hooks/use-club-secrets";
 import { pulseShellyBleAuto, isBleFallbackAvailable } from "@/lib/shelly-ble-auto";
@@ -98,6 +100,24 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
   const updateSecrets = useUpdateClubSecrets();
   const { symbol: currencySymbol } = useClubCurrency();
   const [step, setStep] = useState("courts");
+  const [searchParams, setSearchParams] = useSearchParams();
+  // Booking rules are split into sections; the left-hand menu shows one at a time.
+  const ruleSections = [
+    { id: "hours", label: "Hours & daily limits", hint: "Slot length, opening hours, bookings per day, events" },
+    { id: "peak", label: "Peak hours", hint: "Busy times for each day" },
+    { id: "penalties", label: "Late cancellations & penalties", hint: "Peak-hour cancellations and no-shows" },
+    ...((club as any).lights_integration_enabled ? [{ id: "lights", label: "Lights & arrival check", hint: "Automatic lights and arrival check per court" }] : []),
+    { id: "balance", label: "Minimum balance", hint: "Credit needed before booking" },
+    { id: "visitors", label: "Visitor bookings", hint: "Rules for visitors and guests" },
+    { id: "messages", label: "Booking messages", hint: "Messages sent about bookings" },
+  ];
+  const ruleSection = ruleSections.find((x) => x.id === searchParams.get("rule"))?.id ?? "hours";
+  const setRuleSection = (id: string) => {
+    const next = new URLSearchParams(searchParams);
+    next.set("rule", id);
+    setSearchParams(next, { replace: true });
+  };
+  const ruleSectionClass = (id: string) => cn("space-y-4", ruleSection !== id && "hidden");
 
   const [rulesForm, setRulesForm] = useState({
     booking_slot_minutes: club.booking_slot_minutes ?? 30,
@@ -216,7 +236,25 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
 
 
       {step === "rules" && (
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+        <nav aria-label="Booking rule sections" className="flex gap-1.5 overflow-x-auto pb-1 lg:sticky lg:top-4 lg:w-60 lg:shrink-0 lg:flex-col lg:overflow-visible lg:pb-0">
+          {ruleSections.map((x) => {
+            const active = x.id === ruleSection;
+            return (
+              <button key={x.id} type="button" aria-current={active ? "page" : undefined} onClick={() => setRuleSection(x.id)}
+                className={cn(
+                  "shrink-0 rounded-md border px-3 py-2 text-left text-xs font-semibold transition-colors",
+                  active ? "border-primary bg-primary text-primary-foreground" : "bg-card text-foreground hover:bg-muted",
+                )}>
+                {x.label}
+                <span className={cn("hidden text-[10px] font-normal lg:block", active ? "text-primary-foreground/80" : "text-muted-foreground")}>{x.hint}</span>
+              </button>
+            );
+          })}
+        </nav>
+        {/* Every section stays mounted (hidden) so unsaved edits survive switching sections. */}
+        <div className="min-w-0 flex-1 space-y-4 lg:max-w-3xl">
+        <div className={ruleSectionClass("hours")}>
         {/* Booking Rules */}
         <Card className="p-4 space-y-4">
         <EditLock
@@ -364,18 +402,22 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
 
         </EditLock>
         </Card>
+        </div>
 
-        {/* 4. Peak hours per day — its own Edit / Save / Cancel */}
-        <PeakHoursCard club={club} />
+        {/* Peak hours per day — its own Edit / Save / Cancel */}
+        <div className={ruleSectionClass("peak")}><PeakHoursCard club={club} /></div>
 
-        {/* 5. Peak-hour cancellation & no-show penalty fees — opt-in */}
-        <PeakPenaltyCard club={club} />
-        <PeakNoShowPanel club={club} />
+        {/* Peak-hour cancellation & no-show penalty fees — opt-in */}
+        <div className={ruleSectionClass("penalties")}>
+          <PeakPenaltyCard club={club} />
+          <PeakNoShowPanel club={club} />
+        </div>
 
-        {/* 6. Lights with every booking + arrival check per court — all off by default */}
-        <LightsArrivalCard club={club} />
+        {/* Lights with every booking + arrival check per court — all off by default */}
+        <div className={ruleSectionClass("lights")}><LightsArrivalCard club={club} /></div>
 
         {/* Minimum booking balance — independent of lights */}
+        <div className={ruleSectionClass("balance")}>
         <Card className="p-4 space-y-3">
         <EditLock
           editing={balanceLock.editing}
@@ -436,10 +478,12 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
           <DefaultCreditNote clubId={club.id} />
         </EditLock>
         </Card>
+        </div>
 
-        <VisitorBookingRulesCard club={club} />
+        <div className={ruleSectionClass("visitors")}><VisitorBookingRulesCard club={club} /></div>
 
-        <BookingMessagesCard club={club} />
+        <div className={ruleSectionClass("messages")}><BookingMessagesCard club={club} /></div>
+        </div>
       </div>
       )}
 

@@ -25,7 +25,7 @@ export function TipTransferDialog({ clubId, from, staff, onClose }: { clubId: st
       const { error } = await supabase.rpc("bar_transfer_staff_tips" as any, { _club_id: clubId, _from: from.id, _to: to, _amount: n, _reason: reason.trim() });
       if (error) throw error;
       await Promise.all(["bar-staff-pay", "bar-staff-tips"].map(k => qc.invalidateQueries({ queryKey: [k] })));
-      toast.success(`Moved R${n.toFixed(2)} tips`); onClose();
+      toast.success(`Moved ${cur}${n.toFixed(2)} tips`); onClose();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Could not move tips"); } finally { setBusy(false); }
   }
   return <Dialog open={Boolean(from)} onOpenChange={o => { if (!o && !busy) onClose(); }}>

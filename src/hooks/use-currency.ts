@@ -1,6 +1,8 @@
 import { useMyClub } from "@/hooks/use-club";
 import { useClubContext } from "@/contexts/ClubContext";
 import { formatMoney as fmt, getCurrencyOption } from "@/lib/currency";
+import { useContext } from "react";
+import { ClubCurrencyScope } from "@/contexts/ClubCurrencyScope";
 
 /**
  * Returns the active club's currency + a bound `format(amount)` helper.
@@ -9,7 +11,8 @@ import { formatMoney as fmt, getCurrencyOption } from "@/lib/currency";
 export function useClubCurrency() {
   const { data } = useMyClub();
   const { club: ctxClub } = useClubContext();
-  const club: any = data?.club || ctxClub || null;
+  const venueCurrency = useContext(ClubCurrencyScope);
+  const club: any = venueCurrency || data?.club || ctxClub || null;
   const opt = getCurrencyOption(club?.currency_code);
   const symbol: string = club?.currency_symbol || opt.symbol;
   const code: string = (club?.currency_code || "ZAR").toUpperCase();

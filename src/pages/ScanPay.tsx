@@ -24,6 +24,7 @@ import { SEO } from "@/components/SEO";
 import { toast } from "sonner";
 import { Loader2, Minus, Plus, CreditCard, Wallet, CheckCircle2, ArrowLeft, ShoppingCart, X, Receipt, Store, ScanBarcode } from "lucide-react";
 import { formatMoney } from "@/lib/qr-shortcodes";
+import { ClubCurrencyScope } from "@/contexts/ClubCurrencyScope";
 import { rememberPayReturnTarget } from "@/lib/stitch-checkout";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { OrderForm, type Item as ShopItem } from "@/pages/ShopOrder";
@@ -942,6 +943,7 @@ export default function ScanPay() {
   const showLoginPrompt = !guestChosen && !isSignedInMember;
 
   return (
+    <ClubCurrencyScope.Provider value={{ currency_code: currency }}>
     <div className="min-h-screen bg-background pb-28">
       <SEO title={`${club.name} — Scan to pay`} description="Scan-to-pay bar and shop" path={`/s/${code}`} noIndex />
 
@@ -1689,5 +1691,6 @@ export default function ScanPay() {
         />
       )}
     </div>
+    </ClubCurrencyScope.Provider>
   );
 }

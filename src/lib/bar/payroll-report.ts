@@ -1,12 +1,14 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { formatMoney } from "@/lib/currency";
 
 export interface PayrollReportLine { name: string; basis?: string; quantity?: string; salary: number; tips: number }
 
-const r = (n: number) => `R ${n.toFixed(2)}`;
+export const payrollMoney = (n: number, currencyCode = "ZAR") => formatMoney(n, { currency_code: currencyCode });
 
 /** Paymaster report: what must be paid to each staff member for the month. */
-export function downloadPayrollReport(monthLabel: string, lines: PayrollReportLine[], processedOn = new Date()) {
+export function downloadPayrollReport(monthLabel: string, lines: PayrollReportLine[], processedOn = new Date(), currencyCode = "ZAR") {
+  const r = (n: number) => payrollMoney(n, currencyCode);
   const doc = new jsPDF();
   doc.setFontSize(14);
   doc.text(`Bar staff payroll — ${monthLabel}`, 14, 16);

@@ -1,4 +1,5 @@
-import { useClubCurrency } from "@/hooks/use-currency";
+import { ClubCurrencyScope } from "@/contexts/ClubCurrencyScope";
+import { getCurrencyOption } from "@/lib/currency";
 import { showBarChargeError } from "@/lib/bar-charge-toast";
 import { useBarTips } from "@/hooks/use-bar-tips";
 import { TipEditor } from "@/components/bar/TipEditor";
@@ -66,6 +67,7 @@ interface CounterTab {
 }
 
 interface Board {
+  currency_code?: string | null;
   tip_staff_id?: string;
   club_id: string;
   club_name: string;
@@ -243,7 +245,12 @@ export default function BarCounter() {
         _club_id: clubId,
       } as any);
       if (error) throw error;
-      return data as unknown as Board;
+      const counter = data as unknown as Board;
+      // The PIN venue, not a login's home club, owns the counter currency.
+      const { data: venue, error: venueError } = await (supabase as any).rpc("resolve_qr_short_code", { _code: code });
+      if (venueError) throw venueError;
+      if (!venue?.found || venue.club?.id !== counter.club_id) throw new Error("Could not confirm the counter's club currency. Please reopen the club menu.");
+      return { ...counter, currency_code: venue.club.currency_code || "ZAR" };
     },
   });
   // PIN-only devices receive the sellable menu from the authorised counter RPC.
@@ -349,7 +356,7 @@ export default function BarCounter() {
     [cart, board],
   );
 
-  const { symbol: cur } = useClubCurrency();
+  const cur = getCurrencyOption(board?.currency_code).symbol;
   const money = (n: number) => `${cur}${Number(n || 0).toFixed(2)}`;
   const invalidate = () => qc.invalidateQueries({ queryKey: ["bar-counter-board"] });
 
@@ -796,6 +803,7 @@ export default function BarCounter() {
 
   // ---- Board ------------------------------------------------------------
   return (
+    <ClubCurrencyScope.Provider value={{ currency_code: board.currency_code }}>
     <div className="min-h-screen bg-background pb-80 xl:pr-80">
       <SEO title="Bar counter" description="Open tabs at the bar counter" path="/bar/counter" noIndex />
 
@@ -1692,5 +1700,6 @@ export default function BarCounter() {
         </DialogContent>
       </Dialog>
     </div>
+    </ClubCurrencyScope.Provider>
   );
 }

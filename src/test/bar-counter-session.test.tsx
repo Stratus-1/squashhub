@@ -4,8 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import BarCounter from "@/pages/BarCounter";
 
-const mocks = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn() }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { ...mocks, rpc: (name: string, args: unknown) => name === "bar_counter_shift_status" ? Promise.resolve({ data: { club_id: "riverside", opening: "16:00:00", attendance: { id: "logged-shift", paid_start: "2026-10-23T14:00Z" }, shift: { kind: "normal", split_tips: false } }, error: null }) : mocks.rpc(name, args) } }));
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), currency: "ZAR" }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { ...mocks, rpc: (name: string, args: unknown) => name === "resolve_qr_short_code" ? Promise.resolve({ data: { found: true, club: { id: "riverside", currency_code: mocks.currency } }, error: null }) : name === "bar_counter_shift_status" ? Promise.resolve({ data: { club_id: "riverside", opening: "16:00:00", attendance: { id: "logged-shift", paid_start: "2026-10-23T14:00Z" }, shift: { kind: "normal", split_tips: false } }, error: null }) : mocks.rpc(name, args) } }));
 vi.mock("@/contexts/ClubContext", () => ({ useClubContext: () => ({ club: { id: "riverside" } }) }));
 vi.mock("@/hooks/use-club", () => ({ useMyClub: () => ({ data: null }) }));
 vi.mock("@/components/SEO", () => ({ SEO: () => null }));
@@ -27,7 +27,7 @@ function mount(path: string, client = new QueryClient({ defaultOptions: { querie
 }
 
 beforeEach(() => {
-  cleanup(); localStorage.clear(); vi.clearAllMocks();
+  cleanup(); localStorage.clear(); vi.clearAllMocks(); mocks.currency = "ZAR";
   const chain: Record<string, unknown> = {};
   for (const name of ["select", "eq", "is", "order", "limit"]) chain[name] = vi.fn(() => chain);
   chain.maybeSingle = vi.fn(async () => ({ data: { code: "river-menu" }, error: null }));
@@ -36,6 +36,16 @@ beforeEach(() => {
 });
 
 describe("counter personal PIN boundary", () => {
+  it("uses the PIN venue's dollar prices even with a different login club currency", async () => {
+    mocks.currency = "USD";
+    localStorage.setItem("sh.barcounter.token.river-menu", "first-session");
+    localStorage.setItem("sh.barcounter.operator.river-menu", "First barman");
+    mocks.rpc.mockImplementation(async (name: string) => ({ data: name === "bar_counter_board" ? { ...board, tabs: [{ tab_id: "dollar-tab", token: "d", guest_name: "Customer", status: "open", opened_at: new Date().toISOString(), total: 2, lines: [] }], items: [{ id: "energy", name: "Switch Energy Drink", price: 2, category: "energy", stock_qty: 10 }] } : false, error: null }));
+    mount("/s/river-menu/counter");
+    expect(await screen.findByText("$2.00")).toBeInTheDocument();
+    expect(screen.queryByText("R2.00")).toBeNull();
+  });
+
   async function addSecondBarman() {
     localStorage.setItem("sh.barcounter.token.river-menu", "first-session");
     localStorage.setItem("sh.barcounter.operator.river-menu", "First barman");

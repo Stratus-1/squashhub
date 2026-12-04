@@ -22,6 +22,8 @@ const Body = z.object({
   channels: z.array(z.enum(["email", "whatsapp"])).min(1).optional(),
   test_to: z.object({ email: z.string().trim().email().max(254).optional(), phone: z.string().trim().min(9).max(30).optional() }).optional(),
   resend: z.boolean().optional(),
+  // Labelled copies of a real (non-test) email, without the family's private link.
+  copy_to: z.array(z.string().trim().email().max(254)).max(3).optional(),
 });
 
 const sha256 = async (s: string) =>
@@ -86,7 +88,19 @@ Deno.serve(async (req) => {
           templateData: { clubName: org.name, title: (test ? "[TEST] " : "") + e.subject, recipientName: e.recipientName, messageBody: e.body, url: e.url, ctaLabel: e.ctaLabel, ctaAfterParagraph: e.ctaAfterParagraph, secondaryUrl: e.secondaryUrl, secondaryLabel: e.secondaryLabel },
         });
         out.email = sent.ok ? ((sent as any).sent === false ? "skipped: address is suppressed" : "sent") : `failed: ${(sent as any).error}`;
-        if (sent.ok && (sent as any).sent !== false && !test) await admin.from("junior_family_invites").update({ email_sent_at: new Date().toISOString() }).eq("id", inv.id);
+        if (sent.ok && (sent as any).sent !== false && !test) {
+          await admin.from("junior_family_invites").update({ email_sent_at: new Date().toISOString() }).eq("id", inv.id);
+          for (const cc of b.copy_to ?? []) {
+            const c = await sendAppEmail({
+              templateName: "club-notification", recipientEmail: cc.toLowerCase(), clubId: null, replyTo: b.leader.email,
+              idempotencyKey: `junior-family-${inv.id}-copy-${cc.toLowerCase()}-${Date.now()}`,
+              templateData: { clubName: org.name, title: `[COPY] ${e.subject}`, recipientName: e.recipientName,
+                messageBody: `This is a copy of the email sent to ${to.toLowerCase()}. The family's private link is left out of this copy.\n\n${e.body}`,
+                url: e.secondaryUrl, ctaLabel: e.secondaryLabel },
+            });
+            out[`copy ${cc}`] = c.ok ? "sent" : `failed: ${(c as any).error}`;
+          }
+        }
       }
     }
 

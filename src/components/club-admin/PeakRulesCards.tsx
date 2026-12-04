@@ -116,7 +116,7 @@ export function PeakPenaltyCard({ club }: { club: Club }) {
         }}
       >
         <div>
-          <h3 className="font-semibold text-sm">5. Peak-hour cancellation & no-show penalty fees</h3>
+          <h3 className="font-semibold text-sm">{lighting ? "5. Peak-hour cancellation & no-show penalty fees" : "5. Peak-hour late cancellations"}</h3>
           <p className="text-[11px] text-muted-foreground">
             Optional. Everything here is off until you switch it on. Late means inside one {slot}-minute slot before the booking starts — no grace period. Off-peak bookings are never affected.
           </p>
@@ -137,7 +137,9 @@ export function PeakPenaltyCard({ club }: { club: Club }) {
           )}
         </div>
 
-        <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
+        {/* Penalty fees exist only where SquashHub runs the court lights — hidden for other clubs. */}
+        {lighting && (
+        <div className="rounded-lg border p-3 space-y-2 bg-muted/30" data-testid="peak-penalty-fees">
           <div className="flex items-start justify-between gap-3">
             <Label className="text-xs font-semibold">Charge peak-hour penalty fees</Label>
             <Switch disabled={ro || !lighting} checked={lighting && f.peak_penalties_enabled} onCheckedChange={(v) => setF(p => ({ ...p, peak_penalties_enabled: v }))} />
@@ -179,6 +181,7 @@ export function PeakPenaltyCard({ club }: { club: Club }) {
             </div>
           )}
         </div>
+        )}
       </EditLock>
     </Card>
   );

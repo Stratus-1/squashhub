@@ -49,6 +49,12 @@
 
 A phone does not report its position when SquashHub is closed and the phone is in a pocket. So "arrived" is only automatic if the member has the app open at the club or opens the door with it. That is why the door-open and "I'm here" routes are included. True background detection is only possible in the installed Android/iPhone app and would be a later, separate step.
 
+## What changes on the day this goes live: nothing
+- Every new switch is off for every club and every court, including "Lights go on automatically with every booking". Members keep their own lights choice until a club admin switches that on.
+- No court is ticked for the arrival check, so no booking is released, no lights are switched off early and no penalty is raised anywhere.
+- The shared club location starts as a copy of each club's existing door coordinates, with the same distances, so doors behave exactly as today.
+- A club only sees a difference after its own admin switches something on, and each switch can be turned off again.
+
 ## Rollout (decided)
 - Built for all clubs, everything off by default; each club and each court is switched on separately.
 - First test at Gordons Bay (already on SquashHub Shelly lights), with the settings on and off. Then ready for Uitsig's installation.

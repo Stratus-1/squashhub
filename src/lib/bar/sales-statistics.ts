@@ -4,6 +4,7 @@ export type SalesBucket = 'open' | 'closed' | 'member' | 'direct';
 export type SalesLine = {
   id: string; groupId: string; name: string; item: string; division: string | null;
   quantity: number; total: number; createdAt: string; bucket: SalesBucket; operator: string | null;
+  paymentCorrectable?: boolean;
 };
 export const salesBuckets: { value: SalesBucket; label: string }[] = [
   { value: 'open', label: 'Open tabs' }, { value: 'closed', label: 'Closed tabs' },

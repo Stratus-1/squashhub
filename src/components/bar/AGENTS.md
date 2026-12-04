@@ -1,5 +1,7 @@
 # Bar rules
 
+- Closed terminal-tab corrections use `bar_payment_correction_preview` / `bar_correct_terminal_to_member` for the existing linked member, with bar.cashup/finance.enter authority, Chairman restrictions, reason, locks, fingerprint and audit; tips/online/ambiguous journals fail closed and stock/income are unchanged. Why: managers can correct a mistaken card button without reposting the sale.
+
 - Bar orders (`bar_orders`/lines/events) track fulfilment only; sales/stock are written once at submission via RPC and delivery never charges again; why: no double charging.
 - Club-sponsored stock uses `bar_club_use` (bar permission): a `club_use` movement via `bar_stock_apply` plus a journal moving cost from the item's division purchase expense to `club_stock_expense`; why: giveaways must cut stock without touching sales, cash-ups or tips.
 

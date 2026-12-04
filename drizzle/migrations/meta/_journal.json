@@ -4180,6 +4180,13 @@
       "when": 1796338397029,
       "tag": "0596_birth_date_without_player_record",
       "breakpoints": true
+    },
+    {
+      "idx": 597,
+      "version": "7",
+      "when": 1796364256825,
+      "tag": "0597_bar_terminal_to_member_correction",
+      "breakpoints": true
     }
   ]
 }

@@ -11,6 +11,8 @@ import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { PaymentCorrectionDialog } from './PaymentCorrectionDialog';
+import { canReviewPaymentCorrection } from '@/lib/bar/payment-correction';
 const PAGE_SIZE = 25;
 const periods: { value: HistoryPeriod; label: string }[] = [
   { value: '24-hours', label: 'Last 24 hours' }, { value: 'last-day', label: 'Last day' }, { value: 'week', label: 'Last seven days' },
@@ -21,7 +23,7 @@ type VisitorSale = {
   counter_operator_name: string | null;
   id: string; guest_tab_id: string | null; visitor_name: string | null; quantity: number; total: number; created_at: string; payment_status: string;
   bar_items: { name: string; division: string | null } | null;
-  bar_guest_tabs: { guest_name: string; operator_name: string | null; status: string } | null;
+  bar_guest_tabs: { guest_name: string; operator_name: string | null; status: string; settled_method: string | null; club_member_id: string | null } | null;
 };
 type MemberSale = {
   counter_operator_name: string | null;
@@ -46,6 +48,12 @@ export function ClosedTabsTab({ clubId }: { clubId: string }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [showDetails, setShowDetails] = useState(false);
   const [bucket, setBucket] = useState<string | null>(null);
+  const [correcting, setCorrecting] = useState<string | null>(null);
+  const { data: canCorrect = false } = useQuery({ queryKey: ['bar-can-correct-payment', clubId], queryFn: async () => {
+    const { data, error } = await supabase.rpc('bar_can_correct_payment', { _club_id: clubId });
+    if (error) throw error;
+    return data === true;
+  }});
   const range = barHistoryRange(period, now, from && format(from, 'yyyy-MM-dd'), to && format(to, 'yyyy-MM-dd'));
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ['bar-sales-statistics', clubId, range?.from, range?.to], enabled: !!clubId && !!range,
@@ -55,7 +63,7 @@ export function ClosedTabsTab({ clubId }: { clubId: string }) {
       const members: MemberSale[] = [];
       for (let offset = 0; ; offset += 250) {
         const { data, error } = await supabase.from('bar_visitor_sales')
-          .select('id,guest_tab_id,visitor_name,quantity,total,created_at,payment_status,counter_operator_name,bar_items(name,division),bar_guest_tabs(guest_name,operator_name,status)')
+          .select('id,guest_tab_id,visitor_name,quantity,total,created_at,payment_status,counter_operator_name,bar_items(name,division),bar_guest_tabs(guest_name,operator_name,status,settled_method,club_member_id)')
           .eq('club_id', clubId).gte('created_at', range.from).lt('created_at', range.to)
           .order('created_at', { ascending: false }).order('id').range(offset, offset + 249);
         if (error) throw error;
@@ -78,6 +86,7 @@ export function ClosedTabsTab({ clubId }: { clubId: string }) {
           division: sale.bar_items?.division ?? null, quantity: sale.quantity, total: Number(sale.total), createdAt: sale.created_at,
           bucket: !sale.guest_tab_id ? 'direct' : ['open', 'closing'].includes(sale.bar_guest_tabs?.status ?? 'open') ? 'open' : 'closed',
           operator: sale.counter_operator_name ?? null,
+          paymentCorrectable: canReviewPaymentCorrection(sale.bar_guest_tabs?.status ?? null, sale.bar_guest_tabs?.settled_method ?? null, sale.bar_guest_tabs?.club_member_id ?? null),
         })),
         ...members.map((sale): SalesLine => ({
           id: `member:${sale.id}`, groupId: `member:${sale.club_member_id}`, name: sale.club_members?.name ?? 'Member',
@@ -131,7 +140,7 @@ export function ClosedTabsTab({ clubId }: { clubId: string }) {
                 <span className="min-w-0 break-words">{group.name}{group.operator && <span className="block text-xs font-normal text-muted-foreground">Served by {group.operator}</span>}</span>
                 <span className="flex shrink-0 items-center gap-2">{money(group.total)}{expanded === group.id ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}</span>
               </Button>
-              {expanded === group.id && <div className="space-y-2 px-3 pb-3">{group.lines.map(line => <div key={line.id} className="flex justify-between gap-3 text-xs"><span className="min-w-0 break-words">{signedQuantity(line)} × {line.item}{line.total < 0 && ' (removed)'}<span className="block text-muted-foreground">{when(line.createdAt)} · {line.operator ? `Served by ${line.operator}` : 'No counter operator recorded'}</span></span><span className="shrink-0">{money(line.total)}</span></div>)}</div>}
+              {expanded === group.id && <div className="space-y-2 px-3 pb-3">{group.lines.map(line => <div key={line.id} className="flex justify-between gap-3 text-xs"><span className="min-w-0 break-words">{signedQuantity(line)} × {line.item}{line.total < 0 && ' (removed)'}<span className="block text-muted-foreground">{when(line.createdAt)} · {line.operator ? `Served by ${line.operator}` : 'No counter operator recorded'}</span></span><span className="shrink-0">{money(line.total)}</span></div>)}{canCorrect && group.lines.some(line => line.paymentCorrectable) && <Button variant="outline" size="sm" onClick={() => setCorrecting(group.id.slice(4))}>Correct card to member account</Button>}</div>}
             </div>)}
             {groups.length > PAGE_SIZE && <div className="flex flex-wrap items-center justify-between gap-2 text-xs"><span>{page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, groups.length)} of {groups.length}</span><div className="flex gap-2"><Button variant="outline" size="sm" disabled={page === 0} onClick={() => { setPage(page - 1); setExpanded(null); }}>Previous</Button><Button variant="outline" size="sm" disabled={(page + 1) * PAGE_SIZE >= groups.length} onClick={() => { setPage(page + 1); setExpanded(null); }}>Next</Button></div></div>}
           </div>}
@@ -142,5 +151,6 @@ export function ClosedTabsTab({ clubId }: { clubId: string }) {
               <div className="flex justify-between py-1.5 text-xs font-medium"><span>{stats.items.reduce((s, r) => s + r.quantity, 0)} items in total</span><span className="tabular-nums">{money(stats.total)}</span></div></div>}
         </div>
       </>}
+    {correcting && <PaymentCorrectionDialog clubId={clubId} tabId={correcting} onClose={() => setCorrecting(null)} />}
   </div>;
 }

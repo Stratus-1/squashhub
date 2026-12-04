@@ -24321,6 +24321,10 @@ export type Database = {
         Returns: string
       }
       _bar_order_json: { Args: { _order_id: string }; Returns: Json }
+      _bar_payment_correction_context: {
+        Args: { _club_id: string; _tab_id: string }
+        Returns: Json
+      }
       _bar_payroll_expense_month: {
         Args: { _club: string; _cutoff: string; _since: string }
         Returns: string
@@ -25425,6 +25429,7 @@ export type Database = {
         Returns: Json
       }
       bar_allow_negative_stock: { Args: { _club: string }; Returns: boolean }
+      bar_can_correct_payment: { Args: { _club_id: string }; Returns: boolean }
       bar_can_manage_pins: {
         Args: { _club_id: string; _user_id: string }
         Returns: boolean
@@ -25665,6 +25670,15 @@ export type Database = {
       bar_correct_staff_attendance: {
         Args: { _end: string; _id: string; _reason: string; _start: string }
         Returns: undefined
+      }
+      bar_correct_terminal_to_member: {
+        Args: {
+          _club_id: string
+          _expected: string
+          _reason: string
+          _tab_id: string
+        }
+        Returns: Json
       }
       bar_cost_of_sales: {
         Args: { _club: string; _from: string; _to: string }
@@ -25999,6 +26013,10 @@ export type Database = {
           _token?: string
         }
         Returns: undefined
+      }
+      bar_payment_correction_preview: {
+        Args: { _club_id: string; _tab_id: string }
+        Returns: Json
       }
       bar_post_sale_journal: {
         Args: {

@@ -1,6 +1,6 @@
 # Roadmap
 - [x] Highveld: Hein Hoft back to visitor; R45 bar items on his open QR tab "Heinrich"; his R100 Myburg 7's entry fee recorded as cash paid on 31 Oct 2026 (audited).
-- [ ] Highveld: eleven other Myburg 7's entrants still show R100 unpaid; waits on Willem whether to record them as cash on 31 Oct too.
+- [x] Highveld: all Myburg 7's entry fees (Hein + eleven others) recorded as cash paid on 31 Oct 2026, audited, no notices sent.
 - [x] Highveld: Gerrit Oosthuizen's R235 and R40 tabs moved to his member account through signed-in confirmation; both settled with payment-event audit and readback.
 - [x] Highveld: Hein Hoft changed from visitor to member with explicit approval and audit; current R45 tab charged through signed-in confirmation and verified settled, R500 allowance retained.
 - [x] Highveld: card-machine payments enabled with approval; Hein's older R265 settled as card-swiped through authorised action. Seven journal groups dated 31 October 2026, balanced R265 sales/bank gross plus configured R8.24 estimated fees; historical-payment audit added, actual confirmation retained as 5 December (Closed tabs displays confirmation day). No duplicate member charge; no Hein tabs remain open.

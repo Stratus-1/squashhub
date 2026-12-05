@@ -17,6 +17,7 @@ suite('bar payment correction server authority', () => {
     await sql.unsafe(readFileSync('scripts/tests/bar-payment-correction-bootstrap.sql', 'utf8'));
     await sql.unsafe(readFileSync('drizzle/migrations/0597_bar_terminal_to_member_correction.sql', 'utf8'));
     await sql.unsafe(readFileSync('drizzle/migrations/0602_bar_terminal_to_member_correction_with_tip.sql', 'utf8'));
+    await sql.unsafe(readFileSync('drizzle/migrations/0603_bar_terminal_correction_card_lines.sql', 'utf8'));
   });
   beforeEach(async () => {
     await sql.unsafe('TRUNCATE clubs,club_members,bar_items,club_bar_settings,bar_guest_tabs,bar_visitor_sales,bar_tips,club_journal_entries,bar_cash_ups,audit_events,bar_tab_payment_events');
@@ -26,8 +27,8 @@ suite('bar payment correction server authority', () => {
     await sql`INSERT INTO bar_items(id) VALUES(${item})`;
     await sql`INSERT INTO club_bar_settings(club_id) VALUES(${club})`;
     await sql`INSERT INTO bar_guest_tabs(id,club_id,club_member_id,status,settled_method,opened_at,closed_at) VALUES(${tab},${club},${member},'settled','terminal',${at},${at})`;
-    await sql`INSERT INTO bar_visitor_sales(id,club_id,guest_tab_id,bar_item_id,total,payment_status,payment_method,created_at) VALUES(gen_random_uuid(),${club},${tab},${item},100,'paid','terminal',${at})`;
-    await sql`INSERT INTO club_journal_entries(club_id,journal_ref,account,debit,credit) SELECT ${club},md5(${club}||':tab:'||${tab}||':terminal:'||created_at::text)::uuid,'bank_current',100,0 FROM bar_visitor_sales`;
+    await sql`INSERT INTO bar_visitor_sales(id,club_id,guest_tab_id,bar_item_id,total,payment_status,payment_method,created_at) VALUES(gen_random_uuid(),${club},${tab},${item},100,'paid','card',${at})`;
+    await sql`INSERT INTO club_journal_entries(club_id,journal_ref,account,debit,credit) SELECT ${club},md5(${club}||':tab:'||${tab}||':card:'||created_at::text)::uuid,'bank_current',100,0 FROM bar_visitor_sales`;
     await sql`INSERT INTO club_journal_entries(club_id,journal_ref,account,debit,credit) SELECT ${club},journal_ref,'bar_income',0,100 FROM club_journal_entries`;
     await sql`INSERT INTO club_journal_entries(club_id,journal_ref,account,debit,credit) SELECT ${club},journal_ref,'gateway_fees',3,0 FROM club_journal_entries WHERE account='bar_income'`;
     await sql`INSERT INTO club_journal_entries(club_id,journal_ref,account,debit,credit) SELECT ${club},journal_ref,'bank_current',0,3 FROM club_journal_entries WHERE account='gateway_fees'`;
@@ -79,6 +80,12 @@ suite('bar payment correction server authority', () => {
     await sql`SELECT set_config('test.user','',false)`;
     await expect(preview()).rejects.toThrow('permission');
     expect((await sql`SELECT has_function_privilege('anon','bar_correct_terminal_to_member(uuid,uuid,text,text)','EXECUTE') allowed`)[0].allowed).toBe(false);
+  });
+  it('refuses a card-machine tab holding an online card line or a cash line', async () => {
+    await sql`UPDATE bar_visitor_sales SET payment_reference='online-ref-1'`;
+    await expect(preview()).rejects.toThrow('other or unfinished');
+    await sql`UPDATE bar_visitor_sales SET payment_reference=NULL,payment_method='cash'`;
+    await expect(preview()).rejects.toThrow('other or unfinished');
   });
   it('refuses online payments', async () => { await sql`UPDATE bar_guest_tabs SET settled_method='online'`; await expect(preview()).rejects.toThrow('card-machine'); });
   const tipId = '66666666-6666-4666-8666-666666666666';

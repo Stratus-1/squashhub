@@ -415,7 +415,7 @@ export default function ScanPay() {
     const redirect = (res as any)?.redirect_url;
     if (!redirect) throw new Error("Card payment could not be started");
     const total = shopPrice(Number(shopOrderItem.price), shopOrderItem.order_options) * lines.length;
-    if ((res as any)?.sale_id) localStorage.setItem(PENDING_SALE_KEY, JSON.stringify({ saleId: (res as any).sale_id, itemName: shopOrderItem.name, total, code, ts: Date.now(), tab: true }));
+    if ((res as any)?.sale_id) localStorage.setItem(PENDING_SALE_KEY, JSON.stringify({ saleId: (res as any).sale_id, itemName: shopOrderItem.name, total, code, ts: Date.now(), tab: true, shopOrder: { itemName: shopOrderItem.name, count: lines.length, amount: formatMoney(total, currency) } }));
     window.location.assign(String(redirect));
   };
   const bump = (id: string, delta: number) => {

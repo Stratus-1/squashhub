@@ -22,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { placeMemberCounterOrder } from "@/lib/bar/member-tab-handoff";
 import { shopPrice, shopSpecial } from "@/lib/shop/special-price";
 import { showBarChargeError } from "@/lib/bar-charge-toast";
+import { isUnpaidQrAttempt } from "@/lib/shop/order-payment";
 import {
   BACK_NAME_MAX, lineError, orderTotal, parseGarmentOptions, sizeCounts,
   type GarmentLine, type GarmentOptions,
@@ -268,9 +269,9 @@ export function OrderForm({ item, opts, clubId, memberId, memberName, money, onD
       <Button variant="outline" className="w-full gap-2" disabled={lines.length >= 20} onClick={() => setLines(p => [...p, blank()])}><Plus className="w-4 h-4" />Add another {unit}</Button>
       <Card className="p-4 flex items-center justify-between gap-3">
         <div><div className="text-sm text-muted-foreground">{lines.length} {unit}{lines.length > 1 ? "s" : ""}</div><div className="text-xl font-semibold">{money(total)}</div></div>
-        <Button disabled={busy} onClick={submit}>{busy ? "Saving…" : "Order and pay"}</Button>
+        <Button disabled={busy} onClick={submit}>{busy ? (onPlace ? "Opening card payment…" : "Saving…") : onPlace ? "Pay now to place order" : "Order and pay"}</Button>
       </Card>
-      <p className="text-xs text-muted-foreground">{onPlace ? "Your order is only placed once it is paid online by card." : "Your order is only placed once it is paid by card/EFT or accepted on your member account."}</p>
+      <p className="text-xs text-muted-foreground">{onPlace ? "Nothing is ordered until your card payment is confirmed. You will see a confirmation after paying." : "Your order is only placed once it is paid by card/EFT or accepted on your member account."}</p>
 
       <Dialog open={!!chart} onOpenChange={o => !o && setChartFit(null)}>
         <DialogContent className="max-w-lg">
@@ -302,7 +303,9 @@ function ClubOrders({ clubId, items, money }: { clubId: string; items: Item[]; m
     },
   });
   const rows = allRows.filter(r => itemFilter === "all" || r.bar_item_id === itemFilter);
-  const shown = rows.filter(r => filter === "all" || (filter === "open" ? !["collected", "cancelled"].includes(r.status) : r.status === filter));
+  // QR checkouts without a confirmed payment are not orders: they are listed apart, never among the orders.
+  const unpaidQr = rows.filter(isUnpaidQrAttempt);
+  const shown = rows.filter(r => !isUnpaidQrAttempt(r) && (filter === "all" || (filter === "open" ? !["collected", "cancelled"].includes(r.status) : r.status === filter)));
   const setStatus = async (id: string, status: string) => {
     const { error } = await (supabase as any).rpc("shop_set_order_status", { _order_id: id, _status: status });
     if (error) { toast.error(error.message); return; }
@@ -372,6 +375,23 @@ function ClubOrders({ clubId, items, money }: { clubId: string; items: Item[]; m
         ))}
       </Card>
       <p className="text-xs text-muted-foreground">Cancelling an order doesn't refund it. Refund through the bar as usual.</p>
+      {unpaidQr.length > 0 && (
+        <details className="rounded-md border">
+          <summary className="cursor-pointer p-3 text-sm font-medium">QR payment not confirmed — not orders ({unpaidQr.length})</summary>
+          <p className="px-3 pb-2 text-xs text-muted-foreground">These people started a QR order but no card payment was confirmed, so nothing was ordered. They become orders automatically if the payment is confirmed.</p>
+          <div className="divide-y border-t">
+            {unpaidQr.map(r => (
+              <div key={r.id} className="p-3 flex items-center justify-between gap-2">
+                <div>
+                  <div className="font-medium">{r.guest_name || "Customer"} · {r.guest_phone ?? ""}{usesBackName(r.bar_item_id) && r.back_name ? ` — "${r.back_name}"` : ""}</div>
+                  <div className="text-xs text-muted-foreground">{fitLabel(items, r.bar_item_id, r.fit)} {r.size} · {money(Number(r.unit_price))} · {format(new Date(r.created_at), "d MMM yyyy")}</div>
+                </div>
+                <Button size="sm" variant="outline" onClick={() => setStatus(r.id, "cancelled")}>Remove</Button>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
     </div>
   );
 }

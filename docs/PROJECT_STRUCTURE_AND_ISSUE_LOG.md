@@ -1,3 +1,7 @@
+## 2026-12-05 — Cash-up completion date confused with covered period
+- Till history and management report now lead with “Cash-up done” and the weekday/date/time; staff name and “Period covered” are separate. Optional corrected accounting dates retain their own label. Completion times use Johannesburg time through one shared formatter. The till table scrolls within its container on phones.
+- Presentation only: no cash-ups, cutoffs, balances, sales, permissions or payroll changed; web/PWA/native share the display. Seven cash-up date/reconciliation/edit tests pass after repairing the edit test's missing permission/currency mocks and fixed fixture date. Signed-in Uitsig report and detail verified with real records on desktop and 384px phone; build OK. Preview only.
+
 ## 2026-12-04 — St John's PIN counter showed rand instead of dollars
 - Symptom: St John's Harare counter showed R2.00 energy drinks and rand tab totals despite its saved USD setting. Finding: the counter used the signed-in/home-club currency hook; a PIN-only venue on the main address defaulted to rand.
 - Fix: counter board loading resolves the existing public menu's currency and verifies its club matches the PIN-authorised board. Prices and totals use that currency, with a local currency scope shared by tips, cash-up and other counter dialogs. No prices, balances, payments, staff authority or club settings changed; no schema changes.

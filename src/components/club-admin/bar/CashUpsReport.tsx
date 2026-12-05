@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { cashUpDateLabel } from "@/lib/bar/cash-up-date";
+import { cashUpCompletedAt, cashUpDateLabel } from "@/lib/bar/cash-up-date";
 import { isTipPayoutInput, validTipPayout } from "@/lib/bar/tips";
 import { Checkbox } from "@/components/ui/checkbox";
 import { rpcExt } from "@/lib/supabase-ext";
@@ -121,7 +121,7 @@ export function CashUpsReport({ clubId }: { clubId: string }) {
         <td className="text-right tabular-nums">{out ? R(out) : "—"}</td><td className="text-right tabular-nums font-medium">{R(should)}</td>
         <td className="text-right pl-2">{actual}</td></tr>;
     return <div className="space-y-4 text-xs">
-      <p className="text-muted-foreground">Shift from <strong>{when(c.period_start)}</strong> to <strong>{when(c.period_end)}</strong>{c.closed_by_name ? ` · closed by ${c.closed_by_name}` : ""}</p>
+      <div><p className="font-semibold">Cash-up done: {cashUpCompletedAt(c.period_end)}</p><p className="text-muted-foreground">Period covered: <strong>{when(c.period_start)}</strong> → <strong>{when(c.period_end)}</strong>{c.closed_by_name ? ` · closed by ${c.closed_by_name}` : ""}</p></div>
       <div className="overflow-x-auto"><h4 className="font-semibold mb-1">Reconciliation</h4>
         <table className="w-full"><thead><tr className="border-b"><th className="text-left py-1">Payment type</th><th className="text-right">Sales</th><th className="text-right">Tips</th><th className="text-right">Tips paid in cash</th><th className="text-right">Should be</th><th className="text-right pl-2">Actual</th></tr></thead>
           <tbody>
@@ -179,9 +179,9 @@ export function CashUpsReport({ clubId }: { clubId: string }) {
         : all.error ? <p role="alert" className="text-destructive">{(all.error as Error).message}</p>
         : !rows.length ? <p className="text-muted-foreground">No cash-ups in this period.</p>
         : <div className="overflow-x-auto"><table className="w-full">
-          <thead><tr className="border-b"><th className="text-left py-1">Shift</th><th className="text-left">By</th><th className="text-right">Sales</th><th className="text-right">Opening cash</th><th className="text-right">Cash should be</th><th className="text-right">Closing (counted)</th><th className="text-right">Difference</th><th /></tr></thead>
+          <thead><tr className="border-b"><th className="text-left py-1">Cash-up</th><th className="text-left">By</th><th className="text-right">Sales</th><th className="text-right">Opening cash</th><th className="text-right">Cash should be</th><th className="text-right">Closing (counted)</th><th className="text-right">Difference</th><th /></tr></thead>
           <tbody>{rows.map(c => { const f = cashUpFigures(c, prevOf(c)); const d = Number(c.counted_cash) - f.cashShould + Number(c.card_counted ?? f.cardShould) - f.cardShould; return <tr key={c.id} className="border-b">
-            <td className="py-1">{cashUpDateLabel(c.totals?.cash_up_date) && <div className="font-semibold">{cashUpDateLabel(c.totals?.cash_up_date)}</div>}{when(c.period_start)} → {when(c.period_end)}</td>
+            <td className="py-1 min-w-56"><div className="font-semibold">Cash-up done: {cashUpCompletedAt(c.period_end)}</div><div className="text-muted-foreground">Period covered: {when(c.period_start)} → {when(c.period_end)}</div>{cashUpDateLabel(c.totals?.cash_up_date) && <div className="text-muted-foreground">Accounting date: {cashUpDateLabel(c.totals?.cash_up_date)}</div>}</td>
             <td>{c.closed_by_name ?? "—"}</td>
             <td className="text-right tabular-nums">{R(c.totals?.total_sales)}</td>
             <td className="text-right tabular-nums">{R(f.opening)}</td>

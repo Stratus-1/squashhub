@@ -1,10 +1,15 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CashUpsReport } from "@/components/club-admin/bar/CashUpsReport";
 const mocks = vi.hoisted(() => ({ rpc: vi.fn(), amount: 40, fail: false }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: mocks.rpc } }));
+vi.mock("@/hooks/use-club-permissions", () => ({ useHasPermission: () => true }));
+vi.mock("@/hooks/use-currency", () => ({ useClubCurrency: () => ({ symbol: "R" }) }));
+afterEach(() => vi.useRealTimers());
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-22T12:00:00Z"));
   mocks.amount = 40; mocks.fail = false;
   mocks.rpc.mockReset().mockImplementation(async (name: string, args: Record<string, unknown>) => {
     if (name === "bar_cash_up_admin_correct_full") {

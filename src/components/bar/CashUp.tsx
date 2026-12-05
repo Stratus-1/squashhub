@@ -11,7 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useIsSuperAdmin } from "@/hooks/use-club";
 import { CashUpsReport } from "@/components/club-admin/bar/CashUpsReport";
 import { isTipPayoutInput, validTipPayout } from "@/lib/bar/tips";
-import { cashUpDateLabel } from "@/lib/bar/cash-up-date";
+import { cashUpCompletedAt, cashUpDateLabel } from "@/lib/bar/cash-up-date";
 export { cashUpDateLabel } from "@/lib/bar/cash-up-date";
 
 interface MethodTotal { sales: number; tips: number; count: number }
@@ -162,8 +162,8 @@ export function CashUp({ clubId, token = null, tipsEnabled }: { clubId: string; 
     <section className="space-y-2" aria-label="Previous cash-ups"><h3 className="text-sm font-semibold">Previous cash-ups</h3>
       {isSuperAdmin && <Button size="sm" variant="outline" onClick={() => setManageHistory(v => !v)} aria-expanded={manageHistory}>View / edit cash-ups</Button>}
       {isSuperAdmin && manageHistory && <CashUpsReport clubId={clubId} />}
-      {!history.data?.length ? <p className="text-muted-foreground">None yet.</p> : <table className="w-full"><thead><tr className="border-b"><th className="text-left py-1">Shift</th><th className="text-right">Sales</th><th className="text-right">Tips paid</th><th className="text-right">Expected cash</th><th className="text-right">Counted</th><th className="text-right">Difference</th></tr></thead>
-        <tbody>{history.data.map(h => <tr key={h.id} className="border-b"><td className="py-1">{cashUpDateLabel(h.totals?.cash_up_date) && <div className="font-semibold">{cashUpDateLabel(h.totals?.cash_up_date)}</div>}{when(h.period_start)} → {when(h.period_end)}{h.closed_by_name ? ` · ${h.closed_by_name}` : ""}</td><td className="text-right tabular-nums">{R(h.totals?.total_sales)}</td><td className="text-right tabular-nums">{R(h.totals?.tip_payouts)}</td><td className="text-right tabular-nums">{R(h.expected_cash)}</td><td className="text-right tabular-nums">{R(h.counted_cash)}</td><td className={`text-right tabular-nums ${Number(h.variance) ? "text-destructive" : ""}`}>{R(h.variance)}{h.written_off ? Number(h.variance) > 0 ? " · surplus recorded" : Number(h.variance) < 0 ? " · shortfall recorded" : " · reconciled" : ""}</td></tr>)}</tbody></table>}
+      {!history.data?.length ? <p className="text-muted-foreground">None yet.</p> : <div className="overflow-x-auto"><table className="w-full"><thead><tr className="border-b"><th className="text-left py-1">Cash-up</th><th className="text-right">Sales</th><th className="text-right">Tips paid</th><th className="text-right">Expected cash</th><th className="text-right">Counted</th><th className="text-right">Difference</th></tr></thead>
+        <tbody>{history.data.map(h => <tr key={h.id} className="border-b"><td className="py-1 min-w-56"><div className="font-semibold">Cash-up done: {cashUpCompletedAt(h.period_end)}</div>{h.closed_by_name && <div>By {h.closed_by_name}</div>}<div className="text-muted-foreground">Period covered: {when(h.period_start)} → {when(h.period_end)}</div>{cashUpDateLabel(h.totals?.cash_up_date) && <div className="text-muted-foreground">Accounting date: {cashUpDateLabel(h.totals?.cash_up_date)}</div>}</td><td className="text-right tabular-nums">{R(h.totals?.total_sales)}</td><td className="text-right tabular-nums">{R(h.totals?.tip_payouts)}</td><td className="text-right tabular-nums">{R(h.expected_cash)}</td><td className="text-right tabular-nums">{R(h.counted_cash)}</td><td className={`text-right tabular-nums ${Number(h.variance) ? "text-destructive" : ""}`}>{R(h.variance)}{h.written_off ? Number(h.variance) > 0 ? " · surplus recorded" : Number(h.variance) < 0 ? " · shortfall recorded" : " · reconciled" : ""}</td></tr>)}</tbody></table></div>}
     </section>
   </div>;
 }

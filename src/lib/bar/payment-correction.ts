@@ -12,6 +12,6 @@ export function canReviewPaymentCorrection(status: string | null, method: string
 }
 
 export type PaymentCorrectionPreview = {
-  member_name: string; amount: number; card_fee_reversed: number;
+  member_name: string; amount: number; tip_amount: number; tip_staff_name: string | null; card_fee_reversed: number;
   current_owing: number; projected_owing: number; cash_up_count: number; expected: string;
 };

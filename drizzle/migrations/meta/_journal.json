@@ -4215,6 +4215,13 @@
       "when": 1796386944072,
       "tag": "0601_agm_agenda_until_completed",
       "breakpoints": true
+    },
+    {
+      "idx": 602,
+      "version": "7",
+      "when": 1796449329576,
+      "tag": "0602_bar_terminal_to_member_correction_with_tip",
+      "breakpoints": true
     }
   ]
 }

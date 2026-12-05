@@ -48,10 +48,11 @@ export function PaymentCorrectionDialog({ clubId, tabId, onClose }: { clubId: st
         <dl className="space-y-2 text-sm">
           <div className="flex justify-between gap-3"><dt>Member</dt><dd className="text-right font-medium">{p.member_name}</dd></div>
           <div className="flex justify-between gap-3"><dt>Charge to account</dt><dd>{money(p.amount)}</dd></div>
+          {p.tip_amount > 0 && <div className="flex justify-between gap-3"><dt>Tip also charged to account{p.tip_staff_name ? ` (${p.tip_staff_name})` : ''}</dt><dd>{money(p.tip_amount)}</dd></div>}
           <div className="flex justify-between gap-3"><dt>Card fee reversed</dt><dd>{money(p.card_fee_reversed)}</dd></div>
           <div className="flex justify-between gap-3"><dt>Account balance after</dt><dd>{money(p.projected_owing)}{p.projected_owing < 0 ? ' credit' : ' owing'}</dd></div>
         </dl>
-        <p className="text-xs text-muted-foreground">Sale items, prices, stock and serving staff stay unchanged. The correction is recorded with your name and reason.</p>
+        <p className="text-xs text-muted-foreground">Sale items, prices, stock and serving staff stay unchanged.{p.tip_amount > 0 ? ' The staff member keeps the tip.' : ''} The correction is recorded with your name and reason.</p>
         {p.cash_up_count > 0 && <p className="text-xs text-destructive">The saved cash-up’s expected card and member-account totals will change. Counted cash and card amounts stay as entered; review them in View / edit cash-up if needed.</p>}
         <div className="space-y-2"><Label htmlFor="payment-correction-reason">Reason for correction</Label><Textarea id="payment-correction-reason" value={reason} maxLength={500} onChange={e => setReason(e.target.value)} disabled={save.isPending} /></div>
       </>}

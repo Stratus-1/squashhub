@@ -1,3 +1,8 @@
+## 2026-12-05 — Card-to-member-account correction refused tabs with tips
+- Uitsig treasurer's screenshot: "Tabs with tips need a separate reviewed correction". Owner chose that the tip moves to the member's account with the sale.
+- Fix (migration 0602): a completed card tip is debited to the member (bank credited), any tip card fee reversed, `bar_tips.method` becomes member_account with status still earned (staff balance and bar income untouched), saved cash-up tip totals shift from card to member account, and the account limit counts sale plus tip. Non-card, unfinished or mismatched tips still fail closed. Dialog shows the tip line.
+- Guard: 19 tests on the disposable PostgreSQL fixture (run the server as the `lovable` OS user; initdb refuses root). Not exercised on a real tab.
+
 ## 2026-12-05 — Cash-up completion date confused with covered period
 - Till history and management report now lead with “Cash-up done” and the weekday/date/time; staff name and “Period covered” are separate. Optional corrected accounting dates retain their own label. Completion times use Johannesburg time through one shared formatter. The till table scrolls within its container on phones.
 - Presentation only: no cash-ups, cutoffs, balances, sales, permissions or payroll changed; web/PWA/native share the display. Seven cash-up date/reconciliation/edit tests pass after repairing the edit test's missing permission/currency mocks and fixed fixture date. Signed-in Uitsig report and detail verified with real records on desktop and 384px phone; build OK. Preview only.

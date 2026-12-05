@@ -10,7 +10,7 @@ CREATE TABLE bar_items(id uuid PRIMARY KEY,division text DEFAULT 'bar',stock_uni
 CREATE TABLE club_bar_settings(club_id uuid,shop_allow_member_debit boolean DEFAULT true,bar_allow_member_debit boolean DEFAULT true);
 CREATE TABLE bar_guest_tabs(id uuid PRIMARY KEY,club_id uuid,club_member_id uuid,status text,settled_method text,opened_at timestamptz,closed_at timestamptz,payment_confirmed_at timestamptz);
 CREATE TABLE bar_visitor_sales(id uuid PRIMARY KEY,club_id uuid,guest_tab_id uuid,bar_item_id uuid,total numeric,payment_status text,payment_method text,payment_reference text,created_at timestamptz);
-CREATE TABLE bar_tips(id uuid PRIMARY KEY,tab_id uuid,status text);
+CREATE TABLE bar_tips(id uuid PRIMARY KEY,tab_id uuid,status text,club_id uuid,amount numeric,method text,club_member_id uuid,staff_name text);
 CREATE TABLE club_journal_entries(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),club_id uuid,journal_ref uuid,account gl_account,debit numeric,credit numeric,description text,club_member_id uuid,created_at timestamptz DEFAULT now());
 CREATE TABLE bar_cash_ups(id uuid PRIMARY KEY,club_id uuid,period_start timestamptz,period_end timestamptz,totals jsonb,expected_cash numeric,counted_cash numeric,card_counted numeric,card_expected numeric,variance numeric,written_off boolean DEFAULT false);
 CREATE TABLE audit_events(id uuid DEFAULT gen_random_uuid(),club_id uuid,actor_user_id uuid,entity_type text,entity_id uuid,action text,reason text,before_data jsonb,after_data jsonb);
@@ -29,5 +29,5 @@ BEGIN
  RETURN $3;
 END $$;
 CREATE FUNCTION _bar_cash_up_reconcile_saved(uuid,boolean) RETURNS void LANGUAGE sql AS $$
- UPDATE bar_cash_ups SET card_expected=(totals#>>'{methods,card_bar,sales}')::numeric,variance=card_counted-(totals#>>'{methods,card_bar,sales}')::numeric WHERE id=$1
+ UPDATE bar_cash_ups SET card_expected=(totals#>>'{methods,card_bar,sales}')::numeric+coalesce((totals#>>'{methods,card_bar,tips}')::numeric,0),variance=card_counted-(totals#>>'{methods,card_bar,sales}')::numeric-coalesce((totals#>>'{methods,card_bar,tips}')::numeric,0) WHERE id=$1
 $$;

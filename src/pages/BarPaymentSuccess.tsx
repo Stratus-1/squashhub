@@ -121,7 +121,7 @@ export default function BarPaymentSuccess() {
             <CheckCircle2 className="h-12 w-12 mx-auto text-emerald-600" />
             <h1 className="text-xl font-semibold">Payment confirmed — your order is placed.</h1>
             <p className="text-base font-medium">{orderLine}</p>
-            <p className="text-sm text-muted-foreground">Paid by card. The club has your order and will let you know when it is ready for collection.</p>
+            <p className="text-sm text-muted-foreground">Paid by card. The club has received your order.</p>
             {back}
           </>
         ) : status === "paid" ? (

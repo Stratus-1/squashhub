@@ -446,3 +446,5 @@
 - [x] Built for all clubs, everything off: one Club location (IoT / Shelly), "Lights go on automatically with every booking", arrival check per court with minutes / lights off / open slot, "I'm here" banner, door opening counts, admin Mark arrived / Restore, release with in-app notice, minutes-used lights fee and existing peak no-show penalty. Rules trialled on Gordons Bay data and undone; screens not checked signed in, no real lights switched.
 - [ ] Test at Gordons Bay with Willem (switch on per court), then Uitsig after its Shelly installation and move off GoBook.
 - [ ] Willem to confirm: penalty stays peak-time only (as built) or any time of day.
+- [ ] Uitsig R784 card swipe ~19:23: no matching record in the last 3 weeks; waiting on Willem for the date
+- [ ] Bar payment correction refused for tabs with tips (Deon's screenshot): explain; extend only if Willem approves

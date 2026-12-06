@@ -14,7 +14,7 @@
 - [x] Tournament standings: per-team "Winner" badge reads "Top position" until that group is finished (category winner separate).
 - [x] Standings log download: compact PDF and formatted Excel for Classic Log and Round-Robin Progression (log only), with current champion / Wooden Spooner at the top.
 - [x] Uitsig No Frills Saturday 5 Dec 2026: all 36 games allocated per the revised CA tab and released; no messages sent.
-- [ ] Limpopo family rollout: 19 families / 26 children, 19 pre-linked to existing club records; all 19 review-file links match valid invitations expiring 2 Jan 2027. Tharina's two daughters are verified as registered at Polokwane with DOB, consent and her login. Tharina's administration contact is added alongside Vian's in email + WhatsApp; 12 tests passed, sender deployed and a fresh test email + WhatsApp accepted for Willem only, with no family send stamps. Send only after Willem reviews every family email/link and gives final approval. Sixteen remaining families can receive both channels, Refilwe Mokwele email only, and the Peta family still needs email + cell. Julize's inclusion still needs confirmation.
+- [x] Limpopo family rollout: Willem approved "Send 17, include Julize" on 6 Dec; 17 families sent at 17:41 UTC (17 emails, 16 WhatsApps; Refilwe Mokwele email only, no cell). Tharina already registered. Still open: Peta family (Ngoato, Phenyo) has no email or cell, not contacted.
 - [x] Limpopo: Louis Trichardt Tennis Club added to Limpopo Junior Squash list; Richter Myburgh tied to his existing record (19 of 26 now pre-linked).
 - [x] Junior family link logins: parent login holds the children; a child can be given their own email/login; parent stays on record (0582). Not built: a parent screen for children who moved to their own login (only shown on the family link while it is valid).
 - [x] Audit all 151 No Frills fixtures: 150 allocated, one pending Bradley clash choice; no existing court/player overlaps, results/releases/messages unchanged.
@@ -435,7 +435,7 @@
 
 ## Limpopo junior family messages (3 Dec 2026)
 - [x] Wording: Vian's contact details approved; WhatsApp carries the private link; explains everything runs on SquashHub, register under your club, linked to Limpopo Junior Squash; club address when known, else SquashHub. Sender built and deployed.
-- [ ] Test copy to Willem only (hkftservices@gmail.com, 083 375 9003): not sent yet, needs Willem signed in to the preview. Send to the 18 families only after his OK.
+- [x] Test copy to Willem sent 6 Dec; families sent after his OK (see Limpopo family rollout above).
 
 - [x] Fee category qualifying ages (pensioner default 60, Nelspruit 65, scholar under 19) + committee warning on the Members page (3 Dec 2026). Rule tested; screen not checked signed in.
 - [x] Renewal age run (3 Dec 2026): per category "At the age limit, move members to"; list on Members page from one month before renewal; committee approves, audited, category change only. Rule tested and list query tried read-only; approval and screens not exercised signed in.

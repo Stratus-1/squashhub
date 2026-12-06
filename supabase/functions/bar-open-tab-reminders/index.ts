@@ -1,10 +1,12 @@
-// Reminds the owner of a bar tab that is still open after midnight
-// (Johannesburg) to come and close it. Channels are chosen per club in
+// Reminds the owner of a bar tab that is still open from an earlier day
+// (Johannesburg) to come and close it. Runs hourly; each club picks its send
+// hour, the gap between reminders and the most reminders per tab (schedule.ts). Channels are chosen per club in
 // club_bar_settings (open_tab_reminder_whatsapp/sms/email, all off by default).
 // One reminder per tab, per day, per channel (unique row in
 // bar_open_tab_reminders), so repeated runs never double-send.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { isSendHour, reminderDue } from "./schedule.ts";
 
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -17,16 +19,19 @@ Deno.serve(async (req) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
   const today = jhbToday();
+  const hourNow = new Date(Date.now() + 2 * 3600_000).getUTCHours();
   const startOfTodayUtc = new Date(`${today}T00:00:00+02:00`).toISOString();
 
   const { data: settings, error: sErr } = await admin
     .from("club_bar_settings")
-    .select("club_id, open_tab_reminder_whatsapp, open_tab_reminder_sms, open_tab_reminder_email")
+    .select("club_id, open_tab_reminder_whatsapp, open_tab_reminder_sms, open_tab_reminder_email, open_tab_reminder_hour, open_tab_reminder_every_days, open_tab_reminder_max")
     .or("open_tab_reminder_whatsapp.eq.true,open_tab_reminder_sms.eq.true,open_tab_reminder_email.eq.true");
   if (sErr) return json({ error: sErr.message }, 500);
 
   let sent = 0, skipped = 0, failed = 0;
   for (const s of settings ?? []) {
+    const rule = { sendHour: Number(s.open_tab_reminder_hour ?? 9), everyDays: Number(s.open_tab_reminder_every_days ?? 3), max: Number(s.open_tab_reminder_max ?? 3) };
+    if (!isSendHour(hourNow, rule.sendHour)) continue;
     const { data: club } = await admin.from("clubs").select("name, subdomain").eq("id", s.club_id).maybeSingle();
     const clubName = club?.name ?? "your club";
     const link = club?.subdomain ? `https://${club.subdomain}.squashhub.co.za/honesty-bar` : "https://squashhub.co.za/honesty-bar";
@@ -34,6 +39,18 @@ Deno.serve(async (req) => {
       .from("bar_guest_tabs")
       .select("id, club_member_id, guest_name, guest_phone, opened_at")
       .eq("club_id", s.club_id).eq("status", "open").lt("opened_at", startOfTodayUtc).limit(500);
+
+    // Earlier successful reminders per tab and channel decide whether one is due.
+    const sentBefore = new Map<string, string[]>();
+    const tabIds = (tabs ?? []).map((t) => t.id);
+    for (let i = 0; i < tabIds.length; i += 100) {
+      const { data: prior } = await admin.from("bar_open_tab_reminders")
+        .select("tab_id, channel, reminder_date").eq("status", "sent").in("tab_id", tabIds.slice(i, i + 100));
+      for (const p of prior ?? []) {
+        const k = `${p.tab_id}:${p.channel}`;
+        sentBefore.set(k, [...(sentBefore.get(k) ?? []), String(p.reminder_date)]);
+      }
+    }
 
     for (const t of tabs ?? []) {
       let member: any = null;
@@ -47,6 +64,7 @@ Deno.serve(async (req) => {
       const channels = (["whatsapp", "sms", "email"] as const).filter((c) => (s as any)[`open_tab_reminder_${c}`]);
 
       for (const ch of channels) {
+        if (!reminderDue(today, rule, sentBefore.get(`${t.id}:${ch}`) ?? [])) { skipped++; continue; }
         if (ch === "email" && !member?.email) { skipped++; continue; }
         if (ch !== "email" && !member && !t.guest_phone) { skipped++; continue; }
         // Claim first: the unique (tab, day, channel) row blocks a second send.

@@ -4,9 +4,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { RefreshCw, ChevronDown, ChevronUp, AlertTriangle, Trash2, Wallet } from "lucide-react";
+import { RefreshCw, ChevronDown, ChevronUp, AlertTriangle, Trash2, Wallet, MessageCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { canPutTabOnAccount } from "@/lib/bar/open-tabs";
+import { openTabReminderText } from "@/lib/bar/open-tab-reminder";
+import { openWhatsApp } from "@/lib/whatsapp";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { showBarChargeError } from "@/lib/bar-charge-toast";
@@ -51,6 +53,13 @@ export function OpenTabsTab({ clubId }: { clubId: string }) {
   const [memberSearch, setMemberSearch] = useState("");
   const [pickedMember, setPickedMember] = useState<MemberHit | null>(null);
   const qc = useQueryClient();
+  const { data: clubName } = useQuery({
+    queryKey: ["open-tabs-club-name", clubId],
+    queryFn: async () => {
+      const { data } = await supabase.from("clubs").select("name").eq("id", clubId).maybeSingle();
+      return (data?.name as string | undefined) ?? null;
+    },
+  });
   const closeMove = () => { setMoving(null); setMemberSearch(""); setPickedMember(null); };
   const moveToAccount = useMutation({
     mutationFn: async ({ tabId, memberId }: { tabId: string; memberId: string | null }) => {
@@ -214,6 +223,19 @@ export function OpenTabsTab({ clubId }: { clubId: string }) {
                           Allow today (treasurer)
                         </Button>
                       )}
+                    </div>
+                  )}
+                  {t.status === "open" && Number(t.total) > 0 && (
+                    <div className="mt-2 flex items-center justify-between gap-2 text-xs">
+                      <span className="text-muted-foreground">Opens your own WhatsApp with the message ready to send.</span>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label={`Send reminder to ${t.guest_name} from my WhatsApp`}
+                        onClick={() => openWhatsApp(t.guest_phone, openTabReminderText({ name: t.member_name || t.guest_name, clubName, openedAt: t.opened_at, amount: money(t.total) }))}
+                      >
+                        <MessageCircle className="mr-1 h-4 w-4" /> Send from my WhatsApp
+                      </Button>
                     </div>
                   )}
                   {canPutTabOnAccount(t) && (

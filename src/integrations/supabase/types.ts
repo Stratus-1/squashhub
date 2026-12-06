@@ -5728,6 +5728,9 @@ export type Database = {
           default_open_tab: string
           online_tips_ready: boolean
           open_tab_reminder_email: boolean
+          open_tab_reminder_every_days: number
+          open_tab_reminder_hour: number
+          open_tab_reminder_max: number
           open_tab_reminder_sms: boolean
           open_tab_reminder_whatsapp: boolean
           shop_allow_member_debit: boolean
@@ -5749,6 +5752,9 @@ export type Database = {
           default_open_tab?: string
           online_tips_ready?: boolean
           open_tab_reminder_email?: boolean
+          open_tab_reminder_every_days?: number
+          open_tab_reminder_hour?: number
+          open_tab_reminder_max?: number
           open_tab_reminder_sms?: boolean
           open_tab_reminder_whatsapp?: boolean
           shop_allow_member_debit?: boolean
@@ -5769,6 +5775,9 @@ export type Database = {
           default_open_tab?: string
           online_tips_ready?: boolean
           open_tab_reminder_email?: boolean
+          open_tab_reminder_every_days?: number
+          open_tab_reminder_hour?: number
+          open_tab_reminder_max?: number
           open_tab_reminder_sms?: boolean
           open_tab_reminder_whatsapp?: boolean
           shop_allow_member_debit?: boolean

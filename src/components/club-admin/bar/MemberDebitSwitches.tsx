@@ -92,8 +92,9 @@ export function MemberDebitSwitches({ clubId }: { clubId: string }) {
         <div>
           <p className="text-xs font-medium">Open tab reminders</p>
           <p className="text-[11px] text-muted-foreground leading-tight">
-            Just after midnight, anyone whose tab is still open from the previous day gets a message asking them to close it.
-            Choose how it is sent (all off = no reminders).
+            Anyone whose tab is still open from an earlier day gets a message asking them to close it: first the day after,
+            then as often as you choose below. Choose how it is sent (all off = no automatic reminders). You can also send
+            one yourself from your own WhatsApp under Open tabs.
           </p>
         </div>
         <div className="grid gap-2 sm:grid-cols-3">
@@ -113,6 +114,35 @@ export function MemberDebitSwitches({ clubId }: { clubId: string }) {
                   }}
                 />
               </div>
+            );
+          })}
+        </div>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {([
+            ["open_tab_reminder_hour", "Send at", 9, [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], (v: number) => `${String(v).padStart(2, "0")}:00`],
+            ["open_tab_reminder_every_days", "Repeat", 3, [1, 2, 3, 5, 7, 14], (v: number) => (v === 1 ? "Every day" : `Every ${v} days`)],
+            ["open_tab_reminder_max", "At most", 3, [1, 2, 3, 5, 10], (v: number) => (v === 1 ? "1 reminder" : `${v} reminders`)],
+          ] as const).map(([col, name, fallback, options, show]) => {
+            const value = Number(settings?.[col] ?? fallback);
+            return (
+              <label key={col} className="flex items-center justify-between gap-2 rounded-md border p-2 text-xs">
+                <span>{name}</span>
+                <select
+                  className="h-7 rounded-md border bg-background px-1 text-xs"
+                  value={value}
+                  aria-label={`Open tab reminder: ${name}`}
+                  onChange={async (e) => {
+                    const { error } = await db.from("club_bar_settings").upsert({ club_id: clubId, [col]: Number(e.target.value) }, { onConflict: "club_id" });
+                    if (error) return toast.error(error.message);
+                    toast.success("Open tab reminder setting saved");
+                    qc.invalidateQueries({ queryKey: ["bar-costing-settings", clubId] });
+                  }}
+                >
+                  {(options.includes(value as never) ? options : [...options, value].sort((a, b) => a - b)).map((o) => (
+                    <option key={o} value={o}>{show(o)}</option>
+                  ))}
+                </select>
+              </label>
             );
           })}
         </div>

@@ -4236,6 +4236,13 @@
       "when": 1796460593141,
       "tag": "0604_bar_purchases_include_direct_tips",
       "breakpoints": true
+    },
+    {
+      "idx": 605,
+      "version": "7",
+      "when": 1796564980202,
+      "tag": "0605_bar_open_tab_reminder_timing",
+      "breakpoints": true
     }
   ]
 }

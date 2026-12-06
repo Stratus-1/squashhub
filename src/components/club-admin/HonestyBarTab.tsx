@@ -295,7 +295,7 @@ export function HonestyBarTab({ club, clubId }: { club: Club; clubId: string }) 
             }} />
           </div>)}
         </div>
-        {(club as any)?.bar_account_tab_enabled !== false && clubId && <MemberDebitSwitches clubId={clubId} />}
+        {clubId && <MemberDebitSwitches clubId={clubId} showMemberLimits={(club as any)?.bar_account_tab_enabled !== false} />}
       </Card>
 
 

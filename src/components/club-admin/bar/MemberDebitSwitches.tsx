@@ -9,7 +9,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 const db = supabase as any;
 
 /** Bar / Shop: allow member-account purchases to take the account into debit (default on). */
-export function MemberDebitSwitches({ clubId }: { clubId: string }) {
+export function MemberDebitSwitches({ clubId, showMemberLimits = true }: { clubId: string; showMemberLimits?: boolean }) {
   const { symbol: cur } = useClubCurrency();
   const qc = useQueryClient();
   const { data: settings } = useQuery({
@@ -41,6 +41,7 @@ export function MemberDebitSwitches({ clubId }: { clubId: string }) {
       : `Default Credit allowed for ${clubName ?? "your"} members is R0 (set under member billing settings), so with this switch off no credit is allowed unless a member has an individual Credit allowed set.`;
   return (
     <div className="mt-2 rounded-md border p-2 space-y-2">
+      {showMemberLimits && <>
       <div>
         <p className="text-xs font-medium">Member account limits</p>
         <p className="text-[11px] text-muted-foreground leading-tight">
@@ -88,6 +89,7 @@ export function MemberDebitSwitches({ clubId }: { clubId: string }) {
           );
         })}
       </div>
+      </>}
       <div className="rounded-md border p-2 space-y-2">
         <div>
           <p className="text-xs font-medium">Open tab reminders</p>

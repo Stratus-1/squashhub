@@ -1300,6 +1300,12 @@ using validated callback parameters. Never create or require one whitelist entry
 
 ## 4. Issue log
 
+### 2026-12-06 — Bar reminders hidden for QR-only clubs
+- **Symptom:** Willem could not see St John's open-tab reminder switches or sending time in Club Admin Bar / POS.
+- **Finding:** The shared settings panel was mounted only when member-account purchases were enabled; St John's has that switch off. Super Admin status was not the cause.
+- **Fix:** Always mount the reminder settings for the current club; hide only the member-account limit controls when member-account purchases are off.
+- **Guard:** Signed-in St John's desktop and phone checks confirm WhatsApp enabled, 09:00 sending time and every-three-day repeat remain visible with member-account limits hidden. No setting, payment, balance, sender, scheduling rule or native configuration changed.
+
 ### 2026-11-30 — Club-created accounts missing from bank allocation
 - **Symptom:** Nelspruit's active “Club sponsored expenses” account could not be selected when importing bank transactions.
 - **Finding:** The importer listed only the standard chart and wrote the chosen value directly into the ledger enum; club-defined accounts were never loaded.

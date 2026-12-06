@@ -1300,6 +1300,12 @@ using validated callback parameters. Never create or require one whitelist entry
 
 ## 4. Issue log
 
+### 2026-12-06 — Platform League rankings stuck loading
+- **Symptom:** Super Admin Player Rankings → League rankings remained on “Loading rankings…”.
+- **Finding:** The platform page passes an empty club ID, disabling the junior-workspace query; the scope resolver correctly waits for a result that can never arrive there.
+- **Fix:** Route the existing no-workspace platform entry directly to the national rankings view; retain junior scope resolution in a separate mounted child for real workspaces.
+- **Guard:** All 12 routing/junior-ranking tests pass, covering the platform entry, resolved senior/junior workspaces, pending, absent and failed scope. Signed-in Willem's platform tab renders the saved 1,248-player national snapshot and player rows; build OK. No saved rankings, results, permissions, queries or native configuration changed. Preview only.
+
 ### 2026-12-06 — Bar reminders hidden for QR-only clubs
 - **Symptom:** Willem could not see St John's open-tab reminder switches or sending time in Club Admin Bar / POS.
 - **Finding:** The shared settings panel was mounted only when member-account purchases were enabled; St John's has that switch off. Super Admin status was not the cause.

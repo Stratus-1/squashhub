@@ -39,6 +39,12 @@ interface Props {
 }
 
 export function AssociationRankingsTab({ clubId }: Props) {
+  // The platform page has no club workspace to resolve.
+  if (!clubId) return <NsaAssociationRankings />;
+  return <WorkspaceRankings clubId={clubId} />;
+}
+
+function WorkspaceRankings({ clubId }: Props) {
   const { data: body, isLoading, error } = useJuniorBody(clubId);
   const source = rankingWorkspaceSource(body, isLoading, !!error);
   if (source === "pending") return <p className="text-xs text-muted-foreground">Loading rankings…</p>;

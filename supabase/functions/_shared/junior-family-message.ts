@@ -1,6 +1,8 @@
 // Wording of the junior family-link invitation (email + WhatsApp). Pure: no sending, no database.
 // The WhatsApp text fills the approved `club_notice` template's message variable, which allows no line breaks.
 
+export type FamilyContact = { name: string; email: string; phone: string };
+
 export type FamilyMessageInput = {
   orgName: string;
   parentName: string | null;
@@ -8,7 +10,8 @@ export type FamilyMessageInput = {
   children: { name: string; clubName: string | null; clubSubdomain: string | null }[];
   link: string;
   validUntil: string; // e.g. "2 January 2027"
-  leader: { name: string; email: string; phone: string };
+  leader: FamilyContact;
+  assistant?: FamilyContact | null;
 };
 
 const list = (names: string[]) => names.length <= 1 ? (names[0] ?? "your child") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
@@ -41,7 +44,19 @@ export function familyEmail(m: FamilyMessageInput) {
     ].join("\n"),
     `This link is private to your family; please do not forward it. It stays valid until ${m.validUntil}.`,
     `${club.clubName ? `${club.clubName} has its own SquashHub address: ${club.url}\nThe button above opens on that address. Please keep it: it is where you and your children log in from now on.` : `SquashHub: ${club.url}`}`,
-    [`Questions? Please contact your ${m.orgName} leader:`, m.leader.name, `Email: ${m.leader.email}`, `Cell / WhatsApp: ${m.leader.phone}`].join("\n"),
+    [
+      `Questions? Please contact your ${m.orgName} leader:`,
+      m.leader.name,
+      `Email: ${m.leader.email}`,
+      `Cell / WhatsApp: ${m.leader.phone}`,
+      ...(m.assistant ? [
+        "",
+        "Administration assistance:",
+        m.assistant.name,
+        `Email: ${m.assistant.email}`,
+        `Cell / WhatsApp: ${m.assistant.phone}`,
+      ] : []),
+    ].join("\n"),
     "For help with the SquashHub page itself: support@squashhub.co.za or WhatsApp 083 375 9003.",
     ["Kind regards,", m.leader.name, m.orgName, "via SquashHub"].join("\n"),
   ].join("\n\n");
@@ -61,5 +76,6 @@ export function familyWhatsApp(m: FamilyMessageInput): string {
     `Please open your private family link below, complete each player's details and date of birth, choose the club or school and give your consent. It takes about 3 minutes.`,
     m.parentEmail ? `The same link was emailed to ${m.parentEmail} (check spam if you cannot find it).` : "",
     `Questions: ${m.leader.name}, ${m.leader.phone}, ${m.leader.email}.`,
+    ...(m.assistant ? [`Administration assistance: ${m.assistant.name}, ${m.assistant.phone}, ${m.assistant.email}.`] : []),
   ].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
 }

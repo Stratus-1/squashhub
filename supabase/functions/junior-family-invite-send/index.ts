@@ -16,9 +16,12 @@ import { familyClubLink, familyEmail, familyWhatsApp } from "../_shared/junior-f
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
+const Contact = z.object({ name: z.string().trim().min(2).max(120), email: z.string().trim().email().max(254), phone: z.string().trim().min(9).max(30) });
+
 const Body = z.object({
   tokens: z.array(z.string().regex(/^[0-9a-f]{48}$/)).min(1).max(30),
-  leader: z.object({ name: z.string().trim().min(2).max(120), email: z.string().trim().email().max(254), phone: z.string().trim().min(9).max(30) }),
+  leader: Contact,
+  assistant: Contact.optional(),
   channels: z.array(z.enum(["email", "whatsapp"])).min(1).optional(),
   test_to: z.object({ email: z.string().trim().email().max(254).optional(), phone: z.string().trim().min(9).max(30).optional() }).optional(),
   resend: z.boolean().optional(),
@@ -75,6 +78,7 @@ Deno.serve(async (req) => {
       link: `${familyClubLink(children).url}/junior-family/${token}`,
       validUntil: new Date(inv.expires_at).toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Johannesburg" }),
       leader: b.leader,
+      assistant: b.assistant ?? null,
     };
     const out: Record<string, unknown> = { family };
 

@@ -1,5 +1,7 @@
 # Tournament scheduling and structure rules
 
+- Booking reminder controls use a toggle and compact pop-up; timing remains hours and channel choices retain the existing multi-channel array and club-enabled filtering. Why: simpler phone controls must not change message delivery rules.
+
 - Ordinary court bookings retain their friendly default without a match-type switch; explicit challenge flows keep their own classification and ranking rules. Why: reserving a court must not ask members to reclassify a game or silently create a challenge.
 - Automatic booking lights follow the enabled integration, not the deprecated club opt-in; the insert trigger enforces it and manual-off/arrival protections remain separate. Why: every new ordinary booking requests lights without replacing hardware safety controls.
 

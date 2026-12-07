@@ -5580,3 +5580,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Removed the Friendly Match switch from Book Court. Ordinary bookings keep the existing friendly default; explicit challenges, results and rating rules are unchanged.
 - Willem confirmed automatic lights for all integrated clubs: removed member and Setup choices; migration 0619 retires `lights_auto_with_booking` and the existing insert trigger now depends only on enabled integration. Existing bookings, external imports, events/maintenance and manual-off/arrival controls are not rewritten.
 - Verified as Willem on CSIR at 384×680: switches absent, automatic-lights note visible, partner search/select works, Setup read-only lighting note and optional arrival checks retained. Ten focused tests pass, including disposable PostgreSQL automatic-on/exclusions/manual-off checks; no real booking saved or lights operated. UI not published.
+
+### 2026-12-07 — Compact booking reminders
+- Replaced reminder timing/channel button rows with Remind me switch and small pop-up containing hours-before and delivery dropdowns. Day choices display as 24/48 hours. Confirmation switch, club-enabled channels, multiple-channel selections, saved defaults and delivery remain unchanged. No server or booking-data changes.
+- Verified CSIR at 384×680 as Willem: toggle opens options, 4-hour selection, Email/In-app changes, reopening and off. Eight focused existing booking tests pass; no booking saved or message sent. Preview only.

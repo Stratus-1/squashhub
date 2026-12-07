@@ -37,7 +37,6 @@ import {
   REMINDER_HOUR_OPTIONS,
   availableChannels,
   normaliseChannels,
-  reminderHoursLabel,
   sendBookingMessage,
   loadBookingPref,
   saveBookingPref,
@@ -51,6 +50,7 @@ import { ShareBookingDialog } from "@/components/ShareBookingDialog";
 import { BulkLeagueBookingsDialog } from "@/components/BulkLeagueBookingsDialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem } from "@/components/ui/dropdown-menu";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import {
   Dialog,
@@ -333,6 +333,7 @@ export default function Bookings() {
   const [bookingDetails, setBookingDetails] = useState<any | null>(null);
   const [memberSearchOpen, setMemberSearchOpen] = useState(false);
   const [visitorSearchOpen, setVisitorSearchOpen] = useState(false);
+  const [reminderOptionsOpen, setReminderOptionsOpen] = useState(false);
   const [bookingDialog, setBookingDialog] = useState<{
     courtId: number;
     time: string;
@@ -3254,42 +3255,72 @@ export default function Bookings() {
                     onCheckedChange={(v) => setBookingDialog((s) => s ? { ...s, confirmNow: v } : s)}
                   />
                 </div>
-                <div className="space-y-1">
-                  <Label className="text-xs font-semibold">Remind me</Label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {REMINDER_HOUR_OPTIONS.map((h) => (
-                      <Button
-                        key={h}
-                        size="sm"
-                        variant={bookingDialog.reminderHours === h ? "default" : "outline"}
-                        className="text-[11px] h-7 rounded-lg"
-                        onClick={() => setBookingDialog((s) => s ? { ...s, reminderHours: h } : s)}
-                      >
-                        {reminderHoursLabel(h)}
-                      </Button>
-                    ))}
-                  </div>
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="booking-remind-me" className="text-xs font-semibold">Remind me</Label>
+                  <Switch
+                    id="booking-remind-me"
+                    checked={bookingDialog.reminderHours > 0}
+                    onCheckedChange={(enabled) => {
+                      setBookingDialog((s) => s ? { ...s, reminderHours: enabled ? 24 : 0 } : s);
+                      setReminderOptionsOpen(enabled);
+                    }}
+                  />
                 </div>
                 {(bookingDialog.confirmNow || bookingDialog.reminderHours > 0) && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {msgChannelsAllowed.map((ch) => (
-                      <Button
-                        key={ch}
-                        size="sm"
-                        variant={bookingDialog.notifyChannels.includes(ch) ? "default" : "outline"}
-                        className="text-[11px] h-7 rounded-lg"
-                        onClick={() => setBookingDialog((s) => {
-                          if (!s) return s;
-                          const next = s.notifyChannels.includes(ch)
-                            ? s.notifyChannels.filter((c) => c !== ch)
-                            : [...s.notifyChannels, ch];
-                          return { ...s, notifyChannels: next.length ? next : s.notifyChannels };
-                        })}
-                      >
-                        {BOOKING_CHANNEL_LABELS[ch]}
+                  <Popover open={reminderOptionsOpen} onOpenChange={setReminderOptionsOpen}>
+                    <PopoverTrigger asChild>
+                      <Button variant="outline" className="h-auto min-h-9 w-full justify-between gap-2 text-xs" aria-label="Edit booking message options">
+                        <span className="truncate">
+                          {bookingDialog.reminderHours > 0 ? `${bookingDialog.reminderHours} hours before · ` : "Send via "}
+                          {bookingDialog.notifyChannels.map((ch) => BOOKING_CHANNEL_LABELS[ch]).join(", ")}
+                        </span>
+                        <ChevronsUpDown className="h-3.5 w-3.5 shrink-0" />
                       </Button>
-                    ))}
-                  </div>
+                    </PopoverTrigger>
+                    <PopoverContent align="start" collisionPadding={12} className="w-[min(280px,calc(100vw-24px))] space-y-3 p-3">
+                      {bookingDialog.reminderHours > 0 && (
+                        <div className="space-y-1">
+                          <Label htmlFor="booking-reminder-hours" className="text-xs">Hours before</Label>
+                          <Select value={String(bookingDialog.reminderHours)} onValueChange={(value) => setBookingDialog((s) => s ? { ...s, reminderHours: Number(value) } : s)}>
+                            <SelectTrigger id="booking-reminder-hours"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              {Array.from(new Set([...REMINDER_HOUR_OPTIONS.filter((h) => h > 0), bookingDialog.reminderHours])).sort((a, b) => a - b).map((h) => (
+                                <SelectItem key={h} value={String(h)}>{h} hours before</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      )}
+                      <div className="space-y-1">
+                        <Label className="text-xs">Send via</Label>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="outline" className="w-full justify-between text-xs" aria-label="Reminder delivery method">
+                              <span className="truncate">{bookingDialog.notifyChannels.map((ch) => BOOKING_CHANNEL_LABELS[ch]).join(", ")}</span>
+                              <ChevronsUpDown className="h-3.5 w-3.5 shrink-0" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="start" collisionPadding={12}>
+                            {msgChannelsAllowed.map((ch) => (
+                              <DropdownMenuCheckboxItem
+                                key={ch}
+                                checked={bookingDialog.notifyChannels.includes(ch)}
+                                onSelect={(event) => event.preventDefault()}
+                                onCheckedChange={() => setBookingDialog((s) => {
+                                  if (!s) return s;
+                                  const next = s.notifyChannels.includes(ch) ? s.notifyChannels.filter((c) => c !== ch) : [...s.notifyChannels, ch];
+                                  return { ...s, notifyChannels: next.length ? next : s.notifyChannels };
+                                })}
+                              >
+                                {BOOKING_CHANNEL_LABELS[ch]}
+                              </DropdownMenuCheckboxItem>
+                            ))}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
+                      <Button className="w-full" size="sm" onClick={() => setReminderOptionsOpen(false)}>Done</Button>
+                    </PopoverContent>
+                  </Popover>
                 )}
                 <p className="text-[10px] text-muted-foreground">
                   Your 2nd player gets the same messages on their own saved preference.

@@ -81,3 +81,29 @@ export function feeKindLabel(kind: string): string {
 export function defaultRateSeason(now: Date): number {
   return now.getMonth() >= 9 ? now.getFullYear() + 1 : now.getFullYear();
 }
+
+/** The year the "Enter next fees" action fills in: the year after the newest fee list on record. */
+export function nextFeeSeason(liveSeason: number, currentYear: number): number {
+  return Math.max(liveSeason, currentYear) + 1;
+}
+
+export interface NextSeasonFeeInput { key: string; current: number; entered: string }
+export interface NextSeasonFeeChange { key: string; amount: number }
+
+/**
+ * Which fees actually change when the admin enters next year's list.
+ * A blank or unchanged amount keeps the fee as it is; a negative or non-numeric amount is an error.
+ */
+export function nextSeasonFeeChanges(inputs: NextSeasonFeeInput[]): { changes: NextSeasonFeeChange[]; invalid: string[] } {
+  const changes: NextSeasonFeeChange[] = [];
+  const invalid: string[] = [];
+  inputs.forEach((i) => {
+    const text = i.entered.trim().replace(",", ".");
+    if (text === "") return;
+    const amount = Number(text);
+    if (!Number.isFinite(amount) || amount < 0) { invalid.push(i.key); return; }
+    const rounded = Math.round(amount * 100) / 100;
+    if (rounded !== Math.round(Number(i.current) * 100) / 100) changes.push({ key: i.key, amount: rounded });
+  });
+  return { changes, invalid };
+}

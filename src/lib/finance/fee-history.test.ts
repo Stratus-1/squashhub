@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { feesAsAtSeason, feeChangesInSeason, feeHistorySeasons, type FeeHistoryRow } from "./fee-history";
+import { feesAsAtSeason, feeChangesInSeason, feeHistorySeasons, nextFeeSeason, nextSeasonFeeChanges, type FeeHistoryRow } from "./fee-history";
 import { coveredPayableIds, isPayableSeasonLocked, type ManualPayable } from "./payable-schedule";
 
 const row = (p: Partial<FeeHistoryRow>): FeeHistoryRow => ({
@@ -60,5 +60,33 @@ describe("switched-off club copies of association rates", () => {
     const { isRetiredCopy } = await import("./payable-schedule");
     expect(isRetiredCopy({ active: false, notes: "Paused for now" })).toBe(false);
     expect(isRetiredCopy({ active: true, notes: "[Switched off 22 Nov 2026: NSA rates come from NSA's own schedule.]" })).toBe(false);
+  });
+});
+
+describe("entering next year's fees in one go", () => {
+  it("targets the year after the newest fee list", () => {
+    expect(nextFeeSeason(2026, 2026)).toBe(2027);
+    expect(nextFeeSeason(2027, 2026)).toBe(2028);
+    expect(nextFeeSeason(2025, 2026)).toBe(2027);
+  });
+
+  it("changes only fees with a new amount and leaves blank or equal ones alone", () => {
+    const r = nextSeasonFeeChanges([
+      { key: "a", current: 870, entered: "915" },
+      { key: "b", current: 1600, entered: "1600" },
+      { key: "c", current: 0, entered: "" },
+      { key: "d", current: 985, entered: "1034,50" },
+    ]);
+    expect(r.invalid).toEqual([]);
+    expect(r.changes).toEqual([{ key: "a", amount: 915 }, { key: "d", amount: 1034.5 }]);
+  });
+
+  it("refuses negative or non-numeric amounts", () => {
+    const r = nextSeasonFeeChanges([
+      { key: "a", current: 870, entered: "-5" },
+      { key: "b", current: 870, entered: "abc" },
+    ]);
+    expect(r.changes).toEqual([]);
+    expect(r.invalid).toEqual(["a", "b"]);
   });
 });

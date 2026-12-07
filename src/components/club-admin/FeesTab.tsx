@@ -25,7 +25,8 @@ import { FamilyPackageCard } from "./FamilyPackageCard";
 import { useClubCurrency } from "@/hooks/use-currency";
 import { useFreeLightsCanManage, useFreeLightsClub } from "@/hooks/use-free-lights";
 import { SetupSteps, SetupStepNav, type SetupStep } from "./setup/SetupSteps";
-import { defaultRateSeason, feeChangesInSeason, feeHistorySeasons, feeKindLabel, feesAsAtSeason, type FeeHistoryRow } from "@/lib/finance/fee-history";
+import { NextSeasonFeesDialog } from "./NextSeasonFeesDialog";
+import { defaultRateSeason, nextFeeSeason, feeChangesInSeason, feeHistorySeasons, feeKindLabel, feesAsAtSeason, type FeeHistoryRow } from "@/lib/finance/fee-history";
 import { History, Lock } from "lucide-react";
 
 
@@ -94,6 +95,7 @@ export function FeesTab({ clubId, tenantType = "club" }: { clubId: string; tenan
   };
   const [editFee, setEditFee] = useState<UnifiedFee | null>(null);
   const [addOpen, setAddOpen] = useState(false);
+  const [nextFeesOpen, setNextFeesOpen] = useState(false);
   const [tenantName, setTenantName] = useState<string>("");
   const [step, setStep] = useState("receivable");
   const thisYear = new Date().getFullYear();
@@ -117,6 +119,7 @@ export function FeesTab({ clubId, tenantType = "club" }: { clubId: string; tenan
   const liveSeason = Math.max(historySeasons[0], thisYear);
   const feeSeasonOptions = Array.from(new Set([liveSeason, ...historySeasons])).sort((a, b) => b - a);
   const feeSeason = feeSeasonChoice ?? liveSeason;
+  const nextSeason = nextFeeSeason(liveSeason, thisYear);
   const viewingPastFees = feeSeason !== liveSeason;
   const pastFees = viewingPastFees ? feesAsAtSeason(feeHistory, feeSeason) : [];
   const seasonChanges = feeChangesInSeason(feeHistory, feeSeason);
@@ -310,7 +313,7 @@ export function FeesTab({ clubId, tenantType = "club" }: { clubId: string; tenan
                 : "Fees the club charges to members — all treated as club income"}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <Select value={String(feeSeason)} onValueChange={(v) => setFeeSeasonChoice(Number(v))}>
               <SelectTrigger className="h-8 w-[130px] text-xs" aria-label="Fee year"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -319,6 +322,9 @@ export function FeesTab({ clubId, tenantType = "club" }: { clubId: string; tenan
                 ))}
               </SelectContent>
             </Select>
+            {!viewingPastFees && fees.length > 0 && (
+              <Button disabled={!canEditFees} size="sm" variant="outline" onClick={() => setNextFeesOpen(true)}>Enter {nextSeason} fees</Button>
+            )}
             {!viewingPastFees && <Button disabled={!canEditFees} size="sm" onClick={() => setAddOpen(true)}><Plus className="w-4 h-4 mr-1" />Add Fee</Button>}
           </div>
         </div>
@@ -495,6 +501,15 @@ export function FeesTab({ clubId, tenantType = "club" }: { clubId: string; tenan
       {editFee && (
         <FeeDialog clubId={clubId} open onOpenChange={() => setEditFee(null)} existing={editFee} tenantType={tenantType} tenantName={tenantName} recurringEnabled={recurringEnabled} />
       )}
+      <NextSeasonFeesDialog
+        clubId={clubId}
+        season={nextSeason}
+        fees={fees.filter((f) => f.active)}
+        currencySymbol={currencySymbol}
+        money={money}
+        open={nextFeesOpen}
+        onOpenChange={setNextFeesOpen}
+      />
       {addOpen && (
         <FeeDialog clubId={clubId} open onOpenChange={() => setAddOpen(false)} tenantType={tenantType} tenantName={tenantName} recurringEnabled={recurringEnabled} />
       )}

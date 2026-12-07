@@ -31,7 +31,7 @@ import { AvailableToSpendCard } from "@/components/dashboard/AvailableToSpendCar
 
 import { MyRankingsCard } from "@/components/dashboard/MyRankingsCard";
 import { FaceEnrolmentDialog } from "@/components/FaceEnrolmentDialog";
-import { Calendar, CalendarDays, Trophy, ChevronRight, Loader2, LifeBuoy, Settings, ShieldCheck, Wallet, Crosshair, History, Check, X, Wine, Play, GraduationCap, Hash, Pencil, FolderOpen } from "lucide-react";
+import { Calendar, CalendarDays, Trophy, ChevronRight, Loader2, Settings, ShieldCheck, Wallet, Crosshair, History, Check, X, Wine, Play, GraduationCap, Hash, Pencil, FolderOpen } from "lucide-react";
 import { hasActiveMarkerSession } from "@/lib/marker-storage";
 import { cn } from "@/lib/utils";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -854,7 +854,6 @@ export default function Dashboard() {
     { id: "tournaments", label: "My Tournaments", show: true },
     { id: "events", label: "Club Events", show: true },
     { id: "todays-bookings", label: "Today's Bookings", show: true },
-    { id: "support", label: "Support Tickets", show: true },
   ];
   const tileOrder = applyOrder(tileDefs.map((t) => t.id), dashPrefs.groups.tiles, (x) => x);
   const secOrderList = applyOrder(secDefs.map((t) => t.id), dashPrefs.groups.sections, (x) => x);
@@ -1433,21 +1432,6 @@ export default function Dashboard() {
         )}
       </motion.div>)}
 
-      {sec("support", <div className="px-4 mt-5 mb-4">
-        <Button className="w-full justify-between h-12 px-3" onClick={() => navigate("/support")}>
-          <span className="inline-flex items-center gap-2 font-semibold">
-            <LifeBuoy className="w-4 h-4" />
-            Support Tickets
-          </span>
-          <span className="inline-flex items-center gap-1 text-xs opacity-90">
-            New ticket
-            <ChevronRight className="w-4 h-4" />
-          </span>
-        </Button>
-        <p className="text-[11px] text-muted-foreground text-center mt-1.5">
-          Stuck or got a permission issue? Open a ticket — attach a screenshot and we'll respond in-app.
-        </p>
-      </div>)}
       </div>
       <MenuOrderEditor open={editDash} onOpenChange={setEditDash} title="Edit dashboard"
         groups={dashGroups} prefs={editorPrefs} onSave={(p) => dashSave.mutateAsync(p ? { groups: { sections: strip(p.groups.sections), tiles: strip(p.groups.tiles) }, hidden: p.hidden } : null)} />

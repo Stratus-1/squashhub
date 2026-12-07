@@ -36,17 +36,17 @@ export function FeedbackFab() {
 
   return (
     <>
-      <div className={cn("fixed right-4 z-[55] bottom-[calc(env(safe-area-inset-bottom,0px)+84px)]")}>
+      <div className={cn("fixed right-4 z-[55] bottom-[calc(env(safe-area-inset-bottom,0px)+84px)]", open && "hidden")}>
         <Button
-          size="icon"
-          className="rounded-full shadow-lg h-12 w-12"
+          className="rounded-full shadow-lg h-10 px-3 gap-1.5 text-xs"
           onClick={() => setOpen(true)}
           aria-haspopup="dialog"
           aria-expanded={open}
-          aria-label={aiOn ? "AI assistant" : "Help assistant"}
-          title={aiOn ? "AI assistant" : "Help assistant"}
+          aria-label="Help & support"
+          title="Help & support"
         >
-          {aiOn ? <Sparkles className="w-5 h-5" /> : <HelpCircle className="w-5 h-5" />}
+          {aiOn ? <Sparkles className="w-4 h-4" /> : <HelpCircle className="w-4 h-4" />}
+          <span>Help &amp; support</span>
         </Button>
       </div>
 
@@ -57,7 +57,7 @@ export function FeedbackFab() {
         >
           <SheetHeader className="text-left">
             <SheetTitle className="font-heading text-base">
-              {aiOn ? (betaOn ? "SquashHub assistant (beta)" : "SquashHub assistant") : "Help assistant"}
+              Help &amp; support
             </SheetTitle>
             <SheetDescription className="text-[12px]">
               {aiOn

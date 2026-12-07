@@ -1,5 +1,7 @@
 # Tournament scheduling and structure rules
 
+- Member home uses the persistent Help & support entry instead of a separate large ticket section; preserve the existing assistant and ticket destinations. Why: one discoverable entry avoids duplicate help controls without deleting support history.
+
 - Booking reminder controls use a toggle and compact pop-up; timing remains hours and channel choices retain the existing multi-channel array and club-enabled filtering. Why: simpler phone controls must not change message delivery rules.
 
 - Ordinary court bookings retain their friendly default without a match-type switch; explicit challenge flows keep their own classification and ranking rules. Why: reserving a court must not ask members to reclassify a game or silently create a challenge.

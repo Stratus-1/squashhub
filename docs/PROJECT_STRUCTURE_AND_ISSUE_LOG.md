@@ -5584,3 +5584,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 2026-12-07 — Compact booking reminders
 - Replaced reminder timing/channel button rows with Remind me switch and small pop-up containing hours-before and delivery dropdowns. Day choices display as 24/48 hours. Confirmation switch, club-enabled channels, multiple-channel selections, saved defaults and delivery remain unchanged. No server or booking-data changes.
 - Verified CSIR at 384×680 as Willem: toggle opens options, 4-hour selection, Email/In-app changes, reopening and off. Eight focused existing booking tests pass; no booking saved or message sent. Preview only.
+
+### 2026-12-07 — Single member-home help entry
+- Removed large Support Tickets section and its dashboard editor entry. Persistent help button now visibly reads Help & support, as does its panel title. Existing assistant/help tabs and support routes/history stay unchanged.
+- CSIR at 384×680: labelled button opens help, Help & support tab retains Support chat, and Support page opens; no ticket/message created. Floating button hidden while its panel is open so it does not cover choices. Preview only.

@@ -8381,6 +8381,7 @@ export type Database = {
           face_provider_person_id: string | null
           face_provisioned_at: string | null
           fee_category_id: string | null
+          free_lights_override: boolean | null
           gender: string | null
           gobook_client_id: number | null
           gobook_client_name: string | null
@@ -8442,6 +8443,7 @@ export type Database = {
           face_provider_person_id?: string | null
           face_provisioned_at?: string | null
           fee_category_id?: string | null
+          free_lights_override?: boolean | null
           gender?: string | null
           gobook_client_id?: number | null
           gobook_client_name?: string | null
@@ -8502,6 +8504,7 @@ export type Database = {
           face_provider_person_id?: string | null
           face_provisioned_at?: string | null
           fee_category_id?: string | null
+          free_lights_override?: boolean | null
           gender?: string | null
           gobook_client_id?: number | null
           gobook_client_name?: string | null
@@ -10213,6 +10216,8 @@ export type Database = {
           fill_top_down_enabled: boolean
           fill_up_leagues_enabled: boolean
           financial_year_end_month: number
+          free_lights_office_bearers: boolean
+          free_lights_shared_mode: string
           free_tier_until: string | null
           free_visitor_bookings_per_year: number
           gateway_fee_pct_capitec: number | null
@@ -10389,6 +10394,8 @@ export type Database = {
           fill_top_down_enabled?: boolean
           fill_up_leagues_enabled?: boolean
           financial_year_end_month?: number
+          free_lights_office_bearers?: boolean
+          free_lights_shared_mode?: string
           free_tier_until?: string | null
           free_visitor_bookings_per_year?: number
           gateway_fee_pct_capitec?: number | null
@@ -10564,6 +10571,8 @@ export type Database = {
           fill_top_down_enabled?: boolean
           fill_up_leagues_enabled?: boolean
           financial_year_end_month?: number
+          free_lights_office_bearers?: boolean
+          free_lights_shared_mode?: string
           free_tier_until?: string | null
           free_visitor_bookings_per_year?: number
           gateway_fee_pct_capitec?: number | null
@@ -14643,6 +14652,49 @@ export type Database = {
           },
         ]
       }
+      light_fee_sponsorships: {
+        Row: {
+          amount: number
+          booking_id: string | null
+          charge_txn_id: string
+          club_id: string
+          club_member_id: string
+          created_at: string
+          duration_minutes: number | null
+          id: string
+          offset_txn_id: string | null
+          reason: string
+          session_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          booking_id?: string | null
+          charge_txn_id: string
+          club_id: string
+          club_member_id: string
+          created_at?: string
+          duration_minutes?: number | null
+          id?: string
+          offset_txn_id?: string | null
+          reason: string
+          session_id: string
+        }
+        Update: {
+          amount?: number
+          booking_id?: string | null
+          charge_txn_id?: string
+          club_id?: string
+          club_member_id?: string
+          created_at?: string
+          duration_minutes?: number | null
+          id?: string
+          offset_txn_id?: string | null
+          reason?: string
+          session_id?: string
+        }
+        Relationships: []
+      }
       light_sessions: {
         Row: {
           booking_id: string
@@ -16219,6 +16271,7 @@ export type Database = {
           family_max_additional: number | null
           family_role: string | null
           fee_class: string
+          free_court_lights: boolean
           id: string
           name: string
           pro_rate: boolean
@@ -16252,6 +16305,7 @@ export type Database = {
           family_max_additional?: number | null
           family_role?: string | null
           fee_class?: string
+          free_court_lights?: boolean
           id?: string
           name: string
           pro_rate?: boolean
@@ -16284,6 +16338,7 @@ export type Database = {
           family_max_additional?: number | null
           family_role?: string | null
           fee_class?: string
+          free_court_lights?: boolean
           id?: string
           name?: string
           pro_rate?: boolean
@@ -24652,6 +24707,7 @@ export type Database = {
         Args: { _family_member_id: string; _resend?: boolean }
         Returns: number
       }
+      _free_lights_can_edit: { Args: { _club: string }; Returns: boolean }
       _geo_distance_m: {
         Args: { _lat1: number; _lat2: number; _lng1: number; _lng2: number }
         Returns: number
@@ -27478,6 +27534,33 @@ export type Database = {
           phone: string
         }[]
       }
+      free_lights_member_status: { Args: { _member: string }; Returns: Json }
+      free_lights_set_category: {
+        Args: { _category: string; _free: boolean }
+        Returns: boolean
+      }
+      free_lights_set_club: {
+        Args: { _club: string; _office_bearers: boolean; _shared_mode: string }
+        Returns: Json
+      }
+      free_lights_set_member: {
+        Args: { _member: string; _override: boolean }
+        Returns: Json
+      }
+      free_lights_sponsor: {
+        Args: { _charge_ids: string[]; _session: string }
+        Returns: Json
+      }
+      free_lights_usage: {
+        Args: { _club: string; _from: string; _to: string }
+        Returns: {
+          amount: number
+          club_member_id: string
+          member_name: string
+          minutes: number
+          sessions: number
+        }[]
+      }
       generate_all_clubs_renewal_invoices: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -28812,6 +28895,7 @@ export type Database = {
         Args: { _club_id: string; _club_member_id?: string }
         Returns: Json
       }
+      member_free_lights: { Args: { _member: string }; Returns: boolean }
       member_has_permission: {
         Args: { _member_id: string; _permission: string }
         Returns: boolean
@@ -30688,6 +30772,7 @@ export type Database = {
         | "internet_software"
         | "salary_wages"
         | "other_assets"
+        | "free_court_lights"
       integration_provider:
         | "strava"
         | "apple_health"
@@ -30878,6 +30963,7 @@ export const Constants = {
         "internet_software",
         "salary_wages",
         "other_assets",
+        "free_court_lights",
       ],
       integration_provider: [
         "strava",

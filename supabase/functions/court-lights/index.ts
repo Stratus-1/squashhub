@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { sponsorFreeLights } from "./free-lights.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -544,6 +545,7 @@ Deno.serve(async (req) => {
         }
       }
       // else: event split — trigger handles fee distribution
+      await sponsorFreeLights(supabase, sessionId, session.booking_id, now);
     }
 
     // If transfer, start new session on target court
@@ -920,6 +922,7 @@ Deno.serve(async (req) => {
               }
             }
             // else: event split — trigger handles fee distribution
+            await sponsorFreeLights(supabase, existingSession.id, existingSession.booking_id, now);
           }
 
           results.push({

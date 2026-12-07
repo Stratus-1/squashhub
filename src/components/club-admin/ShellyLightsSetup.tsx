@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { useClubCurrency } from "@/hooks/use-currency";
 import { useClubSecrets, useUpdateClubSecrets } from "@/hooks/use-club-secrets";
 import { useUpdateClub, useMyClub } from "@/hooks/use-club";
+import { FreeLightsSettings } from "./FreeLightsControls";
 import { EditLock, useEditLock } from "./setup/EditLock";
 import { CourtsSection } from "./CourtsTab";
 
@@ -217,6 +218,8 @@ export function ShellyLightsSetup({ clubId }: { clubId: string }) {
             </>
           )}
         </EditLock>
+
+        {lightsEnabled && <FreeLightsSettings clubId={clubId} />}
 
         {lightsEnabled && (
           <CourtsSection clubId={clubId} mode="relays" relayDeviceType={lightsForm.relay_device_type} />

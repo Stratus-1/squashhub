@@ -35,6 +35,7 @@ import { MemberStandingDialog, type MemberStanding } from "./MemberStandingDialo
 import { ResolveDuplicateDialog } from "./ResolveDuplicateDialog";
 import { JuniorPlayerControl } from "@/components/juniors/JuniorPlayerControl";
 import { MemberCreditControl } from "./MemberCreditControl";
+import { MemberFreeLightsControl } from "./FreeLightsControls";
 import { useCompetitionStatus } from "@/hooks/use-competition-status";
 import { useFinancialAccess } from "@/hooks/use-financial-access";
 import { CompetitionStatusBadges } from "@/components/CompetitionStatusBadges";
@@ -2203,6 +2204,7 @@ function EditMemberDialog({ member, feeCategories, clubId, onClose }: { member: 
           </div>
           <div className="space-y-1"><Label>Address</Label><Input value={form.address} onChange={e => setForm(p => ({ ...p, address: toTitleCase(e.target.value) }))} /></div>
           <MemberCreditControl clubId={clubId} memberId={member.id} />
+          <MemberFreeLightsControl memberId={member.id} />
           <Button onClick={handleSave} className="w-full">Save</Button>
         </div>
       </DialogContent>

@@ -64,7 +64,7 @@ type GLAccount =
   | "debtors" | "creditors" | "bank_current" | "cash" | "bar_stock_on_hand" | "other_assets"
   | "opening_balance_equity" | "member_credits" | "association_payable"
   | "fee_income" | "shop_income" | "bar_income" | "membership_income" | "league_fees_income" | "national_body_income" | "tournament_income" | "light_fees_income" | "wifi_income" | "visitor_income" | "bar_stock_gain"
-  | "shop_expense" | "bar_expense" | "bar_cost_of_sales" | "shop_cost_of_sales" | "league_fees_expense" | "national_body_expense" | "bar_stock_loss" | "club_stock_expense"
+  | "shop_expense" | "bar_expense" | "bar_cost_of_sales" | "shop_cost_of_sales" | "league_fees_expense" | "national_body_expense" | "bar_stock_loss" | "club_stock_expense" | "free_court_lights"
   | "maintenance" | "electricity" | "rent" | "bank_charges" | "gateway_fees" | "cleaning_services" | "security" | "squashhub_subscription" | "internet_software" | "salary_wages" | "general_expense";
 
 interface AccountMeta {
@@ -106,6 +106,7 @@ const CHART_OF_ACCOUNTS: Record<GLAccount, AccountMeta> = {
   bar_expense:             { label: "Bar Stock Purchases",       type: "IS", category: "Expense", normal: "Dr" },
   bar_stock_loss:          { label: "Bar Losses (stock take)",   type: "IS", category: "Expense", normal: "Dr" },
   club_stock_expense:      { label: "Stock club expense",        type: "IS", category: "Expense", normal: "Dr" },
+  free_court_lights:       { label: "Free court lights (club sponsored)", type: "IS", category: "Expense", normal: "Dr" },
   league_fees_expense:     { label: "League Fees Payouts",       type: "IS", category: "Expense", normal: "Dr" },
   national_body_expense:   { label: "National Body Fees Paid",   type: "IS", category: "Expense", normal: "Dr" },
   maintenance:             { label: "Maintenance",               type: "IS", category: "Expense", normal: "Dr" },

@@ -4243,6 +4243,27 @@
       "when": 1796564980202,
       "tag": "0605_bar_open_tab_reminder_timing",
       "breakpoints": true
+    },
+    {
+      "idx": 606,
+      "version": "7",
+      "when": 1796648810139,
+      "tag": "0606_free_court_lights_account",
+      "breakpoints": true
+    },
+    {
+      "idx": 607,
+      "version": "7",
+      "when": 1796649049318,
+      "tag": "0607_free_court_lights",
+      "breakpoints": true
+    },
+    {
+      "idx": 608,
+      "version": "7",
+      "when": 1796649093709,
+      "tag": "0608_free_court_lights_booking_buffer",
+      "breakpoints": true
     }
   ]
 }

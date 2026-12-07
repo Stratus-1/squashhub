@@ -5,6 +5,7 @@ import { useState, useMemo } from "react";
 import { useClubRecurringSettings, recurringGatewayFor, clubRecurringAvailable } from "@/lib/recurring-payments";
 import { useNationalBodyFees, useMyClub, useFeeCategories, useLeagueAssociations, NationalBodyFee, MemberFeeCategory, LeagueAssociation } from "@/hooks/use-club";
 import { fromExt } from "@/lib/supabase-ext";
+import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +23,7 @@ import { AffiliationBillingCard } from "./AffiliationBillingCard";
 import { FamilyPackageCard } from "./FamilyPackageCard";
 
 import { useClubCurrency } from "@/hooks/use-currency";
+import { useFreeLightsClub } from "@/hooks/use-free-lights";
 import { SetupSteps, SetupStepNav, type SetupStep } from "./setup/SetupSteps";
 import { defaultRateSeason, feeChangesInSeason, feeHistorySeasons, feeKindLabel, feesAsAtSeason, type FeeHistoryRow } from "@/lib/finance/fee-history";
 import { History, Lock } from "lucide-react";
@@ -79,6 +81,16 @@ export function FeesTab({ clubId, tenantType = "club" }: { clubId: string; tenan
   // Recurring column/option appears only when a recurring-capable gateway is on AND the club allows recurring.
   const recurringEnabled = clubRecurringAvailable(recurringGateway, recurringSettings);
   const [reminderDays, setReminderDays] = useState(club?.fee_reminder_days_before ?? 14);
+  // "Free lights" column only where SquashHub switches the lights and charges a light fee.
+  const freeLightsApply = !!useFreeLightsClub(isAssociation ? null : clubId).data?.applies;
+  const handleToggleFreeLights = async (fee: UnifiedFee) => {
+    const next = !(fee.raw as any).free_court_lights;
+    const { error } = await (supabase.rpc as any)("free_lights_set_category", { _category: fee.id, _free: next });
+    if (error) { toast.error(error.message); return; }
+    qc.invalidateQueries({ queryKey: ["fee-categories"] });
+    qc.invalidateQueries({ queryKey: ["free-lights-member"] });
+    toast.success(next ? `${fee.name}: court lights are free` : `${fee.name}: light fees are charged`);
+  };
   const [editFee, setEditFee] = useState<UnifiedFee | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [tenantName, setTenantName] = useState<string>("");
@@ -363,13 +375,19 @@ export function FeesTab({ clubId, tenantType = "club" }: { clubId: string; tenan
                     <div className="text-[10px] font-normal text-muted-foreground normal-case">Monthly collection</div>
                   </TableHead>
                 )}
+                {freeLightsApply && (
+                  <TableHead className="text-center" title="When ON, members in this fee category play without paying light fees. The fee is still recorded for every game and carried by the club.">
+                    Free lights
+                    <div className="text-[10px] font-normal text-muted-foreground normal-case">Club pays light fees</div>
+                  </TableHead>
+                )}
                 <TableHead className="w-[80px]"></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {fees.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={recurringEnabled ? 9 : 8} className="text-center text-muted-foreground py-8">
+                  <TableCell colSpan={(recurringEnabled ? 9 : 8) + (freeLightsApply ? 1 : 0)} className="text-center text-muted-foreground py-8">
                     No fees configured. Add membership, league, or national body fees.
                   </TableCell>
                 </TableRow>
@@ -404,6 +422,15 @@ export function FeesTab({ clubId, tenantType = "club" }: { clubId: string; tenan
                             <span className="text-[10px] text-muted-foreground uppercase">{fee.debitOrderRail}</span>
                           )}
                         </div>
+                      )}
+                    </TableCell>
+                  )}
+                  {freeLightsApply && (
+                    <TableCell className="text-center">
+                      {fee.source === "member_fee_categories" && !fee.visitorPassKind ? (
+                        <Switch aria-label={`Free court lights for ${fee.name}`} disabled={!canEditFees} checked={!!(fee.raw as any).free_court_lights} onCheckedChange={() => handleToggleFreeLights(fee)} className="mx-auto" />
+                      ) : (
+                        <span className="text-muted-foreground text-xs">—</span>
                       )}
                     </TableCell>
                   )}

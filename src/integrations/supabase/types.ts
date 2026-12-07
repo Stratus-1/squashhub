@@ -332,6 +332,8 @@ export type Database = {
       agm_ballots: {
         Row: {
           agenda: NonNullable<Json>
+          agenda_finalized_at: string | null
+          agenda_finalized_by: string | null
           allow_self_actions: boolean
           allow_self_vote: boolean
           club_id: string
@@ -358,6 +360,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           agenda?: NonNullable<Json>
+          agenda_finalized_at?: string | null
+          agenda_finalized_by?: string | null
           allow_self_actions?: boolean
           allow_self_vote?: boolean
           club_id: string
@@ -383,6 +387,8 @@ export type Database = {
         }
         Update: {
           agenda?: NonNullable<Json>
+          agenda_finalized_at?: string | null
+          agenda_finalized_by?: string | null
           allow_self_actions?: boolean
           allow_self_vote?: boolean
           club_id?: string
@@ -8219,6 +8225,8 @@ export type Database = {
       club_meetings: {
         Row: {
           agenda: NonNullable<Json>
+          agenda_finalized_at: string | null
+          agenda_finalized_by: string | null
           club_id: string
           created_at: string
           created_by: string | null
@@ -8233,6 +8241,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           agenda?: NonNullable<Json>
+          agenda_finalized_at?: string | null
+          agenda_finalized_by?: string | null
           club_id: string
           created_at?: string
           created_by?: string | null
@@ -8246,6 +8256,8 @@ export type Database = {
         }
         Update: {
           agenda?: NonNullable<Json>
+          agenda_finalized_at?: string | null
+          agenda_finalized_by?: string | null
           club_id?: string
           created_at?: string
           created_by?: string | null
@@ -25514,6 +25526,7 @@ export type Database = {
         Args: { p_ballot_id: string; p_deadline: string }
         Returns: undefined
       }
+      agm_finalize_agenda: { Args: { p_ballot_id: string }; Returns: undefined }
       agm_finalize_nominations: {
         Args: { p_ballot_id: string }
         Returns: undefined
@@ -25569,6 +25582,7 @@ export type Database = {
         Args: { p_ballot_id: string; p_member_id: string }
         Returns: string
       }
+      agm_reopen_agenda: { Args: { p_ballot_id: string }; Returns: undefined }
       agm_respond_nomination: {
         Args: { p_accept: boolean; p_nomination_id: string; p_token: string }
         Returns: undefined
@@ -29110,6 +29124,7 @@ export type Database = {
       meeting_agm_list: { Args: { p_club: string }; Returns: Json }
       meeting_context: { Args: { p_club: string }; Returns: Json }
       meeting_delete: { Args: { p_id: string }; Returns: undefined }
+      meeting_finalize_agenda: { Args: { p_id: string }; Returns: undefined }
       meeting_minutes_publish_draft: {
         Args: {
           p_file_name: string
@@ -29163,6 +29178,7 @@ export type Database = {
         Returns: undefined
       }
       meeting_recordings_list: { Args: { p_minutes: string }; Returns: Json }
+      meeting_reopen_agenda: { Args: { p_id: string }; Returns: undefined }
       meeting_save: {
         Args: {
           p_agenda: Json

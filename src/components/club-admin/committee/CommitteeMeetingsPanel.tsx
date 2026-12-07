@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "@/hooks/use-toast";
-import { CalendarDays, FileText, Plus, Trash2 } from "lucide-react";
+import { CalendarDays, Lock, LockOpen, Pencil, Plus, Trash2 } from "lucide-react";
 import { meetingLine } from "@/lib/agm/ballot";
 import { cleanAgenda, splitAgendaDocuments, type AgendaItem } from "@/lib/agm/agenda";
 import { buildAgmAgendaPdf } from "@/lib/agm/agenda-pdf";
@@ -15,6 +15,7 @@ import { AgmAgendaEditor } from "@/components/club-admin/comms/AgmAgendaEditor";
 import { MinutesPanel } from "./MinutesPanel";
 import { PdfPreviewDialog } from "./PdfPreviewDialog";
 import { AgendaPreviewButton } from "./AgendaPreviewButton";
+import { AgendaReadView } from "./AgendaReadView";
 import { useClubLetterhead } from "@/hooks/useClubLetterhead";
 import type { MeetingContext } from "./CommitteeAssistanceTab";
 
@@ -79,9 +80,7 @@ export function CommitteeMeetingsPanel({ clubId, clubName, ctx }: { clubId: stri
       {creating && ctx.can_manage && <MeetingEditor key="new" clubId={clubId} meeting={null} onSaved={(id) => { setCreating(false); setSelectedId(id); }} onCancel={() => setCreating(false)} />}
       {meeting && (
         <>
-          {ctx.can_manage && meeting.minutes_state !== "signed"
-            ? <MeetingEditor key={meeting.id} clubId={clubId} meeting={meeting} onSaved={() => undefined} onRemoved={() => setSelectedId(null)} />
-            : <MeetingSummary meeting={meeting} clubId={clubId} />}
+          <MeetingCard key={meeting.id} clubId={clubId} meeting={meeting} canManage={ctx.can_manage} canReopen={ctx.can_sign} onRemoved={() => setSelectedId(null)} />
           <MinutesPanel key={`min-${meeting.id}`} clubId={clubId} clubName={clubName} kind="committee" ctx={ctx} meetingId={meeting.id}
             title={meeting.title} meetingAt={meeting.meeting_at} venue={meeting.venue} agenda={meeting.agenda ?? []} documents={meeting.documents ?? []} />
         </>
@@ -90,23 +89,47 @@ export function CommitteeMeetingsPanel({ clubId, clubName, ctx }: { clubId: stri
   );
 }
 
-function MeetingSummary({ meeting, clubId }: { meeting: any; clubId: string }) {
+/** A saved meeting reads like the agenda itself; Edit opens the fields, and a finalised agenda stays read-only. */
+function MeetingCard({ clubId, meeting, canManage, canReopen, onRemoved }: { clubId: string; meeting: any; canManage: boolean; canReopen: boolean; onRemoved: () => void }) {
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
   const agenda = cleanAgenda(meeting.agenda);
-  const { byItem, other } = splitAgendaDocuments(agenda, meeting.documents ?? []);
-  const file = (d: MeetingDoc) => (
-    <button key={d.path} type="button" className="flex items-center gap-1.5 text-xs underline" onClick={() => openMeetingFile(d.path)}>
-      <FileText className="w-3.5 h-3.5 text-primary shrink-0" />{d.name}
-    </button>
-  );
+  const final = !!meeting.agenda_finalized_at;
+  const open = canManage && !final && meeting.minutes_state !== "signed";
+  if (editing && open) return <MeetingEditor clubId={clubId} meeting={meeting} onSaved={() => setEditing(false)} onCancel={() => setEditing(false)} onRemoved={onRemoved} />;
+
+  const finalise = async () => {
+    if (!window.confirm("Finalise this agenda? Do this once the agenda is finished and sent out. After that the meeting details and agenda can only be read, not changed.")) return;
+    setBusy(true);
+    const { error } = await db.rpc("meeting_finalize_agenda", { p_id: meeting.id });
+    setBusy(false);
+    if (error) { toast({ title: "Could not finalise the agenda", description: error.message, variant: "destructive" }); return; }
+    await qc.invalidateQueries({ queryKey: ["club-meetings", clubId] });
+    toast({ title: "Agenda finalised", description: "It can now only be read." });
+  };
+  const reopen = async () => {
+    if (!window.confirm("Reopen this agenda for editing? The reopening is recorded, and the agenda must be finalised again afterwards.")) return;
+    setBusy(true);
+    const { error } = await db.rpc("meeting_reopen_agenda", { p_id: meeting.id });
+    setBusy(false);
+    if (error) { toast({ title: "Could not reopen the agenda", description: error.message, variant: "destructive" }); return; }
+    await qc.invalidateQueries({ queryKey: ["club-meetings", clubId] });
+    toast({ title: "Agenda reopened", description: "It can be edited again." });
+  };
   return (
     <Card className="p-3 space-y-2">
-      <div className="flex flex-wrap items-center gap-2"><p className="text-sm font-semibold flex-1">{meeting.title}</p>
-        <AgendaPreviewButton clubId={clubId} title={meeting.title} meeting={meetingLine(meeting.meeting_at, meeting.venue)} items={agenda} documents={meeting.documents ?? []} /></div>
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-sm font-semibold flex-1">{meeting.title}</p>
+        {final ? <Badge className="text-[10px]"><Lock className="w-3 h-3 mr-1" />Agenda final</Badge> : <Badge variant="secondary" className="text-[10px]">Agenda in draft</Badge>}
+        <AgendaPreviewButton clubId={clubId} title={meeting.title} meeting={meetingLine(meeting.meeting_at, meeting.venue)} items={agenda} documents={meeting.documents ?? []} />
+        {open && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setEditing(true)} disabled={busy}><Pencil className="w-3.5 h-3.5 mr-1" />Edit</Button>}
+        {open && <Button size="sm" className="h-7 text-xs" onClick={finalise} disabled={busy || !agenda.length}><Lock className="w-3.5 h-3.5 mr-1" />Finalise agenda</Button>}
+        {final && canReopen && meeting.minutes_state !== "signed" && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={reopen} disabled={busy}><LockOpen className="w-3.5 h-3.5 mr-1" />Reopen agenda</Button>}
+      </div>
       <p className="text-xs text-muted-foreground">{meetingLine(meeting.meeting_at, meeting.venue) || "Date not set"}</p>
-      <ol className="list-decimal pl-5 space-y-1 text-xs">
-        {agenda.map((a) => <li key={a.id}>{a.title}{a.note ? <span className="text-muted-foreground"> ({a.note})</span> : null}<div className="space-y-0.5">{(byItem[a.id] ?? []).map(file)}</div></li>)}
-      </ol>
-      {!!other.length && <div className="space-y-0.5">{other.map(file)}</div>}
+      <AgendaReadView items={agenda} documents={meeting.documents ?? []} onOpenDoc={(d) => openMeetingFile(d.path)} />
+      {final && <p className="text-[11px] text-muted-foreground">Finalised on {new Date(meeting.agenda_finalized_at).toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric" })}. The meeting details and agenda can only be read; only the Chairman can reopen them.</p>}
     </Card>
   );
 }
@@ -199,7 +222,7 @@ function MeetingEditor({ clubId, meeting, onSaved, onCancel, onRemoved }: {
       <PdfPreviewDialog open={preview} onOpenChange={setPreview} title="Agenda preview" source={() => agendaPdf().output("blob")} fileName={agendaFile} />
       <div className="flex flex-wrap gap-2">
         <Button size="sm" onClick={save} disabled={busy || !title.trim()}>{meeting ? "Save meeting" : "Schedule meeting"}</Button>
-        {onCancel && <Button size="sm" variant="ghost" onClick={onCancel} disabled={busy}>Cancel</Button>}
+        {onCancel && <Button size="sm" variant="ghost" onClick={onCancel} disabled={busy}>{meeting ? "Close without saving" : "Cancel"}</Button>}
         {meeting && <Button size="sm" variant="ghost" className="ml-auto text-destructive" onClick={remove} disabled={busy}><Trash2 className="w-3.5 h-3.5 mr-1" />Remove meeting</Button>}
       </div>
     </Card>

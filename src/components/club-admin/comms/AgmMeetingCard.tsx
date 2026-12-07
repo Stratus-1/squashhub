@@ -12,6 +12,7 @@ import { meetingLine, type AgmDocument } from "@/lib/agm/ballot";
 import { cleanAgenda, splitAgendaDocuments, type AgendaItem } from "@/lib/agm/agenda";
 import { buildAgmAgendaPdf } from "@/lib/agm/agenda-pdf";
 import { AgmAgendaEditor } from "./AgmAgendaEditor";
+import { AgendaReadView } from "@/components/club-admin/committee/AgendaReadView";
 import { PdfPreviewDialog } from "@/components/club-admin/committee/PdfPreviewDialog";
 import { useClubLetterhead } from "@/hooks/useClubLetterhead";
 
@@ -106,9 +107,11 @@ export function AgmMeetingCard({ clubId, ballot }: { clubId: string; ballot: any
         <Textarea rows={3} value={details} onChange={(e) => setDetails(e.target.value)} placeholder="Dear {member name}, ..." />
         <span className="text-[11px] text-muted-foreground">Type <code>{"{member name}"}</code> to insert each member's name.</span></label>
 
-      <AgmAgendaEditor items={agenda} onChange={setAgenda} docsByItem={byItem} busy={busy}
+      {ballot.agenda_finalized_at
+        ? <div className="space-y-1"><p className="text-xs font-semibold">Agenda (final — can no longer be changed)</p><AgendaReadView items={cleanAgenda(agenda)} documents={docs as any} /></div>
+        : <AgmAgendaEditor items={agenda} onChange={setAgenda} docsByItem={byItem} busy={busy}
         onAttach={(itemId, files) => upload(files, itemId)} onRemoveDoc={remove}
-        onDownload={() => agendaPdf().save(agendaFile)} onPreview={head.ready ? () => setPreview(true) : undefined} />
+        onDownload={() => agendaPdf().save(agendaFile)} onPreview={head.ready ? () => setPreview(true) : undefined} />}
       <PdfPreviewDialog open={preview} onOpenChange={setPreview} title="Agenda preview" source={() => agendaPdf().output("blob")} fileName={agendaFile} />
 
       <div className="space-y-1">

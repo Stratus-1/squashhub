@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/hooks/use-toast";
-import { CornerDownRight, CornerUpLeft, Download, Eye, FileSignature, FileText, GripVertical, Lock, Plus, Trash2 } from "lucide-react";
+import { CornerDownRight, CornerUpLeft, Download, Eye, FileSignature, FileText, GripVertical, Lock, Pencil, Plus, Trash2 } from "lucide-react";
 import { meetingLine } from "@/lib/agm/ballot";
 import type { AgendaItem } from "@/lib/agm/agenda";
 import {
@@ -55,12 +55,14 @@ export function MinutesPanel(props: Props) {
     await Promise.all([qc.invalidateQueries({ queryKey: key }), qc.invalidateQueries({ queryKey: ["club-meetings", clubId] })]);
   };
 
+  const [openEditor, setOpenEditor] = useState(false);
   const generate = async () => {
     setBusy(true);
     try {
       const content = prefillMinutes({ kind, clubName: props.clubName, title: props.title, meetingLine: meetingLine(props.meetingAt, props.venue), agenda: props.agenda, documents: props.documents });
       const { error } = await db.rpc("meeting_minutes_save", { p_club: clubId, p_meeting: meetingId ?? null, p_ballot: ballotId ?? null, p_content: content, p_members_visible: null, p_approved_on: null });
       if (error) throw error;
+      setOpenEditor(true);
       await refresh();
       toast({ title: "Minutes generated", description: "Each agenda point has its own section — add the discussion and decisions." });
     } catch (e: any) { toast({ title: "Could not generate the minutes", description: e.message, variant: "destructive" }); }
@@ -81,7 +83,7 @@ export function MinutesPanel(props: Props) {
   }
   return row.status === "signed"
     ? <SignedMinutes {...props} row={row} />
-    : <MinutesEditor key={row.id} {...props} row={row} refresh={refresh} />;
+    : <MinutesEditor key={row.id} {...props} row={row} refresh={refresh} startEditing={openEditor} />;
 }
 
 function MinutesText({ content }: { content: MinutesContent }) {
@@ -128,7 +130,8 @@ function SignedMinutes({ clubId, ctx, row }: Props & { row: any }) {
   );
 }
 
-function MinutesEditor({ clubId, clubName, kind, ctx, meetingId, ballotId, row, refresh }: Props & { row: any; refresh: () => Promise<void> }) {
+function MinutesEditor({ clubId, clubName, kind, ctx, meetingId, ballotId, row, refresh, startEditing }: Props & { row: any; refresh: () => Promise<void>; startEditing?: boolean }) {
+  const [editing, setEditing] = useState(!!startEditing);
   const [content, setContent] = useState<MinutesContent>(() => normaliseMinutes(row.content));
   const [membersVisible, setMembersVisible] = useState<boolean>(!!row.members_visible);
   const [approvedOn, setApprovedOn] = useState<string>(row.approved_on ?? "");
@@ -239,9 +242,10 @@ function MinutesEditor({ clubId, clubName, kind, ctx, meetingId, ballotId, row, 
         <Button size="sm" variant="outline" disabled={!head.ready} onClick={() => setPreview(true)}><Eye className="w-3.5 h-3.5 mr-1" />Preview</Button>
         <PdfPreviewDialog open={preview} onOpenChange={setPreview} title="Minutes preview" source={() => pdf().output("blob")} fileName={`${fileSafe(content.heading)}_draft.pdf`} />
         <Button size="sm" variant="outline" disabled={!head.ready} onClick={() => pdf().save(`${fileSafe(content.heading)}_draft.pdf`)}><Download className="w-3.5 h-3.5 mr-1" />Draft PDF</Button>
+        {ctx.can_manage && !editing && <Button size="sm" onClick={() => setEditing(true)} disabled={busy}><Pencil className="w-3.5 h-3.5 mr-1" />Edit minutes</Button>}
       </div>
 
-      {!ctx.can_manage ? <MinutesText content={content} /> : (
+      {!ctx.can_manage || !editing ? <MinutesText content={content} /> : (
         <div className="space-y-2">
           <label className="text-xs space-y-1 block"><span className="text-muted-foreground">Heading</span>
             <Input value={content.heading} maxLength={200} onChange={(e) => edit({ heading: e.target.value })} /></label>
@@ -299,6 +303,7 @@ function MinutesEditor({ clubId, clubName, kind, ctx, meetingId, ballotId, row, 
             {awaiting
               ? <Button size="sm" variant="outline" onClick={() => setStatus("draft")} disabled={busy}>Back to draft</Button>
               : <Button size="sm" variant="outline" onClick={() => setStatus("awaiting_signature")} disabled={busy}><FileSignature className="w-3.5 h-3.5 mr-1" />Send for signature</Button>}
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => run(async () => { if (dirty) { await persist(); await refresh(); } setEditing(false); })}>{dirty ? "Save and close editing" : "Done editing"}</Button>
             {dirty && <span className="text-[11px] text-muted-foreground self-center">Unsaved changes</span>}
           </div>
 

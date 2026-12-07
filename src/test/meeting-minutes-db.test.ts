@@ -6,7 +6,7 @@ import postgres from "postgres";
 // Run against an EMPTY throwaway database: MEETINGS_TEST_SOCKET=/path/to/socket [MEETINGS_TEST_PORT=55432] bunx vitest run src/test/meeting-minutes-db.test.ts
 const SOCKET = process.env.MEETINGS_TEST_SOCKET;
 const PORT = Number(process.env.MEETINGS_TEST_PORT || 55432);
-const MIGRATION = "drizzle/migrations/0612_committee_assistance_meetings_minutes.sql";
+const MIGRATIONS = ["0612_committee_assistance_meetings_minutes", "0615_meeting_agenda_finalise", "0616_meeting_agenda_reopen"].map((m) => `drizzle/migrations/${m}.sql`);
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const C1 = id(1), C2 = id(2);
@@ -66,7 +66,7 @@ describe.skipIf(!SOCKET)("Committee meetings and minutes (database rules)", () =
     try {
       await sql.begin(async (tx) => {
         await tx.unsafe(SCHEMA);
-        await tx.unsafe(readFileSync(MIGRATION, "utf8"));
+        for (const m of MIGRATIONS) await tx.unsafe(readFileSync(m, "utf8"));
         await tx.unsafe(SEED);
         const q = (text: string, params: unknown[] = []) => tx.unsafe(text, params as any) as unknown as Promise<any[]>;
         await fn({
@@ -85,6 +85,29 @@ describe.skipIf(!SOCKET)("Committee meetings and minutes (database rules)", () =
   const meeting = (club: string): [string, unknown[]] => [`SELECT meeting_save($1, NULL, 'Committee meeting', now(), 'Clubhouse', '[]'::jsonb, '[]'::jsonb) AS id`, [club]];
   const save = `SELECT meeting_minutes_save($1, $2, $3, $4::text::jsonb, NULL, NULL) AS id`;
   const sign = (club: string) => `SELECT meeting_minutes_sign($1, '${club}/signatures/s.png', 'Minutes', '${club}/library/minutes/signed.pdf', 'minutes.pdf', 1000)`;
+
+  it("locks a finalised agenda until the Chairman reopens it", async () => {
+    await run(async ({ as, q, refused }) => {
+      const change = `SELECT meeting_save($1, $2, 'Changed', now(), 'Clubhouse', '[{"id":"a","title":"Welcome"}]'::jsonb, '[]'::jsonb)`;
+      await as(SEC);
+      const [m] = await q(...meeting(C1));
+      expect(await refused(`SELECT meeting_finalize_agenda($1)`, [m.id])).toMatch(/at least one agenda point/);
+      await q(change, [C1, m.id]);
+      await as(TREASURER);
+      expect(await refused(`SELECT meeting_finalize_agenda($1)`, [m.id])).toMatch(/Secretary, Chairman or a club admin/);
+      await as(SEC);
+      await q(`SELECT meeting_finalize_agenda($1)`, [m.id]);
+      expect(await refused(change, [C1, m.id])).toMatch(/agenda of this meeting is final/);
+      expect(await refused(`SELECT meeting_reopen_agenda($1)`, [m.id])).toMatch(/Only the Chairman/);
+      await as(ADMIN);
+      expect(await refused(`SELECT meeting_reopen_agenda($1)`, [m.id])).toMatch(/Only the Chairman/);
+      await as(CHAIR);
+      await q(`SELECT meeting_reopen_agenda($1)`, [m.id]);
+      await as(SEC);
+      expect(await refused(change, [C1, m.id])).toBe("");
+      expect((await q(`SELECT kind FROM club_meeting_events WHERE meeting_id = $1 ORDER BY created_at, kind`, [m.id])).map((r) => r.kind)).toEqual(expect.arrayContaining(["agenda_finalized", "agenda_reopened"]));
+    });
+  });
 
   it("lets only the Secretary, Chairman or a club admin schedule meetings and write minutes", async () => {
     await run(async ({ as, q, refused }) => {

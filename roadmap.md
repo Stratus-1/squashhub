@@ -452,3 +452,7 @@
 - [ ] Test at Gordons Bay with Willem (switch on per court), then Uitsig after its Shelly installation and move off GoBook.
 - [ ] Willem to confirm: penalty stays peak-time only (as built) or any time of day.
 - [ ] Uitsig R784 card swipe ~19:23: no matching record in the last 3 weeks; waiting on Willem for the date
+
+## CSIR AGM minutes (7 Dec 2026)
+- [x] Verified clause 10.3: 25% of members eligible to vote, not 10%.
+- [x] Removed estimated attendance; signed register and confirmed 15-minute wait recorded in validated Word/PDF v4.

@@ -468,3 +468,9 @@
 - [x] Logos drawn in the "modern player" style for Limpopo, Mpumalanga, North West and Vaal Triangle Junior Squash.
 - [x] Northern Country Districts Juniors zone logo in the same style.
 - [x] All five logos saved as each body's logo (only where none existed). Not checked on screen.
+
+## Early payment bonus (8 Dec 2026)
+- [x] Club setting on Fees (off at every club): percentage, pay-by date, fee year; bonus credited to the payer's member account when the annual fee is paid in full by the date; shown as the club expense "Early payment bonus (club sponsored)"; taken back if the payment is undone; catch-up for members who paid before switch-on.
+- [x] Annual fee invoice email states the bonus (percentage, date, amount) when the club has it on and the fee can still earn it.
+- [x] Annual fee invoice email mentions paying monthly where the club's provider supports recurring payments and the member's fee category has Recurring switched on.
+- [ ] Willem: switch on for CSIR (10%, 31 Jan 2027, fee year 2027) and send himself a test copy of an invoice email before the real send.

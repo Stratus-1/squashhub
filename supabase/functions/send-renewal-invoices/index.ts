@@ -3,6 +3,7 @@ import { invoicePayUrl } from '../_shared/invoice-pay-token.ts'
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
 import { buildInvoicePdf } from './invoice-pdf.ts'
 import { sendAppEmail } from '../_shared/send-app-email.ts'
+import { earlyBonusNote, recurringOffer } from './renewal-notes.ts'
 import { financialCaller, assertFinanceAdministrator } from '../_shared/chairman-finance.ts'
 
 Deno.serve(async (req) => {
@@ -28,8 +29,10 @@ Deno.serve(async (req) => {
     .from('club_member_fee_payments')
     .select(`
       id, fee_label, amount, invoice_number, invoice_due_date, invoice_issued_at, club_member_id,
-      club_members:club_member_id ( id, name, email, club_id, user_id,
-        clubs:club_id ( name, payment_gateway, subdomain, email, phone, logo_url )
+      fee_type, season_year, is_pass_through, auto_seeded,
+      club_members:club_member_id ( id, name, email, club_id, user_id, fee_category_id,
+        clubs:club_id ( name, payment_gateway, payment_gateways, subdomain, email, phone, logo_url,
+          early_payment_bonus_enabled, early_payment_bonus_percent, early_payment_bonus_pay_by, early_payment_bonus_season_year )
       )
     `)
     .eq('paid', false)
@@ -69,6 +72,9 @@ Deno.serve(async (req) => {
   let failed = 0
   let skipped = 0
   const clubSecretsCache = new Map<string, any>()
+  const recurringCache = new Map<string, any>()
+  const categoryCache = new Map<string, any>()
+  const todaySA = new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10)
 
   for (const r of rows ?? []) {
     const cm: any = r.club_members
@@ -88,6 +94,28 @@ Deno.serve(async (req) => {
       secrets = s || {}
       clubSecretsCache.set(cm.club_id, secrets)
     }
+
+    // Extra lines: the club's early payment bonus and, where offered, paying monthly instead.
+    let bonus: ReturnType<typeof earlyBonusNote> = null
+    let recurringLabel: string | null = null
+    try {
+      bonus = earlyBonusNote(club, r as any, todaySA)
+      if (!recurringCache.has(cm.club_id)) {
+        const { data: rs } = await supabase.from('club_recurring_settings').select('recurring_enabled').eq('club_id', cm.club_id).maybeSingle()
+        recurringCache.set(cm.club_id, rs ?? null)
+      }
+      let category: any = null
+      if (cm.fee_category_id) {
+        if (!categoryCache.has(cm.fee_category_id)) {
+          const { data: fc } = await supabase.from('member_fee_categories').select('debit_order_eligible').eq('id', cm.fee_category_id).eq('club_id', cm.club_id).maybeSingle()
+          categoryCache.set(cm.fee_category_id, fc ?? null)
+        }
+        category = categoryCache.get(cm.fee_category_id)
+      }
+      const annualFee = (r as any).fee_type === 'club' || (r as any).fee_type === 'renewal'
+      recurringLabel = annualFee ? recurringOffer(club, recurringCache.get(cm.club_id), category) : null
+    } catch (e) { console.error('invoice extra lines failed', r.id, (e as Error).message) }
+    const accountUrl = club.subdomain ? `https://${club.subdomain}.squashhub.co.za/my-account` : 'https://squashhub.co.za/my-account'
 
     try {
       const payNowUrl = club.payment_gateway ? await invoicePayUrl(r.id, club.subdomain) : undefined
@@ -121,7 +149,12 @@ Deno.serve(async (req) => {
             bankBranchCode: secrets.bank_branch_code,
           bankReference: r.invoice_number || secrets.bank_reference,
           payNowUrl,
-          paymentUrl: club.subdomain ? `https://${club.subdomain}.squashhub.co.za/my-account` : 'https://squashhub.co.za/my-account',
+          paymentUrl: accountUrl,
+          earlyBonusPercent: bonus?.percent,
+          earlyBonusPayBy: bonus?.payBy,
+          earlyBonusAmount: bonus?.amount,
+          recurringLabel: recurringLabel ?? undefined,
+          recurringUrl: recurringLabel ? `${accountUrl}#recurring-payments` : undefined,
         },
       })
       if (!sendResult.ok) throw new Error(sendResult.error)

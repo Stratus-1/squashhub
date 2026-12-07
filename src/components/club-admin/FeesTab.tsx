@@ -21,6 +21,7 @@ import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { FeesPayableSchedule } from "./FeesPayableSchedule";
 import { AffiliationBillingCard } from "./AffiliationBillingCard";
 import { FamilyPackageCard } from "./FamilyPackageCard";
+import { EarlyPaymentBonusCard } from "./EarlyPaymentBonusCard";
 
 import { useClubCurrency } from "@/hooks/use-currency";
 import { useFreeLightsCanManage, useFreeLightsClub } from "@/hooks/use-free-lights";
@@ -477,6 +478,7 @@ export function FeesTab({ clubId, tenantType = "club" }: { clubId: string; tenan
       </div>
 
       {!isAssociation && <FamilyPackageCard clubId={clubId} />}
+      {!isAssociation && <EarlyPaymentBonusCard clubId={clubId} />}
 
       <Card className="p-4 bg-muted/50 space-y-3">
         <div className="flex items-center gap-3">

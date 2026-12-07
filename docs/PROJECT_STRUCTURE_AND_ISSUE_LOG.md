@@ -5588,3 +5588,10 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 2026-12-07 — Single member-home help entry
 - Removed large Support Tickets section and its dashboard editor entry. Persistent help button now visibly reads Help & support, as does its panel title. Existing assistant/help tabs and support routes/history stay unchanged.
 - CSIR at 384×680: labelled button opens help, Help & support tab retains Support chat, and Support page opens; no ticket/message created. Floating button hidden while its panel is open so it does not cover choices. Preview only.
+
+### 8 Dec 2026 — Early payment bonus (new, off for every club)
+- Request (Willem): CSIR gives 10% back as account credit when annual fees are paid in full by 31 Jan; make it an option for any club, called "Early payment bonus" (never "discount"), treated as a club-sponsored expense.
+- Built: migrations 0620 (GL account `early_payment_bonus`) and 0621 (club settings, `early_payment_bonuses`, rule `_early_payment_bonus_due`, grant/reverse, fee trigger, finance-only set/catch-up, list). Fees → Early payment bonus card; Finance chart of accounts label. Dr Early payment bonus / Cr member account (debtors); no bank movement; light fee income is recorded normally when the credit is spent.
+- Invoice email (`send-renewal-invoices` + `membership-renewal-invoice`): bonus line when the club has it on and the fee still qualifies; "Prefer to pay monthly?" line when the club gateway supports recurring, the club has not switched recurring off and the member's fee category has `debit_order_eligible`; states that monthly payments do not earn the bonus.
+- Tests: `src/test/early-payment-bonus-db.test.ts` (disposable PostgreSQL, `EARLY_BONUS_TEST_SOCKET`), `src/test/early-payment-bonus-email.test.ts`.
+- Also 8 Dec: cleared Willem's Gordons Bay test charges (5 wifi, 1 visitor day pass, their 12 "Fee raised" journals) and stopped his wifi subscription there, at his request.

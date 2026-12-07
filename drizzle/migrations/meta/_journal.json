@@ -4341,6 +4341,20 @@
       "when": 1796679220067,
       "tag": "0619_automatic_booking_lights_standard",
       "breakpoints": true
+    },
+    {
+      "idx": 620,
+      "version": "7",
+      "when": 1796681503019,
+      "tag": "0620_early_payment_bonus_account",
+      "breakpoints": true
+    },
+    {
+      "idx": 621,
+      "version": "7",
+      "when": 1796681572126,
+      "tag": "0621_early_payment_bonus",
+      "breakpoints": true
     }
   ]
 }

@@ -10464,6 +10464,10 @@ export type Database = {
           door_longitude: number | null
           door_show_on_dashboard: boolean
           dynamic_court_reflow_enabled: boolean
+          early_payment_bonus_enabled: boolean
+          early_payment_bonus_pay_by: string | null
+          early_payment_bonus_percent: number
+          early_payment_bonus_season_year: number | null
           email: string | null
           email_disclaimer: string | null
           email_signature_html: string | null
@@ -10642,6 +10646,10 @@ export type Database = {
           door_longitude?: number | null
           door_show_on_dashboard?: boolean
           dynamic_court_reflow_enabled?: boolean
+          early_payment_bonus_enabled?: boolean
+          early_payment_bonus_pay_by?: string | null
+          early_payment_bonus_percent?: number
+          early_payment_bonus_season_year?: number | null
           email?: string | null
           email_disclaimer?: string | null
           email_signature_html?: string | null
@@ -10819,6 +10827,10 @@ export type Database = {
           door_longitude?: number | null
           door_show_on_dashboard?: boolean
           dynamic_court_reflow_enabled?: boolean
+          early_payment_bonus_enabled?: boolean
+          early_payment_bonus_pay_by?: string | null
+          early_payment_bonus_percent?: number
+          early_payment_bonus_season_year?: number | null
           email?: string | null
           email_disclaimer?: string | null
           email_signature_html?: string | null
@@ -11421,6 +11433,61 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      early_payment_bonuses: {
+        Row: {
+          amount: number
+          club_id: string
+          club_member_id: string
+          credit_txn_id: string | null
+          fee_amount: number
+          fee_label: string
+          fee_member_id: string
+          fee_payment_id: string
+          granted_at: string
+          id: string
+          journal_ref: string | null
+          percent: number
+          reversal_txn_id: string | null
+          reversed_at: string | null
+          season_year: number
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          club_id: string
+          club_member_id: string
+          credit_txn_id?: string | null
+          fee_amount: number
+          fee_label?: string
+          fee_member_id: string
+          fee_payment_id: string
+          granted_at?: string
+          id?: string
+          journal_ref?: string | null
+          percent: number
+          reversal_txn_id?: string | null
+          reversed_at?: string | null
+          season_year: number
+        }
+        Update: {
+          amount?: number
+          club_id?: string
+          club_member_id?: string
+          credit_txn_id?: string | null
+          fee_amount?: number
+          fee_label?: string
+          fee_member_id?: string
+          fee_payment_id?: string
+          granted_at?: string
+          id?: string
+          journal_ref?: string | null
+          percent?: number
+          reversal_txn_id?: string | null
+          reversed_at?: string | null
+          season_year?: number
+        }
+        Relationships: []
       }
       email_outbox: {
         Row: {
@@ -24965,6 +25032,7 @@ export type Database = {
           phone: string
         }[]
       }
+      _early_payment_bonus_due: { Args: { _fee: string }; Returns: number }
       _family_request_email_officials: {
         Args: { _family_member_id: string; _resend?: boolean }
         Returns: number
@@ -27689,6 +27757,33 @@ export type Database = {
         Args: { _a: string; _b: string; _reason?: string }
         Returns: undefined
       }
+      early_payment_bonus_catch_up: { Args: { _club: string }; Returns: number }
+      early_payment_bonus_grant: { Args: { _fee: string }; Returns: string }
+      early_payment_bonus_list: {
+        Args: { _club: string; _season: number }
+        Returns: {
+          amount: number
+          fee_amount: number
+          fee_label: string
+          granted_at: string
+          id: string
+          member_name: string
+          percent: number
+          reversed_at: string
+        }[]
+      }
+      early_payment_bonus_reverse: { Args: { _fee: string }; Returns: string }
+      early_payment_bonus_set: {
+        Args: {
+          _club: string
+          _enabled: boolean
+          _pay_by: string
+          _percent: number
+          _season_year: number
+        }
+        Returns: Json
+      }
+      early_payment_bonus_settings: { Args: { _club: string }; Returns: Json }
       ensure_invite_short_code: { Args: { p_token: string }; Returns: string }
       ensure_office_role_templates: {
         Args: { p_club_id: string }
@@ -31125,6 +31220,7 @@ export type Database = {
         | "salary_wages"
         | "other_assets"
         | "free_court_lights"
+        | "early_payment_bonus"
       integration_provider:
         | "strava"
         | "apple_health"
@@ -31316,6 +31412,7 @@ export const Constants = {
         "salary_wages",
         "other_assets",
         "free_court_lights",
+        "early_payment_bonus",
       ],
       integration_provider: [
         "strava",

@@ -26,6 +26,11 @@ interface Props {
   bankReference?: string
   paymentUrl?: string
   payNowUrl?: string
+  earlyBonusPercent?: string
+  earlyBonusPayBy?: string
+  earlyBonusAmount?: number | string
+  recurringLabel?: string
+  recurringUrl?: string
 }
 
 const fmtAmount = (a: number | string | undefined) => {
@@ -47,6 +52,11 @@ const Email = ({
   bankReference,
   paymentUrl,
   payNowUrl,
+  earlyBonusPercent,
+  earlyBonusPayBy,
+  earlyBonusAmount,
+  recurringLabel,
+  recurringUrl,
 }: Props) => (
   <Html lang="en" dir="ltr">
     <Head />
@@ -67,6 +77,34 @@ const Email = ({
           <Row label="Amount" value={fmtAmount(amount)} />
           <Row label="Due Date" value={dueDate} />
         </Section>
+
+        {earlyBonusPercent && earlyBonusPayBy && (
+          <Section style={bonusCard}>
+            <Text style={{ ...text, margin: 0, fontWeight: 700, color: '#1E3A5F' }}>
+              Early payment bonus: {earlyBonusPercent}% back on your account
+            </Text>
+            <Text style={{ ...text, margin: '6px 0 0' }}>
+              Pay this fee in full by <strong>{earlyBonusPayBy}</strong> and {clubName} adds {earlyBonusPercent}%
+              {earlyBonusAmount ? <> (<strong>{fmtAmount(earlyBonusAmount)}</strong>)</> : null} to your member account as credit.
+              You can use it for court lights or anything else on your account.
+            </Text>
+          </Section>
+        )}
+
+        {recurringLabel && (
+          <>
+            <Heading as="h2" style={h2}>Prefer to pay monthly?</Heading>
+            <Text style={text}>
+              You can spread this fee over monthly payments by {recurringLabel}. Sign in, go to <strong>My Account</strong> and
+              choose <strong>Recurring payments</strong>{recurringUrl ? <>: <a href={recurringUrl} style={{ color: '#1E3A5F' }}>set up monthly payments</a></> : null}.
+            </Text>
+            {earlyBonusPercent && earlyBonusPayBy && (
+              <Text style={muted}>
+                The early payment bonus applies only when the full fee is paid by {earlyBonusPayBy}; monthly payments do not earn it.
+              </Text>
+            )}
+          </>
+        )}
 
         {(payNowUrl || paymentUrl) && (
           <>
@@ -152,5 +190,12 @@ const card = {
   border: '1px solid #e3e8f0',
   borderRadius: '8px',
   padding: '12px 16px',
+}
+const bonusCard = {
+  backgroundColor: '#fff8e6',
+  border: '1px solid #f0c75e',
+  borderRadius: '8px',
+  padding: '12px 16px',
+  margin: '16px 0 0',
 }
 const hr = { borderColor: '#e3e8f0', margin: '24px 0' }

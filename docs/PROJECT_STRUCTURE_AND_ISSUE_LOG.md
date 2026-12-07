@@ -1,3 +1,8 @@
+## 2026-12-07 — Office bearers missing free-lights checkbox
+- Gordons Bay's Office bearers setup did not mount the existing `FreeLightsOfficeTick`; it was only present in Permissions and light-fee settings. The club already has SquashHub lighting enabled and a positive hourly light fee; the server already permits platform admins, so this was not a Super Admin authorization failure.
+- Reuse the shared tick in Club → Office bearers, outside the office-assignment edit state. Existing Shelly/fee applicability and server permission checks remain unchanged. No free-light setting, member balance, office assignment or device state changed.
+- Three focused UI tests cover the authorized save path, read-only unauthorized access and non-applicable clubs. Signed-in Willem verified the visible, enabled, unchecked control at Gordons Bay on desktop and 384px phone without saving. Preview only.
+
 ## 2026-12-05 — Card-to-member-account correction refused tabs with tips
 - Uitsig treasurer's screenshot: "Tabs with tips need a separate reviewed correction". Owner chose that the tip moves to the member's account with the sale.
 - Fix (migration 0602): a completed card tip is debited to the member (bank credited), any tip card fee reversed, `bar_tips.method` becomes member_account with status still earned (staff balance and bar income untouched), saved cash-up tip totals shift from card to member account, and the account limit counts sale plus tip. Non-card, unfinished or mismatched tips still fail closed. Dialog shows the tip line.

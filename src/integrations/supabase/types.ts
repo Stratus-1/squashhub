@@ -12561,6 +12561,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           email_sent_at: string | null
+          email_sent_to: string | null
           expires_at: string
           id: string
           note: string | null
@@ -12577,6 +12578,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           email_sent_at?: string | null
+          email_sent_to?: string | null
           expires_at?: string
           id?: string
           note?: string | null
@@ -12592,6 +12594,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           email_sent_at?: string | null
+          email_sent_to?: string | null
           expires_at?: string
           id?: string
           note?: string | null
@@ -25020,6 +25023,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           email_sent_at: string | null
+          email_sent_to: string | null
           expires_at: string
           id: string
           note: string | null

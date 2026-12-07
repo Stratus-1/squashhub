@@ -130,3 +130,6 @@ verify_jwt = false
 
 [functions.send-stratus-invoice]
 verify_jwt = true
+
+[functions.junior-family-login]
+verify_jwt = false

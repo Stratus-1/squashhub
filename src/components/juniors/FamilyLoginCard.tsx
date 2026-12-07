@@ -112,6 +112,17 @@ export function FamilyLoginCard({ token, children, loginLinked, loginMine, paren
           if (!(await verifyCaptchaToken(t))) { setErr("Captcha verification failed"); return; }
         }
       } catch { setErr("Captcha verification failed"); return; }
+      // The address this private link was emailed to needs no second confirmation email.
+      const quick = await supabase.functions.invoke("junior-family-login", {
+        body: { token, email: em, password, name: parentName.trim() || undefined, phone: parentPhone.trim() || undefined },
+      });
+      const mode = quick.error ? null : (quick.data?.mode as string | undefined);
+      if (mode === "created" || mode === "activated") {
+        const { error } = await signIn(em, password);
+        if (error) setErr("Your login is ready. Choose \"I already have a login\" and sign in with this email and password.");
+        return;
+      }
+      if (mode === "exists") { setErr("This email already has a login. Choose \"I already have a login\"."); return; }
       rememberJoinReturn(familyInvitePath(token));
       const nowIso = new Date().toISOString();
       const { error } = await signUp(em, password, parentName.trim(), parentPhone.trim() || undefined, { termsAcceptedAt: nowIso, privacyAcceptedAt: nowIso });
@@ -145,6 +156,7 @@ export function FamilyLoginCard({ token, children, loginLinked, loginMine, paren
           <Button className="w-full" variant="outline" disabled={busy} onClick={createOrSignIn}>
             {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{haveLogin ? "Sign in" : "Create login"}
           </Button>
+          {!haveLogin && <p className="text-xs text-muted-foreground">Use the email address your invitation was sent to and you can log in straight away. A different address first gets a confirmation email.</p>}
           {!haveLogin && <p className="text-xs text-muted-foreground">By continuing you accept the SquashHub terms and privacy policy.</p>}
         </div>
       ))}

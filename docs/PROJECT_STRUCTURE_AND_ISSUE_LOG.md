@@ -5563,3 +5563,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Agenda editor (shared by AGM and committee meetings): drag to any position, sub-points (`sub: true`, numbered 6.1), files per point.
 - Minutes: generated from the agenda, edited by the secretary, "Voice record the decision on this point" per point (max 3 minutes, written up briefly, typed wording never replaced), whole-meeting recordings, Chairman's online signature locks them and files the PDF in Documents; AGM draft can be emailed to members after a test copy.
 - CSIR: AGM of 21 Nov 2026 and committee meeting of 26 Nov 2026 loaded as unsigned drafts.
+
+### 2026-12-07 — Junior family logins without a confirmation email
+- Four parents (van den Heever, Myburgh, Cibi, Mokgobu) created logins from their family link but never clicked the confirmation email. Activated through `junior-family-login` (platform-admin mode) after matching each login to the address the invitation was emailed to.
+- New: `junior_family_invites.email_sent_to` (migration 0614, stamped by `junior-family-invite-send`); `FamilyLoginCard` calls `junior-family-login` first, which creates or activates a confirmed login only for that address. Auto-confirm was NOT switched on project-wide: several server rules use a confirmed email as proof of ownership.

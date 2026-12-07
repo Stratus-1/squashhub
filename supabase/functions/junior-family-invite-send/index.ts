@@ -95,7 +95,8 @@ Deno.serve(async (req) => {
         });
         out.email = sent.ok ? ((sent as any).sent === false ? "skipped: address is suppressed" : "sent") : `failed: ${(sent as any).error}`;
         if (sent.ok && (sent as any).sent !== false && !test) {
-          await admin.from("junior_family_invites").update({ email_sent_at: new Date().toISOString() }).eq("id", inv.id);
+          // email_sent_to is the proof of address used by junior-family-login; parent_email can change later.
+          await admin.from("junior_family_invites").update({ email_sent_at: new Date().toISOString(), email_sent_to: to.toLowerCase() }).eq("id", inv.id);
           for (const cc of b.copy_to ?? []) {
             const c = await sendAppEmail({
               templateName: "club-notification", recipientEmail: cc.toLowerCase(), clubId: null, replyTo: b.leader.email,

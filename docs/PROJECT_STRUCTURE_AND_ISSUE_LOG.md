@@ -5567,3 +5567,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 2026-12-07 — Junior family logins without a confirmation email
 - Four parents (van den Heever, Myburgh, Cibi, Mokgobu) created logins from their family link but never clicked the confirmation email. Activated through `junior-family-login` (platform-admin mode) after matching each login to the address the invitation was emailed to.
 - New: `junior_family_invites.email_sent_to` (migration 0614, stamped by `junior-family-invite-send`); `FamilyLoginCard` calls `junior-family-login` first, which creates or activates a confirmed login only for that address. Auto-confirm was NOT switched on project-wide: several server rules use a confirmed email as proof of ownership.
+
+### 2026-12-07 — Committee meetings tab jumped to Member Communications
+- Cause: Club Admin's menu switches areas without changing the address, but the page re-read `?tab=` on every address change; an inner view change (Committee meetings, Rankings steps) re-applied an older `?tab=comms`.
+- Fix: `ClubAdmin.tsx` follows the address only when the `tab` value itself changes; `CommitteeAssistanceTab` and `ClubRankingsTab` write their own `tab` with the view.

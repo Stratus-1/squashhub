@@ -18,6 +18,7 @@ export function ClubRankingsTab({ clubId }: { clubId: string }) {
   const setView = (next: string) =>
     setSearchParams((current) => {
       const p = new URLSearchParams(current);
+      p.set("tab", "ladder");
       if (next === "ladder") p.delete("view"); else p.set("view", next);
       return p;
     }, { replace: true });

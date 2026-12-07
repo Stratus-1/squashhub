@@ -168,11 +168,13 @@ export default function ClubAdmin() {
   // of the Features page; desktop keeps the sidebar plus the Features default.
   const [activeTab, setActiveTab] = useState(() => (searchParams.get("tab") === "ranking-points" ? "ladder" : searchParams.get("tab"))
     || (typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px)").matches ? "" : "features"));
+  // Follow the address only when its tab itself changes: the menu switches areas without touching
+  // the address, so an inner view change must not send the admin back to an older ?tab=.
+  const urlTab = searchParams.get("tab");
   useEffect(() => {
-    const t = searchParams.get("tab");
     // "ranking-points" was the separate Player Ratings page; it now lives inside Club Rankings.
-    if (t) setActiveTab(t === "champs_beta" ? "champs" : t === "ranking-points" ? "ladder" : t);
-  }, [searchParams]);
+    if (urlTab) setActiveTab(urlTab === "champs_beta" ? "champs" : urlTab === "ranking-points" ? "ladder" : urlTab);
+  }, [urlTab]);
 
   const baseClub = data?.club;
   const { data: adminClub } = useQuery({

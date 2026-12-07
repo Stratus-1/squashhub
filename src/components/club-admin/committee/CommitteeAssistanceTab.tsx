@@ -19,6 +19,8 @@ export function CommitteeAssistanceTab({ clubId, clubName }: { clubId: string; c
   const setView = (next: string) =>
     setSearchParams((current) => {
       const p = new URLSearchParams(current);
+      // The menu opens this area without changing the address, so name the area with the view.
+      p.set("tab", "approvals");
       if (next === "approvals") p.delete("view"); else p.set("view", next);
       return p;
     }, { replace: true });

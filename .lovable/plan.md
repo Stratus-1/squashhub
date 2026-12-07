@@ -11,7 +11,7 @@ Committee Assistance
 └── Committee approvals  (today's Approvals screen, unchanged)
 ```
 
-Old links to Approvals keep working and open the third tab.
+Old Approvals links open the third tab.
 
 ## Tab 1 – Committee meetings (new)
 

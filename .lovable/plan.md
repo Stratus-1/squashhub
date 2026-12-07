@@ -1,0 +1,70 @@
+# Committee Assistance: committee meetings, AGM and approvals in one place
+
+## What changes for you
+
+The "Approvals" entry in Club Admin becomes **Committee Assistance** ("Meetings, minutes and committee sign-off"). It opens with three tabs:
+
+```text
+Committee Assistance
+├── Committee meetings   (new)
+├── AGM                  (meeting, agenda, reports and minutes move here)
+└── Committee approvals  (today's Approvals screen, unchanged)
+```
+
+Old links to Approvals keep working and open the third tab.
+
+## Tab 1 – Committee meetings (new)
+
+1. **Schedule a meeting**: date, time, venue and a proposed agenda. The agenda starts with standard points (welcome and apologies, previous minutes, matters arising, treasurer's report, general, next meeting, closure) which can be edited, added, removed and reordered, exactly like the AGM agenda.
+2. **Agenda PDF** can be downloaded to share with the committee. No automatic messages are sent.
+3. **Generate minutes** after the meeting: the minutes are pre-filled from the meeting details and agenda points, with a section under each point for the discussion and decision, plus attendance and apologies. The secretary edits the wording freely and saves as often as needed (draft).
+4. **Send for signature**: the Chairman signs on screen (draw, upload or saved signature – the same signing used for approvals). Until then the PDF is marked "Draft – not signed".
+5. **Signed minutes** are locked, the signed PDF is saved in the club's Documents under "Minutes", and a tick decides whether members can see it. Default: committee meeting minutes are not shown to members.
+6. A list shows every meeting with its state: Scheduled, Minutes in draft, Awaiting signature, Signed.
+
+## Tab 2 – AGM
+
+1. The AGM **meeting details, agenda points and attached reports** (built last week) are shown and edited here instead of inside Communications.
+2. **Generate minutes of meeting**: pre-filled from the AGM date, venue, agenda and attached reports, in the layout of the CSIR minutes I prepared for you (opening and quorum, previous minutes, reports, fees, election of committee, general, closure). Quorum wording, attendance ("as per signed attendance register"), elected committee and fees are editable text – nothing is invented; empty parts are left for the secretary to complete.
+3. Same finish as committee meetings: secretary edits, Chairman signs, signed PDF saved to Documents under "Minutes". Default for AGM minutes: visible to members (can be unticked).
+4. AGM **invitations, nominations and voting stay in Communications** as they are today, with a shortcut button in each direction, so the secret-ballot process is not touched.
+5. AGMs already held (for example CSIR's) get the "Generate minutes" option too.
+
+## Tab 3 – Committee approvals
+
+Today's Approvals screen moved as it is. No change to how requests, signatures or email links work.
+
+## Who can do what
+
+- **Open Committee Assistance**: office bearers and club admins (same people who see Approvals today). Super Admin sees everything.
+- **Schedule meetings, edit agenda and minutes**: Secretary, Chairman and club admins.
+- **Sign minutes**: the Chairman (a club admin may sign only where the club has no Chairman appointed).
+- **Members**: see only signed minutes that were ticked as visible, in the club's Documents.
+
+## Roll-out
+
+Built for all clubs at once, since it only adds screens and does not change existing data. CSIR is the first real test: I will enter nothing on your behalf – you can generate the CSIR AGM minutes from the screen and compare them with the version 5 document.
+
+## Choices I made – tell me if you want them differently
+
+- Name: "Committee Assistance" (alternative: "Committee & Meetings").
+- AGM voting, nominations and invitations stay in Communications; only meeting, agenda, reports and minutes move.
+- Committee minutes hidden from members by default; AGM minutes visible by default.
+- Only the Chairman signs minutes (no second signature by the Secretary).
+- No emails or WhatsApp messages are sent for committee meetings; agenda and minutes are shared as PDF by the secretary.
+
+## Not included (can follow later)
+
+- Emailing meeting invitations to the committee or collecting attendance replies.
+- Action-item tracking from minutes.
+- AI-written minutes from a recording.
+
+## Technical details
+
+- Navigation: `ClubAdmin.tsx` tab `approvals` relabelled; new `CommitteeAssistanceTab` with URL-backed sub-tabs (`?tab=approvals&view=meetings|agm|approvals`), default `approvals` when arriving from old links or `/approve` flows. Access check stays `can_use_club_approvals`.
+- New table `club_meetings` (club_id, kind `committee`, title, meeting_at, venue, agenda jsonb in the existing `AgendaItem` shape, status) and `club_meeting_minutes` (club_id, meeting_id or agm_ballot_id, content jsonb sections, status draft/awaiting_signature/signed, signed_by_member_id, signature_path, signed_at, document_id, members_visible). RLS on, grants to authenticated/service_role, no client writes: all changes through security-definer RPCs (`meeting_save`, `meeting_minutes_save`, `meeting_minutes_request_signature`, `meeting_minutes_sign`) that check club scope and role (new helper `can_manage_club_meetings`: admins, open `club_offices` secretary/chairman rows; sign = strict chairman, admin fallback only when no chairman, mirroring `guard_permission_allocation`). Signed minutes immutable; an append-only events table records save/sign.
+- AGM minutes reference `agm_ballots.id`; agenda keeps being written only by `agm_update_agenda`; ballot, nomination and proxy RPCs untouched. `AgmMeetingCard`/`AgmAgendaEditor` are reused in the AGM tab; `AgmBallotPanel` keeps voting/nominations and links across.
+- Reuse `src/lib/agm/agenda.ts` (standard points, clean/move) with a committee standard list; new pure `src/lib/meetings/minutes.ts` (pre-fill from agenda, section model, validation) and `minutes-pdf.ts` (jsPDF, same letterhead approach as `agenda-pdf.ts`, draft watermark, signature block).
+- Signature capture reuses `SignaturePad`; signature snapshot stored in the private `club-approvals` bucket path pattern, signed PDF uploaded to `club-documents/<club>/library/` and registered in `club_documents` under the standard "Minutes" category with `source_ref = minutes:<id>` (idempotent) and the chosen `members_visible`, so existing document RLS/storage rules decide member access.
+- Tests: minutes pre-fill and section rules, role rules (secretary edits, chairman signs, signed is locked) on a throwaway database, sub-tab routing. Docs: `ARCHITECTURE.md`, issue log, `src/components/club-admin/AGENTS.md`.
+- Web/PWA/native: shared React screens only; no native changes, no messaging, no ledger or member-balance changes.

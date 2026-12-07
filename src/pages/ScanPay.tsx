@@ -397,11 +397,14 @@ export default function ScanPay() {
   });
   const orderable = useMemo(() => new Map((orderItems ?? []).map((i) => [i.id, i])), [orderItems]);
   const [shopOrderItem, setShopOrderItem] = useState<ShopItem | null>(null);
+  const [shopAskContact, setShopAskContact] = useState(false);
   const placeShopOrder = async (lines: GarmentLine[], requestId: string) => {
     if (!shopOrderItem) return;
     const name = (member?.name || signedInName || visitorName).trim();
     const phone = visitorPhone.trim();
-    if (!name || !phone) throw new Error("Please enter your name and cell number at the top first.");
+    if (name.length < 2) throw new Error("Please enter your name first.");
+    const digits = phone.replace(/\D/g, "").length;
+    if (digits < 9 || digits > 15) throw new Error("Please enter your full cell number first.");
     const { data: tabRes, error } = await (supabase as any).rpc("shop_place_guest_order", {
       _code: code, _bar_item_id: shopOrderItem.id, _lines: lines, _request_id: requestId, _guest_name: name, _guest_phone: phone,
     });
@@ -419,7 +422,11 @@ export default function ScanPay() {
     window.location.assign(String(redirect));
   };
   const bump = (id: string, delta: number) => {
-    if (delta > 0 && orderable.has(id)) { setShopOrderItem(orderable.get(id)!); return; }
+    if (delta > 0 && orderable.has(id)) {
+      // Decided once on opening: the boxes must stay while the customer is still typing.
+      setShopAskContact(!(member?.name || signedInName || visitorName.trim()) || visitorPhone.replace(/\D/g, "").length < 9);
+      setShopOrderItem(orderable.get(id)!); return;
+    }
     setCartBump(id, delta);
   };
   const setCartBump = (id: string, delta: number) =>
@@ -1637,12 +1644,12 @@ export default function ScanPay() {
       <Dialog open={!!shopOrderItem} onOpenChange={(o) => !o && setShopOrderItem(null)}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Order {shopOrderItem?.name}</DialogTitle></DialogHeader>
-          {!(member?.name || signedInName || visitorName.trim()) || !visitorPhone.trim()
+          {shopAskContact
             ? <div className="space-y-2">
                 <p className="text-sm">Please give your name and cell number so the club can contact you about this order.</p>
                 <div className="flex gap-2">
-                  <Input value={visitorName} onChange={(e) => setVisitorName(e.target.value)} placeholder="Your name" className="h-10" />
-                  <Input value={visitorPhone} onChange={(e) => setVisitorPhone(e.target.value)} placeholder="Cell number" type="tel" inputMode="tel" autoComplete="tel" className="h-10" />
+                  {!(member?.name || signedInName) && <Input value={visitorName} onChange={(e) => setVisitorName(e.target.value)} placeholder="Your name" aria-label="Your name" className="h-10" />}
+                  <Input value={visitorPhone} onChange={(e) => setVisitorPhone(e.target.value)} placeholder="Cell number" aria-label="Cell number" type="tel" inputMode="tel" autoComplete="tel" className="h-10" />
                 </div>
               </div>
             : null}

@@ -30,6 +30,19 @@ Old links to Approvals keep working and open the third tab.
 4. AGM **invitations, nominations and voting stay in Communications** as they are today, with a shortcut button in each direction, so the secret-ballot process is not touched.
 5. AGMs already held (for example CSIR's) get the "Generate minutes" option too.
 
+## Meeting recordings turned into brief minutes (both meeting tabs)
+
+Yes, this is possible, and it is part of this plan.
+
+1. On a committee meeting or AGM the secretary can **record on the phone/laptop in the app** or **upload a recording** made elsewhere – one recording for the whole meeting, or a separate one under an agenda point.
+2. **Write brief minutes from recording**: the recording is turned into text and then into short minutes under each agenda point – what was reported, what was decided, who will do what. Deliberately brief: a few lines per point, no word-for-word account.
+3. The result lands in the same editable minutes draft, clearly marked "Drafted from recording – please check". Nothing is final until the secretary has checked the wording and the Chairman has signed. Names, amounts and decisions must be checked by the secretary; the recording can mishear.
+4. Anything the secretary already typed is kept; the recording only fills empty points unless the secretary chooses to replace a point.
+5. Recordings are private to the people who manage meetings, are never shown to members, and can be deleted by the secretary once the minutes are signed (a suggestion to delete appears after signing).
+6. Long meetings: the recording is processed in parts in the background and the screen shows progress; the secretary can leave and come back. The exact maximum length per recording will be confirmed in the first build step and shown on the upload screen.
+
+Cost note: turning a recording into text uses AI credits on each run, so it only runs when the secretary presses the button, once per recording.
+
 ## Tab 3 – Committee approvals
 
 Today's Approvals screen moved as it is. No change to how requests, signatures or email links work.
@@ -57,7 +70,7 @@ Built for all clubs at once, since it only adds screens and does not change exis
 
 - Emailing meeting invitations to the committee or collecting attendance replies.
 - Action-item tracking from minutes.
-- AI-written minutes from a recording.
+- Identifying each speaker by voice in a recording.
 
 ## Technical details
 
@@ -66,5 +79,6 @@ Built for all clubs at once, since it only adds screens and does not change exis
 - AGM minutes reference `agm_ballots.id`; agenda keeps being written only by `agm_update_agenda`; ballot, nomination and proxy RPCs untouched. `AgmMeetingCard`/`AgmAgendaEditor` are reused in the AGM tab; `AgmBallotPanel` keeps voting/nominations and links across.
 - Reuse `src/lib/agm/agenda.ts` (standard points, clean/move) with a committee standard list; new pure `src/lib/meetings/minutes.ts` (pre-fill from agenda, section model, validation) and `minutes-pdf.ts` (jsPDF, same letterhead approach as `agenda-pdf.ts`, draft watermark, signature block).
 - Signature capture reuses `SignaturePad`; signature snapshot stored in the private `club-approvals` bucket path pattern, signed PDF uploaded to `club-documents/<club>/library/` and registered in `club_documents` under the standard "Minutes" category with `source_ref = minutes:<id>` (idempotent) and the chosen `members_visible`, so existing document RLS/storage rules decide member access.
+- Recordings: new private bucket `club-meeting-recordings` (path `<club>/<meeting or agm>/<id>`; storage policies via `can_manage_club_meetings`, no member or public read), table `club_meeting_recordings` (meeting/AGM ref, optional agenda item id, path, duration, status queued/transcribing/drafted/failed, transcript text kept server-side only, created_by). In-browser capture with `MediaRecorder` (works in web/PWA and the Capacitor web view; microphone permission prompt on native to be checked on Android/iOS) plus file upload. New edge function `meeting-minutes-draft` (JWT validated in code, caller checked with `can_manage_club_meetings`, zod input): reads the file with the service role, transcribes with the Lovable AI Gateway SDK (`transcribeAudio`, default transcription model), then drafts brief per-agenda-point minutes with the default text model using structured output keyed by agenda item id, and writes only empty sections of the draft through the existing minutes RPC path with an audit event. Explicit button only, one run per recording (status guard), no automatic retries on unknown outcomes; long files split into chunks server-side after confirming the model's input limits from the SDK types. No transcript or audio leaves the club scope; nothing is logged.
 - Tests: minutes pre-fill and section rules, role rules (secretary edits, chairman signs, signed is locked) on a throwaway database, sub-tab routing. Docs: `ARCHITECTURE.md`, issue log, `src/components/club-admin/AGENTS.md`.
 - Web/PWA/native: shared React screens only; no native changes, no messaging, no ledger or member-balance changes.

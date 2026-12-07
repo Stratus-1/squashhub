@@ -4264,6 +4264,13 @@
       "when": 1796649093709,
       "tag": "0608_free_court_lights_booking_buffer",
       "breakpoints": true
+    },
+    {
+      "idx": 609,
+      "version": "7",
+      "when": 1796649595293,
+      "tag": "0609_free_court_lights_permission",
+      "breakpoints": true
     }
   ]
 }

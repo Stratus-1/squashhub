@@ -26,6 +26,19 @@ export function useFreeLightsClub(clubId?: string | null) {
   });
 }
 
+/** Only people the Chairman gave the "Free court lights" permission (or a platform admin) may change it. */
+export function useFreeLightsCanManage(clubId?: string | null) {
+  return useQuery({
+    queryKey: ["free-lights-can-manage", clubId],
+    enabled: !!clubId,
+    queryFn: async () => {
+      const { data, error } = await (supabase.rpc as any)("free_lights_can_manage", { _club: clubId });
+      if (error) throw error;
+      return data === true;
+    },
+  });
+}
+
 export function useSaveFreeLightsClub(clubId: string) {
   const qc = useQueryClient();
   return useMutation({

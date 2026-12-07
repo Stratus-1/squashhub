@@ -1,17 +1,19 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 
 // Disposable local PostgreSQL only; never use a hosted connection here.
 const port = process.env.FREE_LIGHTS_TEST_PORT;
 const suite = port ? describe : describe.skip;
 const dir = "drizzle/migrations";
-const file = readdirSync(dir).find((f) => f.endsWith("_free_court_lights.sql"));
-const path = file ? `${dir}/${file}` : process.env.FREE_LIGHTS_SQL ?? "";
+const files = readdirSync(dir).filter((f) => /_free_court_lights(_permission)?\.sql$/.test(f)).sort().map((f) => `${dir}/${f}`);
+if (process.env.FREE_LIGHTS_EXTRA_SQL) files.push(process.env.FREE_LIGHTS_EXTRA_SQL);
 
 const club = "11111111-1111-1111-1111-111111111111";
 const noFeeClub = "22222222-2222-2222-2222-222222222222";
-const admin = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+const admin = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"; // club admin who was given the Free court lights permission
+const plainAdmin = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"; // club admin without it
+const adminMember = "10000000-0000-0000-0000-000000000009";
 const freeCat = "c0000000-0000-0000-0000-000000000001";
 const normalCat = "c0000000-0000-0000-0000-000000000002";
 const pensioner = "10000000-0000-0000-0000-000000000001"; // in the free category
@@ -56,7 +58,9 @@ suite("free court lights", () => {
       CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT NULLIF(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
       CREATE TABLE clubs(id uuid PRIMARY KEY, lights_integration_enabled boolean, light_fee_per_hour numeric);
       CREATE TABLE member_fee_categories(id uuid PRIMARY KEY, club_id uuid);
-      CREATE TABLE club_members(id uuid PRIMARY KEY, club_id uuid, fee_category_id uuid, name text);
+      CREATE TABLE club_members(id uuid PRIMARY KEY, club_id uuid, fee_category_id uuid, name text, user_id uuid);
+      CREATE TABLE club_permission_roles(id uuid PRIMARY KEY, club_id uuid, permissions text[]);
+      CREATE TABLE club_member_permissions(club_member_id uuid, permission_role_id uuid, custom_permissions text[]);
       CREATE TABLE club_offices(club_member_id uuid, club_id uuid, ended_at timestamptz);
       CREATE TABLE club_admins(user_id uuid, club_id uuid);
       CREATE TABLE bookings(id uuid PRIMARY KEY, club_member_id uuid, opponent_member_id uuid);
@@ -69,15 +73,17 @@ suite("free court lights", () => {
       CREATE FUNCTION is_club_admin_or_permitted(_user_id uuid, _club_id uuid, _permission text) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT is_club_admin(_user_id,_club_id) $$;
       CREATE FUNCTION has_role(_user_id uuid, _role public.app_role) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT false $$;
     `);
-    await sql.unsafe(readFileSync(path, "utf8"));
+    for (const f of files) await sql.unsafe(readFileSync(f, "utf8"));
     await sql.unsafe(`
       INSERT INTO clubs(id, lights_integration_enabled, light_fee_per_hour) VALUES ('${club}', true, 20), ('${noFeeClub}', true, 0);
-      INSERT INTO club_admins VALUES ('${admin}', '${club}');
+      INSERT INTO club_admins VALUES ('${admin}', '${club}'), ('${plainAdmin}', '${club}');
       INSERT INTO member_fee_categories(id, club_id) VALUES ('${freeCat}', '${club}'), ('${normalCat}', '${club}');
       INSERT INTO club_members(id, club_id, fee_category_id, name) VALUES
         ('${pensioner}', '${club}', '${freeCat}', 'Free Fiona'), ('${payer}', '${club}', '${normalCat}', 'Paying Pete'),
         ('${chairman}', '${club}', '${normalCat}', 'Chair Charl'), ('${otherClubFree}', '${noFeeClub}', NULL, 'No Fee Nel');
       INSERT INTO club_offices VALUES ('${chairman}', '${club}', NULL);
+      INSERT INTO club_members(id, club_id, name, user_id) VALUES ('${adminMember}', '${club}', 'Admin Ann', '${admin}');
+      INSERT INTO club_member_permissions VALUES ('${adminMember}', NULL, ARRAY['free_lights']);
     `);
   });
   afterAll(async () => { await sql.end(); });
@@ -88,9 +94,13 @@ suite("free court lights", () => {
     expect(await owing(pensioner)).toBe(15);
   });
 
-  it("only a club administrator can switch it on, and every change is recorded", async () => {
+  it("only someone given the Free court lights permission can switch it on, and every change is recorded", async () => {
     await as(null);
-    await expect(sql`SELECT free_lights_set_category(${freeCat}, true)`).rejects.toThrow(/administrator/);
+    await expect(sql`SELECT free_lights_set_category(${freeCat}, true)`).rejects.toThrow(/permission/);
+    await as(plainAdmin);
+    await expect(sql`SELECT free_lights_set_category(${freeCat}, true)`).rejects.toThrow(/permission/);
+    await expect(sql`SELECT free_lights_set_club(${club}, true, NULL)`).rejects.toThrow();
+    await expect(sql`SELECT free_lights_set_member(${payer}, true)`).rejects.toThrow();
     await as(admin);
     await sql`SELECT free_lights_set_category(${freeCat}, true)`;
     expect((await sql`SELECT count(*)::int AS c FROM audit_events WHERE action = 'free_lights_category_changed'`)[0].c).toBe(1);

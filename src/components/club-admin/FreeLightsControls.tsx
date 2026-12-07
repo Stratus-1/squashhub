@@ -6,8 +6,10 @@ import { Label } from "@/components/ui/label";
 import { useClubCurrency } from "@/hooks/use-currency";
 import {
   freeLightsReason, useFreeLightsClub, useFreeLightsMember, useFreeLightsUsage,
-  useSaveFreeLightsClub, useSaveFreeLightsMember,
+  useFreeLightsCanManage, useSaveFreeLightsClub, useSaveFreeLightsMember,
 } from "@/hooks/use-free-lights";
+
+export const FREE_LIGHTS_PERMISSION_HINT = 'Only people with the "Free court lights" permission can change this. The Chairman gives it under Permissions.';
 
 const fail = (e: unknown) => toast.error(e instanceof Error ? e.message : "Could not save free court lights");
 
@@ -15,14 +17,16 @@ const fail = (e: unknown) => toast.error(e instanceof Error ? e.message : "Could
 export function FreeLightsOfficeTick({ clubId }: { clubId: string }) {
   const { data } = useFreeLightsClub(clubId);
   const save = useSaveFreeLightsClub(clubId);
+  const canManage = useFreeLightsCanManage(clubId).data === true;
   if (!data?.applies) return null;
   return (
     <div className="flex items-start gap-2 rounded-md border border-border p-2">
-      <Checkbox id="free-lights-office" checked={data.office_bearers} disabled={save.isPending}
+      <Checkbox id="free-lights-office" checked={data.office_bearers} disabled={!canManage || save.isPending}
         onCheckedChange={(c) => save.mutateAsync({ office_bearers: c === true }).then(() => toast.success(c === true ? "Office bearers play with free lights" : "Office bearers pay light fees")).catch(fail)} />
       <div>
         <Label htmlFor="free-lights-office" className="text-sm">Office bearers: free court lights</Label>
         <p className="text-xs text-muted-foreground">Current office bearers play without paying light fees. The club carries the fee and each use is recorded.</p>
+        {!canManage && <p className="text-xs text-muted-foreground">{FREE_LIGHTS_PERMISSION_HINT}</p>}
       </div>
     </div>
   );
@@ -35,7 +39,8 @@ export function FreeLightsSettings({ clubId }: { clubId: string }) {
   const { format } = useClubCurrency();
   const year = new Date().getFullYear();
   const [showUse, setShowUse] = useState(false);
-  const usage = useFreeLightsUsage(clubId, `${year}-01-01`, `${year}-12-31`, showUse && !!data?.applies);
+  const canManage = useFreeLightsCanManage(clubId).data === true;
+  const usage = useFreeLightsUsage(clubId, `${year}-01-01`, `${year}-12-31`, showUse && canManage && !!data?.applies);
   if (!data?.applies) return null;
   const pick = (mode: "own_share" | "whole_game") =>
     save.mutateAsync({ shared_mode: mode }).then(() => toast.success("Saved. Applies to games played from now on.")).catch(fail);
@@ -47,7 +52,7 @@ export function FreeLightsSettings({ clubId }: { clubId: string }) {
         recorded for every game and then carried by the club, so you can see how often it is used.
       </p>
       <FreeLightsOfficeTick clubId={clubId} />
-      <fieldset className="space-y-1" disabled={save.isPending}>
+      <fieldset className="space-y-1" disabled={!canManage || save.isPending}>
         <legend className="text-xs font-medium">When a free member shares a game with a paying member</legend>
         {([
           ["own_share", "Each player on his own share", "The club carries only what the free member would have paid."],
@@ -59,9 +64,11 @@ export function FreeLightsSettings({ clubId }: { clubId: string }) {
           </label>
         ))}
       </fieldset>
-      <Button type="button" size="sm" variant="outline" onClick={() => setShowUse((v) => !v)}>
-        {showUse ? "Hide" : "Show"} free lights used in {year}
-      </Button>
+      {canManage && (
+        <Button type="button" size="sm" variant="outline" onClick={() => setShowUse((v) => !v)}>
+          {showUse ? "Hide" : "Show"} free lights used in {year}
+        </Button>
+      )}
       {showUse && (
         usage.isLoading ? <p className="text-xs text-muted-foreground">Loading…</p>
         : usage.error ? <p className="text-xs text-destructive">Could not load free lights used.</p>
@@ -102,6 +109,7 @@ export function MemberFreeLightsControl({ memberId }: { memberId: string }) {
         <div>
           <Label htmlFor={`free-lights-${memberId}`} className="text-sm font-semibold">Court lighting for free</Label>
           <p className="text-xs text-muted-foreground">{freeLightsReason(data)}</p>
+          {!data.can_edit && <p className="text-xs text-muted-foreground">{FREE_LIGHTS_PERMISSION_HINT}</p>}
         </div>
       </div>
       {data.can_edit && data.override !== null && (

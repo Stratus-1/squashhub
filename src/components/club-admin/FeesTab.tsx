@@ -23,7 +23,7 @@ import { AffiliationBillingCard } from "./AffiliationBillingCard";
 import { FamilyPackageCard } from "./FamilyPackageCard";
 
 import { useClubCurrency } from "@/hooks/use-currency";
-import { useFreeLightsClub } from "@/hooks/use-free-lights";
+import { useFreeLightsCanManage, useFreeLightsClub } from "@/hooks/use-free-lights";
 import { SetupSteps, SetupStepNav, type SetupStep } from "./setup/SetupSteps";
 import { defaultRateSeason, feeChangesInSeason, feeHistorySeasons, feeKindLabel, feesAsAtSeason, type FeeHistoryRow } from "@/lib/finance/fee-history";
 import { History, Lock } from "lucide-react";
@@ -83,6 +83,7 @@ export function FeesTab({ clubId, tenantType = "club" }: { clubId: string; tenan
   const [reminderDays, setReminderDays] = useState(club?.fee_reminder_days_before ?? 14);
   // "Free lights" column only where SquashHub switches the lights and charges a light fee.
   const freeLightsApply = !!useFreeLightsClub(isAssociation ? null : clubId).data?.applies;
+  const canManageFreeLights = useFreeLightsCanManage(isAssociation ? null : clubId).data === true;
   const handleToggleFreeLights = async (fee: UnifiedFee) => {
     const next = !(fee.raw as any).free_court_lights;
     const { error } = await (supabase.rpc as any)("free_lights_set_category", { _category: fee.id, _free: next });
@@ -428,7 +429,7 @@ export function FeesTab({ clubId, tenantType = "club" }: { clubId: string; tenan
                   {freeLightsApply && (
                     <TableCell className="text-center">
                       {fee.source === "member_fee_categories" && !fee.visitorPassKind ? (
-                        <Switch aria-label={`Free court lights for ${fee.name}`} disabled={!canEditFees} checked={!!(fee.raw as any).free_court_lights} onCheckedChange={() => handleToggleFreeLights(fee)} className="mx-auto" />
+                        <Switch aria-label={`Free court lights for ${fee.name}`} title={canManageFreeLights ? undefined : 'Needs the "Free court lights" permission from the Chairman'} disabled={!canManageFreeLights} checked={!!(fee.raw as any).free_court_lights} onCheckedChange={() => handleToggleFreeLights(fee)} className="mx-auto" />
                       ) : (
                         <span className="text-muted-foreground text-xs">—</span>
                       )}

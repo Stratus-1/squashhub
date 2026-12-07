@@ -35,6 +35,7 @@ export const PERMISSION_SLUGS = [
   { value: "bookings_others", label: "Change or cancel other members' bookings" },
   { value: "documents", label: "Rules & Documents (upload and share)" },
   { value: "agm", label: "AGM and voting" },
+  { value: "free_lights", label: "Free court lights (choose who plays without light fees)" },
 ] as const;
 
 /** A whole-area slug, or one of its finer parts such as "finance.enter". */

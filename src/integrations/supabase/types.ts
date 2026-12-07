@@ -27534,6 +27534,7 @@ export type Database = {
           phone: string
         }[]
       }
+      free_lights_can_manage: { Args: { _club: string }; Returns: boolean }
       free_lights_member_status: { Args: { _member: string }; Returns: Json }
       free_lights_set_category: {
         Args: { _category: string; _free: boolean }

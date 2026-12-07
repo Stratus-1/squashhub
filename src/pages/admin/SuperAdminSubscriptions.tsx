@@ -1576,7 +1576,7 @@ function AllInvoicesList() {
       if (error) throw error;
     },
     onSuccess: (_d, vals) => {
-      toast.success(vals.approve ? "EFT approved — invoice marked paid" : "EFT proof rejected");
+      toast.success(vals.approve ? "Invoice marked paid" : "EFT proof rejected");
       qc.invalidateQueries({ queryKey: ["all-platform-invoices"] });
     },
     onError: (e: any) => toast.error(e.message || "Review failed"),
@@ -1782,7 +1782,21 @@ function AllInvoicesList() {
                       )}
                     </TableCell>
 
-                    <TableCell className="text-right">
+                    <TableCell className="text-right whitespace-nowrap space-x-1">
+                      {inv.status !== "paid" && inv.status !== "void" && inv.status !== "cancelled" && (
+                        <Button
+                          size="sm"
+                          className="h-7 text-[11px] px-2"
+                          disabled={reviewEft.isPending}
+                          title="The money is in the bank: mark this invoice paid without a proof of payment"
+                          onClick={() => {
+                            if (confirm(`Mark ${inv.invoice_number} (${inv.clubs?.name ?? "club"}) as paid? Only do this once the money is in the bank account. The club's payment reminder disappears.`))
+                              reviewEft.mutate({ id: inv.id, approve: true, note: "Payment received in bank account — marked paid by platform admin" });
+                          }}
+                        >
+                          Mark paid
+                        </Button>
+                      )}
                       <Button
                         size="sm"
                         variant="outline"

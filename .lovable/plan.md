@@ -26,9 +26,10 @@ Old links to Approvals keep working and open the third tab.
 
 1. The AGM **meeting details, agenda points and attached reports** (built last week) are shown and edited here instead of inside Communications.
 2. **Generate minutes of meeting**: pre-filled from the AGM date, venue, agenda and attached reports, in the layout of the CSIR minutes I prepared for you (opening and quorum, previous minutes, reports, fees, election of committee, general, closure). Quorum wording, attendance ("as per signed attendance register"), elected committee and fees are editable text – nothing is invented; empty parts are left for the secretary to complete.
-3. Same finish as committee meetings: secretary edits, Chairman signs, signed PDF saved to Documents under "Minutes". Default for AGM minutes: visible to members (can be unticked).
-4. AGM **invitations, nominations and voting stay in Communications** as they are today, with a shortcut button in each direction, so the secret-ballot process is not touched.
-5. AGMs already held (for example CSIR's) get the "Generate minutes" option too.
+3. **Email the draft to members**: AGM minutes are only approved at the next AGM, so they can stay in draft and still go out. "Send draft to members" emails the members a short note with a link to the PDF, clearly marked "Draft – to be approved at the next AGM", and the draft appears in Documents with the same label. It goes through the existing Communications sending, with a test copy to yourself first; nothing is sent automatically.
+4. When the next meeting approves them, the secretary records "Approved on <date>", the Chairman signs, and the signed PDF replaces the draft in Documents. Default for AGM minutes: visible to members (can be unticked).
+5. AGM **invitations, nominations and voting stay in Communications** as they are today, with a shortcut button in each direction, so the secret-ballot process is not touched.
+6. AGMs already held (for example CSIR's) get the "Generate minutes" option too.
 
 ## Meeting recordings turned into brief minutes (both meeting tabs)
 
@@ -56,7 +57,7 @@ Today's Approvals screen moved as it is. No change to how requests, signatures o
 
 ## Roll-out
 
-Built for all clubs at once, since it only adds screens and does not change existing data. CSIR is the first real test: I will enter nothing on your behalf – you can generate the CSIR AGM minutes from the screen and compare them with the version 5 document.
+Built for all clubs at once, since it only adds screens and changes no existing data. CSIR is the first real test: you generate the CSIR AGM minutes on screen and compare them with the version 5 document.
 
 ## Choices I made – tell me if you want them differently
 
@@ -64,13 +65,11 @@ Built for all clubs at once, since it only adds screens and does not change exis
 - AGM voting, nominations and invitations stay in Communications; only meeting, agenda, reports and minutes move.
 - Committee minutes hidden from members by default; AGM minutes visible by default.
 - Only the Chairman signs minutes (no second signature by the Secretary).
-- No emails or WhatsApp messages are sent for committee meetings; agenda and minutes are shared as PDF by the secretary.
+- Committee meetings send no emails or WhatsApp messages; only AGM draft or signed minutes can be emailed to members, and only when the secretary presses Send.
 
 ## Not included (can follow later)
 
-- Emailing meeting invitations to the committee or collecting attendance replies.
-- Action-item tracking from minutes.
-- Identifying each speaker by voice in a recording.
+Committee meeting invitations and attendance replies, action-item tracking, and recognising each speaker's voice.
 
 ## Technical details
 
@@ -80,5 +79,6 @@ Built for all clubs at once, since it only adds screens and does not change exis
 - Reuse `src/lib/agm/agenda.ts` (standard points, clean/move) with a committee standard list; new pure `src/lib/meetings/minutes.ts` (pre-fill from agenda, section model, validation) and `minutes-pdf.ts` (jsPDF, same letterhead approach as `agenda-pdf.ts`, draft watermark, signature block).
 - Signature capture reuses `SignaturePad`; signature snapshot stored in the private `club-approvals` bucket path pattern, signed PDF uploaded to `club-documents/<club>/library/` and registered in `club_documents` under the standard "Minutes" category with `source_ref = minutes:<id>` (idempotent) and the chosen `members_visible`, so existing document RLS/storage rules decide member access.
 - Recordings: new private bucket `club-meeting-recordings` (path `<club>/<meeting or agm>/<id>`; storage policies via `can_manage_club_meetings`, no member or public read), table `club_meeting_recordings` (meeting/AGM ref, optional agenda item id, path, duration, status queued/transcribing/drafted/failed, transcript text kept server-side only, created_by). In-browser capture with `MediaRecorder` (works in web/PWA and the Capacitor web view; microphone permission prompt on native to be checked on Android/iOS) plus file upload. New edge function `meeting-minutes-draft` (JWT validated in code, caller checked with `can_manage_club_meetings`, zod input): reads the file with the service role, transcribes with the Lovable AI Gateway SDK (`transcribeAudio`, default transcription model), then drafts brief per-agenda-point minutes with the default text model using structured output keyed by agenda item id, and writes only empty sections of the draft through the existing minutes RPC path with an audit event. Explicit button only, one run per recording (status guard), no automatic retries on unknown outcomes; long files split into chunks server-side after confirming the model's input limits from the SDK types. No transcript or audio leaves the club scope; nothing is logged.
+- Draft circulation: minutes status adds `draft_circulated` and `approved_at`; the draft PDF is stored like the signed one (`source_ref = minutes:<id>`, title suffixed "(draft)", replaced on signing). Sending creates a Communications campaign from a seeded "AGM draft minutes" template using a logical action key for the document link (no raw URLs), audience = the AGM's invitees/active members, test-send first, via `send-comms-campaign`; no new mail path.
 - Tests: minutes pre-fill and section rules, role rules (secretary edits, chairman signs, signed is locked) on a throwaway database, sub-tab routing. Docs: `ARCHITECTURE.md`, issue log, `src/components/club-admin/AGENTS.md`.
 - Web/PWA/native: shared React screens only; no native changes, no messaging, no ledger or member-balance changes.

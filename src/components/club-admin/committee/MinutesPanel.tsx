@@ -178,8 +178,9 @@ function MinutesEditor({ clubId, clubName, kind, ctx, meetingId, ballotId, row, 
     if (id) setVoiceNotes((v) => [...v, id]);
     void qc.invalidateQueries({ queryKey: ["meeting-recordings", row.id] });
   };
-  const applyRecording = async (lines: RecordingDraftLine[]) => {
-    const r = applyRecordingDraft(content, lines);
+  const applyRecording = async (lines: RecordingDraftLine[], forPoint: boolean) => {
+    // A note recorded for one point is wanted there even when wording was already typed: it goes below it.
+    const r = applyRecordingDraft(content, lines, { addToTyped: forPoint });
     if (r.filled) { await persist(r.content); setContent(r.content); }
     return { filled: r.filled, skipped: r.skipped };
   };
@@ -256,7 +257,7 @@ function MinutesEditor({ clubId, clubName, kind, ctx, meetingId, ballotId, row, 
                 beforeSave={async () => { if (dirty) await persist(); }} onQueued={voiceQueued} />
             </div>
           ))}
-          <p className="text-[11px] text-muted-foreground">Chairman or Secretary: use "Voice record the decision on this point" to say what was decided. SquashHub writes it up briefly under that point; your own typed wording is never replaced.</p>
+          <p className="text-[11px] text-muted-foreground">Chairman or Secretary: use "Voice record the decision on this point" to say what was decided. SquashHub writes it up briefly under that point, below any wording already there; your own typed wording is never replaced.</p>
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => edit({ sections: [...content.sections, { id: crypto.randomUUID(), title: "", text: "" }] })}><Plus className="w-3.5 h-3.5 mr-1" />Add point</Button>
           <label className="text-xs space-y-1 block"><span className="text-muted-foreground">Closing</span>
             <Textarea rows={2} value={content.closing} onChange={(e) => edit({ closing: e.target.value })} placeholder="e.g. The meeting closed at 19:30." /></label>

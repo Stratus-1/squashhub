@@ -20,7 +20,7 @@ const LABEL: Record<string, string> = { uploaded: "Uploaded", processing: "Being
  */
 export function RecordingsCard({ clubId, minutesId, sections, onApply, readOnly, autoApply }: {
   clubId: string; minutesId: string; sections: { id: string; title: string; sub?: boolean }[];
-  onApply?: (lines: RecordingDraftLine[]) => Promise<{ filled: number; skipped: number }>; readOnly?: boolean;
+  onApply?: (lines: RecordingDraftLine[], forPoint: boolean) => Promise<{ filled: number; skipped: number }>; readOnly?: boolean;
   /** Voice notes recorded on a point this session: their wording is added as soon as it is ready. */
   autoApply?: string[];
 }) {
@@ -128,7 +128,7 @@ export function RecordingsCard({ clubId, minutesId, sections, onApply, readOnly,
     if (!onApply) return;
     setBusy(true);
     try {
-      const { filled, skipped } = await onApply((r.draft?.lines ?? []) as RecordingDraftLine[]);
+      const { filled, skipped } = await onApply((r.draft?.lines ?? []) as RecordingDraftLine[], !!r.agenda_item_id);
       const { error } = await db.rpc("meeting_recording_mark_applied", { p_id: r.id });
       if (error) throw error;
       await refresh();

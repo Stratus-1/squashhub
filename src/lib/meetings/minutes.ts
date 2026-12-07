@@ -81,9 +81,10 @@ export function minutesNotReady(content: MinutesContent): string | null {
 /**
  * Brief notes written from a recording go into the draft without touching the secretary's own
  * wording: an empty point is filled, a point that so far only holds recording notes gets the new
- * notes added, and a point the secretary typed is left alone (counted as skipped).
+ * notes added, and a point the secretary typed is left alone (counted as skipped). A recording made
+ * for one specific point (`addToTyped`) is added below that point's typed wording instead, never replacing it.
  */
-export function applyRecordingDraft(content: MinutesContent, draft: RecordingDraftLine[] | null | undefined) {
+export function applyRecordingDraft(content: MinutesContent, draft: RecordingDraftLine[] | null | undefined, opts: { addToTyped?: boolean } = {}) {
   let filled = 0, skipped = 0;
   const byId = new Map<string, string>();
   for (const d of draft ?? []) {
@@ -100,6 +101,10 @@ export function applyRecordingDraft(content: MinutesContent, draft: RecordingDra
     if (s.fromRecording) {
       if (s.text.includes(text)) return s;
       filled++; return { ...s, text: `${s.text.trim()}\n${text}` };
+    }
+    if (opts.addToTyped) {
+      if (s.text.includes(text)) return s;
+      filled++; return { ...s, text: `${s.text.trim()}\n\n${text}` };
     }
     skipped++; return s;
   });

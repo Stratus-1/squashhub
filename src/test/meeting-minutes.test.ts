@@ -55,6 +55,15 @@ describe("Meeting minutes", () => {
     expect(applyRecordingDraft(second.content, [{ item_id: "c", text: "Quote to be obtained by the Captain." }]).filled).toBe(0);
   });
 
+  it("a voice note for one point is added below wording that was already typed", () => {
+    const m = prefillMinutes({ kind: "committee", clubName: "C", title: "Committee meeting", meetingLine: "", agenda });
+    m.sections[1].text = "Typed by the secretary.";
+    const r = applyRecordingDraft(m, [{ item_id: "b", text: "Budget approved." }], { addToTyped: true });
+    expect(r.content.sections[1].text).toBe("Typed by the secretary.\n\nBudget approved.");
+    expect(r).toMatchObject({ filled: 1, skipped: 0 });
+    expect(applyRecordingDraft(r.content, [{ item_id: "b", text: "Budget approved." }], { addToTyped: true }).filled).toBe(0);
+  });
+
   it("marks the filed document as a draft until it is signed", () => {
     expect(minutesDocumentTitle("Minutes of the CSIR AGM", true)).toBe("Minutes of the CSIR AGM (draft)");
     expect(minutesDocumentTitle("Minutes of the CSIR AGM", false)).toBe("Minutes of the CSIR AGM");

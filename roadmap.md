@@ -456,3 +456,6 @@
 ## CSIR AGM minutes (7 Dec 2026)
 - [x] Verified clause 10.3: 25% of members eligible to vote, not 10%.
 - [x] Removed estimated attendance; signed register and confirmed 15-minute wait recorded in validated Word/PDF v4.
+
+## Connection alerts by SMS and WhatsApp (7 Dec 2026)
+- [x] Admin chooses Email / SMS / WhatsApp for device connection alerts; test button sends on the chosen channels.

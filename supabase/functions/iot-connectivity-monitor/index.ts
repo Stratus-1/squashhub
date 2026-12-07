@@ -6,6 +6,12 @@
 // Actions:
 //   { action: "poll_all" }                 – cron: check every club with alerts enabled
 //   { action: "test_email", club_id }      – club admin: send a test alert to the selected recipients
+//                                            on every channel the club switched on
+//
+// Channels (club_iot_alert_settings.notify_email / notify_sms / notify_whatsapp) are chosen by the
+// club admin. Email goes through the club's SMTP; SMS and WhatsApp go through send-sms / send-whatsapp
+// as `system` messages (operational alert to the club's own chosen people, billed to the club).
+// Each channel fails on its own: one channel being down never blocks the others or the saved state.
 //
 // State per device lives in club_iot_device_health:
 //   online → offline seen: offline_since = now (no email yet)
@@ -84,11 +90,59 @@ async function sendMail(admin: any, clubId: string, recipients: string[], subjec
   return sent;
 }
 
-async function recipientsFor(admin: any, clubId: string, ids: string[]) {
-  if (!ids?.length) return [] as string[];
-  const { data } = await admin.from("club_members").select("email").eq("club_id", clubId).in("id", ids.slice(0, 2));
-  return [...new Set((data ?? []).map((m: any) => String(m.email || "").trim()).filter((e: string) => e.includes("@")))] as string[];
+type Recipients = { emails: string[]; memberIds: string[] };
+async function recipientsFor(admin: any, clubId: string, ids: string[]): Promise<Recipients> {
+  if (!ids?.length) return { emails: [], memberIds: [] };
+  const { data } = await admin.from("club_members").select("id, email, phone").eq("club_id", clubId).in("id", ids.slice(0, 2));
+  return {
+    emails: [...new Set((data ?? []).map((m: any) => String(m.email || "").trim()).filter((e: string) => e.includes("@")))] as string[],
+    memberIds: (data ?? []).filter((m: any) => String(m.phone || "").trim()).map((m: any) => m.id as string),
+  };
 }
+
+/** SMS / WhatsApp through the shared senders; returns how many were accepted. Never throws. */
+async function sendText(channel: "sms" | "whatsapp", clubId: string, clubName: string, memberIds: string[], message: string) {
+  if (!memberIds.length) return { sent: 0, error: "No recipient has a cell number" };
+  try {
+    const recipients = memberIds.map((member_id) => ({ member_id }));
+    const payload = channel === "whatsapp"
+      ? { club_id: clubId, recipients, body: message, template_key: "club_notice",
+          template_variables: { club: clubName, message, link: "https://squashhub.co.za" }, kind: "iot_connectivity_alert", category: "utility", system: true }
+      : { club_id: clubId, recipients, body: message, kind: "iot_connectivity_alert", critical: true, system: true };
+    const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 20_000);
+    const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/send-${channel}`, {
+      method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify(payload), signal: ctl.signal,
+    });
+    clearTimeout(t);
+    const out = await res.json().catch(() => ({}));
+    const sent = Number(out?.sent ?? 0);
+    const error = sent > 0 ? null : (out?.error ?? out?.results?.[0]?.error ?? `HTTP ${res.status}`);
+    if (error) console.error(`iot alert ${channel} failed`, error);
+    return { sent, error };
+  } catch (e) {
+    console.error(`iot alert ${channel} failed`, (e as Error).message);
+    return { sent: 0, error: (e as Error).message };
+  }
+}
+
+/** Sends one alert on every channel the club chose. Returns per-channel counts and errors. */
+async function notify(admin: any, clubId: string, clubName: string, cfg: any, r: Recipients, subject: string, html: string, text: string) {
+  const out: Record<string, { sent: number; error: string | null }> = {};
+  if (cfg?.notify_email !== false) {
+    if (!r.emails.length) out.email = { sent: 0, error: "No recipient has an email address" };
+    else {
+      try { out.email = { sent: await sendMail(admin, clubId, r.emails, subject, html), error: null }; }
+      catch (e) { console.error("iot alert email failed", (e as Error).message); out.email = { sent: 0, error: (e as Error).message }; }
+    }
+  }
+  if (cfg?.notify_sms) out.sms = await sendText("sms", clubId, clubName, r.memberIds, text);
+  if (cfg?.notify_whatsapp) out.whatsapp = await sendText("whatsapp", clubId, clubName, r.memberIds, text);
+  return out;
+}
+const total = (o: Record<string, { sent: number }>) => Object.values(o).reduce((n, c) => n + c.sent, 0);
 
 const fmt = (iso: string, tz: string) => new Date(iso).toLocaleString("en-ZA", { timeZone: tz, dateStyle: "medium", timeStyle: "short" });
 const dur = (ms: number) => { const m = Math.round(ms / 60000); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
@@ -139,16 +193,20 @@ async function checkClub(admin: any, clubId: string, cfg: any) {
   }
 
   const recipients = await recipientsFor(admin, clubId, cfg.recipient_member_ids);
+  const hasRecipient = recipients.emails.length > 0 || recipients.memberIds.length > 0;
+  const names = (l: { t: Target }[]) => l.map(({ t }) => t.labels.join(", ")).join("; ");
   let mails = 0;
-  if (recipients.length && toAlert.length) {
+  if (hasRecipient && toAlert.length) {
     const items = toAlert.map(({ t, since }) => `<li><b>${esc(t.labels.join(", "))}</b> (device ${esc(t.id)}) — offline since ${esc(fmt(since, tz))}</li>`).join("");
-    mails += await sendMail(admin, clubId, recipients, `⚠ ${clubName}: IoT device connectivity lost`,
-      `<p><b>${esc(clubName)}</b> — SquashHub has lost connection to the following installed device${toAlert.length > 1 ? "s" : ""}:</p><ul>${items}</ul><p>Detected at ${esc(fmt(nowIso, tz))} after staying offline for at least ${cfg.grace_minutes} minutes. Remote door, light and gadget control for ${toAlert.length > 1 ? "these devices" : "this device"} may not work until the device is back on Wi-Fi/internet. Please check power and the club Wi-Fi/router.</p><p>You will receive one further email when the connection is restored.</p>`);
+    mails += total(await notify(admin, clubId, clubName, cfg, recipients, `⚠ ${clubName}: IoT device connectivity lost`,
+      `<p><b>${esc(clubName)}</b> — SquashHub has lost connection to the following installed device${toAlert.length > 1 ? "s" : ""}:</p><ul>${items}</ul><p>Detected at ${esc(fmt(nowIso, tz))} after staying offline for at least ${cfg.grace_minutes} minutes. Remote door, light and gadget control for ${toAlert.length > 1 ? "these devices" : "this device"} may not work until the device is back on Wi-Fi/internet. Please check power and the club Wi-Fi/router.</p><p>You will receive one further email when the connection is restored.</p>`,
+      `CONNECTION LOST at ${clubName}: ${names(toAlert)}. Offline since ${fmt(toAlert[0].since, tz)}. Please check power and the club Wi-Fi/router.`));
   }
-  if (recipients.length && recovered.length) {
+  if (hasRecipient && recovered.length) {
     const items = recovered.map(({ t, since }) => `<li><b>${esc(t.labels.join(", "))}</b> (device ${esc(t.id)}) — offline from ${esc(fmt(since, tz))}, restored ${esc(fmt(nowIso, tz))} (down about ${dur(now.getTime() - new Date(since).getTime())})</li>`).join("");
-    mails += await sendMail(admin, clubId, recipients, `✅ ${clubName}: IoT device connectivity restored`,
-      `<p><b>${esc(clubName)}</b> — connection restored:</p><ul>${items}</ul>`);
+    mails += total(await notify(admin, clubId, clubName, cfg, recipients, `✅ ${clubName}: IoT device connectivity restored`,
+      `<p><b>${esc(clubName)}</b> — connection restored:</p><ul>${items}</ul>`,
+      `Connection restored at ${clubName}: ${names(recovered)}. Down about ${dur(now.getTime() - new Date(recovered[0].since).getTime())}.`));
   }
   if (upserts.length) await admin.from("club_iot_device_health").upsert(upserts, { onConflict: "club_id,device_id" });
   return { clubId, checked: targets.length, alerts: toAlert.length, recovered: recovered.length, mails };
@@ -182,11 +240,14 @@ Deno.serve(async (req) => {
       if (!isAdmin) return json({ error: "Admin access required" }, 403);
       const { data: cfg } = await admin.from("club_iot_alert_settings").select("*").eq("club_id", clubId).maybeSingle();
       const recipients = await recipientsFor(admin, clubId, cfg?.recipient_member_ids ?? []);
-      if (!recipients.length) return json({ error: "No recipients with an email address selected" }, 400);
+      if (!recipients.emails.length && !recipients.memberIds.length) return json({ error: "No recipients selected" }, 400);
       const { data: club } = await admin.from("clubs").select("name").eq("id", clubId).maybeSingle();
-      const sent = await sendMail(admin, clubId, recipients, `Test: ${club?.name || "Club"} IoT connectivity alerts`,
-        `<p>This is a test. You are set up to receive an email when an installed IoT device at <b>${esc(club?.name)}</b> loses its internet/Wi-Fi connection, and again when it is restored.</p>`);
-      return json({ ok: sent > 0, sent });
+      const clubName = club?.name || "Club";
+      const channels = await notify(admin, clubId, clubName, cfg, recipients, `Test: ${clubName} IoT connectivity alerts`,
+        `<p>This is a test. You are set up to receive an alert when an installed IoT device at <b>${esc(clubName)}</b> loses its internet/Wi-Fi connection, and again when it is restored.</p>`,
+        `Test from ${clubName}: you will be alerted here when an installed device loses its internet/Wi-Fi connection, and again when it is restored.`);
+      if (!Object.keys(channels).length) return json({ error: "No alert channel is switched on" }, 400);
+      return json({ ok: total(channels) > 0, sent: total(channels), channels });
     }
     return json({ error: "Unknown action" }, 400);
   } catch (e) {

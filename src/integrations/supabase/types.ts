@@ -7792,6 +7792,9 @@ export type Database = {
           club_id: string
           enabled: boolean
           grace_minutes: number
+          notify_email: boolean
+          notify_sms: boolean
+          notify_whatsapp: boolean
           recipient_member_ids: string[]
           updated_at: string
         }
@@ -7800,6 +7803,9 @@ export type Database = {
           club_id: string
           enabled?: boolean
           grace_minutes?: number
+          notify_email?: boolean
+          notify_sms?: boolean
+          notify_whatsapp?: boolean
           recipient_member_ids?: string[]
           updated_at?: string
         }
@@ -7807,6 +7813,9 @@ export type Database = {
           club_id?: string
           enabled?: boolean
           grace_minutes?: number
+          notify_email?: boolean
+          notify_sms?: boolean
+          notify_whatsapp?: boolean
           recipient_member_ids?: string[]
           updated_at?: string
         }

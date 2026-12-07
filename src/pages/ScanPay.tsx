@@ -1175,7 +1175,7 @@ export default function ScanPay() {
                       : "This tab is awaiting payment — settle it below."}
                 </p>
                 {tabAwaitingCardPayment(tab) && club.pay_online_enabled !== false && (
-                  <Button className="w-full gap-2 h-11" disabled={submitting} onClick={retryTabCard}>
+                  <Button className="w-full gap-2 h-auto min-h-11 whitespace-normal py-2" disabled={submitting} onClick={retryTabCard}>
                     {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CreditCard className="w-4 h-4" />}
                     Not paid yet — pay now by card · {formatMoney(tab.total, currency)}
                   </Button>

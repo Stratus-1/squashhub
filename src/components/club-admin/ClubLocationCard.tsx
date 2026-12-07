@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { MapPin, LocateFixed } from "lucide-react";
+import { MapPin, LocateFixed, Lock, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,15 @@ export function ClubLocationCard({ clubId }: { clubId: string }) {
   const [radius, setRadius] = useState(String(CLUB_RADIUS_DEFAULT));
   const [busy, setBusy] = useState(false);
   const [locating, setLocating] = useState(false);
+  // A saved location is locked against accidental changes until Edit is pressed.
+  const [editing, setEditing] = useState(false);
+  const hasSaved = saved?.geo_latitude != null && saved?.geo_longitude != null;
+  const locked = hasSaved && !editing;
+  const resetToSaved = () => {
+    setLat(saved?.geo_latitude == null ? "" : String(saved.geo_latitude));
+    setLng(saved?.geo_longitude == null ? "" : String(saved.geo_longitude));
+    setRadius(String(saved?.geo_radius_m ?? CLUB_RADIUS_DEFAULT));
+  };
 
   useEffect(() => {
     setLat(saved?.geo_latitude == null ? "" : String(saved.geo_latitude));
@@ -70,6 +79,7 @@ export function ClubLocationCard({ clubId }: { clubId: string }) {
     setBusy(false);
     if (error) { toast.error(error.message); return; }
     toast.success("Club location saved for the door, lights and all devices");
+    setEditing(false);
     for (const key of ["club-location", "iot-club-door", "club-devices", "my-club", "club-by-subdomain", "admin-club"]) qc.invalidateQueries({ queryKey: [key] });
   };
 
@@ -86,28 +96,44 @@ export function ClubLocationCard({ clubId }: { clubId: string }) {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_140px]">
           <div className="space-y-1">
             <Label htmlFor="club-geo-lat" className="text-xs">Latitude</Label>
-            <Input id="club-geo-lat" inputMode="decimal" className="h-9 text-sm" placeholder="-25.746100" value={lat} onChange={(e) => setLat(e.target.value)} />
+            <Input id="club-geo-lat" disabled={locked} inputMode="decimal" className="h-9 text-sm" placeholder="-25.746100" value={lat} onChange={(e) => setLat(e.target.value)} />
           </div>
           <div className="space-y-1">
             <Label htmlFor="club-geo-lng" className="text-xs">Longitude</Label>
-            <Input id="club-geo-lng" inputMode="decimal" className="h-9 text-sm" placeholder="28.188100" value={lng} onChange={(e) => setLng(e.target.value)} />
+            <Input id="club-geo-lng" disabled={locked} inputMode="decimal" className="h-9 text-sm" placeholder="28.188100" value={lng} onChange={(e) => setLng(e.target.value)} />
           </div>
           <div className="col-span-2 space-y-1 sm:col-span-1">
             <Label htmlFor="club-geo-radius" className="text-xs">Distance (metres)</Label>
-            <Input id="club-geo-radius" type="number" min={CLUB_RADIUS_MIN} max={CLUB_RADIUS_MAX} inputMode="numeric" className="h-9 text-sm" value={radius} onChange={(e) => setRadius(e.target.value)} />
+            <Input id="club-geo-radius" disabled={locked} type="number" min={CLUB_RADIUS_MIN} max={CLUB_RADIUS_MAX} inputMode="numeric" className="h-9 text-sm" value={radius} onChange={(e) => setRadius(e.target.value)} />
           </div>
         </div>
         <p className="text-[11px] text-muted-foreground">
           The distance is how close a player must be to count as "at the club" for the arrival check on courts (50 m is usual).
         </p>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" variant="outline" className="h-9 gap-1.5" onClick={useMyPosition} disabled={locating}>
-            <LocateFixed className="h-3.5 w-3.5" /> {locating ? "Reading position…" : "Use my current position"}
-          </Button>
-          <Button type="button" size="sm" className="h-9" onClick={save} disabled={busy || !dirty}>
-            {busy ? "Saving…" : "Save club location"}
-          </Button>
-        </div>
+        {locked ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="club-location-locked">
+              <Lock className="h-3.5 w-3.5" /> Saved and locked. Press Edit to change it.
+            </span>
+            <Button type="button" size="sm" variant="outline" className="h-9 gap-1.5" onClick={() => setEditing(true)}>
+              <Pencil className="h-3.5 w-3.5" /> Edit
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="sm" variant="outline" className="h-9 gap-1.5" onClick={useMyPosition} disabled={locating}>
+              <LocateFixed className="h-3.5 w-3.5" /> {locating ? "Reading position…" : "Use my current position"}
+            </Button>
+            <Button type="button" size="sm" className="h-9" onClick={save} disabled={busy || !dirty}>
+              {busy ? "Saving…" : "Save club location"}
+            </Button>
+            {hasSaved && (
+              <Button type="button" size="sm" variant="ghost" className="h-9" onClick={() => { resetToSaved(); setEditing(false); }} disabled={busy}>
+                Cancel
+              </Button>
+            )}
+          </div>
+        )}
       </CardContent>
     </Card>
   );

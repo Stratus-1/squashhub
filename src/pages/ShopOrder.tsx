@@ -22,7 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { placeMemberCounterOrder } from "@/lib/bar/member-tab-handoff";
 import { shopPrice, shopSpecial } from "@/lib/shop/special-price";
 import { showBarChargeError } from "@/lib/bar-charge-toast";
-import { isUnpaidQrAttempt } from "@/lib/shop/order-payment";
+import { isUnpaidQrAttempt, shopPaymentLink } from "@/lib/shop/order-payment";
 import {
   BACK_NAME_MAX, lineError, orderTotal, parseGarmentOptions, sizeCounts,
   type GarmentLine, type GarmentOptions,
@@ -316,6 +316,14 @@ function ClubOrders({ clubId, items, money }: { clubId: string; items: Item[]; m
     if (error) { toast.error(error.message); return; }
     qc.invalidateQueries({ queryKey: ["shop-club-orders"] });
   };
+  /** Private link the club sends to the customer; it opens their unpaid order with a pay button. */
+  const copyPayLink = async (id: string) => {
+    const { data, error } = await (supabase as any).rpc("shop_order_payment_link", { _order_id: id });
+    if (error || !data?.token) { toast.error(error?.message || "Could not get the payment link"); return; }
+    const link = shopPaymentLink(window.location.origin, data);
+    try { await navigator.clipboard.writeText(link); toast.success("Payment link copied — send it to the customer"); }
+    catch { window.prompt("Copy this payment link and send it to the customer", link); }
+  };
   const counts = useMemo(() => {
     const toPrint = rows.filter(r => r.status === "ordered").map(r => ({ ...r, member: r.club_members?.name || "" }));
     return items.filter(it => itemFilter === "all" || it.id === itemFilter).flatMap(it => {
@@ -383,7 +391,7 @@ function ClubOrders({ clubId, items, money }: { clubId: string; items: Item[]; m
       {unpaidQr.length > 0 && (
         <details className="rounded-md border">
           <summary className="cursor-pointer p-3 text-sm font-medium">QR payment not confirmed — not orders ({unpaidQr.length})</summary>
-          <p className="px-3 pb-2 text-xs text-muted-foreground">These people started a QR order but no card payment was confirmed, so nothing was ordered. They become orders automatically if the payment is confirmed.</p>
+          <p className="px-3 pb-2 text-xs text-muted-foreground">These people started a QR order but no card payment was confirmed, so nothing was ordered. They become orders automatically if the payment is confirmed. Copy payment link gives a private link to send to that person; it opens their order with a Pay now button.</p>
           <div className="divide-y border-t">
             {unpaidQr.map(r => (
               <div key={r.id} className="p-3 flex items-center justify-between gap-2">
@@ -391,7 +399,10 @@ function ClubOrders({ clubId, items, money }: { clubId: string; items: Item[]; m
                   <div className="font-medium">{r.guest_name || "Customer"} · {r.guest_phone ?? ""}{usesBackName(r.bar_item_id) && r.back_name ? ` — "${r.back_name}"` : ""}</div>
                   <div className="text-xs text-muted-foreground">{fitLabel(items, r.bar_item_id, r.fit)} {r.size} · {money(Number(r.unit_price))} · {format(new Date(r.created_at), "d MMM yyyy")}</div>
                 </div>
-                <Button size="sm" variant="outline" onClick={() => setStatus(r.id, "cancelled")}>Remove</Button>
+                <div className="flex shrink-0 flex-col sm:flex-row gap-1.5">
+                  <Button size="sm" onClick={() => copyPayLink(r.id)}>Copy payment link</Button>
+                  <Button size="sm" variant="outline" onClick={() => setStatus(r.id, "cancelled")}>Remove</Button>
+                </div>
               </div>
             ))}
           </div>

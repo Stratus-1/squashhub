@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isUnpaidQrAttempt, paymentOutcome } from "@/lib/shop/order-payment";
+import { isUnpaidQrAttempt, paymentOutcome, shopPaymentLink } from "@/lib/shop/order-payment";
 
 describe("QR orders need a confirmed payment", () => {
   it("does not count an unpaid QR checkout as an order", () => {
@@ -14,5 +14,12 @@ describe("QR orders need a confirmed payment", () => {
     expect(paymentOutcome("pending", false)).toBe("verifying");
     expect(paymentOutcome("pending", true)).toBe("unconfirmed");
     expect(paymentOutcome(undefined, true)).toBe("unconfirmed");
+  });
+});
+
+describe("payment link for an unpaid QR order", () => {
+  it("opens the club's QR page on that customer's own order", () => {
+    expect(shopPaymentLink("https://nsc.squashhub.co.za/", { code: "abc1", tab_id: "tab-1", token: "tok-1" }))
+      .toBe("https://nsc.squashhub.co.za/s/abc1?tab=tab-1&t=tok-1");
   });
 });

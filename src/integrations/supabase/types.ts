@@ -30101,6 +30101,7 @@ export type Database = {
         Args: { _at?: string; _options: Json; _regular: number }
         Returns: number
       }
+      shop_order_payment_link: { Args: { _order_id: string }; Returns: Json }
       shop_place_guest_order: {
         Args: {
           _bar_item_id: string

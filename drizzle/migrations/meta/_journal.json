@@ -4271,6 +4271,13 @@
       "when": 1796649595293,
       "tag": "0609_free_court_lights_permission",
       "breakpoints": true
+    },
+    {
+      "idx": 610,
+      "version": "7",
+      "when": 1796652660465,
+      "tag": "0610_shop_order_payment_link",
+      "breakpoints": true
     }
   ]
 }

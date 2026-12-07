@@ -12,3 +12,8 @@ export function paymentOutcome(verifyStatus: string | null | undefined, timedOut
   if (verifyStatus === "failed") return "failed";
   return timedOut ? "unconfirmed" : "verifying";
 }
+
+/** Private link that reopens one unpaid QR order on the customer's phone so it can be paid. */
+export function shopPaymentLink(origin: string, link: { code: string; tab_id: string; token: string }): string {
+  return `${origin.replace(/\/+$/, "")}/s/${encodeURIComponent(link.code)}?tab=${encodeURIComponent(link.tab_id)}&t=${encodeURIComponent(link.token)}`;
+}

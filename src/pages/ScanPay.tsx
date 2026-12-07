@@ -700,8 +700,36 @@ export default function ScanPay() {
     }
   };
 
+  /**
+   * A card payment was started earlier and never confirmed (e.g. the customer returns days
+   * later from a payment link). The gateway is asked first: money that did arrive is kept,
+   * otherwise the stalled attempt is cleared and a fresh card payment starts.
+   */
+  const retryTabCard = async () => {
+    const cur = tab;
+    if (!cur) return;
+    setSubmitting(true);
+    try {
+      const result = await cancelTabCardPayment(cur.tab_id, cur.token);
+      localStorage.removeItem(PENDING_SALE_KEY);
+      setVerifying(false);
+      const { data } = await (supabase as any).rpc("get_bar_guest_tab", { _tab_id: cur.tab_id, _token: cur.token });
+      const next = applyTabPayload(data);
+      if (result === "paid" || !next) { setSubmitting(false); return; }
+      if (next.status !== "open") { toast.error(cancelTabCardMessage[result]); setSubmitting(false); return; }
+      await payTabOnline(next);
+    } catch (e: any) {
+      toast.error(e?.message || "Could not start the card payment");
+      setSubmitting(false);
+    }
+  };
+
   /** Pay the whole open tab online by card via the club's hosted checkout. */
-  const payTabOnline = async () => {
+  const payTabOnline = async (override?: GuestTab) => {
+    const openTab = tab;
+    return payTabFor(override ?? openTab);
+  };
+  const payTabFor = async (tab: GuestTab | null) => {
     if (!tab) return;
     setSubmitting(true);
     try {
@@ -1132,9 +1160,17 @@ export default function ScanPay() {
                   {tab.status === "open"
                     ? "Keep ordering all evening, then settle the whole tab once."
                     : tabAwaitingCardPayment(tab)
-                      ? TAB_CARD_IN_PROGRESS_MESSAGE
+                      ? (club.pay_online_enabled !== false
+                        ? "This is not paid yet. Tap the button below to pay by card. If your earlier card payment did go through, it will show as paid instead and you will not be charged again."
+                        : TAB_CARD_IN_PROGRESS_MESSAGE)
                       : "This tab is awaiting payment — settle it below."}
                 </p>
+                {tabAwaitingCardPayment(tab) && club.pay_online_enabled !== false && (
+                  <Button className="w-full gap-2 h-11" disabled={submitting} onClick={retryTabCard}>
+                    {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CreditCard className="w-4 h-4" />}
+                    Not paid yet — pay now by card · {formatMoney(tab.total, currency)}
+                  </Button>
+                )}
                 {tabAwaitingCardPayment(tab) && (
                   <Button
                     size="sm"
@@ -1225,7 +1261,7 @@ export default function ScanPay() {
                   )}
                   {club.pay_online_enabled !== false && (
 
-                    <Button size="sm" className="w-full gap-1.5" disabled={submitting} onClick={payTabOnline}>
+                    <Button size="sm" className="w-full gap-1.5" disabled={submitting} onClick={() => payTabOnline()}>
                       {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CreditCard className="w-3.5 h-3.5" />}
                       Pay tab online by card — {formatMoney(tab.total, currency)}
                     </Button>

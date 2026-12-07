@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Gordons Bay account investigation: Willem is visitor + resigned, suspension status active/manual false/outstanding zero; debtor credit R96.13. R40 day pass requested 22 Oct 13:13 UTC, unpaid; no creator/test marker or matching audit found. Explained conflicting balance/access wording; no membership, pass or balance changed.
 - [x] Simplify booking reminders: toggle opens compact hours-before and method dropdowns. CSIR phone-sized toggle, timing, multiple methods, reopen/off checks pass; eight existing booking tests pass. No booking saved or messages sent; preview only.
 - [x] Simplify Book Court: Friendly Match/member-lights/Setup auto-lights switches removed. Automatic lights enforced for new ordinary SquashHub bookings at integrated clubs (0619); CSIR mobile booking/Setup and 10 focused tests pass. Existing bookings/external imports/arrival/manual-off protections unchanged; screen update not published.
 - [x] Highveld: Hein Hoft back to visitor; R45 bar items on his open QR tab "Heinrich"; his R100 Myburg 7's entry fee recorded as cash paid on 31 Oct 2026 (audited).

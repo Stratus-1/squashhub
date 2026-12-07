@@ -145,6 +145,13 @@ export const COMMS_ACTIONS: CommsActionDef[] = [
     path: () => "/",
   },
   {
+    key: "club_documents",
+    label: "Club documents",
+    group: "Club",
+    defaultLabel: "Open club documents",
+    path: () => "/club-documents",
+  },
+  {
     // Direct link to the EXISTING member sign-up form (not the new-member
     // application) — used by club onboarding/welcome messages.
     key: "register_existing_member",

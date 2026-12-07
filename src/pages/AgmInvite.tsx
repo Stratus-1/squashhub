@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2, Lock, CalendarDays, MapPin, FileText, CheckCircle2, XCircle, UserCheck } from "lucide-react";
 import type { AgmDocument } from "@/lib/agm/ballot";
-import { cleanAgenda, splitAgendaDocuments, type AgendaItem } from "@/lib/agm/agenda";
+import { agendaNumbers, cleanAgenda, splitAgendaDocuments, type AgendaItem } from "@/lib/agm/agenda";
 
 type Rsvp = "attending_in_person" | "attending_online" | "apologies" | "attending";
 const RSVP_CHOICES = ["attending_in_person", "attending_online", "apologies"] as const;
@@ -78,6 +78,7 @@ export default function AgmInvite() {
   };
 
   const agenda = cleanAgenda(invite?.agenda);
+  const agendaNo = agendaNumbers(agenda);
   const { byItem, other: otherDocs } = splitAgendaDocuments(agenda, invite?.documents);
 
   if (!invite) return <div className="min-h-screen grid place-items-center"><Loader2 className="w-6 h-6 animate-spin" /></div>;
@@ -114,8 +115,8 @@ export default function AgmInvite() {
                 <p className="text-sm font-semibold">Agenda</p>
                 <ol className="space-y-2 text-sm">
                   {agenda.map((it, k) => (
-                    <li key={it.id} className="flex gap-2">
-                      <span className="w-5 shrink-0 text-right text-muted-foreground">{k + 1}.</span>
+                    <li key={it.id} className={`flex gap-2 ${it.sub ? "pl-5" : ""}`}>
+                      <span className="w-7 shrink-0 text-right text-muted-foreground">{agendaNo[k]}{it.sub ? "" : "."}</span>
                       <div className="flex-1 min-w-0 space-y-1">
                         <p>{it.title}</p>
                         {it.note && <p className="text-xs text-muted-foreground">{it.note}</p>}

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -94,13 +95,34 @@ export function AgmBallotPanel({ clubId, clubName }: { clubId: string; clubName:
         : <>
             <StepHeader step={3} title="AGM invitation & voting" state="current"
               desc="The meeting invitation and attendance replies are below, followed by turnout and — after the deadline — the results." />
-            {!ballot.runoff_parent_id && <AgmMeetingCard key={`m-${ballot.id}`} clubId={clubId} ballot={ballot} />}
+            {!ballot.runoff_parent_id && <AgmMeetingSlot key={`m-${ballot.id}`} clubId={clubId} ballot={ballot} />}
             {ballot.runoff_parent_id && <Button variant="outline" size="sm" onClick={() => setSelectedId(ballot.runoff_parent_id)}>Original round results</Button>}
             <OpenBallot key={ballot.id} clubId={clubId} ballot={ballot}
               runoff={ballots.find((b) => b.runoff_parent_id === ballot.id)} onSelect={setSelectedId} />
           </>)}
       {ballot && ballot.status !== "completed" && <AgmTestEmail key={`test-${ballot.id}`} clubId={clubId} ballotId={ballot.id} />}
     </div>
+  );
+}
+
+/** Meeting details and agenda live under Committee Assistance → AGM; AGM-only permission holders keep the editor here. */
+function AgmMeetingSlot({ clubId, ballot }: { clubId: string; ballot: any }) {
+  const { data: assist, isLoading } = useQuery({
+    queryKey: ["can-use-approvals", clubId],
+    queryFn: async () => !!(await (supabase as any).rpc("can_use_club_approvals", { p_club: clubId })).data,
+  });
+  if (isLoading) return null;
+  if (!assist) return <AgmMeetingCard clubId={clubId} ballot={ballot} />;
+  const points = Array.isArray(ballot.agenda) ? ballot.agenda.length : 0;
+  return (
+    <Card className="p-3 flex flex-wrap items-center gap-2">
+      <div className="flex-1 min-w-[12rem]">
+        <p className="text-sm font-semibold">Meeting details and agenda</p>
+        <p className="text-xs text-muted-foreground">{meetingLine(ballot.meeting_at, ballot.meeting_venue) || "Meeting date not set"} · {points} agenda point{points === 1 ? "" : "s"} · {(ballot.documents ?? []).length} file{(ballot.documents ?? []).length === 1 ? "" : "s"}</p>
+        <p className="text-[11px] text-muted-foreground">The meeting, agenda, reports and minutes are now under Committee Assistance → AGM. They still go out with the invitation.</p>
+      </div>
+      <Button size="sm" variant="outline" asChild><Link to="/club-admin?tab=approvals&view=agm">Edit meeting &amp; agenda</Link></Button>
+    </Card>
   );
 }
 
@@ -396,7 +418,7 @@ function DraftEditor({ clubId, ballot }: { clubId: string; ballot: any }) {
 
       <StepHeader step={3} title="AGM invitation & voting" state="current"
         desc="Add the meeting details and documents, then send the invitation and open the secret ballot for the members ticked in step 1." />
-      <AgmMeetingCard key={`m-${ballot.id}`} clubId={clubId} ballot={ballot} />
+      <AgmMeetingSlot key={`m-${ballot.id}`} clubId={clubId} ballot={ballot} />
       <Card className="p-3 space-y-3">
         <div className="grid sm:grid-cols-2 gap-2">
           <label className="text-xs space-y-1"><span className="text-muted-foreground">Title</span>

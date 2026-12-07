@@ -1,6 +1,6 @@
 import AppVersionBadge from "@/components/AppVersionBadge";
 import { supabase } from "@/integrations/supabase/client";
-import { ApprovalsTab } from "@/components/club-admin/approvals/ApprovalsTab";
+import { CommitteeAssistanceTab } from "@/components/club-admin/committee/CommitteeAssistanceTab";
 import { FileSignature } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -113,7 +113,7 @@ const OPERATIONS_TABS: AdminTab[] = [
   { value: "champs", label: "Tournaments", icon: Medal, permission: "champs", color: "yellow", capability: "tournaments" },
   { value: "leagues", label: "Leagues", icon: Trophy, permission: "leagues", color: "amber", noStatus: true, capability: "leagues" },
   { value: "awards", label: "League Awards", icon: Trophy, permission: "leagues", color: "amber", noStatus: true, capability: "leagues" },
-  { value: "approvals", label: "Approvals", icon: FileSignature, color: "teal", noStatus: true },
+  { value: "approvals", label: "Committee Assistance", icon: FileSignature, color: "teal", noStatus: true },
   { value: "comms", label: "Member Communications", icon: Mail, permission: "communications", color: "blue" },
   { value: "emails", label: "Message Log", icon: Mail, permission: "communications", color: "sky", noStatus: true },
   { value: "updates", label: "Updates from SquashHub", icon: Megaphone, permission: "communications", color: "rose", noStatus: true },
@@ -144,7 +144,7 @@ const TAB_DESCRIPTIONS: Record<string, string> = {
   awards: "League prizes and awards",
   comms: "Templates, campaigns and sends",
   updates: "News from the SquashHub team",
-  approvals: "Committee sign-off on transactions and decisions",
+  approvals: "Meetings, minutes and committee sign-off",
   emails: "Delivery history of messages",
   bar: "Honesty bar stock and sales",
 };
@@ -315,7 +315,7 @@ export default function ClubAdmin() {
       case "awards": return <LeagueAwardsTab clubId={club.id} />;
       case "comms": return <CommunicationsTab clubId={club.id} />;
       case "updates": return <PlatformUpdatesInbox clubId={club.id} />;
-      case "approvals": return <ApprovalsTab clubId={club.id} />;
+      case "approvals": return <CommitteeAssistanceTab clubId={club.id} clubName={club.name ?? "the club"} />;
       case "ai": return <AiAssistantTab clubId={club.id} />;
       case "emails": return <MessageLogTab clubId={club.id} />;
       case "subscription": return <SubscriptionTab clubId={club.id} />;

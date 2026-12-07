@@ -8029,6 +8029,244 @@ export type Database = {
         }
         Relationships: []
       }
+      club_meeting_events: {
+        Row: {
+          actor_user_id: string | null
+          club_id: string
+          created_at: string
+          id: string
+          kind: string
+          meeting_id: string | null
+          minutes_id: string | null
+          note: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_user_id?: string | null
+          club_id: string
+          created_at?: string
+          id?: string
+          kind: string
+          meeting_id?: string | null
+          minutes_id?: string | null
+          note?: string | null
+        }
+        Update: {
+          actor_user_id?: string | null
+          club_id?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          meeting_id?: string | null
+          minutes_id?: string | null
+          note?: string | null
+        }
+        Relationships: []
+      }
+      club_meeting_minutes: {
+        Row: {
+          agm_ballot_id: string | null
+          approved_on: string | null
+          club_id: string
+          content: NonNullable<Json>
+          created_at: string
+          created_by: string | null
+          document_id: string | null
+          draft_circulated_at: string | null
+          id: string
+          meeting_id: string | null
+          members_visible: boolean
+          signature_path: string | null
+          signed_at: string | null
+          signed_by_member_id: string | null
+          signed_name: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          agm_ballot_id?: string | null
+          approved_on?: string | null
+          club_id: string
+          content?: NonNullable<Json>
+          created_at?: string
+          created_by?: string | null
+          document_id?: string | null
+          draft_circulated_at?: string | null
+          id?: string
+          meeting_id?: string | null
+          members_visible?: boolean
+          signature_path?: string | null
+          signed_at?: string | null
+          signed_by_member_id?: string | null
+          signed_name?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          agm_ballot_id?: string | null
+          approved_on?: string | null
+          club_id?: string
+          content?: NonNullable<Json>
+          created_at?: string
+          created_by?: string | null
+          document_id?: string | null
+          draft_circulated_at?: string | null
+          id?: string
+          meeting_id?: string | null
+          members_visible?: boolean
+          signature_path?: string | null
+          signed_at?: string | null
+          signed_by_member_id?: string | null
+          signed_name?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_meeting_minutes_agm_ballot_id_fkey"
+            columns: ["agm_ballot_id"]
+            isOneToOne: true
+            referencedRelation: "agm_ballots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_meeting_minutes_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_meeting_minutes_meeting_id_fkey"
+            columns: ["meeting_id"]
+            isOneToOne: true
+            referencedRelation: "club_meetings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      club_meeting_recordings: {
+        Row: {
+          agenda_item_id: string | null
+          club_id: string
+          created_at: string
+          created_by: string | null
+          draft: Json | null
+          error: string | null
+          file_name: string
+          id: string
+          mime_type: string | null
+          minutes_id: string
+          path: string
+          processed_at: string | null
+          size_bytes: number | null
+          status: string
+          transcript: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          agenda_item_id?: string | null
+          club_id: string
+          created_at?: string
+          created_by?: string | null
+          draft?: Json | null
+          error?: string | null
+          file_name?: string
+          id?: string
+          mime_type?: string | null
+          minutes_id: string
+          path: string
+          processed_at?: string | null
+          size_bytes?: number | null
+          status?: string
+          transcript?: string | null
+        }
+        Update: {
+          agenda_item_id?: string | null
+          club_id?: string
+          created_at?: string
+          created_by?: string | null
+          draft?: Json | null
+          error?: string | null
+          file_name?: string
+          id?: string
+          mime_type?: string | null
+          minutes_id?: string
+          path?: string
+          processed_at?: string | null
+          size_bytes?: number | null
+          status?: string
+          transcript?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_meeting_recordings_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_meeting_recordings_minutes_id_fkey"
+            columns: ["minutes_id"]
+            isOneToOne: false
+            referencedRelation: "club_meeting_minutes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      club_meetings: {
+        Row: {
+          agenda: NonNullable<Json>
+          club_id: string
+          created_at: string
+          created_by: string | null
+          documents: NonNullable<Json>
+          id: string
+          kind: string
+          meeting_at: string | null
+          title: string
+          updated_at: string
+          venue: string
+        }
+        ComputedFields: never
+        Insert: {
+          agenda?: NonNullable<Json>
+          club_id: string
+          created_at?: string
+          created_by?: string | null
+          documents?: NonNullable<Json>
+          id?: string
+          kind?: string
+          meeting_at?: string | null
+          title: string
+          updated_at?: string
+          venue?: string
+        }
+        Update: {
+          agenda?: NonNullable<Json>
+          club_id?: string
+          created_at?: string
+          created_by?: string | null
+          documents?: NonNullable<Json>
+          id?: string
+          kind?: string
+          meeting_at?: string | null
+          title?: string
+          updated_at?: string
+          venue?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_meetings_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_member_credit_defaults: {
         Row: {
           amount: number
@@ -24925,6 +25163,18 @@ export type Database = {
           sets_for: number
         }[]
       }
+      _meeting_minutes_doc: {
+        Args: {
+          p_minutes: string
+          p_name: string
+          p_path: string
+          p_size: number
+          p_title: string
+          p_visible: boolean
+        }
+        Returns: string
+      }
+      _meeting_my_member: { Args: { p_club: string }; Returns: string }
       _member_is_under_age: {
         Args: { p_age: number; p_member_id: string; p_on: string }
         Returns: boolean
@@ -26552,6 +26802,7 @@ export type Database = {
         Args: { _club_id: string; _user_id: string }
         Returns: boolean
       }
+      can_manage_club_meetings: { Args: { p_club: string }; Returns: boolean }
       can_manage_family_group: { Args: { _group_id: string }; Returns: boolean }
       can_manage_tournament:
         | { Args: { _tournament_id: string }; Returns: boolean }
@@ -26580,6 +26831,7 @@ export type Database = {
         Args: { _club_id: string }
         Returns: boolean
       }
+      can_sign_club_minutes: { Args: { p_club: string }; Returns: boolean }
       can_use_ai_actions: {
         Args: { _club_id: string; _user_id: string }
         Returns: boolean
@@ -28850,6 +29102,74 @@ export type Database = {
       md_window: {
         Args: { _id: string; _kind: string }
         Returns: Record<string, unknown>
+      }
+      meeting_agm_list: { Args: { p_club: string }; Returns: Json }
+      meeting_context: { Args: { p_club: string }; Returns: Json }
+      meeting_delete: { Args: { p_id: string }; Returns: undefined }
+      meeting_minutes_publish_draft: {
+        Args: {
+          p_file_name: string
+          p_file_path: string
+          p_minutes: string
+          p_size_bytes: number
+          p_title: string
+        }
+        Returns: string
+      }
+      meeting_minutes_save: {
+        Args: {
+          p_approved_on: string
+          p_ballot: string
+          p_club: string
+          p_content: Json
+          p_meeting: string
+          p_members_visible: boolean
+        }
+        Returns: string
+      }
+      meeting_minutes_set_status: {
+        Args: { p_minutes: string; p_status: string }
+        Returns: undefined
+      }
+      meeting_minutes_sign: {
+        Args: {
+          p_file_name: string
+          p_file_path: string
+          p_minutes: string
+          p_signature_path: string
+          p_size_bytes: number
+          p_title: string
+        }
+        Returns: string
+      }
+      meeting_recording_add: {
+        Args: {
+          p_item: string
+          p_mime: string
+          p_minutes: string
+          p_name: string
+          p_path: string
+          p_size: number
+        }
+        Returns: string
+      }
+      meeting_recording_delete: { Args: { p_id: string }; Returns: string }
+      meeting_recording_mark_applied: {
+        Args: { p_id: string }
+        Returns: undefined
+      }
+      meeting_recordings_list: { Args: { p_minutes: string }; Returns: Json }
+      meeting_save: {
+        Args: {
+          p_agenda: Json
+          p_club: string
+          p_documents: Json
+          p_id: string
+          p_meeting_at: string
+          p_title: string
+          p_venue: string
+        }
+        Returns: string
       }
       member_access_blocked: {
         Args: { _club_id: string; _member_id?: string; _user_id: string }

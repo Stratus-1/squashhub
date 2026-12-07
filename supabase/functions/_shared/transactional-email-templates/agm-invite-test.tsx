@@ -10,11 +10,17 @@ interface Props {
   details?: string;
   deadline?: string;
   documents?: { name: string; url: string }[];
-  agenda?: { title: string; note?: string }[];
+  agenda?: { title: string; note?: string; sub?: boolean }[];
   signature?: { logo?: string; lines: string[] };
   disclaimer?: string;
   inviteUrl?: string;
   voteUrl?: string;
+}
+
+// Same numbering as the app: main points 1, 2 and their sub-points 2.1, 2.2.
+const agendaNumbers = (items: { sub?: boolean }[]) => {
+  let main = 0, sub = 0
+  return items.map((it) => (it.sub && main > 0 ? `${main}.${++sub}` : `${(sub = 0, ++main)}`))
 }
 
 const AgmInviteTest = ({ title = 'AGM invitation', memberName = 'Member', meeting = 'Meeting date not saved yet', venue, details, deadline, documents = [], agenda = [], signature, disclaimer, inviteUrl, voteUrl }: Props) => {
@@ -30,7 +36,7 @@ const AgmInviteTest = ({ title = 'AGM invitation', memberName = 'Member', meetin
         <Text>Dear {memberName},</Text>
         <Text>You are invited to the {title}: <strong>{meeting}</strong>{venue ? ` at ${venue}` : ''}.</Text>
         {body ? <Text>{body.split('\n').map((line, i) => <React.Fragment key={i}>{i > 0 ? <br /> : null}{line}</React.Fragment>)}</Text> : null}
-        {agenda.length ? <Text><strong>Agenda</strong>{agenda.map((a, i) => <React.Fragment key={i}><br />{i + 1}. {a.title}{a.note ? ` (${a.note})` : ''}</React.Fragment>)}</Text> : null}
+        {agenda.length ? <Text><strong>Agenda</strong>{agendaNumbers(agenda).map((n, i) => <React.Fragment key={i}><br />{agenda[i].sub ? '\u00a0\u00a0\u00a0' : ''}{n}{agenda[i].sub ? '' : '.'} {agenda[i].title}{agenda[i].note ? ` (${agenda[i].note})` : ''}</React.Fragment>)}</Text> : null}
         {documents.map((doc, i) => <Text key={i}><Link href={doc.url}>{doc.name}</Link></Text>)}
         <Section>{inviteUrl ? <Button href={inviteUrl} style={action}>View invitation &amp; confirm attendance</Button> : <Text style={action}>View invitation &amp; confirm attendance</Text>}</Section>
         <Text>Your personal voting link works once and only for you.</Text>

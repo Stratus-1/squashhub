@@ -4285,6 +4285,20 @@
       "when": 1796654467631,
       "tag": "0611_shop_special_on_member_account",
       "breakpoints": true
+    },
+    {
+      "idx": 612,
+      "version": "7",
+      "when": 1796656354990,
+      "tag": "0612_committee_assistance_meetings_minutes",
+      "breakpoints": true
+    },
+    {
+      "idx": 613,
+      "version": "7",
+      "when": 1796657359715,
+      "tag": "0613_agm_agenda_sub_points",
+      "breakpoints": true
     }
   ]
 }

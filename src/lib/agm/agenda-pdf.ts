@@ -1,23 +1,21 @@
 import { jsPDF } from "jspdf";
+import { agendaHeading, drawClubHeader, type PdfLogo } from "@/lib/meetings/pdf-header";
 import { agendaNumbers, cleanAgenda, type AgendaItem } from "./agenda";
 
-/** Printable one-page-or-more agenda: title, meeting line, numbered points with their notes. */
-export function buildAgmAgendaPdf(input: { title: string; meeting?: string; items: AgendaItem[]; documents?: { name: string; item?: string }[] }): jsPDF {
+/** Printable agenda: club logo and name on top, "Agenda for the …" with the meeting date, then numbered points with their notes. */
+export function buildAgmAgendaPdf(input: { clubName?: string; logo?: PdfLogo | null; title: string; meeting?: string; items: AgendaItem[]; documents?: { name: string; item?: string }[] }): jsPDF {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
   const M = 20;
-  let y = 24;
-  doc.setFont("helvetica", "bold"); doc.setFontSize(16);
-  for (const line of doc.splitTextToSize(input.title, W - 2 * M)) { doc.text(line, W / 2, y, { align: "center" }); y += 7; }
+  let y = input.clubName ? drawClubHeader(doc, { clubName: input.clubName, logo: input.logo, margin: M }) : 24;
+  doc.setFont("helvetica", "bold"); doc.setFontSize(14);
+  for (const line of doc.splitTextToSize(agendaHeading(input.title), W - 2 * M)) { doc.text(line, W / 2, y, { align: "center" }); y += 7; }
   if (input.meeting) {
     doc.setFont("helvetica", "normal"); doc.setFontSize(11);
     for (const line of doc.splitTextToSize(input.meeting, W - 2 * M)) { doc.text(line, W / 2, y, { align: "center" }); y += 5.5; }
   }
-  y += 6;
-  doc.setFont("helvetica", "bold"); doc.setFontSize(13);
-  doc.text("AGENDA", W / 2, y, { align: "center" });
-  y += 10;
+  y += 8;
   const list = cleanAgenda(input.items);
   const numbers = agendaNumbers(list);
   list.forEach((it, k) => {

@@ -12,6 +12,8 @@ import { meetingLine, type AgmDocument } from "@/lib/agm/ballot";
 import { cleanAgenda, splitAgendaDocuments, type AgendaItem } from "@/lib/agm/agenda";
 import { buildAgmAgendaPdf } from "@/lib/agm/agenda-pdf";
 import { AgmAgendaEditor } from "./AgmAgendaEditor";
+import { PdfPreviewDialog } from "@/components/club-admin/committee/PdfPreviewDialog";
+import { useClubLetterhead } from "@/hooks/useClubLetterhead";
 
 const toLocalInput = (iso: string | null) => {
   if (!iso) return "";
@@ -29,6 +31,10 @@ export function AgmMeetingCard({ clubId, ballot }: { clubId: string; ballot: any
   const [docs, setDocs] = useState<AgmDocument[]>(ballot.documents ?? []);
   const [agenda, setAgenda] = useState<AgendaItem[]>(Array.isArray(ballot.agenda) ? ballot.agenda : []);
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const head = useClubLetterhead(clubId);
+  const agendaPdf = () => buildAgmAgendaPdf({ clubName: head.clubName, logo: head.logo, title: ballot.title, meeting: meetingLine(meetingAt ? new Date(meetingAt).toISOString() : null, venue || null), items: agenda, documents: docs.map((d: any) => ({ name: d.name, item: d.item })) });
+  const agendaFile = `${String(ballot.title).replace(/[^\w\-]+/g, "_")}_Agenda.pdf`;
   const { byItem, other } = splitAgendaDocuments(agenda, docs);
 
   const persist = async (nextDocs: AgmDocument[]) => {
@@ -102,8 +108,8 @@ export function AgmMeetingCard({ clubId, ballot }: { clubId: string; ballot: any
 
       <AgmAgendaEditor items={agenda} onChange={setAgenda} docsByItem={byItem} busy={busy}
         onAttach={(itemId, files) => upload(files, itemId)} onRemoveDoc={remove}
-        onDownload={() => buildAgmAgendaPdf({ title: ballot.title, meeting: meetingLine(meetingAt ? new Date(meetingAt).toISOString() : null, venue || null), items: agenda })
-          .save(`${String(ballot.title).replace(/[^\w\-]+/g, "_")}_Agenda.pdf`)} />
+        onDownload={() => agendaPdf().save(agendaFile)} onPreview={head.ready ? () => setPreview(true) : undefined} />
+      <PdfPreviewDialog open={preview} onOpenChange={setPreview} title="Agenda preview" source={() => agendaPdf().output("blob")} fileName={agendaFile} />
 
       <div className="space-y-1">
         <p className="text-xs font-semibold">Other documents (previous minutes, financial statements…)</p>

@@ -1,12 +1,13 @@
 import { jsPDF } from "jspdf";
+import { drawClubHeader, type PdfLogo } from "./pdf-header";
 import { minutesNumbers, type MinutesContent } from "./minutes";
 
 /**
- * Minutes as a PDF. A draft carries its label at the top and in every page footer; signed
+ * Minutes as a PDF, under the club logo and name. A draft carries its label at the top and in every page footer; signed
  * minutes end with the Chairman's signature, name and signing date.
  */
 export function buildMinutesPdf(input: {
-  clubName: string; content: MinutesContent; draftLabel?: string | null; approvedOn?: string | null;
+  clubName: string; logo?: PdfLogo | null; content: MinutesContent; draftLabel?: string | null; approvedOn?: string | null;
   signature?: { dataUrl: string; name: string; signedOn: string } | null;
 }): jsPDF {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
@@ -14,7 +15,7 @@ export function buildMinutesPdf(input: {
   const H = doc.internal.pageSize.getHeight();
   const M = 20;
   const width = W - 2 * M;
-  let y = 22;
+  let y = 14;
   const room = (h: number) => { if (y + h > H - 22) { doc.addPage(); y = M; } };
   const para = (text: string, opts: { size?: number; bold?: boolean; indent?: number; gap?: number; colour?: number } = {}) => {
     const size = opts.size ?? 10.5, indent = opts.indent ?? 0, lh = size * 0.47;
@@ -32,8 +33,8 @@ export function buildMinutesPdf(input: {
     doc.setTextColor(0);
   };
 
-  if (input.draftLabel) { centred(input.draftLabel.toUpperCase(), 10, true, 150); y += 3; }
-  centred(input.clubName, 14, true); y += 2;
+  if (input.draftLabel) { centred(input.draftLabel.toUpperCase(), 10, true, 150); y += 1; }
+  y = drawClubHeader(doc, { clubName: input.clubName, logo: input.logo, top: y, margin: M });
   centred(input.content.heading, 12.5, true); y += 1;
   if (input.content.meetingLine.trim()) centred(input.content.meetingLine, 10.5, false);
   y += 7;

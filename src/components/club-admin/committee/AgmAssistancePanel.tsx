@@ -10,6 +10,7 @@ import { meetingLine } from "@/lib/agm/ballot";
 import { cleanAgenda, splitAgendaDocuments } from "@/lib/agm/agenda";
 import { AgmMeetingCard } from "@/components/club-admin/comms/AgmMeetingCard";
 import { MinutesPanel } from "./MinutesPanel";
+import { AgendaPreviewButton } from "./AgendaPreviewButton";
 import type { MeetingContext } from "./CommitteeAssistanceTab";
 
 const db = supabase as any;
@@ -58,7 +59,7 @@ export function AgmAssistancePanel({ clubId, clubName, ctx }: { clubId: string; 
         <>
           {agm.can_edit && ballot
             ? <AgmMeetingCard key={`m-${ballot.id}`} clubId={clubId} ballot={ballot} />
-            : <AgmSummary agm={agm} />}
+            : <AgmSummary agm={agm} clubId={clubId} />}
           <MinutesPanel key={`min-${agm.id}`} clubId={clubId} clubName={clubName} kind="agm" ctx={ctx} ballotId={agm.id}
             title={agm.title} meetingAt={agm.meeting_at} venue={agm.meeting_venue} agenda={agm.agenda ?? []} documents={agm.documents ?? []} />
         </>
@@ -67,13 +68,14 @@ export function AgmAssistancePanel({ clubId, clubName, ctx }: { clubId: string; 
   );
 }
 
-function AgmSummary({ agm }: { agm: any }) {
+function AgmSummary({ agm, clubId }: { agm: any; clubId: string }) {
   const agenda = cleanAgenda(agm.agenda);
   const { byItem, other } = splitAgendaDocuments(agenda, agm.documents ?? []);
   const file = (d: { name: string; path: string }) => <span key={d.path} className="flex items-center gap-1.5 text-xs"><FileText className="w-3.5 h-3.5 text-primary shrink-0" />{d.name}</span>;
   return (
     <Card className="p-3 space-y-2">
-      <p className="text-sm font-semibold">{agm.title}</p>
+      <div className="flex flex-wrap items-center gap-2"><p className="text-sm font-semibold flex-1">{agm.title}</p>
+        <AgendaPreviewButton clubId={clubId} title={agm.title} meeting={meetingLine(agm.meeting_at, agm.meeting_venue)} items={agenda} documents={agm.documents ?? []} /></div>
       <p className="text-xs text-muted-foreground">{meetingLine(agm.meeting_at, agm.meeting_venue) || "Meeting date not set"}{agm.status === "completed" ? " · This AGM has been held; its meeting details can no longer be changed." : ""}</p>
       {agenda.length
         ? <ol className="list-decimal pl-5 space-y-1 text-xs">{agenda.map((a) => <li key={a.id}>{a.title}{a.note ? <span className="text-muted-foreground"> ({a.note})</span> : null}<div className="space-y-0.5">{(byItem[a.id] ?? []).map(file)}</div></li>)}</ol>

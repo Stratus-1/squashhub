@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/hooks/use-toast";
-import { Download, FileSignature, FileText, Lock, Plus, Trash2 } from "lucide-react";
+import { Download, Eye, FileSignature, FileText, Lock, Plus, Trash2 } from "lucide-react";
 import { meetingLine } from "@/lib/agm/ballot";
 import type { AgendaItem } from "@/lib/agm/agenda";
 import {
@@ -21,6 +21,8 @@ import { SignaturePad, dataUrlToBlob, type SignatureValue } from "@/components/c
 import { RecordingsCard } from "./RecordingsCard";
 import { PointVoiceNote } from "./PointVoiceNote";
 import { DraftMinutesEmail } from "./DraftMinutesEmail";
+import { PdfPreviewDialog } from "./PdfPreviewDialog";
+import { useClubLetterhead } from "@/hooks/useClubLetterhead";
 import type { MeetingContext } from "./CommitteeAssistanceTab";
 
 const db = supabase as any;
@@ -97,18 +99,21 @@ function MinutesText({ content }: { content: MinutesContent }) {
 
 function SignedMinutes({ clubId, ctx, row }: Props & { row: any }) {
   const content = normaliseMinutes(row.content);
-  const download = async () => {
+  const [preview, setPreview] = useState(false);
+  // The filed, signed PDF itself is shown, so the preview is the approved document.
+  const signedPdf = async () => {
     const { data: doc } = await db.from("club_documents").select("file_path").eq("id", row.document_id).maybeSingle();
-    const { data } = doc?.file_path ? await supabase.storage.from("club-documents").createSignedUrl(doc.file_path, 600) : { data: null };
-    if (data?.signedUrl) window.open(data.signedUrl, "_blank", "noopener");
-    else toast({ title: "Could not open the signed minutes", variant: "destructive" });
+    const { data } = doc?.file_path ? await supabase.storage.from("club-documents").download(doc.file_path) : { data: null };
+    if (!data) throw new Error("Could not open the signed minutes");
+    return data as Blob;
   };
   return (
     <Card className="p-3 space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-sm font-semibold flex items-center gap-1.5 flex-1"><Lock className="w-4 h-4 text-primary" />Final approved minutes</p>
         <Badge className="text-[10px]">Signed</Badge>
-        <Button size="sm" variant="outline" onClick={download}><Download className="w-3.5 h-3.5 mr-1" />Signed minutes (PDF)</Button>
+        <Button size="sm" variant="outline" onClick={() => setPreview(true)}><Eye className="w-3.5 h-3.5 mr-1" />Preview / download signed minutes</Button>
+        <PdfPreviewDialog open={preview} onOpenChange={setPreview} title="Final approved minutes" source={signedPdf} fileName={`${fileSafe(content.heading)}.pdf`} />
       </div>
       <p className="text-xs text-muted-foreground">
         Signed electronically by {row.signed_name}, Chairman, on {longDate(row.signed_at)}. These minutes are locked and filed in the club's Documents under "Meeting minutes"
@@ -147,8 +152,10 @@ function MinutesEditor({ clubId, clubName, kind, ctx, meetingId, ballotId, row, 
     finally { setBusy(false); }
   };
 
+  const head = useClubLetterhead(clubId);
+  const [preview, setPreview] = useState(false);
   const pdf = (opts: { signature?: { dataUrl: string; name: string; signedOn: string } } = {}) => buildMinutesPdf({
-    clubName, content, draftLabel: opts.signature ? null : draftLabel, approvedOn: approvedOn ? longDate(approvedOn) : null, signature: opts.signature ?? null,
+    clubName: head.clubName || clubName, logo: head.logo, content, draftLabel: opts.signature ? null : draftLabel, approvedOn: approvedOn ? longDate(approvedOn) : null, signature: opts.signature ?? null,
   });
   const filePdf = async (blob: Blob) => {
     const path = `${clubId}/library/minutes/${row.id}-${crypto.randomUUID()}.pdf`;
@@ -217,7 +224,9 @@ function MinutesEditor({ clubId, clubName, kind, ctx, meetingId, ballotId, row, 
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-sm font-semibold flex items-center gap-1.5 flex-1"><FileText className="w-4 h-4 text-primary" />Minutes of the meeting</p>
         <Badge variant="secondary" className="text-[10px]">{awaiting ? "Awaiting signature" : "Draft"}</Badge>
-        <Button size="sm" variant="outline" onClick={() => pdf().save(`${fileSafe(content.heading)}_draft.pdf`)}><Download className="w-3.5 h-3.5 mr-1" />Draft PDF</Button>
+        <Button size="sm" variant="outline" disabled={!head.ready} onClick={() => setPreview(true)}><Eye className="w-3.5 h-3.5 mr-1" />Preview</Button>
+        <PdfPreviewDialog open={preview} onOpenChange={setPreview} title="Minutes preview" source={() => pdf().output("blob")} fileName={`${fileSafe(content.heading)}_draft.pdf`} />
+        <Button size="sm" variant="outline" disabled={!head.ready} onClick={() => pdf().save(`${fileSafe(content.heading)}_draft.pdf`)}><Download className="w-3.5 h-3.5 mr-1" />Draft PDF</Button>
       </div>
 
       {!ctx.can_manage ? <MinutesText content={content} /> : (

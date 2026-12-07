@@ -3,7 +3,7 @@ import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalList
 import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ArrowDown, ArrowUp, CornerDownRight, CornerUpLeft, Download, FileText, GripVertical, ListOrdered, Paperclip, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CornerDownRight, CornerUpLeft, Download, Eye, FileText, GripVertical, ListOrdered, Paperclip, Plus, Trash2 } from "lucide-react";
 import { AGENDA_MAX_ITEMS, agendaNumbers, moveAgendaItem, reorderAgenda, standardAgenda, toggleAgendaSub, type AgendaItem } from "@/lib/agm/agenda";
 import type { AgmDocument } from "@/lib/agm/ballot";
 
@@ -14,6 +14,8 @@ type Props = {
   onAttach: (itemId: string, files: FileList | null) => void;
   onRemoveDoc: (d: AgmDocument) => void;
   onDownload: () => void;
+  /** Opens the agenda exactly as it downloads. */
+  onPreview?: () => void;
   busy: boolean;
   /** Standard points offered for an empty agenda (AGM points unless another meeting type passes its own). */
   standard?: () => AgendaItem[];
@@ -26,7 +28,7 @@ type Props = {
  * Agenda points for a meeting: edit, add, remove, drag (or use the arrows) to any position, turn a
  * point into a sub-point of the one above it, and attach a file to a point.
  */
-export function AgmAgendaEditor({ items, onChange, docsByItem, onAttach, onRemoveDoc, onDownload, busy, standard = standardAgenda, emptyText, footnote, onOpenDoc }: Props) {
+export function AgmAgendaEditor({ items, onChange, docsByItem, onAttach, onRemoveDoc, onDownload, onPreview, busy, standard = standardAgenda, emptyText, footnote, onOpenDoc }: Props) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -41,6 +43,7 @@ export function AgmAgendaEditor({ items, onChange, docsByItem, onAttach, onRemov
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-xs font-semibold flex items-center gap-1.5 flex-1"><ListOrdered className="w-3.5 h-3.5 text-primary" />Agenda</p>
+        {!!items.length && onPreview && <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={onPreview}><Eye className="w-3.5 h-3.5 mr-1" />Preview agenda</Button>}
         {!!items.length && <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={onDownload}><Download className="w-3.5 h-3.5 mr-1" />Download agenda (PDF)</Button>}
       </div>
       {!items.length && (

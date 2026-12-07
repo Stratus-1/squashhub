@@ -13,6 +13,9 @@ import { buildAgmAgendaPdf } from "@/lib/agm/agenda-pdf";
 import { committeeAgenda, type MeetingDoc } from "@/lib/meetings/minutes";
 import { AgmAgendaEditor } from "@/components/club-admin/comms/AgmAgendaEditor";
 import { MinutesPanel } from "./MinutesPanel";
+import { PdfPreviewDialog } from "./PdfPreviewDialog";
+import { AgendaPreviewButton } from "./AgendaPreviewButton";
+import { useClubLetterhead } from "@/hooks/useClubLetterhead";
 import type { MeetingContext } from "./CommitteeAssistanceTab";
 
 const db = supabase as any;
@@ -78,7 +81,7 @@ export function CommitteeMeetingsPanel({ clubId, clubName, ctx }: { clubId: stri
         <>
           {ctx.can_manage && meeting.minutes_state !== "signed"
             ? <MeetingEditor key={meeting.id} clubId={clubId} meeting={meeting} onSaved={() => undefined} onRemoved={() => setSelectedId(null)} />
-            : <MeetingSummary meeting={meeting} />}
+            : <MeetingSummary meeting={meeting} clubId={clubId} />}
           <MinutesPanel key={`min-${meeting.id}`} clubId={clubId} clubName={clubName} kind="committee" ctx={ctx} meetingId={meeting.id}
             title={meeting.title} meetingAt={meeting.meeting_at} venue={meeting.venue} agenda={meeting.agenda ?? []} documents={meeting.documents ?? []} />
         </>
@@ -87,7 +90,7 @@ export function CommitteeMeetingsPanel({ clubId, clubName, ctx }: { clubId: stri
   );
 }
 
-function MeetingSummary({ meeting }: { meeting: any }) {
+function MeetingSummary({ meeting, clubId }: { meeting: any; clubId: string }) {
   const agenda = cleanAgenda(meeting.agenda);
   const { byItem, other } = splitAgendaDocuments(agenda, meeting.documents ?? []);
   const file = (d: MeetingDoc) => (
@@ -97,7 +100,8 @@ function MeetingSummary({ meeting }: { meeting: any }) {
   );
   return (
     <Card className="p-3 space-y-2">
-      <p className="text-sm font-semibold">{meeting.title}</p>
+      <div className="flex flex-wrap items-center gap-2"><p className="text-sm font-semibold flex-1">{meeting.title}</p>
+        <AgendaPreviewButton clubId={clubId} title={meeting.title} meeting={meetingLine(meeting.meeting_at, meeting.venue)} items={agenda} documents={meeting.documents ?? []} /></div>
       <p className="text-xs text-muted-foreground">{meetingLine(meeting.meeting_at, meeting.venue) || "Date not set"}</p>
       <ol className="list-decimal pl-5 space-y-1 text-xs">
         {agenda.map((a) => <li key={a.id}>{a.title}{a.note ? <span className="text-muted-foreground"> ({a.note})</span> : null}<div className="space-y-0.5">{(byItem[a.id] ?? []).map(file)}</div></li>)}
@@ -171,10 +175,11 @@ function MeetingEditor({ clubId, meeting, onSaved, onCancel, onRemoved }: {
     }, "Meeting removed");
   };
 
-  const download = () => {
-    buildAgmAgendaPdf({ title: title || "Committee meeting", meeting: meetingLine(meetingAt ? new Date(meetingAt).toISOString() : null, venue), items: agenda, documents: docs })
-      .save(`${(title || "Committee meeting").replace(/[^\w\-]+/g, "_")}_agenda.pdf`);
-  };
+  const [preview, setPreview] = useState(false);
+  const head = useClubLetterhead(clubId);
+  const agendaPdf = () => buildAgmAgendaPdf({ clubName: head.clubName, logo: head.logo, title: title || "Committee meeting", meeting: meetingLine(meetingAt ? new Date(meetingAt).toISOString() : null, venue), items: agenda, documents: docs });
+  const agendaFile = `${(title || "Committee meeting").replace(/[^\w\-]+/g, "_")}_agenda.pdf`;
+  const download = () => { agendaPdf().save(agendaFile); };
 
   return (
     <Card className="p-3 space-y-3">
@@ -188,9 +193,10 @@ function MeetingEditor({ clubId, meeting, onSaved, onCancel, onRemoved }: {
           <Input value={venue} maxLength={200} onChange={(e) => setVenue(e.target.value)} placeholder="e.g. Clubhouse" /></label>
       </div>
       <AgmAgendaEditor items={agenda} onChange={setAgenda} docsByItem={byItem as any} onAttach={attach} onRemoveDoc={removeDoc as any}
-        onDownload={download} busy={busy} standard={committeeAgenda} onOpenDoc={(d) => openMeetingFile(d.path)}
+        onDownload={download} onPreview={head.ready ? () => setPreview(true) : undefined} busy={busy} standard={committeeAgenda} onOpenDoc={(d) => openMeetingFile(d.path)}
         emptyText="No agenda yet. Start with the standard committee points and change them to suit the meeting."
         footnote="Use the paperclip to upload a file under a point (a report, quote or proposal); it forms part of the agenda and is listed under that point in the agenda PDF. Nothing is emailed from here — download the agenda PDF to share it with the committee." />
+      <PdfPreviewDialog open={preview} onOpenChange={setPreview} title="Agenda preview" source={() => agendaPdf().output("blob")} fileName={agendaFile} />
       <div className="flex flex-wrap gap-2">
         <Button size="sm" onClick={save} disabled={busy || !title.trim()}>{meeting ? "Save meeting" : "Schedule meeting"}</Button>
         {onCancel && <Button size="sm" variant="ghost" onClick={onCancel} disabled={busy}>Cancel</Button>}

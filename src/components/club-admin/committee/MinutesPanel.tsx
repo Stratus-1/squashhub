@@ -132,6 +132,8 @@ function SignedMinutes({ clubId, ctx, row }: Props & { row: any }) {
 
 function MinutesEditor({ clubId, clubName, kind, ctx, meetingId, ballotId, row, refresh, startEditing }: Props & { row: any; refresh: () => Promise<void>; startEditing?: boolean }) {
   const [editing, setEditing] = useState(!!startEditing);
+  // The whole committee may change the wording; only the Secretary, Chairman or an admin manage the rest.
+  const canEdit = ctx.can_manage || !!ctx.can_edit_minutes;
   const [content, setContent] = useState<MinutesContent>(() => normaliseMinutes(row.content));
   const [membersVisible, setMembersVisible] = useState<boolean>(!!row.members_visible);
   const [approvedOn, setApprovedOn] = useState<string>(row.approved_on ?? "");
@@ -217,7 +219,7 @@ function MinutesEditor({ clubId, clubName, kind, ctx, meetingId, ballotId, row, 
     if (!window.confirm("Sign these minutes? Once signed they are the final approved minutes and can no longer be changed.")) return;
     const dataUrl = sig.dataUrl;
     void run(async () => {
-      if (dirty && ctx.can_manage) await persist();
+      if (dirty && canEdit) await persist();
       const sigPath = `${clubId}/signatures/${row.id}-${crypto.randomUUID()}.png`;
       const up = await supabase.storage.from("club-meetings").upload(sigPath, await dataUrlToBlob(dataUrl), { contentType: "image/png" });
       if (up.error) throw new Error("Could not save the signature");
@@ -242,10 +244,10 @@ function MinutesEditor({ clubId, clubName, kind, ctx, meetingId, ballotId, row, 
         <Button size="sm" variant="outline" disabled={!head.ready} onClick={() => setPreview(true)}><Eye className="w-3.5 h-3.5 mr-1" />Preview</Button>
         <PdfPreviewDialog open={preview} onOpenChange={setPreview} title="Minutes preview" source={() => pdf().output("blob")} fileName={`${fileSafe(content.heading)}_draft.pdf`} />
         <Button size="sm" variant="outline" disabled={!head.ready} onClick={() => pdf().save(`${fileSafe(content.heading)}_draft.pdf`)}><Download className="w-3.5 h-3.5 mr-1" />Draft PDF</Button>
-        {ctx.can_manage && !editing && <Button size="sm" onClick={() => setEditing(true)} disabled={busy}><Pencil className="w-3.5 h-3.5 mr-1" />Edit minutes</Button>}
+        {canEdit && !editing && <Button size="sm" onClick={() => setEditing(true)} disabled={busy}><Pencil className="w-3.5 h-3.5 mr-1" />Edit minutes</Button>}
       </div>
 
-      {!ctx.can_manage || !editing ? <MinutesText content={content} /> : (
+      {!canEdit || !editing ? <MinutesText content={content} /> : (
         <div className="space-y-2">
           <label className="text-xs space-y-1 block"><span className="text-muted-foreground">Heading</span>
             <Input value={content.heading} maxLength={200} onChange={(e) => edit({ heading: e.target.value })} /></label>
@@ -278,8 +280,8 @@ function MinutesEditor({ clubId, clubName, kind, ctx, meetingId, ballotId, row, 
               <Textarea rows={3} className="text-xs" value={s.text} aria-label={`Minutes for point ${k + 1}`} placeholder="What was reported, what was decided, who will do what"
                 onChange={(e) => editSection(s.id, { text: e.target.value })} />
               <div className="flex flex-wrap items-center gap-1.5">
-                <PointVoiceNote clubId={clubId} minutesId={row.id} itemId={s.id} label={numbers[k]} disabled={busy}
-                beforeSave={async () => { if (dirty) await persist(); }} onQueued={voiceQueued} />
+                {ctx.can_manage && <PointVoiceNote clubId={clubId} minutesId={row.id} itemId={s.id} label={numbers[k]} disabled={busy}
+                beforeSave={async () => { if (dirty) await persist(); }} onQueued={voiceQueued} />}
                 <Button size="sm" variant="outline" className="h-7 px-2 text-xs shrink-0" aria-label={`Add a sub-point under point ${numbers[k].split(".")[0]}`}
                   onClick={() => edit({ sections: addSubPoint(content.sections, s.id, crypto.randomUUID()) })}><Plus className="w-3.5 h-3.5 mr-1" />Add sub-point</Button>
               </div>
@@ -288,28 +290,28 @@ function MinutesEditor({ clubId, clubName, kind, ctx, meetingId, ballotId, row, 
           </SortableContext>
           </DndContext>
           <p className="text-[11px] text-muted-foreground">The minutes can hold more points than the agenda: "Add sub-point" adds, for example, 4.1, 4.2 under point 4. Drag a point by its handle to move it; a main point takes its sub-points along. Changing the agenda afterwards does not change these minutes.</p>
-          <p className="text-[11px] text-muted-foreground">Chairman or Secretary: use "Voice record the decision on this point" to say what was decided. SquashHub writes it up briefly under that point, below any wording already there; your own typed wording is never replaced.</p>
+          {ctx.can_manage && <p className="text-[11px] text-muted-foreground">Chairman or Secretary: use "Voice record the decision on this point" to say what was decided. SquashHub writes it up briefly under that point, below any wording already there; your own typed wording is never replaced.</p>}
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => edit({ sections: [...content.sections, { id: crypto.randomUUID(), title: "", text: "" }] })}><Plus className="w-3.5 h-3.5 mr-1" />Add point</Button>
           <label className="text-xs space-y-1 block"><span className="text-muted-foreground">Closing</span>
             <Textarea rows={2} value={content.closing} onChange={(e) => edit({ closing: e.target.value })} placeholder="e.g. The meeting closed at 19:30." /></label>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {ctx.can_manage && <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <label className="flex items-center gap-2 text-xs"><Checkbox checked={membersVisible} onCheckedChange={(v) => { setMembersVisible(v === true); setDirty(true); }} />Members can see the signed minutes in Documents</label>
             {kind === "agm" && <label className="flex items-center gap-2 text-xs">Approved at the meeting of
               <Input type="date" className="h-8 w-40 text-xs" value={approvedOn} onChange={(e) => { setApprovedOn(e.target.value); setDirty(true); }} /></label>}
-          </div>
+          </div>}
           <div className="flex flex-wrap gap-2">
             <Button size="sm" onClick={() => run(async () => { await persist(); await refresh(); }, "Minutes saved")} disabled={busy || !dirty}>Save draft</Button>
-            {awaiting
+            {!ctx.can_manage ? null : awaiting
               ? <Button size="sm" variant="outline" onClick={() => setStatus("draft")} disabled={busy}>Back to draft</Button>
               : <Button size="sm" variant="outline" onClick={() => setStatus("awaiting_signature")} disabled={busy}><FileSignature className="w-3.5 h-3.5 mr-1" />Send for signature</Button>}
             <Button size="sm" variant="outline" disabled={busy} onClick={() => run(async () => { if (dirty) { await persist(); await refresh(); } setEditing(false); })}>{dirty ? "Save and close editing" : "Done editing"}</Button>
             {dirty && <span className="text-[11px] text-muted-foreground self-center">Unsaved changes</span>}
           </div>
 
-          <RecordingsCard clubId={clubId} minutesId={row.id} sections={content.sections} onApply={applyRecording} autoApply={voiceNotes} />
+          {ctx.can_manage && <RecordingsCard clubId={clubId} minutesId={row.id} sections={content.sections} onApply={applyRecording} autoApply={voiceNotes} />}
 
-          {kind === "agm" && (
+          {kind === "agm" && ctx.can_manage && (
             <div className="rounded border border-border p-2 space-y-2">
               <p className="text-xs font-semibold">Share the draft with members</p>
               <p className="text-[11px] text-muted-foreground">AGM minutes are only approved at the next AGM. Until then they can go to members as a draft, clearly marked "{DRAFT_AGM_LABEL}". Nothing is sent automatically.</p>

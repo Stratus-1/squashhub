@@ -6,7 +6,7 @@ import postgres from "postgres";
 // Run against an EMPTY throwaway database: MEETINGS_TEST_SOCKET=/path/to/socket [MEETINGS_TEST_PORT=55432] bunx vitest run src/test/meeting-minutes-db.test.ts
 const SOCKET = process.env.MEETINGS_TEST_SOCKET;
 const PORT = Number(process.env.MEETINGS_TEST_PORT || 55432);
-const MIGRATIONS = ["0612_committee_assistance_meetings_minutes", "0615_meeting_agenda_finalise", "0616_meeting_agenda_reopen"].map((m) => `drizzle/migrations/${m}.sql`);
+const MIGRATIONS = ["0612_committee_assistance_meetings_minutes", "0615_meeting_agenda_finalise", "0616_meeting_agenda_reopen", "0617_minutes_committee_edit"].map((m) => `drizzle/migrations/${m}.sql`);
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const C1 = id(1), C2 = id(2);
@@ -115,10 +115,20 @@ describe.skipIf(!SOCKET)("Committee meetings and minutes (database rules)", () =
       expect(await refused(...meeting(C1))).toMatch(/Secretary, Chairman or a club admin/);
       await as(SEC);
       const [m] = await q(...meeting(C1));
+      // Only the Secretary, Chairman or an admin generate the minutes; then the whole committee may add to the wording.
       await as(TREASURER);
-      expect(await refused(save, [C1, m.id, null, WRITTEN])).toMatch(/Secretary, Chairman or a club admin/);
+      expect(await refused(save, [C1, m.id, null, WRITTEN])).toMatch(/Secretary, Chairman or a club admin can generate/);
       await as(ADMIN);
-      expect((await q(save, [C1, m.id, null, WRITTEN]))[0].id).toBeTruthy();
+      expect((await q(save, [C1, m.id, null, EMPTY]))[0].id).toBeTruthy();
+      await as(TREASURER);
+      expect(await refused(`SELECT meeting_minutes_save($1, $2, NULL, $3::text::jsonb, true, NULL)`, [C1, m.id, WRITTEN])).toBe("");
+      const [row] = await q(`SELECT content->'sections'->0->>'text' AS text, members_visible, id FROM club_meeting_minutes WHERE meeting_id = $1`, [m.id]);
+      expect(row.text).toBe("The Chairman welcomed everyone.");
+      expect(row.members_visible).toBe(false);
+      expect(await refused(`SELECT meeting_minutes_set_status($1, 'awaiting_signature')`, [row.id])).not.toBe("");
+      expect(await refused(sign(C1), [row.id])).not.toBe("");
+      await as(ADMIN2);
+      expect(await refused(save, [C1, m.id, null, WRITTEN])).toMatch(/Only committee members/);
     });
   });
 

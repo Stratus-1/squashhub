@@ -26796,6 +26796,7 @@ export type Database = {
         Args: { _club_id: string; _part: string; _user_id: string }
         Returns: boolean
       }
+      can_edit_club_minutes: { Args: { p_club: string }; Returns: boolean }
       can_grant: {
         Args: { _capability: string; _club_id: string; _user_id: string }
         Returns: boolean

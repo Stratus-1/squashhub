@@ -74,7 +74,7 @@ export function CommitteeMeetingsPanel({ clubId, clubName, ctx }: { clubId: stri
             </button>
           ))}
         </div>
-        {!ctx.can_manage && <p className="text-[11px] text-muted-foreground mt-2">The Secretary, Chairman and club admins schedule meetings and write the minutes.</p>}
+        {!ctx.can_manage && <p className="text-[11px] text-muted-foreground mt-2">The Secretary, Chairman and club admins schedule meetings and generate the minutes; every committee member can add to the wording until the Chairman signs.</p>}
       </Card>
 
       {creating && ctx.can_manage && <MeetingEditor key="new" clubId={clubId} meeting={null} onSaved={(id) => { setCreating(false); setSelectedId(id); }} onCancel={() => setCreating(false)} />}

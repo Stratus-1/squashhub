@@ -6,7 +6,7 @@ import { ApprovalsTab } from "@/components/club-admin/approvals/ApprovalsTab";
 import { CommitteeMeetingsPanel } from "./CommitteeMeetingsPanel";
 import { AgmAssistancePanel } from "./AgmAssistancePanel";
 
-export type MeetingContext = { can_manage: boolean; can_sign: boolean; has_chairman: boolean; my_name: string | null };
+export type MeetingContext = { can_manage: boolean; can_edit_minutes?: boolean; can_sign: boolean; has_chairman: boolean; my_name: string | null };
 const VIEWS = ["meetings", "agm", "approvals"] as const;
 type View = (typeof VIEWS)[number];
 

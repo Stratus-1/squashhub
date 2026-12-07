@@ -459,3 +459,8 @@
 
 ## Connection alerts by SMS and WhatsApp (7 Dec 2026)
 - [x] Admin chooses Email / SMS / WhatsApp for device connection alerts; test button sends on the chosen channels.
+
+## Junior squash district logos (7 Dec 2026)
+- [x] Logos drawn in the "modern player" style for Limpopo, Mpumalanga, North West and Vaal Triangle Junior Squash.
+- [x] Northern Country Districts Juniors zone logo in the same style.
+- [x] All five logos saved as each body's logo (only where none existed). Not checked on screen.

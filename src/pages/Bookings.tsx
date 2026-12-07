@@ -3120,7 +3120,7 @@ export default function Bookings() {
                 {bookingDialog.playerMode === "member" && (
                   <Popover open={memberSearchOpen} onOpenChange={setMemberSearchOpen}>
                     <PopoverTrigger asChild>
-                      <Button variant="outline" role="combobox" className="w-full justify-between rounded-xl font-normal">
+                      <Button variant="outline" role="combobox" aria-label="Choose booking partner" aria-expanded={memberSearchOpen} className="w-full justify-between rounded-xl font-normal">
                         {bookingDialog.opponentId
                           ? (() => {
                               const p = eligibleOpponents.find((op: any) => op.id === bookingDialog.opponentId);
@@ -3130,7 +3130,7 @@ export default function Bookings() {
                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                       </Button>
                     </PopoverTrigger>
-                    <PopoverContent className="w-[min(320px,calc(100vw-2.5rem))] p-0" align="start">
+                    <PopoverContent className="w-[min(320px,calc(100vw-2.5rem))] max-h-[var(--radix-popover-content-available-height)] overflow-hidden p-0" align="start" collisionPadding={12}>
                       <Command
                         filter={(value, search) => {
                           const q = search.trim().toLowerCase();
@@ -3140,13 +3140,13 @@ export default function Bookings() {
                           // so "andre visser" and "visser" both find the player.
                           return q.split(/\s+/).every((w) => v.includes(w)) ? 1 : 0;
                         }}
-                        className="[&_[cmdk-item]]:py-2.5"
+                        className="h-auto max-h-[var(--radix-popover-content-available-height)] [&_[cmdk-input-wrapper]]:shrink-0 [&_[cmdk-item]]:py-2.5"
                       >
-                        <CommandInput placeholder="Search member..." />
+                        <CommandInput aria-label="Search booking partner" placeholder="Search by name or surname..." className="text-base" />
                         {/* Touch-friendly scrolling: taller list, scrolling stays
                             inside the dropdown (the dialog behind won't jerk around),
                             and momentum scrolling on phones. */}
-                        <CommandList className="max-h-[min(55vh,420px)] overscroll-contain [touch-action:pan-y] [-webkit-overflow-scrolling:touch]">
+                        <CommandList className="min-h-0 flex-1 max-h-[min(55dvh,420px)] overscroll-contain [touch-action:pan-y] [-webkit-overflow-scrolling:touch]">
                           <CommandEmpty>
                             {bookingDialog.isFriendly
                               ? "No other players found."
@@ -3192,10 +3192,10 @@ export default function Bookings() {
                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                       </Button>
                     </PopoverTrigger>
-                    <PopoverContent className="w-[min(320px,calc(100vw-2.5rem))] p-0" align="start">
-                      <Command className="[&_[cmdk-item]]:py-2.5">
-                        <CommandInput placeholder="Search visitor..." />
-                        <CommandList className="max-h-[min(55vh,420px)] overscroll-contain [touch-action:pan-y] [-webkit-overflow-scrolling:touch]">
+                    <PopoverContent className="w-[min(320px,calc(100vw-2.5rem))] max-h-[var(--radix-popover-content-available-height)] overflow-hidden p-0" align="start" collisionPadding={12}>
+                      <Command className="h-auto max-h-[var(--radix-popover-content-available-height)] [&_[cmdk-input-wrapper]]:shrink-0 [&_[cmdk-item]]:py-2.5">
+                        <CommandInput aria-label="Search booking visitor" placeholder="Search visitor..." className="text-base" />
+                        <CommandList className="min-h-0 flex-1 max-h-[min(55dvh,420px)] overscroll-contain [touch-action:pan-y] [-webkit-overflow-scrolling:touch]">
                           <CommandEmpty>No visitors with an active pass.</CommandEmpty>
                           <CommandGroup>
                             {clubVisitors.map((v) => {

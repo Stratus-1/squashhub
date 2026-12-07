@@ -5571,3 +5571,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 2026-12-07 — Committee meetings tab jumped to Member Communications
 - Cause: Club Admin's menu switches areas without changing the address, but the page re-read `?tab=` on every address change; an inner view change (Committee meetings, Rankings steps) re-applied an older `?tab=comms`.
 - Fix: `ClubAdmin.tsx` follows the address only when the `tab` value itself changes; `CommitteeAssistanceTab` and `ClubRankingsTab` write their own `tab` with the view.
+
+### 2026-12-07 — Mobile booking partner search visibility
+- The member picker already had surname/word search, but only its results had a height limit. The full floating panel now respects the available viewport height, with a non-shrinking search field and separately scrolling results; visitor selection uses the same protection.
+- Search wording now explicitly offers name or surname; input uses 16px text to avoid focus zoom on phones. Existing member/visitor options, identity, booking rules and writes are unchanged.

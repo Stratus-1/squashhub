@@ -30,6 +30,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { OrderForm, type Item as ShopItem } from "@/pages/ShopOrder";
 import { parseGarmentOptions, type GarmentLine } from "@/lib/shop/garment-order";
 import { shopPrice } from "@/lib/shop/special-price";
+import { rememberUnpaidOrder, rememberedTab } from "@/lib/shop/order-payment";
 import { BarOtpDialog } from "@/components/bar/BarOtpDialog";
 import { ProductScanDialog } from "@/components/bar/ProductScanDialog";
 import type { BarDivision } from "@/lib/bar-categories";
@@ -409,6 +410,8 @@ export default function ScanPay() {
       _code: code, _bar_item_id: shopOrderItem.id, _lines: lines, _request_id: requestId, _guest_name: name, _guest_phone: phone,
     });
     if (error) throw error;
+    // Kept on this phone: scanning the code again reopens the unpaid order with Pay now.
+    rememberUnpaidOrder(localStorage, code, { tab_id: tabRes.tab_id, token: tabRes.token });
     rememberPayReturnTarget(`${window.location.origin}/s/${code}/success`);
     const { data: res, error: payErr } = await supabase.functions.invoke("bar-card-pay", {
       body: { code, tab_id: tabRes.tab_id, tab_token: tabRes.token, return_url: "https://squashhub.co.za/pay/return" },
@@ -511,6 +514,12 @@ export default function ScanPay() {
       setTab(null);
       return null;
     }
+    // A removed (cancelled) order has nothing left to pay.
+    if (payload.status === "closed") {
+      localStorage.removeItem(tabKey);
+      setTab(null);
+      return null;
+    }
     if (payload.status === "settled") {
       localStorage.removeItem(tabKey);
       setTab(null);
@@ -539,7 +548,7 @@ export default function ScanPay() {
     const qp = new URLSearchParams(window.location.search);
     const qTab = qp.get("tab"), qTok = qp.get("t");
     if (qTab && qTok) localStorage.setItem(tabKey, JSON.stringify({ tab_id: qTab, token: qTok }));
-    const raw = typeof window !== "undefined" ? localStorage.getItem(tabKey) : null;
+    const raw = typeof window !== "undefined" ? rememberedTab(localStorage, code) : null;
     if (!raw) return;
     let saved: { tab_id: string; token: string } | null = null;
     try { saved = JSON.parse(raw); } catch { localStorage.removeItem(tabKey); return; }
@@ -1139,7 +1148,7 @@ export default function ScanPay() {
             {tab && tab.status !== "settled" && (
               <Card className="p-4 space-y-3 border-amber-500/50">
                 <div className="flex items-center justify-between">
-                  <p className="text-sm font-semibold">{isSignedInMember ? "My tab" : "Your open tab"} · {tab.guest_name}</p>
+                  <p className="text-sm font-semibold">{tabAwaitingCardPayment(tab) ? "Your unpaid order" : isSignedInMember ? "My tab" : "Your open tab"} · {tab.guest_name}</p>
                   <span className="text-sm font-semibold">{formatMoney(tab.total, currency)}</span>
                 </div>
                 <div className="space-y-1">

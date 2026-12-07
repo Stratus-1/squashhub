@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,11 +12,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/hooks/use-toast";
-import { Download, Eye, FileSignature, FileText, Lock, Plus, Trash2 } from "lucide-react";
+import { CornerDownRight, CornerUpLeft, Download, Eye, FileSignature, FileText, GripVertical, Lock, Plus, Trash2 } from "lucide-react";
 import { meetingLine } from "@/lib/agm/ballot";
 import type { AgendaItem } from "@/lib/agm/agenda";
 import {
-  DRAFT_AGM_LABEL, DRAFT_LABEL, applyRecordingDraft, minutesDocumentTitle, minutesNotReady, minutesNumbers, normaliseMinutes, prefillMinutes,
+  DRAFT_AGM_LABEL, DRAFT_LABEL, addSubPoint, applyRecordingDraft, reorderSections, toggleSectionSub, minutesDocumentTitle, minutesNotReady, minutesNumbers, normaliseMinutes, prefillMinutes,
   type MeetingDoc, type MeetingKind, type MinutesContent, type RecordingDraftLine,
 } from "@/lib/meetings/minutes";
 import { buildMinutesPdf } from "@/lib/meetings/minutes-pdf";
@@ -138,6 +141,14 @@ function MinutesEditor({ clubId, clubName, kind, ctx, meetingId, ballotId, row, 
   const editSection = (id: string, patch: { title?: string; text?: string }) =>
     edit({ sections: content.sections.map((s) => (s.id === id ? { id: s.id, title: patch.title ?? s.title, text: patch.text ?? s.text, ...(patch.text === undefined && s.fromRecording ? { fromRecording: true } : {}), ...(s.sub ? { sub: true } : {}) } : s)) });
 
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  const dropped = (e: DragEndEvent) => {
+    if (e.over && e.active.id !== e.over.id) edit({ sections: reorderSections(content.sections, String(e.active.id), String(e.over.id)) });
+  };
+
   const persist = async (next: MinutesContent = content) => {
     const { error } = await db.rpc("meeting_minutes_save", {
       p_club: clubId, p_meeting: meetingId ?? null, p_ballot: ballotId ?? null, p_content: next, p_members_visible: membersVisible, p_approved_on: approvedOn || null,
@@ -242,21 +253,37 @@ function MinutesEditor({ clubId, clubName, kind, ctx, meetingId, ballotId, row, 
             <label className="text-xs space-y-1 block"><span className="text-muted-foreground">Apologies</span>
               <Textarea rows={2} value={content.apologies} onChange={(e) => edit({ apologies: e.target.value })} /></label>
           </div>
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={dropped}>
+          <SortableContext items={content.sections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
           {content.sections.map((s, k) => (
-            <div key={s.id} className={`rounded border border-border p-2 space-y-1 ${s.sub ? "ml-6" : ""}`}>
+            <SortablePoint key={s.id} id={s.id} sub={!!s.sub} number={numbers[k]}>{(handle) => (<>
               <div className="flex items-center gap-1.5">
+                {handle}
                 <span className="w-7 text-xs text-muted-foreground text-right shrink-0">{numbers[k]}{s.sub ? "" : "."}</span>
                 <Input className="h-8 text-xs flex-1 font-medium" value={s.title} maxLength={200} aria-label={`Heading of point ${k + 1}`} onChange={(e) => editSection(s.id, { title: e.target.value })} />
                 {s.fromRecording && <Badge variant="outline" className="text-[10px] shrink-0">Drafted from recording – please check</Badge>}
+                <Button size="sm" variant="ghost" className="h-7 px-1" disabled={k === 0}
+                  aria-label={s.sub ? `Make point ${numbers[k]} a main point` : `Make point ${numbers[k]} a sub-point of the point above`}
+                  title={s.sub ? "Make this a main point" : "Make this a sub-point of the point above"}
+                  onClick={() => edit({ sections: toggleSectionSub(content.sections, s.id) })}>
+                  {s.sub ? <CornerUpLeft className="w-3.5 h-3.5" /> : <CornerDownRight className="w-3.5 h-3.5" />}
+                </Button>
                 <Button size="sm" variant="ghost" className="h-7 px-1" aria-label={`Remove point ${k + 1} from the minutes`}
                   onClick={() => (!s.text.trim() || window.confirm("Remove this point and its wording from the minutes?")) && edit({ sections: content.sections.filter((x) => x.id !== s.id) })}><Trash2 className="w-3.5 h-3.5" /></Button>
               </div>
               <Textarea rows={3} className="text-xs" value={s.text} aria-label={`Minutes for point ${k + 1}`} placeholder="What was reported, what was decided, who will do what"
                 onChange={(e) => editSection(s.id, { text: e.target.value })} />
-              <PointVoiceNote clubId={clubId} minutesId={row.id} itemId={s.id} label={numbers[k]} disabled={busy}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <PointVoiceNote clubId={clubId} minutesId={row.id} itemId={s.id} label={numbers[k]} disabled={busy}
                 beforeSave={async () => { if (dirty) await persist(); }} onQueued={voiceQueued} />
-            </div>
+                <Button size="sm" variant="outline" className="h-7 px-2 text-xs shrink-0" aria-label={`Add a sub-point under point ${numbers[k].split(".")[0]}`}
+                  onClick={() => edit({ sections: addSubPoint(content.sections, s.id, crypto.randomUUID()) })}><Plus className="w-3.5 h-3.5 mr-1" />Add sub-point</Button>
+              </div>
+            </>)}</SortablePoint>
           ))}
+          </SortableContext>
+          </DndContext>
+          <p className="text-[11px] text-muted-foreground">The minutes can hold more points than the agenda: "Add sub-point" adds, for example, 4.1, 4.2 under point 4. Drag a point by its handle to move it; a main point takes its sub-points along. Changing the agenda afterwards does not change these minutes.</p>
           <p className="text-[11px] text-muted-foreground">Chairman or Secretary: use "Voice record the decision on this point" to say what was decided. SquashHub writes it up briefly under that point, below any wording already there; your own typed wording is never replaced.</p>
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => edit({ sections: [...content.sections, { id: crypto.randomUUID(), title: "", text: "" }] })}><Plus className="w-3.5 h-3.5 mr-1" />Add point</Button>
           <label className="text-xs space-y-1 block"><span className="text-muted-foreground">Closing</span>
@@ -309,5 +336,20 @@ function MinutesEditor({ clubId, clubName, kind, ctx, meetingId, ballotId, row, 
         <p className="text-[11px] text-muted-foreground">{awaiting ? "Waiting for the Chairman to sign." : ""} Only the Chairman can sign{ctx.has_chairman ? "" : " (a club admin signs while no Chairman is appointed)"}; until then the minutes stay a draft.</p>
       )}
     </Card>
+  );
+}
+
+/** One point of the minutes that can be dragged by its handle; the wording inside stays editable. */
+function SortablePoint({ id, sub, number, children }: { id: string; sub: boolean; number: string; children: (handle: ReactNode) => ReactNode }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+  const handle = (
+    <button type="button" className="h-7 w-5 shrink-0 inline-flex items-center justify-center rounded text-muted-foreground hover:bg-accent cursor-grab active:cursor-grabbing touch-none"
+      aria-label={`Drag point ${number} to another position`} {...attributes} {...listeners}><GripVertical className="w-3.5 h-3.5" /></button>
+  );
+  return (
+    <div ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={`rounded border border-border bg-card p-2 space-y-1 ${sub ? "ml-6" : ""} ${isDragging ? "relative z-10 opacity-80 shadow-lg" : ""}`}>
+      {children(handle)}
+    </div>
   );
 }

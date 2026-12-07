@@ -2,7 +2,7 @@
  * Meeting minutes helpers (pure). The server decides who may edit or sign
  * (`meeting_minutes_save`, `meeting_minutes_sign`); these only shape the wording.
  */
-import { agendaNumbers, cleanAgenda, standardAgenda, type AgendaItem } from "@/lib/agm/agenda";
+import { agendaNumbers, cleanAgenda, reorderAgenda, standardAgenda, type AgendaItem } from "@/lib/agm/agenda";
 
 export type MeetingKind = "committee" | "agm";
 export type MeetingDoc = { name: string; path: string; item?: string };
@@ -119,3 +119,31 @@ export function minutesDocumentTitle(heading: string, draft: boolean): string {
 
 export const DRAFT_AGM_LABEL = "Draft – to be approved at the next AGM";
 export const DRAFT_LABEL = "Draft – not signed";
+
+/**
+ * A new empty sub-point under the main point that `id` belongs to, placed after that point's
+ * existing sub-points — minutes may carry more detail than the agenda did.
+ */
+export function addSubPoint(sections: MinutesSection[], id: string, newId: string): MinutesSection[] {
+  const index = sections.findIndex((s) => s.id === id);
+  if (index < 0) return sections;
+  let end = index + 1;
+  while (end < sections.length && sections[end].sub) end++;
+  return [...sections.slice(0, end), { id: newId, title: "", text: "", sub: true }, ...sections.slice(end)];
+}
+
+/** Drag a point of the minutes onto another: a main point moves with its sub-points, a sub-point alone. */
+export function reorderSections(sections: MinutesSection[], activeId: string, overId: string): MinutesSection[] {
+  return reorderAgenda(sections as unknown as AgendaItem[], activeId, overId) as unknown as MinutesSection[];
+}
+
+/** Turns a point into a sub-point of the one above it, or back into a main point; the first point stays main. */
+export function toggleSectionSub(sections: MinutesSection[], id: string): MinutesSection[] {
+  const index = sections.findIndex((s) => s.id === id);
+  if (index <= 0) return sections;
+  return sections.map((s, k) => {
+    if (k !== index) return s;
+    const { sub, ...rest } = s;
+    return sub ? rest : { ...rest, sub: true };
+  });
+}

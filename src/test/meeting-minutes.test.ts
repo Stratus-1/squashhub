@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { draftMinutesEmail } from "@/lib/meetings/draft-email";
 import { recordingProblem } from "@/lib/meetings/recordings";
-import { applyRecordingDraft, committeeAgenda, minutesDocumentTitle, minutesNotReady, minutesNumbers, normaliseMinutes, prefillMinutes } from "@/lib/meetings/minutes";
+import { addSubPoint, reorderSections, toggleSectionSub, applyRecordingDraft, committeeAgenda, minutesDocumentTitle, minutesNotReady, minutesNumbers, normaliseMinutes, prefillMinutes } from "@/lib/meetings/minutes";
 
 let n = 0;
 const makeId = () => `id-${++n}`;
@@ -62,6 +62,18 @@ describe("Meeting minutes", () => {
     expect(r.content.sections[1].text).toBe("Typed by the secretary.\n\nBudget approved.");
     expect(r).toMatchObject({ filled: 1, skipped: 0 });
     expect(applyRecordingDraft(r.content, [{ item_id: "b", text: "Budget approved." }], { addToTyped: true }).filled).toBe(0);
+  });
+
+  it("minutes can carry sub-points the agenda never had, and a main point moves with them", () => {
+    const m = prefillMinutes({ kind: "committee", clubName: "C", title: "Committee meeting", meetingLine: "", agenda });
+    let list = addSubPoint(m.sections, "b", "b1");
+    list = addSubPoint(list, "b1", "b2");
+    expect(list.map((x) => x.id)).toEqual(["a", "b", "b1", "b2", "c"]);
+    expect(minutesNumbers(list)).toEqual(["1", "2", "2.1", "2.2", "3"]);
+    const moved = reorderSections(list, "b", "c");
+    expect(moved.map((x) => x.id)).toEqual(["a", "c", "b", "b1", "b2"]);
+    expect(minutesNumbers(toggleSectionSub(moved, "b1"))).toEqual(["1", "2", "3", "4", "4.1"]);
+    expect(toggleSectionSub(moved, "a")).toBe(moved);
   });
 
   it("marks the filed document as a draft until it is signed", () => {

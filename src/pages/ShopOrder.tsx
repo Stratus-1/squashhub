@@ -32,7 +32,7 @@ const STATUS: Record<string, string> = {
   awaiting_payment: "Awaiting payment", ordered: "Ordered (paid)", with_printer: "With printer", ready: "Ready for collection", collected: "Collected", cancelled: "Cancelled",
 };
 export type Item = { id: string; name: string; price: number; image_url: string | null; order_options: unknown };
-type OrderRow = { id: string; fit: string; size: string; back_name: string; unit_price: number; status: string; created_at: string; club_member_id: string; bar_item_id: string; club_members?: { name: string | null } | null; guest_name?: string | null; guest_phone?: string | null; source?: string | null };
+type OrderRow = { id: string; fit: string; size: string; back_name: string; unit_price: number; status: string; created_at: string; club_member_id: string; bar_item_id: string; club_members?: { name: string | null } | null; guest_name?: string | null; guest_phone?: string | null; source?: string | null; guest_tab_id?: string | null };
 
 export default function ShopOrder() {
   const [params, setParams] = useSearchParams();
@@ -310,6 +310,8 @@ function ClubOrders({ clubId, items, money }: { clubId: string; items: Item[]; m
   const rows = allRows.filter(r => itemFilter === "all" || r.bar_item_id === itemFilter);
   // QR checkouts without a confirmed payment are not orders: they are listed apart, never among the orders.
   const unpaidQr = rows.filter(isUnpaidQrAttempt);
+  // One entry per customer checkout: several items ordered together share one payment and one link.
+  const unpaidGroups = Object.values(unpaidQr.reduce<Record<string, OrderRow[]>>((m, r) => { (m[r.guest_tab_id || r.id] ||= []).push(r); return m; }, {}));
   const shown = rows.filter(r => !isUnpaidQrAttempt(r) && (filter === "all" || (filter === "open" ? !["collected", "cancelled"].includes(r.status) : r.status === filter)));
   const setStatus = async (id: string, status: string) => {
     const { error } = await (supabase as any).rpc("shop_set_order_status", { _order_id: id, _status: status });
@@ -390,19 +392,26 @@ function ClubOrders({ clubId, items, money }: { clubId: string; items: Item[]; m
       <p className="text-xs text-muted-foreground">Cancelling an order doesn't refund it. Refund through the bar as usual.</p>
       {unpaidQr.length > 0 && (
         <details className="rounded-md border">
-          <summary className="cursor-pointer p-3 text-sm font-medium">QR payment not confirmed — not orders ({unpaidQr.length})</summary>
-          <p className="px-3 pb-2 text-xs text-muted-foreground">These people started a QR order but no card payment was confirmed, so nothing was ordered. They become orders automatically if the payment is confirmed. Copy payment link gives a private link to send to that person; it opens their order with a Pay now button.</p>
+          <summary className="cursor-pointer p-3 text-sm font-medium">QR payment not confirmed — not orders ({unpaidGroups.length})</summary>
+          <p className="px-3 pb-2 text-xs text-muted-foreground">These people started a QR order but no card payment was confirmed, so nothing was ordered. They become orders automatically if the payment is confirmed. Copy payment link gives one private link per person for everything they ordered together; it opens their order with a Pay now button.</p>
           <div className="divide-y border-t">
-            {unpaidQr.map(r => (
-              <div key={r.id} className="p-3 flex items-center justify-between gap-2">
-                <div>
-                  <div className="font-medium">{r.guest_name || "Customer"} · {r.guest_phone ?? ""}{usesBackName(r.bar_item_id) && r.back_name ? ` — "${r.back_name}"` : ""}</div>
-                  <div className="text-xs text-muted-foreground">{fitLabel(items, r.bar_item_id, r.fit)} {r.size} · {money(Number(r.unit_price))} · {format(new Date(r.created_at), "d MMM yyyy")}</div>
+            {unpaidGroups.map(g => (
+              <div key={g[0].guest_tab_id || g[0].id} className="p-3 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-medium">{g[0].guest_name || "Customer"} · {g[0].guest_phone ?? ""}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {g.length} {g.length > 1 ? "items" : "item"} · {money(g.reduce((t, r) => t + Number(r.unit_price), 0))} to pay · {format(new Date(g[0].created_at), "d MMM yyyy")}
+                    </div>
+                  </div>
+                  <Button size="sm" className="shrink-0" onClick={() => copyPayLink(g[0].id)}>Copy payment link</Button>
                 </div>
-                <div className="flex shrink-0 flex-col sm:flex-row gap-1.5">
-                  <Button size="sm" onClick={() => copyPayLink(r.id)}>Copy payment link</Button>
-                  <Button size="sm" variant="outline" onClick={() => setStatus(r.id, "cancelled")}>Remove</Button>
-                </div>
+                {g.map(r => (
+                  <div key={r.id} className="flex items-center justify-between gap-2 pl-3 border-l text-sm">
+                    <span>{fitLabel(items, r.bar_item_id, r.fit)} {r.size}{usesBackName(r.bar_item_id) && r.back_name ? ` — "${r.back_name}"` : ""} · {money(Number(r.unit_price))}</span>
+                    <Button size="sm" variant="outline" aria-label={`Remove ${fitLabel(items, r.bar_item_id, r.fit)} ${r.size} for ${g[0].guest_name || "customer"}`} onClick={() => setStatus(r.id, "cancelled")}>Remove</Button>
+                  </div>
+                ))}
               </div>
             ))}
           </div>

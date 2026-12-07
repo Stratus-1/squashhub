@@ -242,10 +242,15 @@ export function OrderForm({ item, opts, clubId, memberId, memberName, money, onD
                     ))}
                   </div>
                 ) : null}
-                <Select value={l.size} onValueChange={v => set(i, { size: v })}>
-                  <SelectTrigger aria-label={`Size for ${unit} ${i + 1}`}><SelectValue placeholder="Choose size" /></SelectTrigger>
-                  <SelectContent>{fit.sizes.map(s => <SelectItem key={s} value={s}>{(opts.size_views?.find(v => v.key === (views[i] ?? opts.size_views![0].key))?.labels[s]) ?? opts.size_labels?.[s] ?? s}</SelectItem>)}</SelectContent>
-                </Select>
+                <div role="group" aria-label={`Size for ${unit} ${i + 1}`} className="grid grid-cols-2 gap-1.5">
+                  {fit.sizes.map(s => (
+                    <Button key={s} type="button" size="sm" aria-pressed={l.size === s} variant={l.size === s ? "default" : "outline"}
+                      className="h-10 px-2" onClick={() => set(i, { size: s })}>
+                      {(opts.size_views?.find(v => v.key === (views[i] ?? opts.size_views![0].key))?.labels[s]) ?? opts.size_labels?.[s] ?? s}
+                    </Button>
+                  ))}
+                </div>
+                {!l.size && <p className="text-xs text-muted-foreground">Tap your size</p>}
               </div>
             </div>
             {needName && <div className="space-y-1">

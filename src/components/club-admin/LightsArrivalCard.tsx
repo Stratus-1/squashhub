@@ -22,8 +22,8 @@ const ARRIVED_BY: Record<string, string> = {
 
 /**
  * Booking rules: court lights that go on with every booking, and the arrival
- * check per court. Everything here is off until the club switches it on, and a
- * court that is not ticked behaves exactly as before.
+ * check per court. Automatic lights are standard for integrated clubs; arrival
+ * checks remain opt-in and unticked courts behave exactly as before.
  */
 export function LightsArrivalCard({ club }: { club: Club }) {
   const c = club as any;
@@ -82,23 +82,15 @@ export function LightsArrivalCard({ club }: { club: Club }) {
     <Card className="space-y-3 p-4" data-testid="lights-arrival-card">
       <div>
         <Label className="text-xs font-semibold">6. Court lights and arrival check</Label>
-        <p className="text-[10px] text-muted-foreground">Everything here is off until you switch it on. Changes save straight away.</p>
+        <p className="text-[10px] text-muted-foreground">Lights are automatic. Arrival checks stay off until you switch them on. Changes save straight away.</p>
       </div>
 
-      <label className="flex items-start justify-between gap-3">
-        <span className="text-[11px] leading-tight">
-          Lights go on automatically with every booking
-          <span className="block text-[10px] text-muted-foreground">
-            Members no longer choose; every ordinary member booking gets lights. Events, tournaments and maintenance bookings keep their own setting.
-          </span>
-        </span>
-        <Switch
-          aria-label="Lights go on automatically with every booking"
-          checked={!!c.lights_auto_with_booking}
-          disabled={updateClub.isPending}
-          onCheckedChange={(on) => saveClub({ lights_auto_with_booking: on }, on ? "Lights now go on with every booking" : "Members choose lights per booking again")}
-        />
-      </label>
+      <div className="text-[11px] leading-tight">
+        Lights go on automatically with every booking
+        <p className="text-[10px] text-muted-foreground">
+          Automatic for every ordinary member booking at clubs using SquashHub lights. Events, tournaments and maintenance bookings keep their own setting.
+        </p>
+      </div>
 
       <div className="space-y-2 border-t pt-3">
         <p className="text-[11px] leading-tight">

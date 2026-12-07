@@ -486,8 +486,8 @@ export default function Bookings() {
     (!externalUrl || externalProvider === "gobook");
 
   const lightsIntegrationEnabled = !!(myClub as any)?.lights_integration_enabled;
-  // Club switch: lights go on with every booking, so the member gets no choice (the server sets it too).
-  const lightsAlwaysAuto = lightsIntegrationEnabled && !!(myClub as any)?.lights_auto_with_booking;
+  // Automatic lights are standard wherever the integration is enabled (server-enforced too).
+  const lightsAlwaysAuto = lightsIntegrationEnabled;
   const lightFeePerHour = lightsIntegrationEnabled ? ((myClub as any)?.light_fee_per_hour ?? 0) : 0;
 
   // Booking messages — club defaults, overridable per booking by the member.
@@ -3037,21 +3037,6 @@ export default function Bookings() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between rounded-xl border p-3">
-                <div className="min-w-0">
-                  <Label className="text-xs font-semibold">Friendly Match</Label>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">
-                    Won't count toward ladder rankings
-                  </p>
-                </div>
-                <Switch
-                  checked={bookingDialog.isFriendly}
-                  onCheckedChange={(checked) =>
-                    setBookingDialog((s) => (s ? { ...s, isFriendly: checked, opponentId: "", guestName: "", playerMode: "none" } : s))
-                  }
-                />
-              </div>
-
               {lightsAlwaysAuto && (
                 <div className="rounded-xl border p-3" data-testid="lights-always-auto">
                   <Label className="text-xs font-semibold">Lights go on automatically</Label>
@@ -3062,26 +3047,7 @@ export default function Bookings() {
                   </p>
                 </div>
               )}
-              {lightsIntegrationEnabled && !lightsAlwaysAuto && (
-                <div className="flex items-center justify-between rounded-xl border p-3">
-                  <div className="min-w-0">
-                    <Label className="text-xs font-semibold">Switch on Lights Automatically</Label>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">
-                      {bookingDialog.lightsOn
-                        ? (lightFeePerHour > 0
-                            ? `Lights turn on when your booking starts · R${lightFeePerHour}/hr`
-                            : "Lights will activate automatically at booking time")
-                        : "Member will be prompted to switch on the lights"}
-                    </p>
-                  </div>
-                  <Switch
-                    checked={bookingDialog.lightsOn}
-                    onCheckedChange={(checked) =>
-                      setBookingDialog((s) => (s ? { ...s, lightsOn: checked } : s))
-                    }
-                  />
-                </div>
-              )}
+
 
 
               {/* A visitor books on the strength of their pass — no extra court fee. */}

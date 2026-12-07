@@ -5575,3 +5575,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 2026-12-07 — Mobile booking partner search visibility
 - The member picker already had surname/word search, but only its results had a height limit. The full floating panel now respects the available viewport height, with a non-shrinking search field and separately scrolling results; visitor selection uses the same protection.
 - Search wording now explicitly offers name or surname; input uses 16px text to avoid focus zoom on phones. Existing member/visitor options, identity, booking rules and writes are unchanged.
+
+### 2026-12-07 — Simplify ordinary booking match choice
+- Removed the Friendly Match switch from Book Court. Ordinary bookings keep the existing friendly default; explicit challenges, results and rating rules are unchanged.
+- Willem confirmed automatic lights for all integrated clubs: removed member and Setup choices; migration 0619 retires `lights_auto_with_booking` and the existing insert trigger now depends only on enabled integration. Existing bookings, external imports, events/maintenance and manual-off/arrival controls are not rewritten.
+- Verified as Willem on CSIR at 384×680: switches absent, automatic-lights note visible, partner search/select works, Setup read-only lighting note and optional arrival checks retained. Ten focused tests pass, including disposable PostgreSQL automatic-on/exclusions/manual-off checks; no real booking saved or lights operated. UI not published.

@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Simplify Book Court: Friendly Match/member-lights/Setup auto-lights switches removed. Automatic lights enforced for new ordinary SquashHub bookings at integrated clubs (0619); CSIR mobile booking/Setup and 10 focused tests pass. Existing bookings/external imports/arrival/manual-off protections unchanged; screen update not published.
 - [x] Highveld: Hein Hoft back to visitor; R45 bar items on his open QR tab "Heinrich"; his R100 Myburg 7's entry fee recorded as cash paid on 31 Oct 2026 (audited).
 - [x] Highveld: all Myburg 7's entry fees (Hein + eleven others) recorded as cash paid on 31 Oct 2026, audited, no notices sent.
 - [x] Highveld: Gerrit Oosthuizen's R235 and R40 tabs moved to his member account through signed-in confirmation; both settled with payment-event audit and readback.

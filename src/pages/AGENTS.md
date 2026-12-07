@@ -1,5 +1,8 @@
 # Tournament scheduling and structure rules
 
+- Ordinary court bookings retain their friendly default without a match-type switch; explicit challenge flows keep their own classification and ranking rules. Why: reserving a court must not ask members to reclassify a game or silently create a challenge.
+- Automatic booking lights follow the enabled integration, not the deprecated club opt-in; the insert trigger enforces it and manual-off/arrival protections remain separate. Why: every new ordinary booking requests lights without replacing hardware safety controls.
+
 - Booking member and visitor popovers cap the whole search panel to Radix's available viewport height and scroll only the results; why: phone keyboards and larger text must not push the search field off-screen. Keep existing club-scoped options and booking eligibility unchanged.
 
 - Standings championship outcome/awards live on `tournaments.beta_lifecycle.standings_awards` via `src/lib/tournaments/standings-outcome.ts` (absent = existing behaviour; winner source stays the progression config; Wooden Spoon only when complete); why: never assume every tournament crowns an individual.

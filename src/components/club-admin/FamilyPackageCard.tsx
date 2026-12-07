@@ -185,6 +185,9 @@ export function FamilyPackageCard({ clubId }: { clubId: string }) {
     qc.invalidateQueries({ queryKey: ["club-members"] });
   };
 
+  // Until a Family Package fee is chosen, the rest of the setup is hidden.
+  const hasPrimary = !!effPrimary && effPrimary !== NONE;
+
   const options = categories.map((c) => ({ id: c.id, label: `${c.name} — ${money(c.annual_fee)}` }));
 
   return (
@@ -194,8 +197,9 @@ export function FamilyPackageCard({ clubId }: { clubId: string }) {
         <div>
           <h3 className="font-semibold text-sm">Family package</h3>
           <p className="text-xs text-muted-foreground">
-            Pick which of your fees is the {FAMILY_PRIMARY_LABEL} and which is the {FAMILY_ADDITIONAL_LABEL}. The names
-            are the same at every club — your amounts stay exactly as they are.
+            {hasPrimary
+              ? `Pick which of your fees is the ${FAMILY_PRIMARY_LABEL} and which is the ${FAMILY_ADDITIONAL_LABEL}. The names are the same at every club — your amounts stay exactly as they are.`
+              : `Only if your club offers a family option: choose which fee is the ${FAMILY_PRIMARY_LABEL}. Otherwise leave this as Not set.`}
           </p>
         </div>
       </div>
@@ -211,6 +215,7 @@ export function FamilyPackageCard({ clubId }: { clubId: string }) {
             </SelectContent>
           </Select>
         </div>
+        {hasPrimary && (<>
         <div className="space-y-1">
           <Label className="text-xs">{FAMILY_ADDITIONAL_LABEL} fee</Label>
           <Select disabled={!canChange} value={effAdditional || NONE} onValueChange={(v) => { startEdit(); setAdditionalId(v === NONE ? "" : v); }}>
@@ -231,9 +236,10 @@ export function FamilyPackageCard({ clubId }: { clubId: string }) {
           <Input disabled={!canChange} type="number" min={1} className="h-9" value={effAge}
             onChange={(e) => { startEdit(); setMaxAge(e.target.value); }} />
         </div>
+        </>)}
       </div>
 
-      <div className="space-y-1">
+      {hasPrimary && <div className="space-y-1">
         <Label className="text-xs">Who qualifies (leave all unticked to allow anyone)</Label>
         <div className="flex flex-wrap gap-4 pt-1">
           {FAMILY_RELATIONSHIPS.map((r) => (
@@ -251,9 +257,9 @@ export function FamilyPackageCard({ clubId }: { clubId: string }) {
             </label>
           ))}
         </div>
-      </div>
+      </div>}
 
-      {(() => {
+      {hasPrimary && (() => {
         const candidates = extraFamilyCandidates(categories, effPrimary, effAdditional);
         if (candidates.length === 0) return null;
         return (
@@ -298,9 +304,9 @@ export function FamilyPackageCard({ clubId }: { clubId: string }) {
         </div>
       )}
 
-      <div className="flex justify-end">
+      {hasPrimary && <div className="flex justify-end">
         <Button size="sm" onClick={save} disabled={!canChange || saving || !touched}>Save family settings</Button>
-      </div>
+      </div>}
 
       {families.length > 0 && (
         <div className="border-t pt-3 space-y-2">

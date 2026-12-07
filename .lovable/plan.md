@@ -38,7 +38,7 @@ Yes, this is possible, and it is part of this plan.
 
 1. On a committee meeting or AGM the secretary can **record on the phone/laptop in the app** or **upload a recording** made elsewhere – one recording for the whole meeting, or a separate one under an agenda point.
 2. **Write brief minutes from recording**: the recording is turned into text and then into short minutes under each agenda point – what was reported, what was decided, who will do what. Deliberately brief: a few lines per point, no word-for-word account.
-3. The result lands in the same editable minutes draft, clearly marked "Drafted from recording – please check". Nothing is final until the secretary has checked the wording and the Chairman has signed. Names, amounts and decisions must be checked by the secretary; the recording can mishear.
+3. The result lands in the same editable draft, marked "Drafted from recording – please check". The secretary must check names, amounts and decisions, as a recording can be misheard; nothing is final until the Chairman signs.
 4. Anything the secretary already typed is kept; the recording only fills empty points.
 5. Recordings are private to the people who manage meetings, never shown to members, and can be deleted by the secretary once the minutes are signed.
 6. Long meetings are processed in parts in the background with progress shown. The maximum length per recording will be confirmed in the first build step and shown on the upload screen.
@@ -67,7 +67,7 @@ All clubs at once: it only adds screens and changes no existing data. CSIR is th
 - Only the Chairman signs minutes (no second signature).
 - Committee meetings send no emails or WhatsApp messages; only AGM draft or signed minutes can be emailed to members, and only when the secretary presses Send.
 
-## Not included (can follow later)
+## Not included
 
 Committee invitations and attendance replies, action-item tracking, recognising speakers' voices.
 
@@ -75,7 +75,7 @@ Committee invitations and attendance replies, action-item tracking, recognising 
 
 - Navigation: `ClubAdmin.tsx` tab `approvals` relabelled; new `CommitteeAssistanceTab` with URL-backed sub-tabs (`view=meetings|agm|approvals`, old links default to `approvals`). Access stays `can_use_club_approvals`.
 - New table `club_meetings` (club_id, kind `committee`, title, meeting_at, venue, agenda jsonb in the existing `AgendaItem` shape, status) and `club_meeting_minutes` (club_id, meeting_id or agm_ballot_id, content jsonb sections, status draft/awaiting_signature/signed, signed_by_member_id, signature_path, signed_at, document_id, members_visible). RLS on with grants, no client writes: all changes through security-definer RPCs (`meeting_save`, `meeting_minutes_save`, `meeting_minutes_request_signature`, `meeting_minutes_sign`) that check club scope and role (new helper `can_manage_club_meetings`: admins and open `club_offices` secretary/chairman rows; sign = strict chairman, admin only when no chairman). Signed minutes immutable; an append-only events table records save/sign.
-- AGM minutes reference `agm_ballots.id`; agenda keeps being written only by `agm_update_agenda`; ballot, nomination and proxy RPCs untouched. `AgmMeetingCard`/`AgmAgendaEditor` are reused in the AGM tab; `AgmBallotPanel` keeps voting/nominations and links across.
+- AGM minutes reference `agm_ballots.id`; agenda still written only by `agm_update_agenda`; ballot, nomination and proxy RPCs untouched. `AgmMeetingCard`/`AgmAgendaEditor` are reused; `AgmBallotPanel` keeps voting/nominations.
 - Reuse `src/lib/agm/agenda.ts` with a committee standard list; new pure `src/lib/meetings/minutes.ts` (pre-fill, sections, validation) and `minutes-pdf.ts` (jsPDF, draft watermark, signature block).
 - Signature capture reuses `SignaturePad`; signature snapshot stored in the private `club-approvals` bucket path pattern, signed PDF uploaded to `club-documents/<club>/library/` and registered in `club_documents` under the standard "Minutes" category with `source_ref = minutes:<id>` (idempotent) and the chosen `members_visible`, so existing document RLS/storage rules decide member access.
 - Recordings: new private bucket `club-meeting-recordings` (path `<club>/<meeting or agm>/<id>`; storage policies via `can_manage_club_meetings`, no member or public read), table `club_meeting_recordings` (meeting/AGM ref, optional agenda item id, path, duration, status queued/transcribing/drafted/failed, transcript text kept server-side only, created_by). Capture with `MediaRecorder` (native microphone prompt to be checked) plus file upload. New edge function `meeting-minutes-draft` (JWT validated in code, caller checked with `can_manage_club_meetings`, zod input): reads the file with the service role, transcribes with the Lovable AI Gateway SDK (`transcribeAudio`, default transcription model), then drafts brief per-agenda-point minutes with the default text model using structured output keyed by agenda item id, and fills only empty draft sections through the minutes RPC, audited. Explicit button only, one run per recording (status guard), no automatic retries on unknown outcomes; long files chunked after confirming the model's input limits from the SDK types. Transcript and audio stay club-scoped and unlogged.

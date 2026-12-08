@@ -1,10 +1,17 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ScanPay from "@/pages/ScanPay";
 
-const mocks = vi.hoisted(() => ({ rpc: vi.fn(), success: vi.fn() }));
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), success: vi.fn(), orderForm: vi.fn(), signedIn: true }));
+vi.mock("@/pages/ShopOrder", () => ({ OrderForm: (props: any) => {
+  mocks.orderForm(props);
+  return <button onClick={() => {
+    localStorage.setItem("sh.scanpay.tab.test-menu", JSON.stringify({ tab_id: "shop-tab", token: "test-token" }));
+    props.onDone("/s/test-menu?member_tab=shop-tab");
+  }}>Continue to member checkout</button>;
+} }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   rpc: mocks.rpc,
   auth: {
@@ -15,7 +22,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
     const chain: Record<string, unknown> = {};
     chain.select = () => chain;
     chain.eq = () => chain;
-    chain.maybeSingle = async () => ({ data: { id: "m1", name: "Rachel Gates" }, error: null });
+    chain.maybeSingle = async () => ({ data: mocks.signedIn ? { id: "m1", name: "Rachel Gates" } : null, error: null });
     return chain;
   },
 } }));
@@ -33,7 +40,7 @@ vi.mock("@/lib/bar-categories", () => ({ BAR_CATEGORY_EMOJI: {}, barProductEmoji
 }));
 
 beforeEach(() => {
-  vi.clearAllMocks(); localStorage.clear();
+  vi.clearAllMocks(); localStorage.clear(); mocks.signedIn = true;
   mocks.rpc.mockImplementation(async (name: string) => ({ data: name === "resolve_qr_short_code"
     ? { found: true, kind: "venue", club: { id: "test-club", name: "Test club", currency_code: "ZAR" }, menu: [] }
     : name === "open_bar_guest_tab" ? { tab_id: "tab-1", token: "tok-1", guest_name: "Rachel Gates" }
@@ -47,11 +54,44 @@ async function mount() {
     <MemoryRouter initialEntries={["/s/test-menu"]}><Routes><Route path="/s/:code" element={<ScanPay />} /></Routes></MemoryRouter>
   </QueryClientProvider>);
   await screen.findByText("Tap items to add");
-  await waitFor(() => expect(screen.queryByPlaceholderText("Your name")).toBeNull());
+  if (mocks.signedIn) await waitFor(() => expect(screen.queryByPlaceholderText("Your name")).toBeNull());
   await act(async () => {});
 }
 
 describe("signed-in member bar page", () => {
+  const shoe = { id: "shoe-1", name: "Teuton shoes", price: 1800, stock_qty: 10,
+    order_options: { back_name: false, unit: "pair", fits: [{ key: "shoe", label: "Shoe", sizes: ["9"] }] } };
+  async function openShoes(signedIn: boolean) {
+    mocks.signedIn = signedIn;
+    mocks.rpc.mockImplementation(async (name: string) => ({ data: name === "resolve_qr_short_code"
+      ? { found: true, kind: "venue", club: { id: "test-club", name: "Test club", currency_code: "ZAR" }, menu: [shoe] }
+      : name === "shop_qr_order_items" ? [shoe]
+      : name === "get_bar_guest_tab" ? { found: true, tab_id: "shop-tab", status: "open", guest_name: "Rachel Gates", total: 1800, lines: [] }
+      : false, error: null }));
+    await mount();
+    fireEvent.click(await screen.findByText("Teuton shoes"));
+    await screen.findByRole("button", { name: "Continue to member checkout" });
+    return mocks.orderForm.mock.calls.at(-1)![0];
+  }
+
+  it("routes signed-in shoe orders to member checkout, not forced card payment", async () => {
+    const props = await openShoes(true);
+    expect(props.memberId).toBe("m1");
+    expect(props.onPlace).toBeUndefined();
+    expect(screen.queryByLabelText("Cell number")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Continue to member checkout" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await screen.findByRole("button", { name: "Charge tab to my member account" })).toBeTruthy();
+    expect(mocks.rpc.mock.calls.some(([name]) => name === "shop_place_guest_order")).toBe(false);
+  });
+
+  it("keeps guest shoe orders on the card checkout with contact details", async () => {
+    const props = await openShoes(false);
+    expect(props.memberId).toBeUndefined();
+    expect(props.onPlace).toEqual(expect.any(Function));
+    expect(screen.getByLabelText("Cell number")).toBeTruthy();
+  });
+
   it("hides the guest login prompt and the membership-number strip", async () => {
     await mount();
     expect(screen.queryByText(/Got it — start ordering/)).toBeNull();

@@ -276,7 +276,7 @@ export function OrderForm({ item, opts, clubId, memberId, memberName, money, onD
         <div><div className="text-sm text-muted-foreground">{lines.length} {unit}{lines.length > 1 ? "s" : ""}</div><div className="text-xl font-semibold">{money(total)}</div></div>
         <Button disabled={busy} onClick={submit}>{busy ? (onPlace ? "Opening card payment…" : "Saving…") : onPlace ? "Pay now to place order" : "Order and pay"}</Button>
       </Card>
-      <p className="text-xs text-muted-foreground">{onPlace ? "Nothing is ordered until your card payment is confirmed. You will see a confirmation after paying." : "Your order is only placed once it is paid by card/EFT or accepted on your member account."}</p>
+      <p className="text-xs text-muted-foreground">{onPlace ? "Nothing is ordered until your card payment is confirmed. You will see a confirmation after paying." : "Choose your member account (using your available credit) or card at checkout. Your order is only placed once payment is confirmed."}</p>
 
       <Dialog open={!!chart} onOpenChange={o => !o && setChartFit(null)}>
         <DialogContent className="max-w-lg">

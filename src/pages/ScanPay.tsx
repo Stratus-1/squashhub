@@ -10,7 +10,7 @@ import { showKeepOpenHint } from "@/lib/bar/collection-alert";
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useBarAutoRefresh } from "@/hooks/use-bar-auto-refresh";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { GuestOrderDialog, GuestOrderProgress } from "@/components/bar/GuestOrderDialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -427,7 +427,7 @@ export default function ScanPay() {
   const bump = (id: string, delta: number) => {
     if (delta > 0 && orderable.has(id)) {
       // Decided once on opening: the boxes must stay while the customer is still typing.
-      setShopAskContact(!(member?.name || signedInName || visitorName.trim()) || visitorPhone.replace(/\D/g, "").length < 9);
+      setShopAskContact(!isSignedInMember && (!(member?.name || visitorName.trim()) || visitorPhone.replace(/\D/g, "").length < 9));
       setShopOrderItem(orderable.get(id)!); return;
     }
     setCartBump(id, delta);
@@ -491,6 +491,7 @@ export default function ScanPay() {
   /* ---------------- Open evening tab (visitors & members) ---------------- */
 
   const tabKey = `sh.scanpay.tab.${code}`;
+  const location = useLocation();
   const confirmedTab = useRef<string | null>(null);
   const showTabPaid = (payload: any, fallback: { total: number; label: string; reference?: string }) => {
     if (confirmedTab.current === payload.tab_id) return;
@@ -545,7 +546,7 @@ export default function ScanPay() {
   // Restore a tab opened earlier this evening on this phone.
   useEffect(() => {
     // Counter "Pay online" QR carries the tab so the guest can pay it here.
-    const qp = new URLSearchParams(window.location.search);
+    const qp = new URLSearchParams(location.search);
     const qTab = qp.get("tab"), qTok = qp.get("t");
     if (qTab && qTok) localStorage.setItem(tabKey, JSON.stringify({ tab_id: qTab, token: qTok }));
     const raw = typeof window !== "undefined" ? rememberedTab(localStorage, code) : null;
@@ -566,7 +567,7 @@ export default function ScanPay() {
       applyTabPayload(payload);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [code]);
+  }, [code, location.search]);
 
   /* ---------------- Awaiting payment at the counter ---------------- */
   const counterKey = `sh.scanpay.counterpay.${code}`;
@@ -1699,8 +1700,13 @@ export default function ScanPay() {
               </div>
             : null}
           {shopOrderItem && club && (() => { const opts = parseGarmentOptions(shopOrderItem.order_options); return opts
-            ? <OrderForm key={shopOrderItem.id} item={shopOrderItem} opts={opts} clubId={club.id} memberName={(member?.name || signedInName || visitorName).trim()}
-                money={(n) => formatMoney(n, currency)} onDone={() => setShopOrderItem(null)} onPlace={placeShopOrder} />
+            ? <OrderForm key={shopOrderItem.id} item={shopOrderItem} opts={opts} clubId={club.id} memberId={signedInMembership?.id} memberName={(member?.name || signedInName || visitorName).trim()}
+                money={(n) => formatMoney(n, currency)} onDone={(dest) => {
+                  setShopOrderItem(null);
+                  queryClient.invalidateQueries({ queryKey: ["shop-my-orders"] });
+                  const previewClub = new URLSearchParams(location.search).get("club");
+                  navigate(previewClub ? `${dest}${dest.includes("?") ? "&" : "?"}club=${encodeURIComponent(previewClub)}` : dest);
+                }} onPlace={isSignedInMember ? undefined : placeShopOrder} />
             : <p className="text-sm text-muted-foreground">This item can't be ordered right now.</p>; })()}
         </DialogContent>
       </Dialog>

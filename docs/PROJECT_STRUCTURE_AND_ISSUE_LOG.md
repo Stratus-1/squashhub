@@ -1,3 +1,8 @@
+## 2026-12-08 — In-app shoe orders forced card checkout
+- ScanPay always gave shop OrderForm the guest/card-only callback, even for a confirmed signed-in club member. Signed-in orders now reuse its existing member order + tab checkout; guest orders retain contact details and card payment. The shared form explains available member credit or card at checkout.
+- The same-page shop-to-checkout navigation did not restore the new tab because restoration watched only the QR code; it now also watches router search changes. Preserve preview club context on the checkout destination. No server grants, payment switches, stock, ledger, balance limits or recurring payments changed.
+- Verification: 44 focused tests cover signed-in and guest routing, new-tab restoration, account limits, tips, unpaid orders and cross-device refresh. Phone browser exercised size selection and both checkout buttons as Willem at CSIR with a synthetic shoe and mocked order writes; no real order/payment created and Vian’s account not accessed. Shared web/PWA/native web view; no native-specific change. Preview only.
+
 ## 2026-12-07 — Office bearers missing free-lights checkbox
 - Gordons Bay's Office bearers setup did not mount the existing `FreeLightsOfficeTick`; it was only present in Permissions and light-fee settings. The club already has SquashHub lighting enabled and a positive hourly light fee; the server already permits platform admins, so this was not a Super Admin authorization failure.
 - Reuse the shared tick in Club → Office bearers, outside the office-assignment edit state. Existing Shelly/fee applicability and server permission checks remain unchanged. No free-light setting, member balance, office assignment or device state changed.

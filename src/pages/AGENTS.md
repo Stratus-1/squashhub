@@ -1,5 +1,7 @@
 # Tournament scheduling and structure rules
 
+- Signed-in shop orders on ScanPay reuse OrderForm’s member checkout and existing account settlement; restore tabs on query navigation and preserve preview club scope. Why: shoes must not force guest/card checkout or introduce a second payment authority.
+
 - Member home uses the persistent Help & support entry instead of a separate large ticket section; preserve the existing assistant and ticket destinations. Why: one discoverable entry avoids duplicate help controls without deleting support history.
 
 - Booking reminder controls use a toggle and compact pop-up; timing remains hours and channel choices retain the existing multi-channel array and club-enabled filtering. Why: simpler phone controls must not change message delivery rules.

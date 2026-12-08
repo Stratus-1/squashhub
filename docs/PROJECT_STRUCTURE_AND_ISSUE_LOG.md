@@ -5600,3 +5600,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Invoice email (`send-renewal-invoices` + `membership-renewal-invoice`): bonus line when the club has it on and the fee still qualifies; "Prefer to pay monthly?" line when the club gateway supports recurring, the club has not switched recurring off and the member's fee category has `debit_order_eligible`; states that monthly payments do not earn the bonus.
 - Tests: `src/test/early-payment-bonus-db.test.ts` (disposable PostgreSQL, `EARLY_BONUS_TEST_SOCKET`), `src/test/early-payment-bonus-email.test.ts`.
 - Also 8 Dec: cleared Willem's Gordons Bay test charges (5 wifi, 1 visitor day pass, their 12 "Fee raised" journals) and stopped his wifi subscription there, at his request.
+
+### 8 Dec 2026 — Umar / Zak R50 account transfer (Nelspruit data correction)
+- Willem supplied Umar's confirmation that his R330 payment included his monthly fee plus R50 for Zak's visitor fee. Posted the balanced R50 member-account transfer through the authorised `admin_post_journal` process, dated 1 December 2026, journal ref `a5002026-1201-4f32-9a6b-330000000050`: Dr Umar debtors / Cr Zak debtors. No bank or income legs.
+- Readback: both signed-in admin member statements show the transfer. Umar's net balance is R265 outstanding; Zak's is R50 credit because his separate 8 December R50 visitor fee was also paid by card. Audit record verified.

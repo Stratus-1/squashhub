@@ -475,3 +475,4 @@
 - [x] Annual fee invoice email states the bonus (percentage, date, amount) when the club has it on and the fee can still earn it.
 - [x] Annual fee invoice email mentions paying monthly where the club's provider supports recurring payments and the member's fee category has Recurring switched on.
 - [ ] Willem: switch on for CSIR (10%, 31 Jan 2027, fee year 2027) and send himself a test copy of an invoice email before the real send.
+- [ ] Uitsig 2026 legacy bank history (1 Jan–15 Oct 2026): proposal spreadsheet delivered 8 Dec (856 bank lines, ties R39,002.37 → R53,585.41; PayFast/Yoco grossed up). Nothing posted. Waits on Willem's groups for the "To confirm" items, then summary monthly journals and the 31 Dec 2025 trial balance (opening stock, municipality, PayFast R4,345.10).

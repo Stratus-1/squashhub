@@ -5604,3 +5604,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 8 Dec 2026 — Umar / Zak R50 account transfer (Nelspruit data correction)
 - Willem supplied Umar's confirmation that his R330 payment included his monthly fee plus R50 for Zak's visitor fee. Posted the balanced R50 member-account transfer through the authorised `admin_post_journal` process, dated 1 December 2026, journal ref `a5002026-1201-4f32-9a6b-330000000050`: Dr Umar debtors / Cr Zak debtors. No bank or income legs.
 - Readback: both signed-in admin member statements show the transfer. Umar's net balance is R265 outstanding; Zak's is R50 credit because his separate 8 December R50 visitor fee was also paid by card. Audit record verified.
+
+### 8 Dec 2026 — Uitsig journal refused for COT Utility Account
+- Symptom (Deon): General journal on the municipality account stopped with "Line n: choose the member".
+- Cause: club GL account `COT Utility Account` had `base_account = debtors`; both the form (`needsMember`) and `admin_post_journal` require a member on every debtors/member_credits line, which a municipality line cannot have.
+- Fix (Willem approved): data only for the account — `base_account` set to null (standalone Asset → `other_assets`) and its two existing lines moved from `debtors` to `other_assets`, amounts/dates/descriptions unchanged, recorded in `club_journal_entry_changes` with a note; Uitsig trial balance still nets to zero. `ChartOfAccountsPanel` no longer offers Accounts Receivable / Member Credits as a roll-up for club-made accounts (it was the only such account across all clubs). Tests: `manual-journal.test.ts`, `opening-balances.test.ts`.
+- Checked signed in at Uitsig: General journal with Municipal Charges Monthly / COT Utility Account shows Balanced with no member field; not saved.

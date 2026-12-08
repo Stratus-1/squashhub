@@ -19,6 +19,13 @@ describe("manual journal", () => {
     expect(journalProblems(viaCustom, custom, "x")).toContain("Line 2: choose the member");
   });
 
+  it("needs no member on a standalone club asset such as money the municipality owes the club", () => {
+    const municipality = [{ id: "cot", category: "Asset", base_account: null }];
+    const lines = [blankLine({ account: "general_expense", debit: "1967" }), blankLine({ account: "custom:cot", credit: "1967" })];
+    expect(journalProblems(lines, municipality, "Municipal charges")).toEqual([]);
+    expect(journalPayload(lines, municipality)[1]).toMatchObject({ account: null, custom_account_id: "cot", credit: 1967, member_id: null });
+  });
+
   it("refuses a line with both or neither amount", () => {
     const lines = [blankLine({ account: "rent", debit: "10", credit: "10" }), blankLine({ account: "cash" })];
     const p = journalProblems(lines, [], "x");

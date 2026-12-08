@@ -479,3 +479,6 @@
 
 ## Umar / Zak R50 transfer (8 Dec 2026)
 - [x] Transferred R50 from Umar's R330 payment dated 1 Dec 2026 to Zak through `admin_post_journal` (`a5002026-1201-4f32-9a6b-330000000050`). Both signed-in member statements show the lines; Umar owes R265 and Zak has R50 credit (his 8 Dec visitor fee was also paid by card). Only two debtor legs; bank/income unchanged.
+
+## Uitsig COT Utility Account (8 Dec 2026)
+- [x] Deon's municipality journal was refused with "choose the member": the club-made COT Utility Account rolled up to member Accounts Receivable. Willem approved; account made standalone (carries on Other Assets), its two entries (R392,925 opening, R1,967 3 Nov) moved with amounts/dates unchanged and logged in the ledger change history. Club-made accounts can no longer roll up to Accounts Receivable or Member Credits. Journal form checked signed in at Uitsig (not saved); Deon still to post his entry.

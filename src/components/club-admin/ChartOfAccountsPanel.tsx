@@ -45,7 +45,8 @@ export function ChartOfAccountsPanel({ clubId, accounts, getBalance, getCustomBa
 
   const standardKeys = Object.keys(accounts).filter(key => key !== "bar_cost_of_sales" && key !== "shop_cost_of_sales");
   const rollupOptions = (category: GLCategory) =>
-    standardKeys.filter((k) => accounts[k].category === category);
+    // Member accounts are never a roll-up: every line on them must name a member, which a club-made account cannot.
+    standardKeys.filter((k) => accounts[k].category === category && k !== "debtors" && k !== "member_credits");
 
   const openNew = () => setEditing({ name: "", category: "Expense", base_account: null, description: "" });
 

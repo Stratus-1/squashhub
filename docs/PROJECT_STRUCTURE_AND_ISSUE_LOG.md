@@ -5678,3 +5678,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 9 Dec 2026 — Align membership invoice signature with email text
 - Club SMTP appended the signature outside the invoice's centred text column. The renewal invoice footer now uses a centred presentation table matching the template's 560px width and 24px inset; signature content and payment links are unchanged.
 - Checked footer alignment in Chromium at desktop and phone widths without sending an email; delivered mail-client rendering remains untested.
+
+### 9 Dec 2026 — Regenerating renewal invoices after a fee category correction
+- Cause: `generate_member_renewal_invoices` matched an existing invoice by its label (which contains the category name), so a member moved to another category would have received a second membership invoice.
+- Fix (migration `renewal_invoice_one_per_member_per_year`): for fee-category invoices the existing renewal row for the member and fee year is matched on any of the club's category names; an unsent, unpaid draft is re-labelled and re-priced keeping its number, sent/paid ones are skipped. League/national matching unchanged.
+- Verified by a rolled-back trial at Uitsig: 7 created, 9 re-priced, 0 members with two invoices, second run created 0.
+- Not handled: drafts of members since moved to a zero-fee category or left without a category stay until deleted.

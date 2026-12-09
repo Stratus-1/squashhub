@@ -4397,6 +4397,13 @@
       "when": 1796812304301,
       "tag": "0627_set_member_fee_categories_fees_permission",
       "breakpoints": true
+    },
+    {
+      "idx": 628,
+      "version": "7",
+      "when": 1796817896280,
+      "tag": "0628_renewal_invoice_one_per_member_per_year",
+      "breakpoints": true
     }
   ]
 }

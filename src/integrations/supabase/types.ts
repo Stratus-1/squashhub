@@ -10523,6 +10523,7 @@ export type Database = {
           annual_billing_requested_by: string | null
           arrival_grace_minutes: number
           arrival_lights_off: boolean
+          arrival_penalty_scope: string
           arrival_release_slot: boolean
           auto_number_existing_onboarding: boolean
           bar_account_tab_enabled: boolean
@@ -10707,6 +10708,7 @@ export type Database = {
           annual_billing_requested_by?: string | null
           arrival_grace_minutes?: number
           arrival_lights_off?: boolean
+          arrival_penalty_scope?: string
           arrival_release_slot?: boolean
           auto_number_existing_onboarding?: boolean
           bar_account_tab_enabled?: boolean
@@ -10890,6 +10892,7 @@ export type Database = {
           annual_billing_requested_by?: string | null
           arrival_grace_minutes?: number
           arrival_lights_off?: boolean
+          arrival_penalty_scope?: string
           arrival_release_slot?: boolean
           auto_number_existing_onboarding?: boolean
           bar_account_tab_enabled?: boolean
@@ -24911,6 +24914,15 @@ export type Database = {
         Returns: undefined
       }
       _approval_token_approver: { Args: { p_token: string }; Returns: string }
+      _arrival_penalty_applies: {
+        Args: {
+          _fee: number
+          _peak: boolean
+          _penalties_active: boolean
+          _scope: string
+        }
+        Returns: boolean
+      }
       _bar_allocate_shift_tip: { Args: { _tip: string }; Returns: undefined }
       _bar_cash_up_final_staff: {
         Args: { _club: string; _staff: string }

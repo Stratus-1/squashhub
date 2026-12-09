@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useSearchParams } from "react-router-dom";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -8,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Club, useUpdateClub } from "@/hooks/use-club";
 import { fromExt, rpcExt } from "@/lib/supabase-ext";
 import { useClubCurrency } from "@/hooks/use-currency";
-import { ARRIVAL_GRACE_MAX, ARRIVAL_GRACE_MIN, clampGraceMinutes } from "@/lib/booking-arrival";
+import { ARRIVAL_GRACE_MAX, ARRIVAL_GRACE_MIN, ArrivalPenaltyScope, arrivalPenaltyScope, clampGraceMinutes } from "@/lib/booking-arrival";
 
 type CourtRow = { id: number; name: string; arrival_check_enabled?: boolean | null };
 type ArrivalRow = {
@@ -39,6 +40,20 @@ export function LightsArrivalCard({ club }: { club: Club }) {
   const [minutes, setMinutes] = useState(String(c.arrival_grace_minutes ?? 10));
   useEffect(() => { setMinutes(String(c.arrival_grace_minutes ?? 10)); }, [c.arrival_grace_minutes]);
   const { symbol } = useClubCurrency();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const openPenalties = () => {
+    const next = new URLSearchParams(searchParams);
+    next.set("rule", "penalties");
+    setSearchParams(next, { replace: true });
+  };
+  const scope = arrivalPenaltyScope(c.arrival_penalty_scope);
+  const noShowFee = Number(c.peak_no_show_fee ?? 0);
+  const penaltiesOn = !!c.peak_penalties_enabled && noShowFee > 0;
+  const PENALTY_CHOICES: { value: ArrivalPenaltyScope; label: string; saved: string }[] = [
+    { value: "none", label: "No penalty", saved: "No penalty when nobody arrives" },
+    { value: "peak", label: "Charge the penalty only in peak time", saved: "Penalty applies to peak-time bookings only" },
+    { value: "any", label: "Charge the penalty at any time", saved: "Penalty applies to every booking" },
+  ];
   const savedFee = Number(c.light_fee_per_hour ?? 0);
   const [fee, setFee] = useState(String(savedFee));
   useEffect(() => { setFee(String(savedFee)); }, [savedFee]);
@@ -157,7 +172,7 @@ export function LightsArrivalCard({ club }: { club: Club }) {
         {anyCourt && (
           <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
             <label className="flex flex-wrap items-center gap-2 text-[11px]">
-              Minutes to wait after the start time
+              Minutes after the booking's start time before we check
               <input
                 type="number" min={ARRIVAL_GRACE_MIN} max={ARRIVAL_GRACE_MAX} inputMode="numeric" value={minutes}
                 aria-label="Minutes to wait after the start time"
@@ -167,6 +182,9 @@ export function LightsArrivalCard({ club }: { club: Club }) {
               />
               <span className="text-[10px] text-muted-foreground">({ARRIVAL_GRACE_MIN}–{ARRIVAL_GRACE_MAX})</span>
             </label>
+            <p className="text-[10px] text-muted-foreground">
+              Example: a 18:00 booking is checked at {`18:${String(clampGraceMinutes(minutes)).padStart(2, "0")}`}. If neither player is at the club by then, this happens:
+            </p>
             <label className="flex items-center justify-between gap-3 text-[11px]">
               Switch the lights off if nobody arrives
               <Switch
@@ -180,8 +198,8 @@ export function LightsArrivalCard({ club }: { club: Club }) {
               <span className="leading-tight">
                 Open the slot for other members
                 <span className="block text-[10px] text-muted-foreground">
-                  The booking is released (the lights then go off too). Only the minutes the lights were on are charged, both players get
-                  a notice in SquashHub, and your peak no-show penalty applies if you have it switched on.
+                  The booking is released (the lights then go off too). Only the minutes the lights were on are charged and both players get
+                  a notice in SquashHub.
                 </span>
               </span>
               <Switch
@@ -191,6 +209,28 @@ export function LightsArrivalCard({ club }: { club: Club }) {
                 onCheckedChange={(on) => saveClub({ arrival_release_slot: on }, on ? "Slots will be opened for others" : "Bookings are kept")}
               />
             </label>
+
+            <fieldset className="space-y-1 border-t pt-2" data-testid="arrival-penalty">
+              <legend className="text-[11px] font-medium">No-show penalty when nobody arrives</legend>
+              {PENALTY_CHOICES.map((o) => (
+                <label key={o.value} className="flex cursor-pointer items-center gap-2 text-[11px]">
+                  <input
+                    type="radio" name="arrival-penalty-scope" value={o.value} checked={scope === o.value}
+                    disabled={updateClub.isPending}
+                    onChange={() => saveClub({ arrival_penalty_scope: o.value }, o.saved)}
+                  />
+                  {o.label}
+                </label>
+              ))}
+              <p className="text-[10px] text-muted-foreground">
+                {penaltiesOn
+                  ? `The amount is your no-show penalty of ${symbol}${noShowFee}, charged once per booking to the member who booked.`
+                  : scope === "none"
+                    ? "The amount comes from your no-show penalty."
+                    : "Nothing is charged yet: penalties are switched off or the no-show penalty is 0."}{" "}
+                <button type="button" className="underline" onClick={openPenalties}>Set it under Late cancellations &amp; penalties</button>
+              </p>
+            </fieldset>
           </div>
         )}
 

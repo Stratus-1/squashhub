@@ -4467,6 +4467,13 @@
       "when": 1796827880784,
       "tag": "0637_issue_invoice_when_recurring_activates",
       "breakpoints": true
+    },
+    {
+      "idx": 638,
+      "version": "7",
+      "when": 1796831007982,
+      "tag": "0638_arrival_no_show_penalty_scope",
+      "breakpoints": true
     }
   ]
 }

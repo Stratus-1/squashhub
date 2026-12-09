@@ -98,3 +98,17 @@ export function arrivalFailureText(reason: string | undefined, distanceM?: numbe
       return "Could not check you in. Please try again.";
   }
 }
+
+/** When the arrival check's no-show penalty applies: never, peak-time bookings only, or any time. */
+export type ArrivalPenaltyScope = "none" | "peak" | "any";
+export const arrivalPenaltyScope = (v: unknown): ArrivalPenaltyScope => (v === "none" || v === "any" ? v : "peak");
+
+/**
+ * Mirror of the server rule `_arrival_penalty_applies` (the server decides; this only drives the wording):
+ * penalties must be switched on with an amount under Late cancellations & penalties, and the club's
+ * choice decides whether only peak-time bookings or every booking carries it.
+ */
+export function arrivalPenaltyApplies(scope: unknown, penaltiesOn: boolean, peak: boolean, fee: number): boolean {
+  const s = arrivalPenaltyScope(scope);
+  return s !== "none" && penaltiesOn && Number(fee) > 0 && (s === "any" || peak);
+}

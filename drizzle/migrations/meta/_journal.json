@@ -4376,6 +4376,20 @@
       "when": 1796808252927,
       "tag": "0624_renewal_invoice_delete_latest_only",
       "breakpoints": true
+    },
+    {
+      "idx": 625,
+      "version": "7",
+      "when": 1796809534708,
+      "tag": "0625_fee_age_move_scoped_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 626,
+      "version": "7",
+      "when": 1796809603544,
+      "tag": "0626_verify_fee_age_move_guard",
+      "breakpoints": true
     }
   ]
 }

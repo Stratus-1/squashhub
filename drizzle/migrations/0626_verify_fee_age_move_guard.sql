@@ -1,0 +1,35 @@
+DO $$
+DECLARE v_club uuid := 'd8397b8a-60d3-4c4b-afee-25dab218bf19'; v_actor uuid := 'f0255f30-47b1-4bd1-9a5a-f9c8f4006215'; v_member uuid := gen_random_uuid(); v_from uuid := gen_random_uuid(); v_to uuid := gen_random_uuid(); v_saved uuid; v_role public.club_member_role; v_count integer; v_prev_sub text := coalesce(current_setting('request.jwt.claim.sub',true),''); v_prev_claims text := coalesce(current_setting('request.jwt.claims',true),''); v_prev_context text := coalesce(current_setting('app.fee_age_move_member',true),'');
+BEGIN
+ CREATE TEMP TABLE fee_age_guard_test (LIKE public.club_members INCLUDING DEFAULTS) ON COMMIT DROP;
+ INSERT INTO fee_age_guard_test(id,club_id,user_id,role,status,fee_category_id,joined_at) VALUES(v_member,v_club,gen_random_uuid(),'member','active',v_from,now());
+ CREATE TRIGGER fee_age_guard_test_trigger BEFORE UPDATE ON fee_age_guard_test FOR EACH ROW EXECUTE FUNCTION public.club_members_guard_self_fields();
+ PERFORM set_config('request.jwt.claim.sub',v_actor::text,true);
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',v_actor,'role','authenticated')::text,true);
+ IF NOT public._club_fee_age_moves_can(v_club,true) OR public.is_club_admin(v_actor,v_club) OR public.has_role(v_actor,'admin'::public.app_role) THEN RAISE EXCEPTION 'Expected Fees-only regression identity'; END IF;
+ PERFORM set_config('app.fee_age_move_member','',true);
+ UPDATE fee_age_guard_test SET fee_category_id=v_to WHERE id=v_member;
+ SELECT fee_category_id INTO v_saved FROM fee_age_guard_test WHERE id=v_member;
+ IF v_saved IS DISTINCT FROM v_from THEN RAISE EXCEPTION 'Unscoped edit bypassed guard'; END IF;
+ PERFORM set_config('app.fee_age_move_member',gen_random_uuid()::text,true);
+ UPDATE fee_age_guard_test SET fee_category_id=v_to WHERE id=v_member;
+ SELECT fee_category_id INTO v_saved FROM fee_age_guard_test WHERE id=v_member;
+ IF v_saved IS DISTINCT FROM v_from THEN RAISE EXCEPTION 'Wrong member context bypassed guard'; END IF;
+ PERFORM set_config('app.fee_age_move_member',v_member::text,true);
+ UPDATE fee_age_guard_test SET fee_category_id=v_to,role='admin' WHERE id=v_member;
+ SELECT fee_category_id,role INTO v_saved,v_role FROM fee_age_guard_test WHERE id=v_member;
+ IF v_saved IS DISTINCT FROM v_to OR v_role <> 'member' THEN RAISE EXCEPTION 'Scoped Fees change failed or role protection changed'; END IF;
+ PERFORM set_config('request.jwt.claim.sub',gen_random_uuid()::text,true);
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('request.jwt.claim.sub'),'role','authenticated')::text,true);
+ UPDATE fee_age_guard_test SET fee_category_id=v_from WHERE id=v_member;
+ SELECT fee_category_id INTO v_saved FROM fee_age_guard_test WHERE id=v_member;
+ IF v_saved IS DISTINCT FROM v_to THEN RAISE EXCEPTION 'Unauthorised actor bypassed guard'; END IF;
+ PERFORM set_config('request.jwt.claim.sub',v_actor::text,true);
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',v_actor,'role','authenticated')::text,true);
+ SELECT public.club_fee_age_moves_approve_targets(v_club,'[]'::jsonb) INTO v_count;
+ IF v_count <> 0 THEN RAISE EXCEPTION 'Empty approval changed members'; END IF;
+ IF position('app.fee_age_move_member' in pg_get_functiondef('public.club_fee_age_moves_approve_targets(uuid,jsonb)'::regprocedure)) = 0 OR position('v_previous_context' in pg_get_functiondef('public.club_fee_age_moves_approve_targets(uuid,jsonb)'::regprocedure)) = 0 THEN RAISE EXCEPTION 'RPC does not scope and restore context'; END IF;
+ PERFORM set_config('request.jwt.claim.sub',v_prev_sub,true);
+ PERFORM set_config('request.jwt.claims',v_prev_claims,true);
+ PERFORM set_config('app.fee_age_move_member',v_prev_context,true);
+END $$;

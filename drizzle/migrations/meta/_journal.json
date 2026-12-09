@@ -4355,6 +4355,13 @@
       "when": 1796681572126,
       "tag": "0621_early_payment_bonus",
       "breakpoints": true
+    },
+    {
+      "idx": 622,
+      "version": "7",
+      "when": 1796807334052,
+      "tag": "0622_fee_age_moves_treasurer_ignore_and_invoice_seq",
+      "breakpoints": true
     }
   ]
 }

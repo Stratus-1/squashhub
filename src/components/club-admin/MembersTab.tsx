@@ -437,6 +437,8 @@ export function MembersTab({ clubId }: { clubId: string }) {
   const { format } = useClubCurrency();
   // Finer Members permissions (a whole "Members" grant includes every part).
   const canEditMembers = useHasPermission("members.edit");
+  // Fee category moves at renewal may also be approved by whoever manages the club's fees (e.g. the Treasurer).
+  const canManageFees = useHasPermission("fees");
   const canApproveMembers = useHasPermission("members.approve");
   const { data: allMembersRaw = [], isLoading } = useClubMembers(clubId);
   // Exclude visitor-role entries — they live in the Visitors tab to avoid mixing them with real members.
@@ -1074,7 +1076,7 @@ export function MembersTab({ clubId }: { clubId: string }) {
       </div>
 
       <FeeAgeCheckPanel clubId={clubId} onOpenMember={canEditMembers ? (id) => { const m = (members as any[]).find(x => x.id === id); if (m) setEditMember(m); } : undefined} />
-      <FeeAgeMovesPanel clubId={clubId} canApprove={canEditMembers} />
+      <FeeAgeMovesPanel clubId={clubId} canApprove={canEditMembers || canManageFees} />
       {canApproveMembers && <PendingApplicationsPanel clubId={clubId} />}
       {canEditMembers && <MemberActivationPanel clubId={clubId} members={allMembersRaw as any} />}
 

@@ -175,6 +175,12 @@ export default function ClubAdmin() {
     // "ranking-points" was the separate Player Ratings page; it now lives inside Club Rankings.
     if (urlTab) setActiveTab(urlTab === "champs_beta" ? "champs" : urlTab === "ranking-points" ? "ladder" : urlTab);
   }, [urlTab]);
+  // A member-statement link always opens Finance, even when the address already said tab=finance
+  // from an earlier statement and the admin had since moved to Members through the menu.
+  const urlStatement = searchParams.get("statement");
+  useEffect(() => {
+    if (urlStatement) setActiveTab("finance");
+  }, [urlStatement]);
 
   const baseClub = data?.club;
   const { data: adminClub } = useQuery({

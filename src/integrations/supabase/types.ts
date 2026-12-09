@@ -7597,6 +7597,46 @@ export type Database = {
           },
         ]
       }
+      club_fee_age_move_ignores: {
+        Row: {
+          club_id: string
+          club_member_id: string
+          from_category_id: string
+          ignored_at: string
+          ignored_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          club_id: string
+          club_member_id: string
+          from_category_id: string
+          ignored_at?: string
+          ignored_by?: string | null
+        }
+        Update: {
+          club_id?: string
+          club_member_id?: string
+          from_category_id?: string
+          ignored_at?: string
+          ignored_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_fee_age_move_ignores_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_fee_age_move_ignores_club_member_id_fkey"
+            columns: ["club_member_id"]
+            isOneToOne: true
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_fee_rate_history: {
         Row: {
           amount: number | null
@@ -25004,6 +25044,10 @@ export type Database = {
           trigger_age: number
         }[]
       }
+      _club_fee_age_moves_can: {
+        Args: { p_approve: boolean; p_club_id: string }
+        Returns: boolean
+      }
       _club_junior_body_org: { Args: { _club_id: string }; Returns: string }
       _club_recent_competition_activity: {
         Args: { _as_of?: string; _club_id: string }
@@ -27495,6 +27539,10 @@ export type Database = {
           under_age: number
         }[]
       }
+      club_fee_age_move_set_ignored: {
+        Args: { p_club_id: string; p_ignored: boolean; p_member_id: string }
+        Returns: undefined
+      }
       club_fee_age_moves: {
         Args: { p_club_id: string }
         Returns: {
@@ -27517,6 +27565,16 @@ export type Database = {
       club_fee_age_moves_approve_targets: {
         Args: { p_club_id: string; p_moves: Json }
         Returns: number
+      }
+      club_fee_age_moves_ignored: {
+        Args: { p_club_id: string }
+        Returns: {
+          from_category: string
+          ignored_at: string
+          member_id: string
+          member_name: string
+          member_number: string
+        }[]
       }
       club_financial_access: { Args: { _club_id: string }; Returns: Json }
       club_gateway_fee_percent: {

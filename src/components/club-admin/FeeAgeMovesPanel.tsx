@@ -6,6 +6,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { useFeeCategories } from "@/hooks/use-club";
 
+type Ignored = { member_id: string; member_name: string | null; member_number: string | null; from_category: string };
+
 type Move = {
   member_id: string;
   member_name: string | null;
@@ -44,6 +46,18 @@ export function FeeAgeMovesPanel({ clubId, canApprove }: { clubId: string; canAp
     staleTime: 60_000,
   });
 
+  const { data: ignored = [] } = useQuery({
+    queryKey: ["club-fee-age-moves-ignored", clubId],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).rpc("club_fee_age_moves_ignored", { p_club_id: clubId });
+      if (error) return [] as Ignored[];
+      return (data || []) as Ignored[];
+    },
+    enabled: !!clubId,
+    staleTime: 60_000,
+  });
+  const [showIgnored, setShowIgnored] = useState(false);
+
   const idsKey = moves.map(m => m.member_id).join(",");
   useEffect(() => {
     setPicked(new Set(moves.filter(m => m.to_category_id).map(m => m.member_id)));
@@ -51,7 +65,20 @@ export function FeeAgeMovesPanel({ clubId, canApprove }: { clubId: string; canAp
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idsKey]);
 
-  if (moves.length === 0) return null;
+  if (moves.length === 0 && ignored.length === 0) return null;
+
+  /** Ignore in future: the member stays on the current rate and is not proposed again until "Suggest again". */
+  const setIgnored = async (memberId: string, value: boolean, name: string | null) => {
+    setBusy(true);
+    const { error } = await (supabase as any).rpc("club_fee_age_move_set_ignored", {
+      p_club_id: clubId, p_member_id: memberId, p_ignored: value,
+    });
+    setBusy(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success(value ? `${name || "Member"} stays on the current rate and will not be suggested again` : `${name || "Member"} will be suggested again`);
+    qc.invalidateQueries({ queryKey: ["club-fee-age-moves"] });
+    qc.invalidateQueries({ queryKey: ["club-fee-age-moves-ignored"] });
+  };
 
   const toggle = (id: string) => setPicked(p => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
@@ -81,7 +108,9 @@ export function FeeAgeMovesPanel({ clubId, canApprove }: { clubId: string; canAp
     <div className="rounded-md border border-sky-500/50 bg-sky-500/10 p-3 text-xs space-y-2" data-testid="fee-age-moves">
       <div className="flex items-center gap-2 font-medium">
         <CalendarClock className="h-4 w-4 shrink-0 text-sky-500" />
-        Fee category changes for renewal: {moves.length} member{moves.length !== 1 ? "s" : ""} reach the age limit
+        {moves.length > 0
+          ? <>Fee category changes for renewal: {moves.length} member{moves.length !== 1 ? "s" : ""} reach the age limit</>
+          : <>Fee category changes for renewal: none to approve</>}
       </div>
       <ul className="space-y-1">
         {moves.map(m => (
@@ -109,17 +138,51 @@ export function FeeAgeMovesPanel({ clubId, canApprove }: { clubId: string; canAp
                 ))}
               </select>
             )}
+            {canApprove && (
+              <button type="button" disabled={busy} onClick={() => setIgnored(m.member_id, true, m.member_name)}
+                className="underline decoration-dotted underline-offset-2 text-muted-foreground hover:text-foreground disabled:opacity-50"
+                title="Keep this member on the current rate and do not suggest this change again">
+                Ignore in future
+              </button>
+            )}
             </div>
           </li>
         ))}
       </ul>
       <p className="text-muted-foreground">
-        The suggested rate can be changed for each member. Nothing changes until approved. Approving only changes the fee category, so the next renewal is raised at the new rate; existing charges and payments stay as they are.
+        The suggested rate can be changed for each member. Untick a member to leave them out this time only; they are suggested again at the next renewal. "Ignore in future" keeps a member on the current rate and stops the suggestion. Nothing changes until approved. Approving only changes the fee category, so the next renewal is raised at the new rate; existing charges and payments stay as they are.
       </p>
-      {canApprove && (
+      {canApprove && moves.length > 0 && (
         <Button size="sm" className="h-7 text-xs" disabled={busy || ready.length === 0} onClick={approve}>
           {busy ? "Saving…" : `Approve ${ready.length} change${ready.length !== 1 ? "s" : ""}`}
         </Button>
+      )}
+      {ignored.length > 0 && (
+        <div className="space-y-1" data-testid="fee-age-moves-ignored">
+          <button type="button" className="underline decoration-dotted underline-offset-2 text-muted-foreground hover:text-foreground"
+            onClick={() => setShowIgnored(v => !v)}>
+            {showIgnored ? "Hide" : "Show"} {ignored.length} ignored member{ignored.length !== 1 ? "s" : ""}
+          </button>
+          {showIgnored && (
+            <ul className="space-y-1">
+              {ignored.map(i => (
+                <li key={i.member_id} className="flex flex-wrap items-center gap-x-2">
+                  <span>
+                    <span className="font-medium">{i.member_name || "Member"}</span>
+                    {i.member_number ? <span className="text-muted-foreground"> #{i.member_number}</span> : null}
+                    {" "}stays on {i.from_category}
+                  </span>
+                  {canApprove && (
+                    <button type="button" disabled={busy} onClick={() => setIgnored(i.member_id, false, i.member_name)}
+                      className="underline decoration-dotted underline-offset-2 text-muted-foreground hover:text-foreground disabled:opacity-50">
+                      Suggest again
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
     </div>
   );

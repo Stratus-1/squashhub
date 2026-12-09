@@ -55,9 +55,9 @@ export function useFreeLightsCanManage(clubId?: string | null) {
 export function useSaveFreeLightsClub(clubId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (v: { office_bearers?: boolean; shared_mode?: "own_share" | "whole_game" }) => {
+    mutationFn: async (v: { shared_mode?: "own_share" | "whole_game" }) => {
       const { error } = await (supabase.rpc as any)("free_lights_set_club", {
-        _club: clubId, _office_bearers: v.office_bearers ?? null, _shared_mode: v.shared_mode ?? null,
+        _club: clubId, _office_bearers: null, _shared_mode: v.shared_mode ?? null,
       });
       if (error) throw error;
     },
@@ -114,8 +114,6 @@ export function useFreeLightsUsage(clubId: string, from: string, to: string, ena
 export function freeLightsReason(s: FreeLightsMember): string {
   if (s.override === true) return "Given by an administrator for this member";
   if (s.override === false) return "Switched off by an administrator for this member";
-  if (s.by_category && s.by_office) return "From the fee category and as an office bearer";
   if (s.by_category) return "From the member's fee category";
-  if (s.by_office) return "As an office bearer";
   return "Not included in the club's free lights";
 }

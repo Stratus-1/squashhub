@@ -18,7 +18,7 @@ import { SetupSection } from "./setup/SetupSection";
 import { ClubQrShareCard } from "./ClubQrShareCard";
 import { SetupField } from "./setup/SetupField";
 import { SetupSteps, SetupStepNav, type SetupStep } from "./setup/SetupSteps";
-import { FreeLightsOfficeTick } from "./FreeLightsControls";
+import { FreeLightsFeesNote } from "./FreeLightsControls";
 
 export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
   const updateClub = useUpdateClub();
@@ -292,7 +292,7 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
                 Show office bearers on the public club landing page
               </Label>
             </div>
-            <FreeLightsOfficeTick clubId={clubId} />
+            <FreeLightsFeesNote clubId={clubId} />
           </div>
         </SetupSection>
       )}

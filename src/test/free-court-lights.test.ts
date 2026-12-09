@@ -141,15 +141,16 @@ suite("free court lights", () => {
     await sql`SELECT free_lights_set_club(${club}, NULL, 'own_share')`;
   });
 
-  it("office bearers are free only when the club ticks that, and an admin can override either way per member", async () => {
+  it("holding an office gives no free lights: only the fee category or a per-member override does", async () => {
     const free = async (m: string) => (await sql`SELECT member_free_lights(${m}) AS f`)[0].f;
     expect(await free(chairman)).toBe(false);
     await sql`SELECT free_lights_set_club(${club}, true, NULL)`;
-    expect(await free(chairman)).toBe(true);
-    await sql`SELECT free_lights_set_member(${chairman}, false)`;
     expect(await free(chairman)).toBe(false);
-    await sql`SELECT free_lights_set_member(${chairman}, NULL)`;
+    expect(await free(pensioner)).toBe(true);
+    await sql`SELECT free_lights_set_member(${chairman}, true)`;
     expect(await free(chairman)).toBe(true);
+    await sql`SELECT free_lights_set_member(${chairman}, NULL)`;
+    expect(await free(chairman)).toBe(false);
     expect(await free(payer)).toBe(false);
     await sql`SELECT free_lights_set_member(${payer}, true)`;
     expect(await free(payer)).toBe(true);

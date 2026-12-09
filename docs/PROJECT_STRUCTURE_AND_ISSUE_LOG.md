@@ -1,3 +1,8 @@
+## 2026-12-09 — Free court lights: Fees is the single source of truth
+- Owner asked for one source of truth after seeing both the Office bearers tick and the Fees "Free lights" column. Chosen: Fees (membership type), with the per-member override as the exception. Migration 0633 removes the office-bearer basis from `member_free_lights`/`free_lights_member_status`, stops `free_lights_set_club` saving the tick, drops the 0632 helper and marks `clubs.free_lights_office_bearers` deprecated. No club had the tick on, so no member's entitlement changed.
+- UI: the tick is gone from Club → Office bearers, Permissions and the light-fee settings; Office bearers shows a pointer to Fees. Supersedes the 0632 entry below.
+- Verification: 8 disposable-PostgreSQL free-lights tests (start it with `nix shell nixpkgs#postgresql_17` as the `lovable` user; the system initdb lacks its libraries) and 3 UI tests pass. No real lights session played.
+
 ## 2026-12-09 — Office-bearer free lights missed people listed on the Office bearers screen
 - `member_free_lights` read only open `club_offices` rows (Permissions office roles), while the tick sits on Club → Office bearers, which lists `clubs.*_member_id`. Riverside (secretary, captain) and CSIR (captain, treasurer) had listed bearers with no office row, so the tick would not have covered them.
 - Migration 0632: shared `_free_lights_is_office_bearer` (listed column OR open office row) used by `member_free_lights` and `free_lights_member_status`. Booking buffer and lights-off sponsor unchanged callers. Tick is still off at every club; no balances changed.

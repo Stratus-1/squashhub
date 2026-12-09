@@ -15,23 +15,17 @@ export const FREE_LIGHTS_DORMANT_NOTE = "Not in use at this club yet: SquashHub 
 
 const fail = (e: unknown) => toast.error(e instanceof Error ? e.message : "Could not save free court lights");
 
-/** Tick on the office bearers screen. Hidden where SquashHub does not charge light fees. */
-export function FreeLightsOfficeTick({ clubId }: { clubId: string }) {
-  const { data } = useFreeLightsClub(clubId);
-  const save = useSaveFreeLightsClub(clubId);
-  const canManage = useFreeLightsCanManage(clubId).data === true;
+/** Pointer on the office bearers screen: free lights are decided under Fees only. */
+export function FreeLightsFeesNote({ clubId }: { clubId: string }) {
   const view = useFreeLightsView(clubId);
-  if (!data || !view.show) return null;
+  if (!view.show) return null;
   return (
-    <div className="flex items-start gap-2 rounded-md border border-border p-2">
-      <Checkbox id="free-lights-office" checked={data.office_bearers} disabled={!canManage || save.isPending}
-        onCheckedChange={(c) => save.mutateAsync({ office_bearers: c === true }).then(() => toast.success(c === true ? "Office bearers play with free lights" : "Office bearers pay light fees")).catch(fail)} />
-      <div>
-        <Label htmlFor="free-lights-office" className="text-sm">Office bearers: free court lights</Label>
-        <p className="text-xs text-muted-foreground">Current office bearers play without paying light fees. The club carries the fee and each use is recorded.</p>
-        {!canManage && <p className="text-xs text-muted-foreground">{FREE_LIGHTS_PERMISSION_HINT}</p>}
-        {view.dormant && <p className="text-xs text-muted-foreground">{FREE_LIGHTS_DORMANT_NOTE}</p>}
-      </div>
+    <div className="rounded-md border border-border p-2">
+      <p className="text-sm font-medium">Free court lights for committee members</p>
+      <p className="text-xs text-muted-foreground">
+        Set under Fees: give committee members the Club Committee membership type and switch on its "Free lights". One member can also be set on his own member record.
+      </p>
+      {view.dormant && <p className="text-xs text-muted-foreground">{FREE_LIGHTS_DORMANT_NOTE}</p>}
     </div>
   );
 }
@@ -53,10 +47,9 @@ export function FreeLightsSettings({ clubId }: { clubId: string }) {
     <section className="space-y-2 rounded-lg border border-border p-3" aria-label="Free court lights">
       <h4 className="text-sm font-semibold">Free court lights</h4>
       <p className="text-xs text-muted-foreground">
-        Choose who plays for free under Fees (the "Free lights" column) and on each member's record. The light fee is still
+        Who plays for free is chosen only under Fees (the "Free lights" column), with single exceptions on a member's own record. The light fee is still
         recorded for every game and then carried by the club, so you can see how often it is used.
       </p>
-      <FreeLightsOfficeTick clubId={clubId} />
       <fieldset className="space-y-1" disabled={!canManage || save.isPending}>
         <legend className="text-xs font-medium">When a free member shares a game with a paying member</legend>
         {([

@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { FreeLightsOfficeTick } from "./FreeLightsControls";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
@@ -108,7 +107,6 @@ export function NewPermissionsPanel({ clubId }: { clubId: string }) {
           ))}
           {matrix.isLoading && <p className="text-sm py-2">Loading…</p>}
         </div>
-        <div className="mt-3"><FreeLightsOfficeTick clubId={clubId} /></div>
       </Card>
 
       <Card className="p-4">

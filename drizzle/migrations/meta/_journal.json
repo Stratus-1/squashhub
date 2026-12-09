@@ -4432,6 +4432,13 @@
       "when": 1796823100604,
       "tag": "0632_free_lights_listed_office_bearers",
       "breakpoints": true
+    },
+    {
+      "idx": 633,
+      "version": "7",
+      "when": 1796823248376,
+      "tag": "0633_fees_only_free_court_lights",
+      "breakpoints": true
     }
   ]
 }

@@ -516,4 +516,4 @@
 ## Recurring set up before the invoice is sent (9 Dec 2026)
 - [x] Activation now puts an unsent membership invoice on the member account first (trial that undid itself: R2,580 → R2,820, first R235 recorded, account R2,585) and the invoice email confirms the monthly payment. Wired into all four activation routes; the automatic send itself has not fired on a real activation yet.
 - [x] Goosens: invoices added to accounts (Jan R2,585, Ebert and Tiaan R1,045 each outstanding) and three invoice emails sent with the confirmation; test copy of Jan's to Willem.
-- [ ] Awaiting Willem: hide the monthly option on My Account until the invoice has been sent?
+- [x] Willem (9 Dec 2026): the monthly option stays open on My Account before the invoice is sent.

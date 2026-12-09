@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Club, useUpdateClub } from "@/hooks/use-club";
 import { fromExt, rpcExt } from "@/lib/supabase-ext";
+import { useClubCurrency } from "@/hooks/use-currency";
 import { ARRIVAL_GRACE_MAX, ARRIVAL_GRACE_MIN, clampGraceMinutes } from "@/lib/booking-arrival";
 
 type CourtRow = { id: number; name: string; arrival_check_enabled?: boolean | null };
@@ -20,6 +21,12 @@ const ARRIVED_BY: Record<string, string> = {
   geofence: "arrived (phone at the club)", manual: "arrived (tapped I'm here)", door: "arrived (opened the door)", admin: "marked arrived by an admin",
 };
 
+/** Hourly light fee from what the admin typed: never negative, cents at most, blank or junk = 0 (no fee). */
+export function lightFeeFromInput(raw: string): number {
+  const n = Number(String(raw).replace(",", "."));
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
+}
+
 /**
  * Booking rules: court lights that go on with every booking, and the arrival
  * check per court. Automatic lights are standard for integrated clubs; arrival
@@ -31,6 +38,10 @@ export function LightsArrivalCard({ club }: { club: Club }) {
   const updateClub = useUpdateClub();
   const [minutes, setMinutes] = useState(String(c.arrival_grace_minutes ?? 10));
   useEffect(() => { setMinutes(String(c.arrival_grace_minutes ?? 10)); }, [c.arrival_grace_minutes]);
+  const { symbol } = useClubCurrency();
+  const savedFee = Number(c.light_fee_per_hour ?? 0);
+  const [fee, setFee] = useState(String(savedFee));
+  useEffect(() => { setFee(String(savedFee)); }, [savedFee]);
 
   const { data: courts = [] } = useQuery({
     queryKey: ["club-courts", club.id],
@@ -69,6 +80,11 @@ export function LightsArrivalCard({ club }: { club: Club }) {
     setMinutes(String(n));
     if (n !== (c.arrival_grace_minutes ?? 10)) void saveClub({ arrival_grace_minutes: n }, `Players now have ${n} minutes to arrive`);
   };
+  const saveFee = () => {
+    const n = lightFeeFromInput(fee);
+    setFee(String(n));
+    if (n !== savedFee) void saveClub({ light_fee_per_hour: n }, n > 0 ? `Light fee is now ${symbol}${n} per hour` : "Members are no longer charged for court lights");
+  };
   const act = async (fn: string, row: ArrivalRow, done: string) => {
     const { error } = await rpcExt(fn, { _booking_id: row.booking_id });
     if (error) { toast.error(error.message); return; }
@@ -89,6 +105,24 @@ export function LightsArrivalCard({ club }: { club: Club }) {
         Lights go on automatically with every booking
         <p className="text-[10px] text-muted-foreground">
           Automatic for every ordinary member booking at clubs using SquashHub lights. Events, tournaments and maintenance bookings keep their own setting.
+        </p>
+      </div>
+
+      <div className="space-y-1 border-t pt-3">
+        <label className="flex flex-wrap items-center gap-2 text-[11px]">
+          Light fee charged to members
+          <span className="text-muted-foreground">{symbol}</span>
+          <input
+            type="number" min={0} step="0.01" inputMode="decimal" value={fee}
+            aria-label="Light fee per hour"
+            onChange={(e) => setFee(e.target.value)} onBlur={saveFee}
+            onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+            className="h-7 w-20 rounded-md border border-input bg-background px-1 text-xs text-foreground"
+          />
+          per hour
+        </label>
+        <p className="text-[10px] text-muted-foreground">
+          Charged to the member's account for the time the lights were on. Enter 0 if members do not pay for lights.
         </p>
       </div>
 

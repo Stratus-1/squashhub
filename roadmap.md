@@ -492,7 +492,7 @@
 - [x] Explain Uitsig’s 200 invoices from actual category counts; no generation cap. Premium Per Month (one member) not invoiced; no new invoice generated.
 
 ## Deon member eye view (9 Dec 2026)
-- [x] Members view-only holders (e.g. Treasurer) can use the eye on Members; full-admin rights unchanged. Checked signed in as Deon: Brett Cousins's home opens with the Viewing as banner, Exit returns to Deon. Preview only, not published.
+- [x] Members view-only holders (e.g. Treasurer) can use the eye on Members; full-admin rights unchanged. Re-checked 9 Dec 15:15 UTC as Deon after fixing the view dropping back on a data reload: home and account page open as the member, Exit returns to Deon.
 
 ## Uitsig missing 2027 invoices (9 Dec 2026)
 - [x] Reconciled: 242 active members; 193 invoiced; Danie Naude (Pensioner R2,100, moved after/outside the run) not invoiced because Pensioner was not in the run; 18 have no fee category; 30 on free categories (Club Subsidised 16, Club Committee 9, Honorary 4, Centurion Junior 1). The 200 include 3 suspended and 4 resigned members.

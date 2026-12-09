@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from "react";
+import { createContext, useContext, useState, useEffect, useRef, ReactNode, useCallback } from "react";
 import { holdsChairOffice } from "@/lib/chairman-permissions";
 import { canInspectAnyMember, restoredMemberId } from "@/lib/member-view-selection";
 import { useAuth } from "@/contexts/AuthContext";
@@ -71,9 +71,14 @@ export function MemberProvider({ children }: { children: ReactNode }) {
   // no permissions (that bounced a Treasurer from an approval link to /dashboard).
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const currentKey = user?.id && club?.id ? `${user.id}:${club.id}` : null;
+  // The member being inspected through the Members eye. Kept only in memory, so a
+  // reload of the member data (e.g. the club reloading after the eye navigates home)
+  // does not drop the inspection, while reopening the app still returns to self.
+  const inspecting = useRef<{ key: string; memberId: string } | null>(null);
 
   useEffect(() => {
     if (!user?.id || !club?.id) {
+      if (!user?.id) inspecting.current = null; // signing out ends any inspection
       setLinkedMembers([]);
       setAllMembers([]);
       setIsAdmin(false);
@@ -179,13 +184,15 @@ export function MemberProvider({ children }: { children: ReactNode }) {
         }
         setLinkedMembers(linked);
 
+        let all: LinkedMember[] | null = null;
         if (mayInspectMembers) {
-          const { data: all, error: allErr } = await fromExt("club_members")
+          const { data: allRows, error: allErr } = await fromExt("club_members")
             .select("id, name, email, club_member_number, gender, user_id, person_id")
             .eq("club_id", club.id)
             .order("name", { ascending: true });
           if (allErr) throw allErr;
-          setAllMembers((all || []) as LinkedMember[]);
+          all = (allRows || []) as LinkedMember[];
+          setAllMembers(all);
         } else {
           setAllMembers([]);
         }
@@ -198,7 +205,11 @@ export function MemberProvider({ children }: { children: ReactNode }) {
         // Discard legacy saved view-as IDs so reopening/signing in returns to self.
         const restored = restoredMemberId(stored, selfId, linked);
         if (stored && restored !== stored) localStorage.removeItem(`active_member_${club.id}_${user.id}`);
-        setActiveMemberId(restored);
+        const kept = inspecting.current;
+        const keepInspecting = !!kept && kept.key === `${user.id}:${club.id}` && mayInspectMembers
+          && ((all || []) as LinkedMember[]).some((m) => m.id === kept.memberId);
+        if (kept && !keepInspecting && kept.key === `${user.id}:${club.id}`) inspecting.current = null;
+        setActiveMemberId(keepInspecting ? kept!.memberId : restored);
         return true;
       } catch (e) {
         console.warn("[MemberContext] Failed to fetch members:", e);
@@ -229,12 +240,15 @@ export function MemberProvider({ children }: { children: ReactNode }) {
     setActiveMemberId(memberId);
     if (club?.id && user?.id) {
       const key = `active_member_${club.id}_${user.id}`;
-      if (linkedMembers.some((m) => m.id === memberId)) localStorage.setItem(key, memberId);
+      const own = linkedMembers.some((m) => m.id === memberId);
+      if (own) localStorage.setItem(key, memberId);
       else localStorage.removeItem(key);
+      inspecting.current = own ? null : { key: `${user.id}:${club.id}`, memberId };
     }
   }, [club?.id, user?.id, linkedMembers]);
 
   const resetToSelf = useCallback(() => {
+    inspecting.current = null;
     setActiveMemberId(selfMemberId);
     if (club?.id && user?.id) {
       localStorage.removeItem(`active_member_${club.id}_${user.id}`);

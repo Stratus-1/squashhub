@@ -486,3 +486,7 @@
 
 ## Renewal invoice batches (9 Dec 2026)
 - [x] Newest generation under New invoices, all earlier/existing invoices under Archive; Delete new invoices removes only that batch's unsent, unpaid rows and linked draft journal lines. Server refuses older batches; paid/sent invoices stay. Four focused tests pass; signed-in Uitsig phone check shows New 0 / Archive 85, delete unavailable in Archive. No invoice generated, sent or deleted. Preview only, not published.
+
+## Deon fee-change error and invoice count (9 Dec 2026)
+- [x] Correct scoped renewal approval so Fees holders retain the approved category; temporary-member regression covers scoped, unscoped, wrong-member and unauthorised edits and role protection. No real category changes.
+- [x] Explain Uitsig’s 200 invoices from actual category counts; no generation cap. Premium Per Month (one member) not invoiced; no new invoice generated.

@@ -1,3 +1,4 @@
+import { functionErrorMessage } from "@/lib/function-error";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
@@ -507,7 +508,7 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
             return_url: `${window.location.origin}/my-account?mandate=pending`,
           },
         });
-        if (error) throw error;
+        if (error) throw new Error(await functionErrorMessage(error, "Failed to set up recurring card payment"));
         if ((data as any)?.error) throw new Error((data as any).error);
         if ((data as any)?.redirect_url) {
           setSetupOpen(false);
@@ -529,7 +530,7 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
           return_url: returnUrl,
         },
       });
-      if (error) throw error;
+      if (error) throw new Error(await functionErrorMessage(error, "Failed to set up recurring card payment"));
       if (data?.auth_url) {
         setSetupOpen(false);
         setAwaitingDone(false);

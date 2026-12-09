@@ -25137,6 +25137,10 @@ export type Database = {
         Returns: number
       }
       _free_lights_can_edit: { Args: { _club: string }; Returns: boolean }
+      _free_lights_is_office_bearer: {
+        Args: { _member: string }
+        Returns: boolean
+      }
       _geo_distance_m: {
         Args: { _lat1: number; _lat2: number; _lng1: number; _lng2: number }
         Returns: number

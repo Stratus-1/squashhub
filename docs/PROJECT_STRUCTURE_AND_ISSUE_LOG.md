@@ -1,3 +1,8 @@
+## 2026-12-09 — Office-bearer free lights missed people listed on the Office bearers screen
+- `member_free_lights` read only open `club_offices` rows (Permissions office roles), while the tick sits on Club → Office bearers, which lists `clubs.*_member_id`. Riverside (secretary, captain) and CSIR (captain, treasurer) had listed bearers with no office row, so the tick would not have covered them.
+- Migration 0632: shared `_free_lights_is_office_bearer` (listed column OR open office row) used by `member_free_lights` and `free_lights_member_status`. Booking buffer and lights-off sponsor unchanged callers. Tick is still off at every club; no balances changed.
+- Verification: queried the helper for Riverside and Gordons Bay bearers. The disposable-PostgreSQL free-lights suite was not rerun.
+
 ## 2026-12-09 — Club Committee default category; Super Admin could not see free lights at Uitsig/CSIR
 - Only Uitsig had a zero-fee Club Committee membership type. Migration 0631 adds one (R0, inactive) to every non-association club without a committee category and seeds it for new clubs; Uitsig's active one is untouched. No member, invoice or balance changed.
 - Free-lights controls were hidden wherever the club's SquashHub light fee is 0 (Uitsig, CSIR, St John's), so the Super Admin saw nothing there. They now render for a platform Super Admin at every club with a "not in use yet" note; club users see no change, and `member_free_lights` still waives nothing until the club charges a light fee. Server edit authority unchanged.

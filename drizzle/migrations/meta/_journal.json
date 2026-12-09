@@ -4425,6 +4425,13 @@
       "when": 1796822747033,
       "tag": "0631_default_club_committee_fee_category",
       "breakpoints": true
+    },
+    {
+      "idx": 632,
+      "version": "7",
+      "when": 1796823100604,
+      "tag": "0632_free_lights_listed_office_bearers",
+      "breakpoints": true
     }
   ]
 }

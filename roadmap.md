@@ -517,3 +517,7 @@
 - [x] Activation now puts an unsent membership invoice on the member account first (trial that undid itself: R2,580 → R2,820, first R235 recorded, account R2,585) and the invoice email confirms the monthly payment. Wired into all four activation routes; the automatic send itself has not fired on a real activation yet.
 - [x] Goosens: invoices added to accounts (Jan R2,585, Ebert and Tiaan R1,045 each outstanding) and three invoice emails sent with the confirmation; test copy of Jan's to Willem.
 - [x] Willem (9 Dec 2026): the monthly option stays open on My Account before the invoice is sent.
+
+## Uitsig GoBook credit transfer (move to Shelly, 10 Dec 2026)
+- [x] Read every linked Uitsig member's Lights balance from GoBook (9 Dec, read-only): 193 members in credit R30,788.37 (183 active R27,724.71; 10 resigned/suspended R3,063.66); 6 owe R135.12; 7 linked with no Lights account; 52 not linked. List saved in Files. GoBook's figures are mostly its 00:02 nightly snapshot.
+- [ ] Transfer "Transfer from GoBook credit" to member accounts: held for Willem's go-ahead and his answers (when, members who owe, resigned/suspended). Re-read balances immediately before posting.

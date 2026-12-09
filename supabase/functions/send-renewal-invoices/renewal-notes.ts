@@ -39,20 +39,4 @@ export function earlyBonusNote(club: BonusClub | null | undefined, fee: BonusFee
   return { percent: String(Number(percent.toFixed(2))), payBy: longDate(payBy), amount }
 }
 
-// Mirrors RECURRING_GATEWAYS in src/lib/recurring-payments.ts.
-const RECURRING: Record<string, string> = { payfast: 'recurring card payment', stitch: 'debit order' }
-
-/** How this member may pay monthly, or null when the club or the fee category does not offer it. */
-export function recurringOffer(
-  club: { payment_gateway?: string | null; payment_gateways?: string[] | null } | null | undefined,
-  settings: { recurring_enabled?: boolean | null } | null | undefined,
-  category: { debit_order_eligible?: boolean | null } | null | undefined,
-): string | null {
-  const ids = [...(club?.payment_gateways ?? []), club?.payment_gateway].filter(Boolean).map((g) => String(g).toLowerCase())
-  const gateway = ids.find((g) => RECURRING[g])
-  if (!gateway) return null
-  if (settings && settings.recurring_enabled === false) return null
-  // The Fees screen's "Recurring" switch per fee category.
-  if (!category || category.debit_order_eligible !== true) return null
-  return RECURRING[gateway]
-}
+export { recurringOffer } from '../_shared/recurring-offer.ts'

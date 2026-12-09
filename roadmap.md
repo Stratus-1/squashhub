@@ -499,3 +499,9 @@
 - [ ] Willem/Deon to decide: give the 18 members a fee category, run Pensioner, and whether the 7 suspended/resigned invoices should be removed. Nothing changed.
 - [x] Members page: amber notice and "No fee category (N)" filter for current members with no fee category (they get no invoice and are skipped by both age checks, which read the category's rules). Checked signed in at Uitsig: 18 shown, filter lists exactly 18. Display only; preview, not published.
 - [x] Edit Membership Types opened to Fees holders (Treasurer) through one audited action that changes only the fee category. Trial as Deon (undone): category saved, ordinary member refused; Deon's screen shows the button and list. No real member changed. Preview, not published.
+
+## Invoice email: Set up recurring payment button (9 Dec 2026)
+- [x] All clubs: annual fee invoice email shows Option 1 once-off and Option 2 recurring with a "Set up recurring payment" button (private 60-day link, no sign-in) plus the My Account route. Page `/setup-recurring` shows member, fee, allowed periods and day; amount and member come from the invoice on the server. Checked signed out with Lazelle's real link: page loads, tampered/extended links refused, wrong period refused, Stitch card page link returned (test setup cancelled, nothing charged).
+- [ ] Real card test by Willem/Deon on Lazelle's invoice (card step, return page and activation not checked by the agent).
+- [ ] Open: "Pay now online" button in the email only works at PayFast clubs; at Stitch clubs (e.g. Uitsig) it shows "Online payment unavailable". Not changed; awaiting Willem.
+- [ ] Open: members without a SquashHub login get no button (a monthly arrangement must belong to a login).

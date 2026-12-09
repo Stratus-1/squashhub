@@ -36,3 +36,23 @@ describe("recurring payment option in the annual fee email", () => {
     expect(recurringOffer({ payment_gateway: "stitch" }, on, null)).toBeNull();
   });
 });
+
+import { allowedMonths, instalment, linkOpen } from "../../supabase/functions/_shared/recurring-offer";
+
+describe("set up recurring payment link from the invoice email", () => {
+  it("offers only the periods the club allows, with the club default when none are saved", () => {
+    expect(allowedMonths({ allowed_months: [12, 3, 3, 6] })).toEqual([3, 6, 12]);
+    expect(allowedMonths(null)).toEqual([3, 4, 6, 10, 12]);
+  });
+  it("takes the monthly amount from the invoice, rounded up so the fee is always covered", () => {
+    expect(instalment(2100, 6)).toBe(350);
+    expect(instalment(1000, 3)).toBe(333.34);
+    expect(instalment(2100, 0)).toBe(0);
+  });
+  it("stops working once the link has expired", () => {
+    const now = Date.UTC(2026, 11, 9);
+    expect(linkOpen(now / 1000 + 60, now)).toBe(true);
+    expect(linkOpen(now / 1000 - 1, now)).toBe(false);
+    expect(linkOpen(NaN, now)).toBe(false);
+  });
+});

@@ -142,6 +142,7 @@ import { supabase as sbClient } from "@/integrations/supabase/client";
 import Terms from "./pages/Terms";
 import Privacy from "./pages/Privacy";
 import PayInvoice from "./pages/PayInvoice";
+import SetupRecurring from "./pages/SetupRecurring";
 
 import Sla from "./pages/Sla";
 import LightsIntegration from "./pages/LightsIntegration";
@@ -555,6 +556,8 @@ function AppRoutes() {
         <Route path="/terms" element={<Terms />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/pay-invoice" element={<PayInvoice />} />
+        <Route path="/setup-recurring" element={<SetupRecurring />} />
+        <Route path="/setup-recurring/done" element={<SetupRecurring />} />
 
         <Route path="/lights" element={<LightsIntegration />} />
 

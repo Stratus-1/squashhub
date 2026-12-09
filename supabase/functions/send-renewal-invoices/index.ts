@@ -1,5 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { invoicePayUrl } from '../_shared/invoice-pay-token.ts'
+import { invoicePayUrl, invoiceRecurringUrl } from '../_shared/invoice-pay-token.ts'
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
 import { buildInvoicePdf } from './invoice-pdf.ts'
 import { sendAppEmail } from '../_shared/send-app-email.ts'
@@ -68,6 +68,7 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ error: e instanceof Error ? e.message : 'Financial permission required' }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
   }
 
+  let testLinks: Record<string, string | undefined> | undefined
   let sent = 0
   let failed = 0
   let skipped = 0
@@ -119,6 +120,8 @@ Deno.serve(async (req) => {
 
     try {
       const payNowUrl = club.payment_gateway ? await invoicePayUrl(r.id, club.subdomain) : undefined
+      // Private link to set up the monthly payment without signing in (needs the member's own login to exist).
+      const recurringSetupUrl = recurringLabel && cm.user_id ? await invoiceRecurringUrl(r.id, club.subdomain) : undefined
       let attachments: { filename: string; content: Uint8Array }[] | undefined
       try {
         const pdfBytes = await buildInvoicePdf({
@@ -155,10 +158,12 @@ Deno.serve(async (req) => {
           earlyBonusAmount: bonus?.amount,
           recurringLabel: recurringLabel ?? undefined,
           recurringUrl: recurringLabel ? `${accountUrl}#recurring-payments` : undefined,
+          recurringSetupUrl,
         },
       })
       if (!sendResult.ok) throw new Error(sendResult.error)
-      if (testEmail) { sent++; continue }
+      // A test copy also hands its links back to the finance administrator who sent it, for checking.
+      if (testEmail) { sent++; testLinks = { payNowUrl, recurringSetupUrl }; continue }
 
       // Atomic: posts member sub-ledger debit AND triggers GL (Dr Debtors / Cr Income)
       const { error: issueErr } = await supabase.rpc('issue_member_invoice', {
@@ -186,7 +191,7 @@ Deno.serve(async (req) => {
     }
   }
 
-  return new Response(JSON.stringify({ checked: rows?.length ?? 0, sent, failed, skipped }), {
+  return new Response(JSON.stringify({ checked: rows?.length ?? 0, sent, failed, skipped, test_links: testLinks }), {
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     status: 200,
   })

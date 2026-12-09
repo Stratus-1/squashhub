@@ -7,6 +7,7 @@ const ALLOWED_WHILE_SUSPENDED = [
   "/my-account",
   "/pay",
   "/pay-invoice",
+  "/setup-recurring",
   "/mobile-checkout",
   "/profile",
   "/settings",

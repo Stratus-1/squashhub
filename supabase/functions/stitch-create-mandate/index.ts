@@ -12,6 +12,7 @@
 // Both endpoints require the `client_recurringpaymentconsentrequest` scope on the
 // club's Stitch Express client.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { invoiceInstalment, resolveInvoiceRecurring } from "../_shared/invoice-recurring.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -37,14 +38,37 @@ Deno.serve(async (req) => {
     const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
     const authHeader = req.headers.get("Authorization") || "";
 
-    const userClient = createClient(SUPABASE_URL, ANON_KEY, {
-      global: { headers: { Authorization: authHeader } },
-    });
-    const { data: userData, error: userErr } = await userClient.auth.getUser();
-    if (userErr || !userData.user) return json({ error: "Unauthorized" }, 401);
-    const userId = userData.user.id;
+    const admin = createClient(SUPABASE_URL, SERVICE_KEY);
+    const rawBody = await req.json().catch(() => ({}));
+    let body = rawBody || {};
+    let userId: string;
+    if (body.invoice_id) {
+      // No login: the private link from the member's own invoice email. Member, club, fee
+      // category and the monthly amount all come from saved records, never from the browser.
+      const inv = await resolveInvoiceRecurring(admin, body);
+      if (!inv.ok) return json({ error: inv.error }, inv.status);
+      if (inv.gateway !== "stitch") return json({ error: "Stitch is not configured for this club" }, 400);
+      const monthly = invoiceInstalment(inv, body.months);
+      if (monthly === null) return json({ error: "Choose one of the periods your club allows" }, 400);
+      userId = inv.member.user_id;
+      body = {
+        club_id: inv.club.id,
+        club_member_id: inv.member.id,
+        fee_category_id: inv.member.fee_category_id,
+        mandate_type: "subscription",
+        max_amount: monthly,
+        debit_day: body.debit_day,
+        return_url: inv.returnUrl,
+      };
+    } else {
+      const userClient = createClient(SUPABASE_URL, ANON_KEY, {
+        global: { headers: { Authorization: authHeader } },
+      });
+      const { data: userData, error: userErr } = await userClient.auth.getUser();
+      if (userErr || !userData.user) return json({ error: "Unauthorized" }, 401);
+      userId = userData.user.id;
+    }
 
-    const body = await req.json();
     const {
       club_id,
       club_member_id,
@@ -66,8 +90,6 @@ Deno.serve(async (req) => {
     const amountCents = Math.round(amt * 100);
     if (amountCents < 100) return json({ error: "Minimum recurring amount is R1.00" }, 400);
     const day = Math.min(31, Math.max(1, Number(debit_day) || 1));
-
-    const admin = createClient(SUPABASE_URL, SERVICE_KEY);
 
     const { data: member } = await admin
       .from("club_members")

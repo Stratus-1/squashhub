@@ -31,6 +31,7 @@ interface Props {
   earlyBonusAmount?: number | string
   recurringLabel?: string
   recurringUrl?: string
+  recurringSetupUrl?: string
 }
 
 const fmtAmount = (a: number | string | undefined) => {
@@ -57,6 +58,7 @@ const Email = ({
   earlyBonusAmount,
   recurringLabel,
   recurringUrl,
+  recurringSetupUrl,
 }: Props) => (
   <Html lang="en" dir="ltr">
     <Head />
@@ -91,33 +93,9 @@ const Email = ({
           </Section>
         )}
 
-        {recurringLabel && (
-          <>
-            <Heading as="h2" style={h2}>Prefer to pay monthly by card?</Heading>
-            <Text style={text}>
-              You can pay this fee in monthly instalments by card instead of all at once. To activate your monthly payment:
-            </Text>
-            <Text style={text}>
-              1. Log on to SquashHub.<br />
-              2. Go to <strong>My Account</strong>.<br />
-              3. Choose <strong>Set up monthly card payment</strong> and follow the steps.
-            </Text>
-            {recurringUrl && (
-              <Text style={text}>
-                <a href={recurringUrl} style={{ color: '#1E3A5F' }}>Open My Account to set up your monthly payment</a>
-              </Text>
-            )}
-            {earlyBonusPercent && earlyBonusPayBy && (
-              <Text style={muted}>
-                The early payment bonus applies only when the full fee is paid by {earlyBonusPayBy}; monthly payments do not earn it.
-              </Text>
-            )}
-          </>
-        )}
-
         {(payNowUrl || paymentUrl) && (
           <>
-            <Heading as="h2" style={h2}>Pay online now</Heading>
+            <Heading as="h2" style={h2}>{recurringLabel ? 'Option 1: Pay once-off online' : 'Pay online now'}</Heading>
             {payNowUrl && (
               <>
                 <Text style={text}>Pay this invoice directly online — no sign-in needed:</Text>
@@ -135,6 +113,37 @@ const Email = ({
                   <a href={paymentUrl} style={{ backgroundColor: '#ffffff', color: '#1E3A5F', border: '2px solid #1E3A5F', padding: '8px 16px', borderRadius: '6px', textDecoration: 'none', fontWeight: 600, display: 'inline-block' }}>Sign in to My Account</a>
                 </Text>
               </>
+            )}
+          </>
+        )}
+
+        {recurringLabel && (
+          <>
+            <Heading as="h2" style={h2}>Option 2: Pay monthly by card (recurring payment)</Heading>
+            <Text style={text}>
+              You can pay this fee in monthly instalments by card instead of all at once. You choose the number of
+              months and the day of the month. There are two ways to set it up:
+            </Text>
+            {recurringSetupUrl && (
+              <>
+                <Text style={text}>
+                  <strong>Use the button below</strong> — no sign-in needed. A parent may also use it to set up the
+                  monthly payment for a child with their own card.
+                </Text>
+                <Text style={text}>
+                  <a href={recurringSetupUrl} style={{ backgroundColor: '#1E3A5F', color: '#ffffff', padding: '10px 18px', borderRadius: '6px', textDecoration: 'none', fontWeight: 600, display: 'inline-block' }}>Set up recurring payment</a>
+                </Text>
+              </>
+            )}
+            <Text style={text}>
+              {recurringSetupUrl ? 'Or log' : 'Log'} on to SquashHub, go to <strong>My Account</strong> and choose{' '}
+              <strong>Set up monthly card payment</strong>
+              {recurringUrl ? <> (<a href={recurringUrl} style={{ color: '#1E3A5F' }}>open My Account</a>)</> : null}.
+            </Text>
+            {earlyBonusPercent && earlyBonusPayBy && (
+              <Text style={muted}>
+                The early payment bonus applies only when the full fee is paid by {earlyBonusPayBy}; monthly payments do not earn it.
+              </Text>
             )}
           </>
         )}

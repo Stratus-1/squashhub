@@ -1073,12 +1073,14 @@ export function MembersTab({ clubId }: { clubId: string }) {
           <Button variant="outline" size="sm" className="text-xs h-7" onClick={() => fileRef.current?.click()}>
             <Upload className="w-3.5 h-3.5 mr-1" />Import
           </Button>
-          <Button variant="outline" size="sm" className="text-xs h-7" onClick={() => setBulkTypesOpen(true)}>
-            <Edit2 className="w-3.5 h-3.5 mr-1" />Edit Membership Types
-          </Button>
           <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={handleCsvImport} />
           <AddMemberDialog clubId={clubId} open={addOpen} onOpenChange={setAddOpen} />
           </>)}
+          {(canEditMembers || canManageFees) && (
+            <Button variant="outline" size="sm" className="text-xs h-7" onClick={() => setBulkTypesOpen(true)}>
+              <Edit2 className="w-3.5 h-3.5 mr-1" />Edit Membership Types
+            </Button>
+          )}
         </div>
       </div>
 
@@ -2306,19 +2308,14 @@ function BulkMembershipTypesDialog({
       return;
     }
     setSaving(true);
-    let ok = 0;
-    for (const m of changed) {
-      const newId = draft[m.id] || null;
-      const { error } = await fromExt("club_members")
-        .update({ fee_category_id: newId })
-        .eq("id", m.id);
-      if (error) {
-        toast.error(`${m.name || m.profiles?.name}: ${error.message}`);
-      } else {
-        ok++;
-      }
-    }
+    // One audited server action for Members-edit and Fees holders; it changes only the fee category.
+    const { data, error } = await (supabase as any).rpc("club_set_member_fee_categories", {
+      p_club_id: clubId,
+      p_changes: changed.map((m) => ({ member_id: m.id, fee_category_id: draft[m.id] || null })),
+    });
     setSaving(false);
+    if (error) { toast.error(error.message); return; }
+    const ok = Number(data) || 0;
     toast.success(`Updated ${ok} member${ok !== 1 ? "s" : ""}`);
     qc.invalidateQueries({ queryKey: ["club-members"] });
     onOpenChange(false);

@@ -463,6 +463,8 @@ export function MembersTab({ clubId }: { clubId: string }) {
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "suspended" | "resigned">("all");
   // Reminder filter: members whose age can't be worked out (no ID digits saved).
   const [missingIdOnly, setMissingIdOnly] = useState(false);
+  // Reminder filter: current members with no fee category, who are skipped by invoices and age checks.
+  const [noCategoryOnly, setNoCategoryOnly] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [bulkTypesOpen, setBulkTypesOpen] = useState(false);
   const [editMember, setEditMember] = useState<ClubMember | null>(null);
@@ -712,6 +714,7 @@ export function MembersTab({ clubId }: { clubId: string }) {
     // "All" means current members: resigned stay hidden unless "Resigned" is picked.
     if (statusFilter === "all" ? status === "resigned" : status !== statusFilter) return false;
     if (missingIdOnly && getAgeFromSaId(m.id_number || "") != null) return false;
+    if (noCategoryOnly && m.fee_category_id) return false;
     // Club record is the source of truth; also match the login profile.
     const hay = [m.name, m.profiles?.name, m.email, m.profiles?.email, m.phone, m.profiles?.phone, m.club_member_number]
       .filter(Boolean).join(" ").toLowerCase();
@@ -1079,6 +1082,20 @@ export function MembersTab({ clubId }: { clubId: string }) {
         </div>
       </div>
 
+      {(() => {
+        const none = members.filter((m: any) => (m.status || "active") !== "resigned" && !m.fee_category_id);
+        if (none.length === 0) return null;
+        return (
+          <div className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-xs flex flex-wrap items-center gap-2" data-testid="no-fee-category">
+            <span className="flex-1 min-w-[200px] font-medium">
+              {none.length} member{none.length !== 1 ? "s have" : " has"} no fee category. They get no fee invoice and are left out of the fee category age checks.
+            </span>
+            <Button variant="outline" size="sm" className="text-xs h-7" onClick={() => setNoCategoryOnly(v => !v)}>
+              {noCategoryOnly ? "Show all members" : "Show these members"}
+            </Button>
+          </div>
+        );
+      })()}
       <FeeAgeCheckPanel clubId={clubId} onOpenMember={canEditMembers ? (id) => { const m = (members as any[]).find(x => x.id === id); if (m) setEditMember(m); } : undefined} />
       <FeeAgeMovesPanel clubId={clubId} canApprove={canEditMembers || canManageFees} />
       {canApproveMembers && <PendingApplicationsPanel clubId={clubId} />}
@@ -1123,6 +1140,21 @@ export function MembersTab({ clubId }: { clubId: string }) {
               }`}
             >
               No ID / birth date ({missingCount})
+            </button>
+          );
+        })()}
+        {(() => {
+          const noCatCount = members.filter((m: any) => (m.status || "active") !== "resigned" && !m.fee_category_id).length;
+          if (noCatCount === 0 && !noCategoryOnly) return null;
+          return (
+            <button
+              onClick={() => setNoCategoryOnly((v) => !v)}
+              title="Members without a fee category get no fee invoice and are left out of the fee category age checks. Choose a category on their profile."
+              className={`text-[10px] px-2 py-0.5 rounded-full border uppercase tracking-wide border-amber-500/50 text-amber-700 dark:text-amber-400 ${
+                noCategoryOnly ? "bg-primary text-primary-foreground border-primary" : "bg-background hover:bg-muted"
+              }`}
+            >
+              No fee category ({noCatCount})
             </button>
           );
         })()}

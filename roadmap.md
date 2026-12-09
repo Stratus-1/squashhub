@@ -483,3 +483,6 @@
 
 ## Uitsig COT Utility Account (8 Dec 2026)
 - [x] Deon's municipality journal was refused with "choose the member": the club-made COT Utility Account rolled up to member Accounts Receivable. Willem approved; account made standalone (carries on Other Assets), its two entries (R392,925 opening, R1,967 3 Nov) moved with amounts/dates unchanged and logged in the ledger change history. Club-made accounts can no longer roll up to Accounts Receivable or Member Credits. Journal form checked signed in at Uitsig (not saved); Deon still to post his entry.
+
+## Renewal invoice batches (9 Dec 2026)
+- [x] Newest generation under New invoices, all earlier/existing invoices under Archive; Delete new invoices removes only that batch's unsent, unpaid rows and linked draft journal lines. Server refuses older batches; paid/sent invoices stay. Four focused tests pass; signed-in Uitsig phone check shows New 0 / Archive 85, delete unavailable in Archive. No invoice generated, sent or deleted. Preview only, not published.

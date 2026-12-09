@@ -8367,6 +8367,7 @@ export type Database = {
           fee_label: string
           fee_type: string
           id: string
+          invoice_batch_id: string | null
           invoice_due_date: string | null
           invoice_email_sent_at: string | null
           invoice_email_status: string | null
@@ -8394,6 +8395,7 @@ export type Database = {
           fee_label: string
           fee_type: string
           id?: string
+          invoice_batch_id?: string | null
           invoice_due_date?: string | null
           invoice_email_sent_at?: string | null
           invoice_email_status?: string | null
@@ -8420,6 +8422,7 @@ export type Database = {
           fee_label?: string
           fee_type?: string
           id?: string
+          invoice_batch_id?: string | null
           invoice_due_date?: string | null
           invoice_email_sent_at?: string | null
           invoice_email_status?: string | null
@@ -8448,6 +8451,13 @@ export type Database = {
             columns: ["family_group_id"]
             isOneToOne: false
             referencedRelation: "club_family_groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_member_fee_payments_invoice_batch_id_fkey"
+            columns: ["invoice_batch_id"]
+            isOneToOne: false
+            referencedRelation: "club_renewal_invoice_batches"
             referencedColumns: ["id"]
           },
           {
@@ -9570,6 +9580,45 @@ export type Database = {
             foreignKeyName: "club_registration_openings_club_id_fkey"
             columns: ["club_id"]
             isOneToOne: true
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      club_renewal_invoice_batches: {
+        Row: {
+          club_id: string
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          deleted_by: string | null
+          deleted_count: number
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          club_id: string
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deleted_count?: number
+          id?: string
+        }
+        Update: {
+          club_id?: string
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deleted_count?: number
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_renewal_invoice_batches_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
             referencedRelation: "clubs"
             referencedColumns: ["id"]
           },
@@ -27800,6 +27849,10 @@ export type Database = {
       }
       delete_league_round_cascade: {
         Args: { _round_id: string }
+        Returns: Json
+      }
+      delete_renewal_invoice_batch: {
+        Args: { p_batch_id: string }
         Returns: Json
       }
       delete_tournament_draw: { Args: { p_champ_id: string }; Returns: Json }

@@ -4362,6 +4362,20 @@
       "when": 1796807334052,
       "tag": "0622_fee_age_moves_treasurer_ignore_and_invoice_seq",
       "breakpoints": true
+    },
+    {
+      "idx": 623,
+      "version": "7",
+      "when": 1796807857334,
+      "tag": "0623_renewal_invoice_batches",
+      "breakpoints": true
+    },
+    {
+      "idx": 624,
+      "version": "7",
+      "when": 1796808252927,
+      "tag": "0624_renewal_invoice_delete_latest_only",
+      "breakpoints": true
     }
   ]
 }

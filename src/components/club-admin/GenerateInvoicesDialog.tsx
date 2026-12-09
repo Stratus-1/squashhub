@@ -114,10 +114,13 @@ export function GenerateInvoicesDialog({ open, clubId, onClose, onConfirm, isPen
   });
 
   useEffect(() => {
-    if (open && items.length > 0 && selected.size === 0) {
-      setSelected(new Set(items.map(i => `${i.kind}:${i.id}`)));
+    if (!open) {
+      setSelected(prev => prev.size === 0 ? prev : new Set());
+      return;
     }
-    if (!open) setSelected(new Set());
+    if (items.length > 0) {
+      setSelected(prev => prev.size === 0 ? new Set(items.map(i => `${i.kind}:${i.id}`)) : prev);
+    }
   }, [open, items]);
 
   const toggle = (key: string) => {

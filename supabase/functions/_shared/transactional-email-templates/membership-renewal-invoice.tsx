@@ -71,7 +71,7 @@ const Email = ({
         <Text style={text}>Hi {memberName},</Text>
         <Text style={text}>
           The fee below has been added to your member account at {clubName}.
-          This email is your invoice. You can pay now online, or by EFT using
+          Your invoice is attached to this email. You can pay now online, or by EFT using
           the bank details below.
         </Text>
 

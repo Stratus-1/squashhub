@@ -39,6 +39,7 @@ import { MemberFreeLightsControl } from "./FreeLightsControls";
 import { useCompetitionStatus } from "@/hooks/use-competition-status";
 import { useFinancialAccess } from "@/hooks/use-financial-access";
 import { CompetitionStatusBadges } from "@/components/CompetitionStatusBadges";
+import { FinanceTab } from "./FinanceTab";
 
 
 /** Extract date of birth from SA ID number (YYMMDD...) and calculate age */
@@ -194,6 +195,7 @@ function MemberPaymentStatus({ fees, glBilled, glPaid, onOpenStatement }: {
       onClick={(e) => { e.stopPropagation(); onOpenStatement(); }}
       className={`${cls} underline decoration-dotted underline-offset-2 hover:opacity-80`}
       title="View member statement"
+      aria-label="View member statement"
     >
       {label}
     </button>
@@ -227,7 +229,7 @@ function useJuniorPlayerIds(clubId?: string) {
   return new Set<string>(((data || []) as any[]).filter((r) => r.junior_player).map((r) => r.member_id));
 }
 
-function MemberCard({ member: m, fees, payableFees, glBilled, glPaid, delegateTitle, affiliations, onEdit, onDelete, onToggleAdmin, onAssignNumber, numberLabel, onChangeStatus, onAffiliate, onCompetitionStatus, onResolveDuplicate, isSuperAdmin }: {
+function MemberCard({ member: m, fees, payableFees, glBilled, glPaid, delegateTitle, affiliations, onEdit, onDelete, onToggleAdmin, onAssignNumber, numberLabel, onChangeStatus, onAffiliate, onCompetitionStatus, onResolveDuplicate, onOpenStatement, isSuperAdmin }: {
   member: ClubMember;
   fees: ExpectedFee[];
   payableFees: ExpectedFee[];
@@ -244,6 +246,7 @@ function MemberCard({ member: m, fees, payableFees, glBilled, glPaid, delegateTi
   onAffiliate?: () => void;
   onCompetitionStatus?: () => void;
   onResolveDuplicate?: () => void;
+  onOpenStatement: () => void;
   isSuperAdmin?: boolean;
 }) {
 
@@ -415,7 +418,7 @@ function MemberCard({ member: m, fees, payableFees, glBilled, glPaid, delegateTi
         <div className="border-t border-border pt-1">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="text-[10px] font-medium text-muted-foreground shrink-0">Balance owed by the member:</span>
-            <MemberPaymentStatus fees={fees} glBilled={glBilled} glPaid={glPaid} onOpenStatement={() => { const q = new URLSearchParams(window.location.search); q.set("tab", "finance"); q.set("statement", m.id); navigate(`?${q.toString()}`); }} />
+            <MemberPaymentStatus fees={fees} glBilled={glBilled} glPaid={glPaid} onOpenStatement={onOpenStatement} />
           </div>
         </div>
       )}
@@ -463,6 +466,7 @@ export function MembersTab({ clubId }: { clubId: string }) {
   const [addOpen, setAddOpen] = useState(false);
   const [bulkTypesOpen, setBulkTypesOpen] = useState(false);
   const [editMember, setEditMember] = useState<ClubMember | null>(null);
+  const [statementMember, setStatementMember] = useState<ClubMember | null>(null);
   const [affiliateMember, setAffiliateMember] = useState<ClubMember | null>(null);
   const [statusMember, setStatusMember] = useState<ClubMember | null>(null);
   const [dupMember, setDupMember] = useState<ClubMember | null>(null);
@@ -1157,6 +1161,7 @@ export function MembersTab({ clubId }: { clubId: string }) {
                     delegateTitle={getDelegateTitle(m.id)}
                     affiliations={affiliationsByMember.get(m.id) || []}
                     onEdit={() => setEditMember(m)}
+                    onOpenStatement={() => setStatementMember(m)}
                     onDelete={() => handleDelete(m.id)}
                     onToggleAdmin={() => handleToggleAdmin(m)}
                     onAssignNumber={handleAssignNumber}
@@ -1181,6 +1186,10 @@ export function MembersTab({ clubId }: { clubId: string }) {
       </div>
 
 
+      {statementMember && club && (
+        <FinanceTab key={statementMember.id} club={club} clubId={clubId}
+          statementOnly={{ memberId: statementMember.id, onClose: () => setStatementMember(null) }} />
+      )}
       {editMember && <EditMemberDialog member={editMember} feeCategories={feeCategories} clubId={clubId} onClose={() => { setEditMember(null); qc.invalidateQueries({ queryKey: ["club-members"] }); qc.invalidateQueries({ queryKey: ["club-member-affiliations"] }); qc.invalidateQueries({ queryKey: ["club-member-fee-payments"] }); qc.invalidateQueries({ queryKey: ["club-fee-age-check"] }); refetchPayments(); }} />}
       {affiliateMember && (
         <AffiliateMemberDialog

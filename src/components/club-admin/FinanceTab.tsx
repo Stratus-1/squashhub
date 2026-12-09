@@ -168,7 +168,7 @@ type BillFeeOption = {
 const getLabel = (account: string) => CHART_OF_ACCOUNTS[account as GLAccount]?.label || account;
 const getMeta = (account: string) => CHART_OF_ACCOUNTS[account as GLAccount];
 
-export function FinanceTab({ club, clubId, party = "member" }: { club: Club; clubId: string; party?: "member" | "club" }) {
+export function FinanceTab({ club, clubId, party = "member", statementOnly }: { club: Club; clubId: string; party?: "member" | "club"; statementOnly?: { memberId: string; onClose: () => void } }) {
   const { canChange, isChairman } = useFinancialAccess(clubId);
   // Finer finance permissions: a whole "Finance" grant includes every part.
   const permEnter = useHasPermission("finance.enter");
@@ -225,8 +225,8 @@ export function FinanceTab({ club, clubId, party = "member" }: { club: Club; clu
   const [resetSubmitting, setResetSubmitting] = useState(false);
   const [openingBalancesOpen, setOpeningBalancesOpen] = useState(false);
   const [bankImportOpen, setBankImportOpen] = useState(false);
-  const [statementMemberId, setStatementMemberId] = useState<string>("");
-  const [statementOpen, setStatementOpen] = useState(false);
+  const [statementMemberId, setStatementMemberId] = useState<string>(statementOnly?.memberId ?? "");
+  const [statementOpen, setStatementOpen] = useState(!!statementOnly);
   const [statementSearch, setStatementSearch] = useState("");
   // Card / cash / online bar purchases for the selected member — the same lines
   // the member sees on My Account, so both statements always agree.
@@ -243,8 +243,9 @@ export function FinanceTab({ club, clubId, party = "member" }: { club: Club; clu
     },
   });
   const [financeParams, setFinanceParams] = useSearchParams();
-  const statementFromLinkRef = useRef(false);
+  const statementFromLinkRef = useRef(!!statementOnly);
   useEffect(() => {
+    if (statementOnly) return;
     const id = financeParams.get("statement");
     if (!id) return;
     setStatementMemberId(id);
@@ -254,7 +255,7 @@ export function FinanceTab({ club, clubId, party = "member" }: { club: Club; clu
     const next = new URLSearchParams(financeParams);
     next.delete("statement");
     setFinanceParams(next, { replace: true });
-  }, [financeParams, setFinanceParams]);
+  }, [financeParams, setFinanceParams, statementOnly]);
   const [balancesOpen, setBalancesOpen] = useState(false);
   const [balancesFilter, setBalancesFilter] = useState<"outstanding" | "credit" | "all">("outstanding");
   const [balancesSearch, setBalancesSearch] = useState("");
@@ -935,9 +936,9 @@ export function FinanceTab({ club, clubId, party = "member" }: { club: Club; clu
   };
 
   return (
-    <div className="space-y-6 mt-4">
+    <div className={statementOnly ? undefined : "space-y-6 mt-4"}>
       {/* Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      {!statementOnly && <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Card className="p-4 text-center">
           <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">Total Income</p>
           <p className="text-xl font-bold tabular-nums text-green-600">
@@ -966,7 +967,7 @@ export function FinanceTab({ club, clubId, party = "member" }: { club: Club; clu
           </p>
           <p className="text-[10px] text-muted-foreground">Cash on hand</p>
         </Card>
-      </div>
+      </div>}
 
       {/* Banking dialogs — mounted at top level so they can be opened from any view */}
       <BankStatementImportDialog
@@ -984,7 +985,7 @@ export function FinanceTab({ club, clubId, party = "member" }: { club: Club; clu
 
 
 
-      <FinanceHub
+      {!statementOnly && <FinanceHub
         readOnly={!canChange}
         allow={{ enter: canEnter, bill: canBill, bank: canBank }}
         pendingCount={(pendingTransactions || []).length}
@@ -1478,7 +1479,7 @@ export function FinanceTab({ club, clubId, party = "member" }: { club: Club; clu
 
           </Tabs>
         )}
-      </FinanceHub>
+      </FinanceHub>}
 
 
       <LedgerReportDialog request={ledgerReportRequest} onClose={() => setLedgerReportRequest(null)}
@@ -1762,6 +1763,7 @@ export function FinanceTab({ club, clubId, party = "member" }: { club: Club; clu
       {/* Member Statement Dialog */}
       <Dialog open={statementOpen} onOpenChange={(o) => {
         setStatementOpen(o);
+        if (!o) statementOnly?.onClose();
         if (o) queryClient.invalidateQueries({ queryKey: ["club-journal-entries", clubId] });
       }}>
 

@@ -1310,6 +1310,12 @@ using validated callback parameters. Never create or require one whitelist entry
 
 ## 4. Issue log
 
+### 2026-12-09 — Member statement must stay over Members
+- **Symptom:** Clicking a member balance opened the statement but closing it left the administrator in Member Billing rather than the member list.
+- **Finding:** Members explicitly navigated to `tab=finance`; the earlier repeated-click fix handled that link but still changed the underlying area.
+- **Fix:** Members now owns the selected statement popup and reuses Finance's existing statement in statement-only mode without changing the address or unmounting the member list. Finance deep links remain supported.
+- **Guard:** Signed-in Uitsig desktop check: Brett statement → Close retains search/address; repeated opening → Escape retains Members; another member opens without refresh; Finance's original statement still opens. Build OK. Existing statement queries, financial permissions and actions retained; no financial data changes. Preview only.
+
 ### 2026-12-06 — Platform League rankings stuck loading
 - **Symptom:** Super Admin Player Rankings → League rankings remained on “Loading rankings…”.
 - **Finding:** The platform page passes an empty club ID, disabling the junior-workspace query; the scope resolver correctly waits for a result that can never arrive there.

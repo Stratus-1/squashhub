@@ -221,7 +221,7 @@ export default function Home() {
             {/* Desktop actions */}
             <div className="hidden md:flex items-center gap-2">
               <Button size="sm" onClick={() => navigate("/register-club")} className="rounded-full bg-[hsl(220_45%_8%/0.85)] backdrop-blur-md border border-white/10 text-white hover:bg-[hsl(220_45%_12%/0.9)] shadow-[0_8px_32px_-12px_rgba(0,0,0,0.5)]">
-                Register
+                Log in / Register
               </Button>
             </div>
 
@@ -260,7 +260,7 @@ export default function Home() {
                       <Trophy className="w-4 h-4 mr-1" /> NSA Player? Register Here
                     </Button>
                     <Button className="rounded-full w-full" onClick={() => handleMobileNav(() => navigate("/register-club"))}>
-                      Register
+                      Log in / Register
                     </Button>
                   </nav>
                 </SheetContent>

@@ -38,7 +38,7 @@ const rules: Rule[] = [
   { re: /^\/admin\/events\/[^/]+$/, crumbs: [{ label: "Admin", to: "/admin" }, { label: "Events" }, { label: "Edit" }], backTo: "/admin" },
   { re: /^\/profile$/, crumbs: [{ label: "Home", to: "/" }, { label: "Profile" }], backTo: "/" },
   { re: /^\/my-account$/, crumbs: [{ label: "Home", to: "/" }, { label: "My Account" }], backTo: "/" },
-  { re: /^\/register-club$/, crumbs: [{ label: "Home", to: "/" }, { label: "Register Club" }], backTo: "/" },
+  { re: /^\/register-club$/, crumbs: [{ label: "Home", to: "/" }, { label: "Find your club" }], backTo: "/" },
   { re: /^\/club-admin$/, crumbs: [{ label: "Home", to: "/" }, { label: "Club Admin" }], backTo: "/" },
   { re: /^\/club-champs\/[^/]+$/, crumbs: [{ label: "Club Admin", to: "/club-admin" }, { label: "Championships" }], backTo: "/club-admin" },
   { re: /^\/c\/[^/]+$/, crumbs: [{ label: "Club" }] },

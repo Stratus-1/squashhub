@@ -90,9 +90,9 @@ export default function RegisterClub() {
         <div className="flex items-center gap-3">
           <Users className="w-8 h-8 text-primary" />
           <div>
-            <h1 className="text-2xl font-bold font-heading">Join Your Club</h1>
+            <h1 className="text-2xl font-bold font-heading">Find your club</h1>
             <p className="text-sm text-muted-foreground">
-              Search for your club below, then sign up as a member on your club's page.
+              Search for your club below. It takes you to your club's page, where you log in or register.
             </p>
           </div>
         </div>
@@ -126,7 +126,7 @@ export default function RegisterClub() {
                       </p>
                     )}
                   </div>
-                  <Button size="sm" onClick={() => goToClub(c)}>Register here</Button>
+                  <Button size="sm" onClick={() => goToClub(c)}>Go to club</Button>
                 </div>
               ))}
             </div>

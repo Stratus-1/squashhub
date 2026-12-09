@@ -869,8 +869,9 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
                   min="1"
                   step="0.01"
                   value={amount}
-                  readOnly={arrearsMode}
-                  onChange={(e) => { setAmount(e.target.value); setAmountTouched(true); }}
+                  // Fixed by the club's fee setup; only typed in when the club has no fee to work from.
+                  readOnly={arrearsMode || annualFor(selectedCategory) > 0}
+                  onChange={(e) => { if (annualFor(selectedCategory) > 0) return; setAmount(e.target.value); setAmountTouched(true); }}
                   className="h-9"
                 />
               </div>
@@ -900,7 +901,7 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
                       {money(annualFor(selectedCategory) / Math.max(Number(months) || 1, 1))} per month.{" "}
                     </>
                   ) : null}
-                  You can override the monthly amount above. Cancel any time from this screen.
+                  {annualFor(selectedCategory) > 0 ? "The monthly amount is set by the club." : "Enter the monthly amount above."} Cancel any time from this screen.
 
                 </p>
                 <p className="text-[11px] font-medium text-primary">

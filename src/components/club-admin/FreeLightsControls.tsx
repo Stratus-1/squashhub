@@ -6,10 +6,12 @@ import { Label } from "@/components/ui/label";
 import { useClubCurrency } from "@/hooks/use-currency";
 import {
   freeLightsReason, useFreeLightsClub, useFreeLightsMember, useFreeLightsUsage,
-  useFreeLightsCanManage, useSaveFreeLightsClub, useSaveFreeLightsMember,
+  useFreeLightsCanManage, useSaveFreeLightsClub, useSaveFreeLightsMember, useFreeLightsView, useFreeLightsSuperAdmin,
 } from "@/hooks/use-free-lights";
 
 export const FREE_LIGHTS_PERMISSION_HINT = 'Only people with the "Free court lights" permission can change this. The Chairman gives it under Permissions.';
+
+export const FREE_LIGHTS_DORMANT_NOTE = "Not in use at this club yet: SquashHub does not charge a light fee here. Only a Super Admin sees this; what you set starts working once the club has a light fee.";
 
 const fail = (e: unknown) => toast.error(e instanceof Error ? e.message : "Could not save free court lights");
 
@@ -18,7 +20,8 @@ export function FreeLightsOfficeTick({ clubId }: { clubId: string }) {
   const { data } = useFreeLightsClub(clubId);
   const save = useSaveFreeLightsClub(clubId);
   const canManage = useFreeLightsCanManage(clubId).data === true;
-  if (!data?.applies) return null;
+  const view = useFreeLightsView(clubId);
+  if (!data || !view.show) return null;
   return (
     <div className="flex items-start gap-2 rounded-md border border-border p-2">
       <Checkbox id="free-lights-office" checked={data.office_bearers} disabled={!canManage || save.isPending}
@@ -27,6 +30,7 @@ export function FreeLightsOfficeTick({ clubId }: { clubId: string }) {
         <Label htmlFor="free-lights-office" className="text-sm">Office bearers: free court lights</Label>
         <p className="text-xs text-muted-foreground">Current office bearers play without paying light fees. The club carries the fee and each use is recorded.</p>
         {!canManage && <p className="text-xs text-muted-foreground">{FREE_LIGHTS_PERMISSION_HINT}</p>}
+        {view.dormant && <p className="text-xs text-muted-foreground">{FREE_LIGHTS_DORMANT_NOTE}</p>}
       </div>
     </div>
   );
@@ -41,7 +45,8 @@ export function FreeLightsSettings({ clubId }: { clubId: string }) {
   const [showUse, setShowUse] = useState(false);
   const canManage = useFreeLightsCanManage(clubId).data === true;
   const usage = useFreeLightsUsage(clubId, `${year}-01-01`, `${year}-12-31`, showUse && canManage && !!data?.applies);
-  if (!data?.applies) return null;
+  const view = useFreeLightsView(clubId);
+  if (!data || !view.show) return null;
   const pick = (mode: "own_share" | "whole_game") =>
     save.mutateAsync({ shared_mode: mode }).then(() => toast.success("Saved. Applies to games played from now on.")).catch(fail);
   return (
@@ -99,17 +104,19 @@ export function FreeLightsSettings({ clubId }: { clubId: string }) {
 export function MemberFreeLightsControl({ memberId }: { memberId: string }) {
   const { data, isLoading, error } = useFreeLightsMember(memberId);
   const save = useSaveFreeLightsMember(memberId);
-  if (isLoading || error || !data?.applies) return null;
+  const superAdmin = useFreeLightsSuperAdmin();
+  if (isLoading || error || !data || !(data.applies || superAdmin)) return null;
   const set = (v: boolean | null) => save.mutateAsync(v).then(() => toast.success("Free court lights saved")).catch(fail);
   return (
     <section className="space-y-2 border-b border-border py-3" aria-label="Court lighting for free">
       <div className="flex items-start gap-2">
-        <Checkbox id={`free-lights-${memberId}`} checked={data.effective} disabled={!data.can_edit || save.isPending}
+        <Checkbox id={`free-lights-${memberId}`} checked={data.applies ? data.effective : (data.override ?? (data.by_category || data.by_office))} disabled={!data.can_edit || save.isPending}
           onCheckedChange={(c) => set(c === true)} />
         <div>
           <Label htmlFor={`free-lights-${memberId}`} className="text-sm font-semibold">Court lighting for free</Label>
           <p className="text-xs text-muted-foreground">{freeLightsReason(data)}</p>
           {!data.can_edit && <p className="text-xs text-muted-foreground">{FREE_LIGHTS_PERMISSION_HINT}</p>}
+          {!data.applies && <p className="text-xs text-muted-foreground">{FREE_LIGHTS_DORMANT_NOTE}</p>}
         </div>
       </div>
       {data.can_edit && data.override !== null && (

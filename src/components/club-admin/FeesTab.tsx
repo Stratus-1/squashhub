@@ -24,7 +24,8 @@ import { FamilyPackageCard } from "./FamilyPackageCard";
 import { EarlyPaymentBonusCard } from "./EarlyPaymentBonusCard";
 
 import { useClubCurrency } from "@/hooks/use-currency";
-import { useFreeLightsCanManage, useFreeLightsClub } from "@/hooks/use-free-lights";
+import { useFreeLightsCanManage, useFreeLightsView } from "@/hooks/use-free-lights";
+import { FREE_LIGHTS_DORMANT_NOTE } from "./FreeLightsControls";
 import { SetupSteps, SetupStepNav, type SetupStep } from "./setup/SetupSteps";
 import { NextSeasonFeesDialog } from "./NextSeasonFeesDialog";
 import { defaultRateSeason, nextFeeSeason, feeChangesInSeason, feeHistorySeasons, feeKindLabel, feesAsAtSeason, type FeeHistoryRow } from "@/lib/finance/fee-history";
@@ -85,7 +86,9 @@ export function FeesTab({ clubId, tenantType = "club" }: { clubId: string; tenan
   const recurringEnabled = clubRecurringAvailable(recurringGateway, recurringSettings);
   const [reminderDays, setReminderDays] = useState(club?.fee_reminder_days_before ?? 14);
   // "Free lights" column only where SquashHub switches the lights and charges a light fee.
-  const freeLightsApply = !!useFreeLightsClub(isAssociation ? null : clubId).data?.applies;
+  const freeLightsView = useFreeLightsView(isAssociation ? null : clubId);
+  // A Super Admin sees the column everywhere, marked "not in use yet" where no light fee is charged.
+  const freeLightsApply = freeLightsView.show;
   const canManageFreeLights = useFreeLightsCanManage(isAssociation ? null : clubId).data === true;
   const handleToggleFreeLights = async (fee: UnifiedFee) => {
     const next = !(fee.raw as any).free_court_lights;
@@ -387,7 +390,7 @@ export function FeesTab({ clubId, tenantType = "club" }: { clubId: string; tenan
                 {freeLightsApply && (
                   <TableHead className="text-center" title="When ON, members in this fee category play without paying light fees. The fee is still recorded for every game and carried by the club.">
                     Free lights
-                    <div className="text-[10px] font-normal text-muted-foreground normal-case">Club pays light fees</div>
+                    <div className="text-[10px] font-normal text-muted-foreground normal-case" title={freeLightsView.dormant ? FREE_LIGHTS_DORMANT_NOTE : undefined}>{freeLightsView.dormant ? "Not in use here yet" : "Club pays light fees"}</div>
                   </TableHead>
                 )}
                 <TableHead className="w-[80px]"></TableHead>

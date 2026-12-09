@@ -4418,6 +4418,13 @@
       "when": 1796820577401,
       "tag": "0630_verify_monthly_rate_on_activation",
       "breakpoints": true
+    },
+    {
+      "idx": 631,
+      "version": "7",
+      "when": 1796822747033,
+      "tag": "0631_default_club_committee_fee_category",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,8 @@
+## 2026-12-09 — Club Committee default category; Super Admin could not see free lights at Uitsig/CSIR
+- Only Uitsig had a zero-fee Club Committee membership type. Migration 0631 adds one (R0, inactive) to every non-association club without a committee category and seeds it for new clubs; Uitsig's active one is untouched. No member, invoice or balance changed.
+- Free-lights controls were hidden wherever the club's SquashHub light fee is 0 (Uitsig, CSIR, St John's), so the Super Admin saw nothing there. They now render for a platform Super Admin at every club with a "not in use yet" note; club users see no change, and `member_free_lights` still waives nothing until the club charges a light fee. Server edit authority unchanged.
+- Verification: 4 focused UI tests; counts queried (773 committee categories, 1 active).
+
 ## 2026-12-08 — In-app shoe orders forced card checkout
 - ScanPay always gave shop OrderForm the guest/card-only callback, even for a confirmed signed-in club member. Signed-in orders now reuse its existing member order + tab checkout; guest orders retain contact details and card payment. The shared form explains available member credit or card at checkout.
 - The same-page shop-to-checkout navigation did not restore the new tab because restoration watched only the QR code; it now also watches router search changes. Preserve preview club context on the checkout destination. No server grants, payment switches, stock, ledger, balance limits or recurring payments changed.

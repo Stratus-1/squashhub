@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useIsSuperAdmin } from "@/hooks/use-club";
 
 /** Free court lights only exist where SquashHub switches the lights and charges a light fee. */
 export function clubChargesLightFees(club?: { lights_integration_enabled?: boolean | null; light_fee_per_hour?: number | null } | null) {
@@ -24,6 +25,18 @@ export function useFreeLightsClub(clubId?: string | null) {
       };
     },
   });
+}
+
+/** A Super Admin sees the controls at every club; where no light fee is charged they are marked "not in use yet". */
+export function useFreeLightsSuperAdmin() {
+  return useIsSuperAdmin();
+}
+
+/** show = render the controls; dormant = shown to a Super Admin only, no light fee is charged here yet. */
+export function useFreeLightsView(clubId?: string | null) {
+  const applies = !!useFreeLightsClub(clubId).data?.applies;
+  const superAdmin = useIsSuperAdmin();
+  return { show: !!clubId && (applies || superAdmin), dormant: !!clubId && !applies && superAdmin };
 }
 
 /** Only people the Chairman gave the "Free court lights" permission (or a platform admin) may change it. */

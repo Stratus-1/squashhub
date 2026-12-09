@@ -4,7 +4,7 @@
 // payment (subscription_type=2). The first monthly instalment is charged there
 // and PayFast returns a card token on the ITN, which we then charge each month
 // ourselves (see payfast-charge-mandates).
-import { callerMayPayFor } from "../_shared/mandate-payer.ts";
+import { activeUnderAnotherLogin, callerMayPayFor } from "../_shared/mandate-payer.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { gatewayEnabled, resolveGatewayCreds } from "../_shared/gateway-creds.ts";
 import {
@@ -90,6 +90,9 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (!member || member.club_id !== club_id || !(await callerMayPayFor(admin, member, userId))) {
       return json({ error: "Member not found or not yours" }, 403);
+    }
+    if (await activeUnderAnotherLogin(admin, member.id, userId)) {
+      return json({ error: `${member.name} already has a monthly payment set up.` }, 409);
     }
 
     const { data: club, error: clubErr } = await admin

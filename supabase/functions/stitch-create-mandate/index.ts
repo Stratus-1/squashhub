@@ -11,7 +11,7 @@
 //
 // Both endpoints require the `client_recurringpaymentconsentrequest` scope on the
 // club's Stitch Express client.
-import { callerMayPayFor } from "../_shared/mandate-payer.ts";
+import { activeUnderAnotherLogin, callerMayPayFor } from "../_shared/mandate-payer.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { invoiceInstalment, resolveInvoiceRecurring } from "../_shared/invoice-recurring.ts";
 
@@ -99,6 +99,9 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (!member || member.club_id !== club_id || !(await callerMayPayFor(admin, member, userId))) {
       return json({ error: "Member not found or not yours" }, 403);
+    }
+    if (await activeUnderAnotherLogin(admin, member.id, userId)) {
+      return json({ error: `${member.name} already has a monthly payment set up.` }, 409);
     }
 
     const { data: club } = await admin

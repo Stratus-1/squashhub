@@ -14,3 +14,16 @@ export async function callerMayPayFor(
   const { data } = await admin.rpc("member_is_delegate_of", { p_grantor: member.id, p_user: callerId });
   return mayPayFor(member.user_id, callerId, data === true);
 }
+
+// The member and the person paying for them each see only the arrangements under their own
+// login, so the server stops a second one being started on top of an active one they cannot see.
+export async function activeUnderAnotherLogin(
+  // deno-lint-ignore no-explicit-any
+  admin: any,
+  memberId: string,
+  callerId: string,
+): Promise<boolean> {
+  const { data } = await admin.from("stitch_mandates").select("id")
+    .eq("club_member_id", memberId).eq("status", "active").neq("user_id", callerId).limit(1);
+  return !!data?.length;
+}

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { EditLock, useEditLock } from "./setup/EditLock";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -37,27 +38,16 @@ export function LightsArrivalCard({ club }: { club: Club }) {
   const c = club as any;
   const qc = useQueryClient();
   const updateClub = useUpdateClub();
-  const [minutes, setMinutes] = useState(String(c.arrival_grace_minutes ?? 10));
-  useEffect(() => { setMinutes(String(c.arrival_grace_minutes ?? 10)); }, [c.arrival_grace_minutes]);
   const { symbol } = useClubCurrency();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const openPenalties = () => {
-    const next = new URLSearchParams(searchParams);
-    next.set("rule", "penalties");
-    setSearchParams(next, { replace: true });
-  };
-  const scope = arrivalPenaltyScope(c.arrival_penalty_scope);
+  const [searchParams] = useSearchParams();
+  const penaltiesSearch = (() => { const next = new URLSearchParams(searchParams); next.set("rule", "penalties"); return next.toString(); })();
   const noShowFee = Number(c.peak_no_show_fee ?? 0);
   const penaltiesOn = !!c.peak_penalties_enabled && noShowFee > 0;
-  const PENALTY_CHOICES: { value: ArrivalPenaltyScope; label: string; saved: string }[] = [
-    { value: "none", label: "No penalty", saved: "No penalty when nobody arrives" },
-    { value: "peak", label: "Charge the penalty only in peak time", saved: "Penalty applies to peak-time bookings only" },
-    { value: "any", label: "Charge the penalty at any time", saved: "Penalty applies to every booking" },
+  const PENALTY_CHOICES: { value: ArrivalPenaltyScope; label: string }[] = [
+    { value: "none", label: "No penalty" },
+    { value: "peak", label: "Charge the penalty only in peak time" },
+    { value: "any", label: "Charge the penalty at any time" },
   ];
-  const savedFee = Number(c.light_fee_per_hour ?? 0);
-  const [fee, setFee] = useState(String(savedFee));
-  useEffect(() => { setFee(String(savedFee)); }, [savedFee]);
-
   const { data: courts = [] } = useQuery({
     queryKey: ["club-courts", club.id],
     queryFn: async () => {
@@ -66,12 +56,28 @@ export function LightsArrivalCard({ club }: { club: Club }) {
       return data as CourtRow[];
     },
   });
-  const anyCourt = courts.some((x) => x.arrival_check_enabled);
+  const savedAny = courts.some((x) => x.arrival_check_enabled);
+  // Nothing is saved until the admin clicks Edit and then Save, so a stray click cannot change a fee or a rule.
+  const saved = () => ({
+    fee: String(Number(c.light_fee_per_hour ?? 0)),
+    minutes: String(c.arrival_grace_minutes ?? 10),
+    lightsOff: c.arrival_lights_off !== false,
+    release: c.arrival_release_slot !== false,
+    scope: arrivalPenaltyScope(c.arrival_penalty_scope),
+    courts: Object.fromEntries(courts.map((x) => [x.id, !!x.arrival_check_enabled])) as Record<number, boolean>,
+  });
+  const [f, setF] = useState(saved);
+  const lock = useEditLock(() => setF(saved()));
+  const [saving, setSaving] = useState(false);
+  const courtsKey = courts.map((x) => `${x.id}:${x.arrival_check_enabled ? 1 : 0}`).join(",");
+  useEffect(() => { if (!lock.editing) setF(saved()); }, [club.id, c.light_fee_per_hour, c.arrival_grace_minutes, c.arrival_lights_off, c.arrival_release_slot, c.arrival_penalty_scope, courtsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const anyCourt = courts.some((x) => f.courts[x.id]);
+  const scope = f.scope;
   const hasLocation = c.geo_latitude != null && c.geo_longitude != null;
 
   const { data: today = [] } = useQuery({
     queryKey: ["club-arrival-today", club.id],
-    enabled: anyCourt,
+    enabled: savedAny,
     refetchInterval: 60_000,
     queryFn: async () => {
       const { data, error } = await rpcExt("club_arrival_today", { _club_id: club.id });
@@ -80,25 +86,27 @@ export function LightsArrivalCard({ club }: { club: Club }) {
     },
   });
 
-  const saveClub = async (patch: Record<string, unknown>, done: string) => {
-    try { await updateClub.mutateAsync({ id: club.id, ...patch } as any); toast.success(done); }
-    catch (e: any) { toast.error(e.message || "Failed to save"); }
-  };
-  const toggleCourt = async (court: CourtRow, on: boolean) => {
-    const { error } = await fromExt("courts").update({ arrival_check_enabled: on }).eq("id", court.id);
-    if (error) { toast.error(error.message); return; }
-    toast.success(`${court.name}: arrival check ${on ? "on" : "off"}`);
-    qc.invalidateQueries({ queryKey: ["club-courts"] });
-  };
-  const saveMinutes = () => {
-    const n = clampGraceMinutes(minutes);
-    setMinutes(String(n));
-    if (n !== (c.arrival_grace_minutes ?? 10)) void saveClub({ arrival_grace_minutes: n }, `Players now have ${n} minutes to arrive`);
-  };
-  const saveFee = () => {
-    const n = lightFeeFromInput(fee);
-    setFee(String(n));
-    if (n !== savedFee) void saveClub({ light_fee_per_hour: n }, n > 0 ? `Light fee is now ${symbol}${n} per hour` : "Members are no longer charged for court lights");
+  const saveAll = async () => {
+    setSaving(true);
+    try {
+      const fee = lightFeeFromInput(f.fee);
+      await updateClub.mutateAsync({
+        id: club.id,
+        light_fee_per_hour: fee,
+        arrival_grace_minutes: clampGraceMinutes(f.minutes),
+        arrival_lights_off: f.lightsOff || f.release,
+        arrival_release_slot: f.release,
+        arrival_penalty_scope: f.scope,
+      } as any);
+      for (const court of courts.filter((x) => !!x.arrival_check_enabled !== !!f.courts[x.id])) {
+        const { error } = await fromExt("courts").update({ arrival_check_enabled: !!f.courts[court.id] }).eq("id", court.id);
+        if (error) throw error;
+      }
+      qc.invalidateQueries({ queryKey: ["club-courts"] });
+      toast.success("Court lights and arrival check saved");
+      lock.done();
+    } catch (e: any) { toast.error(e.message || "Failed to save"); }
+    finally { setSaving(false); }
   };
   const act = async (fn: string, row: ArrivalRow, done: string) => {
     const { error } = await rpcExt(fn, { _booking_id: row.booking_id });
@@ -113,7 +121,7 @@ export function LightsArrivalCard({ club }: { club: Club }) {
     <Card className="space-y-3 p-4" data-testid="lights-arrival-card">
       <div>
         <Label className="text-xs font-semibold">6. Court lights and arrival check</Label>
-        <p className="text-[10px] text-muted-foreground">Lights are automatic. Arrival checks stay off until you switch them on. Changes save straight away.</p>
+        <p className="text-[10px] text-muted-foreground">Lights are automatic. Arrival checks stay off until you switch them on.</p>
       </div>
 
       <div className="text-[11px] leading-tight">
@@ -123,15 +131,15 @@ export function LightsArrivalCard({ club }: { club: Club }) {
         </p>
       </div>
 
-      <div className="space-y-1 border-t pt-3">
+      <EditLock editing={lock.editing} onEdit={lock.edit} onCancel={lock.cancel} onSave={saveAll} saving={saving} title="court lights and arrival check" className="border-t pt-3">
+      <div className="space-y-1">
         <label className="flex flex-wrap items-center gap-2 text-[11px]">
           Light fee charged to members
           <span className="text-muted-foreground">{symbol}</span>
           <input
-            type="number" min={0} step="0.01" inputMode="decimal" value={fee}
+            type="number" min={0} step="0.01" inputMode="decimal" value={f.fee}
             aria-label="Light fee per hour"
-            onChange={(e) => setFee(e.target.value)} onBlur={saveFee}
-            onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+            onChange={(e) => setF((p) => ({ ...p, fee: e.target.value }))}
             className="h-7 w-20 rounded-md border border-input bg-background px-1 text-xs text-foreground"
           />
           per hour
@@ -154,8 +162,8 @@ export function LightsArrivalCard({ club }: { club: Club }) {
             <label key={court.id} className="flex cursor-pointer items-center gap-2 text-[11px]">
               <input
                 type="checkbox"
-                checked={!!court.arrival_check_enabled}
-                onChange={(e) => toggleCourt(court, e.target.checked)}
+                checked={!!f.courts[court.id]}
+                onChange={(e) => setF((p) => ({ ...p, courts: { ...p.courts, [court.id]: e.target.checked } }))}
                 aria-label={`${court.name}: check that players arrive`}
               />
               {court.name}
@@ -174,24 +182,23 @@ export function LightsArrivalCard({ club }: { club: Club }) {
             <label className="flex flex-wrap items-center gap-2 text-[11px]">
               Minutes after the booking's start time before we check
               <input
-                type="number" min={ARRIVAL_GRACE_MIN} max={ARRIVAL_GRACE_MAX} inputMode="numeric" value={minutes}
+                type="number" min={ARRIVAL_GRACE_MIN} max={ARRIVAL_GRACE_MAX} inputMode="numeric" value={f.minutes}
                 aria-label="Minutes to wait after the start time"
-                onChange={(e) => setMinutes(e.target.value)} onBlur={saveMinutes}
-                onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+                onChange={(e) => setF((p) => ({ ...p, minutes: e.target.value }))}
                 className="h-7 w-14 rounded-md border border-input bg-background px-1 text-xs text-foreground"
               />
               <span className="text-[10px] text-muted-foreground">({ARRIVAL_GRACE_MIN}–{ARRIVAL_GRACE_MAX})</span>
             </label>
             <p className="text-[10px] text-muted-foreground">
-              Example: a 18:00 booking is checked at {`18:${String(clampGraceMinutes(minutes)).padStart(2, "0")}`}. If neither player is at the club by then, this happens:
+              Example: a 18:00 booking is checked at {`18:${String(clampGraceMinutes(f.minutes)).padStart(2, "0")}`}. If neither player is at the club by then, this happens:
             </p>
             <label className="flex items-center justify-between gap-3 text-[11px]">
               Switch the lights off if nobody arrives
               <Switch
                 aria-label="Switch the lights off if nobody arrives"
-                checked={c.arrival_lights_off !== false || c.arrival_release_slot !== false}
-                disabled={updateClub.isPending || c.arrival_release_slot !== false}
-                onCheckedChange={(on) => saveClub({ arrival_lights_off: on }, on ? "Lights will be switched off" : "Lights stay on")}
+                checked={f.lightsOff || f.release}
+                disabled={f.release}
+                onCheckedChange={(on) => setF((p) => ({ ...p, lightsOff: on }))}
               />
             </label>
             <label className="flex items-start justify-between gap-3 text-[11px]">
@@ -204,9 +211,8 @@ export function LightsArrivalCard({ club }: { club: Club }) {
               </span>
               <Switch
                 aria-label="Open the slot for other members"
-                checked={c.arrival_release_slot !== false}
-                disabled={updateClub.isPending}
-                onCheckedChange={(on) => saveClub({ arrival_release_slot: on }, on ? "Slots will be opened for others" : "Bookings are kept")}
+                checked={f.release}
+                onCheckedChange={(on) => setF((p) => ({ ...p, release: on }))}
               />
             </label>
 
@@ -216,8 +222,7 @@ export function LightsArrivalCard({ club }: { club: Club }) {
                 <label key={o.value} className="flex cursor-pointer items-center gap-2 text-[11px]">
                   <input
                     type="radio" name="arrival-penalty-scope" value={o.value} checked={scope === o.value}
-                    disabled={updateClub.isPending}
-                    onChange={() => saveClub({ arrival_penalty_scope: o.value }, o.saved)}
+                    onChange={() => setF((p) => ({ ...p, scope: o.value }))}
                   />
                   {o.label}
                 </label>
@@ -228,13 +233,17 @@ export function LightsArrivalCard({ club }: { club: Club }) {
                   : scope === "none"
                     ? "The amount comes from your no-show penalty."
                     : "Nothing is charged yet: penalties are switched off or the no-show penalty is 0."}{" "}
-                <button type="button" className="underline" onClick={openPenalties}>Set it under Late cancellations &amp; penalties</button>
+                <Link to={{ search: penaltiesSearch }} replace className="pointer-events-auto underline">Set it under Late cancellations &amp; penalties</Link>
               </p>
             </fieldset>
           </div>
         )}
+      </div>
+      </EditLock>
 
-        {anyCourt && today.length > 0 && (
+      <div className="space-y-2">
+
+        {savedAny && today.length > 0 && (
           <div className="space-y-1" data-testid="arrival-today">
             <p className="text-[11px] font-medium">Today and yesterday</p>
             {today.map((row) => {

@@ -1,12 +1,10 @@
 // Public pay-link for an issued, unpaid invoice (no login needed).
-// GET ?i=<fee_payment_id>&t=<signed token>  ->  302 to PayFast checkout.
-// The amount always comes from the invoice row; settlement happens via payfast-itn.
+// GET ?i=<fee_payment_id>&t=<signed token>  ->  302 to the club's card provider (Stitch or PayFast).
+// The amount always comes from the invoice row; settlement happens via the provider's own callback.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { gatewayEnabled, resolveGatewayCreds } from "../_shared/gateway-creds.ts";
+import { resolveGatewayCreds } from "../_shared/gateway-creds.ts";
 import { PAYFAST_LIVE_PROCESS, PAYFAST_SANDBOX_PROCESS, isSandboxCreds, pfEncode, pfSignature } from "../_shared/payfast.ts";
-import { verifyInvoicePayToken } from "../_shared/invoice-pay-token.ts";
-
-const UUID = /^[0-9a-f-]{36}$/i;
+import { payNowGateway, resolveInvoicePay } from "../_shared/invoice-pay.ts";
 
 function page(title: string, msg: string, status = 200) {
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
@@ -22,29 +20,37 @@ Deno.serve(async (req) => {
     const url = new URL(req.url);
     const id = url.searchParams.get("i") || "";
     const token = url.searchParams.get("t") || "";
-    if (!UUID.test(id) || !(await verifyInvoicePayToken(id, token))) {
-      return page("Link not valid", "This payment link is not valid. Please sign in to the app and pay from My Account.", 400);
-    }
-
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-    const { data: fee } = await admin
-      .from("club_member_fee_payments")
-      .select("id, amount, paid, fee_label, invoice_number, invoice_issued_at, club_member_id, club_members:club_member_id ( id, name, email, user_id, club_id )")
-      .eq("id", id)
-      .maybeSingle();
-    const cm: any = fee?.club_members;
-    if (!fee || !cm) return page("Invoice not found", "We could not find this invoice.", 404);
-    if (fee.paid) return page("Already paid", "Thank you — this invoice has already been paid.");
-    if (!fee.invoice_issued_at) return page("Not available", "This invoice is not open for payment yet.", 400);
-    const amt = Number(fee.amount);
-    if (!(amt > 0)) return page("Nothing to pay", "There is no amount due on this invoice.");
+    const inv = await resolveInvoicePay(admin, id, token);
+    if (!inv.ok) return page(inv.title, inv.error, inv.status);
+    const cm = inv.member;
+    const fee = { id: inv.fee.id };
+    const amt = inv.fee.amount;
 
     const { data: club } = await admin
       .from("clubs").select("id, name, subdomain, payment_gateway, payment_gateways, currency_code")
       .eq("id", cm.club_id).maybeSingle();
-    if (!club || !gatewayEnabled(club, "payfast")) {
+    const gateway = payNowGateway(club);
+    if (!club || !gateway) {
       return page("Online payment unavailable", "Online payment is not set up for this club. Please pay by EFT using the details in your invoice email.", 400);
     }
+    const origin = club.subdomain ? `https://${club.subdomain}.squashhub.co.za` : "https://squashhub.co.za";
+
+    // Stitch clubs: the once-off payment function builds the secure card page from the same invoice.
+    if (gateway === "stitch") {
+      const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/stitch-create-payment`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: Deno.env.get("SUPABASE_ANON_KEY")! },
+        body: JSON.stringify({ invoice_id: id, invoice_token: token, method: "card", return_url: `${origin}/my-account` }),
+      });
+      const out = await r.json().catch(() => ({}));
+      if (!out?.redirect_url) {
+        console.error("invoice-pay stitch failed", r.status, out?.error);
+        return page("Online payment unavailable", "We could not open the secure payment page. Please try again in a moment, or pay by EFT using the details in your invoice email.", 502);
+      }
+      return new Response(null, { status: 302, headers: { Location: String(out.redirect_url) } });
+    }
+
     const { data: secrets } = await admin.from("club_secrets").select("payment_gateway_credentials").eq("club_id", club.id).maybeSingle();
     const creds = resolveGatewayCreds(secrets?.payment_gateway_credentials, "payfast");
     const merchantId = (creds.merchant_id || "").trim();
@@ -53,7 +59,7 @@ Deno.serve(async (req) => {
       return page("Online payment unavailable", "Please pay by EFT using the details in your invoice email.", 400);
     }
 
-    const description = `${fee.fee_label}${fee.invoice_number ? ` (${fee.invoice_number})` : ""}`;
+    const description = inv.fee.description;
     const { data: session, error } = await admin.from("payfast_payment_sessions").insert({
       club_id: club.id,
       club_member_id: cm.id,
@@ -67,7 +73,6 @@ Deno.serve(async (req) => {
     }).select("id").single();
     if (error || !session) return page("Something went wrong", "Please try again in a moment.", 500);
 
-    const origin = club.subdomain ? `https://${club.subdomain}.squashhub.co.za` : "https://squashhub.co.za";
     const fields: Array<[string, string]> = [
       ["merchant_id", merchantId],
       ["merchant_key", merchantKey],

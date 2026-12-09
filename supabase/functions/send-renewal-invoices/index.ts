@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { invoicePayUrl, invoiceRecurringUrl } from '../_shared/invoice-pay-token.ts'
+import { payNowGateway } from '../_shared/invoice-pay.ts'
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
 import { buildInvoicePdf } from './invoice-pdf.ts'
 import { sendAppEmail } from '../_shared/send-app-email.ts'
@@ -119,7 +120,7 @@ Deno.serve(async (req) => {
     const accountUrl = club.subdomain ? `https://${club.subdomain}.squashhub.co.za/my-account` : 'https://squashhub.co.za/my-account'
 
     try {
-      const payNowUrl = club.payment_gateway ? await invoicePayUrl(r.id, club.subdomain) : undefined
+      const payNowUrl = payNowGateway(club) ? await invoicePayUrl(r.id, club.subdomain) : undefined
       // Private link to set up the monthly payment without signing in (needs the member's own login to exist).
       const recurringSetupUrl = recurringLabel && cm.user_id ? await invoiceRecurringUrl(r.id, club.subdomain) : undefined
       let attachments: { filename: string; content: Uint8Array }[] | undefined

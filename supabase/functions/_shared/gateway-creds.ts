@@ -46,3 +46,11 @@ export function resolveGatewayCreds(
   }
   return flat;
 }
+
+const PAY_NOW = ["stitch", "payfast"];
+
+/** The card provider a Pay now link uses: the club's main provider when it can take
+ *  once-off payments, otherwise the first additional one that can. */
+export function payNowGateway(club: ClubGatewayRow | null | undefined): string | null {
+  return enabledGateways(club).map((g) => g.toLowerCase()).find((g) => PAY_NOW.includes(g)) ?? null;
+}

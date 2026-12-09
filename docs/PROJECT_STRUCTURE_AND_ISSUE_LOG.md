@@ -5669,3 +5669,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 
 ## 2026-12-09 — Members page showed unsent draft invoices as money owed
 - Deon: Elsie Morkel and others showed R2,580 owing with an empty statement. `MemberPaymentStatus` and the totals line in `MembersTab.tsx` fall back to fee rows when a member has no debtors ledger lines; that fallback included renewal rows with no `invoice_issued_at` (generated, not sent; they post to the ledger only when sent). 102 Uitsig members affected, 47 at R2,580. Fix: `isUnsentRenewalDraft` excludes them in both places. Members with ledger lines were always shown from the ledger.
+
+### 9 Dec 2026 — Invoice email "Pay now" said "Online payment unavailable" at Stitch clubs
+- Cause: `invoice-pay` only built a PayFast checkout; Uitsig's provider is Stitch.
+- Fix: `payNowGateway` picks the club's active once-off provider; Stitch goes through a new `invoice_id` branch in `stitch-create-payment` (member, amount and fee from the saved invoice; signed link is the proof); PayFast path unchanged. `send-renewal-invoices` only adds the button when such a provider exists.
+- Checked: Lazelle's link redirects to the Stitch card page for R2,580 (fee purpose, her fee id); altered token refused; browser-supplied amount/member ignored. No card was entered.

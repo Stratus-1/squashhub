@@ -6,7 +6,7 @@ const TOKEN = /^[0-9a-f]{40}$/i;
 
 // Landing page for invoice email "Pay online now" links. Hosted on the club's own
 // squashhub.co.za address so corporate email scanners don't block it; the member
-// presses the button to continue to the secure PayFast checkout.
+// presses the button to continue to the club's secure card payment page.
 export default function PayInvoice() {
   const [params] = useSearchParams();
   const i = params.get("i") || "";
@@ -21,7 +21,7 @@ export default function PayInvoice() {
         {valid ? (
           <>
             <p className="text-sm text-muted-foreground">
-              You'll be taken to PayFast's secure checkout. The amount comes from your invoice.
+              You'll be taken to the secure card payment page. The amount comes from your invoice.
             </p>
             <Button asChild className="w-full">
               <a href={href} rel="noopener">Continue to secure payment</a>

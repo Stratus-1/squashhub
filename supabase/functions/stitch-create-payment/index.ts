@@ -16,6 +16,7 @@ const STITCH_TOKEN_URL = "https://secure.stitch.money/connect/token";
 const STITCH_API_BASE = "https://api.stitch.money/v2";
 const PUBLIC_APP_ORIGIN = "https://www.squashhub.co.za";
 
+import { resolveInvoicePay } from "../_shared/invoice-pay.ts";
 import { routeTournamentToHost } from "../_shared/tournament-host-billing.ts";
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -28,7 +29,9 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const {
       method = "paybybank",
-      fee_ids = [], description, return_url,
+      description, return_url,
+      // Invoice email "Pay now" link (no sign-in): the signed link is the proof.
+      invoice_id = null, invoice_token = null,
       // Guest path: an invitee who answered by WhatsApp link and has no login
       // may still pay their own tournament entry. The invitation token (plus
       // the same surname / last-4-digits check used to accept) is the proof.
@@ -36,7 +39,7 @@ Deno.serve(async (req) => {
       // Step-by-Step organiser-made doubles: "partner" = pay my partner's fee, "both" = mine + partner's.
       pay_scope = null,
     } = body || {};
-    let { club_id, club_member_id, amount, purpose, champ_registration_id = null } = body || {};
+    let { club_id, club_member_id, amount, purpose, champ_registration_id = null, fee_ids = [] } = body || {};
 
     const admin = createClient(SUPABASE_URL, SERVICE_KEY);
 
@@ -45,7 +48,15 @@ Deno.serve(async (req) => {
     let hostRouted = false;
     let sessionMeta: Record<string, unknown> | null = null;
 
-    if (pay_scope === "partner" || pay_scope === "both") {
+    if (invoice_id) {
+      // Member, club, amount and the fee settled all come from the saved invoice, never the browser.
+      const inv = await resolveInvoicePay(admin, String(invoice_id), String(invoice_token || ""));
+      if (!inv.ok) return json({ error: inv.error }, 200);
+      inviteContext = { description: inv.fee.description };
+      club_id = inv.member.club_id; club_member_id = inv.member.id; amount = inv.fee.amount;
+      purpose = "fee"; fee_ids = [inv.fee.id]; champ_registration_id = null;
+      userId = inv.member.user_id;
+    } else if (pay_scope === "partner" || pay_scope === "both") {
       let callerId: string | null = null;
       if (authHeader) {
         const userClient = createClient(SUPABASE_URL, ANON_KEY, { global: { headers: { Authorization: authHeader } } });

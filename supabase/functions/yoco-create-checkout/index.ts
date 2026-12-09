@@ -1,4 +1,5 @@
 // Creates a Yoco checkout for a member: fee payment or wallet top-up.
+import { callerMayPayOnceOff } from "../_shared/mandate-payer.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { routeTournamentToHost } from "../_shared/tournament-host-billing.ts";
 import { gatewayEnabled, resolveGatewayCreds } from "../_shared/gateway-creds.ts";
@@ -79,7 +80,7 @@ Deno.serve(async (req) => {
       .select("id, club_id, user_id")
       .eq("id", club_member_id)
       .maybeSingle();
-    if (memberErr || !member || member.club_id !== club_id || (!hostRouted && member.user_id !== userId)) {
+    if (memberErr || !member || member.club_id !== club_id || (!hostRouted && !(await callerMayPayOnceOff(admin, member, userId, purpose)))) {
       return json({ error: "Member not found or not yours" }, 403);
     }
 

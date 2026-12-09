@@ -2,6 +2,7 @@
 // Stitch Express REST API: https://express.stitch.money/api/v1/
 // This is a separate product from Stitch Enterprise (GraphQL). Most accounts
 // are provisioned as Express — Enterprise requires a separate contract.
+import { callerMayPayOnceOff } from "../_shared/mandate-payer.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { gatewayEnabled, resolveGatewayCreds } from "../_shared/gateway-creds.ts";
 
@@ -170,7 +171,7 @@ Deno.serve(async (req) => {
       .select("id, club_id, user_id, name, email, phone, club_member_number")
       .eq("id", club_member_id).maybeSingle();
     if (memberErr) console.error("member lookup error", memberErr);
-    if (!member || member.club_id !== club_id || (!inviteContext && !hostRouted && member.user_id !== userId)) {
+    if (!member || member.club_id !== club_id || (!inviteContext && !hostRouted && !(await callerMayPayOnceOff(admin, member, userId, purpose)))) {
       return json({ error: "Member not found or not yours" }, 200);
     }
 

@@ -27,3 +27,20 @@ export async function activeUnderAnotherLogin(
     .eq("club_member_id", memberId).eq("status", "active").neq("user_id", callerId).limit(1);
   return !!data?.length;
 }
+
+// Once-off card payments: pay-fees access covers the member's fees and account balance only,
+// never tournament entries, visitor fees or other purposes.
+export function delegatePurposeAllowed(purpose: unknown): boolean {
+  return purpose === "fee" || purpose === "topup";
+}
+
+export async function callerMayPayOnceOff(
+  admin: { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown }> },
+  member: { id: string; user_id: string | null },
+  callerId: string | null | undefined,
+  purpose: unknown,
+): Promise<boolean> {
+  if (!callerId) return false;
+  if (member.user_id === callerId) return true;
+  return delegatePurposeAllowed(purpose) && await callerMayPayFor(admin, member, callerId);
+}

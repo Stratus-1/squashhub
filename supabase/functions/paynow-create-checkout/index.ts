@@ -1,6 +1,7 @@
 // Creates a Paynow (Zimbabwe) transaction for a member: fee payment, wallet
 // top-up or tournament entry. Paynow hosts the checkout (EcoCash, OneMoney,
 // InnBucks, Zimswitch, Visa/Mastercard) and redirects back to returnurl.
+import { callerMayPayOnceOff } from "../_shared/mandate-payer.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { paynowHash, parsePaynowMessage } from "../_shared/paynow.ts";
 import { routeTournamentToHost } from "../_shared/tournament-host-billing.ts";
@@ -78,7 +79,7 @@ Deno.serve(async (req) => {
       .select("id, club_id, user_id")
       .eq("id", club_member_id)
       .maybeSingle();
-    if (!member || member.club_id !== club_id || (!hostRouted && member.user_id !== userId)) {
+    if (!member || member.club_id !== club_id || (!hostRouted && !(await callerMayPayOnceOff(admin, member, userId, purpose)))) {
       return json({ error: "Member not found or not yours" }, 403);
     }
 

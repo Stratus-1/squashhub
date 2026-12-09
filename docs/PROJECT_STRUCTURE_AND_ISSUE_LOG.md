@@ -5656,3 +5656,6 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ## 2026-12-09 — "Switch to monthly card payment" Set up button gave Page not found
 - Deon (viewing his daughter Lazelle at Uitsig) pressed Set up on the home-page monthly card payment prompt and got the 404 page. Cause: `DebitOrderPromptCard` navigated to `/account#payment-methods`, a route that does not exist; unrelated to viewing as another member. Fixed to `/my-account#recurring-payments`. No mandate was created at Uitsig; the mandate flow itself is unchanged.
 - Note: `stitch-create-mandate` only accepts the member's own login (`club_members.user_id`), so a recurring payment cannot be set up while viewing another member.
+
+## 2026-12-09 — Annual fee invoice email: clear monthly card payment steps
+- Owner asked for the invoice email to explain how to activate a monthly payment. The "Prefer to pay monthly" block in `membership-renewal-invoice.tsx` now reads "Prefer to pay monthly by card?" with numbered steps (log on, My Account, Set up monthly card payment) and a link. Still shown only when `recurringOffer` allows it (club gateway + switch + fee category Recurring). Redeployed `send-renewal-invoices` and `preview-transactional-email`. No email sent.

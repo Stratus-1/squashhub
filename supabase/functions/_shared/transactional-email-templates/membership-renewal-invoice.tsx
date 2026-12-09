@@ -93,11 +93,20 @@ const Email = ({
 
         {recurringLabel && (
           <>
-            <Heading as="h2" style={h2}>Prefer to pay monthly?</Heading>
+            <Heading as="h2" style={h2}>Prefer to pay monthly by card?</Heading>
             <Text style={text}>
-              You can spread this fee over monthly payments by {recurringLabel}. Sign in, go to <strong>My Account</strong> and
-              choose <strong>Recurring payments</strong>{recurringUrl ? <>: <a href={recurringUrl} style={{ color: '#1E3A5F' }}>set up monthly payments</a></> : null}.
+              You can pay this fee in monthly instalments by card instead of all at once. To activate your monthly payment:
             </Text>
+            <Text style={text}>
+              1. Log on to SquashHub.<br />
+              2. Go to <strong>My Account</strong>.<br />
+              3. Choose <strong>Set up monthly card payment</strong> and follow the steps.
+            </Text>
+            {recurringUrl && (
+              <Text style={text}>
+                <a href={recurringUrl} style={{ color: '#1E3A5F' }}>Open My Account to set up your monthly payment</a>
+              </Text>
+            )}
             {earlyBonusPercent && earlyBonusPayBy && (
               <Text style={muted}>
                 The early payment bonus applies only when the full fee is paid by {earlyBonusPayBy}; monthly payments do not earn it.

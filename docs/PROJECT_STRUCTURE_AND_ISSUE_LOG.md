@@ -5666,3 +5666,6 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - `recurringOffer` moved to `_shared/recurring-offer.ts` (re-exported from `renewal-notes.ts`). Test copies from `send-renewal-invoices` return their links to the finance administrator who sent them.
 - Checks: 8 unit tests; signed-out browser check with a real link; tampered token, extended expiry, disallowed months, wrong gateway and no-link signed-out calls refused; browser-supplied amount/member ignored (R430 = R2,580 ÷ 6 for the invoice's member). One pending test arrangement created and cancelled by id. Not checked: card entry, Stitch return redirect, activation webhook.
 - Known gap left as is: `invoice-pay` ("Pay now online") is PayFast-only although the email shows the button for any gateway.
+
+## 2026-12-09 — Members page showed unsent draft invoices as money owed
+- Deon: Elsie Morkel and others showed R2,580 owing with an empty statement. `MemberPaymentStatus` and the totals line in `MembersTab.tsx` fall back to fee rows when a member has no debtors ledger lines; that fallback included renewal rows with no `invoice_issued_at` (generated, not sent; they post to the ledger only when sent). 102 Uitsig members affected, 47 at R2,580. Fix: `isUnsentRenewalDraft` excludes them in both places. Members with ledger lines were always shown from the ledger.

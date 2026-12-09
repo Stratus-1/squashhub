@@ -505,3 +505,10 @@
 - [ ] Real card test by Willem/Deon on Lazelle's invoice (card step, return page and activation not checked by the agent).
 - [ ] Open: "Pay now online" button in the email only works at PayFast clubs; at Stitch clubs (e.g. Uitsig) it shows "Online payment unavailable". Not changed; awaiting Willem.
 - [ ] Open: members without a SquashHub login get no button (a monthly arrangement must belong to a login).
+
+## Uitsig members showing R2,580 owing (9 Dec 2026)
+- [x] Deon: members (e.g. Elsie Morkel, JP Pretorius) showed R2,580 owing with an empty statement. Cause: for members with no ledger lines the Members page added up fee rows, including their own generated-but-unsent 2027 draft invoice (102 Uitsig members, 47 at R2,580); not Lazelle's data. Drafts are now left out of the member balance and the totals line. Checked signed in at Uitsig: Elsie R0, Lazelle R2,577 (matches her ledger). No account changed.
+
+## Lazelle's test invoice with the recurring button (9 Dec 2026)
+- [x] Test copy of INV-2027-00226 sent to Willem (willemp75@gmail.com) with both buttons.
+- [ ] Copies to Lazelle (lazelle@live.co.za) and Deon (groenewald.deon917@gmail.com) are held: the club address (uit.squashhub.co.za) only gets the new `/setup-recurring` page after this turn's code reaches it, so the button would show "Page not found" until then. Send on Willem's word once his own copy's button opens.

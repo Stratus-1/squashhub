@@ -65,6 +65,7 @@ interface FeePaymentRow {
   fee_label: string;
   amount: number;
   paid: boolean;
+  invoice_issued_at?: string | null;
 }
 
 interface ExpectedFee {
@@ -167,6 +168,9 @@ function computeClubPayableFees(
     .map(p => ({ fee_type: p.fee_type, fee_label: p.fee_label, amount: p.amount, existing: p }));
 }
 
+const isUnsentRenewalDraft = (f: ExpectedFee) =>
+  f.fee_type === "renewal" && !!f.existing && !f.existing.paid && !f.existing.invoice_issued_at;
+
 function MemberPaymentStatus({ fees, glBilled, glPaid, onOpenStatement }: {
   fees: ExpectedFee[];
   /** Actual debtors billed for this member (sum of debit on debtors GL). */
@@ -179,7 +183,9 @@ function MemberPaymentStatus({ fees, glBilled, glPaid, onOpenStatement }: {
   const { format } = useClubCurrency();
   const hasGl = (glBilled ?? 0) > 0 || (glPaid ?? 0) > 0;
   if (fees.length === 0 && !hasGl) return <span className="text-[10px] text-muted-foreground italic">No fees</span>;
-  const feeTotal = fees.reduce((s, f) => s + f.amount, 0);
+  // A renewal invoice that has been generated but not yet sent is not owed yet: it reaches the
+  // member's account (and statement) only when it is sent.
+  const feeTotal = fees.filter((f) => !isUnsentRenewalDraft(f)).reduce((s, f) => s + f.amount, 0);
   // Prefer real GL numbers so this matches the Member Statement exactly.
   const total = hasGl ? (glBilled ?? 0) : feeTotal;
   const paid = typeof glPaid === "number" ? glPaid : 0;
@@ -484,7 +490,7 @@ export function MembersTab({ clubId }: { clubId: string }) {
     queryFn: async () => {
       if (memberIds.length === 0) return [];
       const { data, error } = await fromExt("club_member_fee_payments")
-        .select("id, club_member_id, fee_type, fee_label, amount, paid")
+        .select("id, club_member_id, fee_type, fee_label, amount, paid, invoice_issued_at")
         .in("club_member_id", memberIds)
         .order("created_at", { ascending: false });
       if (error) throw error;
@@ -1020,7 +1026,8 @@ export function MembersTab({ clubId }: { clubId: string }) {
       totalExpected += gl.billed;
       totalPaid += gl.paid;
     } else {
-      const fees = getFeesForMember(m);
+      // Unsent draft invoices are not owed yet (same rule as each member's balance).
+      const fees = getFeesForMember(m).filter((f) => !isUnsentRenewalDraft(f));
       totalExpected += fees.reduce((s, f) => s + f.amount, 0);
       totalPaid += fees.filter(f => f.existing?.paid).reduce((s, f) => s + f.amount, 0);
     }

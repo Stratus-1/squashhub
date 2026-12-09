@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from "react";
 import { holdsChairOffice } from "@/lib/chairman-permissions";
-import { restoredMemberId } from "@/lib/member-view-selection";
+import { canInspectAnyMember, restoredMemberId } from "@/lib/member-view-selection";
 import { useAuth } from "@/contexts/AuthContext";
 import { useClubContext } from "@/contexts/ClubContext";
 import { useMyClub } from "@/hooks/use-club";
@@ -136,6 +136,21 @@ export function MemberProvider({ children }: { children: ReactNode }) {
         }
         setIsAdmin(adminRole);
 
+        // The Members eye is also available to view-only Members permission holders
+        // (for example the Treasurer). This loads identities for inspection only;
+        // isAdmin stays false and all server-side permissions remain unchanged.
+        let membersView = false;
+        if (!adminRole && myMembership) {
+          const { data, error } = await (supabase.rpc as any)("has_club_permission", {
+            _user_id: user.id,
+            _club_id: club.id,
+            _slug: "members.view",
+          });
+          if (error) console.warn("[MemberContext] Member inspection permission unavailable:", error.message);
+          else membersView = data === true;
+        }
+        const mayInspectMembers = canInspectAnyMember(adminRole, membersView);
+
         let linked: LinkedMember[] = [];
         // Only aggregate email-matched (family) accounts when the current user
         // actually has their OWN membership row at this club. Otherwise (e.g.
@@ -164,7 +179,7 @@ export function MemberProvider({ children }: { children: ReactNode }) {
         }
         setLinkedMembers(linked);
 
-        if (adminRole) {
+        if (mayInspectMembers) {
           const { data: all, error: allErr } = await fromExt("club_members")
             .select("id, name, email, club_member_number, gender, user_id, person_id")
             .eq("club_id", club.id)

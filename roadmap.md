@@ -490,3 +490,6 @@
 ## Deon fee-change error and invoice count (9 Dec 2026)
 - [x] Correct scoped renewal approval so Fees holders retain the approved category; temporary-member regression covers scoped, unscoped, wrong-member and unauthorised edits and role protection. No real category changes.
 - [x] Explain Uitsig’s 200 invoices from actual category counts; no generation cap. Premium Per Month (one member) not invoiced; no new invoice generated.
+
+## Deon member eye view (9 Dec 2026)
+- [ ] Let Members view-only users open the existing eye/member inspection without granting full admin; verify the viewed member and return-to-self behaviour.

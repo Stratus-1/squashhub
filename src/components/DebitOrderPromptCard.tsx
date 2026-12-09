@@ -124,7 +124,7 @@ export default function DebitOrderPromptCard({ clubMemberId }: { clubMemberId: s
               : "Set up automatic monthly card payments once and never miss a club fee again."}
           </p>
           <div className="mt-2 flex gap-2">
-            <Button size="sm" className="h-7 text-xs" onClick={() => navigate("/account#payment-methods")}>Set up</Button>
+            <Button size="sm" className="h-7 text-xs" onClick={() => navigate("/my-account#recurring-payments")}>Set up</Button>
             <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={dismiss}>Not now</Button>
           </div>
         </div>

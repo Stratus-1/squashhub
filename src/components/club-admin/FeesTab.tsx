@@ -26,6 +26,7 @@ import { EarlyPaymentBonusCard } from "./EarlyPaymentBonusCard";
 import { useClubCurrency } from "@/hooks/use-currency";
 import { useFreeLightsCanManage, useFreeLightsView } from "@/hooks/use-free-lights";
 import { FREE_LIGHTS_DORMANT_NOTE } from "./FreeLightsControls";
+import { CommitteeTypeCheck } from "./CommitteeTypeCheck";
 import { SetupSteps, SetupStepNav, type SetupStep } from "./setup/SetupSteps";
 import { NextSeasonFeesDialog } from "./NextSeasonFeesDialog";
 import { defaultRateSeason, nextFeeSeason, feeChangesInSeason, feeHistorySeasons, feeKindLabel, feesAsAtSeason, type FeeHistoryRow } from "@/lib/finance/fee-history";
@@ -333,6 +334,8 @@ export function FeesTab({ clubId, tenantType = "club" }: { clubId: string; tenan
             {!viewingPastFees && <Button disabled={!canEditFees} size="sm" onClick={() => setAddOpen(true)}><Plus className="w-4 h-4 mr-1" />Add Fee</Button>}
           </div>
         </div>
+
+        {!isAssociation && !viewingPastFees && <div className="mb-3"><CommitteeTypeCheck clubId={clubId} /></div>}
 
         {viewingPastFees && (
           <Card className="overflow-hidden">

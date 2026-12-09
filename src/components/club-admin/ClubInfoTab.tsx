@@ -19,6 +19,7 @@ import { ClubQrShareCard } from "./ClubQrShareCard";
 import { SetupField } from "./setup/SetupField";
 import { SetupSteps, SetupStepNav, type SetupStep } from "./setup/SetupSteps";
 import { FreeLightsFeesNote } from "./FreeLightsControls";
+import { CommitteeTypeCheck } from "./CommitteeTypeCheck";
 import { useQueryClient } from "@tanstack/react-query";
 
 export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
@@ -298,6 +299,7 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
             <p className="text-xs text-muted-foreground">
               When the Club Committee membership type is switched on under Fees, the people chosen here are moved to it automatically when you save. If it is switched off, they keep their own membership type.
             </p>
+            <CommitteeTypeCheck clubId={clubId} />
             <FreeLightsFeesNote clubId={clubId} />
           </div>
         </SetupSection>

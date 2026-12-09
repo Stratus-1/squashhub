@@ -19,6 +19,7 @@ import { ClubQrShareCard } from "./ClubQrShareCard";
 import { SetupField } from "./setup/SetupField";
 import { SetupSteps, SetupStepNav, type SetupStep } from "./setup/SetupSteps";
 import { FreeLightsFeesNote } from "./FreeLightsControls";
+import { useQueryClient } from "@tanstack/react-query";
 
 export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
   const updateClub = useUpdateClub();
@@ -87,6 +88,7 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
     }
   };
 
+  const qc = useQueryClient();
   const save = async (sectionKey: string, fields: string[]) => {
     try {
       const payload: any = { id: club.id };
@@ -97,6 +99,7 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
       });
       await updateClub.mutateAsync(payload);
       setEditing(p => ({ ...p, [sectionKey]: false }));
+      if (sectionKey === "bearers") qc.invalidateQueries({ queryKey: ["club-members"] });
       toast.success("Saved");
     } catch (err: any) {
       toast.error(err.message || "Failed to save");
@@ -292,6 +295,9 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
                 Show office bearers on the public club landing page
               </Label>
             </div>
+            <p className="text-xs text-muted-foreground">
+              When the Club Committee membership type is switched on under Fees, the people chosen here are moved to it automatically when you save. If it is switched off, they keep their own membership type.
+            </p>
             <FreeLightsFeesNote clubId={clubId} />
           </div>
         </SetupSection>

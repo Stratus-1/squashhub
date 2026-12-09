@@ -8686,6 +8686,8 @@ export type Database = {
           billing_exempt: boolean
           club_id: string
           club_member_number: string | null
+          committee_fee_auto_at: string | null
+          committee_prev_fee_category_id: string | null
           cross_gender_ladder_position: number | null
           email: string | null
           enable_league_association_id: string | null
@@ -8748,6 +8750,8 @@ export type Database = {
           billing_exempt?: boolean
           club_id: string
           club_member_number?: string | null
+          committee_fee_auto_at?: string | null
+          committee_prev_fee_category_id?: string | null
           cross_gender_ladder_position?: number | null
           email?: string | null
           enable_league_association_id?: string | null
@@ -8809,6 +8813,8 @@ export type Database = {
           billing_exempt?: boolean
           club_id?: string
           club_member_number?: string | null
+          committee_fee_auto_at?: string | null
+          committee_prev_fee_category_id?: string | null
           cross_gender_ladder_position?: number | null
           email?: string | null
           enable_league_association_id?: string | null
@@ -8865,6 +8871,13 @@ export type Database = {
             columns: ["club_id"]
             isOneToOne: false
             referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_members_committee_prev_fee_category_id_fkey"
+            columns: ["committee_prev_fee_category_id"]
+            isOneToOne: false
+            referencedRelation: "member_fee_categories"
             referencedColumns: ["id"]
           },
           {
@@ -25112,6 +25125,10 @@ export type Database = {
           results: number
         }[]
       }
+      _committee_fee_set: {
+        Args: { _club: string; _member: string; _reason: string; _to: string }
+        Returns: boolean
+      }
       _contact_fixture_opponents: {
         Args: { p_fixture: string; p_kind: string; p_members: string[] }
         Returns: {
@@ -30856,6 +30873,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      sync_committee_fee_category: { Args: { _club: string }; Returns: number }
       take_tournament_snapshot: {
         Args: { _label: string; _tid: string }
         Returns: string

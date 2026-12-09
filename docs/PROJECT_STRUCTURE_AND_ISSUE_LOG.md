@@ -5704,3 +5704,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Request: clubs such as Uitsig charge a separate monthly fee (Premium R2,580 once-off, R235 per month) rather than the annual fee divided by 12.
 - Change: `member_fee_categories.monthly_fee` (optional; empty = annual ÷ 12), editable on Fees under "Eligible for recurring payment"; My Account, the invoice email link (`invoice-recurring`, both create-mandate functions) and the invoice email use monthly fee × 12 spread over the chosen months. Trigger `trg_mandate_apply_monthly_rate` raises the unpaid renewal invoice to that total once when the recurring payment becomes active (migration 0629; rolled-back self-check 0630).
 - Data: Uitsig monthly fees set (Scholar 95, Student 105, Day 168, Pensioner 190, Premium 235; Business upfront only).
+
+### 9 Dec 2026 — Office bearers follow the Club Committee membership type
+- Request: when office bearers are chosen, move them to Club Committee automatically if that type is active under Fees; otherwise leave them on their own type.
+- Change: migration 0634 (`sync_committee_fee_category`, triggers on clubs office-bearer fields and on the committee category's active switch); previous type remembered and restored on leaving office or deactivation; audited as `fee_category_set`. Only the six names on the Office bearers screen count, not Permissions office roles.
+- Data (0635): CSIR's five office bearers moved to Club Committee; Uitsig unchanged (already on it); other clubs have it switched off.
+- Verified by a rolled-back trial at Riverside, Uitsig and CSIR. Not handled: existing invoices are not changed by a move; a saver without rights to change membership types leaves the bearers unmoved.

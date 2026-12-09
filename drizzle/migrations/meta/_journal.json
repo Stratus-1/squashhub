@@ -4439,6 +4439,20 @@
       "when": 1796823248376,
       "tag": "0633_fees_only_free_court_lights",
       "breakpoints": true
+    },
+    {
+      "idx": 634,
+      "version": "7",
+      "when": 1796824162284,
+      "tag": "0634_committee_fee_category_follows_office_bearers",
+      "breakpoints": true
+    },
+    {
+      "idx": 635,
+      "version": "7",
+      "when": 1796824193027,
+      "tag": "0635_apply_committee_fee_sync_existing_clubs",
+      "breakpoints": true
     }
   ]
 }

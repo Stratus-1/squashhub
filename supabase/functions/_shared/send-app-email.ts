@@ -94,7 +94,12 @@ async function trySendViaClubSmtp(args: SendAppEmailArgs): Promise<boolean> {
     ? `<p style="margin:14px auto 0;max-width:600px;font-size:11px;color:#94a3b8;line-height:1.4">${escapeHtml(club.email_disclaimer)}</p>` : ''
   const header = await logoHeader(templateName, clubId)
   if (header) r.html = injectHeader(r.html, header)
-  const html = (sig || disc) && r.html.includes('</body>') ? r.html.replace('</body>', `${sig}${disc}</body>`) : r.html + sig + disc
+  // Match the renewal template's centred 560px column and 24px text inset.
+  // A presentation table keeps this alignment in desktop email clients too.
+  const footer = templateName === 'membership-renewal-invoice' && (sig || disc)
+    ? `<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto"><tbody><tr><td style="padding:0 24px 24px">${sig}${disc}</td></tr></tbody></table>`
+    : sig + disc
+  const html = footer && r.html.includes('</body>') ? r.html.replace('</body>', `${footer}</body>`) : r.html + footer
   const sigText = club?.email_signature_html ? '\n\n--\n' + club.email_signature_html.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').trim() : ''
   const nodemailer = await import('npm:nodemailer@6.9.14')
   const transporter = nodemailer.default.createTransport({

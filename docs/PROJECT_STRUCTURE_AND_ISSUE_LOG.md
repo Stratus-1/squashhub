@@ -5674,3 +5674,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Cause: `invoice-pay` only built a PayFast checkout; Uitsig's provider is Stitch.
 - Fix: `payNowGateway` picks the club's active once-off provider; Stitch goes through a new `invoice_id` branch in `stitch-create-payment` (member, amount and fee from the saved invoice; signed link is the proof); PayFast path unchanged. `send-renewal-invoices` only adds the button when such a provider exists.
 - Checked: Lazelle's link redirects to the Stitch card page for R2,580 (fee purpose, her fee id); altered token refused; browser-supplied amount/member ignored. No card was entered.
+
+### 9 Dec 2026 — Align membership invoice signature with email text
+- Club SMTP appended the signature outside the invoice's centred text column. The renewal invoice footer now uses a centred presentation table matching the template's 560px width and 24px inset; signature content and payment links are unchanged.
+- Checked footer alignment in Chromium at desktop and phone widths without sending an email; delivered mail-client rendering remains untested.

@@ -4390,6 +4390,13 @@
       "when": 1796809603544,
       "tag": "0626_verify_fee_age_move_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 627,
+      "version": "7",
+      "when": 1796812304301,
+      "tag": "0627_set_member_fee_categories_fees_permission",
+      "breakpoints": true
     }
   ]
 }

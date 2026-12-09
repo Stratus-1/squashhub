@@ -27733,6 +27733,10 @@ export type Database = {
           results: number
         }[]
       }
+      club_set_member_fee_categories: {
+        Args: { p_changes: Json; p_club_id: string }
+        Returns: number
+      }
       club_squashhub_lighting: { Args: { _club_id: string }; Returns: boolean }
       club_structure_associations: {
         Args: { _club_id: string }

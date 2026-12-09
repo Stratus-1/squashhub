@@ -41,6 +41,8 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
     secretary_member_id: club.secretary_member_id || "",
     club_captain_member_id: club.club_captain_member_id || "",
     club_manager_member_id: club.club_manager_member_id || "",
+    league_captain_member_id: (club as any).league_captain_member_id || "",
+    general_management_member_id: (club as any).general_management_member_id || "",
     treasurer_member_id: club.treasurer_member_id || "",
     logo_url: club.logo_url || "",
     show_delegates_on_landing: club.show_delegates_on_landing ?? true,
@@ -255,12 +257,12 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
       {step === "bearers" && (
         <SetupSection
           title="Office bearers"
-          description="Chairman, Vice Chairman, Secretary, Club Captain, Club Manager and Treasurer."
+          description="Chairman, Vice Chairman, Secretary, Club Captain, Club Manager, Treasurer, League Captain and General Management."
           complete={!!form.chairman_member_id || !!form.secretary_member_id || !!form.club_captain_member_id || !!form.treasurer_member_id}
           editing={isEditing("bearers")}
           onEdit={() => startEdit("bearers")}
           onCancel={() => cancelEdit("bearers")}
-          onSave={() => save("bearers", ["chairman_member_id", "vice_chairman_member_id", "secretary_member_id", "club_captain_member_id", "club_manager_member_id", "treasurer_member_id", "show_delegates_on_landing"])}
+          onSave={() => save("bearers", ["chairman_member_id", "vice_chairman_member_id", "secretary_member_id", "club_captain_member_id", "club_manager_member_id", "treasurer_member_id", "league_captain_member_id", "general_management_member_id", "show_delegates_on_landing"])}
           saving={updateClub.isPending}
         >
           <div className="space-y-4">
@@ -273,6 +275,8 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
                   <SearchableMemberSelect label="Club Captain" value={form.club_captain_member_id} field="club_captain_member_id" />
                   <SearchableMemberSelect label="Club Manager" value={form.club_manager_member_id} field="club_manager_member_id" />
                   <SearchableMemberSelect label="Treasurer" value={form.treasurer_member_id} field="treasurer_member_id" />
+                  <SearchableMemberSelect label="League Captain" value={form.league_captain_member_id} field="league_captain_member_id" />
+                  <SearchableMemberSelect label="General Management" value={form.general_management_member_id} field="general_management_member_id" />
                 </>
               ) : (
                 <>
@@ -282,6 +286,8 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
                   <SetupField label="Club Captain" editing={false} value={memberName(form.club_captain_member_id)}><span /></SetupField>
                   <SetupField label="Club Manager" editing={false} value={memberName(form.club_manager_member_id)}><span /></SetupField>
                   <SetupField label="Treasurer" editing={false} value={memberName(form.treasurer_member_id)}><span /></SetupField>
+                  <SetupField label="League Captain" editing={false} value={memberName(form.league_captain_member_id)}><span /></SetupField>
+                  <SetupField label="General Management" editing={false} value={memberName(form.general_management_member_id)}><span /></SetupField>
                 </>
               )}
             </div>

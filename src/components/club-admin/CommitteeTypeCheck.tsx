@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useClubMembers } from "@/hooks/use-club";
 import { committeeTypeOutsiders } from "./committee-type-check";
 
-const FIELDS = "chairman_member_id, vice_chairman_member_id, secretary_member_id, treasurer_member_id, club_captain_member_id, club_manager_member_id";
+const FIELDS = "chairman_member_id, vice_chairman_member_id, secretary_member_id, treasurer_member_id, club_captain_member_id, club_manager_member_id, league_captain_member_id, general_management_member_id";
 
 /** Always-current check: who is on the Club Committee membership type without holding an office. */
 export function CommitteeTypeCheck({ clubId }: { clubId: string }) {

@@ -753,6 +753,8 @@ export function MembersTab({ clubId }: { clubId: string }) {
     if ((club as any).club_captain_member_id === memberId) titles.push("Club Captain");
     if ((club as any).club_manager_member_id === memberId) titles.push("Club Manager");
     if ((club as any).treasurer_member_id === memberId) titles.push("Treasurer");
+    if ((club as any).league_captain_member_id === memberId) titles.push("League Captain");
+    if ((club as any).general_management_member_id === memberId) titles.push("General Management");
     return titles.length > 0 ? titles.join(" / ") : null;
   };
 

@@ -25,6 +25,8 @@ export interface Club {
   secretary_member_id?: string;
   club_captain_member_id?: string;
   club_manager_member_id?: string;
+  league_captain_member_id?: string;
+  general_management_member_id?: string;
   treasurer_member_id?: string;
   member_number_prefix?: string;
   member_number_length?: number;

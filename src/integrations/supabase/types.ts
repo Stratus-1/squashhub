@@ -10592,6 +10592,7 @@ export type Database = {
           gateway_fee_pct_card_intl: number | null
           gateway_fee_pct_card_local: number | null
           gateway_fee_pct_wallet: number | null
+          general_management_member_id: string | null
           geo_latitude: number | null
           geo_longitude: number | null
           geo_radius_m: number
@@ -10605,6 +10606,7 @@ export type Database = {
           host_cleaning_fee_cents_per_day: number
           host_court_fee_cents_per_hour: number
           id: string
+          league_captain_member_id: string | null
           league_fee_due_day: number
           league_fee_due_month: number
           league_member_annual_fee: number
@@ -10774,6 +10776,7 @@ export type Database = {
           gateway_fee_pct_card_intl?: number | null
           gateway_fee_pct_card_local?: number | null
           gateway_fee_pct_wallet?: number | null
+          general_management_member_id?: string | null
           geo_latitude?: number | null
           geo_longitude?: number | null
           geo_radius_m?: number
@@ -10787,6 +10790,7 @@ export type Database = {
           host_cleaning_fee_cents_per_day?: number
           host_court_fee_cents_per_hour?: number
           id?: string
+          league_captain_member_id?: string | null
           league_fee_due_day?: number
           league_fee_due_month?: number
           league_member_annual_fee?: number
@@ -10955,6 +10959,7 @@ export type Database = {
           gateway_fee_pct_card_intl?: number | null
           gateway_fee_pct_card_local?: number | null
           gateway_fee_pct_wallet?: number | null
+          general_management_member_id?: string | null
           geo_latitude?: number | null
           geo_longitude?: number | null
           geo_radius_m?: number
@@ -10968,6 +10973,7 @@ export type Database = {
           host_cleaning_fee_cents_per_day?: number
           host_court_fee_cents_per_hour?: number
           id?: string
+          league_captain_member_id?: string | null
           league_fee_due_day?: number
           league_fee_due_month?: number
           league_member_annual_fee?: number
@@ -11074,6 +11080,20 @@ export type Database = {
           {
             foreignKeyName: "clubs_club_manager_member_id_fkey"
             columns: ["club_manager_member_id"]
+            isOneToOne: false
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clubs_general_management_member_id_fkey"
+            columns: ["general_management_member_id"]
+            isOneToOne: false
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clubs_league_captain_member_id_fkey"
+            columns: ["league_captain_member_id"]
             isOneToOne: false
             referencedRelation: "club_members"
             referencedColumns: ["id"]

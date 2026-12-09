@@ -4453,6 +4453,13 @@
       "when": 1796824193027,
       "tag": "0635_apply_committee_fee_sync_existing_clubs",
       "breakpoints": true
+    },
+    {
+      "idx": 636,
+      "version": "7",
+      "when": 1796824913964,
+      "tag": "0636_league_captain_and_general_management_offices",
+      "breakpoints": true
     }
   ]
 }

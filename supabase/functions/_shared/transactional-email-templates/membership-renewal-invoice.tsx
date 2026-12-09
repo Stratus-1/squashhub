@@ -33,6 +33,11 @@ interface Props {
   recurringUrl?: string
   recurringSetupUrl?: string
   recurringMonthlyFee?: number | string
+  /** Set when the member's recurring payment is already active: the email confirms it instead of offering ways to pay. */
+  recurringActiveMonthly?: number | string
+  recurringActiveDay?: number | string
+  paidSoFar?: number | string
+  balance?: number | string
 }
 
 const fmtAmount = (a: number | string | undefined) => {
@@ -61,6 +66,10 @@ const Email = ({
   recurringUrl,
   recurringSetupUrl,
   recurringMonthlyFee,
+  recurringActiveMonthly,
+  recurringActiveDay,
+  paidSoFar,
+  balance,
 }: Props) => (
   <Html lang="en" dir="ltr">
     <Head />
@@ -69,18 +78,46 @@ const Email = ({
       <Container style={container}>
         <Heading style={h1}>{clubName}</Heading>
         <Text style={text}>Hi {memberName},</Text>
-        <Text style={text}>
-          The fee below has been added to your member account at {clubName}.
-          Your invoice is attached to this email. You can pay now online, or by EFT using
-          the bank details below.
-        </Text>
+        {recurringActiveMonthly ? (
+          <>
+            <Section style={okCard}>
+              <Text style={{ ...text, margin: 0, fontWeight: 700, color: '#1E5F3A' }}>
+                Your monthly card payment has been set up successfully
+              </Text>
+              <Text style={{ ...text, margin: '6px 0 0' }}>
+                <strong>{fmtAmount(recurringActiveMonthly)}</strong> is collected from your card
+                {recurringActiveDay ? <> on <strong>day {recurringActiveDay}</strong> of each month</> : ' each month'} until
+                the fee below is paid. You do not need to make any other payment.
+              </Text>
+            </Section>
+            <Text style={text}>
+              The fee below has been added to your member account at {clubName}, at the monthly payment rate.
+              Your invoice is attached to this email.
+            </Text>
+          </>
+        ) : (
+          <Text style={text}>
+            The fee below has been added to your member account at {clubName}.
+            Your invoice is attached to this email. You can pay now online, or by EFT using
+            the bank details below.
+          </Text>
+        )}
 
         <Section style={card}>
           <Row label="Invoice #" value={invoiceNumber} />
           <Row label="Item" value={feeLabel} />
           <Row label="Amount" value={fmtAmount(amount)} />
-          <Row label="Due Date" value={dueDate} />
+          {recurringActiveMonthly && Number(paidSoFar) > 0 ? <Row label="Paid so far" value={fmtAmount(paidSoFar)} /> : null}
+          {recurringActiveMonthly && balance !== undefined ? <Row label="Still to be collected monthly" value={fmtAmount(balance)} /> : null}
+          {!recurringActiveMonthly && <Row label="Due Date" value={dueDate} />}
         </Section>
+
+        {recurringActiveMonthly && paymentUrl ? (
+          <Text style={text}>
+            You can see your payments, or stop the monthly payment, under <strong>My Account</strong> in SquashHub
+            {' '}(<a href={paymentUrl} style={{ color: '#1E3A5F' }}>open My Account</a>).
+          </Text>
+        ) : null}
 
         {earlyBonusPercent && earlyBonusPayBy && (
           <Section style={bonusCard}>
@@ -95,7 +132,7 @@ const Email = ({
           </Section>
         )}
 
-        {(payNowUrl || paymentUrl) && (
+        {!recurringActiveMonthly && (payNowUrl || paymentUrl) && (
           <>
             <Heading as="h2" style={h2}>{recurringLabel ? 'Option 1: Pay once-off online' : 'Pay online now'}</Heading>
             {payNowUrl && (
@@ -152,7 +189,7 @@ const Email = ({
           </>
         )}
 
-        {bankAccountNumber && (
+        {!recurringActiveMonthly && bankAccountNumber && (
           <>
             <Heading as="h2" style={h2}>Or pay by EFT</Heading>
             <Section style={card}>
@@ -183,8 +220,9 @@ const Row = ({ label, value }: { label: string; value: string }) => (
 
 export const template = {
   component: Email,
-  subject: (d: Record<string, any>) =>
-    `${d.clubName || 'Club'} — ${d.feeLabel || 'Membership Renewal Invoice'} (${d.invoiceNumber || ''})`.trim(),
+  subject: (d: Record<string, any>) => d.recurringActiveMonthly
+    ? `${d.clubName || 'Club'} — Monthly payment set up: ${d.feeLabel || 'Membership invoice'} (${d.invoiceNumber || ''})`.trim()
+    : `${d.clubName || 'Club'} — ${d.feeLabel || 'Membership Renewal Invoice'} (${d.invoiceNumber || ''})`.trim(),
   displayName: 'Membership Renewal Invoice',
   previewData: {
     memberName: 'Jane Smith',
@@ -219,5 +257,12 @@ const bonusCard = {
   borderRadius: '8px',
   padding: '12px 16px',
   margin: '16px 0 0',
+}
+const okCard = {
+  backgroundColor: '#eef8f1',
+  border: '1px solid #9fd3b1',
+  borderRadius: '8px',
+  padding: '12px 16px',
+  margin: '0 0 12px',
 }
 const hr = { borderColor: '#e3e8f0', margin: '24px 0' }

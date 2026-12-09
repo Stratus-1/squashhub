@@ -4,6 +4,7 @@
 // though Stitch has already authorised it.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { assertFinanceAdministrator } from "../_shared/chairman-finance.ts";
+import { notifyMandateActivated } from "../_shared/mandate-activated.ts";
 import {
   STITCH_BASE,
   listStitchSubscriptions,
@@ -99,6 +100,7 @@ Deno.serve(async (req) => {
         );
         if (recErr) console.error("initial payment record failed", mandate.id, recErr.message);
         recorded = rec ?? null;
+        await notifyMandateActivated(mandate.id);
       }
       return json({ ok: true, status: patch.status, manual: true, initial_payment: recorded });
     }
@@ -171,6 +173,7 @@ Deno.serve(async (req) => {
       if (newStatus === "active") {
         const { error: recErr } = await admin.rpc("record_mandate_initial_payment", { _mandate_id: mandate.id });
         if (recErr) console.error("initial payment record failed", mandate.id, recErr.message);
+        await notifyMandateActivated(mandate.id);
       }
     }
 

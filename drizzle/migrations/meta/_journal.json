@@ -4460,6 +4460,13 @@
       "when": 1796824913964,
       "tag": "0636_league_captain_and_general_management_offices",
       "breakpoints": true
+    },
+    {
+      "idx": 637,
+      "version": "7",
+      "when": 1796827880784,
+      "tag": "0637_issue_invoice_when_recurring_activates",
+      "breakpoints": true
     }
   ]
 }

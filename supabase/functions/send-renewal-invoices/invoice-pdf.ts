@@ -17,6 +17,10 @@ export interface InvoicePdfData {
   bankBranchCode?: string | null
   reference?: string | null
   payNowUrl?: string | null
+  /** Already received on this invoice; shows Paid and Balance lines. */
+  paid?: number | null
+  /** Recurring payment is active: shown instead of the EFT / online instructions. */
+  recurringNote?: string | null
 }
 
 const navy = rgb(0.118, 0.227, 0.373)
@@ -78,9 +82,31 @@ export async function buildInvoicePdf(d: InvoicePdfData): Promise<Uint8Array> {
   y -= 14
   page.drawLine({ start: { x: L, y }, end: { x: R, y }, thickness: 0.5, color: grey })
   y -= 20
-  page.drawText('Total due', { x: 360, y, size: 11, font: bold })
-  page.drawText(amt, { x: R - 8 - bold.widthOfTextAtSize(amt, 12), y, size: 12, font: bold, color: navy })
+  const paid = Number(d.paid || 0)
+  if (paid > 0) {
+    const paidTxt = '- ' + money(paid)
+    page.drawText('Invoice total', { x: 360, y, size: 10, font })
+    page.drawText(amt, { x: R - 8 - font.widthOfTextAtSize(amt, 10), y, size: 10, font })
+    y -= 16
+    page.drawText('Paid', { x: 360, y, size: 10, font })
+    page.drawText(paidTxt, { x: R - 8 - font.widthOfTextAtSize(paidTxt, 10), y, size: 10, font })
+    y -= 20
+  }
+  const due = money(Math.max(0, d.amount - paid))
+  page.drawText(paid > 0 ? 'Balance' : 'Total due', { x: 360, y, size: 11, font: bold })
+  page.drawText(due, { x: R - 8 - bold.widthOfTextAtSize(due, 12), y, size: 12, font: bold, color: navy })
   y -= 50
+
+  if (d.recurringNote) {
+    page.drawText('Monthly card payment', { x: L, y, size: 12, font: bold, color: navy })
+    y -= 18
+    for (const line of safe(d.recurringNote).split('\n')) {
+      page.drawText(line, { x: L, y, size: 10, font })
+      y -= 14
+    }
+    page.drawText(`Invoice ${safe(d.invoiceNumber || '')}`, { x: L, y: 70, size: 9, font, color: grey })
+    return await pdf.save()
+  }
 
   page.drawText('How to pay', { x: L, y, size: 12, font: bold, color: navy })
   y -= 18

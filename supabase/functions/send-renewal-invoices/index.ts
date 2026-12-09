@@ -17,20 +17,32 @@ Deno.serve(async (req) => {
 
   let onlyIds: string[] | null = null
   let testEmail: string | null = null
+  // Set by the payment functions when a recurring payment has just become active.
+  let confirmMandateId: string | null = null
   try {
     if (req.method === 'POST') {
       const body = await req.json().catch(() => ({}))
       if (Array.isArray(body?.ids)) onlyIds = body.ids
+      if (typeof body?.mandate_id === 'string' && /^[0-9a-f-]{36}$/i.test(body.mandate_id)) confirmMandateId = body.mandate_id
       if (typeof body?.test_email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.test_email.trim())) testEmail = body.test_email.trim().toLowerCase()
     }
   } catch (_) {}
+
+  if (confirmMandateId) {
+    // Only the payment functions (service key) may ask for the set-up confirmation.
+    let service = false
+    try { service = (await financialCaller(req, supabase as any)) === null } catch (_) { service = false }
+    if (!service) return new Response(JSON.stringify({ error: 'Not allowed' }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
+    onlyIds = await confirmationInvoiceIds(supabase, confirmMandateId)
+    if (!onlyIds.length) return new Response(JSON.stringify({ checked: 0, sent: 0, failed: 0, skipped: 0 }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
+  }
 
   const today = new Date().toISOString().slice(0, 10)
   let query = supabase
     .from('club_member_fee_payments')
     .select(`
       id, fee_label, amount, invoice_number, invoice_due_date, invoice_issued_at, club_member_id,
-      fee_type, season_year, is_pass_through, auto_seeded,
+      fee_type, season_year, is_pass_through, auto_seeded, invoice_email_status,
       club_members:club_member_id ( id, name, email, club_id, user_id, fee_category_id,
         clubs:club_id ( name, payment_gateway, payment_gateways, subdomain, email, phone, logo_url,
           early_payment_bonus_enabled, early_payment_bonus_percent, early_payment_bonus_pay_by, early_payment_bonus_season_year )
@@ -39,7 +51,7 @@ Deno.serve(async (req) => {
     .eq('paid', false)
     .limit(500)
   // A copy to another address (test/forward) may also be made of an already-sent, unpaid invoice.
-  if (!testEmail) query = query.eq('invoice_email_status', 'pending')
+  if (!testEmail && !confirmMandateId) query = query.eq('invoice_email_status', 'pending')
 
   if (onlyIds && onlyIds.length) {
     query = query.in('id', onlyIds)
@@ -122,10 +134,28 @@ Deno.serve(async (req) => {
         recurringMonthly = Math.round((Number(r.amount) * Number(category.monthly_fee) / Number(category.annual_fee)) * 100) / 100
       }
     } catch (e) { console.error('invoice extra lines failed', r.id, (e as Error).message) }
+
+    // An active recurring payment turns the email into "invoice + monthly payment is set up".
+    let active: { monthly: number; day: number | null; paid: number } | null = null
+    try {
+      if ((r as any).fee_type === 'renewal') {
+        const { data: m } = await supabase.from('stitch_mandates').select('max_amount_cents, debit_day')
+          .eq('club_member_id', cm.id).eq('status', 'active').order('authorised_at', { ascending: false }).limit(1).maybeSingle()
+        if (m) {
+          const { data: parts } = await supabase.from('club_journal_entries').select('credit')
+            .eq('fee_payment_id', r.id).eq('account', 'debtors').like('description', 'Part payment:%')
+          const paid = Math.round((parts ?? []).reduce((s: number, p: any) => s + Number(p.credit || 0), 0) * 100) / 100
+          active = { monthly: Number(m.max_amount_cents || 0) / 100, day: m.debit_day ?? null, paid }
+        }
+      }
+    } catch (e) { console.error('recurring status lookup failed', r.id, (e as Error).message) }
+    if (confirmMandateId && !active) { skipped++; continue }
+    if (active) { bonus = null; recurringLabel = null; recurringMonthly = null }
+    const invoiceTotal = Math.round((Number(r.amount) + (active?.paid ?? 0)) * 100) / 100
     const accountUrl = club.subdomain ? `https://${club.subdomain}.squashhub.co.za/my-account` : 'https://squashhub.co.za/my-account'
 
     try {
-      const payNowUrl = payNowGateway(club) ? await invoicePayUrl(r.id, club.subdomain) : undefined
+      const payNowUrl = !active && payNowGateway(club) ? await invoicePayUrl(r.id, club.subdomain) : undefined
       // Private link to set up the monthly payment without signing in (needs the member's own login to exist).
       const recurringSetupUrl = recurringLabel && cm.user_id ? await invoiceRecurringUrl(r.id, club.subdomain) : undefined
       let attachments: { filename: string; content: Uint8Array }[] | undefined
@@ -133,7 +163,8 @@ Deno.serve(async (req) => {
         const pdfBytes = await buildInvoicePdf({
           clubName: club.name, clubEmail: club.email, clubPhone: club.phone, logoUrl: club.logo_url,
           memberName: cm.name, invoiceNumber: r.invoice_number, issueDate: today, dueDate: r.invoice_due_date,
-          description: r.fee_label, amount: Number(r.amount), bankName: secrets.bank_name,
+          description: r.fee_label, amount: invoiceTotal, paid: active?.paid,
+          recurringNote: active ? recurringPdfNote(active) : undefined, bankName: secrets.bank_name,
           bankAccountName: secrets.bank_account_name, bankAccountNumber: secrets.bank_account_number,
           bankBranchCode: secrets.bank_branch_code, reference: r.invoice_number || secrets.bank_reference, payNowUrl,
         })
@@ -144,13 +175,13 @@ Deno.serve(async (req) => {
         templateName: 'membership-renewal-invoice',
         recipientEmail: testEmail || cm.email,
         clubId: cm.club_id,
-        idempotencyKey: testEmail ? `renewal-invoice-test-${r.id}-${Date.now()}` : `renewal-invoice-${r.id}`,
+        idempotencyKey: testEmail ? `renewal-invoice-test-${r.id}-${Date.now()}` : confirmMandateId ? `recurring-setup-${confirmMandateId}-${r.id}` : `renewal-invoice-${r.id}`,
         templateData: {
             memberName: cm.name,
             clubName: club.name,
             invoiceNumber: r.invoice_number,
             feeLabel: r.fee_label,
-            amount: r.amount,
+            amount: invoiceTotal,
             dueDate: r.invoice_due_date,
             bankName: secrets.bank_name,
             bankAccountName: secrets.bank_account_name,
@@ -166,11 +197,18 @@ Deno.serve(async (req) => {
           recurringUrl: recurringLabel ? `${accountUrl}#recurring-payments` : undefined,
           recurringSetupUrl,
           recurringMonthlyFee: recurringMonthly ?? undefined,
+          recurringActiveMonthly: active?.monthly,
+          recurringActiveDay: active?.day ?? undefined,
+          paidSoFar: active?.paid || undefined,
+          balance: active ? Number(r.amount) : undefined,
         },
       })
       if (!sendResult.ok) throw new Error(sendResult.error)
       // A test copy also hands its links back to the finance administrator who sent it, for checking.
       if (testEmail) { sent++; testLinks = { payNowUrl, recurringSetupUrl }; continue }
+
+      // The invoice had already been emailed: this was only the set-up confirmation.
+      if (confirmMandateId && (r as any).invoice_email_status === 'sent') { sent++; continue }
 
       // Atomic: posts member sub-ledger debit AND triggers GL (Dr Debtors / Cr Income)
       const { error: issueErr } = await supabase.rpc('issue_member_invoice', {
@@ -189,7 +227,7 @@ Deno.serve(async (req) => {
       sent++
     } catch (e) {
       console.error('send failed for', r.id, e)
-      if (testEmail) { failed++; continue }
+      if (testEmail || (confirmMandateId && (r as any).invoice_email_status === 'sent')) { failed++; continue }
       await supabase
         .from('club_member_fee_payments')
         .update({ invoice_email_status: 'failed' })
@@ -203,3 +241,26 @@ Deno.serve(async (req) => {
     status: 200,
   })
 })
+
+/** Unpaid membership invoices on the member account that an active recurring payment is paying off. */
+async function confirmationInvoiceIds(supabase: any, mandateId: string): Promise<string[]> {
+  const { data: m } = await supabase.from('stitch_mandates').select('club_id, club_member_id, fee_category_id, status').eq('id', mandateId).maybeSingle()
+  if (!m || m.status !== 'active') return []
+  let categoryId = m.fee_category_id
+  if (!categoryId) {
+    const { data: cm } = await supabase.from('club_members').select('fee_category_id').eq('id', m.club_member_id).maybeSingle()
+    categoryId = cm?.fee_category_id
+  }
+  if (!categoryId) return []
+  const { data: cat } = await supabase.from('member_fee_categories').select('name').eq('id', categoryId).eq('club_id', m.club_id).maybeSingle()
+  if (!cat?.name) return []
+  const { data: rows } = await supabase.from('club_member_fee_payments').select('id, fee_label')
+    .eq('club_member_id', m.club_member_id).eq('fee_type', 'renewal').eq('paid', false)
+    .not('invoice_issued_at', 'is', null).not('invoice_number', 'is', null)
+  return (rows ?? []).filter((r: any) => String(r.fee_label || '').endsWith(` — ${cat.name}`)).map((r: any) => r.id)
+}
+
+function recurringPdfNote(a: { monthly: number; day: number | null }): string {
+  const amt = 'R ' + a.monthly.toFixed(2)
+  return `Your monthly card payment is set up. ${amt} is collected from your card${a.day ? ` on day ${a.day} of each month` : ' each month'}\nuntil this invoice is paid. No other payment is needed.`
+}

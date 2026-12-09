@@ -512,3 +512,8 @@
 ## Lazelle's test invoice with the recurring button (9 Dec 2026)
 - [x] Test copy of INV-2027-00226 sent to Willem (willemp75@gmail.com) with both buttons.
 - [ ] Copies to Lazelle (lazelle@live.co.za) and Deon (groenewald.deon917@gmail.com) are held: the club address (uit.squashhub.co.za) only gets the new `/setup-recurring` page after this turn's code reaches it, so the button would show "Page not found" until then. Send on Willem's word once his own copy's button opens.
+
+## Recurring set up before the invoice is sent (9 Dec 2026)
+- [x] Activation now puts an unsent membership invoice on the member account first (trial that undid itself: R2,580 → R2,820, first R235 recorded, account R2,585) and the invoice email confirms the monthly payment. Wired into all four activation routes; the automatic send itself has not fired on a real activation yet.
+- [x] Goosens: invoices added to accounts (Jan R2,585, Ebert and Tiaan R1,045 each outstanding) and three invoice emails sent with the confirmation; test copy of Jan's to Willem.
+- [ ] Awaiting Willem: hide the monthly option on My Account until the invoice has been sent?

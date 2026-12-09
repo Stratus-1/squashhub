@@ -11,6 +11,7 @@ import {
   pfValidateItn,
 } from "../_shared/payfast.ts";
 import { nextChargeDate } from "../_shared/payfast-recurring.ts";
+import { notifyMandateActivated } from "../_shared/mandate-activated.ts";
 import { finaliseBarReference } from "../_shared/bar-payment-finalise.ts";
 import { claimPayfastSession, settlePayfastSession } from "../_shared/payfast-settlement.ts";
 
@@ -143,6 +144,7 @@ Deno.serve(async (req) => {
         });
       }
       await applyActualFee(admin, session.club_id, session.id, fields.amount_fee);
+      if (session.mandate_id) await notifyMandateActivated(session.mandate_id);
     } else {
       await admin
         .from("payfast_payment_sessions")

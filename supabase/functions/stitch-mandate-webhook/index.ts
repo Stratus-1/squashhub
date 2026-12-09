@@ -5,6 +5,7 @@ import {
   verifyStitchSignature,
 } from "../_shared/stitch-signature.ts";
 import { Webhook } from "npm:svix@1.42.0";
+import { notifyMandateActivated } from "../_shared/mandate-activated.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -143,6 +144,7 @@ Deno.serve(async (req) => {
         );
         if (recErr) console.error("initial payment record failed", mandate.id, recErr.message);
         else console.log("initial payment recorded", mandate.id, JSON.stringify(rec));
+        await notifyMandateActivated(mandate.id);
       }
     }
 

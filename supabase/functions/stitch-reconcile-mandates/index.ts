@@ -2,6 +2,7 @@
 // local status to active/failed/cancelled. Runs unauthenticated but requires
 // x-internal-secret so only cron can trigger it.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { notifyMandateActivated } from "../_shared/mandate-activated.ts";
 import {
   stitchExpressToken,
   listStitchSubscriptions,
@@ -122,6 +123,7 @@ Deno.serve(async (req) => {
         // dated from the day the mandate came into effect.
         const { error: recErr } = await admin.rpc("record_mandate_initial_payment", { _mandate_id: m.id });
         if (recErr) console.error("initial payment record failed", m.id, recErr.message);
+        await notifyMandateActivated(m.id);
       }
       updated++;
     } catch (e) {

@@ -493,3 +493,6 @@
 
 ## Deon member eye view (9 Dec 2026)
 - [ ] Let Members view-only users open the existing eye/member inspection without granting full admin; verify the viewed member and return-to-self behaviour.
+
+## Uitsig missing 2027 invoices (9 Dec 2026)
+- [ ] Explain Danie Naude and reconcile all 248 active members against the 200 generated invoices; change no invoice until the exclusions are identified.

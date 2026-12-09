@@ -100,6 +100,7 @@ Deno.serve(async (req) => {
     // Extra lines: the club's early payment bonus and, where offered, paying monthly instead.
     let bonus: ReturnType<typeof earlyBonusNote> = null
     let recurringLabel: string | null = null
+    let recurringMonthly: number | null = null
     try {
       bonus = earlyBonusNote(club, r as any, todaySA)
       if (!recurringCache.has(cm.club_id)) {
@@ -109,13 +110,17 @@ Deno.serve(async (req) => {
       let category: any = null
       if (cm.fee_category_id) {
         if (!categoryCache.has(cm.fee_category_id)) {
-          const { data: fc } = await supabase.from('member_fee_categories').select('debit_order_eligible').eq('id', cm.fee_category_id).eq('club_id', cm.club_id).maybeSingle()
+          const { data: fc } = await supabase.from('member_fee_categories').select('debit_order_eligible, annual_fee, monthly_fee').eq('id', cm.fee_category_id).eq('club_id', cm.club_id).maybeSingle()
           categoryCache.set(cm.fee_category_id, fc ?? null)
         }
         category = categoryCache.get(cm.fee_category_id)
       }
       const annualFee = (r as any).fee_type === 'club' || (r as any).fee_type === 'renewal'
       recurringLabel = annualFee ? recurringOffer(club, recurringCache.get(cm.club_id), category) : null
+      // The club's own monthly fee, shown only when it differs from the invoice divided by 12.
+      if (recurringLabel && (r as any).fee_type === 'renewal' && Number(category?.monthly_fee) > 0 && Number(category?.annual_fee) > 0) {
+        recurringMonthly = Math.round((Number(r.amount) * Number(category.monthly_fee) / Number(category.annual_fee)) * 100) / 100
+      }
     } catch (e) { console.error('invoice extra lines failed', r.id, (e as Error).message) }
     const accountUrl = club.subdomain ? `https://${club.subdomain}.squashhub.co.za/my-account` : 'https://squashhub.co.za/my-account'
 
@@ -160,6 +165,7 @@ Deno.serve(async (req) => {
           recurringLabel: recurringLabel ?? undefined,
           recurringUrl: recurringLabel ? `${accountUrl}#recurring-payments` : undefined,
           recurringSetupUrl,
+          recurringMonthlyFee: recurringMonthly ?? undefined,
         },
       })
       if (!sendResult.ok) throw new Error(sendResult.error)

@@ -29,6 +29,17 @@ export function allowedMonths(settings: { allowed_months?: number[] | null } | n
   return [...new Set(base)].sort((a, b) => a - b)
 }
 
+/**
+ * What a year costs when paid by recurring payment: the invoice scaled to the fee category's
+ * monthly fee x 12. No monthly fee entered = the invoice amount (annual fee / 12 per month).
+ */
+export function recurringTotal(invoiceAmount: number, annualFee: number | null | undefined, monthlyFee: number | null | undefined): number {
+  const amount = Number(invoiceAmount) || 0
+  const annual = Number(annualFee) || 0
+  if (monthlyFee === null || monthlyFee === undefined || !(annual > 0) || !(Number(monthlyFee) > 0)) return amount
+  return Math.round(((amount * Number(monthlyFee) * 12) / annual) * 100) / 100
+}
+
 /** Monthly instalment rounded UP to the cent so the fee is always covered. */
 export const instalment = (amount: number, months: number) => (months > 0 ? Math.ceil((amount / months) * 100 - 1e-9) / 100 : 0)
 

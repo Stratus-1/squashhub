@@ -32,6 +32,7 @@ interface Props {
   recurringLabel?: string
   recurringUrl?: string
   recurringSetupUrl?: string
+  recurringMonthlyFee?: number | string
 }
 
 const fmtAmount = (a: number | string | undefined) => {
@@ -59,6 +60,7 @@ const Email = ({
   recurringLabel,
   recurringUrl,
   recurringSetupUrl,
+  recurringMonthlyFee,
 }: Props) => (
   <Html lang="en" dir="ltr">
     <Head />
@@ -122,7 +124,9 @@ const Email = ({
             <Heading as="h2" style={h2}>Option 2: Pay monthly by card (recurring payment)</Heading>
             <Text style={text}>
               You can pay this fee in monthly instalments by card instead of all at once. You choose the number of
-              months and the day of the month. There are two ways to set it up:
+              months and the day of the month.
+              {recurringMonthlyFee ? <> Paid monthly, the fee is <strong>{fmtAmount(recurringMonthlyFee)} per month</strong> ({fmtAmount(Number(recurringMonthlyFee) * 12)} for the year); over fewer months the same total is spread over the months you choose.</> : null}
+              {' '}There are two ways to set it up:
             </Text>
             {recurringSetupUrl && (
               <>

@@ -2,7 +2,7 @@
 // The link proves only that its holder received that invoice. Everything else (member, club,
 // fee, allowed periods, monthly amount) is read here from saved records, never from the browser.
 import { verifyInvoiceRecurringToken } from "./invoice-pay-token.ts";
-import { allowedMonths, instalment, linkOpen, recurringGateway, recurringOffer } from "./recurring-offer.ts";
+import { allowedMonths, instalment, linkOpen, recurringGateway, recurringOffer, recurringTotal } from "./recurring-offer.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -11,6 +11,8 @@ export type InvoiceRecurring =
   | {
     ok: true;
     fee: { id: string; amount: number; fee_label: string; invoice_number: string | null };
+    /** The year's total when paid monthly (category monthly fee x 12); equals the invoice when no monthly fee is set. */
+    recurringTotal: number;
     member: { id: string; club_id: string; user_id: string; name: string; fee_category_id: string | null };
     club: { id: string; name: string; subdomain: string | null; currency_code: string | null };
     gateway: string;
@@ -36,7 +38,7 @@ export async function resolveInvoiceRecurring(
 
   const { data: fee } = await admin
     .from("club_member_fee_payments")
-    .select("id, amount, paid, fee_label, fee_type, invoice_number, invoice_issued_at, club_member_id")
+    .select("id, amount, paid, fee_label, fee_type, invoice_number, invoice_issued_at, club_member_id, recurring_rate_applied_at")
     .eq("id", id).maybeSingle();
   if (!fee) return fail(404, "We could not find this invoice.");
   if (fee.paid) return fail(409, "This invoice has already been paid.");
@@ -61,7 +63,7 @@ export async function resolveInvoiceRecurring(
   const [{ data: settings }, { data: category }] = await Promise.all([
     admin.from("club_recurring_settings").select("recurring_enabled, allowed_months").eq("club_id", club.id).maybeSingle(),
     member.fee_category_id
-      ? admin.from("member_fee_categories").select("debit_order_eligible").eq("id", member.fee_category_id).eq("club_id", club.id).maybeSingle()
+      ? admin.from("member_fee_categories").select("debit_order_eligible, annual_fee, monthly_fee").eq("id", member.fee_category_id).eq("club_id", club.id).maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
   if (!recurringOffer(club, settings, category)) return fail(409, "Monthly payments are not offered for this fee. Please pay once-off or contact the club.");
@@ -74,6 +76,10 @@ export async function resolveInvoiceRecurring(
   return {
     ok: true,
     fee: { id: fee.id, amount, fee_label: fee.fee_label, invoice_number: fee.invoice_number ?? null },
+    // Same rule as the database trigger that re-prices the invoice once the payment is active.
+    recurringTotal: fee.fee_type === "renewal" && !fee.recurring_rate_applied_at
+      ? recurringTotal(amount, category?.annual_fee, category?.monthly_fee)
+      : amount,
     member: { id: member.id, club_id: member.club_id, user_id: member.user_id, name: member.name, fee_category_id: member.fee_category_id ?? null },
     club: { id: club.id, name: club.name, subdomain: club.subdomain ?? null, currency_code: club.currency_code ?? null },
     gateway: recurringGateway(club)!,
@@ -86,5 +92,5 @@ export async function resolveInvoiceRecurring(
 export function invoiceInstalment(r: Extract<InvoiceRecurring, { ok: true }>, months: unknown): number | null {
   const n = Number(months);
   if (!Number.isInteger(n) || !r.months.includes(n)) return null;
-  return instalment(r.fee.amount, n);
+  return instalment(r.recurringTotal, n);
 }

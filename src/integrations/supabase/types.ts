@@ -8379,6 +8379,7 @@ export type Database = {
           paid: boolean
           paid_at: string | null
           paid_by_member_id: string | null
+          recurring_rate_applied_at: string | null
           season_year: number
           settled_from_wallet: boolean
           updated_at: string
@@ -8407,6 +8408,7 @@ export type Database = {
           paid?: boolean
           paid_at?: string | null
           paid_by_member_id?: string | null
+          recurring_rate_applied_at?: string | null
           season_year?: number
           settled_from_wallet?: boolean
           updated_at?: string
@@ -8434,6 +8436,7 @@ export type Database = {
           paid?: boolean
           paid_at?: string | null
           paid_by_member_id?: string | null
+          recurring_rate_applied_at?: string | null
           season_year?: number
           settled_from_wallet?: boolean
           updated_at?: string
@@ -16691,6 +16694,7 @@ export type Database = {
           fee_class: string
           free_court_lights: boolean
           id: string
+          monthly_fee: number | null
           name: string
           pro_rate: boolean
           qualifying_min_age: number | null
@@ -16725,6 +16729,7 @@ export type Database = {
           fee_class?: string
           free_court_lights?: boolean
           id?: string
+          monthly_fee?: number | null
           name: string
           pro_rate?: boolean
           qualifying_min_age?: number | null
@@ -16758,6 +16763,7 @@ export type Database = {
           fee_class?: string
           free_court_lights?: boolean
           id?: string
+          monthly_fee?: number | null
           name?: string
           pro_rate?: boolean
           qualifying_min_age?: number | null

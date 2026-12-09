@@ -22,9 +22,10 @@ Deno.serve(async (req) => {
       fee_label: r.fee.fee_label,
       invoice_number: r.fee.invoice_number,
       amount: r.fee.amount,
+      recurring_total: r.recurringTotal,
       currency: r.club.currency_code || "ZAR",
       gateway: r.gateway,
-      choices: r.months.map((m) => ({ months: m, monthly: instalment(r.fee.amount, m) })),
+      choices: r.months.map((m) => ({ months: m, monthly: instalment(r.recurringTotal, m) })),
     });
   } catch (e) {
     console.error("invoice-recurring error", e);

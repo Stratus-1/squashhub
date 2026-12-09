@@ -4404,6 +4404,20 @@
       "when": 1796817896280,
       "tag": "0628_renewal_invoice_one_per_member_per_year",
       "breakpoints": true
+    },
+    {
+      "idx": 629,
+      "version": "7",
+      "when": 1796820405179,
+      "tag": "0629_fee_category_monthly_fee",
+      "breakpoints": true
+    },
+    {
+      "idx": 630,
+      "version": "7",
+      "when": 1796820577401,
+      "tag": "0630_verify_monthly_rate_on_activation",
+      "breakpoints": true
     }
   ]
 }

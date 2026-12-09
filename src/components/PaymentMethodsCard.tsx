@@ -18,7 +18,7 @@ import { buildStitchReturnUrl, openStitchCheckout, openStitchMandateWindow, clos
 import { useClubCurrency } from "@/hooks/use-currency";
 import { toast } from "sonner";
 import {
-  allowedPeriods, arrearsOfferOpen, clubRecurringAvailable, monthlyInstalment,
+  allowedPeriods, arrearsOfferOpen, clubRecurringAvailable, monthlyInstalment, recurringYearTotal,
   needsReapprovalToIncrease, useClubRecurringSettings,
 } from "@/lib/recurring-payments";
 
@@ -43,6 +43,7 @@ type FeeCategory = {
   id: string;
   name: string;
   annual_fee: number;
+  monthly_fee?: number | null;
   debit_order_eligible: boolean;
   debit_order_rail: "debicheck" | "eft" | "either";
 };
@@ -120,7 +121,7 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
     queryFn: async () => {
       const { data, error } = await supabase
         .from("member_fee_categories")
-        .select("id, name, annual_fee, debit_order_eligible, debit_order_rail")
+        .select("id, name, annual_fee, monthly_fee, debit_order_eligible, debit_order_rail")
         .eq("club_id", clubId)
         .eq("debit_order_eligible", true);
       if (error) throw error;
@@ -137,7 +138,7 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
     queryFn: async () => {
       const { data, error } = await supabase
         .from("member_fee_categories")
-        .select("id, name, annual_fee, debit_order_eligible, debit_order_rail")
+        .select("id, name, annual_fee, monthly_fee, debit_order_eligible, debit_order_rail")
         .eq("id", memberFeeCategoryId!)
         .maybeSingle();
       if (error) throw error;
@@ -227,7 +228,8 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
 
   // Annual amount to split for a category — never 0 when we can infer one.
   const annualFor = (cat: FeeCategory | null) => {
-    const own = Number(cat?.annual_fee || 0);
+    // Paid monthly, a year costs the category's monthly fee x 12 (annual fee when none is entered).
+    const own = recurringYearTotal(cat?.annual_fee, cat?.monthly_fee);
     return own > 0 ? own : Number(fallbackAnnual || 0);
   };
 
@@ -892,7 +894,9 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
                 <p className="text-[11px] text-muted-foreground">
                   {annualFor(selectedCategory) > 0 ? (
                     <>
-                      Annual fee {money(annualFor(selectedCategory))} ÷ {months} ={" "}
+                      {Number(selectedCategory.monthly_fee) > 0
+                        ? `Monthly fee ${money(Number(selectedCategory.monthly_fee))} × 12 = ${money(annualFor(selectedCategory))}`
+                        : `Annual fee ${money(annualFor(selectedCategory))}`} ÷ {months} ={" "}
                       {money(annualFor(selectedCategory) / Math.max(Number(months) || 1, 1))} per month.{" "}
                     </>
                   ) : null}

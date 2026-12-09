@@ -5684,3 +5684,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Fix (migration `renewal_invoice_one_per_member_per_year`): for fee-category invoices the existing renewal row for the member and fee year is matched on any of the club's category names; an unsent, unpaid draft is re-labelled and re-priced keeping its number, sent/paid ones are skipped. League/national matching unchanged.
 - Verified by a rolled-back trial at Uitsig: 7 created, 9 re-priced, 0 members with two invoices, second run created 0.
 - Not handled: drafts of members since moved to a zero-fee category or left without a category stay until deleted.
+
+### 9 Dec 2026 — Monthly fee per fee category for recurring payments
+- Request: clubs such as Uitsig charge a separate monthly fee (Premium R2,580 once-off, R235 per month) rather than the annual fee divided by 12.
+- Change: `member_fee_categories.monthly_fee` (optional; empty = annual ÷ 12), editable on Fees under "Eligible for recurring payment"; My Account, the invoice email link (`invoice-recurring`, both create-mandate functions) and the invoice email use monthly fee × 12 spread over the chosen months. Trigger `trg_mandate_apply_monthly_rate` raises the unpaid renewal invoice to that total once when the recurring payment becomes active (migration 0629; rolled-back self-check 0630).
+- Data: Uitsig monthly fees set (Scholar 95, Student 105, Day 168, Pensioner 190, Premium 235; Business upfront only).

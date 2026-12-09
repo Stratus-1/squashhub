@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 type Choice = { months: number; monthly: number };
 type Context = {
   member_name: string; club_name: string; fee_label: string; invoice_number: string | null;
-  amount: number; currency: string; gateway: string; choices: Choice[];
+  amount: number; recurring_total?: number; currency: string; gateway: string; choices: Choice[];
 };
 
 const money = (n: number) => `R${Number(n).toLocaleString("en-ZA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -96,7 +96,10 @@ export default function SetupRecurring() {
               <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Member</dt><dd className="font-medium text-right">{ctx.member_name}</dd></div>
               <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Fee</dt><dd className="text-right">{ctx.fee_label}</dd></div>
               {ctx.invoice_number && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Invoice</dt><dd className="text-right">{ctx.invoice_number}</dd></div>}
-              <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Amount</dt><dd className="font-medium text-right">{money(ctx.amount)}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{ctx.recurring_total && ctx.recurring_total !== ctx.amount ? "Once-off amount" : "Amount"}</dt><dd className="font-medium text-right">{money(ctx.amount)}</dd></div>
+              {ctx.recurring_total && ctx.recurring_total !== ctx.amount ? (
+                <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Paid monthly, total for the year</dt><dd className="font-medium text-right">{money(ctx.recurring_total)}</dd></div>
+              ) : null}
             </dl>
 
             <fieldset className="space-y-2">

@@ -42,6 +42,7 @@ interface UnifiedFee {
   type: FeeType;
   typeLabel: string;
   amount: number;
+  monthlyFee?: number | null;
   feeClass: "club_income" | "pass_through";
   proRate: boolean;
   active: boolean;
@@ -139,7 +140,7 @@ export function FeesTab({ clubId, tenantType = "club" }: { clubId: string; tenan
     const list: UnifiedFee[] = [];
     feeCategories.forEach(c => list.push({
       id: c.id, name: c.name, type: "membership", typeLabel: "Membership",
-      amount: c.annual_fee, feeClass: c.fee_class, proRate: (c as any).pro_rate ?? true,
+      amount: c.annual_fee, monthlyFee: (c as any).monthly_fee ?? null, feeClass: c.fee_class, proRate: (c as any).pro_rate ?? true,
       active: (c as any).active ?? true, dueMonth: (c as any).due_month ?? 1, dueDay: (c as any).due_day ?? 1,
       showOnLanding: (c as any).show_on_landing ?? false,
       billingPeriod: ((c as any).billing_period ?? "annual") as any,
@@ -406,7 +407,7 @@ export function FeesTab({ clubId, tenantType = "club" }: { clubId: string; tenan
                   <TableCell>
                     <Badge variant="outline" className="text-[10px]">{fee.typeLabel}</Badge>
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{money(fee.amount)}{fee.billingPeriod === "monthly" ? <span className="text-[10px] text-muted-foreground">/mo</span> : null}</TableCell>
+                  <TableCell className="text-right tabular-nums">{money(fee.amount)}{fee.billingPeriod === "monthly" ? <span className="text-[10px] text-muted-foreground">/mo</span> : null}{fee.monthlyFee ? <div className="text-[10px] text-muted-foreground">{money(fee.monthlyFee)} monthly</div> : null}</TableCell>
                   <TableCell className="text-sm">{fee.visitorPassKind ? <span className="text-muted-foreground italic">On purchase</span> : fee.type === "registration" ? <span className="text-muted-foreground italic">On join</span> : fee.billingPeriod === "monthly" ? <span className="text-muted-foreground">Monthly (day {fee.dueDay})</span> : `${fee.dueDay} ${SHORT_MONTHS[fee.dueMonth - 1]}`}</TableCell>
                   <TableCell className="text-center">{fee.proRate ? "Yes" : "No"}</TableCell>
                   <TableCell className="text-center">
@@ -542,7 +543,7 @@ function FeeDialog({ clubId, open, onOpenChange, existing, tenantType = "club", 
   const isVisitorPass = !!existing?.visitorPassKind;
   const [feeType, setFeeType] = useState<FeeType>(existing?.type ?? (isAssociation ? "league_affiliation" : "membership"));
   const qc = useQueryClient();
-  const { symbol: currencySymbol } = useClubCurrency();
+  const { format: money, symbol: currencySymbol } = useClubCurrency();
 
   const [name, setName] = useState(() => {
     if (!existing) return "";
@@ -557,6 +558,7 @@ function FeeDialog({ clubId, open, onOpenChange, existing, tenantType = "club", 
     return "";
   });
   const [amount, setAmount] = useState(existing?.amount ?? 0);
+  const [monthlyFee, setMonthlyFee] = useState(existing?.monthlyFee != null ? String(existing.monthlyFee) : "");
   const [billingPeriod, setBillingPeriod] = useState<"annual" | "monthly">(existing?.billingPeriod ?? "annual");
   const [feeClass, setFeeClass] = useState<"club_income" | "pass_through">(existing?.feeClass ?? (feeType === "membership" || feeType === "other" || feeType === "registration" || feeType === "league_affiliation" ? "club_income" : "pass_through"));
   const [proRate, setProRate] = useState(existing?.proRate ?? (feeType === "membership" || feeType === "league_affiliation"));
@@ -647,7 +649,8 @@ function FeeDialog({ clubId, open, onOpenChange, existing, tenantType = "club", 
     if (table === "member_fee_categories") {
       const ageNum = (v: string) => { const n = parseInt(v, 10); return v.trim() !== "" && Number.isFinite(n) && n > 0 && n < 120 ? n : null; };
       const ageFields = isVisitorPass ? {} : { qualifying_min_age: ageNum(minAge), qualifying_under_age: ageNum(underAge), age_move_to_category_id: moveTo || null };
-      const payload = { name: finalName, description, annual_fee: amount, sort_order: sortOrder, fee_class: feeClass, pro_rate: billingPeriod === "monthly" ? false : proRate, due_month: feeDueMonth, due_day: feeDueDay, billing_period: billingPeriod, ...debitFields, ...rateFields, ...ageFields };
+      const monthlyNum = Number(monthlyFee);
+      const payload = { name: finalName, description, annual_fee: amount, monthly_fee: billingPeriod !== "monthly" && monthlyFee.trim() !== "" && monthlyNum > 0 ? monthlyNum : null, sort_order: sortOrder, fee_class: feeClass, pro_rate: billingPeriod === "monthly" ? false : proRate, due_month: feeDueMonth, due_day: feeDueDay, billing_period: billingPeriod, ...debitFields, ...rateFields, ...ageFields };
       if (isEdit) {
         const { error } = await fromExt("member_fee_categories").update(payload).eq("id", existing!.id);
         if (error) { toast.error(error.message); return; }
@@ -891,8 +894,18 @@ function FeeDialog({ clubId, open, onOpenChange, existing, tenantType = "club", 
                 <Label htmlFor="debit-order" className="cursor-pointer text-sm font-medium">Eligible for recurring payment</Label>
               </div>
               {debitOrderEligible && (
-                <div className="space-y-1">
+                <div className="space-y-2">
                   <p className="text-[10px] text-muted-foreground">Members with an active recurring payment will have this fee collected each month.</p>
+                  {feeType === "membership" && billingPeriod !== "monthly" && (
+                    <div className="space-y-1">
+                      <Label htmlFor="monthly-fee">Monthly fee ({currencySymbol}) — optional</Label>
+                      <Input id="monthly-fee" type="number" min={0} step="0.01" disabled={!canEditFees} value={monthlyFee} onChange={e => setMonthlyFee(e.target.value)} placeholder={amount > 0 ? (amount / 12).toFixed(2) : "Annual fee ÷ 12"} />
+                      <p className="text-[10px] text-muted-foreground">
+                        The fee per month when a member pays by recurring payment. Left empty, it is the annual fee divided by 12.
+                        {Number(monthlyFee) > 0 ? ` Paid monthly, the year comes to ${money(Number(monthlyFee) * 12)}: over 12 months ${money(Number(monthlyFee))} a month, over 6 months ${money(Number(monthlyFee) * 2)}, over 4 months ${money(Number(monthlyFee) * 3)}. The member's invoice moves to that total once the recurring payment is active.` : ""}
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
             </Card>

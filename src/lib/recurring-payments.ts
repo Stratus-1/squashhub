@@ -74,6 +74,16 @@ export function arrearsOfferOpen(s: RecurringSettings | null | undefined, outsta
   return allowedPeriods(s, true).length > 0;
 }
 
+/**
+ * A year of membership paid by recurring payment: the category's monthly fee x 12, or the annual
+ * fee when no monthly fee is entered. Mirrors recurringTotal in supabase/functions/_shared/recurring-offer.ts.
+ */
+export function recurringYearTotal(annualFee: number | null | undefined, monthlyFee: number | null | undefined): number {
+  const annual = Number(annualFee) || 0;
+  if (monthlyFee === null || monthlyFee === undefined || !(Number(monthlyFee) > 0)) return annual;
+  return Math.round(Number(monthlyFee) * 12 * 100) / 100;
+}
+
 /** Monthly instalment rounded UP to the cent so the balance is always covered. */
 export const monthlyInstalment = (outstanding: number, months: number) =>
   months > 0 ? Math.ceil((outstanding / months) * 100) / 100 : 0;

@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sponsorFreeLights } from "./free-lights.ts";
+import { bookingInProgress, manualLightCharge, manualSwitchOnRefusal, mayEndSession } from "./manual-lights.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -287,11 +288,12 @@ Deno.serve(async (req) => {
         .from("bookings")
         .select("id, court_id, user_id, date, start_time, end_time, status")
         .eq("id", bookingId)
-        .eq("user_id", userId)
         .eq("status", "active")
         .maybeSingle();
 
-      if (bErr || !booking) {
+      // An ordinary switch-on is for the booker only; a manual one is checked below.
+      const manual = body.manual === true;
+      if (bErr || !booking || (!manual && booking.user_id !== userId)) {
         return new Response(JSON.stringify({ error: "Booking not found" }), {
           status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
@@ -307,6 +309,31 @@ Deno.serve(async (req) => {
       const club = (courtInfo as any)?.clubs;
       const feePerHour = club?.light_fee_per_hour ?? 0;
       const clubId = courtInfo?.club_id;
+
+      // Manual switch-on by an admin: the admin's own member account pays from now until switch-off.
+      let manualMemberId: string | null = null;
+      if (manual) {
+        const { data: isAdmin } = clubId ? await supabase.rpc("is_club_admin", { _user_id: userId, _club_id: clubId }) : { data: false };
+        let payerQuery = supabase.from("club_members").select("id, status").eq("user_id", userId).eq("club_id", clubId);
+        if (typeof body.member_id === "string" && body.member_id) payerQuery = payerQuery.eq("id", body.member_id);
+        const { data: payers } = clubId ? await payerQuery.order("created_at").limit(1) : { data: [] };
+        const payer = (payers as any[] | null)?.[0] ?? null;
+        const { data: lit } = await supabase.from("light_sessions").select("id").eq("court_id", booking.court_id).eq("status", "active").limit(1);
+        const { date: today, time: timeNow } = localDateAndTime(new Date());
+        const refusal = manualSwitchOnRefusal({
+          isAdmin: !!isAdmin,
+          payerMemberId: payer?.id ?? null,
+          payerActive: payer?.status === "active",
+          bookingInProgress: bookingInProgress(booking as any, today, timeNow),
+          courtAlreadyLit: !!(lit && lit.length > 0),
+        });
+        if (refusal) {
+          return new Response(JSON.stringify({ error: refusal.error }), {
+            status: refusal.status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        manualMemberId = payer.id;
+      }
 
       // Get shelly auth key from club_secrets
       const { data: secretsData } = clubId ? await supabase.from("club_secrets").select("shelly_auth_key").eq("club_id", clubId).maybeSingle() : { data: null };
@@ -351,7 +378,8 @@ Deno.serve(async (req) => {
 
       // Mark lights_requested
       // A player switching the lights on after an arrival-check switch-off keeps them on.
-      await supabase.from("bookings").update({ lights_requested: true, no_show_lights_off_at: null }).eq("id", bookingId);
+      // A manual admin switch-on leaves the booker's own lights choice as it was.
+      await supabase.from("bookings").update(manual ? { no_show_lights_off_at: null } : { lights_requested: true, no_show_lights_off_at: null }).eq("id", bookingId);
 
       // Create the session
       const { data: newSession, error: insErr } = await supabase
@@ -363,6 +391,7 @@ Deno.serve(async (req) => {
           club_id: clubId,
           fee_per_hour: feePerHour,
           status: "active",
+          manual_by_member_id: manualMemberId,
         })
         .select("id")
         .single();
@@ -394,11 +423,17 @@ Deno.serve(async (req) => {
       .from("light_sessions")
       .select("*, courts(name, relay_device_id, relay_server, relay_channel, club_id)")
       .eq("id", sessionId)
-      .eq("user_id", userId)
       .eq("status", "active")
       .maybeSingle();
 
-    if (sessErr || !session) {
+    // The owner ends or moves their own session; a club admin may switch anyone's lights off.
+    let sessionAllowed = !!session && session.user_id === userId;
+    if (session && !sessionAllowed) {
+      const { data: endAdmin } = await supabase.rpc("is_club_admin", { _user_id: userId, _club_id: session.club_id });
+      sessionAllowed = mayEndSession(session.user_id, userId, !!endAdmin, action);
+    }
+
+    if (sessErr || !session || !sessionAllowed) {
       return new Response(JSON.stringify({ error: "Session not found or not active" }), {
         status: 404,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -484,7 +519,11 @@ Deno.serve(async (req) => {
         }
       }
 
-      if (!isEventSplit) {
+      if (session.manual_by_member_id) {
+        await supabase.from("member_credit_transactions").insert(
+          manualLightCharge(session as any, feeCharged, durationMinutes, court?.name || `Court ${session.court_id}`, now.toISOString()),
+        );
+      } else if (!isEventSplit) {
         const feeSplit = (bookingData as any)?.light_fee_split || "booker";
         const opponentMemberId = (bookingData as any)?.opponent_member_id;
 
@@ -494,7 +533,7 @@ Deno.serve(async (req) => {
           const bookerMemberId = (bookingData as any)?.club_member_id;
 
           await supabase.from("member_credit_transactions").insert({
-            user_id: userId,
+            user_id: session.user_id,
             club_id: session.club_id,
             club_member_id: bookerMemberId || null,
             amount: bookerFee,
@@ -517,7 +556,7 @@ Deno.serve(async (req) => {
           }
 
           await supabase.from("member_credit_transactions").insert({
-            user_id: opponentUserId || userId,
+            user_id: opponentUserId || session.user_id,
             club_id: session.club_id,
             club_member_id: opponentMemberId,
             amount: halfFee,
@@ -531,7 +570,7 @@ Deno.serve(async (req) => {
         } else {
           const bookerMemberId = (bookingData as any)?.club_member_id;
           await supabase.from("member_credit_transactions").insert({
-            user_id: userId,
+            user_id: session.user_id,
             club_id: session.club_id,
             club_member_id: bookerMemberId || null,
             amount: feeCharged,
@@ -708,7 +747,7 @@ Deno.serve(async (req) => {
         .in("court_id", courtIds),
       supabase
         .from("light_sessions")
-        .select("id, booking_id, court_id, user_id, started_at, status, club_id, fee_per_hour")
+        .select("id, booking_id, court_id, user_id, started_at, status, club_id, fee_per_hour, manual_by_member_id")
         .eq("status", "active"),
     ]);
 
@@ -861,7 +900,11 @@ Deno.serve(async (req) => {
               }
             }
 
-            if (!isEventSplit) {
+            if (existingSession.manual_by_member_id) {
+              await supabase.from("member_credit_transactions").insert(
+                manualLightCharge(existingSession, feeCharged, durationMinutes, court.name, now.toISOString()),
+              );
+            } else if (!isEventSplit) {
               const feeSplit = (bookingData as any)?.light_fee_split || "booker";
               const opponentMemberId = (bookingData as any)?.opponent_member_id;
 

@@ -15177,6 +15177,7 @@ export type Database = {
           fee_charged: number | null
           fee_per_hour: number | null
           id: string
+          manual_by_member_id: string | null
           purpose: string
           started_at: string
           status: string
@@ -15193,6 +15194,7 @@ export type Database = {
           fee_charged?: number | null
           fee_per_hour?: number | null
           id?: string
+          manual_by_member_id?: string | null
           purpose?: string
           started_at?: string
           status?: string
@@ -15208,6 +15210,7 @@ export type Database = {
           fee_charged?: number | null
           fee_per_hour?: number | null
           id?: string
+          manual_by_member_id?: string | null
           purpose?: string
           started_at?: string
           status?: string
@@ -15226,6 +15229,13 @@ export type Database = {
             columns: ["court_id"]
             isOneToOne: false
             referencedRelation: "courts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "light_sessions_manual_by_member_id_fkey"
+            columns: ["manual_by_member_id"]
+            isOneToOne: false
+            referencedRelation: "club_members"
             referencedColumns: ["id"]
           },
         ]

@@ -1,3 +1,4 @@
+import { functionErrorMessage } from "@/lib/function-error";
 import { bookingsForGridRow, champsGridLayout, championshipGridMinutes } from "@/lib/booking-grid";
 import { isPeakSlot as isPeakSlotShared } from "@/lib/peak-hours";
 import { PeakTimeIndicator } from "@/components/PeakTimeIndicator";
@@ -676,6 +677,8 @@ export default function Bookings() {
   const [terminatingSession, setTerminatingSession] = useState(false);
   const [transferDialog, setTransferDialog] = useState<{ sessionId: string; currentCourtId: number } | null>(null);
   const [confirmEndSession, setConfirmEndSession] = useState<string | null>(null);
+  const [confirmManualLights, setConfirmManualLights] = useState<"on" | "off" | null>(null);
+  const [manualLightsBusy, setManualLightsBusy] = useState(false);
   const [syncingGobook, setSyncingGobook] = useState(false);
   const [submittingBooking, setSubmittingBooking] = useState(false);
   const [cancellingGobook, setCancellingGobook] = useState(false);
@@ -840,6 +843,24 @@ export default function Bookings() {
       return data || [];
     },
     enabled: !!user,
+    refetchInterval: 30000,
+  });
+  // Admin manual lights: the lights currently on for the booking that is open.
+  const canSwitchLightsManually = !!(isMemberAdmin || isSuperAdmin) && lightsIntegrationEnabled;
+  const manualLightsBookingId = canSwitchLightsManually && bookingDetails && !(bookingDetails as any).is_blocked
+    && /^[0-9a-f-]{36}$/i.test(String(bookingDetails.id || "")) ? String(bookingDetails.id) : null;
+  const { data: bookingLightSession = null, refetch: refetchBookingLightSession } = useQuery({
+    queryKey: ["booking-light-session", manualLightsBookingId],
+    queryFn: async () => {
+      const { data, error } = await fromExt("light_sessions")
+        .select("id, user_id, started_at, fee_per_hour, manual_by_member_id")
+        .eq("booking_id", manualLightsBookingId!)
+        .eq("status", "active")
+        .limit(1);
+      if (error) throw error;
+      return (data as any[])?.[0] ?? null;
+    },
+    enabled: !!manualLightsBookingId,
     refetchInterval: 30000,
   });
   const { data: champsSaved = [] } = useQuery({
@@ -1859,6 +1880,28 @@ export default function Bookings() {
     }
   };
 
+  const handleManualLights = async (turn: "on" | "off") => {
+    if (!manualLightsBookingId) return;
+    setManualLightsBusy(true);
+    try {
+      const resp = await supabase.functions.invoke("court-lights", {
+        body: turn === "on"
+          ? { action: "turn_on", manual: true, booking_id: manualLightsBookingId, member_id: activeMember?.id }
+          : { action: "terminate", session_id: (bookingLightSession as any)?.id },
+      });
+      if (resp.error) throw resp.error;
+      if (turn === "on") toast.success("Lights switched on. Your own account is charged until they are switched off.");
+      else toast.success(`Lights switched off. ${money(resp.data?.fee_charged || 0)} charged for ${resp.data?.duration_minutes || 0} minutes.`);
+      setConfirmManualLights(null);
+      refetchBookingLightSession();
+      refetchSessions();
+    } catch (e: any) {
+      toast.error(await functionErrorMessage(e, turn === "on" ? "Could not switch the lights on" : "Could not switch the lights off"));
+    } finally {
+      setManualLightsBusy(false);
+    }
+  };
+
   const handleTransferCourt = async (sessionId: string, targetCourtId: number) => {
     setTerminatingSession(true);
     try {
@@ -2618,7 +2661,7 @@ export default function Bookings() {
       )}
 
       {/* Booking Details Dialog */}
-      <Dialog open={!!bookingDetails} onOpenChange={() => setBookingDetails(null)}>
+      <Dialog open={!!bookingDetails} onOpenChange={() => { setBookingDetails(null); setConfirmManualLights(null); }}>
         <DialogContent className="max-w-sm max-h-[92dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-heading">Booking Details</DialogTitle>
@@ -2772,6 +2815,58 @@ export default function Bookings() {
                   </div>
                 );
               })()}
+
+              {/* Admin manual lights */}
+              {manualLightsBookingId && !(myActiveLightSessions as any[]).some((s: any) => s.booking_id === bookingDetails.id) && (
+                <div className="rounded-xl border p-3 space-y-2" data-testid="manual-lights">
+                  <div className="flex items-center gap-2">
+                    <Zap className="w-4 h-4 text-amber-500" />
+                    <span className="text-sm font-semibold">Court lights (admin)</span>
+                  </div>
+                  {bookingLightSession ? (
+                    <>
+                      <p className="text-xs text-muted-foreground">
+                        Lights are on since {new Date((bookingLightSession as any).started_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        {(bookingLightSession as any).manual_by_member_id ? " (switched on by an admin)." : "."}
+                      </p>
+                      {confirmManualLights === "off" ? (
+                        <div className="space-y-2">
+                          <p className="text-xs">Switch the lights off now? The time used so far is charged to the account that pays for this session.</p>
+                          <div className="flex gap-2">
+                            <Button size="sm" variant="destructive" className="flex-1" disabled={manualLightsBusy} onClick={() => handleManualLights("off")}>
+                              {manualLightsBusy ? "Switching off..." : "Yes, switch off"}
+                            </Button>
+                            <Button size="sm" variant="outline" className="flex-1" disabled={manualLightsBusy} onClick={() => setConfirmManualLights(null)}>Cancel</Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <Button size="sm" variant="destructive" className="w-full gap-1.5" onClick={() => setConfirmManualLights("off")}>
+                          <ZapOff className="w-3.5 h-3.5" /> Switch off lights
+                        </Button>
+                      )}
+                    </>
+                  ) : confirmManualLights === "on" ? (
+                    <div className="space-y-2">
+                      <p className="text-xs">
+                        Switch the lights on now? <strong>Your own member account</strong> is charged {money(Number(lightFeePerHour) || 0)} per hour from now until the lights are switched off or the booking ends.
+                      </p>
+                      <div className="flex gap-2">
+                        <Button size="sm" className="flex-1" disabled={manualLightsBusy} onClick={() => handleManualLights("on")}>
+                          {manualLightsBusy ? "Switching on..." : "Yes, switch on"}
+                        </Button>
+                        <Button size="sm" variant="outline" className="flex-1" disabled={manualLightsBusy} onClick={() => setConfirmManualLights(null)}>Cancel</Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <p className="text-xs text-muted-foreground">The lights are off. Switching them on charges your own member account.</p>
+                      <Button size="sm" variant="outline" className="w-full gap-1.5" onClick={() => setConfirmManualLights("on")}>
+                        <Zap className="w-3.5 h-3.5" /> Switch on lights
+                      </Button>
+                    </>
+                  )}
+                </div>
+              )}
 
               {bookingDetails.created_at && (
                 <p className="text-[10px] text-muted-foreground text-center">

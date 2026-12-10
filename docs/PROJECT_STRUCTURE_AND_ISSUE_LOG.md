@@ -5756,3 +5756,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Posted one `member_credits` credit and matching `opening_balance_equity` debit per member, description “GoBook Lights credit transferred — 10 December 2026”. Existing member entries retained. No imported payment, bank movement or income; GoBook balances not changed.
 - Atomic import used deterministic per-client journal references and exact existing-payload checks. Every source row, amount, member identity, file hash and prior balance is retained in `ledger_audit_log` as `gobook_lights_credit_transfer`.
 - Readback: 154 unique transfers, R23,799, 308 journal lines, all journals balanced, no excluded members/rows or other clubs/statuses, and all 154 current account balances equal their previous balances less the transferred credit. Verified saved data; member statements not opened in the app for this import.
+
+### 10 Dec 2026 — Admin manual court lights
+- Court booking details gain Switch on lights / Switch off lights for club admins at Shelly-lit clubs. A manual switch-on records `light_sessions.manual_by_member_id`; the whole fee goes to that admin's member account at switch-off or booking end (no booking/event split, no draw on a player's free-light allowance). Admins may switch off any active session; the normal payer rule then applies.
+- Refused unless: club admin, active member account at the club, booking in progress, court not already lit. 7 rule tests pass; `court-lights` deployed. Not exercised against the live function or a relay.

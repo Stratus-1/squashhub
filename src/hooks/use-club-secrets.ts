@@ -83,6 +83,9 @@ export function useUpdateClubSecrets() {
     },
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ["club-secrets", vars.club_id] });
+      // The shared Shelly URL also updates the court compatibility mirrors.
+      qc.invalidateQueries({ queryKey: ["iot-courts", vars.club_id] });
+      qc.invalidateQueries({ queryKey: ["club-courts", vars.club_id] });
     },
   });
 }

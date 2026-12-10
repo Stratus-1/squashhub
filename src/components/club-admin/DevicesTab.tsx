@@ -60,6 +60,7 @@ import {
 } from "@/hooks/use-club-devices";
 import { useClubSecrets, useUpdateClubSecrets } from "@/hooks/use-club-secrets";
 import { triggerShellyDoor } from "@/lib/shelly-door";
+import { sharedShellyServer, shellyClubSettings } from "@/lib/shelly-club-settings";
 
 type DeviceSource = "registry" | "court" | "main-access";
 
@@ -373,7 +374,7 @@ export function DevicesTab({ clubId }: { clubId: string }) {
         source: "court",
         configured: !!deviceId,
         court_id: court.id,
-        server_url: court.relay_server || null,
+        server_url: sharedShellyServer(secrets?.shelly_server_url, court.relay_server),
         auth_key: secrets?.shelly_auth_key || null,
       });
     }
@@ -495,12 +496,11 @@ export function DevicesTab({ clubId }: { clubId: string }) {
     try {
       if (form.source === "court") {
         if (!form.court_id) throw new Error("This court could not be identified.");
-        if (form.auth_key.trim() !== (secrets?.shelly_auth_key || "")) {
-          await updateSecrets.mutateAsync({
-            club_id: clubId,
-            shelly_auth_key: form.auth_key.trim(),
-          });
-        }
+        // Saving from a court shares both settings, including on the first setup.
+        await updateSecrets.mutateAsync({
+          club_id: clubId,
+          ...shellyClubSettings(form.auth_key, form.server_url),
+        });
         const { error } = await fromExt("courts")
           .update({
             relay_device_id: form.shelly_device_id.trim(),
@@ -550,13 +550,12 @@ export function DevicesTab({ clubId }: { clubId: string }) {
         ]);
         await updateSecrets.mutateAsync({
           club_id: clubId,
-          shelly_auth_key: form.auth_key.trim(),
+          ...shellyClubSettings(form.auth_key, form.server_url),
           shelly_door_device_id: form.shelly_device_id.trim(),
           shelly_door_channel: Number(form.shelly_channel) || 0,
           shelly_door_pulse_ms: Number.isFinite(pulseMs) ? pulseMs : 3000,
           shelly_door_inverted: form.output_inverted,
           shelly_door_ble_mac: form.ble_mac.trim().toUpperCase() || undefined,
-          shelly_server_url: form.server_url.trim() || undefined,
         });
         toast.success("Main entrance setup saved");
         setForm(null);
@@ -570,8 +569,7 @@ export function DevicesTab({ clubId }: { clubId: string }) {
       ) {
         await updateSecrets.mutateAsync({
           club_id: clubId,
-          shelly_auth_key: form.auth_key.trim(),
-          shelly_server_url: form.server_url.trim() || undefined,
+          ...shellyClubSettings(form.auth_key, form.server_url),
         });
       }
 
@@ -1257,7 +1255,7 @@ export function DevicesTab({ clubId }: { clubId: string }) {
                       />
                     </div>
                     <p className="text-[11px] text-muted-foreground sm:col-span-3">
-                      Uses the club's Shelly Cloud auth key. The key is stored once and is never shown in device details.
+                      Shared by every Shelly door, court light and gadget at this club. Saving the auth key or server URL here updates the club settings for all devices. Device ID, channel and BLE MAC stay specific to this device.
                     </p>
                     <div className="space-y-1.5 sm:col-span-3">
                       <Label>Server URL (optional)</Label>

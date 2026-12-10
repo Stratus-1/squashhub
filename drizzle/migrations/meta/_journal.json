@@ -4488,6 +4488,13 @@
       "when": 1796883052349,
       "tag": "0640_free_light_allowance_usage_report",
       "breakpoints": true
+    },
+    {
+      "idx": 641,
+      "version": "7",
+      "when": 1796888465951,
+      "tag": "0641_shared_club_shelly_server",
+      "breakpoints": true
     }
   ]
 }

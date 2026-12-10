@@ -1,19 +1,23 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Wallet, AlertTriangle } from "lucide-react";
+import { Wallet, AlertTriangle, Lightbulb } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useSpendSummary } from "@/hooks/use-spend-summary";
+import { useFreeLightsMember } from "@/hooks/use-free-lights";
+import { useClubCurrency } from "@/hooks/use-currency";
 
 const R = (n: number) => `R${Math.abs(n).toFixed(2)}`;
 
 export function AvailableToSpendCard({ clubId, memberId }: { clubId?: string | null; memberId?: string | null }) {
   const { data, isLoading, error } = useSpendSummary(clubId, memberId);
+  const freeLights = <FreeLightsAvailable memberId={memberId} />;
   const [open, setOpen] = useState(false);
   const nav = useNavigate();
-  if (isLoading || error || !data) return null;
+  if (isLoading || error || !data) return freeLights;
   const ok = data.available > 0;
   return (
+    <div className="space-y-2">
     <Card className={`p-3 text-[13px] border ${ok ? "border-primary/40" : "border-destructive/40 bg-destructive/5"}`} data-testid="available-to-spend">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 font-medium">
@@ -43,6 +47,33 @@ export function AvailableToSpendCard({ clubId, memberId }: { clubId?: string | n
         <Button size="sm" onClick={() => nav("/my-account")}>Top up / statement</Button>
         <Button size="sm" variant="ghost" onClick={() => setOpen(v => !v)}>How is this worked out?</Button>
       </div>
+    </Card>
+    {freeLights}
+    </div>
+  );
+}
+
+/** Keep sponsored lights separate from cash/credit available for other spending. */
+function FreeLightsAvailable({ memberId }: { memberId?: string | null }) {
+  const { data, isLoading, error } = useFreeLightsMember(memberId);
+  const { format } = useClubCurrency();
+  if (isLoading || error || !data?.applies || !(data.override ?? data.by_category)) return null;
+  return (
+    <Card className="p-3 text-[13px] border-primary/40" aria-label="Free lights available to spend">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 font-medium">
+          <Lightbulb className="h-4 w-4 text-primary shrink-0" />
+          Free lights available to spend
+        </div>
+        <div className="text-lg font-bold text-primary shrink-0">
+          {data.yearly_limit == null ? "Unlimited" : format(Number(data.remaining ?? 0))}
+        </div>
+      </div>
+      {data.yearly_limit != null && (
+        <p className="mt-1 text-muted-foreground">
+          Used this year: {format(Number(data.used ?? 0))} · Yearly limit: {format(Number(data.yearly_limit))} · Resets on 1 January.
+        </p>
+      )}
     </Card>
   );
 }

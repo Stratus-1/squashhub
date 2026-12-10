@@ -523,6 +523,8 @@
 - [ ] Transfer "Transfer from GoBook credit" to member accounts: held for Willem's go-ahead and his answers (when, members who owe, resigned/suspended). Re-read balances immediately before posting.
 
 ## Free-light member allowance (10 Dec 2026)
+- [x] Show remaining free lights separately on member home; blank limit shows Unlimited. Browser checked limited, unlimited, exhausted and non-entitled states with mocked member/status values; 22 existing tests pass.
+- [x] Uitsig visibility checked: Willem Pretorius (Test) has free lights and R100 limit, but club hourly light fee is R0. Existing status/UI requires a positive SquashHub light fee, so the allowance is hidden; not caused by GoBook. No club settings changed.
 - [x] Eligible free-light members bypass zero/negative balance gates; optional yearly member limit, audited Edit/Save, usage tracking and My Account notice. Blank means unlimited; 1 January reset; partial sponsorship and exhausted-allowance normal rules tested with rolled-back SQL, including shared-game attribution and multi-charge caps. Six focused React tests pass; browser notice states checked with stubbed values. No real limits, balances, bookings or devices changed. Preview controls await publishing.
 
 ## Shared Shelly connection (10 Dec 2026)

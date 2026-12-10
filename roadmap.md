@@ -526,4 +526,4 @@
 - [x] Eligible free-light members bypass zero/negative balance gates; optional yearly member limit, audited Edit/Save, usage tracking and My Account notice. Blank means unlimited; 1 January reset; partial sponsorship and exhausted-allowance normal rules tested with rolled-back SQL, including shared-game attribution and multi-charge caps. Six focused React tests pass; browser notice states checked with stubbed values. No real limits, balances, bookings or devices changed. Preview controls await publishing.
 
 ## Shared Shelly connection (10 Dec 2026)
-- [ ] Save both Cloud settings from any device, refresh all device forms, and keep court-light automation on the club URL; verify without operating hardware.
+- [x] Both Cloud settings saved from any device share across the club; court automation inherits via compatibility mirrors. Four focused tests, isolated rolled-back SQL and mocked browser court-to-court/main-door checks pass. No real settings or hardware changed; editor awaits publication.

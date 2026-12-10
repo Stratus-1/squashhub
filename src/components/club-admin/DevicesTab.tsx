@@ -562,11 +562,7 @@ export function DevicesTab({ clubId }: { clubId: string }) {
         return;
       }
 
-      if (
-        form.provider === "shelly" &&
-        (form.auth_key.trim() !== (secrets?.shelly_auth_key || "") ||
-          form.server_url.trim() !== (secrets?.shelly_server_url || ""))
-      ) {
+      if (form.provider === "shelly") {
         await updateSecrets.mutateAsync({
           club_id: clubId,
           ...shellyClubSettings(form.auth_key, form.server_url),

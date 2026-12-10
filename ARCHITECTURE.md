@@ -167,6 +167,8 @@ The browser and native app use Supabase clients for authenticated data access. R
 
 Realtime is important for bookings, live markers, notifications, and operational dashboards. New subscriptions must be narrowly filtered and cleaned up on navigation or context changes.
 
+Shelly devices share `club_secrets.shelly_auth_key` and `shelly_server_url`. Any device editor can explicitly save the club connection; court URL compatibility mirrors are synchronized by database triggers, including new courts, without copying the auth key or changing device identities. Legacy court URLs remain until a shared URL is saved.
+
 ### Edge Functions
 
 Edge Functions implement privileged and integration-heavy workflows, including:

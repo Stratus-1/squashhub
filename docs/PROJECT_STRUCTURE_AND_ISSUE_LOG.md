@@ -5775,3 +5775,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Willem's active Court 1 booking (`7dcb284b-a6bf-4699-86f5-251e918a5f88`) was saved at 15:44:52 for 15:00–15:45 with `lights_requested = true`. The previous sweep ran before it existed; the 15:45 sweep correctly treated the slot as ended, so no light session was created. No relay error occurred.
 - `court-lights-schedule` now immediately invokes the existing `court-lights` controller when an active, lights-requested booking is saved after its start and before its end. This covers final-minute saves without duplicating relay, session, fee or switch-off rules; expired, future, cancelled and lights-off bookings do not trigger it.
 - Five final-minute timing/rule tests plus seven manual-light tests pass. Function deployed; the ended booking was not altered and no real light was operated.
+
+### 10 Dec 2026 — Uitsig missing home door button
+- Shelly main-door details and access capability were saved, but `club_secrets.access_control_type` remained `none`, hiding the member-home door control. The standalone Access tab is not in the current admin tile list; prior navigation guidance was incorrect.
+- Owner-requested activation: changed only Uitsig’s existing access method to `shelly_relay`, retaining device details, permissions and geofencing. No device command issued.
+- Signed-in browser check as Willem at `/?club=uit` confirms Main door is visible. Hardware opening was not tested.

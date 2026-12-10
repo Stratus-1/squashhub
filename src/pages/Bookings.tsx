@@ -129,16 +129,6 @@ async function extractFunctionError(data: unknown, error: unknown): Promise<stri
   return (error as Error).message || "Request failed";
 }
 
-// "John Smith" -> "J. Smith"; single names returned as-is.
-function toInitialSurname(full: string): string {
-  const parts = full.trim().split(/\s+/).filter(Boolean);
-  if (parts.length <= 1) return full.trim();
-  const first = parts[0];
-  const surname = parts[parts.length - 1];
-  const initial = first.charAt(0).toUpperCase();
-  return `${initial}. ${surname}`;
-}
-
 function minutesToTime(m: number) {
   const mm = ((m % 60) + 60) % 60;
   const hh = Math.floor(m / 60);
@@ -2568,14 +2558,8 @@ export default function Bookings() {
                         || (isLeagueBooking ? formatLeagueLabel(rawGuestName) : (rawGuestName || (booking as any)?.player_name || "Tournament")))
                     : null;
 
-                  // Rows mirrored from an external system (GoBook) carry group or
-                  // activity labels ("Centurion Juniors", "Court Maintenance"), not
-                  // member names — show those in full, like GoBook does. In-app
-                  // member bookings stay abbreviated for privacy.
-                  const isExternalRow = String((booking as any)?.source || "") === "gobook"
-                    || !!(booking as any)?.external_id
-                    || !!(booking as any)?.external_booker_name;
-                  const nameLabel = (v: unknown) => (isExternalRow ? String(v) : toInitialSurname(String(v)));
+                  // Display the full names supplied by the existing scoped booking query.
+                  const nameLabel = (v: unknown) => String(v).trim();
                   const a = (booking as any)?.player_name ? nameLabel((booking as any).player_name) : null;
                   const b = !isEventBooking && (booking as any)?.opponent_name ? nameLabel((booking as any).opponent_name) : null;
                   const isMine = booking && ((booking as any).user_id === user?.id || (booking as any).opponent_id === user?.id);
@@ -2693,7 +2677,10 @@ export default function Bookings() {
                             ) : (
                             <div className={cn("px-1.5 w-full min-w-0 text-center leading-tight", (slotWatch || slotWatchable) && "pr-7")}>
                               <p className={cn(
-                                "font-semibold text-[11px] truncate",
+                                "font-semibold",
+                                !isBlocked && !isEventBooking
+                                  ? "text-[length:10px] leading-tight whitespace-normal break-words"
+                                  : "text-[11px] truncate",
                                 isBlocked
                                   ? "text-destructive"
                                   : isMine

@@ -5817,3 +5817,6 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Replaced fixed half-hour event times with the same court slot generator used by Bookings, reading the active club's slot length and first/last booking starts.
 - First slot / Last slot (included) display full time ranges and every included slot. New drafts suggest aligned times; existing events require explicit correction if no longer aligned. Create/Edit require a complete ordered slot range.
 - Existing reservations, recurrence, messaging and payment paths unchanged. Shared web UI; no native sync or hardware changes.
+
+### 10 Dec 2026 — Full names on booked court slots
+- Ordinary booked slots display the full player and opponent names already returned by the scoped query, using smaller 10px text with wrapping instead of initials and truncation. Event/block labels, envelope badges and booking rules stay unchanged.

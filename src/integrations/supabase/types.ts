@@ -10759,6 +10759,7 @@ export type Database = {
           lights_integration_enabled: boolean
           logo_url: string | null
           max_bookings_per_day: number
+          max_member_event_occurrences: number
           max_member_events_per_month: number
           max_peak_bookings_per_day: number
           member_activation_mode: string
@@ -10946,6 +10947,7 @@ export type Database = {
           lights_integration_enabled?: boolean
           logo_url?: string | null
           max_bookings_per_day?: number
+          max_member_event_occurrences?: number
           max_member_events_per_month?: number
           max_peak_bookings_per_day?: number
           member_activation_mode?: string
@@ -11132,6 +11134,7 @@ export type Database = {
           lights_integration_enabled?: boolean
           logo_url?: string | null
           max_bookings_per_day?: number
+          max_member_event_occurrences?: number
           max_member_events_per_month?: number
           max_peak_bookings_per_day?: number
           member_activation_mode?: string

@@ -1,3 +1,4 @@
+import { memberEventOccurrences, memberEventsPerMonth } from "@/lib/events/member-event-rules";
 import { useState, useEffect } from "react";
 import { bookingDaysAhead, MIN_BOOKING_DAYS_AHEAD, MAX_BOOKING_DAYS_AHEAD } from "@/lib/bookings/booking-window";
 import { useSearchParams } from "react-router-dom";
@@ -132,7 +133,8 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
     peak_day_overrides: ((club as any).peak_day_overrides ?? {}) as PeakOverrides,
     max_bookings_per_day: (club as any).max_bookings_per_day ?? 4,
     block_back_to_back_bookings: !!(club as any).block_back_to_back_bookings,
-    max_member_events_per_month: (club as any).max_member_events_per_month ?? 2,
+    max_member_events_per_month: memberEventsPerMonth(club as any),
+    max_member_event_occurrences: memberEventOccurrences(club as any),
       booking_days_ahead: bookingDaysAhead(club as any),
   });
 
@@ -149,7 +151,8 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
       peak_day_overrides: ((club as any).peak_day_overrides ?? {}) as PeakOverrides,
       max_bookings_per_day: (club as any).max_bookings_per_day ?? 4,
     block_back_to_back_bookings: !!(club as any).block_back_to_back_bookings,
-      max_member_events_per_month: (club as any).max_member_events_per_month ?? 2,
+      max_member_events_per_month: memberEventsPerMonth(club as any),
+      max_member_event_occurrences: memberEventOccurrences(club as any),
       booking_days_ahead: bookingDaysAhead(club as any),
     });
   }, [club.id, club.booking_slot_minutes, (club as any).booking_open_time, (club as any).booking_last_slot_time, club.peak_weekday_start, club.peak_weekday_end, club.peak_weekend_start, club.peak_weekend_end, club.max_peak_bookings_per_day, JSON.stringify((club as any).peak_day_overrides ?? {}), (club as any).max_bookings_per_day, (club as any).max_member_events_per_month, (club as any).booking_days_ahead]);
@@ -169,6 +172,7 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
         max_bookings_per_day: rulesForm.max_bookings_per_day,
         block_back_to_back_bookings: rulesForm.block_back_to_back_bookings,
         max_member_events_per_month: rulesForm.max_member_events_per_month,
+        max_member_event_occurrences: rulesForm.max_member_event_occurrences,
         booking_days_ahead: bookingDaysAhead(rulesForm),
       } as any);
       toast.success("Booking rules saved");
@@ -190,7 +194,8 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
       peak_day_overrides: ((club as any).peak_day_overrides ?? {}) as PeakOverrides,
       max_bookings_per_day: (club as any).max_bookings_per_day ?? 4,
     block_back_to_back_bookings: !!(club as any).block_back_to_back_bookings,
-      max_member_events_per_month: (club as any).max_member_events_per_month ?? 2,
+      max_member_events_per_month: memberEventsPerMonth(club as any),
+      max_member_event_occurrences: memberEventOccurrences(club as any),
       booking_days_ahead: bookingDaysAhead(club as any),
     });
   };
@@ -418,7 +423,17 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
               />
               <span className="text-[11px] text-muted-foreground">events per member, per calendar month</span>
             </div>
-            <p className="text-[10px] text-muted-foreground">Set to 0 to block members from creating events (admins are always exempt).</p>
+            <div className="flex items-center gap-2">
+              <Input
+                type="number" min={1} max={52} step={1}
+                aria-label="Most occurrences per member event"
+                className="h-8 text-xs w-24"
+                value={rulesForm.max_member_event_occurrences}
+                onChange={e => setRulesForm(p => ({ ...p, max_member_event_occurrences: Math.min(52, Math.max(1, parseInt(e.target.value) || 1)) }))}
+              />
+              <span className="text-[11px] text-muted-foreground">occurrences at most per event (1 = no repeating)</span>
+            </div>
+            <p className="text-[10px] text-muted-foreground">Set events to 0 to block members from creating events. A member pays the lights himself or shares them among those who played; only club management can have the club cover them. Admins and people with the Events permission are not limited.</p>
           </div>
 
         </EditLock>

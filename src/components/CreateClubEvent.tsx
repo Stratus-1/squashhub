@@ -1,5 +1,6 @@
 import { courtSlots, includedCourtSlots } from "@/lib/bookings/court-slots";
 import { useState, useMemo, useEffect, useRef } from "react";
+import { lightFeeChoices, memberEventOccurrences, memberEventsPerMonth, memberMayCreateEvents, occurrenceOptions } from "@/lib/events/member-event-rules";
 import { sendWhatsApp } from "@/lib/whatsapp-send";
 import { useWhatsAppEnabled } from "@/hooks/use-whatsapp-enabled";
 import { Card, CardContent } from "@/components/ui/card";
@@ -161,8 +162,14 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
   const canBypassBookingLimits = useHasPermission("bookings_unlimited");
   const canBypassNonPeak = useHasPermission("bookings_unlimited_non_peak");
   const canManageEvents = useHasPermission("events");
-  const canCreateEvents = isAdmin || isFullAdmin || canManageEvents;
   const adminBypass = isAdmin || isFullAdmin || canBypassBookingLimits || canBypassNonPeak;
+  // Ordinary members may create events too, within the club's own limits
+  // (Courts → booking rules); the database enforces the same limits on save.
+  const eventsUnlimited = adminBypass || canManageEvents;
+  const maxMemberOccurrences = memberEventOccurrences(club as any);
+  const canCreateEvents = eventsUnlimited || memberMayCreateEvents(club as any, (activeMember as any)?.role);
+  const occurrenceChoices = occurrenceOptions(eventsUnlimited, maxMemberOccurrences);
+  const recurrenceChoices = occurrenceChoices.length > 0 ? RECURRENCE_OPTIONS : RECURRENCE_OPTIONS.filter((r) => r.value === "once");
   const { data: myClubData } = useQuery({
     queryKey: ["my-club-fallback", user?.id],
     queryFn: async () => {
@@ -690,8 +697,11 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
 
 
       // Enforce per-member monthly event cap (admins exempt)
-      if (!adminBypass && !editingEventId) {
-        const maxPerMonth = Number((club as any)?.max_member_events_per_month ?? 2);
+      if (!eventsUnlimited && form.recurrence !== "once" && form.num_instances > maxMemberOccurrences) {
+        throw new Error(`Members may repeat an event at most ${maxMemberOccurrences} times. Please ask an admin to create a longer series.`);
+      }
+      if (!eventsUnlimited && !editingEventId) {
+        const maxPerMonth = memberEventsPerMonth(club as any);
         if (maxPerMonth <= 0) {
           throw new Error("Members are not allowed to create events at this club. Please contact an admin.");
         }
@@ -1771,6 +1781,19 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
     }));
   };
 
+  // Keep a member's form inside the club's limits (the standard form starts at 12 occurrences, club pays never offered).
+  useEffect(() => {
+    if (eventsUnlimited) return;
+    setForm((f) => {
+      const recurrence = occurrenceChoices.length === 0 ? "once" : f.recurrence;
+      const num_instances = occurrenceChoices.length > 0 && !occurrenceChoices.includes(f.num_instances)
+        ? Math.min(maxMemberOccurrences, Math.max(2, f.num_instances)) : f.num_instances;
+      const light_fee_split = f.light_fee_split === "none" ? "creator" : f.light_fee_split;
+      return recurrence === f.recurrence && num_instances === f.num_instances && light_fee_split === f.light_fee_split
+        ? f : { ...f, recurrence, num_instances, light_fee_split };
+    });
+  }, [eventsUnlimited, maxMemberOccurrences, occurrenceChoices.length, form.recurrence, form.num_instances, form.light_fee_split]);
+
   const canGoStep2 = !!form.event_date && validSlotRange && !slotSettingsLoading;
   const canGoStep3 =
     !!form.title.trim() &&
@@ -2178,7 +2201,7 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
                 <Select value={form.recurrence} onValueChange={(v) => setForm((f) => ({ ...f, recurrence: v }))}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {RECURRENCE_OPTIONS.map((r) => (
+                    {recurrenceChoices.map((r) => (
                       <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
                     ))}
                   </SelectContent>
@@ -2194,7 +2217,7 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
                   >
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      {[4, 8, 12, 24, 52].map((n) => (
+                      {occurrenceChoices.map((n) => (
                         <SelectItem key={n} value={String(n)}>{n} occurrences</SelectItem>
                       ))}
                     </SelectContent>
@@ -2590,7 +2613,7 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
                 <Select value={form.light_fee_split} onValueChange={(v) => setForm((f) => ({ ...f, light_fee_split: v }))}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">No fees (club covers)</SelectItem>
+                    {lightFeeChoices(eventsUnlimited).includes("none") && <SelectItem value="none">No fees (club covers)</SelectItem>}
                     <SelectItem value="creator">Myself (event creator)</SelectItem>
                     <SelectItem value="attendees">Split equally among attendees</SelectItem>
                   </SelectContent>

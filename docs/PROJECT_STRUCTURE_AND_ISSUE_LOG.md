@@ -5841,3 +5841,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Report: Willem saved 9 days at Uitsig (`clubs.booking_days_ahead = 9`), the booking screen still showed 7 day chips.
 - Cause: for a Super Admin (or anyone without a membership row in the tenant club) the club comes from `ClubContext`, whose signed-in column list `RESTRICTED_CLUB_COLS` did not include `booking_days_ahead`, so `bookingDaysAhead()` fell back to 7. Members got it through their membership join.
 - Fix: column added to `RESTRICTED_CLUB_COLS`; guard test `src/test/booking-window-club-columns.test.ts`. New signed-in booking settings on `clubs` must be added to that list.
+
+### 2026-12-10 — Ordinary members could not create events
+- Report: at Uitsig a normal member saw no Create button on Events although booking rules allowed 2 member events a month.
+- Cause: `CreateClubEvent` showed Create only to admins and holders of the Events permission; the member limit setting was never reachable.
+- Fix: members (not visitors) may create when the club's limit is above 0. New setting `clubs.max_member_event_occurrences` (default 4); standard changed to 1 event a month (all clubs were on the untouched 2). Members never get "No fees (club covers)". Enforced in trigger `guard_member_club_event` (migration 0655), rules in `src/lib/events/member-event-rules.ts`, test `src/test/member-event-rules.test.ts`.

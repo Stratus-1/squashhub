@@ -4586,6 +4586,13 @@
       "when": 1796935271680,
       "tag": "0654_event_light_settlement_organiser_fix",
       "breakpoints": true
+    },
+    {
+      "idx": 655,
+      "version": "7",
+      "when": 1796936240383,
+      "tag": "0655_member_event_limits",
+      "breakpoints": true
     }
   ]
 }

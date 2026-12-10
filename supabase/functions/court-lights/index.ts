@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sponsorFreeLights } from "./free-lights.ts";
 import { bookingInProgress, manualLightCharge, manualSwitchOnRefusal, mayEndSession } from "./manual-lights.ts";
+import { endedBookingCloseAt, lightSessionHandover } from "./session-handover.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -792,10 +793,158 @@ Deno.serve(async (req) => {
       // sessions still close when their booking ends.
       const autoOnWanted = (!!activeBooking && activeBooking.lights_requested === true) || hasActiveChamps;
       const shouldBeOn = !!activeBooking || hasActiveChamps; // for off-decision
-      const existingSession = activeSessionMap.get(court.id);
+      let existingSession = activeSessionMap.get(court.id);
       const deviceId = court.relay_device_id;
 
+      const closeSession = async (session: any, closeAt: Date, switchOff: boolean) => {
+        let shellyResult = "no-relay";
+        if (hasRelay && switchOff) {
+          shellyResult = await setShellyRelay({ server: court.relay_server, authKey: authKey!, deviceId: deviceId!, channel: (court as any).relay_channel, turn: "off" });
+          await clearShellyAutoOff({
+            server: court.relay_server,
+            authKey: authKey!,
+            deviceId: deviceId!,
+            channel: (court as any).relay_channel,
+          });
+        }
+
+        const startedAt = new Date(session.started_at);
+        const durationMinutes = Math.max(1, Math.round((closeAt.getTime() - startedAt.getTime()) / 60000));
+        const feeCharged = Math.round(((durationMinutes / 60) * feePerHour) * 100) / 100;
+
+        await supabase.from("light_sessions").update({
+          ended_at: closeAt.toISOString(),
+          duration_minutes: durationMinutes,
+          fee_charged: feeCharged,
+          status: "completed",
+        }).eq("id", session.id);
+
+        if (feeCharged > 0) {
+          const { data: bookingData } = await supabase
+            .from("bookings")
+            .select("light_fee_split, club_member_id, opponent_member_id, user_id, opponent_id, start_time, court_id")
+            .eq("id", session.booking_id)
+            .maybeSingle();
+
+          let isEventSplit = false;
+          if (bookingData && court.club_id) {
+            const { data: eventMatch } = await supabase
+              .from("club_events")
+              .select("id, light_fee_split")
+              .eq("club_id", court.club_id)
+              .eq("status", "active")
+              .in("light_fee_split", ["attendees", "none"])
+              .eq("start_time", (bookingData as any).start_time)
+              .limit(1);
+            if (eventMatch && eventMatch.length > 0) {
+              const { data: courtMatch } = await supabase
+                .from("club_event_courts")
+                .select("id")
+                .eq("event_id", eventMatch[0].id)
+                .eq("court_id", court.id)
+                .limit(1);
+              isEventSplit = !!(courtMatch && courtMatch.length > 0);
+            }
+          }
+
+          if (session.manual_by_member_id) {
+            await supabase.from("member_credit_transactions").insert(
+              manualLightCharge(session, feeCharged, durationMinutes, court.name, now.toISOString()),
+            );
+          } else if (!isEventSplit) {
+            const feeSplit = (bookingData as any)?.light_fee_split || "booker";
+            const opponentMemberId = (bookingData as any)?.opponent_member_id;
+
+            if (feeSplit === "shared" && opponentMemberId) {
+              const halfFee = Math.round((feeCharged / 2) * 100) / 100;
+              const bookerFee = feeCharged - halfFee;
+              const bookerMemberId = (bookingData as any)?.club_member_id;
+
+              await supabase.from("member_credit_transactions").insert({
+                user_id: session.user_id,
+                club_id: session.club_id,
+                club_member_id: bookerMemberId || null,
+                amount: bookerFee,
+                type: "credit",
+                method: "system",
+                status: "confirmed",
+                confirmed_at: now.toISOString(),
+                description: `Court lights (50%) – ${durationMinutes}min on ${court.name}`,
+                reference: session.booking_id,
+              });
+
+              let opponentUserId = (bookingData as any)?.opponent_id;
+              if (!opponentUserId) {
+                const { data: oppMember } = await supabase
+                  .from("club_members")
+                  .select("user_id")
+                  .eq("id", opponentMemberId)
+                  .maybeSingle();
+                opponentUserId = oppMember?.user_id;
+              }
+
+              await supabase.from("member_credit_transactions").insert({
+                user_id: opponentUserId || session.user_id,
+                club_id: session.club_id,
+                club_member_id: opponentMemberId,
+                amount: halfFee,
+                type: "credit",
+                method: "system",
+                status: "confirmed",
+                confirmed_at: now.toISOString(),
+                description: `Court lights (50%) – ${durationMinutes}min on ${court.name}`,
+                reference: session.booking_id,
+              });
+            } else {
+              const bookerMemberId = (bookingData as any)?.club_member_id;
+              await supabase.from("member_credit_transactions").insert({
+                user_id: session.user_id,
+                club_id: session.club_id,
+                club_member_id: bookerMemberId || null,
+                amount: feeCharged,
+                type: "credit",
+                method: "system",
+                status: "confirmed",
+                confirmed_at: now.toISOString(),
+                description: `Court lights – ${durationMinutes}min on ${court.name}`,
+                reference: session.booking_id,
+              });
+            }
+          }
+          await sponsorFreeLights(supabase, session.id, session.booking_id, now);
+        }
+
+        return { shellyResult, feeCharged, durationMinutes };
+      };
+
+      const sessionBooking = existingSession
+        ? courtBookings.find((b: any) => b.id === existingSession.booking_id) || null
+        : null;
+      const handover = existingSession
+        ? lightSessionHandover({
+            existingBookingId: existingSession.booking_id,
+            activeBooking: activeBooking || null,
+            existingBooking: sessionBooking,
+            today: todayStr,
+            timeNow: currentTimeStr,
+            now,
+          })
+        : null;
+
       try {
+        if (handover && existingSession) {
+          const closed = await closeSession(existingSession, handover.closeAt, !autoOnWanted);
+          results.push({
+            court: court.name,
+            action: "handover",
+            status: "success",
+            detail: closed.shellyResult,
+            fee_charged: closed.feeCharged,
+            duration_minutes: closed.durationMinutes,
+          });
+          existingSession = null;
+        }
+
         if (autoOnWanted && !existingSession) {
 
           // Turn ON and create light session. If the court has no physical
@@ -838,143 +987,15 @@ Deno.serve(async (req) => {
             session_created: !!activeBooking,
           });
         } else if (!shouldBeOn && existingSession) {
-          // Turn OFF (if a relay exists) and close the session with the fee.
-          let shellyResult = "no-relay";
-          let relayOk = true;
-          if (hasRelay) {
-            shellyResult = await setShellyRelay({ server: court.relay_server, authKey: authKey!, deviceId: deviceId!, channel: (court as any).relay_channel, turn: "off" });
-            // Reset auto-off so a future manual toggle doesn't inherit an old delay.
-            await clearShellyAutoOff({
-              server: court.relay_server,
-              authKey: authKey!,
-              deviceId: deviceId!,
-              channel: (court as any).relay_channel,
-            });
-          }
-
-
-          // Calculate fee based on actual usage
-          const startedAt = new Date(existingSession.started_at);
-          const durationMinutes = Math.max(1, Math.round((now.getTime() - startedAt.getTime()) / 60000));
-          const feeCharged = Math.round(((durationMinutes / 60) * feePerHour) * 100) / 100;
-
-          await supabase
-            .from("light_sessions")
-            .update({
-              ended_at: now.toISOString(),
-              duration_minutes: durationMinutes,
-              fee_charged: feeCharged,
-              status: "completed",
-            })
-            .eq("id", existingSession.id);
-
-          // Deduct from member credit (with split support)
-          if (feeCharged > 0) {
-            const { data: bookingData } = await supabase
-              .from("bookings")
-              .select("light_fee_split, club_member_id, opponent_member_id, user_id, opponent_id, start_time, court_id")
-              .eq("id", existingSession.booking_id)
-              .maybeSingle();
-
-            // Check if this is a club event booking:
-            // - "attendees" split → trigger handles it
-            // - "none" split → club covers, no charges
-            let isEventSplit = false;
-            if (bookingData && court.club_id) {
-              const { data: eventMatch } = await supabase
-                .from("club_events")
-                .select("id, light_fee_split")
-                .eq("club_id", court.club_id)
-                .eq("status", "active")
-                .in("light_fee_split", ["attendees", "none"])
-                .eq("start_time", (bookingData as any).start_time)
-                .limit(1);
-              if (eventMatch && eventMatch.length > 0) {
-                const { data: courtMatch } = await supabase
-                  .from("club_event_courts")
-                  .select("id")
-                  .eq("event_id", eventMatch[0].id)
-                  .eq("court_id", court.id)
-                  .limit(1);
-                isEventSplit = !!(courtMatch && courtMatch.length > 0);
-              }
-            }
-
-            if (existingSession.manual_by_member_id) {
-              await supabase.from("member_credit_transactions").insert(
-                manualLightCharge(existingSession, feeCharged, durationMinutes, court.name, now.toISOString()),
-              );
-            } else if (!isEventSplit) {
-              const feeSplit = (bookingData as any)?.light_fee_split || "booker";
-              const opponentMemberId = (bookingData as any)?.opponent_member_id;
-
-              if (feeSplit === "shared" && opponentMemberId) {
-                const halfFee = Math.round((feeCharged / 2) * 100) / 100;
-                const bookerFee = feeCharged - halfFee;
-                const bookerMemberId = (bookingData as any)?.club_member_id;
-
-                await supabase.from("member_credit_transactions").insert({
-                  user_id: existingSession.user_id,
-                  club_id: existingSession.club_id,
-                  club_member_id: bookerMemberId || null,
-                  amount: bookerFee,
-                  type: "credit",
-                  method: "system",
-                  status: "confirmed",
-                  confirmed_at: now.toISOString(),
-                  description: `Court lights (50%) – ${durationMinutes}min on ${court.name}`,
-                  reference: existingSession.booking_id,
-                });
-
-                let opponentUserId = (bookingData as any)?.opponent_id;
-                if (!opponentUserId) {
-                  const { data: oppMember } = await supabase
-                    .from("club_members")
-                    .select("user_id")
-                    .eq("id", opponentMemberId)
-                    .maybeSingle();
-                  opponentUserId = oppMember?.user_id;
-                }
-
-                await supabase.from("member_credit_transactions").insert({
-                  user_id: opponentUserId || existingSession.user_id,
-                  club_id: existingSession.club_id,
-                  club_member_id: opponentMemberId,
-                  amount: halfFee,
-                  type: "credit",
-                  method: "system",
-                  status: "confirmed",
-                  confirmed_at: now.toISOString(),
-                  description: `Court lights (50%) – ${durationMinutes}min on ${court.name}`,
-                  reference: existingSession.booking_id,
-                });
-              } else {
-                const bookerMemberId = (bookingData as any)?.club_member_id;
-                await supabase.from("member_credit_transactions").insert({
-                  user_id: existingSession.user_id,
-                  club_id: existingSession.club_id,
-                  club_member_id: bookerMemberId || null,
-                  amount: feeCharged,
-                  type: "credit",
-                  method: "system",
-                  status: "confirmed",
-                  confirmed_at: now.toISOString(),
-                  description: `Court lights – ${durationMinutes}min on ${court.name}`,
-                  reference: existingSession.booking_id,
-                });
-              }
-            }
-            // else: event split — trigger handles fee distribution
-            await sponsorFreeLights(supabase, existingSession.id, existingSession.booking_id, now);
-          }
-
+          const closeAt = endedBookingCloseAt(sessionBooking, todayStr, currentTimeStr, now) ?? now;
+          const closed = await closeSession(existingSession, closeAt, true);
           results.push({
             court: court.name,
             action: "off",
-            status: relayOk ? "success" : "error",
-            detail: shellyResult,
-            fee_charged: feeCharged,
-            duration_minutes: durationMinutes,
+            status: "success",
+            detail: closed.shellyResult,
+            fee_charged: closed.feeCharged,
+            duration_minutes: closed.durationMinutes,
           });
         } else if (autoOnWanted && existingSession) {
           // Already on, keep going

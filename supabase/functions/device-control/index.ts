@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { resolveAge, checkAgeGate } from "../_shared/member-age.ts";
+import { canOperateLegacyCourt } from "./legacy-permission.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -297,14 +298,9 @@ Deno.serve(async (req) => {
     } else if (!isLegacy && !allowed) {
       return json({ error: "You are not allowed to operate this device" }, 403);
     } else if (isLegacy) {
-      const { data: membership, error: membershipErr } = await admin
-        .from("club_members")
-        .select("id")
-        .eq("club_id", device.club_id)
-        .eq("user_id", userId)
-        .maybeSingle();
-      if (membershipErr) throw membershipErr;
-      if (!membership) return json({ error: "You are not allowed to operate this device" }, 403);
+      if (!await canOperateLegacyCourt(admin, userId, device.club_id)) {
+        return json({ error: "You are not allowed to operate this device" }, 403);
+      }
     }
 
     if (device.provider !== "shelly") {

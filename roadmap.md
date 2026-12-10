@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Uitsig Shelly court-test permission: legacy court relays recognize existing server-side club/Super Admin authority. Deployed device-control; 20 focused tests pass; signed-in Willem's real Court 1 Test returned 200, online/off, displayed correctly. No switching command sent.
 - [x] Shop shoes: signed-in in-app orders reuse member-account/card checkout and restore its tab on navigation. Guest card path and server limits unchanged. 44 focused tests pass; CSIR phone test with synthetic shoes/mocked order writes confirms both payment buttons. No real order/payment; Vian not accessed. Preview only.
 - [x] Single help entry: large home ticket section removed; compact Help & support labelled, hidden while panel is open. CSIR phone-sized opening/help-tab/support-page checks pass; no ticket or message created. Preview only.
 - [x] Gordons Bay account investigation: Willem is visitor + resigned, suspension status active/manual false/outstanding zero; debtor credit R96.13. R40 day pass requested 22 Oct 13:13 UTC, unpaid; no creator/test marker or matching audit found. Explained conflicting balance/access wording; no membership, pass or balance changed.

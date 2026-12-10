@@ -5745,6 +5745,11 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Browser checked the member-home screen with synthetic member/status responses for limited, unlimited, exhausted and non-entitled cases; 22 existing free-light/device tests pass. No balances or hardware changed.
 - Willem's Uitsig test record has free lights and a R100 yearly limit, but Uitsig's hourly light fee is R0. Existing applicability requires enabled integration and a positive hourly fee, so My Account hides the allowance. GoBook cancellation is not that visibility condition; club configuration left unchanged.
 
+### 10 Dec 2026 — Uitsig Shelly court test permission
+- Reproduced as Willem: the IoT court Test status request returned 403. Uitsig uses legacy court relays; that branch required a local membership even for a platform Super Admin.
+- Legacy court operation now recognizes the existing server-side `is_club_admin` authority before checking club-scoped membership. Authentication, suspension guards and registered-device policy remain unchanged.
+- Deployed `device-control`; 20 focused tests pass and build OK. Signed-in browser recheck of Court 1 Test returned HTTP 200 (online, output off) and showed the matching status. Only read-only status was requested; no light or door switched.
+
 ### 10 Dec 2026 — Approved rounded Uitsig GoBook Lights credits
 - Owner approved posting from the uploaded `Go_Book_Light_10_Dec_2026.xlsx` (SHA256 `c529d518142f40e651b1c4593c7338f33d90dbc699ba8bc628ab09cbb96c889e`), not the earlier unrounded CSV or a fresh external snapshot. Workbook: 165 member rows; 154 positive credits totalling R23,799 after excluding seven rows marked Delete and four amounts owed. Damian Groenewald and Jarrod Cousins are absent and received no transfer.
 - Matched by club-scoped GoBook client ID and checked names/status; the sole renamed record is Philip Earle/client 3399, whose R12 was credited to the verified merged Hendrik Earle UITS2588 record.

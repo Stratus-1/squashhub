@@ -1,0 +1,1 @@
+- Legacy court relays recognize server-side `is_club_admin` before club-scoped membership; authentication and the suspension guard stay mandatory, because platform admins must test setup without a local membership.

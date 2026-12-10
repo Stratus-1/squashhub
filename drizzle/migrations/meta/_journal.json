@@ -4530,6 +4530,13 @@
       "when": 1796930065810,
       "tag": "0646_booked_for_notice_always_in_app",
       "breakpoints": true
+    },
+    {
+      "idx": 647,
+      "version": "7",
+      "when": 1796930147256,
+      "tag": "0647_club_booking_days_ahead",
+      "breakpoints": true
     }
   ]
 }

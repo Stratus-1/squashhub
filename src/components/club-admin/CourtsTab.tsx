@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { bookingDaysAhead, MIN_BOOKING_DAYS_AHEAD, MAX_BOOKING_DAYS_AHEAD } from "@/lib/bookings/booking-window";
 import { useSearchParams } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { Club, useUpdateClub } from "@/hooks/use-club";
@@ -132,6 +133,7 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
     max_bookings_per_day: (club as any).max_bookings_per_day ?? 4,
     block_back_to_back_bookings: !!(club as any).block_back_to_back_bookings,
     max_member_events_per_month: (club as any).max_member_events_per_month ?? 2,
+      booking_days_ahead: bookingDaysAhead(club as any),
   });
 
   useEffect(() => {
@@ -148,8 +150,9 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
       max_bookings_per_day: (club as any).max_bookings_per_day ?? 4,
     block_back_to_back_bookings: !!(club as any).block_back_to_back_bookings,
       max_member_events_per_month: (club as any).max_member_events_per_month ?? 2,
+      booking_days_ahead: bookingDaysAhead(club as any),
     });
-  }, [club.id, club.booking_slot_minutes, (club as any).booking_open_time, (club as any).booking_last_slot_time, club.peak_weekday_start, club.peak_weekday_end, club.peak_weekend_start, club.peak_weekend_end, club.max_peak_bookings_per_day, JSON.stringify((club as any).peak_day_overrides ?? {}), (club as any).max_bookings_per_day, (club as any).max_member_events_per_month]);
+  }, [club.id, club.booking_slot_minutes, (club as any).booking_open_time, (club as any).booking_last_slot_time, club.peak_weekday_start, club.peak_weekday_end, club.peak_weekend_start, club.peak_weekend_end, club.max_peak_bookings_per_day, JSON.stringify((club as any).peak_day_overrides ?? {}), (club as any).max_bookings_per_day, (club as any).max_member_events_per_month, (club as any).booking_days_ahead]);
 
   const handleSaveRules = async (onDone?: () => void) => {
     if (rulesForm.booking_last_slot_time <= rulesForm.booking_open_time) {
@@ -166,6 +169,7 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
         max_bookings_per_day: rulesForm.max_bookings_per_day,
         block_back_to_back_bookings: rulesForm.block_back_to_back_bookings,
         max_member_events_per_month: rulesForm.max_member_events_per_month,
+        booking_days_ahead: bookingDaysAhead(rulesForm),
       } as any);
       toast.success("Booking rules saved");
       onDone?.();
@@ -187,6 +191,7 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
       max_bookings_per_day: (club as any).max_bookings_per_day ?? 4,
     block_back_to_back_bookings: !!(club as any).block_back_to_back_bookings,
       max_member_events_per_month: (club as any).max_member_events_per_month ?? 2,
+      booking_days_ahead: bookingDaysAhead(club as any),
     });
   };
   const rulesLock = useEditLock(resetRules);
@@ -383,6 +388,22 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
             </label>
 
             <CourtPairRulesList clubId={clubId} />
+          </div>
+
+          {/* How far ahead members can book */}
+          <div className="space-y-1 rounded-lg border p-3 bg-muted/30">
+            <Label className="text-xs font-semibold">How far ahead members can book</Label>
+            <div className="flex items-center gap-2">
+              <Input
+                type="number" min={MIN_BOOKING_DAYS_AHEAD} max={MAX_BOOKING_DAYS_AHEAD} step={1}
+                className="h-8 text-xs w-24"
+                aria-label="Days members can see and book ahead"
+                value={rulesForm.booking_days_ahead}
+                onChange={e => setRulesForm(p => ({ ...p, booking_days_ahead: Math.min(MAX_BOOKING_DAYS_AHEAD, Math.max(MIN_BOOKING_DAYS_AHEAD, parseInt(e.target.value) || MIN_BOOKING_DAYS_AHEAD)) }))}
+              />
+              <span className="text-[11px] text-muted-foreground">days, counting today</span>
+            </div>
+            <p className="text-[10px] text-muted-foreground">Members can see and book this many days on the booking screen. Standard is 7; set 8 to open the same weekday next week. Admins can always look further.</p>
           </div>
 
           {/* 3. Member-created events */}

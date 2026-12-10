@@ -10555,6 +10555,7 @@ export type Database = {
           block_back_to_back_bookings: boolean
           booking_confirm_channels: string[]
           booking_confirm_enabled: boolean
+          booking_days_ahead: number
           booking_last_slot_time: string
           booking_open_time: string
           booking_reminder_channels: string[]
@@ -10741,6 +10742,7 @@ export type Database = {
           block_back_to_back_bookings?: boolean
           booking_confirm_channels?: string[]
           booking_confirm_enabled?: boolean
+          booking_days_ahead?: number
           booking_last_slot_time?: string
           booking_open_time?: string
           booking_reminder_channels?: string[]
@@ -10926,6 +10928,7 @@ export type Database = {
           block_back_to_back_bookings?: boolean
           booking_confirm_channels?: string[]
           booking_confirm_enabled?: boolean
+          booking_days_ahead?: number
           booking_last_slot_time?: string
           booking_open_time?: string
           booking_reminder_channels?: string[]

@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { bookForCandidates, bookingLimitsApply, resolveBookingParty } from "@/lib/bookings/book-for";
+import { bookingDaysAhead, isWithinBookingWindow } from "@/lib/bookings/booking-window";
 import { motion, AnimatePresence } from "framer-motion";
 import { format, addDays, subDays, getISODay, isToday, isTomorrow, isPast, parseISO } from "date-fns";
 import { useBookings, useCancelBooking, useCreateBooking, useCreateChallenge, useProfile, useMyBookings } from "@/hooks/use-data";
@@ -181,17 +182,17 @@ function getDateLabel(date: Date) {
   return format(date, "EEEE");
 }
 
-// Quick date chips for the next 7 days (+ admin: 30 days, super-admin: 365 days)
-function DateChips({ selectedDate, onSelect, isAdmin, isSuperAdmin }: { selectedDate: Date; onSelect: (d: Date) => void; isAdmin?: boolean; isSuperAdmin?: boolean }) {
+// Quick date chips for the club's booking window (default 7 days) (+ admin: 30 days, super-admin: 365 days)
+function DateChips({ selectedDate, onSelect, isAdmin, isSuperAdmin, daysAhead = 7 }: { selectedDate: Date; onSelect: (d: Date) => void; isAdmin?: boolean; isSuperAdmin?: boolean; daysAhead?: number }) {
   const today = new Date();
-  const days = Array.from({ length: 7 }, (_, i) => addDays(today, i));
+  const days = Array.from({ length: daysAhead }, (_, i) => addDays(today, i));
   const [pickerOpen, setPickerOpen] = useState(false);
   const todayMidnight = new Date(); todayMidnight.setHours(0,0,0,0);
   const maxDate = addDays(todayMidnight, 365);
   // Admins may look back into history: 30 days for club admins, a full year for super-admins.
   const minDate = addDays(todayMidnight, isSuperAdmin ? -365 : isAdmin ? -30 : 0);
   const canPick = isAdmin || isSuperAdmin;
-  const selectedBeyondStrip = selectedDate > addDays(todayMidnight, 6);
+  const selectedBeyondStrip = selectedDate > addDays(todayMidnight, daysAhead - 1);
   const selectedInPast = selectedDate < todayMidnight;
 
   return (
@@ -2039,6 +2040,7 @@ export default function Bookings() {
               variant="ghost"
               size="icon"
               className="h-8 w-8 rounded-full"
+              disabled={!isMemberAdmin && !isSuperAdmin && !isWithinBookingWindow(addDays(selectedDate, 1), new Date(), bookingDaysAhead(myClub as any))}
               onClick={() => setSelectedDate(addDays(selectedDate, 1))}
             >
               <ChevronRight className="w-4 h-4" />
@@ -2382,7 +2384,7 @@ export default function Bookings() {
           )}
         </div>
       )}
-      <DateChips selectedDate={selectedDate} onSelect={setSelectedDate} isAdmin={isMemberAdmin} isSuperAdmin={isSuperAdmin} />
+      <DateChips selectedDate={selectedDate} onSelect={setSelectedDate} isAdmin={isMemberAdmin} isSuperAdmin={isSuperAdmin} daysAhead={bookingDaysAhead(myClub as any)} />
       {isFullAdmin && myClub?.id && (
         <BulkLeagueBookingsDialog open={bulkLeagueOpen} onOpenChange={setBulkLeagueOpen} clubId={myClub.id} />
       )}

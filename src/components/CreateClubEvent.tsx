@@ -190,6 +190,8 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
   });
   const queryClient = useQueryClient();
   const clubId = club?.id || (activeMember as any)?.club_id || myClubData || null;
+  // Clubs on SquashHub court lighting always switch event lights on automatically (no choice).
+  const clubLightsAuto = !!(club as any)?.lights_integration_enabled;
   const whatsappEnabled = useWhatsAppEnabled(clubId);
   // Club-billed WhatsApp is an admin-only channel. Ordinary members can still
   // invite over WhatsApp, but from their own number via a wa.me share link.
@@ -248,6 +250,7 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
     court_ids: [] as number[],
     lights_auto_on: false,
   });
+  const lightsAutoOn = clubLightsAuto || form.lights_auto_on;
 
   const { data: slotSettings, isLoading: slotSettingsLoading } = useQuery({
     queryKey: ["event-court-slot-settings", clubId],
@@ -744,7 +747,7 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
         notify_email: form.notify_email,
         notify_whatsapp: form.notify_whatsapp,
         allow_self_join: form.allow_self_join,
-        lights_auto_on: form.lights_auto_on,
+        lights_auto_on: lightsAutoOn,
       }).select("id").single();
       if (eventError) throw eventError;
 
@@ -842,7 +845,7 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
             user_id: user.id,
             ...(bookAsClub ? {} : { club_member_id: activeMember?.id || null }),
             guest_name: eventBookingTitle,
-            lights_requested: form.lights_auto_on,
+            lights_requested: lightsAutoOn,
             status: "active",
             club_id: clubId,
             source: "club_event",
@@ -1413,7 +1416,7 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
         notify_email: form.notify_email,
         notify_whatsapp: form.notify_whatsapp,
         allow_self_join: form.allow_self_join,
-        lights_auto_on: form.lights_auto_on,
+        lights_auto_on: lightsAutoOn,
         updated_at: new Date().toISOString(),
       }).eq("id", editingEventId);
       if (updateErr) throw updateErr;
@@ -1580,7 +1583,7 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
               guest_name: rebookAsClub
                 ? `${club?.name || "Club"} — ${form.title.trim()}`
                 : form.title.trim(),
-              lights_requested: form.lights_auto_on,
+              lights_requested: lightsAutoOn,
               status: "active",
               club_id: clubId,
               source: "club_event",
@@ -2634,16 +2637,22 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
                   </p>
                 )}
 
-                <div className="flex items-center justify-between pt-2 border-t border-border">
-                  <div>
-                    <p className="text-xs font-medium">Auto switch on lights</p>
-                    <p className="text-[11px] text-muted-foreground">Automatically turn on court lights at event start time</p>
+                {clubLightsAuto ? (
+                  <p className="pt-2 border-t border-border text-[11px] text-muted-foreground" data-testid="event-lights-auto-note">
+                    The court lights switch on automatically at the event start time.
+                  </p>
+                ) : (
+                  <div className="flex items-center justify-between pt-2 border-t border-border">
+                    <div>
+                      <p className="text-xs font-medium">Auto switch on lights</p>
+                      <p className="text-[11px] text-muted-foreground">Automatically turn on court lights at event start time</p>
+                    </div>
+                    <Switch
+                      checked={form.lights_auto_on}
+                      onCheckedChange={(v) => setForm((f) => ({ ...f, lights_auto_on: v }))}
+                    />
                   </div>
-                  <Switch
-                    checked={form.lights_auto_on}
-                    onCheckedChange={(v) => setForm((f) => ({ ...f, lights_auto_on: v }))}
-                  />
-                </div>
+                )}
               </div>
 
               {/* Summary */}

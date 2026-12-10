@@ -499,25 +499,11 @@ Deno.serve(async (req) => {
       // - "attendees" split → database trigger handles distribution, skip here
       // - "none" split → club covers fees, no one is charged, skip here
       let isEventSplit = false;
-      if (bookingData && session.club_id) {
-        const { data: eventMatch } = await supabase
-          .from("club_events")
-          .select("id, light_fee_split")
-          .eq("club_id", session.club_id)
-          .eq("status", "active")
-           .in("light_fee_split", ["attendees", "none"])
-          .eq("start_time", (bookingData as any).start_time)
-          .limit(1);
-        if (eventMatch && eventMatch.length > 0) {
-          // Verify court match via club_event_courts
-          const { data: courtMatch } = await supabase
-            .from("club_event_courts")
-            .select("id")
-            .eq("event_id", eventMatch[0].id)
-            .eq("court_id", (bookingData as any).court_id)
-            .limit(1);
-          isEventSplit = !!(courtMatch && courtMatch.length > 0);
-        }
+      // The booking must belong to the event itself (never just the same court and
+      // start time): "attendees" waits for the organiser's attendance, "none" is free.
+      if (bookingData && session.booking_id) {
+        const { data: eventSplit } = await supabase.rpc("booking_event_light_split", { _booking_id: session.booking_id });
+        isEventSplit = eventSplit === "attendees" || eventSplit === "none";
       }
 
       if (session.manual_by_member_id) {
@@ -827,24 +813,11 @@ Deno.serve(async (req) => {
             .maybeSingle();
 
           let isEventSplit = false;
-          if (bookingData && court.club_id) {
-            const { data: eventMatch } = await supabase
-              .from("club_events")
-              .select("id, light_fee_split")
-              .eq("club_id", court.club_id)
-              .eq("status", "active")
-              .in("light_fee_split", ["attendees", "none"])
-              .eq("start_time", (bookingData as any).start_time)
-              .limit(1);
-            if (eventMatch && eventMatch.length > 0) {
-              const { data: courtMatch } = await supabase
-                .from("club_event_courts")
-                .select("id")
-                .eq("event_id", eventMatch[0].id)
-                .eq("court_id", court.id)
-                .limit(1);
-              isEventSplit = !!(courtMatch && courtMatch.length > 0);
-            }
+          // The booking must belong to the event itself (never just the same court and
+          // start time): "attendees" waits for the organiser's attendance, "none" is free.
+          if (bookingData && session.booking_id) {
+            const { data: eventSplit } = await supabase.rpc("booking_event_light_split", { _booking_id: session.booking_id });
+            isEventSplit = eventSplit === "attendees" || eventSplit === "none";
           }
 
           if (session.manual_by_member_id) {

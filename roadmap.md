@@ -538,3 +538,7 @@
 
 ## Book a court for another member (Willem, 10 Dec 2026)
 - [x] "Book for" choice on the booking screen for club admins, every listed office bearer and anyone ticked "Book a court for another member". The member booked for pays and keeps his own limits; the booker is only recorded and may change/cancel; in-app notice always sent. Rolled-back trial at Riverside: committee booking saved under the member, fake booker and ordinary member refused, own booking unchanged; 14 focused tests pass. Not opened on screen; not offered at clubs still booking through GoBook; preview until published.
+
+## Event light fees shared after attendance (Willem, 10 Dec 2026)
+- [x] Events set to "split among attendees": nothing charged at lights-off; organiser/club admin prompted on Events and home to confirm who played; total of all the event's courts shared to the cent among those ticked; nobody ticked = organiser pays; submitted once. Rolled-back CSIR trial (two courts R100 → 33.34/33.33/33.33 with 6 ledger lines, ordinary member refused, second submit refused, organiser paid R50) and stubbed browser check pass. Event days from 11 Dec 2026 only.
+- [ ] Misfits Doubles (Uitsig): GoBook bookings under the "Misfits Doubles" member account must share lights among who played (Willem chose "Share among who played").

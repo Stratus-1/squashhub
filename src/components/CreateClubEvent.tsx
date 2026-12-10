@@ -24,6 +24,7 @@ import { useHasPermission } from "@/hooks/use-club-permissions";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { EventLightsAttendancePrompt } from "@/components/EventLightsAttendance";
 import { cn } from "@/lib/utils";
 import { format, addDays, addWeeks, addMonths, addYears } from "date-fns";
 import { Calendar as CalendarPicker } from "@/components/ui/calendar";
@@ -1778,6 +1779,7 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
 
   return (
     <div className="space-y-3">
+      {!onClose && <EventLightsAttendancePrompt clubId={clubId} />}
       {!onClose && (
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -2595,7 +2597,7 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
                 </Select>
                 {form.light_fee_split === "attendees" && (
                   <p className="text-[11px] text-muted-foreground">
-                    Light fees will be split equally among all confirmed attendees when the session ends.
+                    After the event you confirm who played; the light fees for all the courts are then added up and shared equally among them. Nothing is charged before that, and with nobody ticked you pay.
                   </p>
                 )}
                 {form.light_fee_split === "creator" && (

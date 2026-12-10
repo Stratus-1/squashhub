@@ -4572,6 +4572,20 @@
       "when": 1796934621875,
       "tag": "0652_set_gobook_booking_partner",
       "breakpoints": true
+    },
+    {
+      "idx": 653,
+      "version": "7",
+      "when": 1796935233212,
+      "tag": "0653_event_light_fee_attendance_settlement",
+      "breakpoints": true
+    },
+    {
+      "idx": 654,
+      "version": "7",
+      "when": 1796935271680,
+      "tag": "0654_event_light_settlement_organiser_fix",
+      "breakpoints": true
     }
   ]
 }

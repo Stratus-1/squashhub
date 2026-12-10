@@ -5831,3 +5831,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Request: the player who made a booking on GoBook (Uitsig) must be able to add his partner in SquashHub.
 - Finding: the booking details screen had no way to change the second player on any existing booking; GoBook mirrors carry only the booker.
 - Change: RPC `set_gobook_booking_partner` (migration 0652) plus **Add partner / Change partner / Remove partner** in the booking details for GoBook bookings; screen rule in `src/lib/bookings/gobook-partner.ts`, test `src/test/gobook-partner.test.ts`. The GoBook refresh keeps the partner while the booker is unchanged. Member partners only; no notice is sent to the partner.
+
+### 2026-12-10 — Event light fees shared after confirmed attendance
+- Request: the organiser must be able to override who pays event lights, because many players pitch without confirming.
+- Findings: the lights-off trigger `split_event_light_fees` split per court among confirmed replies only, wrote negative amounts (a credit, not a charge), skipped members without a login and charged nobody when no one confirmed; no share row was ever written. `court-lights` matched events by court and start time on any day, so an ordinary booking at an event's time went uncharged.
+- Change (migrations 0653/0654): `club_event_light_settlements`, `event_lights_pending/attendance/settle`, `booking_event_light_split`; trigger body retired. UI: `EventLightsAttendance.tsx` prompt inside `CreateClubEvent` (Events page and home). Rule mirrored in `src/lib/events/light-fee-split.ts`, test `src/test/event-light-fee-split.test.ts`. Applies to event days from 11 Dec 2026.

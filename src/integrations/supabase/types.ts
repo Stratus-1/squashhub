@@ -7394,6 +7394,71 @@ export type Database = {
           },
         ]
       }
+      club_event_light_settlements: {
+        Row: {
+          attended_member_ids: string[]
+          club_id: string
+          event_id: string
+          id: string
+          instance_id: string
+          occurrence_date: string
+          organiser_paid: boolean
+          payer_member_ids: string[]
+          settled_at: string
+          settled_by: string | null
+          total: number
+        }
+        ComputedFields: never
+        Insert: {
+          attended_member_ids?: string[]
+          club_id: string
+          event_id: string
+          id?: string
+          instance_id: string
+          occurrence_date: string
+          organiser_paid?: boolean
+          payer_member_ids?: string[]
+          settled_at?: string
+          settled_by?: string | null
+          total?: number
+        }
+        Update: {
+          attended_member_ids?: string[]
+          club_id?: string
+          event_id?: string
+          id?: string
+          instance_id?: string
+          occurrence_date?: string
+          organiser_paid?: boolean
+          payer_member_ids?: string[]
+          settled_at?: string
+          settled_by?: string | null
+          total?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_event_light_settlements_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_event_light_settlements_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "club_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_event_light_settlements_instance_id_fkey"
+            columns: ["instance_id"]
+            isOneToOne: true
+            referencedRelation: "club_event_instances"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_event_rsvps: {
         Row: {
           club_member_id: string
@@ -25287,6 +25352,38 @@ export type Database = {
         }[]
       }
       _early_payment_bonus_due: { Args: { _fee: string }; Returns: number }
+      _event_instance_invitees: {
+        Args: { _instance_id: string }
+        Returns: {
+          club_member_id: string
+          status: string
+        }[]
+      }
+      _event_instance_light_sessions: {
+        Args: { _instance_id: string }
+        Returns: {
+          booking_id: string
+          club_id: string
+          court_id: number
+          created_at: string
+          duration_minutes: number | null
+          ended_at: string | null
+          fee_charged: number | null
+          fee_per_hour: number | null
+          id: string
+          manual_by_member_id: string | null
+          purpose: string
+          started_at: string
+          status: string
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "light_sessions"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       _family_request_email_officials: {
         Args: { _family_member_id: string; _resend?: boolean }
         Returns: number
@@ -27104,6 +27201,10 @@ export type Database = {
         Returns: Json
       }
       bill_wifi_monthly: { Args: Record<PropertyKey, never>; Returns: Json }
+      booking_event_light_split: {
+        Args: { _booking_id: string }
+        Returns: string
+      }
       booking_notice_data: {
         Args: {
           p_booking: Omit<
@@ -28106,6 +28207,12 @@ export type Database = {
       }
       event_invitation_reply: {
         Args: { p_response?: string; p_subdomain?: string; p_token: string }
+        Returns: Json
+      }
+      event_lights_attendance: { Args: { _instance_id: string }; Returns: Json }
+      event_lights_pending: { Args: { _club_id: string }; Returns: Json }
+      event_lights_settle: {
+        Args: { _attended: string[]; _instance_id: string }
         Returns: Json
       }
       existing_member_signup_status: {

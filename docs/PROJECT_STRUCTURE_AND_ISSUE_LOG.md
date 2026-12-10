@@ -5836,3 +5836,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Request: the organiser must be able to override who pays event lights, because many players pitch without confirming.
 - Findings: the lights-off trigger `split_event_light_fees` split per court among confirmed replies only, wrote negative amounts (a credit, not a charge), skipped members without a login and charged nobody when no one confirmed; no share row was ever written. `court-lights` matched events by court and start time on any day, so an ordinary booking at an event's time went uncharged.
 - Change (migrations 0653/0654): `club_event_light_settlements`, `event_lights_pending/attendance/settle`, `booking_event_light_split`; trigger body retired. UI: `EventLightsAttendance.tsx` prompt inside `CreateClubEvent` (Events page and home). Rule mirrored in `src/lib/events/light-fee-split.ts`, test `src/test/event-light-fee-split.test.ts`. Applies to event days from 11 Dec 2026.
+
+### 2026-12-10 — Booking days-ahead setting ignored when viewing a club you are not a member of
+- Report: Willem saved 9 days at Uitsig (`clubs.booking_days_ahead = 9`), the booking screen still showed 7 day chips.
+- Cause: for a Super Admin (or anyone without a membership row in the tenant club) the club comes from `ClubContext`, whose signed-in column list `RESTRICTED_CLUB_COLS` did not include `booking_days_ahead`, so `bookingDaysAhead()` fell back to 7. Members got it through their membership join.
+- Fix: column added to `RESTRICTED_CLUB_COLS`; guard test `src/test/booking-window-club-columns.test.ts`. New signed-in booking settings on `clubs` must be added to that list.

@@ -42,6 +42,7 @@ import { SharedAccessCard } from "@/components/SharedAccessCard";
 import { MyFamilyCard } from "@/components/family/MyFamilyCard";
 import { checkBookingBalance } from "@/lib/booking-balance-gate";
 import { FamilyInviteCard } from "@/components/family/FamilyInviteCard";
+import { MemberFreeLightsNotice } from "@/components/club-admin/FreeLightsControls";
 import { MemberCreditControl } from "@/components/club-admin/MemberCreditControl";
 
 import PaymentMethodsCard from "@/components/PaymentMethodsCard";
@@ -900,6 +901,7 @@ export default function MyAccount() {
           </div>
 
           {clubId && clubMemberId && <MemberCreditControl clubId={clubId} memberId={clubMemberId} readOnly />}
+          {clubId && clubMemberId && <MemberFreeLightsNotice memberId={clubMemberId} />}
 
           {bookingGate && !bookingGate.allowed && bookingGate.shortfall > 0 && (
             <div className="mt-3 p-2.5 rounded-md bg-amber-500/10 border border-amber-500/20 flex items-center justify-between gap-2">

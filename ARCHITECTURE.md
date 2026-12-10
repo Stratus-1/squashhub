@@ -4,6 +4,8 @@ Last verified against the repository on 2026-08-25.
 
 ## System purpose
 
+Free-light member allowances use existing sponsorship accounting: a nullable yearly limit on the member preserves unlimited entitlements; sponsorships record the allowance holder for shared-game charges. Server-side Johannesburg calendar-year totals drive member status, My Account, usage reports and web/mobile booking balance gates. Settlement locks holders and caps offsets; authorisation and other booking constraints remain unchanged.
+
 Closed terminal bar tabs can be corrected to their existing linked member through permission-checked preview/confirm RPCs. The writer locks the club cash-up, tab and member, compares the preview fingerprint, appends balanced debtor/bank and fee-reversal journals, updates saved cash-up method totals with the existing reconciliation helper and audits the action. It never rewrites stock, sale amounts, dates or staff; online, tipped and ambiguous/shared-reference payments fail closed.
 
 The reviewed score-based rating formula (`score-based-1.0`) uses games won and pre-match ratings, with independent ±10 caps and winner protection. The existing private club rating writer remains authoritative; saved result scores are resolved server-side and unsupported scores/forfeits do not fall back to win/loss Elo. Formula approval does not activate shared-person migration, reseeding, or historical proposals. Additive `rating_exact` and history exact-value columns retain two decimals; legacy columns remain readable and existing historical values stay unchanged. Current club displays and seeding prefer exact values with a legacy fallback.

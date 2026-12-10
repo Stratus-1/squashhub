@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ClubInfoTab } from "@/components/club-admin/ClubInfoTab";
 
 const state = vi.hoisted(() => ({ applies: true, superAdmin: false }));
@@ -15,7 +16,7 @@ vi.mock("@/components/club-admin/ClubQrShareCard", () => ({ ClubQrShareCard: () 
 afterEach(() => { cleanup(); state.applies = true; state.superAdmin = false; });
 
 function openOfficeBearers() {
-  render(<ClubInfoTab club={{ name: "Test club" } as any} clubId="test-club" />);
+  render(<QueryClientProvider client={new QueryClient()}><ClubInfoTab club={{ name: "Test club" } as any} clubId="test-club" /></QueryClientProvider>);
   fireEvent.click(screen.getByRole("button", { name: /Office bearers/ }));
 }
 

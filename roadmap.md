@@ -523,4 +523,4 @@
 - [ ] Transfer "Transfer from GoBook credit" to member accounts: held for Willem's go-ahead and his answers (when, members who owe, resigned/suspended). Re-read balances immediately before posting.
 
 ## Free-light member allowance (10 Dec 2026)
-- [ ] Allow eligible free-light members to book with zero or negative balances, preserving other restrictions; add member limit, usage tracking and My Account notice. Calendar-year allowance confirmed: reset on 1 January. Waiting on Willem: whether reaching the limit restores normal charges/balance rules. Existing entitlements unchanged.
+- [x] Eligible free-light members bypass zero/negative balance gates; optional yearly member limit, audited Edit/Save, usage tracking and My Account notice. Blank means unlimited; 1 January reset; partial sponsorship and exhausted-allowance normal rules tested with rolled-back SQL, including shared-game attribution and multi-charge caps. Six focused React tests pass; browser notice states checked with stubbed values. No real limits, balances, bookings or devices changed. Preview controls await publishing.

@@ -8696,6 +8696,7 @@ export type Database = {
           face_provisioned_at: string | null
           fee_category_id: string | null
           free_lights_override: boolean | null
+          free_lights_yearly_limit: number | null
           gender: string | null
           gobook_client_id: number | null
           gobook_client_name: string | null
@@ -8760,6 +8761,7 @@ export type Database = {
           face_provisioned_at?: string | null
           fee_category_id?: string | null
           free_lights_override?: boolean | null
+          free_lights_yearly_limit?: number | null
           gender?: string | null
           gobook_client_id?: number | null
           gobook_client_name?: string | null
@@ -8823,6 +8825,7 @@ export type Database = {
           face_provisioned_at?: string | null
           fee_category_id?: string | null
           free_lights_override?: boolean | null
+          free_lights_yearly_limit?: number | null
           gender?: string | null
           gobook_client_id?: number | null
           gobook_client_name?: string | null
@@ -15111,6 +15114,7 @@ export type Database = {
       }
       light_fee_sponsorships: {
         Row: {
+          allowance_member_id: string | null
           amount: number
           booking_id: string | null
           charge_txn_id: string
@@ -15125,6 +15129,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          allowance_member_id?: string | null
           amount: number
           booking_id?: string | null
           charge_txn_id: string
@@ -15138,6 +15143,7 @@ export type Database = {
           session_id: string
         }
         Update: {
+          allowance_member_id?: string | null
           amount?: number
           booking_id?: string | null
           charge_txn_id?: string
@@ -15150,7 +15156,15 @@ export type Database = {
           reason?: string
           session_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "light_fee_sponsorships_allowance_member_id_fkey"
+            columns: ["allowance_member_id"]
+            isOneToOne: false
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       light_sessions: {
         Row: {
@@ -25186,6 +25200,12 @@ export type Database = {
         Returns: number
       }
       _free_lights_can_edit: { Args: { _club: string }; Returns: boolean }
+      _free_lights_entitled: { Args: { _member: string }; Returns: boolean }
+      _free_lights_remaining: { Args: { _member: string }; Returns: number }
+      _free_lights_used: {
+        Args: { _at?: string; _member: string }
+        Returns: number
+      }
       _geo_distance_m: {
         Args: { _lat1: number; _lat2: number; _lng1: number; _lng2: number }
         Returns: number
@@ -28087,6 +28107,10 @@ export type Database = {
       }
       free_lights_set_club: {
         Args: { _club: string; _office_bearers: boolean; _shared_mode: string }
+        Returns: Json
+      }
+      free_lights_set_limit: {
+        Args: { _limit: number; _member: string }
         Returns: Json
       }
       free_lights_set_member: {

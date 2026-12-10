@@ -69,7 +69,8 @@ export function useSaveFreeLightsClub(clubId: string) {
 }
 
 export type FreeLightsMember = {
-  applies: boolean; effective: boolean; override: boolean | null;
+  applies: boolean; effective: boolean; entitled?: boolean; override: boolean | null;
+  yearly_limit?: number | null; used?: number; remaining?: number | null; year?: number;
   by_category: boolean; by_office: boolean; can_edit: boolean;
 };
 
@@ -77,6 +78,7 @@ export function useFreeLightsMember(memberId?: string | null) {
   return useQuery({
     queryKey: ["free-lights-member", memberId],
     enabled: !!memberId,
+    refetchOnWindowFocus: true,
     queryFn: async () => {
       const { data, error } = await (supabase.rpc as any)("free_lights_member_status", { _member: memberId });
       if (error) throw error;
@@ -92,7 +94,10 @@ export function useSaveFreeLightsMember(memberId: string) {
       const { error } = await (supabase.rpc as any)("free_lights_set_member", { _member: memberId, _override: override });
       if (error) throw error;
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["free-lights-member", memberId] }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["free-lights-member", memberId] });
+      void qc.invalidateQueries({ queryKey: ["account-booking-gate"] });
+    },
   });
 }
 
@@ -116,4 +121,19 @@ export function freeLightsReason(s: FreeLightsMember): string {
   if (s.override === false) return "Switched off by an administrator for this member";
   if (s.by_category) return "From the member's fee category";
   return "Not included in the club's free lights";
+}
+
+/** Limit edits never grant entitlement; NULL preserves unlimited free lights. */
+export function useSaveFreeLightsLimit(memberId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (limit: number | null) => {
+      const { error } = await (supabase.rpc as any)("free_lights_set_limit", { _member: memberId, _limit: limit });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["free-lights-member", memberId] });
+      void qc.invalidateQueries({ queryKey: ["account-booking-gate"] });
+    },
+  });
 }

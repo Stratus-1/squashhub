@@ -1,3 +1,9 @@
+## 2026-12-10 — Free-light yearly member allowances and booking access
+- Free lights previously removed only the minimum booking buffer; existing debt could still block a booking. Eligible members now bypass that balance gate in the web read/write and phone gates, retaining all other restrictions.
+- Optional yearly member limit (blank unlimited, explicit zero exhausted), 1 January Johannesburg reset, audited permission-checked editing, partial sponsorship capped to remaining allowance and holder attribution in shared-game mode.
+- My Account shows entitlement, used and remaining amounts; member editor has explicit Edit limit / Save limit / Cancel. Existing member limits remain blank; no real balances or devices changed.
+- Checks: focused React tests, rolled-back SQL rules (negative balance, exhausted gate, partial credit, retry, reset), and browser notice states using stubbed allowance values. Physical lighting and a real member booking not operated.
+
 ## 2026-12-09 — Free court lights: Fees is the single source of truth
 - Owner asked for one source of truth after seeing both the Office bearers tick and the Fees "Free lights" column. Chosen: Fees (membership type), with the per-member override as the exception. Migration 0633 removes the office-bearer basis from `member_free_lights`/`free_lights_member_status`, stops `free_lights_set_club` saving the tick, drops the 0632 helper and marks `clubs.free_lights_office_bearers` deprecated. No club had the tick on, so no member's entitlement changed.
 - UI: the tick is gone from Club → Office bearers, Permissions and the light-fee settings; Office bearers shows a pointer to Fees. Supersedes the 0632 entry below.

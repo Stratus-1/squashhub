@@ -2,11 +2,12 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useClubCurrency } from "@/hooks/use-currency";
 import {
   freeLightsReason, useFreeLightsClub, useFreeLightsMember, useFreeLightsUsage,
-  useFreeLightsCanManage, useSaveFreeLightsClub, useSaveFreeLightsMember, useFreeLightsView, useFreeLightsSuperAdmin,
+  useSaveFreeLightsLimit, useFreeLightsCanManage, useSaveFreeLightsClub, useSaveFreeLightsMember, useFreeLightsView, useFreeLightsSuperAdmin,
 } from "@/hooks/use-free-lights";
 
 export const FREE_LIGHTS_PERMISSION_HINT = 'Only people with the "Free court lights" permission can change this. The Chairman gives it under Permissions.';
@@ -98,12 +99,21 @@ export function MemberFreeLightsControl({ memberId }: { memberId: string }) {
   const { data, isLoading, error } = useFreeLightsMember(memberId);
   const save = useSaveFreeLightsMember(memberId);
   const superAdmin = useFreeLightsSuperAdmin();
+  const limitSave = useSaveFreeLightsLimit(memberId);
+  const { format } = useClubCurrency();
+  const [editingLimit, setEditingLimit] = useState(false);
+  const [limitInput, setLimitInput] = useState("");
+  const saveLimit = async () => {
+    const value = limitInput.trim() === "" ? null : Number(limitInput.replace(",", "."));
+    if (value !== null && (!Number.isFinite(value) || value < 0)) { toast.error("Enter zero or a positive amount, or leave blank for unlimited."); return; }
+    try { await limitSave.mutateAsync(value); setEditingLimit(false); toast.success("Yearly free-light limit saved"); } catch (e) { fail(e); }
+  };
   if (isLoading || error || !data || !(data.applies || superAdmin)) return null;
   const set = (v: boolean | null) => save.mutateAsync(v).then(() => toast.success("Free court lights saved")).catch(fail);
   return (
     <section className="space-y-2 border-b border-border py-3" aria-label="Court lighting for free">
       <div className="flex items-start gap-2">
-        <Checkbox id={`free-lights-${memberId}`} checked={data.applies ? data.effective : (data.override ?? (data.by_category || data.by_office))} disabled={!data.can_edit || save.isPending}
+        <Checkbox id={`free-lights-${memberId}`} checked={data.override ?? (data.by_category || data.by_office)} disabled={!data.can_edit || save.isPending}
           onCheckedChange={(c) => set(c === true)} />
         <div>
           <Label htmlFor={`free-lights-${memberId}`} className="text-sm font-semibold">Court lighting for free</Label>
@@ -112,9 +122,35 @@ export function MemberFreeLightsControl({ memberId }: { memberId: string }) {
           {!data.applies && <p className="text-xs text-muted-foreground">{FREE_LIGHTS_DORMANT_NOTE}</p>}
         </div>
       </div>
+      {(data.override ?? data.by_category) && (
+        <div className="space-y-2">
+          <Label htmlFor={`free-light-limit-${memberId}`}>Yearly free-light limit</Label>
+          {editingLimit ? <>
+            <Input id={`free-light-limit-${memberId}`} inputMode="decimal" value={limitInput} onChange={(e) => setLimitInput(e.target.value)} placeholder="Unlimited" disabled={limitSave.isPending} />
+            <div className="flex gap-2"><Button type="button" size="sm" disabled={limitSave.isPending} onClick={saveLimit}>Save limit</Button><Button type="button" variant="outline" size="sm" disabled={limitSave.isPending} onClick={() => setEditingLimit(false)}>Cancel</Button></div>
+          </> : <div className="flex items-center gap-2"><span className="text-sm">{data.yearly_limit == null ? "Unlimited" : format(Number(data.yearly_limit))}</span>{data.can_edit && <Button type="button" size="sm" variant="outline" onClick={() => { setLimitInput(data.yearly_limit == null ? "" : String(data.yearly_limit)); setEditingLimit(true); }}>Edit limit</Button>}</div>}
+          <p className="text-xs text-muted-foreground">Leave blank for unlimited. Resets on 1 January. Used this year: {format(Number(data.used ?? 0))}{data.remaining != null ? `; remaining: ${format(Number(data.remaining))}` : ""}.</p>
+          <p className="text-xs text-muted-foreground">Once used up, normal light charges and booking-balance rules apply. A limit does not add money to the member account.</p>
+        </div>
+      )}
       {data.can_edit && data.override !== null && (
         <Button type="button" size="sm" variant="outline" disabled={save.isPending} onClick={() => set(null)}>Follow the club rule again</Button>
       )}
     </section>
   );
+}
+
+/** Member-visible, read-only entitlement; uses the same server usage as settlement. */
+export function MemberFreeLightsNotice({ memberId }: { memberId: string }) {
+  const { data, isLoading, error } = useFreeLightsMember(memberId);
+  const { format } = useClubCurrency();
+  if (isLoading) return <p className="mt-2 text-xs text-muted-foreground">Loading free-light allowance…</p>;
+  if (error) return <p className="mt-2 text-xs text-muted-foreground">Could not load your free-light allowance.</p>;
+  if (!data?.applies || !(data.override ?? data.by_category)) return null;
+  return <section aria-label="Your free lights" className="mt-3 rounded-md border border-border p-3 text-sm space-y-1">
+    <p className="font-semibold">{data.yearly_limit == null ? "You have unlimited free court lights." : `You have free court lights up to ${format(Number(data.yearly_limit))} in ${data.year}.`}</p>
+    <p>Used this year: {format(Number(data.used ?? 0))}{data.remaining != null ? ` · Remaining: ${format(Number(data.remaining))}` : ""}</p>
+    <p className="text-xs text-muted-foreground">{data.effective ? "You can book with a zero or negative account balance while your free lights apply. Other booking rules still apply." : "Your free-light allowance is used up. Normal light charges and booking-balance rules now apply."}</p>
+    {data.yearly_limit != null && <p className="text-xs text-muted-foreground">Resets on 1 January. Any usage above the remaining allowance is charged normally.</p>}
+  </section>;
 }

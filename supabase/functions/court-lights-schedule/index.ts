@@ -10,6 +10,7 @@
 // (same secret used by the existing court-lights cron). No JWT required.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { shouldRequestImmediateLightSweep } from "./immediate-sweep.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -332,7 +333,7 @@ Deno.serve(async (req) => {
   if (action === "sync") {
     const { data, error } = await supabase
       .from("bookings")
-      .select("id, court_id, club_id, date, start_time, end_time, status, shelly_schedule_on_id, shelly_schedule_off_id")
+      .select("id, court_id, club_id, date, start_time, end_time, status, lights_requested, shelly_schedule_on_id, shelly_schedule_off_id")
       .eq("id", bookingId)
       .maybeSingle();
     if (error) {
@@ -343,6 +344,38 @@ Deno.serve(async (req) => {
     booking = data;
     if (!booking || booking.status !== "active") {
       // Treat missing / non-active booking as a delete request.
+    }
+  }
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const startSec = booking ? localToUnix(booking.date, booking.start_time) : 0;
+  const endSec = booking ? localToUnix(booking.date, booking.end_time) : 0;
+
+  // A booking saved during its own slot must not wait for the next minute's
+  // cron: if it is saved in the final minute, that cron already sees it as ended.
+  // Reuse the main controller so relay, session and billing rules stay centralised.
+  if (booking && shouldRequestImmediateLightSweep({
+    status: booking.status,
+    lightsRequested: booking.lights_requested === true,
+    startSec,
+    endSec,
+    nowSec,
+  })) {
+    try {
+      const response = await fetch(`${supabaseUrl}/functions/v1/court-lights`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-internal-secret": internalSecret!,
+        },
+        body: JSON.stringify({ triggered_at: new Date().toISOString(), reason: "in_progress_booking_saved" }),
+      });
+      if (!response.ok) {
+        console.warn("Immediate court-light sweep failed:", bookingId, response.status);
+      }
+      await response.text();
+    } catch (error) {
+      console.warn("Immediate court-light sweep request failed:", bookingId, (error as Error).message);
     }
   }
 
@@ -414,10 +447,6 @@ Deno.serve(async (req) => {
   }
 
   // Sync: create fresh on/off schedules.
-  const nowSec = Math.floor(Date.now() / 1000);
-  const startSec = localToUnix(booking.date, booking.start_time);
-  const endSec = localToUnix(booking.date, booking.end_time);
-
   // If the booking is fully in the past, nothing to schedule.
   if (endSec <= nowSec) {
     await supabase.from("bookings")

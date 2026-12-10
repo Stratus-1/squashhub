@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { enqueueOutbox, type AccessEventPayload } from "@/lib/outbox";
 import { pulseShellyBleAuto, isBleFallbackAvailable } from "@/lib/shelly-ble-auto";
+import { BleTapNeededError } from "@/lib/shelly-ble";
 import { extractFunctionError } from "@/lib/shelly-errors";
 
 export type ShellyLightsOptions = {
@@ -19,6 +20,8 @@ export type ShellyLightsOptions = {
     pulseMs?: number | null;
   } | null;
 };
+
+export const LIGHTS_BLE_DONE = "Lights on via Bluetooth (offline). Billing will reconcile when you're back online.";
 
 export type ShellyLightsResult = {
   ok: boolean;
@@ -106,30 +109,39 @@ export async function triggerShellyLights(opts: ShellyLightsOptions): Promise<Sh
       );
     }
 
-    let bleErr: any = null;
-    try {
-      await pulseShellyBleAuto({
-        mac: opts.courtRelayBleMac,
-        password: ble.password ?? undefined,
-        channel: ble.channel ?? 0,
-        pulseMs: ble.pulseMs ?? 3600_000, // full hour by default for lights
-        turn: "on",
-      });
-    } catch (e) {
-      bleErr = e;
-    }
-
-    await queueAccessEvent(
-      opts,
-      bleErr ? "shelly_lights_ble_fallback_failed" : "shelly_lights_ble_fallback",
-      { ble_mac: opts.courtRelayBleMac, error: bleErr ? String(bleErr?.message || bleErr) : null },
-    );
-
-    if (bleErr) throw bleErr;
+    // One Bluetooth attempt plus its audit entry. When the browser refuses the
+    // device list because the tap is too old, nothing is logged yet: the error
+    // carries a `retry` that the screen runs from a fresh "Use Bluetooth" tap.
+    const attempt = async (showAllDevices?: boolean): Promise<void> => {
+      let bleErr: any = null;
+      try {
+        await pulseShellyBleAuto({
+          showAllDevices,
+          mac: opts.courtRelayBleMac!,
+          password: ble.password ?? undefined,
+          channel: ble.channel ?? 0,
+          pulseMs: ble.pulseMs ?? 3600_000, // full hour by default for lights
+          turn: "on",
+        });
+      } catch (e) {
+        if (e instanceof BleTapNeededError) {
+          e.retry = () => attempt(e.showAll);
+          throw e;
+        }
+        bleErr = e;
+      }
+      await queueAccessEvent(
+        opts,
+        bleErr ? "shelly_lights_ble_fallback_failed" : "shelly_lights_ble_fallback",
+        { ble_mac: opts.courtRelayBleMac, error: bleErr ? String(bleErr?.message || bleErr) : null },
+      );
+      if (bleErr) throw bleErr;
+    };
+    await attempt();
     return {
       ok: true,
       via: "ble_fallback",
-      message: "Lights on via Bluetooth (offline). Billing will reconcile when you're back online.",
+      message: LIGHTS_BLE_DONE,
     };
   }
 }

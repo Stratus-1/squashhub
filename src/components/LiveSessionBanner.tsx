@@ -19,7 +19,8 @@ import {
 } from "@/components/ui/dialog";
 import { Zap, ZapOff, ArrowRightLeft, Lightbulb, X, DoorOpen } from "lucide-react";
 import { triggerShellyDoor } from "@/lib/shelly-door";
-import { triggerShellyLights } from "@/lib/shelly-lights";
+import { triggerShellyLights, LIGHTS_BLE_DONE } from "@/lib/shelly-lights";
+import { offerBleRetry } from "@/lib/ble-retry-toast";
 import { useMemberContext } from "@/contexts/MemberContext";
 import { markDoorOpened, wasDoorOpenedForBooking } from "@/lib/door-open-state";
 import { useMemberAccessGate } from "@/hooks/use-member-access-gate";
@@ -251,7 +252,9 @@ export function LiveSessionBanner() {
       queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
       queryClient.invalidateQueries({ queryKey: ["live-light-sessions", user.id] });
     } catch (e) {
-      toast.error(errorMessage(e, "Failed to turn on lights"));
+      if (!offerBleRetry(e, LIGHTS_BLE_DONE, () => refetchSessions())) {
+        toast.error(errorMessage(e, "Failed to turn on lights"));
+      }
     } finally {
       setActionLoading(false);
     }
@@ -273,6 +276,8 @@ export function LiveSessionBanner() {
             password: s.shelly_ble_control_password,
             channel: s.shelly_door_channel,
             pulseMs: s.shelly_door_pulse_ms,
+            // A magnetic lock is released by switching the relay off.
+            inverted: s.shelly_door_inverted === true,
           },
         });
         toast.success(res.message || "Door opening… 🚪");
@@ -286,7 +291,13 @@ export function LiveSessionBanner() {
       markDoorOpened(currentBooking.id);
       setDismissedKey(promptKey);
     } catch (e) {
-      toast.error(errorMessage(e, "Failed to open door"));
+      const opened = () => {
+        markDoorOpened(currentBooking.id);
+        setDismissedKey(promptKey);
+      };
+      if (!offerBleRetry(e, "Door opened over Bluetooth 🚪", opened)) {
+        toast.error(errorMessage(e, "Failed to open door"));
+      }
     } finally {
       setDoorLoading(false);
     }

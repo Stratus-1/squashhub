@@ -2667,25 +2667,31 @@ export default function Bookings() {
                           }}
                         >
                           {isPeak && <PeakTimeIndicator />}
-                          {slotWatch && !isContinuation ? (
+                          {slotWatch || slotWatchable ? (
                             <span
                               className={cn(
-                                "absolute top-0.5 right-0.5 flex items-center gap-0.5 rounded px-0.5 text-[9px] font-semibold leading-none",
-                                slotWatch.mine ? "text-amber-400" : "text-muted-foreground"
+                                "pointer-events-none absolute right-1 top-1 z-10 flex h-4 min-w-4 items-center justify-center gap-0.5 rounded border px-0.5 text-[9px] font-semibold leading-none",
+                                slotWatch?.mine
+                                  ? "border-amber-500/60 bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                                  : "border-border bg-background text-foreground/80"
                               )}
-                              aria-label={`${slotWatch.waiting} waiting for this slot`}
+                              aria-label={slotWatch?.mine
+                                ? "You will be emailed when this slot opens"
+                                : slotWatch
+                                  ? `${slotWatch.waiting} waiting for this slot`
+                                  : "Tap this booking to request an email when the slot opens"}
                             >
                               <Mail className="w-3 h-3" />
-                              {slotWatch.waiting > 1 ? slotWatch.waiting : null}
+                              {slotWatch && slotWatch.waiting > 1 ? slotWatch.waiting : null}
                             </span>
                           ) : null}
                           {booking ? (
                             isContinuation ? (
-                              <div className="px-1.5 w-full min-w-0 text-center leading-tight">
+                              <div className={cn("px-1.5 w-full min-w-0 text-center leading-tight", (slotWatch || slotWatchable) && "pr-7")}>
                                 <p className="text-[9px] text-muted-foreground/60 truncate">▲ continued</p>
                               </div>
                             ) : (
-                            <div className="px-1.5 w-full min-w-0 text-center leading-tight">
+                            <div className={cn("px-1.5 w-full min-w-0 text-center leading-tight", (slotWatch || slotWatchable) && "pr-7")}>
                               <p className={cn(
                                 "font-semibold text-[11px] truncate",
                                 isBlocked

@@ -5796,3 +5796,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Cause: the Bluetooth connection and service lookup had no time limit, and the tap on "Use Bluetooth" closed the message with no progress shown. Separately, at 19:16 Shelly Cloud acknowledged three door commands the relay never executed (switch count unchanged), which is what triggered the fallback.
 - Fix: `connectWithRetry` in `src/lib/shelly-ble-transport.ts` (12 s limit, one retry, cleanup) used by web and native Bluetooth; progress message in `src/lib/ble-retry-toast.ts`. Test: `src/test/ble-connect-retry.test.ts`.
 - Not verified against the physical door.
+
+### 10 Dec 2026 — Visible slot-open email envelope
+- Booked slots eligible for an email request now show a small envelope before anyone subscribes, rather than relying on the tooltip. Existing subscriptions retain the waiting count and show an amber badge for the current member's request.
+- Added a contrasting badge background and reserved label space; continuation rows also show the envelope. Booking clicks still open the same details and no subscription, email or booking rules changed.
+- Shared web presentation only; no native sync or hardware changes required.

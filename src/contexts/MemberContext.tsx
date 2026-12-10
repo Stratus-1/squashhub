@@ -14,6 +14,8 @@ export interface LinkedMember {
   club_member_number: string | null;
   gender: string | null;
   user_id: string | null;
+  /** Club role (member, visitor, admin, captain); needed for member-only rules such as creating events. */
+  role?: string | null;
   person_id?: string | null;
 }
 
@@ -167,7 +169,7 @@ export function MemberProvider({ children }: { children: ReactNode }) {
           // so match case-insensitively; escape LIKE wildcards so "_" stays literal.
           const emailPattern = user.email.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`);
           const { data: emailMembers, error: emailErr } = await fromExt("club_members")
-            .select("id, name, email, club_member_number, gender, user_id, person_id")
+            .select("id, name, email, club_member_number, gender, user_id, role, person_id")
             .eq("club_id", club.id)
             .ilike("email", emailPattern)
             .order("joined_at", { ascending: true });
@@ -187,7 +189,7 @@ export function MemberProvider({ children }: { children: ReactNode }) {
         let all: LinkedMember[] | null = null;
         if (mayInspectMembers) {
           const { data: allRows, error: allErr } = await fromExt("club_members")
-            .select("id, name, email, club_member_number, gender, user_id, person_id")
+            .select("id, name, email, club_member_number, gender, user_id, role, person_id")
             .eq("club_id", club.id)
             .order("name", { ascending: true });
           if (allErr) throw allErr;

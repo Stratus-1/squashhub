@@ -521,3 +521,6 @@
 ## Uitsig GoBook credit transfer (move to Shelly, 10 Dec 2026)
 - [x] Read every linked Uitsig member's Lights balance from GoBook (9 Dec, read-only): 193 members in credit R30,788.37 (183 active R27,724.71; 10 resigned/suspended R3,063.66); 6 owe R135.12; 7 linked with no Lights account; 52 not linked. List saved in Files. GoBook's figures are mostly its 00:02 nightly snapshot.
 - [ ] Transfer "Transfer from GoBook credit" to member accounts: held for Willem's go-ahead and his answers (when, members who owe, resigned/suspended). Re-read balances immediately before posting.
+
+## Free-light member allowance (10 Dec 2026)
+- [ ] Allow eligible free-light members to book with zero or negative balances, preserving other restrictions; add member limit, usage tracking and My Account notice. Calendar-year allowance confirmed: reset on 1 January. Waiting on Willem: whether reaching the limit restores normal charges/balance rules. Existing entitlements unchanged.

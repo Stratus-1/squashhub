@@ -541,4 +541,4 @@
 
 ## Event light fees shared after attendance (Willem, 10 Dec 2026)
 - [x] Events set to "split among attendees": nothing charged at lights-off; organiser/club admin prompted on Events and home to confirm who played; total of all the event's courts shared to the cent among those ticked; nobody ticked = organiser pays; submitted once. Rolled-back CSIR trial (two courts R100 → 33.34/33.33/33.33 with 6 ledger lines, ordinary member refused, second submit refused, organiser paid R50) and stubbed browser check pass. Event days from 11 Dec 2026 only.
-- [ ] Misfits Doubles (Uitsig): GoBook bookings under the "Misfits Doubles" member account must share lights among who played (Willem chose "Share among who played").
+- [x] Misfits Doubles (Uitsig): Willem chose sharing among who played and then proposed a normal SquashHub event instead of linking the old GoBook bookings; no extra build. Waits on Misfits creating a weekly event (3 courts, lights "Split among attendees"); the six imported bookings on 11 Dec stay on the Misfits Doubles account unless cancelled first.

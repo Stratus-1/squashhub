@@ -42,6 +42,9 @@ import {
 } from "./shelly-ble-transport";
 
 
+/** Allterco Robotics (Shelly) Bluetooth SIG company identifier. */
+export const SHELLY_COMPANY_ID = 0x0ba9;
+
 export type BlePulseParams = {
   /** Skip the Shelly-name filter and list every nearby device. */
   showAllDevices?: boolean;
@@ -153,7 +156,13 @@ export async function pulseShellyBle(params: BlePulseParams): Promise<void> {
     device = params.showAllDevices
       ? await showAll()
       : await bluetooth.requestDevice({
-          filters: [{ namePrefix: "Shelly" }, { namePrefix: "shelly" }],
+          // Name first; a relay that advertises without a name is still
+          // recognised by Shelly's (Allterco) Bluetooth company number.
+          filters: [
+            { namePrefix: "Shelly" },
+            { namePrefix: "shelly" },
+            { manufacturerData: [{ companyIdentifier: SHELLY_COMPANY_ID }] },
+          ],
           optionalServices: [SHELLY_RPC_SERVICE],
         });
   } catch (err: any) {

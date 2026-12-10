@@ -99,6 +99,11 @@ export default {
           DEFAULT: "hsl(var(--reschedule))",
           foreground: "hsl(var(--reschedule-foreground))",
         },
+        "door-action": {
+          DEFAULT: "hsl(var(--door-action))",
+          foreground: "hsl(var(--door-action-foreground))",
+          border: "hsl(var(--door-action-border))",
+        },
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
           foreground: "hsl(var(--sidebar-foreground))",

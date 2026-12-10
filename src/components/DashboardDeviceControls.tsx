@@ -144,7 +144,7 @@ function DoorRow({ door, compact }: { door: DoorControl; compact: boolean }) {
   const { proximity, nearDoor, adminOverride, loading, club } = door;
 
   if (compact) return (
-    <CompactDeviceButton name="Main door" action="Open" busy={loading} icon={DoorOpen}
+    <CompactDeviceButton name="Main door" action="Open" busy={loading} icon={DoorOpen} prominentDoor
       onActivate={() => door.openDoor("manual")} />
   );
 
@@ -189,16 +189,15 @@ function DoorRow({ door, compact }: { door: DoorControl; compact: boolean }) {
         )}
       </div>
       <Button
-        size="sm"
+        size="lg"
         onClick={() => door.openDoor("manual")}
         disabled={loading}
-        variant={adminOverride ? "outline" : "default"}
-        className="gap-1.5 shrink-0"
+        className="h-12 px-6 text-base font-semibold gap-2 shrink-0 border-2 border-door-action-border bg-door-action text-door-action-foreground hover:bg-door-action/90 hover:text-door-action-foreground shadow-md"
       >
         {loading ? (
-          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          <Loader2 className="w-5 h-5 animate-spin" />
         ) : (
-          <DoorOpen className="w-3.5 h-3.5" />
+          <DoorOpen className="w-5 h-5" />
         )}
         Open
       </Button>
@@ -404,6 +403,7 @@ function DeviceRow({ device, clubId, compact }: { device: ClubDevice; clubId: st
   if (compact) {
     const action = isPulse ? (device.category === "access" ? "Open" : "Trigger") : state ? "Turn Off" : "Turn On";
     return <CompactDeviceButton name={device.name} action={action} busy={busy} icon={Icon}
+      prominentDoor={isPulse && device.category === "access"}
       error={device.last_error || (compactUnavailable ? "Unavailable" : null)} isOn={isPulse ? undefined : state}
       onActivate={() => run(isPulse ? "pulse" : state ? "off" : "on")} />;
   }
@@ -446,13 +446,24 @@ function DeviceRow({ device, clubId, compact }: { device: ClubDevice; clubId: st
 
       {isPulse ? (
         <Button
-          size="sm"
-          variant="outline"
-          className="gap-1.5 shrink-0"
+          size={device.category === "access" ? "lg" : "sm"}
+          variant={device.category === "access" ? "default" : "outline"}
+          className={cn(
+            "shrink-0",
+            device.category === "access"
+              ? "h-12 px-6 text-base font-semibold gap-2 border-2 border-door-action-border bg-door-action text-door-action-foreground hover:bg-door-action/90 hover:text-door-action-foreground shadow-md"
+              : "gap-1.5",
+          )}
           disabled={busy}
           onClick={() => run("pulse")}
         >
-          {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Zap className="w-3.5 h-3.5" />}
+          {busy ? (
+            <Loader2 className={device.category === "access" ? "w-5 h-5 animate-spin" : "w-3.5 h-3.5 animate-spin"} />
+          ) : device.category === "access" ? (
+            <DoorOpen className="w-5 h-5" />
+          ) : (
+            <Zap className="w-3.5 h-3.5" />
+          )}
           {device.category === "access" ? "Open" : "Trigger"}
         </Button>
       ) : (
@@ -479,9 +490,9 @@ function DeviceRow({ device, clubId, compact }: { device: ClubDevice; clubId: st
  * grey = unreachable); momentary devices flash green briefly on success and
  * then return to rest — a door is never "on".
  */
-function CompactDeviceButton({ name, action, busy, icon: Icon, error, isOn, onActivate }: {
+function CompactDeviceButton({ name, action, busy, icon: Icon, error, isOn, prominentDoor = false, onActivate }: {
   name: string; action: string; busy: boolean; icon: typeof DoorOpen;
-  error?: string | null; isOn?: boolean; onActivate: () => Promise<void | boolean>;
+  error?: string | null; isOn?: boolean; prominentDoor?: boolean; onActivate: () => Promise<void | boolean>;
 }) {
   const [pressing, setPressing] = useState(false);
   const [justSucceeded, setJustSucceeded] = useState(false);
@@ -507,12 +518,17 @@ function CompactDeviceButton({ name, action, busy, icon: Icon, error, isOn, onAc
       ? isOn
         ? "border-win bg-win/15 text-win hover:bg-win/15 hover:text-win"
         : "border-destructive bg-destructive/15 text-destructive hover:bg-destructive/15 hover:text-destructive"
+      : prominentDoor
+        ? cn(
+            "border-door-action-border bg-door-action text-door-action-foreground hover:bg-door-action/90 hover:text-door-action-foreground",
+            justSucceeded && "ring-4 ring-door-action/45",
+          )
       : justSucceeded
         ? "border-win bg-win/15 text-win hover:bg-win/15 hover:text-win"
         : "border-primary/50 bg-primary/5 text-primary hover:bg-primary/5 hover:text-primary";
 
   return (
-    <div className="flex w-16 shrink-0 flex-col items-center gap-1.5" data-device-control>
+    <div className={cn("flex shrink-0 flex-col items-center gap-1.5", prominentDoor ? "w-[76px]" : "w-16")} data-device-control>
       <Button
         type="button"
         variant="outline"
@@ -523,15 +539,20 @@ function CompactDeviceButton({ name, action, busy, icon: Icon, error, isOn, onAc
         aria-pressed={isToggle ? isOn : undefined}
         title={`${name}: ${unavailable ? "Unavailable" : action}`}
         className={cn(
-          "member-device-push flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 p-0",
+          "member-device-push flex shrink-0 items-center justify-center rounded-full border-2 p-0",
+          prominentDoor ? "h-16 w-16" : "h-12 w-12",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
           "disabled:cursor-not-allowed disabled:opacity-100",
           buttonClass,
         )}
       >
-        {busy || pressing ? <Loader2 className="h-5 w-5 animate-spin" /> : isToggle ? <Power className="h-5 w-5" /> : <Icon className="h-5 w-5" />}
+        {busy || pressing
+          ? <Loader2 className={cn("animate-spin", prominentDoor ? "h-7 w-7" : "h-5 w-5")} />
+          : isToggle
+            ? <Power className="h-5 w-5" />
+            : <Icon className={prominentDoor ? "h-7 w-7" : "h-5 w-5"} />}
       </Button>
-      <span className="w-full text-center text-[11px] font-medium leading-tight text-foreground">
+      <span className={cn("w-full text-center font-medium leading-tight text-foreground", prominentDoor ? "text-xs" : "text-[11px]")}>
         {name}
       </span>
       {unavailable && <span className="text-center text-[10px] leading-tight text-muted-foreground">Unavailable</span>}

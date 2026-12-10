@@ -41,6 +41,8 @@ import {
 
 
 export type BlePulseParams = {
+  /** Skip the Shelly-name filter and list every nearby device. */
+  showAllDevices?: boolean;
   /** Advertised MAC (or last 6 hex) — used as a name filter. */
   mac: string;
   /** BLE control password if the device requires one (Shelly RPC auth). */
@@ -95,6 +97,26 @@ export function describeBleError(err: any): string {
 }
 
 /**
+ * The browser only opens its Bluetooth list straight after a tap. The internet
+ * attempt that comes first can outlast that, so the list is refused; the
+ * caller then offers a button and the fresh tap opens it.
+ */
+export class BleTapNeededError extends Error {
+  showAll: boolean;
+  retry?: () => Promise<void>;
+  constructor(showAll: boolean) {
+    super("The internet route failed. Tap “Use Bluetooth” to connect to the door directly.");
+    this.name = "BleTapNeededError";
+    this.showAll = showAll;
+  }
+}
+
+export function toBleError(err: any, showAll: boolean, inIframe = isInBlockedIframe()): Error {
+  if (err?.name === "SecurityError" && !inIframe) return new BleTapNeededError(showAll);
+  return new Error(describeBleError(err));
+}
+
+/**
  * Best-effort direct BLE pulse.
  *
  * Throws with a friendly message if the browser doesn't support Web
@@ -121,28 +143,30 @@ export async function pulseShellyBle(params: BlePulseParams): Promise<void> {
   // Shelly BLE ads name themselves like "ShellyPlus1-<macTail>".
   const tail = params.mac.replace(/[^0-9a-f]/gi, "").slice(-6).toUpperCase();
   let device: any;
+  const showAll = () => bluetooth.requestDevice({
+    acceptAllDevices: true,
+    optionalServices: [SHELLY_RPC_SERVICE],
+  });
   try {
-    device = await bluetooth.requestDevice({
-      filters: [{ namePrefix: "Shelly" }, { namePrefix: "shelly" }],
-      optionalServices: [SHELLY_RPC_SERVICE],
-    });
+    device = params.showAllDevices
+      ? await showAll()
+      : await bluetooth.requestDevice({
+          filters: [{ namePrefix: "Shelly" }, { namePrefix: "shelly" }],
+          optionalServices: [SHELLY_RPC_SERVICE],
+        });
   } catch (err: any) {
-    if (err?.name === "NotFoundError") {
+    if (err?.name === "NotFoundError" && !params.showAllDevices) {
       // Chooser was empty or cancelled — retry showing every nearby device so
       // the admin can pick a Shelly that advertises under a custom name.
       try {
-        device = await bluetooth.requestDevice({
-          acceptAllDevices: true,
-          optionalServices: [SHELLY_RPC_SERVICE],
-        });
+        device = await showAll();
       } catch (err2: any) {
-        throw new Error(describeBleError(err2));
+        throw toBleError(err2, true);
       }
     } else {
-      throw new Error(describeBleError(err));
+      throw toBleError(err, !!params.showAllDevices);
     }
   }
-
 
   // Best-effort name check — user may pick another Shelly by mistake.
   if (tail && device.name && !device.name.toUpperCase().includes(tail)) {

@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { enqueueOutbox, type AccessEventPayload } from "@/lib/outbox";
-import { pulseShellyBleAuto, isBleFallbackAvailable } from "@/lib/shelly-ble-auto";
+import { pulseShellyBleAuto, isBleFallbackAvailable, type BlePulseParams } from "@/lib/shelly-ble-auto";
+import { BleTapNeededError } from "@/lib/shelly-ble";
 import { resolveBleMac } from "@/lib/shelly-ble-mac";
 import { extractFunctionError } from "@/lib/shelly-errors";
 
@@ -14,6 +15,8 @@ export type ShellyDoorOptions = {
     password?: string | null;
     channel?: number | null;
     pulseMs?: number | null;
+    /** Door released by switching the relay off (e.g. a magnetic lock). */
+    inverted?: boolean | null;
   } | null;
   /** Club member id for offline attribution. */
   clubMemberId?: string | null;
@@ -67,6 +70,25 @@ function makeAccessEvent(
 }
 
 /**
+ * One Bluetooth attempt plus its audit entry. When the browser refuses the
+ * device list because the tap is too old, nothing is logged yet: the error
+ * carries a `retry` that the screen runs from a fresh tap.
+ */
+async function runBlePulse(pulse: BlePulseParams, audit: (bleErr: any) => Promise<void>): Promise<void> {
+  try {
+    await pulseShellyBleAuto(pulse);
+  } catch (e) {
+    if (e instanceof BleTapNeededError) {
+      e.retry = () => runBlePulse({ ...pulse, showAllDevices: e.showAll }, audit);
+      throw e;
+    }
+    await audit(e);
+    throw e;
+  }
+  await audit(null);
+}
+
+/**
  * Try to open the door via SquashHub → Shelly Cloud (primary path). On a
  * network failure, fall back to a direct Web-Bluetooth pulse and queue the
  * access event in the outbox so it gets attributed to the member once we're
@@ -112,40 +134,35 @@ export async function triggerShellyDoor(opts: ShellyDoorOptions): Promise<Shelly
       );
     }
 
-    let bleErr: any = null;
-    try {
-      await pulseShellyBleAuto({
+    await runBlePulse(
+      {
         mac: ble.mac,
         password: ble.password ?? undefined,
         channel: ble.channel ?? 0,
         pulseMs: opts.bleDurationMs ?? ble.pulseMs ?? 3000,
-        turn: "on",
-      });
-    } catch (e) {
-      bleErr = e;
-    }
-
-    // 3) Queue an access_event either way — audit trail is the source of truth.
-    const userId = (await supabase.auth.getSession()).data.session?.user?.id;
-    if (userId) {
-      enqueueOutbox({
-        id: crypto.randomUUID(),
-        kind: "access_event",
-        user_id: userId,
-        created_at: new Date().toISOString(),
-        payload: makeAccessEvent(
-          opts,
-          bleErr ? "shelly_ble_fallback_failed" : "shelly_ble_fallback",
-          {
-            ble_mac: ble.mac,
-            cloud_error: cloudMessage,
-            error: bleErr ? String(bleErr?.message || bleErr) : null,
-          },
-        ),
-      });
-    }
-
-    if (bleErr) throw bleErr;
+        turn: ble.inverted ? "off" : "on",
+      },
+      async (bleErr) => {
+        // Queue an access_event either way — audit trail is the source of truth.
+        const userId = (await supabase.auth.getSession()).data.session?.user?.id;
+        if (!userId) return;
+        enqueueOutbox({
+          id: crypto.randomUUID(),
+          kind: "access_event",
+          user_id: userId,
+          created_at: new Date().toISOString(),
+          payload: makeAccessEvent(
+            opts,
+            bleErr ? "shelly_ble_fallback_failed" : "shelly_ble_fallback",
+            {
+              ble_mac: ble.mac,
+              cloud_error: cloudMessage,
+              error: bleErr ? String(bleErr?.message || bleErr) : null,
+            },
+          ),
+        });
+      },
+    );
     return {
       ok: true,
       via: "ble_fallback",
@@ -181,37 +198,32 @@ export async function pulseAccessDeviceBle(opts: {
     );
   }
 
-  let bleErr: any = null;
-  try {
-    await pulseShellyBleAuto({
+  await runBlePulse(
+    {
       mac,
       password: opts.password ?? undefined,
       channel: opts.channel ?? 0,
       pulseMs: opts.pulseMs ?? 3000,
       turn: opts.turn ?? "on",
-    });
-  } catch (e) {
-    bleErr = e;
-  }
-
-  const userId = (await supabase.auth.getSession()).data.session?.user?.id;
-  if (userId) {
-    enqueueOutbox({
-      id: crypto.randomUUID(),
-      kind: "access_event",
-      user_id: userId,
-      created_at: new Date().toISOString(),
-      payload: makeAccessEvent(
-        { clubId: opts.clubId, doorName: opts.doorName, clubMemberId: opts.clubMemberId },
-        bleErr ? "shelly_ble_fallback_failed" : "shelly_ble_fallback",
-        {
-          ble_mac: mac,
-          cloud_error: opts.cloudError,
-          error: bleErr ? String(bleErr?.message || bleErr) : null,
-        },
-      ),
-    });
-  }
-
-  if (bleErr) throw bleErr;
+    },
+    async (bleErr) => {
+      const userId = (await supabase.auth.getSession()).data.session?.user?.id;
+      if (!userId) return;
+      enqueueOutbox({
+        id: crypto.randomUUID(),
+        kind: "access_event",
+        user_id: userId,
+        created_at: new Date().toISOString(),
+        payload: makeAccessEvent(
+          { clubId: opts.clubId, doorName: opts.doorName, clubMemberId: opts.clubMemberId },
+          bleErr ? "shelly_ble_fallback_failed" : "shelly_ble_fallback",
+          {
+            ble_mac: mac,
+            cloud_error: opts.cloudError,
+            error: bleErr ? String(bleErr?.message || bleErr) : null,
+          },
+        ),
+      });
+    },
+  );
 }

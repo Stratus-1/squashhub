@@ -6,6 +6,7 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { DoorOpen, Loader2, MapPin, Power, ShieldCheck, Zap } from "lucide-react";
 import { toast } from "sonner";
+import { offerBleRetry } from "@/lib/ble-retry-toast";
 import { cn } from "@/lib/utils";
 import { formatDistanceToNow } from "date-fns";
 import { useMyClub, useIsClubAdmin } from "@/hooks/use-club";
@@ -294,7 +295,8 @@ function DeviceRow({ device, clubId, compact }: { device: ClubDevice; clubId: st
         shellyDeviceId: d.shelly_device_id,
         password: secrets.shelly_ble_control_password,
         channel: d.shelly_channel ?? 0,
-        turn: action === "off" ? "off" : "on",
+        // An inverted door (e.g. a magnetic lock) is released by switching off.
+        turn: action === "off" || (action === "pulse" && d.output_inverted) ? "off" : "on",
         pulseMs:
           action === "off" ? 0
           : action === "on" ? (autoOff > 0 ? autoOff * 1000 : 0)
@@ -314,7 +316,8 @@ function DeviceRow({ device, clubId, compact }: { device: ClubDevice; clubId: st
       );
       return true;
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : cloudError);
+      const done = action === "pulse" ? `${device.name} opened over Bluetooth` : `${device.name} switched ${action} over Bluetooth`;
+      if (!offerBleRetry(e, done)) toast.error(e instanceof Error ? e.message : cloudError);
       return false;
     } finally {
       setBleBusy(false);

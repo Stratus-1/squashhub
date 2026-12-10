@@ -5786,3 +5786,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - `court-lights` now closes an ended prior booking at its scheduled end during handover, then starts the current booking. The same scheduled-end rule applies to delayed ordinary switch-offs, preventing delayed sweeps from charging idle gap minutes. Session ownership, shared/event/manual charges and free-light sponsorship stay in the existing controller.
 - Six handover/timing tests plus twelve existing manual/immediate-light tests pass; function deployed. At Willem's request, only Andre's current booking was cancelled with `released_reason = 'removed_by_admin'`; its row/history remains.
 - The 16:07 UTC scheduled run closed Brett's session at 17:15 local with 45 minutes / R31.50 (not the idle gap), with exactly one confirmed member charge. Andre's cancelled booking has no session or charge and no Court 1 session remains active. Signed-in read-only `device-control` status confirms the real relay is online with output off; no switching command was sent and no replacement booking was created by the check.
+
+### 2026-12-10 – Bluetooth door fallback refused after a slow internet attempt (Uitsig)
+- Symptom: "Bluetooth is blocked here" on uit.squashhub.co.za in a normal Chrome tab; device list empty then refused.
+- Cause: the internet attempt (command plus two status checks) outlasted the tap, so Chrome refused the device list; the message wrongly blamed the preview frame. Bluetooth also switched an inverted door on instead of off.
+- Fix: `BleTapNeededError` + `offerBleRetry` ("Use Bluetooth" button, remembers the every-device list); inverted doors switch off over Bluetooth. Web only; native app path unchanged apart from the inverted direction.

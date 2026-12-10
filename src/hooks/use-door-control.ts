@@ -8,6 +8,7 @@ import { useMyClub, useIsClubAdmin } from "@/hooks/use-club";
 import { useClubSecrets } from "@/hooks/use-club-secrets";
 import { useMemberContext } from "@/contexts/MemberContext";
 import { triggerShellyDoor } from "@/lib/shelly-door";
+import { offerBleRetry } from "@/lib/ble-retry-toast";
 import { markDoorOpened } from "@/lib/door-open-state";
 import {
   loadAutoUnlockState,
@@ -150,6 +151,7 @@ export function useDoorControl(): DoorControl {
             password: s.shelly_ble_control_password,
             channel: s.shelly_door_channel,
             pulseMs: s.shelly_door_pulse_ms,
+            inverted: s.shelly_door_inverted === true,
           },
         });
         toast.success(
@@ -178,7 +180,9 @@ export function useDoorControl(): DoorControl {
       });
       markDoorOpened(upcoming?.id ?? null);
     } catch (e) {
-      toast.error(errorMessage(e, "Failed to open door"));
+      if (!offerBleRetry(e, "Door opened over Bluetooth 🚪")) {
+        toast.error(errorMessage(e, "Failed to open door"));
+      }
     } finally {
       setLoading(false);
     }

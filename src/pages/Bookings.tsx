@@ -37,6 +37,7 @@ import { canWatchSlot, dayFromSearch, watchForBooking, type SlotWatch } from "@/
 import { motion, AnimatePresence } from "framer-motion";
 import { format, addDays, subDays, getISODay, isToday, isTomorrow, isPast, parseISO } from "date-fns";
 import { gobookChangeDecision } from "@/lib/bookings/gobook-change";
+import { canSetGobookPartner, gobookPartnerCandidates } from "@/lib/bookings/gobook-partner";
 import { useBookings, useCancelBooking, useCreateBooking, useCreateChallenge, useProfile, useMyBookings } from "@/hooks/use-data";
 import {
   BOOKING_CHANNEL_LABELS,
@@ -666,6 +667,30 @@ export default function Bookings() {
   const [syncingGobook, setSyncingGobook] = useState(false);
   const [submittingBooking, setSubmittingBooking] = useState(false);
   const [cancellingGobook, setCancellingGobook] = useState(false);
+  const [partnerPickOpen, setPartnerPickOpen] = useState(false);
+  const [savingPartner, setSavingPartner] = useState(false);
+  // The player who made a GoBook booking adds his partner here; the server repeats every check.
+  const saveGobookPartner = async (bookingId: string, partner: { memberId: string; userId: string | null; name: string; rank: number | null } | null) => {
+    setSavingPartner(true);
+    try {
+      const { error } = await (supabase.rpc as any)("set_gobook_booking_partner", {
+        _booking_id: bookingId,
+        _partner_member_id: partner?.memberId ?? null,
+      });
+      if (error) throw error;
+      setBookingDetails((d: any) => (d && d.id === bookingId
+        ? { ...d, opponent_member_id: partner?.memberId ?? null, opponent_id: partner?.userId ?? null, opponent_name: partner?.name ?? null, opponent_rank: partner?.rank ?? null }
+        : d));
+      setPartnerPickOpen(false);
+      toast.success(partner ? `${partner.name} added as partner.` : "Partner removed.");
+      queryClient.invalidateQueries({ queryKey: ["bookings"] });
+      queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
+    } catch (e: any) {
+      toast.error(e?.message || "Could not save the partner");
+    } finally {
+      setSavingPartner(false);
+    }
+  };
   const [moveSource, setMoveSource] = useState<any | null>(null);
   const queryClient = useQueryClient();
 
@@ -2885,6 +2910,65 @@ export default function Bookings() {
                     </span>
                   </div>
                 )}
+                {(() => {
+                  const bd: any = bookingDetails;
+                  const isGobook = bd.source === "gobook" || /^gobook:\d+$/.test(String(bd.external_id || ""));
+                  const offered = canSetGobookPartner({
+                    isGobook,
+                    isBooker: bd.user_id === user?.id || (!!activeMember?.id && bd.club_member_id === activeMember.id),
+                    canManageOthers: !!(isMemberAdmin || isSuperAdmin || canManageOthersBookings),
+                    isProtected: !!bd.is_blocked || !!bd.is_champ || isChampsReservation(bd) || !/^[0-9a-f-]{36}$/i.test(String(bd.id || "")),
+                    endMs: new Date(`${String(bd.date)}T${String(bd.end_time || "23:59:59").slice(0, 5)}`).getTime(),
+                    nowMs: Date.now(),
+                  });
+                  if (!offered) return null;
+                  const candidates = gobookPartnerCandidates(((availablePlayers || []) as any[]), bd.club_member_id || null);
+                  const hasPartner = !!(bd.opponent_member_id || bd.opponent_id);
+                  return (
+                    <div className="flex flex-wrap items-center justify-end gap-2 pt-1" data-testid="gobook-partner">
+                      {hasPartner && (
+                        <Button variant="ghost" size="sm" disabled={savingPartner} onClick={() => saveGobookPartner(bd.id, null)}>
+                          Remove partner
+                        </Button>
+                      )}
+                      <Popover open={partnerPickOpen} onOpenChange={setPartnerPickOpen}>
+                        <PopoverTrigger asChild>
+                          <Button variant="outline" size="sm" className="gap-1.5" disabled={savingPartner} aria-label={hasPartner ? "Change partner" : "Add partner"}>
+                            <Users className="w-3.5 h-3.5" /> {savingPartner ? "Saving…" : hasPartner ? "Change partner" : "Add partner"}
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-[min(320px,calc(100vw-2.5rem))] max-h-[var(--radix-popover-content-available-height)] overflow-hidden p-0" align="end" collisionPadding={12}>
+                          <Command
+                            filter={(value, search) => {
+                              const q = search.trim().toLowerCase();
+                              if (!q) return 1;
+                              const v = value.toLowerCase();
+                              return q.split(/\s+/).every((w) => v.includes(w)) ? 1 : 0;
+                            }}
+                            className="h-auto max-h-[var(--radix-popover-content-available-height)] [&_[cmdk-input-wrapper]]:shrink-0 [&_[cmdk-item]]:py-2.5"
+                          >
+                            <CommandInput aria-label="Search partner" placeholder="Search by name or surname..." className="text-base" />
+                            <CommandList className="min-h-0 flex-1 max-h-[min(55dvh,420px)] overscroll-contain [touch-action:pan-y] [-webkit-overflow-scrolling:touch]">
+                              <CommandEmpty>No other players found.</CommandEmpty>
+                              <CommandGroup>
+                                {candidates.map((p: any) => (
+                                  <CommandItem
+                                    key={p.id}
+                                    value={`${p.name} ${typeof p.rank === "number" ? `#${p.rank}` : ""}`}
+                                    onSelect={() => saveGobookPartner(bd.id, { memberId: p.memberId, userId: p.userId, name: p.name, rank: p.rank })}
+                                  >
+                                    <Check className={cn("mr-2 h-4 w-4", bd.opponent_member_id === p.memberId ? "opacity-100" : "opacity-0")} />
+                                    {p.name} {typeof p.rank === "number" ? `(#${p.rank})` : "(Unranked)"}
+                                  </CommandItem>
+                                ))}
+                              </CommandGroup>
+                            </CommandList>
+                          </Command>
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Active light session info */}

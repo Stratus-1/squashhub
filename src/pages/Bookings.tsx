@@ -2036,6 +2036,19 @@ export default function Bookings() {
                 ? <>History — past bookings can't be changed here</>
                 : <><CalendarIcon className="w-3 h-3" /> Tap an open slot below to book a court</>}
             </p>
+            {selectedDate >= new Date(new Date().setHours(0,0,0,0)) && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span tabIndex={0} className="mt-1 flex items-start gap-1 text-[10px] text-primary cursor-help">
+                    <Mail className="mt-0.5 h-3 w-3 shrink-0" />
+                    Tap a booked slot to get an email if it opens up
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" className="max-w-[260px] text-xs">
+                  Select someone else's future booking, then choose “Yes, email me when it opens”. Everyone waiting is emailed together; the first to book gets the slot. An amber envelope shows you have requested a notice.
+                </TooltipContent>
+              </Tooltip>
+            )}
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <Button

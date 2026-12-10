@@ -5801,3 +5801,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Booked slots eligible for an email request now show a small envelope before anyone subscribes, rather than relying on the tooltip. Existing subscriptions retain the waiting count and show an amber badge for the current member's request.
 - Added a contrasting badge background and reserved label space; continuation rows also show the envelope. Booking clicks still open the same details and no subscription, email or booking rules changed.
 - Shared web presentation only; no native sync or hardware changes required.
+
+### 10 Dec 2026 — Booked-slot guidance under Courts heading
+- Added a compact envelope instruction below the open-slot instruction, with a focusable tooltip explaining how to request the once-off email, everyone-waiting delivery and the amber envelope.
+- Guidance is hidden on historical days. Presentation only; no booking or email rules changed.

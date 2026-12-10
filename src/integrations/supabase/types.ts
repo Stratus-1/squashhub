@@ -10616,6 +10616,7 @@ export type Database = {
           league_member_annual_fee: number
           league_week_start_dow: number
           light_fee_per_hour: number | null
+          lights_auto_for_imports: boolean
           lights_auto_with_booking: boolean
           lights_integration_enabled: boolean
           logo_url: string | null
@@ -10801,6 +10802,7 @@ export type Database = {
           league_member_annual_fee?: number
           league_week_start_dow?: number
           light_fee_per_hour?: number | null
+          lights_auto_for_imports?: boolean
           lights_auto_with_booking?: boolean
           lights_integration_enabled?: boolean
           logo_url?: string | null
@@ -10985,6 +10987,7 @@ export type Database = {
           league_member_annual_fee?: number
           league_week_start_dow?: number
           light_fee_per_hour?: number | null
+          lights_auto_for_imports?: boolean
           lights_auto_with_booking?: boolean
           lights_integration_enabled?: boolean
           logo_url?: string | null

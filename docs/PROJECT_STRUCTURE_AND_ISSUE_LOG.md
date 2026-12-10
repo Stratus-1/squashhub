@@ -5764,3 +5764,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 2026-12-10 – Uitsig: GoBook "Court Unavailable" blocks cleared for the afternoon
 - 28 mirrored GoBook blocks (Courts 1–4, 11:15–16:30) were cancelled in SquashHub with `released_reason = 'removed_by_admin'`; member bookings untouched, GoBook itself unchanged.
 - `gobook-api` `sync_core_day` now skips a mirror cancelled with that reason, so the blocks do not return while GoBook still lists them.
+
+### 10 Dec 2026 — Automatic lights for imported Uitsig bookings
+- Owner requested automatic lighting for every booking not made directly in SquashHub, including future imports. All 17 active imported bookings today or later now have `lights_requested = true` (six this afternoon, eleven later); 15 changed and two already enabled. The two expired early-morning imports were not changed.
+- Migration 0643 adds `clubs.lights_auto_for_imports` (default false, Uitsig true) and extends `apply_auto_lights_on_booking` to ordinary imported bookings only at integrated clubs that opt in. Other clubs and direct-booking behaviour remain unchanged; manual offs survive subsequent upserts because the trigger is insert-only.
+- Normal automatic switching is the existing every-minute `court-lights-sweep`, confirmed active and succeeding at 13:39–13:43 UTC. Preloaded Shelly schedules are not required. An attempted schedule burst hit cloud 429/404 responses and created no schedule IDs or light changes; the temporary retry path was removed and the original schedule trigger/function restored (0644 and redeploy).
+- Disposable PostgreSQL test verifies direct bookings always opt in, imports only at an enabled club, maintenance exclusions and manual off; schedule-gate pure tests passed before the unnecessary experiment was removed. Final hosted readback: 17 upcoming imports enabled, only one club using import auto-lights. No real light was operated.

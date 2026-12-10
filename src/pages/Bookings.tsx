@@ -36,6 +36,7 @@ import { bookingDaysAhead, isWithinBookingWindow } from "@/lib/bookings/booking-
 import { canWatchSlot, dayFromSearch, watchForBooking, type SlotWatch } from "@/lib/bookings/slot-watch";
 import { motion, AnimatePresence } from "framer-motion";
 import { format, addDays, subDays, getISODay, isToday, isTomorrow, isPast, parseISO } from "date-fns";
+import { gobookChangeDecision } from "@/lib/bookings/gobook-change";
 import { useBookings, useCancelBooking, useCreateBooking, useCreateChallenge, useProfile, useMyBookings } from "@/hooks/use-data";
 import {
   BOOKING_CHANNEL_LABELS,
@@ -787,29 +788,21 @@ export default function Bookings() {
    * Cancel share this so a "move" (cancel + rebook) can never bypass it.
    */
   const gobookRowPermission = (bd: any) => {
-    const rowMemberId = bd?.club_member_id ? String(bd.club_member_id) : "";
-    const isClubAdmin = !!(isMemberAdmin || isSuperAdmin);
-    const memberId = gobookApiMode
-      ? (isClubAdmin && rowMemberId ? rowMemberId : String(activeMember?.id || ""))
-      : String((gobookCredInfo as any)?.club_member_id || activeMember?.id || "");
-    const ownsBooking = !!memberId && !!rowMemberId && rowMemberId === memberId;
     const externalBookingId = String(bd?.external_id || "").match(/^gobook:(\d+)$/)?.[1] || "";
-    const startMs = new Date(`${bd?.date}T${String(bd?.start_time || "00:00").slice(0, 5)}:00+02:00`).getTime();
-    const withinHour = !Number.isNaN(startMs) && startMs - Date.now() < 60 * 60 * 1000;
-
-    const reason = !gobookApiMode && !hasGobookCreds
-      ? "Save your GoBook login under Profile first."
-      : !ownsBooking && !isClubAdmin
-        ? rowMemberId
-          ? "Only the member who made this booking (or a club admin) can change it."
-          : "This booking was made outside SquashHub. Only a club admin can change it here."
-        : gobookApiMode && !externalBookingId
-          ? "This booking has no GoBook reference yet. Refresh from GoBook and try again."
-          : withinHour
-            ? "GoBook does not allow changes within 1 hour of the booking start time."
-            : null;
-
-    return { memberId, externalBookingId, allowed: !reason, reason };
+    const decision = gobookChangeDecision({
+      apiMode: gobookApiMode,
+      hasPersonalLogin: hasGobookCreds,
+      rowMemberId: bd?.club_member_id ? String(bd.club_member_id) : null,
+      myMemberId: gobookApiMode
+        ? String(activeMember?.id || "")
+        : String((gobookCredInfo as any)?.club_member_id || activeMember?.id || ""),
+      // Admins and holders of "Change or cancel other members' bookings".
+      canManageOthers: !!(isMemberAdmin || isSuperAdmin || canManageOthersBookings),
+      externalBookingId,
+      startMs: new Date(`${bd?.date}T${String(bd?.start_time || "00:00").slice(0, 5)}:00+02:00`).getTime(),
+      nowMs: Date.now(),
+    });
+    return { ...decision, externalBookingId };
   };
 
 
@@ -1828,9 +1821,7 @@ export default function Bookings() {
             // Official API mode uses the club-level account, so the signed-in
             // member identifies the booking owner. Legacy mode keeps the saved
             // personal GoBook credentials.
-            const cancelMemberId = gobookApiMode
-              ? String(activeMember?.id || "")
-              : String((gobookCredInfo as any)?.club_member_id || activeMember?.id || "");
+            const cancelMemberId = gobookRowPermission(src).memberId;
             if (gobookApiMode && !externalBookingId) {
               throw new Error("the original booking has no GoBook reference yet — refresh the grid and cancel it manually");
             }

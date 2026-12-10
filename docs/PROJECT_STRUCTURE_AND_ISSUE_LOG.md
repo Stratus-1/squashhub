@@ -5820,3 +5820,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 
 ### 10 Dec 2026 — Full names on booked court slots
 - Ordinary booked slots display the full player and opponent names already returned by the scoped query, using smaller 10px text with wrapping instead of initials and truncation. Event/block labels, envelope badges and booking rules stay unchanged.
+
+### 10 Dec 2026 — Permission holders could not cancel another member's GoBook booking (Uitsig)
+- Report: Willem and Gerhard Fourie could not cancel another player's GoBook booking although permission was given. Records: Gerhard holds `bookings_others` through the Club Captain role; Brett Cousins' 16:30 booking (`gobook:3706129`) is still active, and Andre Swart's 18:00 booking was the one removed in SquashHub only earlier that evening.
+- Causes: the booking screen offered GoBook cancel/move only to the booker or a club admin, ignoring `bookings_others`; `gobook-api` `cancel` likewise let only admins name another member, and failed for bookings whose booker is not a linked member. Separately GoBook refuses any change within one hour of the start; that limit is unchanged (owner asked whether to allow a SquashHub-only clear).
+- Fix: screen rule moved to `src/lib/bookings/gobook-change.ts` and honours the permission; moving another member's GoBook booking now names that member. `gobook-api` `cancel` accepts `bookings_others` holders and falls back to confirming the booking on the club's day register. Tests: `gobook-change-permission.test.ts`, `gobook-cancel-permission.test.ts` (fake provider); the stale `gobook-register-freshness` harness was repaired. Function deployed; no real GoBook booking was cancelled.

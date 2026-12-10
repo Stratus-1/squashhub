@@ -455,9 +455,9 @@ Deno.serve(async (req) => {
     }
 
     /** Resolve a verified club member's GoBook client id (auto-links on an exact name match). */
-    const resolveMyClient = async () => {
+    const resolveMyClient = async (mayActForOthers = false) => {
       const requestedMemberId = String(payload.club_member_id ?? "").trim();
-      const canActForAnotherMember = !!(isAdmin || isSuper);
+      const canActForAnotherMember = !!(isAdmin || isSuper || mayActForOthers);
       let q = admin
         .from("club_members")
         .select("id, name, email, user_id, gobook_client_id, gobook_client_name")
@@ -595,21 +595,60 @@ Deno.serve(async (req) => {
     if (action === "cancel") {
       const bookingId = Number(payload.booking_id);
       if (!Number.isInteger(bookingId) || bookingId <= 0) return json({ error: "booking_id must be a positive integer" }, 400);
-      const target = await resolveMyClient();
-      if (target.forbidden) return json({ error: "You may only cancel your own GoBook bookings" }, 403);
-      if (!target.clientId) return json({ error: "The selected club member is not linked to a GoBook account yet", needsLink: true }, 409);
-
-      // Never trust a client-supplied booking id alone. Confirm GoBook lists it
-      // under the selected, server-verified member before sending the destructive action.
-      const ownedBookings = rowsFrom((await apiGet(token, `/Booking/List?clientId=${target.clientId}&pastBookings=false`)) ?? []);
-      const owned = ownedBookings.some((b) => {
+      // Club admins and holders of "Change or cancel other members' bookings"
+      // (the same server rule as ordinary bookings) may cancel for another member.
+      let mayManageOthers = !!(isAdmin || isSuper);
+      if (!mayManageOthers) {
+        const { data: permitted } = await admin.rpc("is_club_admin_or_permitted", {
+          _user_id: user.id,
+          _club_id: clubId,
+          _permission: "bookings_others",
+        });
+        mayManageOthers = permitted === true;
+      }
+      const target = await resolveMyClient(mayManageOthers);
+      const isLive = (b: any) => {
         const status = String(b.status ?? b.bookingStatus ?? "").toLowerCase();
         return Number(b.bookingId ?? b.BookingId ?? b.booking_id ?? b.id) === bookingId
           && b.cancelled !== true
           && status !== "c"
           && status !== "cancelled";
-      });
-      if (!owned) return json({ error: "That booking does not belong to the selected GoBook member" }, 403);
+      };
+
+      // Never trust a client-supplied booking id alone. Confirm GoBook lists it
+      // under the selected, server-verified member before sending the destructive action.
+      let verified = false;
+      if (target.clientId) {
+        const ownedBookings = rowsFrom((await apiGet(token, `/Booking/List?clientId=${target.clientId}&pastBookings=false`)) ?? []);
+        verified = ownedBookings.some(isLive);
+      }
+      if (!verified && mayManageOthers) {
+        // The booker could not be matched to a linked member (booked on GoBook
+        // itself, or the admin's own profile was named). Confirm the booking is
+        // on this club's own court register for the mirrored day instead.
+        const { data: mirror } = await admin
+          .from("bookings")
+          .select("date")
+          .eq("club_id", clubId)
+          .eq("source", "gobook")
+          .eq("external_id", `gobook:${bookingId}`)
+          .eq("status", "active")
+          .limit(1)
+          .maybeSingle();
+        const { data: club } = await admin.from("clubs").select("gobook_service_id").eq("id", clubId).maybeSingle();
+        const providerServiceId = Number(club?.gobook_service_id ?? 0);
+        const date = String(mirror?.date ?? "").slice(0, 10);
+        if (providerServiceId && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+          const register = await apiGet(token, `/Booking/List?providerServiceId=${providerServiceId}&bookingDate=${date}&pastBookings=false`);
+          verified = hasRowsEnvelope(register) && rowsFrom(register).some(isLive);
+        }
+        if (!verified) return json({ error: "GoBook does not list that booking for this club any more. Refresh from GoBook and try again." }, 403);
+      }
+      if (!verified) {
+        if (target.forbidden) return json({ error: "You may only cancel your own GoBook bookings" }, 403);
+        if (!target.clientId) return json({ error: "The selected club member is not linked to a GoBook account yet", needsLink: true }, 409);
+        return json({ error: "That booking does not belong to the selected GoBook member" }, 403);
+      }
 
       const result = await apiPost(token, "/Booking/Action", { bookingId, action: "cancel" });
       return json({ success: true, bookingId, result });

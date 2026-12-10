@@ -4551,6 +4551,13 @@
       "when": 1796930418761,
       "tag": "0649_booking_slot_watches_policy_tune",
       "breakpoints": true
+    },
+    {
+      "idx": 650,
+      "version": "7",
+      "when": 1796933297652,
+      "tag": "0650_allow_booked_for_members_without_login",
+      "breakpoints": true
     }
   ]
 }

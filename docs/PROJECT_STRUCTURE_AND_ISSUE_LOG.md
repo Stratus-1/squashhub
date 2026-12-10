@@ -5808,3 +5808,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 
 ### 10 Dec 2026 — Courts Back button at top left
 - Moved the header's Dashboard button above the Courts title on the left and renamed it Back. Its existing dashboard destination is unchanged; Today and date arrows remain on the right.
+
+### 10 Dec 2026 — Booking for a member without a login
+- The existing `bookings_source_user_chk` rejected ordinary bookings after the on-behalf guard correctly assigned the target member's null login. The constraint now accepts a player membership plus recorded booker, retaining the existing permission and active-member guard.
+- Regression test: `src/test/book-for-no-login.sql` rolls back the booking and notices, checking correct ownership and rejection of a forged booker. Shared booking storage change; no native or hardware changes.

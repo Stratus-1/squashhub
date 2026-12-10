@@ -2025,6 +2025,15 @@ export default function Bookings() {
       <MemberSuspensionBanner />
       {/* Header */}
       <div className="px-4 pt-[max(1rem,env(safe-area-inset-top,1rem))] pb-2">
+        <Button
+          variant="outline"
+          size="sm"
+          className="mb-2 h-8 px-3 text-xs"
+          onClick={() => navigate("/dashboard")}
+        >
+          <ChevronLeft className="w-3.5 h-3.5 mr-0.5" />
+          Back
+        </Button>
         <div className="flex items-start justify-between gap-3">
           <div>
             <h1 className="text-xl font-bold font-heading tracking-tight">Courts</h1>
@@ -2051,15 +2060,6 @@ export default function Bookings() {
             )}
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 px-3 text-xs"
-              onClick={() => navigate("/dashboard")}
-            >
-              <ChevronLeft className="w-3.5 h-3.5 mr-0.5" />
-              Dashboard
-            </Button>
             {!isToday(selectedDate) && (
               <Button
                 variant="secondary"

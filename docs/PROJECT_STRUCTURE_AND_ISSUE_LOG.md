@@ -5805,3 +5805,6 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 10 Dec 2026 — Booked-slot guidance under Courts heading
 - Added a compact envelope instruction below the open-slot instruction, with a focusable tooltip explaining how to request the once-off email, everyone-waiting delivery and the amber envelope.
 - Guidance is hidden on historical days. Presentation only; no booking or email rules changed.
+
+### 10 Dec 2026 — Courts Back button at top left
+- Moved the header's Dashboard button above the Courts title on the left and renamed it Back. Its existing dashboard destination is unchanged; Today and date arrows remain on the right.

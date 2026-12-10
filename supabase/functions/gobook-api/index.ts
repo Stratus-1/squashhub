@@ -806,11 +806,14 @@ Deno.serve(async (req) => {
         // an upsert otherwise clashes with its own active mirror before conflict
         // resolution; falling back to the occupying row can steal another ID.
         const { data: mirror, error: mirrorError } = await admin.from("bookings")
-          .select("id, user_id, opponent_id, club_member_id, opponent_member_id, external_booker_name")
+          .select("id, user_id, opponent_id, club_member_id, opponent_member_id, external_booker_name, status, released_reason")
           .eq("club_id", clubId).eq("source", "gobook").eq("external_id", externalId)
           .maybeSingle();
         if (mirrorError) throw mirrorError;
         seen.add(externalId);
+        // A slot an administrator removed in SquashHub stays removed, even
+        // while GoBook still lists it.
+        if (mirror?.status === "cancelled" && mirror.released_reason === "removed_by_admin") { skipped++; continue; }
         if (mirror) {
           const { data: fixture, error: fixtureError } = await admin.from("club_champs_matches")
             .select("booking_id").eq("booking_id", mirror.id).limit(1).maybeSingle();

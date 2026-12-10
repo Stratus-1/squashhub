@@ -5760,3 +5760,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 10 Dec 2026 — Admin manual court lights
 - Court booking details gain Switch on lights / Switch off lights for club admins at Shelly-lit clubs. A manual switch-on records `light_sessions.manual_by_member_id`; the whole fee goes to that admin's member account at switch-off or booking end (no booking/event split, no draw on a player's free-light allowance). Admins may switch off any active session; the normal payer rule then applies.
 - Refused unless: club admin, active member account at the club, booking in progress, court not already lit. 7 rule tests pass; `court-lights` deployed. Not exercised against the live function or a relay.
+
+### 2026-12-10 – Uitsig: GoBook "Court Unavailable" blocks cleared for the afternoon
+- 28 mirrored GoBook blocks (Courts 1–4, 11:15–16:30) were cancelled in SquashHub with `released_reason = 'removed_by_admin'`; member bookings untouched, GoBook itself unchanged.
+- `gobook-api` `sync_core_day` now skips a mirror cancelled with that reason, so the blocks do not return while GoBook still lists them.

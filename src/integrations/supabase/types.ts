@@ -3632,6 +3632,68 @@ export type Database = {
           },
         ]
       }
+      booking_slot_watches: {
+        Row: {
+          club_id: string
+          club_member_id: string
+          court_id: number
+          created_at: string
+          date: string
+          end_time: string
+          id: string
+          notified_at: string | null
+          start_time: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          club_id: string
+          club_member_id: string
+          court_id: number
+          created_at?: string
+          date: string
+          end_time: string
+          id?: string
+          notified_at?: string | null
+          start_time: string
+          user_id: string
+        }
+        Update: {
+          club_id?: string
+          club_member_id?: string
+          court_id?: number
+          created_at?: string
+          date?: string
+          end_time?: string
+          id?: string
+          notified_at?: string | null
+          start_time?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_slot_watches_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_slot_watches_club_member_id_fkey"
+            columns: ["club_member_id"]
+            isOneToOne: false
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_slot_watches_court_id_fkey"
+            columns: ["court_id"]
+            isOneToOne: false
+            referencedRelation: "courts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bookings: {
         Row: {
           booked_by_member_id: string | null
@@ -25524,6 +25586,15 @@ export type Database = {
         Args: { _member: string }
         Returns: number
       }
+      _slot_watch_notify: {
+        Args: {
+          p_court_id: number
+          p_date: string
+          p_end: string
+          p_start: string
+        }
+        Returns: number
+      }
       _tournament_entry_pilot: { Args: { p_champ: string }; Returns: boolean }
       _tournament_join_can_activate: {
         Args: { p_member_id: string }
@@ -30803,6 +30874,27 @@ export type Database = {
       shop_set_order_status: {
         Args: { _order_id: string; _status: string }
         Returns: undefined
+      }
+      slot_watch_list: {
+        Args: { p_club_id: string; p_date: string; p_member_id?: string }
+        Returns: {
+          court_id: number
+          end_time: string
+          mine: boolean
+          start_time: string
+          waiting: number
+        }[]
+      }
+      slot_watch_set: {
+        Args: {
+          p_court_id: number
+          p_date: string
+          p_end: string
+          p_member_id: string
+          p_on: boolean
+          p_start: string
+        }
+        Returns: boolean
       }
       snapshot_all_club_rankings: {
         Args: Record<PropertyKey, never>

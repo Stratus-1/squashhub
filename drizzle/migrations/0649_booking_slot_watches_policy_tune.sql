@@ -1,0 +1,1 @@
+ALTER POLICY "Members read their own slot watches" ON public.booking_slot_watches USING (user_id = (select auth.uid()));

@@ -4537,6 +4537,20 @@
       "when": 1796930147256,
       "tag": "0647_club_booking_days_ahead",
       "breakpoints": true
+    },
+    {
+      "idx": 648,
+      "version": "7",
+      "when": 1796930353605,
+      "tag": "0648_booking_slot_watches",
+      "breakpoints": true
+    },
+    {
+      "idx": 649,
+      "version": "7",
+      "when": 1796930418761,
+      "tag": "0649_booking_slot_watches_policy_tune",
+      "breakpoints": true
     }
   ]
 }

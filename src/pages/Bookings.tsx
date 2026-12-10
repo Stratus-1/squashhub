@@ -32,6 +32,7 @@ import {
 import { cn } from "@/lib/utils";
 import { bookForCandidates, bookingLimitsApply, resolveBookingParty } from "@/lib/bookings/book-for";
 import { bookingDaysAhead, isWithinBookingWindow } from "@/lib/bookings/booking-window";
+import { canWatchSlot, dayFromSearch, watchForBooking, type SlotWatch } from "@/lib/bookings/slot-watch";
 import { motion, AnimatePresence } from "framer-motion";
 import { format, addDays, subDays, getISODay, isToday, isTomorrow, isPast, parseISO } from "date-fns";
 import { useBookings, useCancelBooking, useCreateBooking, useCreateChallenge, useProfile, useMyBookings } from "@/hooks/use-data";
@@ -332,7 +333,7 @@ function UpcomingGamesSection() {
 }
 
 export default function Bookings() {
-  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [selectedDate, setSelectedDate] = useState(() => dayFromSearch(window.location.search));
   const [bookingDetails, setBookingDetails] = useState<any | null>(null);
   const [memberSearchOpen, setMemberSearchOpen] = useState(false);
   const [visitorSearchOpen, setVisitorSearchOpen] = useState(false);
@@ -1183,6 +1184,34 @@ export default function Bookings() {
       return !!data;
     },
   });
+  // "Tell me when this slot opens": how many members wait per booked slot today (numbers only).
+  const { data: slotWatches = [] } = useQuery({
+    queryKey: ["slot-watches", bookingClubId, dateStr, activeMember?.id],
+    enabled: !!user?.id && !!bookingClubId && !!activeMember?.id,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).rpc("slot_watch_list", { p_club_id: bookingClubId, p_date: dateStr, p_member_id: activeMember!.id });
+      if (error) throw error;
+      return (data || []) as SlotWatch[];
+    },
+  });
+  const [slotWatchBusy, setSlotWatchBusy] = useState(false);
+  const setSlotWatch = async (b: any, on: boolean) => {
+    if (!activeMember?.id) return;
+    setSlotWatchBusy(true);
+    try {
+      const { error } = await (supabase as any).rpc("slot_watch_set", {
+        p_member_id: activeMember.id, p_court_id: Number(b.court_id), p_date: String(b.date || dateStr),
+        p_start: String(b.start_time), p_end: String(b.end_time), p_on: on,
+      });
+      if (error) throw error;
+      toast.success(on ? "We'll email you if this slot opens up." : "You will no longer be told about this slot.");
+      queryClient.invalidateQueries({ queryKey: ["slot-watches"] });
+    } catch (e: any) {
+      toast.error(e.message || "Could not save that. Please try again.");
+    } finally {
+      setSlotWatchBusy(false);
+    }
+  };
   const bookForOptions = bookForCandidates((availablePlayers || []) as any[], activeMember?.id);
   const bookFor: any = canBookForMembers && bookingDialog?.bookForId
     ? bookForOptions.find((p: any) => p.id === bookingDialog.bookForId) || null
@@ -2565,6 +2594,9 @@ export default function Bookings() {
                   const isContinuation = !!booking && !(isChampCell && isHoldRow(booking))
                     && timeToMinutes(String((booking as any).start_time || "").slice(0, 5)) < timeToMinutes(time);
                   const isPeak = isPeakSlot(selectedDate, time, myClub);
+                  const slotWatch = booking && !isBlocked ? watchForBooking(slotWatches, booking) : null;
+                  const slotWatchable = !!booking && !isChampsReservation(booking as any)
+                    && canWatchSlot({ booking, dateStr, userId: user?.id, memberId: activeMember?.id });
 
                   return (
                     <Tooltip key={booking?.id ?? "available"}>
@@ -2635,6 +2667,18 @@ export default function Bookings() {
                           }}
                         >
                           {isPeak && <PeakTimeIndicator />}
+                          {slotWatch && !isContinuation ? (
+                            <span
+                              className={cn(
+                                "absolute top-0.5 right-0.5 flex items-center gap-0.5 rounded px-0.5 text-[9px] font-semibold leading-none",
+                                slotWatch.mine ? "text-amber-400" : "text-muted-foreground"
+                              )}
+                              aria-label={`${slotWatch.waiting} waiting for this slot`}
+                            >
+                              <Mail className="w-3 h-3" />
+                              {slotWatch.waiting > 1 ? slotWatch.waiting : null}
+                            </span>
+                          ) : null}
                           {booking ? (
                             isContinuation ? (
                               <div className="px-1.5 w-full min-w-0 text-center leading-tight">
@@ -2690,6 +2734,17 @@ export default function Bookings() {
                           {(booking as any).is_friendly === true && b && (
                             <p className="text-muted-foreground">🤝 Friendly</p>
                           )}
+                          {slotWatch ? (
+                            <p className="flex items-center gap-1.5 text-muted-foreground">
+                              <Mail className="w-3 h-3" />
+                              {slotWatch.mine
+                                ? (slotWatch.waiting > 1 ? `You and ${slotWatch.waiting - 1} other${slotWatch.waiting > 2 ? "s" : ""} are waiting for this slot` : "You will be emailed if this slot opens")
+                                : `${slotWatch.waiting} player${slotWatch.waiting > 1 ? "s are" : " is"} waiting for this slot`}
+                            </p>
+                          ) : null}
+                          {slotWatchable && !slotWatch?.mine ? (
+                            <p className="text-primary">Want this slot? Tap it to be emailed if it opens up.</p>
+                          ) : null}
                         </TooltipContent>
                       )}
                     </Tooltip>
@@ -2745,6 +2800,30 @@ export default function Bookings() {
                   Unlink from Club Champs
                 </Button>
               ) : null}
+              {(() => {
+                const w = watchForBooking(slotWatches, bookingDetails);
+                const can = !isChampsReservation(bookingDetails as any)
+                  && canWatchSlot({ booking: bookingDetails, dateStr: String((bookingDetails as any).date || dateStr), userId: user?.id, memberId: activeMember?.id });
+                if (!can && !w?.mine) return null;
+                return (
+                  <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-2" data-testid="slot-watch-prompt">
+                    <p className="text-xs font-semibold flex items-center gap-1.5">
+                      <Mail className="w-3.5 h-3.5" />
+                      {w?.mine ? "You will be emailed if this slot opens up" : "Want a notice when this slot opens up?"}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {w?.mine
+                        ? "If this booking is cancelled, we email you straight away. Everyone waiting is told together, and the first to book gets the slot."
+                        : "If this booking is cancelled, we email you straight away. Everyone waiting is told together, and the first to book gets the slot."}
+                      {w && w.waiting > (w.mine ? 1 : 0) ? ` ${w.mine ? w.waiting - 1 : w.waiting} other player${(w.mine ? w.waiting - 1 : w.waiting) > 1 ? "s are" : " is"} waiting too.` : ""}
+                    </p>
+                    <Button size="sm" variant={w?.mine ? "outline" : "default"} className="w-full h-8 text-xs" disabled={slotWatchBusy}
+                      onClick={() => setSlotWatch(bookingDetails, !w?.mine)}>
+                      {w?.mine ? "Stop — don't email me" : "Yes, email me when it opens"}
+                    </Button>
+                  </div>
+                );
+              })()}
               {(bookingDetails as any).champ_title ? (
                 <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
                   <p className="text-sm font-semibold">{(bookingDetails as any).champ_title}</p>

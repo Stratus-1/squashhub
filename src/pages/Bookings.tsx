@@ -800,6 +800,7 @@ export default function Bookings() {
       canManageOthers: !!(isMemberAdmin || isSuperAdmin || canManageOthersBookings),
       externalBookingId,
       startMs: new Date(`${bd?.date}T${String(bd?.start_time || "00:00").slice(0, 5)}:00+02:00`).getTime(),
+      endMs: new Date(`${bd?.date}T${String(bd?.end_time || "23:59").slice(0, 5)}:00+02:00`).getTime(),
       nowMs: Date.now(),
     });
     return { ...decision, externalBookingId };
@@ -3080,6 +3081,36 @@ export default function Bookings() {
                         const permission = gobookRowPermission(bd);
                         const cancelMemberId = permission.memberId;
                         const disabledReason = permission.reason;
+                        if (permission.canClearLocally) {
+                          // GoBook refuses changes inside the last hour: authorised
+                          // people may clear the slot in SquashHub only.
+                          return (
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              disabled={cancellingGobook}
+                              title="GoBook does not allow changes within 1 hour of the start. This clears the slot in SquashHub only; GoBook will still show the booking."
+                              onClick={async () => {
+                                if (!window.confirm("GoBook does not allow a cancel this close to the start.\n\nClear this booking in SquashHub only? The slot opens here, but GoBook will still show the booking.")) return;
+                                setCancellingGobook(true);
+                                try {
+                                  const { error } = await (supabase.rpc as any)("clear_gobook_booking_locally", { _booking_id: bd.id });
+                                  if (error) throw error;
+                                  toast.success("Slot cleared in SquashHub. GoBook still shows the booking.");
+                                  setBookingDetails(null);
+                                  queryClient.invalidateQueries({ queryKey: ["bookings"] });
+                                  queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
+                                } catch (e: any) {
+                                  toast.error(e?.message || "Could not clear the booking");
+                                } finally {
+                                  setCancellingGobook(false);
+                                }
+                              }}
+                            >
+                              {cancellingGobook ? "Clearing…" : "Clear in SquashHub"}
+                            </Button>
+                          );
+                        }
                         if (disabledReason) {
                           return (
                             <Tooltip>

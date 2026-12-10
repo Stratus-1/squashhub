@@ -4558,6 +4558,13 @@
       "when": 1796933297652,
       "tag": "0650_allow_booked_for_members_without_login",
       "breakpoints": true
+    },
+    {
+      "idx": 651,
+      "version": "7",
+      "when": 1796934387007,
+      "tag": "0651_clear_gobook_booking_locally",
+      "breakpoints": true
     }
   ]
 }

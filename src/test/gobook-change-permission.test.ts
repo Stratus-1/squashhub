@@ -39,5 +39,15 @@ describe("changing a GoBook booking from SquashHub", () => {
     const d = gobookChangeDecision({ ...base, canManageOthers: true, nowMs: Date.parse("2026-12-10T15:45:00+02:00") });
     expect(d.allowed).toBe(false);
     expect(d.reason).toMatch(/within 1 hour/);
+    expect(d.canClearLocally).toBe(true);
+  });
+
+  it("offers the SquashHub-only clear only to authorised people, and not once the game has ended", () => {
+    const late = Date.parse("2026-12-10T16:40:00+02:00");
+    const endMs = Date.parse("2026-12-10T17:15:00+02:00");
+    expect(gobookChangeDecision({ ...base, rowMemberId: "gerhard", nowMs: late, endMs }).canClearLocally).toBe(false);
+    expect(gobookChangeDecision({ ...base, canManageOthers: true, nowMs: late, endMs }).canClearLocally).toBe(true);
+    expect(gobookChangeDecision({ ...base, canManageOthers: true, nowMs: endMs + 1, endMs }).canClearLocally).toBe(false);
+    expect(gobookChangeDecision({ ...base, canManageOthers: true }).canClearLocally).toBe(false);
   });
 });

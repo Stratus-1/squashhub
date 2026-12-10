@@ -18,6 +18,8 @@ export interface GobookChangeInput {
   externalBookingId: string;
   /** Booking start in epoch ms (NaN when unknown). */
   startMs: number;
+  /** Booking end in epoch ms (NaN when unknown). */
+  endMs?: number;
   nowMs: number;
 }
 
@@ -25,6 +27,11 @@ export interface GobookChangeDecision {
   memberId: string;
   allowed: boolean;
   reason: string | null;
+  /**
+   * GoBook refuses the change (inside the last hour) but the booking has not
+   * ended: an authorised person may clear the slot in SquashHub only.
+   */
+  canClearLocally: boolean;
 }
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -50,5 +57,9 @@ export function gobookChangeDecision(i: GobookChangeInput): GobookChangeDecision
           ? "GoBook does not allow changes within 1 hour of the booking start time."
           : null;
 
-  return { memberId, allowed: !reason, reason };
+  const ended = i.endMs !== undefined && !Number.isNaN(i.endMs) && i.endMs <= i.nowMs;
+  const canClearLocally = i.canManageOthers && withinHour && !ended
+    && reason === "GoBook does not allow changes within 1 hour of the booking start time.";
+
+  return { memberId, allowed: !reason, reason, canClearLocally };
 }

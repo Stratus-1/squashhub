@@ -27708,6 +27708,10 @@ export type Database = {
         Args: { p_match_id: string }
         Returns: string
       }
+      clear_gobook_booking_locally: {
+        Args: { _booking_id: string }
+        Returns: Json
+      }
       club_accepts_membership_applications: {
         Args: { _club_id: string }
         Returns: boolean

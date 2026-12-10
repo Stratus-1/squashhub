@@ -1,3 +1,4 @@
+import { courtSlots, includedCourtSlots } from "@/lib/bookings/court-slots";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { sendWhatsApp } from "@/lib/whatsapp-send";
 import { useWhatsAppEnabled } from "@/hooks/use-whatsapp-enabled";
@@ -37,15 +38,6 @@ const EVENT_TYPES = [
   { value: "league", label: "League", adminOnly: true },
   { value: "other", label: "Other", adminOnly: false },
 ];
-
-const TIME_OPTIONS = (() => {
-  const opts: string[] = [];
-  for (let h = 5; h < 22; h++) {
-    opts.push(`${String(h).padStart(2, "0")}:00`);
-    opts.push(`${String(h).padStart(2, "0")}:30`);
-  }
-  return opts;
-})();
 
 const RECURRENCE_OPTIONS = [
   { value: "once", label: "Once (no repeat)" },
@@ -248,6 +240,30 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
     court_ids: [] as number[],
     lights_auto_on: false,
   });
+
+  const { data: slotSettings, isLoading: slotSettingsLoading } = useQuery({
+    queryKey: ["event-court-slot-settings", clubId],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("clubs")
+        .select("booking_slot_minutes, booking_open_time, booking_last_slot_time")
+        .eq("id", clubId!).single();
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!clubId,
+  });
+  const eventSlots = useMemo(() => slotSettings ? courtSlots(slotSettings) : [], [slotSettings]);
+  const includedSlots = includedCourtSlots(eventSlots, form.start_time, form.end_time);
+  const validSlotRange = includedSlots.length > 0;
+  // Only new drafts get an aligned starting suggestion; saved events are never rewritten on viewing.
+  useEffect(() => {
+    if (!createOpen || editingEventId || !eventSlots.length) return;
+    setForm(f => {
+      if (includedCourtSlots(eventSlots, f.start_time, f.end_time).length) return f;
+      const suggested = eventSlots.find(s => s.start >= f.start_time) || eventSlots[eventSlots.length - 1];
+      return { ...f, start_time: suggested.start, end_time: suggested.end };
+    });
+  }, [createOpen, editingEventId, eventSlots]);
 
   // Fetch courts
   const { data: courts } = useQuery({
@@ -637,6 +653,7 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
     mutationFn: async () => {
       if (!user || !clubId) throw new Error("Not authenticated");
       if (!form.title.trim()) throw new Error("Title is required");
+      if (!validSlotRange) throw new Error("Select complete court slots for the event time");
       if (form.reserve_courts === "") throw new Error("Choose whether courts must be booked for this event");
       if (form.reserve_courts === "yes" && form.court_ids.length === 0) throw new Error("Select at least one court");
       if (!bookingLimit.ok) throw new Error(bookingLimit.message);
@@ -1349,6 +1366,7 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
     mutationFn: async () => {
       if (!user || !clubId || !editingEventId) throw new Error("Not authenticated");
       if (!form.title.trim()) throw new Error("Title is required");
+      if (!validSlotRange) throw new Error("Select complete court slots for the event time");
       if (form.reserve_courts === "yes" && form.court_ids.length === 0) throw new Error("Select at least one court");
       if (!bookingLimit.ok) throw new Error(bookingLimit.message);
 
@@ -1752,7 +1770,7 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
     }));
   };
 
-  const canGoStep2 = form.event_date && form.start_time && form.end_time;
+  const canGoStep2 = !!form.event_date && validSlotRange && !slotSettingsLoading;
   const canGoStep3 =
     !!form.title.trim() &&
     form.reserve_courts !== "" &&
@@ -2124,21 +2142,33 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
               </div>
 
 
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1.5">
-                  <Label className="text-xs">Start Time</Label>
-                  <Select value={form.start_time} onValueChange={(v) => setForm((f) => ({ ...f, start_time: v }))}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>{TIME_OPTIONS.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
-                  </Select>
+              <div className="space-y-2">
+                <p className="text-xs text-muted-foreground">Choose the first and last court slots included in this event. Times follow Courts → Booking rules.</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">First slot</Label>
+                    <Select value={form.start_time} onValueChange={(v) => setForm(f => {
+                      const first = eventSlots.find(s => s.start === v)!;
+                      return { ...f, start_time: v, end_time: f.end_time > v ? f.end_time : first.end };
+                    })} disabled={!eventSlots.length}>
+                      <SelectTrigger aria-label="First court slot"><SelectValue placeholder="Select first slot" /></SelectTrigger>
+                      <SelectContent>{eventSlots.map(s => <SelectItem key={s.start} value={s.start}>{s.start}–{s.end}</SelectItem>)}</SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Last slot (included)</Label>
+                    <Select value={form.end_time} onValueChange={v => setForm(f => ({ ...f, end_time: v }))} disabled={!eventSlots.length}>
+                      <SelectTrigger aria-label="Last court slot included"><SelectValue placeholder="Select last slot" /></SelectTrigger>
+                      <SelectContent>{eventSlots.filter(s => s.start >= form.start_time).map(s => <SelectItem key={s.end} value={s.end}>{s.start}–{s.end}</SelectItem>)}</SelectContent>
+                    </Select>
+                  </div>
                 </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs">End Time</Label>
-                  <Select value={form.end_time} onValueChange={(v) => setForm((f) => ({ ...f, end_time: v }))}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>{TIME_OPTIONS.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
-                  </Select>
-                </div>
+                {validSlotRange ? (
+                  <div className="rounded-lg border bg-muted/30 p-3 space-y-2" aria-label="Included court slots">
+                    <p className="text-xs font-semibold">{includedSlots.length} {includedSlots.length === 1 ? "slot" : "slots"} included · {form.start_time}–{form.end_time}</p>
+                    <div className="flex flex-wrap gap-1.5">{includedSlots.map(s => <Badge key={s.start} variant="secondary">{s.start}–{s.end}</Badge>)}</div>
+                  </div>
+                ) : <p className="text-xs text-destructive">{slotSettingsLoading ? "Loading court slots…" : "Select a first and last slot from the court setup to continue."}</p>}
               </div>
 
               <div className="space-y-1.5">
@@ -2640,7 +2670,7 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
             ) : (
               <Button
                 onClick={() => editingEventId ? editMutation.mutate() : createMutation.mutate()}
-                disabled={!bookingLimit.ok || (editingEventId ? editMutation.isPending : createMutation.isPending)}
+                disabled={!validSlotRange || !bookingLimit.ok || (editingEventId ? editMutation.isPending : createMutation.isPending)}
               >
                 {editingEventId
                   ? (editMutation.isPending ? "Saving..." : "Save Changes")

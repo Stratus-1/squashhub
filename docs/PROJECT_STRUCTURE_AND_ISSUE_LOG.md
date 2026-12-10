@@ -5812,3 +5812,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 10 Dec 2026 — Booking for a member without a login
 - The existing `bookings_source_user_chk` rejected ordinary bookings after the on-behalf guard correctly assigned the target member's null login. The constraint now accepts a player membership plus recorded booker, retaining the existing permission and active-member guard.
 - Regression test: `src/test/book-for-no-login.sql` rolls back the booking and notices, checking correct ownership and rejection of a forged booker. Shared booking storage change; no native or hardware changes.
+
+### 10 Dec 2026 — Event times follow court slots
+- Replaced fixed half-hour event times with the same court slot generator used by Bookings, reading the active club's slot length and first/last booking starts.
+- First slot / Last slot (included) display full time ranges and every included slot. New drafts suggest aligned times; existing events require explicit correction if no longer aligned. Create/Edit require a complete ordered slot range.
+- Existing reservations, recurrence, messaging and payment paths unchanged. Shared web UI; no native sync or hardware changes.

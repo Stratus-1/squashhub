@@ -1,3 +1,4 @@
+import { buildTimeSlots } from "@/lib/bookings/court-slots";
 import { functionErrorMessage } from "@/lib/function-error";
 import { bookingsForGridRow, champsGridLayout, championshipGridMinutes } from "@/lib/booking-grid";
 import { isPeakSlot as isPeakSlotShared } from "@/lib/peak-hours";
@@ -150,20 +151,6 @@ function addMinutesToTime(t: string, delta: number) {
 
 function formatTimeDisplay(t: string) {
   return t;
-}
-
-function buildTimeSlots(stepMinutes: number, openTime?: string | null, lastSlotTime?: string | null) {
-  const slots: string[] = [];
-  const step = stepMinutes === 60 ? 60 : stepMinutes === 45 ? 45 : stepMinutes === 40 ? 40 : 30;
-  // Club-configurable window. Defaults: 05:00 first slot, 22:00 last slot start
-  // (40-min clubs historically start at 07:00 when no club setting exists).
-  const defaultStart = step === 40 ? 7 * 60 : 5 * 60;
-  const start = openTime ? timeToMinutes(String(openTime).slice(0, 5)) : defaultStart;
-  const last = lastSlotTime ? timeToMinutes(String(lastSlotTime).slice(0, 5)) : 22 * 60 - step;
-  for (let m = start; m <= last; m += step) {
-    slots.push(minutesToTime(m));
-  }
-  return slots;
 }
 
 const timeSlots = buildTimeSlots(30);

@@ -520,7 +520,7 @@
 
 ## Uitsig GoBook credit transfer (move to Shelly, 10 Dec 2026)
 - [x] Read every linked Uitsig member's Lights balance from GoBook (9 Dec, read-only): 193 members in credit R30,788.37 (183 active R27,724.71; 10 resigned/suspended R3,063.66); 6 owe R135.12; 7 linked with no Lights account; 52 not linked. List saved in Files. GoBook's figures are mostly its 00:02 nightly snapshot.
-- [ ] Transfer "Transfer from GoBook credit" to member accounts: held for Willem's go-ahead and his answers (when, members who owe, resigned/suspended). Re-read balances immediately before posting.
+- [x] Posted Willem's approved `Go_Book_Light_10_Dec_2026.xlsx` credits exactly as rounded: 154 members, R23,799. Excluded seven Delete rows and four debt rows, Damian Groenewald and Jarrod Cousins. Philip Earle's R12 follows the verified merge to Hendrik. Readback: 308 balanced journal lines, 154 unique references, all 154 account deltas correct; source hash/row and prior balances audited. No imported bank/income entries; GoBook untouched.
 
 ## Free-light member allowance (10 Dec 2026)
 - [x] Show remaining free lights separately on member home; blank limit shows Unlimited. Browser checked limited, unlimited, exhausted and non-entitled states with mocked member/status values; 22 existing tests pass.

@@ -30,6 +30,7 @@ import {
   Info,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { bookForCandidates, bookingLimitsApply, resolveBookingParty } from "@/lib/bookings/book-for";
 import { motion, AnimatePresence } from "framer-motion";
 import { format, addDays, subDays, getISODay, isToday, isTomorrow, isPast, parseISO } from "date-fns";
 import { useBookings, useCancelBooking, useCreateBooking, useCreateChallenge, useProfile, useMyBookings } from "@/hooks/use-data";
@@ -334,11 +335,14 @@ export default function Bookings() {
   const [bookingDetails, setBookingDetails] = useState<any | null>(null);
   const [memberSearchOpen, setMemberSearchOpen] = useState(false);
   const [visitorSearchOpen, setVisitorSearchOpen] = useState(false);
+  const [bookForOpen, setBookForOpen] = useState(false);
   const [reminderOptionsOpen, setReminderOptionsOpen] = useState(false);
   const [bookingDialog, setBookingDialog] = useState<{
     courtId: number;
     time: string;
     opponentId: string;
+    /** Picker id of the member this booking is made for ("" = myself). */
+    bookForId?: string;
     guestName: string;
     playerMode: "none" | "member" | "guest" | "visitor";
     isFriendly: boolean;
@@ -1168,6 +1172,25 @@ export default function Bookings() {
     refetchInterval: 60_000,
   });
 
+  // "Book for another member": the server decides (club admins, committee, or the permission).
+  const { data: canBookForMembers = false } = useQuery({
+    queryKey: ["can-book-for-members", user?.id, bookingClubId],
+    enabled: !!user?.id && !!bookingClubId && !!activeMember?.id && !(myClub as any)?.uses_gobook,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).rpc("can_book_for_members", { _user_id: user!.id, _club_id: bookingClubId });
+      if (error) throw error;
+      return !!data;
+    },
+  });
+  const bookForOptions = bookForCandidates((availablePlayers || []) as any[], activeMember?.id);
+  const bookFor: any = canBookForMembers && bookingDialog?.bookForId
+    ? bookForOptions.find((p: any) => p.id === bookingDialog.bookForId) || null
+    : null;
+  const party = resolveBookingParty({ bookFor, activeMemberId: activeMember?.id, userId: user?.id });
+  const onBehalf = party.onBehalf;
+  const bookingMemberId = party.memberId;
+  const bookingUserId = party.userId;
+
   // Registered visitors only appear here while they hold a live (active,
   // in-window, paid or club-approved free) day / 3-day / month visitor pass —
   // the server-side club_bookable_visitors RPC is the authority.
@@ -1277,9 +1300,9 @@ export default function Bookings() {
     // 1. Enforce total-per-day cap (skipped for club admins / delegates / super-admins
     //    and for non-peak slots when the member has bookings_unlimited_non_peak)
     const isPeak = isPeakSlot(selectedDate, bookingDialog.time, myClub);
-    const limitsApply = !bookingLimitsBypassed && !(canBypassNonPeak && !isPeak);
+    const limitsApply = bookingLimitsApply({ onBehalf, limitsBypassed: bookingLimitsBypassed, offPeakBypass: canBypassNonPeak, isPeak });
     if (limitsApply) {
-      const myTotal = bookingsFor(activeMember?.id, user?.id).length;
+      const myTotal = bookingsFor(bookingMemberId, bookingUserId).length;
       if (myTotal >= maxBookingsPerDay) {
         toast.error(`Daily booking limit reached (max ${maxBookingsPerDay} per day).`);
         return;
@@ -1308,7 +1331,7 @@ export default function Bookings() {
             const e = b.end_time ? toMin(String(b.end_time)) : s + slotMinutes;
             return e === newStart || s === newEnd;
           });
-        if (adjacent(activeMember?.id, user?.id)) {
+        if (adjacent(bookingMemberId, bookingUserId)) {
           toast.error("Back-to-back slots aren't allowed — pick a slot later in the day.");
           return;
         }
@@ -1325,7 +1348,7 @@ export default function Bookings() {
             isPeakSlot(selectedDate, String(b.start_time || ""), myClub)
           ).length;
 
-        if (peakCountFor(activeMember?.id, user?.id) >= maxPeakPerDay) {
+        if (peakCountFor(bookingMemberId, bookingUserId) >= maxPeakPerDay) {
           toast.error(`Peak-hour limit reached (max ${maxPeakPerDay} per day).`);
           return;
         }
@@ -1348,14 +1371,18 @@ export default function Bookings() {
       clubId: myClub?.id,
       cachedMinBalance: (myClub as any)?.min_booking_balance,
     });
-    if (!isSuperAdmin && activeMember?.id && myClub?.id) {
+    if ((!isSuperAdmin || onBehalf) && bookingMemberId && myClub?.id) {
       try {
         const check = await checkBookingBalance({
-          clubMemberId: activeMember.id,
+          clubMemberId: bookingMemberId,
           clubId: myClub.id,
           minBookingBalance: (myClub as any)?.min_booking_balance ?? null,
         });
         console.log("[booking-balance] gate result", check);
+        if (!check.allowed && onBehalf) {
+          toast.error(`${bookFor?.name || "This member"} must top up ${money(check.shortfall)} before a court can be booked for them.`);
+          return;
+        }
         if (!check.allowed) {
           // Remember the slot so it can be resumed after the top-up.
           try {
@@ -1400,16 +1427,20 @@ export default function Bookings() {
       prepayRequired: (myClub as any)?.visitor_fee_prepay_required,
       visitorFee,
     });
-    if (visitorFeeCheck && activeMember?.id && myClub?.id) {
+    if (visitorFeeCheck && bookingMemberId && myClub?.id) {
       const { data: vf, error: vfErr } = await (supabase as any).rpc("visitor_fee_booking_check", {
         _club_id: myClub.id,
-        _club_member_id: activeMember.id,
+        _club_member_id: bookingMemberId,
         _date: dateStr,
         _start_time: bookingDialog.time + ":00",
         _booking_id: bookingId,
       });
       if (vfErr) {
         toast.error("Could not check the visitor fee. Please try again.");
+        return;
+      }
+      if ((vf as any)?.required && onBehalf) {
+        toast.error(`${bookFor?.name || "This member"} must pay the visitor fee before this booking can be made.`);
         return;
       }
       if ((vf as any)?.required) {
@@ -1429,6 +1460,15 @@ export default function Bookings() {
 
 
 
+
+    if (onBehalf && bookFor && bookingDialog.opponentId === bookFor.id) {
+      toast.error("Choose a different 2nd player — this member is the one you are booking for.");
+      return;
+    }
+    if (onBehalf && typeof navigator !== "undefined" && !navigator.onLine) {
+      toast.error("Booking for another member needs an internet connection.");
+      return;
+    }
 
     setSubmittingBooking(true);
     // Legacy website mode books by whole hour, so it still needs 60-minute
@@ -1566,9 +1606,10 @@ export default function Bookings() {
         startTime: bookingDialog.time + ":00",
         endTime: endTime + ":00",
         opponentId: opponentUserId,
-        isFriendly: bookingDialog.isFriendly,
+        isFriendly: onBehalf ? true : bookingDialog.isFriendly,
         guestName: bookingDialog.guestName || null,
-        clubMemberId: activeMember?.id || null,
+        clubMemberId: bookingMemberId || null,
+        bookedByMemberId: party.bookedByMemberId,
         opponentMemberId,
         source: gobookMirror ? "gobook" : "squashhub",
         externalId: gobookMirror?.externalId ?? null,
@@ -1626,7 +1667,9 @@ export default function Bookings() {
             text,
             url: "/bookings",
             targets: [
-              { userId: user?.id || null, phone: (me as any)?.phone || null },
+              onBehalf
+                ? { userId: bookingUserId || null, phone: null }
+                : { userId: user?.id || null, phone: (me as any)?.phone || null },
               ...(opponent
                 ? [{ userId: (opponent as any).userId || null, phone: (opponent as any).phone || null }]
                 : []),
@@ -1641,7 +1684,7 @@ export default function Bookings() {
       }
 
 
-      if (bookingDialog.opponentId && !bookingDialog.isFriendly) {
+      if (bookingDialog.opponentId && !bookingDialog.isFriendly && !onBehalf) {
         try {
           const challenge = await createChallenge.mutateAsync({
             opponentId: opponentUserId,
@@ -1661,12 +1704,12 @@ export default function Bookings() {
           toast.error(e?.message || "Booking created, but challenge could not be sent");
         }
       } else if (bookingDialog.opponentId && bookingDialog.isFriendly) {
-        toast.success("Court booked (friendly match)");
+        toast.success(onBehalf ? `Court booked for ${bookFor?.name || "the member"}` : "Court booked (friendly match)");
       } else {
-        toast.success("Court booked!");
+        toast.success(onBehalf ? `Court booked for ${bookFor?.name || "the member"}` : "Court booked!");
       }
 
-      setCalendarPrompt({
+      if (!onBehalf) setCalendarPrompt({
         open: true,
         bookingId: (created as any)?.id || bookingId,
         courtId: bookingDialog.courtId,
@@ -1688,7 +1731,7 @@ export default function Bookings() {
         msg.includes("fetch failed") ||
         msg.includes("Network request failed");
 
-      if (likelyNetwork && user?.id && bookingDialog) {
+      if (likelyNetwork && user?.id && bookingDialog && !onBehalf) {
         const needsChallenge = !!bookingDialog.opponentId && !bookingDialog.isFriendly;
         const challengeId = needsChallenge ? crypto.randomUUID() : null;
         const fallbackOpponent: any = bookingDialog.opponentId
@@ -2750,13 +2793,21 @@ export default function Bookings() {
               <div className="rounded-xl border p-3 space-y-2.5">
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground flex items-center gap-1.5">
-                    <Users className="w-3.5 h-3.5" /> Booked by
+                    <Users className="w-3.5 h-3.5" /> {(bookingDetails as any).booked_by_member_id ? "Player" : "Booked by"}
                   </span>
                   <span className="font-medium">
                     {bookingDetails.player_name || "Unknown"}
                     {typeof bookingDetails.player_rank === "number" ? ` (#${bookingDetails.player_rank})` : ""}
                   </span>
                 </div>
+                {(bookingDetails as any).booked_by_member_id && (
+                  <div className="flex items-center justify-between text-sm" data-testid="booked-for-by">
+                    <span className="text-muted-foreground">Booked for them by</span>
+                    <span className="font-medium">
+                      {((availablePlayers || []) as any[]).find((p) => p.memberId === (bookingDetails as any).booked_by_member_id)?.name || "A committee member"}
+                    </span>
+                  </div>
+                )}
                 {!(bookingDetails as any).is_blocked && (
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-muted-foreground flex items-center gap-1.5">
@@ -2893,7 +2944,8 @@ export default function Bookings() {
               const canEnterResult = isPastBooking && !isBlocked && (isBooker || isOpponent || isAdmin);
               // Either player on the booking (and club admins) may move or cancel it,
               // not just whoever clicked "book" first.
-              const canManageBooking = isBooker || isOpponent || isAdmin || canManageOthersBookings;
+              const canManageBooking = isBooker || isOpponent || isAdmin || canManageOthersBookings
+                || (!!(bookingDetails as any).booked_by_member_id && (bookingDetails as any).booked_by_member_id === activeMember?.id);
 
               return (
                 <>
@@ -3154,6 +3206,66 @@ export default function Bookings() {
                 </p>
               )}
 
+
+              {canBookForMembers && (
+                <div className="space-y-2" data-testid="book-for-member">
+                  <Label className="text-xs font-semibold">Book for</Label>
+                  <Popover open={bookForOpen} onOpenChange={setBookForOpen}>
+                    <PopoverTrigger asChild>
+                      <Button variant="outline" role="combobox" aria-label="Choose member to book for" aria-expanded={bookForOpen} className="w-full justify-between rounded-xl font-normal">
+                        {bookFor ? bookFor.name : "Myself"}
+                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-[min(320px,calc(100vw-2.5rem))] max-h-[var(--radix-popover-content-available-height)] overflow-hidden p-0" align="start" collisionPadding={12}>
+                      <Command
+                        filter={(value, search) => {
+                          const q = search.trim().toLowerCase();
+                          if (!q) return 1;
+                          const v = value.toLowerCase();
+                          return q.split(/\s+/).every((w) => v.includes(w)) ? 1 : 0;
+                        }}
+                        className="h-auto max-h-[var(--radix-popover-content-available-height)] [&_[cmdk-input-wrapper]]:shrink-0 [&_[cmdk-item]]:py-2.5"
+                      >
+                        <CommandInput aria-label="Search member to book for" placeholder="Search by name or surname..." className="text-base" />
+                        <CommandList className="min-h-0 flex-1 max-h-[min(55dvh,420px)] overscroll-contain [touch-action:pan-y] [-webkit-overflow-scrolling:touch]">
+                          <CommandEmpty>No members found.</CommandEmpty>
+                          <CommandGroup>
+                            <CommandItem
+                              value="Myself"
+                              onSelect={() => {
+                                setBookingDialog((s) => (s ? { ...s, bookForId: "" } : s));
+                                setBookForOpen(false);
+                              }}
+                            >
+                              <Check className={cn("mr-2 h-4 w-4", !bookFor ? "opacity-100" : "opacity-0")} />
+                              Myself
+                            </CommandItem>
+                            {bookForOptions.map((p: any) => (
+                              <CommandItem
+                                key={p.id}
+                                value={p.name}
+                                onSelect={() => {
+                                  setBookingDialog((s) => (s ? { ...s, bookForId: p.id, opponentId: s.opponentId === p.id ? "" : s.opponentId } : s));
+                                  setBookForOpen(false);
+                                }}
+                              >
+                                <Check className={cn("mr-2 h-4 w-4", bookFor?.id === p.id ? "opacity-100" : "opacity-0")} />
+                                {p.name}
+                              </CommandItem>
+                            ))}
+                          </CommandGroup>
+                        </CommandList>
+                      </Command>
+                    </PopoverContent>
+                  </Popover>
+                  {bookFor && (
+                    <p className="text-[11px] text-muted-foreground leading-snug">
+                      {bookFor.name} is the player on this booking. Their account pays and their own booking limits apply; you are only recorded as the person who booked.
+                    </p>
+                  )}
+                </div>
+              )}
 
               <div className="space-y-2">
                 <Label className="text-xs font-semibold">

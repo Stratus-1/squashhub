@@ -33,6 +33,7 @@ export const PERMISSION_SLUGS = [
   { value: "bookings_unlimited_non_peak", label: "Unlimited off-peak bookings" },
   { value: "ops_booking", label: "Club bookings, free (maintenance, cleaning)" },
   { value: "bookings_others", label: "Change or cancel other members' bookings" },
+  { value: "bookings_for_members", label: "Book a court for another member (committee members have this automatically)" },
   { value: "documents", label: "Rules & Documents (upload and share)" },
   { value: "agm", label: "AGM and voting" },
   { value: "free_lights", label: "Free court lights (choose who plays without light fees)" },

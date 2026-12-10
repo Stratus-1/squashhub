@@ -16,6 +16,7 @@ export const CLUB_ONLY_SLUGS = [
   "bookings_unlimited_non_peak",
   "ops_booking",
   "bookings_others",
+  "bookings_for_members",
   "free_lights",
 ] as const;
 

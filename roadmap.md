@@ -534,3 +534,6 @@
 
 ## Shared Shelly connection (10 Dec 2026)
 - [x] Both Cloud settings saved from any device share across the club; court automation inherits via compatibility mirrors. Four focused tests, isolated rolled-back SQL and mocked browser court-to-court/main-door checks pass. No real settings or hardware changed; editor awaits publication.
+
+## Book a court for another member (Willem, 10 Dec 2026)
+- [x] "Book for" choice on the booking screen for club admins, every listed office bearer and anyone ticked "Book a court for another member". The member booked for pays and keeps his own limits; the booker is only recorded and may change/cancel; in-app notice always sent. Rolled-back trial at Riverside: committee booking saved under the member, fake booker and ordinary member refused, own booking unchanged; 14 focused tests pass. Not opened on screen; not offered at clubs still booking through GoBook; preview until published.

@@ -3634,6 +3634,7 @@ export type Database = {
       }
       bookings: {
         Row: {
+          booked_by_member_id: string | null
           booking_type: string
           challenge_id: string | null
           club_id: string | null
@@ -3680,6 +3681,7 @@ export type Database = {
           | "booking_notice_data"
           | "mobile_booking_row_payload"
         Insert: {
+          booked_by_member_id?: string | null
           booking_type?: string
           challenge_id?: string | null
           club_id?: string | null
@@ -3719,6 +3721,7 @@ export type Database = {
           visitor_fee_charged_at?: string | null
         }
         Update: {
+          booked_by_member_id?: string | null
           booking_type?: string
           challenge_id?: string | null
           club_id?: string | null
@@ -3758,6 +3761,13 @@ export type Database = {
           visitor_fee_charged_at?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "bookings_booked_by_member_id_fkey"
+            columns: ["booked_by_member_id"]
+            isOneToOne: false
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "bookings_challenge_id_fkey"
             columns: ["challenge_id"]
@@ -25087,6 +25097,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      _booking_rule_user: {
+        Args: { _booked_by: string; _member: string }
+        Returns: string
+      }
       _chairman_accept_tournament_invite: {
         Args: {
           p_accept: boolean
@@ -27040,6 +27054,10 @@ export type Database = {
       }
       can_access_league_fixture: {
         Args: { _fixture_id: string; _user_id: string }
+        Returns: boolean
+      }
+      can_book_for_members: {
+        Args: { _club_id: string; _user_id: string }
         Returns: boolean
       }
       can_book_linked_member: {

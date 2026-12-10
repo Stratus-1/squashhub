@@ -3,7 +3,7 @@ import { PERMISSION_CHILDREN, normaliseSelection, parentOf } from "@/lib/permiss
 import type { ScopedSlug } from "@/lib/permission-scope";
 
 /** Court-booking permissions, shown together in their own box (same order as here). */
-const BOOKING_SLUGS = ["bookings_unlimited", "bookings_unlimited_non_peak", "ops_booking", "bookings_others"];
+const BOOKING_SLUGS = ["bookings_unlimited", "bookings_unlimited_non_peak", "ops_booking", "bookings_others", "bookings_for_members"];
 
 interface Props {
   slugs: ScopedSlug[];

@@ -321,6 +321,7 @@ export function useCreateBooking() {
       challengeId,
       guestName,
       clubMemberId,
+      bookedByMemberId,
       opponentMemberId,
       source,
       externalId,
@@ -336,6 +337,8 @@ export function useCreateBooking() {
       challengeId?: string | null;
       guestName?: string | null;
       clubMemberId?: string | null;
+      /** Set when a permitted member books for somebody else; the server swaps in that member's login. */
+      bookedByMemberId?: string | null;
       opponentMemberId?: string | null;
       source?: string | null;
       externalId?: string | null;
@@ -402,6 +405,7 @@ export function useCreateBooking() {
           source: source ?? "squashhub",
           external_id: externalId ?? null,
           external_booker_name: externalBookerName ?? null,
+          ...(bookedByMemberId ? { booked_by_member_id: bookedByMemberId } : {}),
         } as any, { onConflict: "id" })
         .select()
         .single();

@@ -4516,6 +4516,20 @@
       "when": 1796910205248,
       "tag": "0644_restore_booking_schedule_trigger_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 645,
+      "version": "7",
+      "when": 1796929857378,
+      "tag": "0645_book_court_for_another_member",
+      "breakpoints": true
+    },
+    {
+      "idx": 646,
+      "version": "7",
+      "when": 1796930065810,
+      "tag": "0646_booked_for_notice_always_in_app",
+      "breakpoints": true
     }
   ]
 }

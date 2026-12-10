@@ -193,7 +193,13 @@ function DoorRow({ door, compact }: { door: DoorControl; compact: boolean }) {
         size="lg"
         onClick={() => door.openDoor("manual")}
         disabled={loading}
-        className="h-12 px-6 text-base font-semibold gap-2 shrink-0 border-2 border-door-action-border bg-door-action text-door-action-foreground hover:bg-door-action/90 hover:text-door-action-foreground shadow-md"
+        aria-busy={loading}
+        data-door-sending={loading || undefined}
+        className={cn(
+          "h-12 px-6 text-base font-semibold gap-2 shrink-0 border-2 shadow-md",
+          // Red while the open signal is on its way, so a tap is visibly registered.
+          loading ? "border-destructive bg-destructive text-destructive-foreground disabled:opacity-100" : "border-door-action-border bg-door-action text-door-action-foreground hover:bg-door-action/90 hover:text-door-action-foreground",
+        )}
       >
         {loading ? (
           <Loader2 className="w-5 h-5 animate-spin" />
@@ -454,10 +460,11 @@ function DeviceRow({ device, clubId, compact }: { device: ClubDevice; clubId: st
           className={cn(
             "shrink-0",
             device.category === "access"
-              ? "h-12 px-6 text-base font-semibold gap-2 border-2 border-door-action-border bg-door-action text-door-action-foreground hover:bg-door-action/90 hover:text-door-action-foreground shadow-md"
+              ? cn("h-12 px-6 text-base font-semibold gap-2 border-2 shadow-md", busy ? "border-destructive bg-destructive text-destructive-foreground disabled:opacity-100" : "border-door-action-border bg-door-action text-door-action-foreground hover:bg-door-action/90 hover:text-door-action-foreground")
               : "gap-1.5",
           )}
           disabled={busy}
+          data-door-sending={(device.category === "access" && busy) || undefined}
           onClick={() => run("pulse")}
         >
           {busy ? (
@@ -521,6 +528,9 @@ function CompactDeviceButton({ name, action, busy, icon: Icon, error, isOn, prom
       ? isOn
         ? "border-win bg-win/15 text-win hover:bg-win/15 hover:text-win"
         : "border-destructive bg-destructive/15 text-destructive hover:bg-destructive/15 hover:text-destructive"
+      : prominentDoor && (busy || pressing)
+        // Red while the open signal is on its way, so a tap is visibly registered.
+        ? "border-destructive bg-destructive text-destructive-foreground"
       : prominentDoor
         ? cn(
             "border-door-action-border bg-door-action text-door-action-foreground hover:bg-door-action/90 hover:text-door-action-foreground",
@@ -539,6 +549,7 @@ function CompactDeviceButton({ name, action, busy, icon: Icon, error, isOn, prom
         onClick={() => { void handleActivate(); }}
         aria-label={`${name}: ${unavailable ? "Unavailable" : action}`}
         aria-busy={busy || pressing}
+        data-door-sending={(prominentDoor && (busy || pressing)) || undefined}
         aria-pressed={isToggle ? isOn : undefined}
         title={`${name}: ${unavailable ? "Unavailable" : action}`}
         className={cn(

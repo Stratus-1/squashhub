@@ -28,10 +28,12 @@ import {
   type ShellyRpcRequest,
 } from "./shelly-ble-rpc";
 import {
+  BLE_CONNECT_TIMEOUT_MS,
   BLE_EXCHANGE_TIMEOUT_MS,
   BLE_OP_TIMEOUT_MS,
   BLE_SETTLE_MS,
   chunkPayload,
+  connectWithRetry,
   delay,
   encodeFrameLength,
   pollResponseLength,
@@ -174,12 +176,19 @@ export async function pulseShellyBle(params: BlePulseParams): Promise<void> {
     console.warn(`[shelly-ble] connected device ${device.name} does not match tail ${tail}`);
   }
 
-  const server = await device.gatt.connect();
+  const server: any = await connectWithRetry(
+    () => device.gatt.connect(),
+    () => device.gatt.disconnect(),
+  );
   try {
-    const service = await server.getPrimaryService(SHELLY_RPC_SERVICE);
-    const dataChar = await service.getCharacteristic(SHELLY_RPC_DATA);
-    const txCtl = await service.getCharacteristic(SHELLY_RPC_TXCTL);
-    const rxCtl = await service.getCharacteristic(SHELLY_RPC_RXCTL);
+    const { dataChar, txCtl, rxCtl } = await withBleTimeout(async () => {
+      const service = await server.getPrimaryService(SHELLY_RPC_SERVICE);
+      return {
+        dataChar: await service.getCharacteristic(SHELLY_RPC_DATA),
+        txCtl: await service.getCharacteristic(SHELLY_RPC_TXCTL),
+        rxCtl: await service.getCharacteristic(SHELLY_RPC_RXCTL),
+      };
+    }, BLE_CONNECT_TIMEOUT_MS, "reading the Shelly's Bluetooth services");
 
     const rpc: ShellyRpcRequest = {
       id: 1,

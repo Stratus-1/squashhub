@@ -28,6 +28,8 @@ import {
   pollResponseLength,
   readResponseBody,
   withBleTimeout,
+  BLE_CONNECT_TIMEOUT_MS,
+  connectWithRetry,
 } from "./shelly-ble-transport";
 
 
@@ -56,7 +58,10 @@ export async function pulseShellyBleNative(params: BlePulseParams): Promise<void
     console.warn(`[shelly-ble-native] connected device ${device.name} does not match tail ${tail}`);
   }
 
-  await BleClient.connect(device.deviceId);
+  await connectWithRetry(
+    () => BleClient.connect(device.deviceId, undefined, { timeout: BLE_CONNECT_TIMEOUT_MS }),
+    () => BleClient.disconnect(device.deviceId),
+  );
   try {
     const rpc: ShellyRpcRequest = {
       id: 1,

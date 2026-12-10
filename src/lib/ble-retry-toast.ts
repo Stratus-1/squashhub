@@ -13,7 +13,10 @@ export function offerBleRetry(e: unknown, successMessage: string, onSuccess?: ()
     action: {
       label: "Use Bluetooth",
       onClick: () => {
+        // The tap closes the message, so show that the attempt is running.
+        const progress = toast.loading("Connecting over Bluetooth… pick the Shelly in the list, then wait a few seconds.");
         retry()
+          .finally(() => toast.dismiss(progress))
           .then(() => {
             toast.success(successMessage);
             onSuccess?.();

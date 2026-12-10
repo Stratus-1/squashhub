@@ -5791,3 +5791,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Symptom: "Bluetooth is blocked here" on uit.squashhub.co.za in a normal Chrome tab; device list empty then refused.
 - Cause: the internet attempt (command plus two status checks) outlasted the tap, so Chrome refused the device list; the message wrongly blamed the preview frame. Bluetooth also switched an inverted door on instead of off.
 - Fix: `BleTapNeededError` + `offerBleRetry` ("Use Bluetooth" button, remembers the every-device list); inverted doors switch off over Bluetooth. Web only; native app path unchanged apart from the inverted direction.
+
+### 2026-12-10 — Door "Use Bluetooth" appeared to hang (Uitsig)
+- Cause: the Bluetooth connection and service lookup had no time limit, and the tap on "Use Bluetooth" closed the message with no progress shown. Separately, at 19:16 Shelly Cloud acknowledged three door commands the relay never executed (switch count unchanged), which is what triggered the fallback.
+- Fix: `connectWithRetry` in `src/lib/shelly-ble-transport.ts` (12 s limit, one retry, cleanup) used by web and native Bluetooth; progress message in `src/lib/ble-retry-toast.ts`. Test: `src/test/ble-connect-retry.test.ts`.
+- Not verified against the physical door.

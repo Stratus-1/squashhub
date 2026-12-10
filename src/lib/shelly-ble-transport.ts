@@ -51,6 +51,39 @@ export async function withBleTimeout<T>(
   }
 }
 
+/** ms budget for opening the Bluetooth connection or listing its services. */
+export const BLE_CONNECT_TIMEOUT_MS = 12000;
+
+/**
+ * Open a connection that can neither hang nor fail on one bad attempt: each
+ * try is time-limited, and a failed try is cleaned up and repeated once,
+ * because a phone's first connection to a relay often drops.
+ */
+export async function connectWithRetry<T>(
+  connect: () => Promise<T>,
+  cleanup: () => void | Promise<void>,
+  opts: { timeoutMs?: number; attempts?: number; pauseMs?: number; sleep?: (ms: number) => Promise<void> } = {},
+): Promise<T> {
+  const attempts = opts.attempts ?? 2;
+  const sleep = opts.sleep ?? delay;
+  let lastErr: unknown;
+  for (let i = 0; i < attempts; i += 1) {
+    try {
+      return await withBleTimeout(connect, opts.timeoutMs ?? BLE_CONNECT_TIMEOUT_MS, "connecting to the Shelly");
+    } catch (err) {
+      lastErr = err;
+      try { await cleanup(); } catch { /* ignore */ }
+      if (i < attempts - 1) await sleep(opts.pauseMs ?? 500);
+    }
+  }
+  const msg = lastErr instanceof Error ? lastErr.message : String(lastErr ?? "");
+  throw new Error(
+    /timed out/i.test(msg)
+      ? "Bluetooth could not connect to the Shelly. Close the Shelly app on every nearby phone, stand next to the relay and try again."
+      : `Bluetooth could not connect to the Shelly (${msg || "unknown error"}). Close the Shelly app on every nearby phone, stand next to the relay and try again.`,
+  );
+}
+
 /** Big-endian 4-byte frame length used by the Shelly RPC control registers. */
 export function encodeFrameLength(byteLength: number): Uint8Array {
   const buf = new Uint8Array(4);

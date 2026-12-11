@@ -5921,3 +5921,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Change (`shelly-ble.ts`, `shelly-ble-transport.ts`): a 300 ms settle after service discovery; while no command byte has been sent the whole session (connect, discover, length write) is reopened, up to 3 tries with a 700 ms pause; once a command byte is sent a failure is final and never replayed; `withBleTimeout` no longer re-wraps an error that already names its step.
 - Not confirmed on the physical door: cause of the refusal is unproven (a relay hunting for its Wi-Fi shares the radio with Bluetooth, which makes first writes unreliable). The phone-app route (`shelly-ble-native.ts`) follows the same rule; all callers go through `pulseShellyBleAuto`.
 - Tests: `src/test/ble-web-exchange.test.ts` (reconnect then one `Switch.Set`; step named once; no command sent on exhausted tries).
+
+### 11 Dec 2026 — Event courts go ahead whatever the organiser's balance
+- Rule (Willem): a negative account never stops an event; joining and light-fee shares already ignored balances, but a member organiser below `clubs.min_booking_balance` was refused "Top up R… before booking a court" when creating event days or changing the event's courts/times (an edit releases the old bookings first).
+- Change (migration `0664_event_courts_ignore_organiser_balance`): `enforce_booking_credit_allowance` returns before the balance gate for a `club_event` booking on the caller's own active event, one of its courts, a non-cancelled event day and inside its times. Ownership checks unchanged; ordinary bookings unchanged; no UI change.
+- Verified by a rolled-back trial on the Misfits Doubles booking with the Uitsig minimum raised: revive and shorten inside the event passed; another day, no event, and past the event's end time were all refused with the top-up message.
+- Test: `src/test/event-courts-organiser-balance.test.ts`.

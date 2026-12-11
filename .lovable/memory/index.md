@@ -1,0 +1,1 @@
+- Renewal invoice dates (Willem, 11 Dec 2026): an annual membership renewal invoice issued before its renewal date is dated on the renewal date (Uitsig: 1 January 2027) so the income falls in the new financial year; payments keep the date the money came in.

@@ -1,6 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { invoicePayUrl, invoiceRecurringUrl } from '../_shared/invoice-pay-token.ts'
 import { payNowGateway } from '../_shared/invoice-pay.ts'
+import { renewalInvoiceDate } from '../_shared/invoice-date.ts'
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
 import { buildInvoicePdf } from './invoice-pdf.ts'
 import { sendAppEmail } from '../_shared/send-app-email.ts'
@@ -162,7 +163,7 @@ Deno.serve(async (req) => {
       try {
         const pdfBytes = await buildInvoicePdf({
           clubName: club.name, clubEmail: club.email, clubPhone: club.phone, logoUrl: club.logo_url,
-          memberName: cm.name, invoiceNumber: r.invoice_number, issueDate: today, dueDate: r.invoice_due_date,
+          memberName: cm.name, invoiceNumber: r.invoice_number, issueDate: renewalInvoiceDate(todaySA, r.invoice_due_date), dueDate: r.invoice_due_date,
           description: r.fee_label, amount: invoiceTotal, paid: active?.paid,
           recurringNote: active ? recurringPdfNote(active) : undefined, bankName: secrets.bank_name,
           bankAccountName: secrets.bank_account_name, bankAccountNumber: secrets.bank_account_number,

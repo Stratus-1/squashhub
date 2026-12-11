@@ -25391,6 +25391,10 @@ export type Database = {
         Args: { _family_member_id: string; _resend?: boolean }
         Returns: number
       }
+      _fee_ledger_date: {
+        Args: { p_due: string; p_fee_type: string }
+        Returns: string
+      }
       _free_lights_can_edit: { Args: { _club: string }; Returns: boolean }
       _free_lights_entitled: { Args: { _member: string }; Returns: boolean }
       _free_lights_remaining: { Args: { _member: string }; Returns: number }

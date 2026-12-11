@@ -4593,6 +4593,13 @@
       "when": 1796936240383,
       "tag": "0655_member_event_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 656,
+      "version": "7",
+      "when": 1796969600167,
+      "tag": "0656_renewal_invoices_dated_on_renewal_date",
+      "breakpoints": true
     }
   ]
 }

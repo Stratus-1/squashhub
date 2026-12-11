@@ -1,0 +1,72 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import postgres from "postgres";
+import { readFileSync } from "node:fs";
+import { renewalInvoiceDate } from "@/lib/invoices/invoice-date";
+
+describe("renewal invoice date (owner rule, 11 Dec 2026)", () => {
+  it("an invoice sent in December for a 1 January renewal is dated 1 January", () => {
+    expect(renewalInvoiceDate("2026-12-11", "2027-01-01")).toBe("2027-01-01");
+    expect(renewalInvoiceDate("2026-12-09T09:48:48Z", "2027-01-01")).toBe("2027-01-01");
+  });
+  it("an invoice sent on or after its renewal date carries the day it went out", () => {
+    expect(renewalInvoiceDate("2027-01-01", "2027-01-01")).toBe("2027-01-01");
+    expect(renewalInvoiceDate("2027-02-15", "2027-01-01")).toBe("2027-02-15");
+  });
+  it("copes with a missing date", () => {
+    expect(renewalInvoiceDate("2026-12-11", null)).toBe("2026-12-11");
+    expect(renewalInvoiceDate(null, "2027-01-01")).toBe("2027-01-01");
+  });
+});
+
+// Disposable local PostgreSQL only; never use a hosted connection here.
+const port = process.env.RENEWAL_DATE_TEST_PORT;
+const suite = port ? describe : describe.skip;
+const club = "11111111-1111-1111-1111-111111111111";
+const member = "10000000-0000-0000-0000-000000000001";
+
+suite("renewal invoices post to the ledger on their renewal date", () => {
+  const sql = postgres({ host: "127.0.0.1", port: Number(port), database: "postgres", username: "lovable", max: 1, onnotice: () => {} });
+  beforeAll(async () => {
+    await sql.unsafe(`
+      CREATE ROLE authenticated; CREATE ROLE anon;
+      CREATE TYPE public.gl_account AS ENUM ('debtors','membership_income','league_fees_income','national_body_income','bar_income','tournament_income','visitor_income','bank_current');
+      CREATE TABLE club_members(id uuid PRIMARY KEY, club_id uuid, fee_category_id uuid);
+      CREATE TABLE member_fee_categories(id uuid, club_id uuid, name text, annual_fee numeric, monthly_fee numeric);
+      CREATE TABLE audit_events(club_id uuid, actor_label text, action text, entity_type text, entity_id uuid, reason text, before_data jsonb, after_data jsonb);
+      CREATE TABLE club_member_fee_payments(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), club_member_id uuid, fee_type text, fee_label text, amount numeric, paid boolean DEFAULT false, is_pass_through boolean DEFAULT false, invoice_number text, invoice_issued_at timestamptz, invoice_due_date date, recurring_rate_applied_at timestamptz);
+      CREATE TABLE club_journal_entries(club_id uuid, club_member_id uuid, fee_payment_id uuid, account public.gl_account, debit numeric, credit numeric, description text, journal_ref uuid, created_at timestamptz NOT NULL DEFAULT now());
+      INSERT INTO club_members(id, club_id) VALUES('${member}','${club}');
+    `);
+    await sql.unsafe(readFileSync("drizzle/migrations/0656_renewal_invoices_dated_on_renewal_date.sql", "utf8"));
+    await sql.unsafe(`
+      CREATE TRIGGER trg_journal_fee_assessment AFTER INSERT ON club_member_fee_payments FOR EACH ROW EXECUTE FUNCTION journal_fee_assessment();
+      CREATE TRIGGER trg_journal_fee_issued AFTER UPDATE OF invoice_issued_at ON club_member_fee_payments FOR EACH ROW EXECUTE FUNCTION journal_fee_issued();
+    `);
+  });
+  afterAll(async () => { await sql.end(); });
+  const dates = async (id: string) =>
+    (await sql`SELECT DISTINCT (created_at AT TIME ZONE 'Africa/Johannesburg')::date::text AS d FROM club_journal_entries WHERE fee_payment_id = ${id}`).map((r) => r.d);
+  const today = async () => (await sql`SELECT (now() AT TIME ZONE 'Africa/Johannesburg')::date::text AS d`)[0].d;
+  const nextJan = async () => (await sql`SELECT make_date(extract(year FROM now() AT TIME ZONE 'Africa/Johannesburg')::int + 1, 1, 1)::text AS d`)[0].d;
+
+  it("a renewal invoice issued before 1 January is entered on 1 January, in the next financial year", async () => {
+    const jan = await nextJan();
+    const [f] = await sql`INSERT INTO club_member_fee_payments(club_member_id, fee_type, fee_label, amount, invoice_due_date) VALUES(${member}, 'renewal', 'Renewal Fees — Premium', 2580, ${jan}) RETURNING id`;
+    expect(await dates(f.id)).toEqual([]);
+    await sql`UPDATE club_member_fee_payments SET invoice_issued_at = now() WHERE id = ${f.id}`;
+    expect(await dates(f.id)).toEqual([jan]);
+    const [t] = await sql`SELECT sum(debit) dr, sum(credit) cr FROM club_journal_entries WHERE fee_payment_id = ${f.id}`;
+    expect([Number(t.dr), Number(t.cr)]).toEqual([2580, 2580]);
+  });
+
+  it("a renewal invoice issued after its renewal date keeps the day it was issued", async () => {
+    const [f] = await sql`INSERT INTO club_member_fee_payments(club_member_id, fee_type, fee_label, amount, invoice_due_date) VALUES(${member}, 'renewal', 'Renewal Fees — Day', 1850, CURRENT_DATE - 10) RETURNING id`;
+    expect(await dates(f.id)).toEqual([await today()]);
+  });
+
+  it("other fees are never moved to a later date", async () => {
+    const jan = await nextJan();
+    const [f] = await sql`INSERT INTO club_member_fee_payments(club_member_id, fee_type, fee_label, amount, invoice_due_date, invoice_issued_at) VALUES(${member}, 'tournament_entry', 'Champs entry', 310, ${jan}, now()) RETURNING id`;
+    expect(await dates(f.id)).toEqual([await today()]);
+  });
+});

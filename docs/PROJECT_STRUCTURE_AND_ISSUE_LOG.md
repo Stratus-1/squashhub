@@ -5848,3 +5848,11 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Fix: members (not visitors) may create when the club's limit is above 0. New setting `clubs.max_member_event_occurrences` (default 4); standard changed to 1 event a month (all clubs were on the untouched 2). Members never get "No fees (club covers)". Enforced in trigger `guard_member_club_event` (migration 0655), rules in `src/lib/events/member-event-rules.ts`, test `src/test/member-event-rules.test.ts`.
 - Follow-up (same day): Create still missing for members because `MemberContext` loaded linked/all members without `role`, so `activeMember.role` was empty and the member check failed. `role` added to both selects and to `LinkedMember`; verified in the browser as an ordinary member (Create shown, 2–4 occurrences, no club-paid lights).
 - 10 Dec 2026: Create Event still offered an "Auto switch on lights" switch at clubs on SquashHub lights; removed there (events always request lights, saved on the event and its bookings); clubs without the integration keep the switch.
+
+### 11 Dec 2026 — Renewal invoices dated on the renewal date
+- Report (Willem): Uitsig's 2027 annual renewal invoices, issued in December 2026, fell in the 2026 financial year; they must be dated 1 January 2027.
+- Cause: `journal_fee_issued` and `_mandate_apply_monthly_rate` posted "Fee raised" / "Monthly payment rate" rows at `now()`, and the invoice PDF printed the day it was sent.
+- Fix (migration 0656): `_fee_ledger_date` dates those rows on the renewal (due) date when a renewal invoice is issued before it; all clubs. PDF and invoice preview use `renewalInvoiceDate` (`_shared/invoice-date.ts`). `send-renewal-invoices` redeployed.
+- Data: Uitsig's 7 issued invoices (R14,260 + R1,316 monthly-rate adjustments) moved to 1 Jan 2027; payments received (R1,063) keep their December dates. The 194 unsent invoices need nothing. Emails already sent show the old date.
+- Tests: `src/test/renewal-invoice-date.test.ts` (3 pure, 3 disposable PostgreSQL with `RENEWAL_DATE_TEST_PORT`).
+- Not changed: invoice labels read "Renewal Fees 2026" for the 2027 fee year (generator uses the current year).

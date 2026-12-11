@@ -8,6 +8,7 @@ import { loadImageAsDataUrlWithSize } from "@/lib/club-qr-poster";
 import { openWhatsApp } from "@/lib/whatsapp";
 import { toast } from "sonner";
 import { useState } from "react";
+import { renewalInvoiceDate } from "@/lib/invoices/invoice-date";
 
 interface Props {
   invoiceId: string | null;
@@ -92,7 +93,7 @@ export function InvoicePreviewDialog({ invoiceId, onClose }: Props) {
         feeLabel: inv.fee_label,
         amount: inv.amount,
         seasonYear: inv.season_year,
-        issueDate: inv.invoice_send_date,
+        issueDate: invoiceDate,
         dueDate: inv.invoice_due_date,
         memberName: cm?.name,
         memberEmail: cm?.email,
@@ -129,6 +130,8 @@ export function InvoicePreviewDialog({ invoiceId, onClose }: Props) {
   };
 
   const inv = data?.inv;
+  // Issued early, a renewal invoice is dated on its renewal date so it falls in the fee year it is for.
+  const invoiceDate = renewalInvoiceDate((inv as any)?.invoice_issued_at ?? (inv as any)?.invoice_send_date, (inv as any)?.invoice_due_date);
   const cm = inv?.club_members;
   const club = cm?.clubs;
   const secrets = data?.secrets || {};
@@ -158,7 +161,7 @@ export function InvoicePreviewDialog({ invoiceId, onClose }: Props) {
                 <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Invoice</p>
                 <p className="font-mono font-semibold">{inv.invoice_number}</p>
                 <p className="text-[11px] text-muted-foreground mt-2">Issue date</p>
-                <p className="text-xs">{fmtDate(inv.invoice_send_date)}</p>
+                <p className="text-xs">{fmtDate(invoiceDate)}</p>
                 <p className="text-[11px] text-muted-foreground mt-1">Due date</p>
                 <p className="text-xs font-semibold">{fmtDate(inv.invoice_due_date)}</p>
               </div>

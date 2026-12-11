@@ -46,6 +46,12 @@ export async function withBleTimeout<T>(
         );
       }),
     ]);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (/GATT/i.test(message)) {
+      throw new Error(`Bluetooth failed (${label}): ${message} Close other apps connected to the Shelly and try again nearby. The relay action was not confirmed.`);
+    }
+    throw err;
   } finally {
     if (timer) clearTimeout(timer);
   }

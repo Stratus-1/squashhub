@@ -63,6 +63,16 @@ export function isWebBluetoothAvailable() {
     && typeof (navigator as any).bluetooth?.requestDevice === "function";
 }
 
+/** Browser methods exist even when the relay does not advertise that write mode. */
+function writeCharacteristic(characteristic: any, value: Uint8Array): Promise<void> {
+  if (characteristic.properties?.writeWithoutResponse === true
+      && characteristic.writeValueWithoutResponse) {
+    return characteristic.writeValueWithoutResponse(value);
+  }
+  if (characteristic.writeValueWithResponse) return characteristic.writeValueWithResponse(value);
+  return characteristic.writeValue(value);
+}
+
 /**
  * Web Bluetooth is blocked inside cross-origin iframes unless the parent sets
  * `allow="bluetooth"`. The Lovable preview iframe does not, so requestDevice
@@ -213,7 +223,7 @@ export async function pulseShellyBle(params: BlePulseParams): Promise<void> {
     const exchange = async (encoded: Uint8Array): Promise<Uint8Array> => {
       const run = async () => {
         await withBleTimeout(
-          () => txCtl.writeValue(encodeFrameLength(encoded.byteLength)),
+          () => writeCharacteristic(txCtl, encodeFrameLength(encoded.byteLength)),
           BLE_OP_TIMEOUT_MS,
           "sending frame length",
         );
@@ -222,9 +232,7 @@ export async function pulseShellyBle(params: BlePulseParams): Promise<void> {
 
         for (const chunk of chunkPayload(encoded)) {
           await withBleTimeout(
-            () => (dataChar.writeValueWithoutResponse
-              ? dataChar.writeValueWithoutResponse(chunk)
-              : dataChar.writeValue(chunk)),
+            () => writeCharacteristic(dataChar, chunk),
             BLE_OP_TIMEOUT_MS,
             "sending command",
           );

@@ -1,3 +1,8 @@
+## 2026-12-11 — Shelly Bluetooth GATT error after selection
+- Willem reports the same `GATT Error Unknown` in Samsung Internet and Chrome while the Uitsig relay remains powered but offline. Physical failure stage remains unknown; no hardware was operated here.
+- Reproduced a concrete web transport defect with a simulated relay: both browser write methods exist, but the relay advertises only acknowledged writes; the code chose the unsupported method. Select from characteristic properties instead. GATT failures now include the operation stage; no automatic command replay, cloud/access/billing changes or native write-mode changes.
+- Focused regressions cover supported writes, service/command failure stages, cleanup and no replay. Physical Uitsig retry is still required.
+
 ## 2026-12-11 — Player Bar cash-setting response parity
 - `player-admin-inspection` action `player_bar_data` now exposes the existing club `bar_cash_enabled` setting as additive `cashEnabled` and `club.cash_enabled` booleans, true only when explicitly enabled, overriding any stale menu projection.
 - No tables, migrations, new APIs, web UI or payment authorization changes. Focused handler regressions cover enabled, disabled, null and missing settings and preserve server-side cash settlement refusals.

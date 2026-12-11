@@ -4607,6 +4607,13 @@
       "when": 1796970191726,
       "tag": "0657_renewal_invoice_label_fee_year",
       "breakpoints": true
+    },
+    {
+      "idx": 658,
+      "version": "7",
+      "when": 1796973343477,
+      "tag": "0658_event_visiting_players",
+      "breakpoints": true
     }
   ]
 }

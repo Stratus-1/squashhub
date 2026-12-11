@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventLightPayers, eventLightTotalCents, splitLightFeeCents } from "@/lib/events/light-fee-split";
+import { eventLightPayers, eventLightTotalCents, splitEventLightFees, splitLightFeeCents } from "@/lib/events/light-fee-split";
 
 describe("sharing an event day's light fee after attendance is confirmed", () => {
   it("adds up every court before sharing (3 courts for 90 minutes at R42 an hour)", () => {
@@ -21,5 +21,19 @@ describe("sharing an event day's light fee after attendance is confirmed", () =>
     const shares = splitLightFeeCents(10000, 3);
     expect(shares).toEqual([3334, 3333, 3333]);
     expect(shares.reduce((a, b) => a + b, 0)).toBe(10000);
+  });
+
+  it("shares among members and visiting players alike, and the organiser carries the visiting shares", () => {
+    // 3 courts, R189, 6 played: 4 members and 2 visiting players.
+    const split = splitEventLightFees(18900, 4, 2);
+    expect(split.memberCents).toEqual([3150, 3150, 3150, 3150]);
+    expect(split.guestCents).toEqual([3150, 3150]);
+    expect(split.organiserGuestCents).toBe(6300);
+  });
+
+  it("keeps the total exact when only visiting players are ticked", () => {
+    const split = splitEventLightFees(10000, 0, 3);
+    expect(split.memberCents).toEqual([]);
+    expect(split.organiserGuestCents).toBe(10000);
   });
 });

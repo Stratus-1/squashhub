@@ -23,3 +23,22 @@ export function splitLightFeeCents(totalCents: number, payerCount: number): numb
   const remainder = totalCents % payerCount;
   return Array.from({ length: payerCount }, (_, i) => base + (i < remainder ? 1 : 0));
 }
+
+/**
+ * Shares when visiting players (members of other clubs) played too. Everyone
+ * ticked carries an equal share; members come first, as on the server, so
+ * leftover cents land on the same people. Visiting players have no member
+ * account at the host club, so the organiser carries their shares.
+ */
+export function splitEventLightFees(totalCents: number, memberCount: number, guestCount: number): {
+  memberCents: number[];
+  guestCents: number[];
+  organiserGuestCents: number;
+} {
+  const members = Math.max(0, memberCount);
+  const guests = Math.max(0, guestCount);
+  const shares = splitLightFeeCents(totalCents, members + guests);
+  const memberCents = shares.slice(0, members);
+  const guestCents = shares.slice(members);
+  return { memberCents, guestCents, organiserGuestCents: guestCents.reduce((a, b) => a + b, 0) };
+}

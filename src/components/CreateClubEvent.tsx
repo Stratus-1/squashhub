@@ -26,6 +26,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { EventLightsAttendancePrompt } from "@/components/EventLightsAttendance";
+import { EventGuestPicker, loadEventGuests, syncEventGuests, type EventGuestPlayer } from "@/components/EventGuests";
 import { cn } from "@/lib/utils";
 import { format, addDays, addWeeks, addMonths, addYears } from "date-fns";
 import { Calendar as CalendarPicker } from "@/components/ui/calendar";
@@ -223,6 +224,7 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
   // Event whose individual dates the organiser is managing (skip a week)
   const [skipEvent, setSkipEvent] = useState<any>(null);
   const [memberSearch, setMemberSearch] = useState("");
+  const [guestPlayers, setGuestPlayers] = useState<EventGuestPlayer[]>([]);
 
   const [form, setForm] = useState({
     title: "",
@@ -778,6 +780,18 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
       // RSVP inserts can be heavy (members × instances) and fire DB triggers per row,
       // so we run them in the background and let the dialog close as soon as the
       // event + bookings are saved.
+      // Players from other clubs. They have no member account here, so they
+      // sit on their own list and never enter the member invitations.
+      if (guestPlayers.length > 0) {
+        try {
+          const failed = await syncEventGuests(eventId, guestPlayers);
+          if (failed.length > 0) toast.warning(`Event saved, but these players from other clubs could not be added: ${failed.join(", ")}`);
+        } catch (guestErr) {
+          console.warn("[CreateClubEvent] could not add visiting players:", guestErr);
+          toast.warning("Event saved, but the players from other clubs could not be added. Edit the event to add them again.");
+        }
+      }
+
       const inviteeIds = await getInviteeIds();
 
       // The organiser is part of the group too — make sure they are on the
@@ -1360,6 +1374,9 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
     setStep(1);
     setCreateOpen(true);
 
+    setGuestPlayers([]);
+    loadEventGuests(e.id).then(setGuestPlayers).catch((err) => console.warn("[CreateClubEvent] could not load visiting players:", err));
+
     // Load the existing guest list so an edit never silently re-invites a
     // different group.
     try {
@@ -1427,6 +1444,14 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
         await fromExt("club_event_courts").delete().eq("event_id", editingEventId);
         const courtRows = form.court_ids.map((cid) => ({ event_id: editingEventId, court_id: cid }));
         await fromExt("club_event_courts").insert(courtRows);
+      }
+
+      try {
+        const failed = await syncEventGuests(editingEventId, guestPlayers);
+        if (failed.length > 0) toast.warning(`These players from other clubs could not be added: ${failed.join(", ")}`);
+      } catch (guestErr) {
+        console.warn("[CreateClubEvent] could not update visiting players:", guestErr);
+        toast.warning("The players from other clubs could not be updated.");
       }
 
       // Add anyone newly ticked on the guest list. Existing invitations and
@@ -1736,6 +1761,7 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
     const selfId = activeMember?.id;
     skipScopePretick.current = false;
     setEditingEventId(null);
+    setGuestPlayers([]);
     setForm({
       title: "",
       description: "",
@@ -2556,6 +2582,8 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
                   </div>
                 </div>
               )}
+
+              <EventGuestPicker clubId={clubId} guests={guestPlayers} onChange={setGuestPlayers} />
 
               {/* Court Availability Warning */}
               {courtConflicts && courtConflicts.length > 0 && (

@@ -9,13 +9,14 @@ import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useClubCurrency } from "@/hooks/use-currency";
-import { eventLightPayers, splitLightFeeCents } from "@/lib/events/light-fee-split";
+import { splitEventLightFees } from "@/lib/events/light-fee-split";
 
 interface PendingDay { instance_id: string; event_id: string; title: string; date: string; total: number; lights_on: boolean }
 interface AttendanceMember { member_id: string; name: string; status: string }
+interface AttendanceGuest { guest_id: string; name: string; club_name: string }
 interface Attendance {
   instance_id: string; title: string; date: string; total: number; lights_on: boolean; settled: boolean;
-  organiser_member_id: string | null; organiser_name: string | null; members: AttendanceMember[];
+  organiser_member_id: string | null; organiser_name: string | null; members: AttendanceMember[]; guests?: AttendanceGuest[];
 }
 
 const dayLabel = (date: string) => format(new Date(`${date}T12:00:00`), "EEE d MMM yyyy");
@@ -30,6 +31,7 @@ export function EventLightsAttendancePrompt({ clubId }: { clubId: string | null 
   const money = (n: number) => fmtMoney(n, 2);
   const [openId, setOpenId] = useState<string | null>(null);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const [tickedGuests, setTickedGuests] = useState<Set<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -57,26 +59,33 @@ export function EventLightsAttendancePrompt({ clubId }: { clubId: string | null 
   useEffect(() => {
     if (!attendance) return;
     setTicked(new Set(attendance.members.filter((m) => String(m.status).toLowerCase() === "confirmed").map((m) => m.member_id)));
+    setTickedGuests(new Set());
     setConfirming(false);
   }, [attendance]);
 
-  const payers = useMemo(
-    () => eventLightPayers(Array.from(ticked), attendance?.organiser_member_id ?? null),
-    [ticked, attendance?.organiser_member_id],
+  const guests = attendance?.guests || [];
+  const organiserPays = ticked.size === 0 && tickedGuests.size === 0;
+  const hasOrganiser = !!attendance?.organiser_member_id;
+  // Nobody ticked: the organiser alone carries the full amount.
+  const split = useMemo(
+    () => splitEventLightFees(Math.round((attendance?.total || 0) * 100), organiserPays ? 1 : ticked.size, tickedGuests.size),
+    [attendance?.total, organiserPays, ticked.size, tickedGuests.size],
   );
-  const shares = splitLightFeeCents(Math.round((attendance?.total || 0) * 100), payers.length);
-  const organiserPays = ticked.size === 0;
-  const blocked = !attendance || attendance.lights_on || attendance.settled || payers.length === 0;
+  const shares = [...split.memberCents, ...split.guestCents];
+  const played = ticked.size + tickedGuests.size;
+  const blocked = !attendance || attendance.lights_on || attendance.settled
+    || (organiserPays && !hasOrganiser) || (tickedGuests.size > 0 && !hasOrganiser);
 
   const submit = async () => {
     if (!openId) return;
     setSaving(true);
     try {
-      const { error } = await (supabase.rpc as any)("event_lights_settle", { _instance_id: openId, _attended: Array.from(ticked) });
+      const { error } = await (supabase.rpc as any)("event_lights_settle", { _instance_id: openId, _attended: Array.from(ticked), _attended_guests: Array.from(tickedGuests) });
       if (error) throw error;
-      toast.success(organiserPays ? "Light fees charged to the organiser." : `Light fees shared among ${ticked.size} player${ticked.size === 1 ? "" : "s"}.`);
+      toast.success(organiserPays ? "Light fees charged to the organiser." : `Light fees shared among ${played} player${played === 1 ? "" : "s"}.`);
       setOpenId(null);
       queryClient.invalidateQueries({ queryKey: ["event-lights-pending"] });
+      queryClient.invalidateQueries({ queryKey: ["event-guest-light-fees"] });
     } catch (e: any) {
       toast.error(e?.message || "Could not submit the attendance");
     } finally {
@@ -124,12 +133,12 @@ export function EventLightsAttendancePrompt({ clubId }: { clubId: string | null 
               </p>
 
               <div className="flex gap-2">
-                <Button size="sm" variant="outline" onClick={() => setTicked(new Set(attendance.members.map((m) => m.member_id)))}>Tick all</Button>
-                <Button size="sm" variant="outline" onClick={() => setTicked(new Set())}>Untick all</Button>
+                <Button size="sm" variant="outline" onClick={() => { setTicked(new Set(attendance.members.map((m) => m.member_id))); setTickedGuests(new Set(guests.map((g) => g.guest_id))); }}>Tick all</Button>
+                <Button size="sm" variant="outline" onClick={() => { setTicked(new Set()); setTickedGuests(new Set()); }}>Untick all</Button>
               </div>
 
               <div className="rounded-xl border divide-y">
-                {attendance.members.length === 0 && (
+                {attendance.members.length === 0 && guests.length === 0 && (
                   <p className="p-3 text-xs text-muted-foreground">Nobody was invited to this event day.</p>
                 )}
                 {attendance.members.map((m) => {
@@ -153,6 +162,23 @@ export function EventLightsAttendancePrompt({ clubId }: { clubId: string | null 
                     </label>
                   );
                 })}
+                {guests.map((g) => (
+                  <label key={g.guest_id} className="flex items-center gap-3 p-2.5 cursor-pointer">
+                    <Checkbox
+                      checked={tickedGuests.has(g.guest_id)}
+                      aria-label={`${g.name} – ${g.club_name}`}
+                      onCheckedChange={(v) => setTickedGuests((prev) => {
+                        const next = new Set(prev);
+                        if (v) next.add(g.guest_id); else next.delete(g.guest_id);
+                        return next;
+                      })}
+                    />
+                    <span className="text-sm flex-1 min-w-0 break-words">
+                      {g.name} <span className="text-xs text-muted-foreground">– {g.club_name}</span>
+                    </span>
+                    <span className="text-[11px] text-amber-600 dark:text-amber-400 shrink-0">Visiting player</span>
+                  </label>
+                ))}
               </div>
 
               <div className="rounded-xl bg-muted/50 p-3 text-xs space-y-1" data-testid="event-lights-summary">
@@ -165,10 +191,23 @@ export function EventLightsAttendancePrompt({ clubId }: { clubId: string | null 
                     <p>Nobody is ticked and the organiser has no member account at this club. Tick at least one player.</p>
                   )
                 ) : (
-                  <p>
-                    <strong>{ticked.size}</strong> player{ticked.size === 1 ? "" : "s"} · <strong>{money((shares[shares.length - 1] || 0) / 100)}</strong> each
-                    {shares[0] !== shares[shares.length - 1] ? " (a cent more for some, so it adds up exactly)" : ""}
-                  </p>
+                  <>
+                    <p>
+                      <strong>{played}</strong> player{played === 1 ? "" : "s"} · <strong>{money((shares[shares.length - 1] || 0) / 100)}</strong> each
+                      {shares[0] !== shares[shares.length - 1] ? " (a cent more for some, so it adds up exactly)" : ""}
+                    </p>
+                    {tickedGuests.size > 0 && (
+                      hasOrganiser ? (
+                        <p data-testid="event-lights-visiting-summary">
+                          The organiser{attendance.organiser_name ? ` (${attendance.organiser_name})` : ""} will be charged{" "}
+                          <strong>{money(split.organiserGuestCents / 100)}</strong> for {tickedGuests.size} visiting player{tickedGuests.size === 1 ? "" : "s"}
+                          {" "}({money((split.guestCents[split.guestCents.length - 1] || 0) / 100)} each), shown per player on his account.
+                        </p>
+                      ) : (
+                        <p>The organiser has no member account at this club to carry the visiting players' light fees. Untick the visiting players.</p>
+                      )
+                    )}
+                  </>
                 )}
                 <p className="text-muted-foreground">Once submitted, the amounts go onto the players' member accounts and cannot be changed here.</p>
               </div>

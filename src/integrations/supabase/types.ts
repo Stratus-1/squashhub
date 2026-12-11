@@ -7315,6 +7315,62 @@ export type Database = {
           },
         ]
       }
+      club_event_guests: {
+        Row: {
+          added_by: string | null
+          club_id: string
+          created_at: string
+          event_id: string
+          guest_member_id: string
+          guest_name: string
+          home_club_name: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          added_by?: string | null
+          club_id: string
+          created_at?: string
+          event_id: string
+          guest_member_id: string
+          guest_name: string
+          home_club_name: string
+          id?: string
+        }
+        Update: {
+          added_by?: string | null
+          club_id?: string
+          created_at?: string
+          event_id?: string
+          guest_member_id?: string
+          guest_name?: string
+          home_club_name?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_event_guests_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_event_guests_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "club_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_event_guests_guest_member_id_fkey"
+            columns: ["guest_member_id"]
+            isOneToOne: false
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_event_instance_rsvps: {
         Row: {
           club_member_id: string
@@ -7390,6 +7446,95 @@ export type Database = {
             columns: ["event_id"]
             isOneToOne: false
             referencedRelation: "club_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      club_event_light_guest_shares: {
+        Row: {
+          amount: number
+          charged_to_member_id: string
+          club_id: string
+          created_at: string
+          event_id: string
+          guest_id: string | null
+          guest_name: string
+          home_club_name: string
+          id: string
+          instance_id: string
+          occurrence_date: string
+          settlement_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          charged_to_member_id: string
+          club_id: string
+          created_at?: string
+          event_id: string
+          guest_id?: string | null
+          guest_name: string
+          home_club_name: string
+          id?: string
+          instance_id: string
+          occurrence_date: string
+          settlement_id: string
+        }
+        Update: {
+          amount?: number
+          charged_to_member_id?: string
+          club_id?: string
+          created_at?: string
+          event_id?: string
+          guest_id?: string | null
+          guest_name?: string
+          home_club_name?: string
+          id?: string
+          instance_id?: string
+          occurrence_date?: string
+          settlement_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_event_light_guest_shares_charged_to_member_id_fkey"
+            columns: ["charged_to_member_id"]
+            isOneToOne: false
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_event_light_guest_shares_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_event_light_guest_shares_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "club_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_event_light_guest_shares_guest_id_fkey"
+            columns: ["guest_id"]
+            isOneToOne: false
+            referencedRelation: "club_event_guests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_event_light_guest_shares_instance_id_fkey"
+            columns: ["instance_id"]
+            isOneToOne: false
+            referencedRelation: "club_event_instances"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_event_light_guest_shares_settlement_id_fkey"
+            columns: ["settlement_id"]
+            isOneToOne: false
+            referencedRelation: "club_event_light_settlements"
             referencedColumns: ["id"]
           },
         ]
@@ -25355,6 +25500,7 @@ export type Database = {
         }[]
       }
       _early_payment_bonus_due: { Args: { _fee: string }; Returns: number }
+      _event_guest_can_manage: { Args: { _event_id: string }; Returns: boolean }
       _event_instance_invitees: {
         Args: { _instance_id: string }
         Returns: {
@@ -28212,6 +28358,19 @@ export type Database = {
           registration_id: string
         }[]
       }
+      event_guest_add: {
+        Args: { _event_id: string; _member_id: string }
+        Returns: Json
+      }
+      event_guest_remove: { Args: { _guest_id: string }; Returns: undefined }
+      event_guest_search: {
+        Args: { _club_id: string; _q: string }
+        Returns: {
+          club_name: string
+          member_id: string
+          name: string
+        }[]
+      }
       event_invitation_reply: {
         Args: { p_response?: string; p_subdomain?: string; p_token: string }
         Returns: Json
@@ -28219,7 +28378,11 @@ export type Database = {
       event_lights_attendance: { Args: { _instance_id: string }; Returns: Json }
       event_lights_pending: { Args: { _club_id: string }; Returns: Json }
       event_lights_settle: {
-        Args: { _attended: string[]; _instance_id: string }
+        Args: {
+          _attended: string[]
+          _attended_guests?: string[]
+          _instance_id: string
+        }
         Returns: Json
       }
       existing_member_signup_status: {

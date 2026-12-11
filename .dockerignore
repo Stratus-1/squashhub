@@ -1,0 +1,9 @@
+.env
+.env.*
+.git
+.firebase
+node_modules
+android
+ios
+supabase
+*.log

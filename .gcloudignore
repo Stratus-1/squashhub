@@ -1,0 +1,11 @@
+.git
+.firebase
+.env
+.env.*
+node_modules
+android
+ios
+supabase
+*.log
+!dist/
+!dist/**

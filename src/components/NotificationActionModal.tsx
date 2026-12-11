@@ -397,7 +397,7 @@ export function NotificationActionModal() {
               {current.url && !current.url.startsWith("/notifications") && current.type !== "league_availability" && !isPersistentInvite(current) && (
                 <Button className="w-full" onClick={handleAction}>
                   <ExternalLink className="w-4 h-4 mr-2" />
-                  {getActionLabel(current.type)}
+                  {current.data?.event_light_instance_id ? "Confirm who played" : getActionLabel(current.type)}
                 </Button>
               )}
               {current.type === "marketing" && (

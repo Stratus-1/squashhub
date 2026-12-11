@@ -26,6 +26,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { EventLightsAttendancePrompt } from "@/components/EventLightsAttendance";
+import { eventAlreadyHoldsSlot } from "@/lib/events/event-court-rebooking";
 import { EventGuestPicker, loadEventGuests, syncEventGuests, type EventGuestPlayer } from "@/components/EventGuests";
 import { cn } from "@/lib/utils";
 import { format, addDays, addWeeks, addMonths, addYears } from "date-fns";
@@ -1408,7 +1409,7 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
 
       // Get old event for comparison
       const { data: oldEvent } = await fromExt("club_events")
-        .select("start_time, end_time, start_date, title, is_club_booking")
+        .select("start_time, end_time, start_date, title, is_club_booking, num_instances")
         .eq("id", editingEventId)
         .single();
       const { data: oldCourts } = await fromExt("club_event_courts")
@@ -1546,11 +1547,19 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
         // Cancel this event's own future bookings — they are re-made below at
         // the new time/courts. Matching on the event link is exact, so other
         // people's bookings are never touched.
+        // Today is cancelled separately: an occurrence that has already started
+        // may be protected, and that must not stop the later dates changing.
         await supabase
           .from("bookings")
           .update({ status: "cancelled" })
           .eq("event_id", editingEventId)
-          .gte("date", todayStr)
+          .gt("date", todayStr)
+          .eq("status", "active");
+        await supabase
+          .from("bookings")
+          .update({ status: "cancelled" })
+          .eq("event_id", editingEventId)
+          .eq("date", todayStr)
           .eq("status", "active");
 
         // Legacy events created before bookings were linked: fall back to the
@@ -1646,7 +1655,18 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
               .eq("club_id", clubId)
               .neq("status", "active")
               .select("id");
-            if (!revived || revived.length === 0) failures.push({ row, message: reErr.message });
+            if (revived && revived.length > 0) continue;
+            // Still held by this event's own active booking (e.g. today's
+            // occurrence already played): the court is booked, not a clash.
+            const { data: held } = await supabase
+              .from("bookings")
+              .select("court_id, date, start_time, end_time, event_id, status")
+              .eq("event_id", editingEventId)
+              .eq("court_id", row.court_id)
+              .eq("date", row.date)
+              .eq("status", "active");
+            if (eventAlreadyHoldsSlot((held || []) as any, row, editingEventId)) continue;
+            failures.push({ row, message: reErr.message });
           }
           const courtNames = (courts || []).reduce(
             (acc, c) => ({ ...acc, [c.id]: c.name }),

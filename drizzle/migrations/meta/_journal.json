@@ -4677,6 +4677,13 @@
       "when": 1797006027435,
       "tag": "0667_lock_down_event_light_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 668,
+      "version": "7",
+      "when": 1797007276171,
+      "tag": "0668_attendance_reminder_opens_who_played",
+      "breakpoints": true
     }
   ]
 }

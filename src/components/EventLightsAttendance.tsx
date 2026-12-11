@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { format } from "date-fns";
 import { Lightbulb } from "lucide-react";
 import { toast } from "sonner";
@@ -34,6 +35,17 @@ export function EventLightsAttendancePrompt({ clubId }: { clubId: string | null 
   const [tickedGuests, setTickedGuests] = useState<Set<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // The bell reminder links straight to the occurrence: open "Who played?" at once.
+  const linkedId = searchParams.get("attendance");
+  useEffect(() => {
+    if (!linkedId) return;
+    setOpenId(linkedId);
+    const next = new URLSearchParams(searchParams);
+    next.delete("attendance");
+    setSearchParams(next, { replace: true });
+  }, [linkedId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { data: pending = [] } = useQuery({
     queryKey: ["event-lights-pending", clubId],
@@ -98,7 +110,7 @@ export function EventLightsAttendancePrompt({ clubId }: { clubId: string | null 
     }
   };
 
-  if (pending.length === 0) return null;
+  if (pending.length === 0 && !openId) return null;
 
   return (
     <>

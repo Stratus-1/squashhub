@@ -7,19 +7,20 @@ const migrations = [
   "drizzle/migrations/0665_event_attendance_in_app_reminders.sql",
   "drizzle/migrations/0666_misfits_only_attendance_reminders.sql",
   "drizzle/migrations/0667_lock_down_event_light_trigger.sql",
+  "drizzle/migrations/0668_attendance_reminder_opens_who_played.sql",
 ].map((file) => readFileSync(file, "utf8"));
 
 // Owner rule (11 Dec 2026): the bell reminder opens the occurrence's existing
 // attendance card; it must not be mistaken for an unanswered event invitation.
 describe("event attendance reminder navigation", () => {
-  it("opens Events directly", () => {
+  it("opens the occurrence's Who played? list directly", () => {
     expect(getNotificationNavigation({
       id: "65f074d7-8e52-4e36-9489-34edbc14698b",
       type: "event",
       title: "Confirm who played",
       message: "MisFits Doubles · 11 Dec 2026: select everyone who played to share the R188.30 court-light fee. No one has been charged yet.",
-      url: "/events",
-    })).toMatchObject({ targetUrl: "/events", shouldOpenDetail: false, canNavigate: true });
+      url: "/events?attendance=a5a6cb0b-df90-4ea9-b668-84c8047a672c",
+    })).toMatchObject({ targetUrl: "/events?attendance=a5a6cb0b-df90-4ea9-b668-84c8047a672c", shouldOpenDetail: false, canNavigate: true });
   });
 });
 
@@ -148,7 +149,7 @@ suite("event attendance in-app reminders in disposable PostgreSQL", () => {
       club_member_id: organiserMember,
       title: "Confirm who played",
       type: "event",
-      url: "/events",
+      url: `/events?attendance=${instance}`,
       read: false,
     });
     expect(rows[0].message).toContain("R188.30");

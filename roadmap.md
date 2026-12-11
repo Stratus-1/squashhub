@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Submit the real 11 Dec MisFits attendance and equal light-fee shares after Willem confirms who played; prompt verified with R188.30, 12 listed players and only Johann du Rand pre-ticked. No charges submitted yet.
 - [x] Correct club-event court pop-up/details to Event and attendee-shared lights, preserving all booking and charging rules; real MisFits preview verified.
 - [x] Confirmed event light-fee statement lines already read “Court lights – [event name] ([event date])”; no wording change needed.
 - [x] CSIR list of 10 Dec 2026: 105 members given list numbers, categories and missing details (done, verified). Life Members Elydia Mulder / John McLachlan and Contracted Player Brian Mncube stay without a fee category by Willem's choice; he sets it later.

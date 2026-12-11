@@ -13,7 +13,7 @@ import { useClubCurrency } from "@/hooks/use-currency";
 import { splitEventLightFees } from "@/lib/events/light-fee-split";
 
 interface PendingDay { instance_id: string; event_id: string; title: string; date: string; total: number; lights_on: boolean }
-interface AttendanceMember { member_id: string; name: string; status: string }
+interface AttendanceMember { member_id: string; name: string; status: string; visitor?: boolean }
 interface AttendanceGuest { guest_id: string; name: string; club_name: string; status?: string }
 interface Attendance {
   instance_id: string; title: string; date: string; total: number; lights_on: boolean; settled: boolean;
@@ -80,6 +80,8 @@ export function EventLightsAttendancePrompt({ clubId }: { clubId: string | null 
   const creatorShares = attendance?.creator_shares !== false;
   const organiserPays = creatorShares && ticked.size === 0 && tickedGuests.size === 0;
   const hasOrganiser = !!attendance?.organiser_member_id;
+  // Invited players who are only visitors at this club: the organiser carries their share.
+  const tickedVisitors = (attendance?.members || []).filter((m) => m.visitor && ticked.has(m.member_id) && m.member_id !== attendance?.organiser_member_id);
   // Nobody ticked: a sharing organiser alone carries the full amount.
   const split = useMemo(
     () => splitEventLightFees(Math.round((attendance?.total || 0) * 100), organiserPays ? 1 : ticked.size, tickedGuests.size),
@@ -89,7 +91,7 @@ export function EventLightsAttendancePrompt({ clubId }: { clubId: string | null 
   const played = ticked.size + tickedGuests.size;
   const nobodyTicked = !creatorShares && played === 0;
   const blocked = !attendance || attendance.lights_on || attendance.settled
-    || nobodyTicked || (organiserPays && !hasOrganiser) || (tickedGuests.size > 0 && !hasOrganiser);
+    || nobodyTicked || (organiserPays && !hasOrganiser) || ((tickedGuests.size > 0 || tickedVisitors.length > 0) && !hasOrganiser);
 
   const submit = async () => {
     if (!openId) return;
@@ -174,6 +176,7 @@ export function EventLightsAttendancePrompt({ clubId }: { clubId: string | null 
                       />
                       <span className="text-sm flex-1 min-w-0 break-words">{m.name}</span>
                       <span className="text-[11px] text-muted-foreground shrink-0">
+                        {m.visitor && <span className="text-amber-600 dark:text-amber-400">Visitor · </span>}
                         {status === "confirmed" ? "Confirmed" : status === "declined" ? "Declined" : "No reply"}
                       </span>
                     </label>
@@ -218,6 +221,14 @@ export function EventLightsAttendancePrompt({ clubId }: { clubId: string | null 
                     {!creatorShares && (
                       <p data-testid="event-lights-creator-excluded">
                         The event creator{attendance.organiser_name ? ` (${attendance.organiser_name})` : ""} does not pay a player's share.
+                      </p>
+                    )}
+                    {tickedVisitors.length > 0 && (
+                      <p data-testid="event-lights-visitor-invitees">
+                        {tickedVisitors.map((m) => m.name).join(", ")} {tickedVisitors.length === 1 ? "is a visitor" : "are visitors"} at this club:
+                        {hasOrganiser
+                          ? ` the share goes onto the organiser's account${attendance.organiser_name ? ` (${attendance.organiser_name})` : ""}, one line per visitor.`
+                          : " the organiser has no member account here to carry the share. Untick them."}
                       </p>
                     )}
                     {tickedGuests.size > 0 && (

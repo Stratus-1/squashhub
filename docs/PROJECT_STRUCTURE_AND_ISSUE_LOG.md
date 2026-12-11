@@ -5969,3 +5969,11 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - **Cause:** `nginx.conf` for the Google container sent no `Cache-Control` for the app page or `sw.js`, so browsers decide for themselves how long to keep them, longer the older the build. It also served `.mjs` and `.webmanifest` as `application/octet-stream` (PDF statement reader worker, install manifest) and answered a missing build file with the app page.
 - **Fix (takes effect at the next container build):** app page, `sw.js` and manifest are `no-cache`; `/assets/` is long-lived and a missing file is a 404; `.mjs` is JavaScript and `.webmanifest` is a manifest. Tested against a local nginx with the same file.
 - **Until then:** a hard refresh (Ctrl+Shift+R) or closing and reopening the app loads the current version.
+
+### 11 Dec 2026 — Visitor invited to an event was charged on his own visitor account (Martin Banda, MisFits)
+- **Reported by** Willem: Martin Banda's light-fee share was expected on the MisFits organiser's account but was not there.
+- **Cause:** Martin has a visitor-type `club_members` row at Uitsig (UIT3898, created 23 Nov by a tournament entry link) and was invited from the club list. `event_lights_settle` charged every ticked invitee on his own row; only `club_event_guests` went to the organiser.
+- **Rule (owner, 11 Dec 2026):** an invitee whose row at the host club has role `visitor` is charged to the organiser, one line per visitor ("– for Name (visitor)"), and listed in `club_event_light_guest_shares` with club name "Visitor".
+- **Fix:** migration `0669` (settle + `visitor` flag in `event_lights_attendance`); the "Who played?" dialog labels visitors and says where the share goes.
+- **Data correction (audited, additive):** Martin's R15.69 offset on his account (system debit + reversing journal against the original), R15.69 charged to MisFits, share row and settlement payer list updated, `audit_events` action `event_light_fee_visitor_share_moved`. Event totals unchanged: debtors R188.30, lights income R188.30.
+- **Not exercised:** the changed settle function has not yet run on a real submission; the first one is the 18 Dec MisFits occurrence.

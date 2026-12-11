@@ -4684,6 +4684,13 @@
       "when": 1797007276171,
       "tag": "0668_attendance_reminder_opens_who_played",
       "breakpoints": true
+    },
+    {
+      "idx": 669,
+      "version": "7",
+      "when": 1797008075891,
+      "tag": "0669_event_visitor_invitees_charged_to_organiser",
+      "breakpoints": true
     }
   ]
 }

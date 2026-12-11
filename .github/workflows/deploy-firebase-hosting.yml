@@ -34,3 +34,21 @@ jobs:
           service_account: squashhub-hosting-deployer@squashhub-web-app.iam.gserviceaccount.com
       - uses: google-github-actions/setup-gcloud@v2
       - run: npx --yes firebase-tools deploy --only hosting --project squashhub-web-app --non-interactive
+      - name: Deploy club domains to Cloud Run
+        run: |
+          gcloud run deploy squashhub-web \
+            --source . \
+            --region africa-south1 \
+            --project squashhub-web-app \
+            --no-allow-unauthenticated \
+            --min 0 \
+            --max 10 \
+            --memory 256Mi \
+            --cpu 1 \
+            --port 8080 \
+            --quiet
+          gcloud run services update squashhub-web \
+            --region africa-south1 \
+            --project squashhub-web-app \
+            --no-invoker-iam-check \
+            --quiet

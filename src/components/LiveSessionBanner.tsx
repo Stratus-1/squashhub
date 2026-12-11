@@ -133,7 +133,22 @@ export function LiveSessionBanner() {
     },
     enabled: !!clubId,
   });
-  const getCourtName = (id: number) => courtsData?.find((c) => c.id === id)?.name || `Court ${id}`;
+  // A court outside the list above (e.g. an external court) is named from its own record:
+  // members know a court by its club name, never by the internal record number.
+  const unlistedCourtIds = [...new Set([...activeSessions.map((s) => s.court_id), ...((myBookings || []) as BookingForLights[]).filter((b) => b.date === format(now, "yyyy-MM-dd")).map((b) => b.court_id)])]
+    .filter((id) => id != null && !!courtsData && !courtsData.some((c) => c.id === id))
+    .sort((a, b) => a - b);
+  const { data: unlistedCourts } = useQuery({
+    queryKey: ["courts-names-by-id", unlistedCourtIds],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("courts").select("id, name").in("id", unlistedCourtIds);
+      if (error) throw error;
+      return (data || []) as { id: number; name: string }[];
+    },
+    enabled: unlistedCourtIds.length > 0,
+  });
+  const getCourtName = (id: number) =>
+    courtsData?.find((c) => c.id === id)?.name || unlistedCourts?.find((c) => c.id === id)?.name || "Court";
 
   // Find the booking to prompt for: from 15 min before start until end_time.
   // This lets members open the door on arrival, before their slot begins.

@@ -1094,7 +1094,7 @@ export default function Bookings() {
     enabled: !!bookingClubId,
   });
   const courts = (courtsData || []).map((c: any) => c.id);
-  const getCourtName = (id: number) => courtsData?.find((c: any) => c.id === id)?.name || `Court ${id}`;
+  const getCourtName = (id: number) => courtsData?.find((c: any) => c.id === id)?.name || "Court";
 
   // Court grid sizing: each court column keeps a readable minimum width; on
   // narrow (portrait) screens the grid scrolls horizontally instead of squeezing
@@ -1684,7 +1684,7 @@ export default function Bookings() {
       // Booking confirmation to the booker and (when a member) the 2nd player.
       if (bookingDialog.confirmNow && bookingClubId) {
         const courtName = courtsData?.find((c: any) => c.id === bookingDialog.courtId)?.name
-          || `Court ${bookingDialog.courtId}`;
+          || "your court";
         const text = `Your court booking is confirmed: ${courtName} on ${dateStr} at ${bookingDialog.time}–${endTime}.`;
         try {
           await sendBookingMessage({

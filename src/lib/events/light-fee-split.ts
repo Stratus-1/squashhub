@@ -28,22 +28,16 @@ export function splitLightFeeCents(totalCents: number, payerCount: number): numb
  * Shares when visiting players (members of other clubs) played too. Everyone
  * ticked carries an equal share; members come first, as on the server, so
  * leftover cents land on the same people. Visiting players have no member
- * account at the host club, so the organiser carries their shares.
- *
- * When the event creator does not share in the fees (an account that does not
- * play, e.g. Misfits), nothing may land on the creator's account: the ticked
- * members carry the whole amount and visiting players carry nothing.
+ * account at the host club, so the organiser carries their shares, one line
+ * per player. A non-playing creator is simply absent from `memberCount`.
  */
-export function splitEventLightFees(totalCents: number, memberCount: number, guestCount: number, creatorShares = true): {
+export function splitEventLightFees(totalCents: number, memberCount: number, guestCount: number): {
   memberCents: number[];
   guestCents: number[];
   organiserGuestCents: number;
 } {
   const members = Math.max(0, memberCount);
   const guests = Math.max(0, guestCount);
-  if (!creatorShares) {
-    return { memberCents: splitLightFeeCents(totalCents, members), guestCents: Array.from({ length: guests }, () => 0), organiserGuestCents: 0 };
-  }
   const shares = splitLightFeeCents(totalCents, members + guests);
   const memberCents = shares.slice(0, members);
   const guestCents = shares.slice(members);

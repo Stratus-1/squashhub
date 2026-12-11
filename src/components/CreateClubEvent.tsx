@@ -2664,8 +2664,8 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
                     </div>
                     <p className="text-[11px] text-muted-foreground">
                       {form.creator_shares_light_fees
-                        ? "After the event you confirm who played; the light fees for all the courts are then added up and shared equally among them. Nothing is charged before that, and with nobody ticked you pay."
-                        : "You do not play, so you are never charged. After the event you confirm who played; the light fees for all the courts are added up and shared equally among the members you tick."}
+                        ? "After the event you confirm who played; the light fees for all the courts are then added up and shared equally among them. Nothing is charged before that, and with nobody ticked you pay. Visiting players' shares go onto your account, one line per player."
+                        : "You do not pay a player's share. After the event you confirm who played; the fees are shared equally among everyone ticked. Visiting players' shares still go onto your account, one line per player, for you to collect from them."}
                     </p>
                   </>
                 )}

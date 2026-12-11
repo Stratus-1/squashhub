@@ -547,3 +547,7 @@
 ## Visiting players at events (Willem, 11 Dec 2026)
 - [x] Add players from other clubs to an event by name (Name – Club); "Who played?" shares light fees among members and visiting players, each visiting share charged to the organiser with a per-player record. Rolled-back trial passed.
 - [x] Email invitations with a no-login Accept / Decline link per event day, sent only on the organiser's button; replies show on the event page and pre-tick "Who played?". Rolled-back trial of link, accept and decline passed; no real email sent yet. Willem to press "Send a test copy to me" first. Needs publishing.
+
+## Event creator does not share light fees (Willem, 11 Dec 2026)
+- [x] Add the Event creator shares in the fees switch, saved per event; when off, the creator is omitted from attendance and cannot be charged a player's share.
+- [x] Finished the chosen visitor rule: visiting players share equally, with each visiting share charged separately to the creator's account; creator pays no share of his own. Signed-in mixed trial (2 members + 2 visitors: R47.25 each) and visitor-only trial (2 × R94.50 to creator) passed; creator tick refused, all test data removed. Ten focused tests and stubbed mixed/visitor-only browser checks passed. The Misfits account's own event is switched off; Johann's separate event is unchanged. Needs publishing.

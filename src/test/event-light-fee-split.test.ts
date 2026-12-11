@@ -37,11 +37,19 @@ describe("sharing an event day's light fee after attendance is confirmed", () =>
     expect(split.organiserGuestCents).toBe(10000);
   });
 
-  it("never charges a creator who does not share: the ticked members carry everything, visiting players nothing", () => {
-    // Misfits (an account, not a player) created the event: R189, 4 members and 2 visiting players played.
-    const split = splitEventLightFees(18900, 4, 2, false);
-    expect(split.memberCents).toEqual([4725, 4725, 4725, 4725]);
-    expect(split.guestCents).toEqual([0, 0]);
-    expect(split.organiserGuestCents).toBe(0);
+  it("gives a non-playing creator no share, but charges both visiting players' R31.50 shares to his account", () => {
+    // Misfits created the event but is absent from the 4 ticked members; 2 visiting players also played.
+    const split = splitEventLightFees(18900, 4, 2);
+    expect(split.memberCents).toEqual([3150, 3150, 3150, 3150]);
+    expect(split.guestCents).toEqual([3150, 3150]);
+    expect(split.organiserGuestCents).toBe(6300);
+    expect(split.memberCents.length).toBe(4);
+  });
+
+  it("allows only visiting players to be ticked and puts the whole total on the creator's account per player", () => {
+    const split = splitEventLightFees(10000, 0, 2);
+    expect(split.memberCents).toEqual([]);
+    expect(split.guestCents).toEqual([5000, 5000]);
+    expect(split.organiserGuestCents).toBe(10000);
   });
 });

@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { ListTree, Plus, Pencil, Trash2, BookOpen } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { byLabel } from "@/lib/finance/sort-label";
 import { useClubGLAccounts, useClubGLAccountMutations, ACCOUNT_CATEGORY_CHOICES, categoryLabel, accountCategoryPatch, type AccountCategoryChoice, type ClubGLAccount, type GLCategory } from "@/hooks/use-club-gl-accounts";
 
 type AccountMeta = { label: string; type: "BS" | "IS"; category: GLCategory; normal: "Dr" | "Cr" };
@@ -118,38 +119,7 @@ export function ChartOfAccountsPanel({ clubId, accounts, getBalance, getCustomBa
       {CATEGORIES.map((category) => {
         const std = standardKeys.filter((a) => accounts[a].category === category);
         const custom = customAccounts.filter((a) => (a.reporting_category ?? a.category) === category);
-        return (
-          <div key={category}>
-            <h4 className={cn("text-xs font-bold uppercase tracking-wider mb-2", categoryColor[category] ?? "text-destructive")}>{categoryLabel(category)}</h4>
-            <div className="border rounded-lg overflow-x-auto mb-3">
-              <div className="grid min-w-[540px] grid-cols-[minmax(180px,1fr)_45px_50px_120px_64px] gap-1 px-3 py-1.5 bg-muted/60 border-b text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                <span>Account</span>
-                <span>Type</span>
-                <span>Normal</span>
-                <span className="text-right">Balance</span>
-                <span />
-              </div>
-
-              {std.map((account) => {
-                const meta = accounts[account];
-                const balance = getBalance(account);
-                return (
-                  <div key={account} className="grid min-w-[540px] grid-cols-[minmax(180px,1fr)_45px_50px_120px_64px] gap-1 px-3 py-2 text-xs items-center border-b last:border-b-0">
-                    <span className="font-medium break-words min-w-0">{meta.label}</span>
-                    <Badge variant="outline" className="text-[10px] w-fit">{meta.type}</Badge>
-                    <span className="text-[10px] text-muted-foreground">{meta.normal}</span>
-                    <button type="button" onClick={() => onAccountReport?.(account)} title={`Open the ${meta.label} report`} className={cn("text-right tabular-nums font-medium underline decoration-dotted underline-offset-2 hover:decoration-solid",
-                      balance > 0 ? (meta.category === "Expense" ? "text-destructive" : "text-green-600") :
-                      balance < 0 ? "text-destructive" : "text-muted-foreground"
-                    )}>
-                      {money(Math.abs(balance))}{balance < 0 ? " Cr" : balance > 0 ? " Dr" : ""}
-                    </button>
-                    <span />
-                  </div>
-                );
-              })}
-
-              {custom.map((acc) => {
+        const renderCustom = (acc: ClubGLAccount) => {
                 const balance = getCustomBalance(acc.id);
                 const normal: "Dr" | "Cr" = acc.category === "Asset" || acc.category === "Expense" ? "Dr" : "Cr";
                 return (
@@ -175,6 +145,43 @@ export function ChartOfAccountsPanel({ clubId, accounts, getBalance, getCustomBa
                         <Trash2 className="w-3 h-3" />
                       </Button>
                     </span>
+                  </div>
+                );
+        };
+        // One alphabetical list per section: standard and club-made accounts together.
+        const rows = byLabel([
+          ...std.map((key) => ({ label: accounts[key].label, key, custom: null as ClubGLAccount | null })),
+          ...custom.map((acc) => ({ label: acc.name, key: "", custom: acc as ClubGLAccount | null })),
+        ]);
+        return (
+          <div key={category}>
+            <h4 className={cn("text-xs font-bold uppercase tracking-wider mb-2", categoryColor[category] ?? "text-destructive")}>{categoryLabel(category)}</h4>
+            <div className="border rounded-lg overflow-x-auto mb-3">
+              <div className="grid min-w-[540px] grid-cols-[minmax(180px,1fr)_45px_50px_120px_64px] gap-1 px-3 py-1.5 bg-muted/60 border-b text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                <span>Account</span>
+                <span>Type</span>
+                <span>Normal</span>
+                <span className="text-right">Balance</span>
+                <span />
+              </div>
+
+              {rows.map((row) => {
+                if (row.custom) return renderCustom(row.custom);
+                const account = row.key;
+                const meta = accounts[account];
+                const balance = getBalance(account);
+                return (
+                  <div key={account} className="grid min-w-[540px] grid-cols-[minmax(180px,1fr)_45px_50px_120px_64px] gap-1 px-3 py-2 text-xs items-center border-b last:border-b-0">
+                    <span className="font-medium break-words min-w-0">{meta.label}</span>
+                    <Badge variant="outline" className="text-[10px] w-fit">{meta.type}</Badge>
+                    <span className="text-[10px] text-muted-foreground">{meta.normal}</span>
+                    <button type="button" onClick={() => onAccountReport?.(account)} title={`Open the ${meta.label} report`} className={cn("text-right tabular-nums font-medium underline decoration-dotted underline-offset-2 hover:decoration-solid",
+                      balance > 0 ? (meta.category === "Expense" ? "text-destructive" : "text-green-600") :
+                      balance < 0 ? "text-destructive" : "text-muted-foreground"
+                    )}>
+                      {money(Math.abs(balance))}{balance < 0 ? " Cr" : balance > 0 ? " Dr" : ""}
+                    </button>
+                    <span />
                   </div>
                 );
               })}

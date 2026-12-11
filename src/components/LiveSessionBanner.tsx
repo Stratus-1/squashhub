@@ -105,16 +105,18 @@ export function LiveSessionBanner() {
 
   // Active light sessions
   const { data: activeSessions = [], refetch: refetchSessions } = useQuery<LightSession[]>({
-    queryKey: ["live-light-sessions", user?.id],
+    // Only this club's sessions: a login that belongs to several clubs must not see another club's lights here.
+    queryKey: ["live-light-sessions", user?.id, club?.id],
     queryFn: async () => {
       const { data, error } = await fromExt("light_sessions")
         .select("id, booking_id, court_id, started_at, fee_per_hour, status")
         .eq("user_id", user!.id)
+        .eq("club_id", club!.id)
         .eq("status", "active");
       if (error) throw error;
       return (data || []) as LightSession[];
     },
-    enabled: !!user,
+    enabled: !!user && !!club?.id,
     refetchInterval: 30000,
   });
 

@@ -835,16 +835,18 @@ export default function Bookings() {
 
   // Active light sessions for the current user
   const { data: myActiveLightSessions = [], refetch: refetchSessions } = useQuery({
-    queryKey: ["my-active-light-sessions", user?.id],
+    // Only this club's sessions: a login that belongs to several clubs must not see another club's lights here.
+    queryKey: ["my-active-light-sessions", user?.id, myClub?.id],
     queryFn: async () => {
       const { data, error } = await fromExt("light_sessions")
         .select("id, booking_id, court_id, started_at, fee_per_hour, status")
         .eq("user_id", user!.id)
+        .eq("club_id", myClub!.id)
         .eq("status", "active");
       if (error) throw error;
       return data || [];
     },
-    enabled: !!user,
+    enabled: !!user && !!myClub?.id,
     refetchInterval: 30000,
   });
   // Admin manual lights: the lights currently on for the booking that is open.

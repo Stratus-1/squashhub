@@ -4691,6 +4691,13 @@
       "when": 1797008075891,
       "tag": "0669_event_visitor_invitees_charged_to_organiser",
       "breakpoints": true
+    },
+    {
+      "idx": 670,
+      "version": "7",
+      "when": 1797009230724,
+      "tag": "0670_csir_member_numbers_continue_club_sequence",
+      "breakpoints": true
     }
   ]
 }

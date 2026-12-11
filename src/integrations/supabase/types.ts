@@ -10966,6 +10966,7 @@ export type Database = {
           member_fee_annual: number | null
           member_fee_due_month: number | null
           member_number_length: number | null
+          member_number_plain: boolean
           member_number_prefix: string | null
           member_number_start: number | null
           min_booking_balance: number | null
@@ -11154,6 +11155,7 @@ export type Database = {
           member_fee_annual?: number | null
           member_fee_due_month?: number | null
           member_number_length?: number | null
+          member_number_plain?: boolean
           member_number_prefix?: string | null
           member_number_start?: number | null
           min_booking_balance?: number | null
@@ -11341,6 +11343,7 @@ export type Database = {
           member_fee_annual?: number | null
           member_fee_due_month?: number | null
           member_number_length?: number | null
+          member_number_plain?: boolean
           member_number_prefix?: string | null
           member_number_start?: number | null
           min_booking_balance?: number | null

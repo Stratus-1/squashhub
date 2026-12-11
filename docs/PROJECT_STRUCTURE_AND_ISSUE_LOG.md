@@ -5895,3 +5895,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Emails are filled in a separate statement for the blank rows only: putting `email` in the main UPDATE would fire `auto_link_member_on_email_change` for every member.
 - Not changed: 67 list people not on SquashHub (not added), 13 active SquashHub members not on the list (keep CSI numbers, no category), balances on the list, join dates. Life Members (Elydia Mulder, John McLachlan) and Contracted Player (Brian Mncube) stay without a category (Willem's choice, 11 Dec 2026; he sets it later). CSIR had no fee rows, so no fee was raised or changed. New members still get the next CSI number (`member_number_prefix` = CSI; `assign_club_member_number` refills an empty prefix).
 - Verified in the signed-in CSIR member list (new numbers and categories shown, no page errors).
+
+### 11 Dec 2026 — Test light-fee lines left on Misfits, Adele du Rand and Bernard Welters
+- Symptom (Willem): odd "Court lights – MisFits Doubles (11 Dec 2026)" debits on the Misfits account statement.
+- Cause: the live trials of `event_lights_settle` earlier that day (10:08–10:09 UTC) were cleaned up in settlements, guest shares and guests, but `event_lights_settle` posts straight to `club_journal_entries` (no `member_credit_transactions` row), and those 12 lines (6 journal refs) were not removed: Misfits 2 × R47.25 + 2 × R94.50, Adele du Rand R47.25, Bernard Welters R47.25. The earlier "read back as zero" check did not look at the ledger.
+- Fix: the 12 lines deleted by journal ref with `app.ledger_note`; `club_journal_entry_changes` holds the 12 deletes with the note. Misfits is back to R199 credit. No other club or member has lines from the trial; no settlements, guest shares, fee rows or notices remain.
+- Lesson: never trial a charging function against real member accounts; when a trial must touch live data, clean up by journal ref and read back `club_journal_entries` as well.

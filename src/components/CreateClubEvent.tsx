@@ -246,6 +246,7 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
     /** Only when the organiser explicitly asks for it does saving send messages. */
     notify_on_change: false,
     light_fee_split: "creator",
+    creator_shares_light_fees: true,
     is_club_booking: false,
     booking_member_ids: [] as string[],
     reserve_courts: "" as "" | "yes" | "no",
@@ -743,6 +744,7 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
         booked_by_member_id: null,
         recurrence: form.recurrence,
         light_fee_split: form.light_fee_split,
+        creator_shares_light_fees: form.light_fee_split === "attendees" ? form.creator_shares_light_fees : true,
         reminder_hours: parseInt(form.reminder_hours),
         num_instances: form.recurrence === "once" ? 1 : form.num_instances,
         notify_push: form.notify_push,
@@ -1365,6 +1367,7 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
       allow_self_join: e.allow_self_join ?? false,
       notify_on_change: false,
       light_fee_split: e.light_fee_split || "creator",
+      creator_shares_light_fees: e.creator_shares_light_fees !== false,
       is_club_booking: e.is_club_booking || false,
       booking_member_ids: [],
       reserve_courts: courtIds.length > 0 ? "yes" : "no",
@@ -1427,6 +1430,7 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
         is_club_booking: adminBypass,
         recurrence: form.recurrence,
         light_fee_split: form.light_fee_split,
+        creator_shares_light_fees: form.light_fee_split === "attendees" ? form.creator_shares_light_fees : true,
         reminder_hours: parseInt(form.reminder_hours),
         num_instances: form.recurrence === "once" ? 1 : form.num_instances,
         notify_push: form.notify_push,
@@ -1781,6 +1785,7 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
       allow_self_join: false,
       notify_on_change: false,
       light_fee_split: "creator",
+      creator_shares_light_fees: true,
       is_club_booking: false,
       booking_member_ids: selfId ? [selfId] : [],
       reserve_courts: "",
@@ -2650,9 +2655,19 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
                   </SelectContent>
                 </Select>
                 {form.light_fee_split === "attendees" && (
-                  <p className="text-[11px] text-muted-foreground">
-                    After the event you confirm who played; the light fees for all the courts are then added up and shared equally among them. Nothing is charged before that, and with nobody ticked you pay.
-                  </p>
+                  <>
+                    <div className="flex items-center justify-between gap-3 rounded-md border border-border p-2">
+                      <Label htmlFor="creator-shares-light-fees" className="text-xs font-medium">Event creator shares in the fees</Label>
+                      <Switch id="creator-shares-light-fees" data-testid="creator-shares-light-fees"
+                        checked={form.creator_shares_light_fees}
+                        onCheckedChange={(v) => setForm((f) => ({ ...f, creator_shares_light_fees: v }))} />
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      {form.creator_shares_light_fees
+                        ? "After the event you confirm who played; the light fees for all the courts are then added up and shared equally among them. Nothing is charged before that, and with nobody ticked you pay."
+                        : "You do not play, so you are never charged. After the event you confirm who played; the light fees for all the courts are added up and shared equally among the members you tick."}
+                    </p>
+                  </>
                 )}
                 {form.light_fee_split === "creator" && (
                   <p className="text-[11px] text-muted-foreground">

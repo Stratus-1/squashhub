@@ -4635,6 +4635,20 @@
       "when": 1796982199854,
       "tag": "0661_club_offline_devices_for_members",
       "breakpoints": true
+    },
+    {
+      "idx": 662,
+      "version": "7",
+      "when": 1796982742507,
+      "tag": "0662_event_creator_shares_light_fees",
+      "breakpoints": true
+    },
+    {
+      "idx": 663,
+      "version": "7",
+      "when": 1796982839553,
+      "tag": "0663_event_creator_not_sharing_carries_visitors",
+      "breakpoints": true
     }
   ]
 }

@@ -16,7 +16,7 @@ interface AttendanceMember { member_id: string; name: string; status: string }
 interface AttendanceGuest { guest_id: string; name: string; club_name: string; status?: string }
 interface Attendance {
   instance_id: string; title: string; date: string; total: number; lights_on: boolean; settled: boolean;
-  organiser_member_id: string | null; organiser_name: string | null; members: AttendanceMember[]; guests?: AttendanceGuest[];
+  organiser_member_id: string | null; organiser_name: string | null; creator_shares?: boolean; members: AttendanceMember[]; guests?: AttendanceGuest[];
 }
 
 const dayLabel = (date: string) => format(new Date(`${date}T12:00:00`), "EEE d MMM yyyy");
@@ -64,17 +64,20 @@ export function EventLightsAttendancePrompt({ clubId }: { clubId: string | null 
   }, [attendance]);
 
   const guests = attendance?.guests || [];
-  const organiserPays = ticked.size === 0 && tickedGuests.size === 0;
+  // Off for an account that does not play (e.g. Misfits): the creator is never charged.
+  const creatorShares = attendance?.creator_shares !== false;
+  const organiserPays = creatorShares && ticked.size === 0 && tickedGuests.size === 0;
   const hasOrganiser = !!attendance?.organiser_member_id;
   // Nobody ticked: the organiser alone carries the full amount.
   const split = useMemo(
-    () => splitEventLightFees(Math.round((attendance?.total || 0) * 100), organiserPays ? 1 : ticked.size, tickedGuests.size),
-    [attendance?.total, organiserPays, ticked.size, tickedGuests.size],
+    () => splitEventLightFees(Math.round((attendance?.total || 0) * 100), organiserPays ? 1 : ticked.size, tickedGuests.size, creatorShares),
+    [attendance?.total, organiserPays, ticked.size, tickedGuests.size, creatorShares],
   );
-  const shares = [...split.memberCents, ...split.guestCents];
+  const shares = creatorShares ? [...split.memberCents, ...split.guestCents] : split.memberCents;
+  const noMemberTicked = !creatorShares && ticked.size === 0;
   const played = ticked.size + tickedGuests.size;
   const blocked = !attendance || attendance.lights_on || attendance.settled
-    || (organiserPays && !hasOrganiser) || (tickedGuests.size > 0 && !hasOrganiser);
+    || noMemberTicked || (organiserPays && !hasOrganiser) || (creatorShares && tickedGuests.size > 0 && !hasOrganiser);
 
   const submit = async () => {
     if (!openId) return;
@@ -82,7 +85,7 @@ export function EventLightsAttendancePrompt({ clubId }: { clubId: string | null 
     try {
       const { error } = await (supabase.rpc as any)("event_lights_settle", { _instance_id: openId, _attended: Array.from(ticked), _attended_guests: Array.from(tickedGuests) });
       if (error) throw error;
-      toast.success(organiserPays ? "Light fees charged to the organiser." : `Light fees shared among ${played} player${played === 1 ? "" : "s"}.`);
+      toast.success(organiserPays ? "Light fees charged to the organiser." : !creatorShares ? `Light fees shared among ${ticked.size} member${ticked.size === 1 ? "" : "s"}.` : `Light fees shared among ${played} player${played === 1 ? "" : "s"}.`);
       setOpenId(null);
       queryClient.invalidateQueries({ queryKey: ["event-lights-pending"] });
       queryClient.invalidateQueries({ queryKey: ["event-guest-light-fees"] });
@@ -184,6 +187,19 @@ export function EventLightsAttendancePrompt({ clubId }: { clubId: string | null 
               <div className="rounded-xl bg-muted/50 p-3 text-xs space-y-1" data-testid="event-lights-summary">
                 {attendance.lights_on ? (
                   <p>The court lights for this event are still on. Come back once they are off.</p>
+                ) : noMemberTicked ? (
+                  <p data-testid="event-lights-creator-excluded">The event creator does not share in this event's light fees. Tick at least one member who played.</p>
+                ) : !creatorShares ? (
+                  <>
+                    <p>
+                      <strong>{ticked.size}</strong> member{ticked.size === 1 ? "" : "s"} · <strong>{money((shares[shares.length - 1] || 0) / 100)}</strong> each
+                      {shares[0] !== shares[shares.length - 1] ? " (a cent more for some, so it adds up exactly)" : ""}
+                    </p>
+                    <p data-testid="event-lights-creator-excluded">
+                      The event creator{attendance.organiser_name ? ` (${attendance.organiser_name})` : ""} does not share in the fees and is not charged.
+                      {tickedGuests.size > 0 ? ` The ${tickedGuests.size} visiting player${tickedGuests.size === 1 ? "" : "s"} ticked ${tickedGuests.size === 1 ? "is" : "are"} not charged either; the members carry the full amount.` : ""}
+                    </p>
+                  </>
                 ) : organiserPays ? (
                   attendance.organiser_member_id ? (
                     <p>Nobody is ticked, so the organiser{attendance.organiser_name ? ` (${attendance.organiser_name})` : ""} pays the full <strong>{money(attendance.total)}</strong>.</p>

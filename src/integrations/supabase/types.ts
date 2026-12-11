@@ -7700,6 +7700,7 @@ export type Database = {
           club_id: string
           created_at: string
           created_by: string
+          creator_shares_light_fees: boolean
           day_of_week: number
           description: string | null
           end_time: string
@@ -7729,6 +7730,7 @@ export type Database = {
           club_id: string
           created_at?: string
           created_by: string
+          creator_shares_light_fees?: boolean
           day_of_week: number
           description?: string | null
           end_time: string
@@ -7757,6 +7759,7 @@ export type Database = {
           club_id?: string
           created_at?: string
           created_by?: string
+          creator_shares_light_fees?: boolean
           day_of_week?: number
           description?: string | null
           end_time?: string

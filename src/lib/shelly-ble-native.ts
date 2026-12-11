@@ -21,6 +21,9 @@ import {
 import {
   BLE_EXCHANGE_TIMEOUT_MS,
   BLE_OP_TIMEOUT_MS,
+  BLE_POST_CONNECT_SETTLE_MS,
+  BLE_PRE_COMMAND_ATTEMPTS,
+  BLE_RECONNECT_PAUSE_MS,
   BLE_SETTLE_MS,
   chunkPayload,
   delay,
@@ -58,75 +61,86 @@ export async function pulseShellyBleNative(params: BlePulseParams): Promise<void
     console.warn(`[shelly-ble-native] connected device ${device.name} does not match tail ${tail}`);
   }
 
-  await connectWithRetry(
-    () => BleClient.connect(device.deviceId, undefined, { timeout: BLE_CONNECT_TIMEOUT_MS }),
-    () => BleClient.disconnect(device.deviceId),
-  );
-  try {
-    const rpc: ShellyRpcRequest = {
-      id: 1,
-      src: "squashhub",
-      method: "Switch.Set",
-      params: {
-        id: params.channel ?? 0,
-        on: (params.turn ?? "on") === "on",
-        // pulseMs 0 = stay switched (lights on/off); otherwise auto-release.
-        ...(params.pulseMs === 0 ? {} : { toggle_after: Math.max(1, Math.round((params.pulseMs ?? 3000) / 1000)) }),
-      },
-    };
-    const exchange = async (encoded: Uint8Array): Promise<Uint8Array> => {
-      const run = async () => {
-        await withBleTimeout(
-          () => BleClient.write(
-            device.deviceId,
-            SHELLY_RPC_SERVICE,
-            SHELLY_RPC_TXCTL,
-            bytesToDv(encodeFrameLength(encoded.byteLength)),
-          ),
-          BLE_OP_TIMEOUT_MS,
-          "sending frame length",
-        );
-        await delay(BLE_SETTLE_MS);
+  const rpc: ShellyRpcRequest = {
+    id: 1,
+    src: "squashhub",
+    method: "Switch.Set",
+    params: {
+      id: params.channel ?? 0,
+      on: (params.turn ?? "on") === "on",
+      // pulseMs 0 = stay switched (lights on/off); otherwise auto-release.
+      ...(params.pulseMs === 0 ? {} : { toggle_after: Math.max(1, Math.round((params.pulseMs ?? 3000) / 1000)) }),
+    },
+  };
 
-        for (const chunk of chunkPayload(encoded)) {
+  // Same rule as the web route: the session is reopened only while no command
+  // byte has been sent; once one is sent a failure is final, never replayed.
+  for (let attempt = 1; ; attempt += 1) {
+    let commandStarted = false;
+    await connectWithRetry(
+      () => BleClient.connect(device.deviceId, undefined, { timeout: BLE_CONNECT_TIMEOUT_MS }),
+      () => BleClient.disconnect(device.deviceId),
+    );
+    try {
+      await delay(BLE_POST_CONNECT_SETTLE_MS);
+      const exchange = async (encoded: Uint8Array): Promise<Uint8Array> => {
+        const run = async () => {
           await withBleTimeout(
-            () => BleClient.writeWithoutResponse(
+            () => BleClient.write(
               device.deviceId,
               SHELLY_RPC_SERVICE,
-              SHELLY_RPC_DATA,
-              bytesToDv(chunk),
+              SHELLY_RPC_TXCTL,
+              bytesToDv(encodeFrameLength(encoded.byteLength)),
             ),
             BLE_OP_TIMEOUT_MS,
-            "sending command",
+            "sending frame length",
           );
-          await delay(5);
-        }
-        await delay(BLE_SETTLE_MS);
+          await delay(BLE_SETTLE_MS);
 
-        const responseLength = await pollResponseLength(async () => {
-          const value = await withBleTimeout(
-            () => BleClient.read(device.deviceId, SHELLY_RPC_SERVICE, SHELLY_RPC_RXCTL),
-            BLE_OP_TIMEOUT_MS,
-            "reading reply length",
-          );
-          return dataViewToBytes(value);
-        });
+          for (const chunk of chunkPayload(encoded)) {
+            commandStarted = true;
+            await withBleTimeout(
+              () => BleClient.writeWithoutResponse(
+                device.deviceId,
+                SHELLY_RPC_SERVICE,
+                SHELLY_RPC_DATA,
+                bytesToDv(chunk),
+              ),
+              BLE_OP_TIMEOUT_MS,
+              "sending command",
+            );
+            await delay(5);
+          }
+          await delay(BLE_SETTLE_MS);
 
-        return readResponseBody(responseLength, async () => {
-          const value = await withBleTimeout(
-            () => BleClient.read(device.deviceId, SHELLY_RPC_SERVICE, SHELLY_RPC_DATA),
-            BLE_OP_TIMEOUT_MS,
-            "reading reply",
-          );
-          return dataViewToBytes(value);
-        });
+          const responseLength = await pollResponseLength(async () => {
+            const value = await withBleTimeout(
+              () => BleClient.read(device.deviceId, SHELLY_RPC_SERVICE, SHELLY_RPC_RXCTL),
+              BLE_OP_TIMEOUT_MS,
+              "reading reply length",
+            );
+            return dataViewToBytes(value);
+          });
+
+          return readResponseBody(responseLength, async () => {
+            const value = await withBleTimeout(
+              () => BleClient.read(device.deviceId, SHELLY_RPC_SERVICE, SHELLY_RPC_DATA),
+              BLE_OP_TIMEOUT_MS,
+              "reading reply",
+            );
+            return dataViewToBytes(value);
+          });
+        };
+        return withBleTimeout(run, BLE_EXCHANGE_TIMEOUT_MS, "waiting for the Shelly to answer");
       };
-      return withBleTimeout(run, BLE_EXCHANGE_TIMEOUT_MS, "waiting for the Shelly to answer");
-    };
 
-    await executeShellyRpc(rpc, params.password, exchange);
-
-  } finally {
-    try { await BleClient.disconnect(device.deviceId); } catch { /* ignore */ }
+      await executeShellyRpc(rpc, params.password, exchange);
+      return;
+    } catch (err) {
+      if (commandStarted || attempt >= BLE_PRE_COMMAND_ATTEMPTS) throw err;
+    } finally {
+      try { await BleClient.disconnect(device.deviceId); } catch { /* ignore */ }
+    }
+    await delay(BLE_RECONNECT_PAUSE_MS);
   }
 }

@@ -48,6 +48,8 @@ export async function withBleTimeout<T>(
     ]);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
+    // An inner step already named itself; wrapping it again only repeats the advice.
+    if (/^Bluetooth (failed|timed out) \(/.test(message)) throw err;
     if (/GATT/i.test(message)) {
       throw new Error(`Bluetooth failed (${label}): ${message} Close other apps connected to the Shelly and try again nearby. The relay action was not confirmed.`);
     }
@@ -56,6 +58,13 @@ export async function withBleTimeout<T>(
     if (timer) clearTimeout(timer);
   }
 }
+
+/** ms to let a fresh connection settle before the first write; phones often refuse a write sent straight after connecting. */
+export const BLE_POST_CONNECT_SETTLE_MS = 300;
+/** Whole-session tries allowed while no command byte has been sent yet. */
+export const BLE_PRE_COMMAND_ATTEMPTS = 3;
+/** Pause before reconnecting after a refused pre-command step. */
+export const BLE_RECONNECT_PAUSE_MS = 700;
 
 /** ms budget for opening the Bluetooth connection or listing its services. */
 export const BLE_CONNECT_TIMEOUT_MS = 12000;

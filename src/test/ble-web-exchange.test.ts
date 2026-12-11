@@ -4,7 +4,7 @@ import { SHELLY_RPC_DATA, SHELLY_RPC_RXCTL } from "@/lib/shelly-ble-rpc";
 
 afterEach(() => vi.unstubAllGlobals());
 
-function relay(failAt?: "services" | "command") {
+function relay(failAt?: "services" | "command", lengthFailures = 0) {
   const reply = new TextEncoder().encode(JSON.stringify({ id: 1, result: {} }));
   const length = new ArrayBuffer(4);
   new DataView(length).setUint32(0, reply.length);
@@ -16,7 +16,9 @@ function relay(failAt?: "services" | "command") {
     writeValueWithoutResponse: vi.fn(async (): Promise<void> => { throw new Error("GATT Error Unknown."); }),
     readValue: vi.fn(async () => new DataView(reply.buffer)),
   };
-  const control = { writeValue: vi.fn(async () => {}) };
+  const control = { writeValue: vi.fn(async () => {
+    if (lengthFailures > 0) { lengthFailures -= 1; throw new Error("GATT Error Unknown."); }
+  }) };
   const server = {
     disconnect: vi.fn(),
     getPrimaryService: vi.fn(async () => {
@@ -45,8 +47,24 @@ describe("Web Bluetooth Shelly exchange", () => {
     await expect(pulseShellyBle({ mac: "AABBCC" })).rejects.toThrow(
       step === "services" ? /reading the Shelly's Bluetooth services/ : /sending command/,
     );
-    expect(r.server.disconnect).toHaveBeenCalledOnce();
+    // Nothing was sent when the services step fails, so the session is reopened; a failed command is final.
+    expect(r.server.disconnect).toHaveBeenCalledTimes(step === "command" ? 1 : 3);
     expect(r.data.writeValueWithResponse).toHaveBeenCalledTimes(step === "command" ? 1 : 0);
+  });
+  it("reconnects when the first write is refused before any command byte, then sends the command once", async () => {
+    const r = relay(undefined, 2);
+    await expect(pulseShellyBle({ mac: "AABBCC" })).resolves.toBeUndefined();
+    expect(r.control.writeValue).toHaveBeenCalledTimes(3);
+    expect(r.server.disconnect).toHaveBeenCalledTimes(3);
+    const sent = r.data.writeValueWithResponse.mock.calls.map((c: any[]) => new TextDecoder().decode(c[0])).join("");
+    expect(sent.match(/Switch\.Set/g)).toHaveLength(1);
+  });
+  it("names the refused step once after the last try, without sending the command", async () => {
+    const r = relay(undefined, 9);
+    const err: Error = await pulseShellyBle({ mac: "AABBCC" }).catch((e) => e);
+    expect(err.message).toMatch(/sending frame length/);
+    expect(err.message.match(/Bluetooth failed/g)).toHaveLength(1);
+    expect(r.data.writeValueWithResponse).not.toHaveBeenCalled();
   });
   it("keeps unacknowledged writes for a relay that advertises them and still requires a reply", async () => {
     const r = relay();

@@ -31,6 +31,9 @@ import {
   BLE_CONNECT_TIMEOUT_MS,
   BLE_EXCHANGE_TIMEOUT_MS,
   BLE_OP_TIMEOUT_MS,
+  BLE_POST_CONNECT_SETTLE_MS,
+  BLE_PRE_COMMAND_ATTEMPTS,
+  BLE_RECONNECT_PAUSE_MS,
   BLE_SETTLE_MS,
   chunkPayload,
   connectWithRetry,
@@ -195,68 +198,80 @@ export async function pulseShellyBle(params: BlePulseParams): Promise<void> {
     console.warn(`[shelly-ble] connected device ${device.name} does not match tail ${tail}`);
   }
 
-  const server: any = await connectWithRetry(
-    () => device.gatt.connect(),
-    () => device.gatt.disconnect(),
-  );
-  try {
-    const { dataChar, txCtl, rxCtl } = await withBleTimeout(async () => {
-      const service = await server.getPrimaryService(SHELLY_RPC_SERVICE);
-      return {
-        dataChar: await service.getCharacteristic(SHELLY_RPC_DATA),
-        txCtl: await service.getCharacteristic(SHELLY_RPC_TXCTL),
-        rxCtl: await service.getCharacteristic(SHELLY_RPC_RXCTL),
-      };
-    }, BLE_CONNECT_TIMEOUT_MS, "reading the Shelly's Bluetooth services");
+  const rpc: ShellyRpcRequest = {
+    id: 1,
+    src: "squashhub",
+    method: "Switch.Set",
+    params: {
+      id: params.channel ?? 0,
+      on: (params.turn ?? "on") === "on",
+      // pulseMs 0 = stay switched (lights on/off); otherwise auto-release.
+      ...(params.pulseMs === 0 ? {} : { toggle_after: Math.max(1, Math.round((params.pulseMs ?? 3000) / 1000)) }),
+    },
+  };
 
-    const rpc: ShellyRpcRequest = {
-      id: 1,
-      src: "squashhub",
-      method: "Switch.Set",
-      params: {
-        id: params.channel ?? 0,
-        on: (params.turn ?? "on") === "on",
-        // pulseMs 0 = stay switched (lights on/off); otherwise auto-release.
-        ...(params.pulseMs === 0 ? {} : { toggle_after: Math.max(1, Math.round((params.pulseMs ?? 3000) / 1000)) }),
-      },
-    };
-    const exchange = async (encoded: Uint8Array): Promise<Uint8Array> => {
-      const run = async () => {
-        await withBleTimeout(
-          () => writeCharacteristic(txCtl, encodeFrameLength(encoded.byteLength)),
-          BLE_OP_TIMEOUT_MS,
-          "sending frame length",
-        );
-        // Give the device a moment to latch the length register.
-        await delay(BLE_SETTLE_MS);
+  // A phone often refuses the first write on a fresh connection. While no
+  // byte of the command has left the phone the relay cannot have acted, so the
+  // session is reopened and tried again. Once a command byte is sent, a
+  // failure is final: the command is never replayed.
+  for (let attempt = 1; ; attempt += 1) {
+    let commandStarted = false;
+    const server: any = await connectWithRetry(
+      () => device.gatt.connect(),
+      () => device.gatt.disconnect(),
+    );
+    try {
+      const { dataChar, txCtl, rxCtl } = await withBleTimeout(async () => {
+        const service = await server.getPrimaryService(SHELLY_RPC_SERVICE);
+        return {
+          dataChar: await service.getCharacteristic(SHELLY_RPC_DATA),
+          txCtl: await service.getCharacteristic(SHELLY_RPC_TXCTL),
+          rxCtl: await service.getCharacteristic(SHELLY_RPC_RXCTL),
+        };
+      }, BLE_CONNECT_TIMEOUT_MS, "reading the Shelly's Bluetooth services");
+      await delay(BLE_POST_CONNECT_SETTLE_MS);
 
-        for (const chunk of chunkPayload(encoded)) {
+      const exchange = async (encoded: Uint8Array): Promise<Uint8Array> => {
+        const run = async () => {
           await withBleTimeout(
-            () => writeCharacteristic(dataChar, chunk),
+            () => writeCharacteristic(txCtl, encodeFrameLength(encoded.byteLength)),
             BLE_OP_TIMEOUT_MS,
-            "sending command",
+            "sending frame length",
           );
-          await delay(5);
-        }
-        await delay(BLE_SETTLE_MS);
+          // Give the device a moment to latch the length register.
+          await delay(BLE_SETTLE_MS);
 
-        const responseLength = await pollResponseLength(async () => {
-          const value = await withBleTimeout<DataView>(() => rxCtl.readValue(), BLE_OP_TIMEOUT_MS, "reading reply length");
-          return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
-        });
+          for (const chunk of chunkPayload(encoded)) {
+            commandStarted = true;
+            await withBleTimeout(
+              () => writeCharacteristic(dataChar, chunk),
+              BLE_OP_TIMEOUT_MS,
+              "sending command",
+            );
+            await delay(5);
+          }
+          await delay(BLE_SETTLE_MS);
 
-        return readResponseBody(responseLength, async () => {
-          const chunk = await withBleTimeout<DataView>(() => dataChar.readValue(), BLE_OP_TIMEOUT_MS, "reading reply");
-          return new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength);
-        });
+          const responseLength = await pollResponseLength(async () => {
+            const value = await withBleTimeout<DataView>(() => rxCtl.readValue(), BLE_OP_TIMEOUT_MS, "reading reply length");
+            return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+          });
 
+          return readResponseBody(responseLength, async () => {
+            const chunk = await withBleTimeout<DataView>(() => dataChar.readValue(), BLE_OP_TIMEOUT_MS, "reading reply");
+            return new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength);
+          });
+        };
+        return withBleTimeout(run, BLE_EXCHANGE_TIMEOUT_MS, "waiting for the Shelly to answer");
       };
-      return withBleTimeout(run, BLE_EXCHANGE_TIMEOUT_MS, "waiting for the Shelly to answer");
-    };
 
-    await executeShellyRpc(rpc, params.password, exchange);
-
-  } finally {
-    try { server.disconnect(); } catch { /* ignore */ }
+      await executeShellyRpc(rpc, params.password, exchange);
+      return;
+    } catch (err) {
+      if (commandStarted || attempt >= BLE_PRE_COMMAND_ATTEMPTS) throw err;
+    } finally {
+      try { server.disconnect(); } catch { /* ignore */ }
+    }
+    await delay(BLE_RECONNECT_PAUSE_MS);
   }
 }

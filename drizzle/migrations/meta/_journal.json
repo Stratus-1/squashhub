@@ -4628,6 +4628,13 @@
       "when": 1796980337843,
       "tag": "0660_light_session_relay_confirmation",
       "breakpoints": true
+    },
+    {
+      "idx": 661,
+      "version": "7",
+      "when": 1796982199854,
+      "tag": "0661_club_offline_devices_for_members",
+      "breakpoints": true
     }
   ]
 }

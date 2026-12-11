@@ -5869,3 +5869,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Finding: the every-minute `court-lights-sweep` already retried when Shelly Cloud reported a failure (no session is created, so the next minute tries again), but once Cloud acknowledged a command the session was treated as lit and never checked again.
 - Change (migration 0660): `light_sessions.relay_confirmed_at` / `relay_retry_count`; `court-lights/relay-confirm.ts` reads the relay output via Shelly Cloud status; unconfirmed sessions re-send switch-on (with the remaining booking time as auto-off) until the relay reports on. Offline = re-send, unreadable = wait. Test `src/test/court-light-relay-confirm.test.ts`. No real relay was switched in testing.
 
+### 11 Dec 2026 – Disconnected door switch showed no warning (Uitsig)
+- Request (Willem): the Uitsig door Shelly was disconnected, the home page showed nothing, and Gerhard should be emailed.
+- Finding: `iot-connectivity-monitor` did record the outage (offline 11:20, alert stamped 11:26 for Gerhard Fourie, email channel) but its state was readable by club admins only and shown only on the IoT alerts card; `alert_sent_at` was stamped even when no message went out.
+- Change (migration 0661): `club_offline_devices` RPC; Club Controls shows a red warning and "Not connected" under the door; live booking banner marks Open Door; an alert that reached no channel is retried on the next poll.
+- Not changed: Durbanville, Nelspruit and Riverside have no connection alerts switched on, so they are not watched.

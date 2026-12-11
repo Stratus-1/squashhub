@@ -4,6 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMyBookings } from "@/hooks/use-data";
 import { useMyClub, useIsClubAdmin } from "@/hooks/use-club";
+import { useOfflineDevices } from "@/hooks/use-offline-devices";
+import { mainDoorOffline } from "@/lib/offline-devices";
 import { useDoorProximity } from "@/hooks/use-door-proximity";
 import { useClubSecrets } from "@/hooks/use-club-secrets";
 import { supabase } from "@/integrations/supabase/client";
@@ -89,6 +91,9 @@ export function LiveSessionBanner() {
   const [now, setNow] = useState(() => new Date());
   const [actionLoading, setActionLoading] = useState(false);
   const [doorLoading, setDoorLoading] = useState(false);
+  // Connection watcher: tell the member up front when the door switch is not connected.
+  const { data: offlineDevices } = useOfflineDevices(club?.id);
+  const doorNotConnected = mainDoorOffline(offlineDevices);
   const [transferOpen, setTransferOpen] = useState<string | null>(null);
   const [confirmEndOpen, setConfirmEndOpen] = useState<string | null>(null);
 
@@ -440,6 +445,7 @@ export function LiveSessionBanner() {
                   >
                     <DoorOpen className="w-3.5 h-3.5" />
                     Open Door
+                    {doorNotConnected && <span className="font-semibold text-destructive" data-testid="banner-door-offline">· not connected</span>}
                   </Button>
                 )}
 

@@ -4,7 +4,9 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { DoorOpen, Loader2, MapPin, Power, ShieldCheck, Zap } from "lucide-react";
+import { AlertTriangle, DoorOpen, Loader2, MapPin, Power, ShieldCheck, Zap } from "lucide-react";
+import { useOfflineDevices } from "@/hooks/use-offline-devices";
+import { offlineDeviceWarnings, mainDoorOffline } from "@/lib/offline-devices";
 import { toast } from "sonner";
 import { offerBleRetry } from "@/lib/ble-retry-toast";
 import { cn } from "@/lib/utils";
@@ -49,6 +51,10 @@ export function DashboardDeviceControls({ className, compact = false }: { classN
   const courtLightsOn = useHasCapability("lights", clubId);
   const gate = useMemberAccessGate();
   const isClubAdmin = useIsClubAdmin();
+  const { data: offline } = useOfflineDevices(clubId);
+  const { data: offlineSecrets } = useClubSecrets(clubId);
+  const offlineWarnings = offlineDeviceWarnings(offline, !!(offlineSecrets as any)?.ble_fallback_enabled);
+  const doorOffline = mainDoorOffline(offline);
 
   const grouped = groupDevices((devices || []) as ClubDevice[]);
   // Dashboard actions are only for direct-access devices and staff gadgets.
@@ -95,6 +101,16 @@ export function DashboardDeviceControls({ className, compact = false }: { classN
         <h2 className="text-sm font-semibold font-heading">Club Controls</h2>
       </div>
 
+      {offlineWarnings.length > 0 && (
+        <div role="alert" data-testid="device-offline-warning"
+          className="flex items-start gap-2 rounded-md border border-destructive/60 bg-destructive/10 p-2 text-[12px] leading-snug text-foreground">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+          <div className="space-y-0.5">
+            {offlineWarnings.map((w) => <p key={w}>{w}</p>)}
+          </div>
+        </div>
+      )}
+
       <div className={compact ? "flex flex-wrap items-start gap-x-2 gap-y-2" : "space-y-3"}>
       {visibleGroups.map((group) => {
         const Icon = group.icon;
@@ -120,7 +136,7 @@ export function DashboardDeviceControls({ className, compact = false }: { classN
             </div>
 
             <div className={compact ? "contents" : "space-y-1.5"}>
-              {group.slug === "access" && door.available && <DoorRow door={door} compact={compact} />}
+              {group.slug === "access" && door.available && <DoorRow door={door} compact={compact} offline={doorOffline} />}
               {rows.map((device) => (
                 <DeviceRow key={device.id} device={device} clubId={clubId} compact={compact} />
               ))}
@@ -141,11 +157,11 @@ export function DashboardDeviceControls({ className, compact = false }: { classN
 }
 
 /** Main clubhouse door — geofence state, auto-unlock, admin remote override. */
-function DoorRow({ door, compact }: { door: DoorControl; compact: boolean }) {
+function DoorRow({ door, compact, offline = false }: { door: DoorControl; compact: boolean; offline?: boolean }) {
   const { proximity, nearDoor, adminOverride, loading, club } = door;
 
   if (compact) return (
-    <CompactDeviceButton name="Main door" action="Open" busy={loading} icon={DoorOpen} prominentDoor
+    <CompactDeviceButton name="Main door" action="Open" busy={loading} icon={DoorOpen} prominentDoor offline={offline}
       onActivate={() => door.openDoor("manual")} />
   );
 
@@ -159,7 +175,7 @@ function DoorRow({ door, compact }: { door: DoorControl; compact: boolean }) {
         )}
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium">Main door</p>
+        <p className="text-sm font-medium">Main door{offline && <span className="ml-1.5 text-[11px] font-semibold text-destructive">Not connected</span>}</p>
         <p className="text-xs text-muted-foreground">
           {adminOverride
             ? "Remote unlock (admin) — you're not at the club"
@@ -500,9 +516,9 @@ function DeviceRow({ device, clubId, compact }: { device: ClubDevice; clubId: st
  * grey = unreachable); momentary devices flash green briefly on success and
  * then return to rest — a door is never "on".
  */
-function CompactDeviceButton({ name, action, busy, icon: Icon, error, isOn, prominentDoor = false, onActivate }: {
+function CompactDeviceButton({ name, action, busy, icon: Icon, error, isOn, prominentDoor = false, offline = false, onActivate }: {
   name: string; action: string; busy: boolean; icon: typeof DoorOpen;
-  error?: string | null; isOn?: boolean; prominentDoor?: boolean; onActivate: () => Promise<void | boolean>;
+  error?: string | null; isOn?: boolean; prominentDoor?: boolean; offline?: boolean; onActivate: () => Promise<void | boolean>;
 }) {
   const [pressing, setPressing] = useState(false);
   const [justSucceeded, setJustSucceeded] = useState(false);
@@ -570,6 +586,7 @@ function CompactDeviceButton({ name, action, busy, icon: Icon, error, isOn, prom
         {name}
       </span>
       {unavailable && <span className="text-center text-[10px] leading-tight text-muted-foreground">Unavailable</span>}
+      {offline && !unavailable && <span className="text-center text-[10px] font-semibold leading-tight text-destructive">Not connected</span>}
     </div>
   );
 }

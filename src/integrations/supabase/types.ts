@@ -28205,6 +28205,14 @@ export type Database = {
         }[]
       }
       club_new_perms_on: { Args: { _club_id: string }; Returns: boolean }
+      club_offline_devices: {
+        Args: { _club_id: string }
+        Returns: {
+          is_main_door: boolean
+          label: string
+          offline_since: string
+        }[]
+      }
       club_peak_window: {
         Args: {
           _club: Omit<

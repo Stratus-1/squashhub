@@ -26,6 +26,8 @@ vi.mock("@/hooks/use-member-access-gate", () => ({
   }),
 }));
 
+vi.mock("@/hooks/use-offline-devices", () => ({ useOfflineDevices: () => ({ data: [] }) }));
+
 vi.mock("@/hooks/use-club-capabilities", () => ({
   useHasCapability: () => mocks.courtLightsOn,
 }));

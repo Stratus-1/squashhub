@@ -198,9 +198,15 @@ async function checkClub(admin: any, clubId: string, cfg: any) {
   let mails = 0;
   if (hasRecipient && toAlert.length) {
     const items = toAlert.map(({ t, since }) => `<li><b>${esc(t.labels.join(", "))}</b> (device ${esc(t.id)}) — offline since ${esc(fmt(since, tz))}</li>`).join("");
-    mails += total(await notify(admin, clubId, clubName, cfg, recipients, `⚠ ${clubName}: IoT device connectivity lost`,
+    const lostSent = total(await notify(admin, clubId, clubName, cfg, recipients, `⚠ ${clubName}: IoT device connectivity lost`,
       `<p><b>${esc(clubName)}</b> — SquashHub has lost connection to the following installed device${toAlert.length > 1 ? "s" : ""}:</p><ul>${items}</ul><p>Detected at ${esc(fmt(nowIso, tz))} after staying offline for at least ${cfg.grace_minutes} minutes. Remote door, light and gadget control for ${toAlert.length > 1 ? "these devices" : "this device"} may not work until the device is back on Wi-Fi/internet. Please check power and the club Wi-Fi/router.</p><p>You will receive one further email when the connection is restored.</p>`,
       `CONNECTION LOST at ${clubName}: ${names(toAlert)}. Offline since ${fmt(toAlert[0].since, tz)}. Please check power and the club Wi-Fi/router.`));
+    mails += lostSent;
+    // Nothing went out on any channel: leave the alert unsent so the next poll tries again.
+    if (lostSent === 0) {
+      const ids = new Set(toAlert.map(({ t }) => t.id));
+      for (const row of upserts) if (ids.has(row.device_id)) row.alert_sent_at = null;
+    }
   }
   if (hasRecipient && recovered.length) {
     const items = recovered.map(({ t, since }) => `<li><b>${esc(t.labels.join(", "))}</b> (device ${esc(t.id)}) — offline from ${esc(fmt(since, tz))}, restored ${esc(fmt(nowIso, tz))} (down about ${dur(now.getTime() - new Date(since).getTime())})</li>`).join("");

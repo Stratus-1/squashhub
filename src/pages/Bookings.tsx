@@ -34,6 +34,7 @@ import { cn } from "@/lib/utils";
 import { bookForCandidates, bookingLimitsApply, resolveBookingParty } from "@/lib/bookings/book-for";
 import { bookingDaysAhead, isWithinBookingWindow } from "@/lib/bookings/booking-window";
 import { canWatchSlot, dayFromSearch, watchForBooking, type SlotWatch } from "@/lib/bookings/slot-watch";
+import { bookingActivityKind, bookingLightFeePayer, eventSettingsForBooking } from "@/lib/bookings/booking-presentation";
 import { motion, AnimatePresence } from "framer-motion";
 import { format, addDays, subDays, getISODay, isToday, isTomorrow, isPast, parseISO } from "date-fns";
 import { gobookChangeDecision } from "@/lib/bookings/gobook-change";
@@ -143,6 +144,18 @@ function addMinutesToTime(t: string, delta: number) {
 
 function formatTimeDisplay(t: string) {
   return t;
+}
+
+function lightFeePayerText(payer: ReturnType<typeof bookingLightFeePayer>) {
+  switch (payer) {
+    case "event_attendees": return "Shared by players who attended";
+    case "event_attendees_without_creator": return "Shared by players who attended; booker pays no player's share";
+    case "event_creator": return "Event creator pays";
+    case "event_unknown": return "Event settings apply";
+    case "shared": return "Split 50/50";
+    case "club": return "Club cost";
+    default: return "Booker pays";
+  }
 }
 
 const timeSlots = buildTimeSlots(30);
@@ -659,6 +672,24 @@ export default function Bookings() {
   /** Visitors are local guests unless the club opted back into home clubs. */
   const showVisitorHomeClub = !!(clubData?.club as any)?.visitor_home_clubs_enabled;
   const { data: bookings, isLoading } = useBookings(dateStr, bookingClubId);
+  const bookingEventIds = useMemo(() => Array.from(new Set(
+    ((bookings as any[] | undefined) || [])
+      .map((booking) => booking.event_id)
+      .filter(Boolean),
+  )) as string[], [bookings]);
+  const bookingEventIdsKey = useMemo(() => [...bookingEventIds].sort().join(","), [bookingEventIds]);
+  const { data: bookingEventSettings = [] } = useQuery({
+    queryKey: ["booking-event-light-fee-settings", bookingClubId, bookingEventIdsKey],
+    enabled: !!bookingClubId && bookingEventIds.length > 0,
+    queryFn: async () => {
+      const { data, error } = await fromExt("club_events")
+        .select("id, title, light_fee_split, creator_shares_light_fees")
+        .eq("club_id", bookingClubId!)
+        .in("id", bookingEventIds);
+      if (error) throw error;
+      return data || [];
+    },
+  });
   const [terminatingSession, setTerminatingSession] = useState(false);
   const [transferDialog, setTransferDialog] = useState<{ sessionId: string; currentCourtId: number } | null>(null);
   const [confirmEndSession, setConfirmEndSession] = useState<string | null>(null);
@@ -1075,6 +1106,8 @@ export default function Bookings() {
       : [];
     return champsGridLayout(dynamicTimeSlots, slotMinutes, spans, champMinutes);
   }, [allCourtBookings, dynamicTimeSlots, slotMinutes]);
+
+  const bookingDetailsActivityKind = bookingDetails ? bookingActivityKind(bookingDetails) : "other";
 
   const createBooking = useCreateBooking();
   const accessGate = useMemberAccessGate();
@@ -2576,6 +2609,9 @@ export default function Bookings() {
                     ? (champCompact
                         || (isLeagueBooking ? formatLeagueLabel(rawGuestName) : (rawGuestName || (booking as any)?.player_name || "Tournament")))
                     : null;
+                  const activityKind = bookingActivityKind((booking || {}) as any);
+                  const eventSettings = eventSettingsForBooking((booking || {}) as any, bookingEventSettings as any[]);
+                  const lightFeePayer = bookingLightFeePayer((booking || {}) as any, eventSettings);
 
                   // Display the full names supplied by the existing scoped booking query.
                   const nameLabel = (v: unknown) => String(v).trim();
@@ -2727,14 +2763,21 @@ export default function Bookings() {
                             )}
                           </div>
                           {(booking as any).lights_requested && (
-                            <p className="text-muted-foreground">
-                              Fee: {(booking as any).light_fee_split === "shared" ? "Split 50/50" : (booking as any).light_fee_split === "none" || (booking as any).light_fee_split === "club" ? "Club Cost" : "Booker pays"}
-                            </p>
+                            <p className="text-muted-foreground">Light fee: {lightFeePayerText(lightFeePayer)}</p>
                           )}
-                          {(booking as any).is_friendly === false && (
+                          {activityKind === "event" && (
+                            <p className="flex items-center gap-1.5 text-muted-foreground"><CalendarCheck className="w-3 h-3" /> Event</p>
+                          )}
+                          {activityKind === "tournament" && (
+                            <p className="flex items-center gap-1.5 text-muted-foreground"><Swords className="w-3 h-3" /> Tournament match</p>
+                          )}
+                          {activityKind === "league" && (
+                            <p className="flex items-center gap-1.5 text-muted-foreground"><Swords className="w-3 h-3" /> League match</p>
+                          )}
+                          {activityKind === "ladder" && (
                             <p className="text-muted-foreground">⚔️ Ladder match</p>
                           )}
-                          {(booking as any).is_friendly === true && b && (
+                          {activityKind === "friendly" && b && (
                             <p className="text-muted-foreground">🤝 Friendly</p>
                           )}
                           {slotWatch ? (
@@ -2861,7 +2904,17 @@ export default function Bookings() {
                       : "bg-primary/15 text-primary border-0"
                   )}
                 >
-                  {(bookingDetails as any).is_blocked ? "Blocked" : bookingDetails.is_friendly ? "Friendly" : "Ladder"}
+                  {(bookingDetails as any).is_blocked
+                    ? "Blocked"
+                    : bookingDetailsActivityKind === "event"
+                      ? "Event"
+                      : bookingDetailsActivityKind === "tournament"
+                        ? "Tournament"
+                        : bookingDetailsActivityKind === "league"
+                          ? "League"
+                          : bookingDetails.is_friendly
+                            ? "Friendly"
+                            : "Ladder"}
                 </Badge>
               </div>
 
@@ -2877,14 +2930,15 @@ export default function Bookings() {
               <div className="rounded-xl border p-3 space-y-2.5">
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground flex items-center gap-1.5">
-                    <Users className="w-3.5 h-3.5" /> {(bookingDetails as any).booked_by_member_id ? "Player" : "Booked by"}
+                    {bookingDetailsActivityKind === "event" ? <CalendarCheck className="w-3.5 h-3.5" /> : <Users className="w-3.5 h-3.5" />}
+                    {bookingDetailsActivityKind === "event" ? "Event" : (bookingDetails as any).booked_by_member_id ? "Player" : "Booked by"}
                   </span>
-                  <span className="font-medium">
+                  <span className="font-medium text-right">
                     {bookingDetails.player_name || "Unknown"}
-                    {typeof bookingDetails.player_rank === "number" ? ` (#${bookingDetails.player_rank})` : ""}
+                    {bookingDetailsActivityKind !== "event" && typeof bookingDetails.player_rank === "number" ? ` (#${bookingDetails.player_rank})` : ""}
                   </span>
                 </div>
-                {(bookingDetails as any).booked_by_member_id && (
+                {bookingDetailsActivityKind !== "event" && (bookingDetails as any).booked_by_member_id && (
                   <div className="flex items-center justify-between text-sm" data-testid="booked-for-by">
                     <span className="text-muted-foreground">Booked for them by</span>
                     <span className="font-medium">
@@ -2892,7 +2946,7 @@ export default function Bookings() {
                     </span>
                   </div>
                 )}
-                {!(bookingDetails as any).is_blocked && (
+                {bookingDetailsActivityKind !== "event" && !(bookingDetails as any).is_blocked && (
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-muted-foreground flex items-center gap-1.5">
                       <Swords className="w-3.5 h-3.5" /> Opponent

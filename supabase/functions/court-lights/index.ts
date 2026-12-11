@@ -3,6 +3,10 @@ import { sponsorFreeLights } from "./free-lights.ts";
 import { bookingInProgress, manualLightCharge, manualSwitchOnRefusal, mayEndSession } from "./manual-lights.ts";
 import { endedBookingCloseAt, lightSessionHandover } from "./session-handover.ts";
 import { readRelayState, relayConfirmAction } from "./relay-confirm.ts";
+import { createCommandPacer, sendWhileBusy } from "./shelly-pace.ts";
+
+// One pacer per run of this function: commands to the same Shelly account are spaced out.
+const paceShellyCommand = createCommandPacer();
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -82,12 +86,18 @@ async function setShellyRelay(params: {
     { label: "v2 light", path: "/v2/devices/api/set/light" },
   ];
 
+  const account = `${shellyServer}|${params.authKey}`;
   for (const attempt of v2Attempts) {
-    const response = await fetch(`${shellyServer}${attempt.path}?auth_key=${encodeURIComponent(params.authKey)}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(v2Body),
-    });
+    // A refused ("Too many requests") command is tried again here, so the
+    // switch-off timer it carries is not lost to the older fallback command.
+    const response = await sendWhileBusy(async () => {
+      await paceShellyCommand(account);
+      return fetch(`${shellyServer}${attempt.path}?auth_key=${encodeURIComponent(params.authKey)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(v2Body),
+      });
+    }, { retries: attempt.label === "v2 switch" ? undefined : 0 });
     const detail = await response.text();
     if (response.ok) {
       try {
@@ -123,6 +133,7 @@ async function setShellyRelay(params: {
   ];
 
   for (const attempt of legacyAttempts) {
+    await paceShellyCommand(account);
     const response = await fetch(`${shellyServer}${attempt.path}`, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },

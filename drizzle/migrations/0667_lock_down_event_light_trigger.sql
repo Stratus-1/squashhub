@@ -1,0 +1,1 @@
+REVOKE ALL ON FUNCTION public.split_event_light_fees() FROM PUBLIC, anon, authenticated;

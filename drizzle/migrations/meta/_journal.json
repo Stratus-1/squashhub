@@ -4656,6 +4656,27 @@
       "when": 1796997850704,
       "tag": "0664_event_courts_ignore_organiser_balance",
       "breakpoints": true
+    },
+    {
+      "idx": 665,
+      "version": "7",
+      "when": 1797005631570,
+      "tag": "0665_event_attendance_in_app_reminders",
+      "breakpoints": true
+    },
+    {
+      "idx": 666,
+      "version": "7",
+      "when": 1797005903553,
+      "tag": "0666_misfits_only_attendance_reminders",
+      "breakpoints": true
+    },
+    {
+      "idx": 667,
+      "version": "7",
+      "when": 1797006027435,
+      "tag": "0667_lock_down_event_light_trigger",
+      "breakpoints": true
     }
   ]
 }

@@ -7462,6 +7462,7 @@ export type Database = {
       }
       club_event_instances: {
         Row: {
+          attendance_notice_sent_at: string | null
           created_at: string
           event_id: string
           id: string
@@ -7471,6 +7472,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          attendance_notice_sent_at?: string | null
           created_at?: string
           event_id: string
           id?: string
@@ -7479,6 +7481,7 @@ export type Database = {
           status?: string
         }
         Update: {
+          attendance_notice_sent_at?: string | null
           created_at?: string
           event_id?: string
           id?: string
@@ -7696,6 +7699,7 @@ export type Database = {
       club_events: {
         Row: {
           allow_self_join: boolean
+          attendance_reminder_enabled: boolean
           booked_by_member_id: string | null
           club_id: string
           created_at: string
@@ -7726,6 +7730,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           allow_self_join?: boolean
+          attendance_reminder_enabled?: boolean
           booked_by_member_id?: string | null
           club_id: string
           created_at?: string
@@ -7755,6 +7760,7 @@ export type Database = {
         }
         Update: {
           allow_self_join?: boolean
+          attendance_reminder_enabled?: boolean
           booked_by_member_id?: string | null
           club_id?: string
           created_at?: string
@@ -25861,6 +25867,10 @@ export type Database = {
       _member_recent_competition_count: {
         Args: { _as_of?: string; _member_id: string }
         Returns: number
+      }
+      _notify_event_light_attendance: {
+        Args: { _instance_id: string }
+        Returns: undefined
       }
       _post_booking_penalty: {
         Args: {

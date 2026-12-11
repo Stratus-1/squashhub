@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Added the MisFits-only in-app attendance reminder once per occurrence when its last court lights switch off; removed the unintended MF Fridays reminder. Eight isolated tests pass; the organiser's real R188.30 notification remains unread, and no attendance or charges were submitted.
 - [x] Verified the real 11 Dec MisFits attendance prompt under the organiser's own login: R188.30, all 12 invited players listed and selectable, only Johann du Rand pre-ticked, and the non-playing creator excluded. Willem clarified the organiser will make the final selection; no attendance or charges submitted.
 - [x] Correct club-event court pop-up/details to Event and attendee-shared lights, preserving all booking and charging rules; real MisFits preview verified.
 - [x] Confirmed event light-fee statement lines already read “Court lights – [event name] ([event date])”; no wording change needed.

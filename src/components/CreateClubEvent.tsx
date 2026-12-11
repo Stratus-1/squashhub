@@ -2159,6 +2159,11 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
           <p className="text-[11px] text-muted-foreground mt-1">
             Use events for coaching sessions, weekly club nights, socials or training that need courts booked and members invited. Club tournaments are created under Tournaments.
           </p>
+          {canCreateEvents && (
+            <p className="text-[11px] text-muted-foreground mt-1" data-testid="member-event-hint">
+              As a member you may also create a regular social event between players.
+            </p>
+          )}
 
         </Card>
       )}

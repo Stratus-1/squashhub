@@ -4614,6 +4614,13 @@
       "when": 1796973343477,
       "tag": "0658_event_visiting_players",
       "breakpoints": true
+    },
+    {
+      "idx": 659,
+      "version": "7",
+      "when": 1796973985443,
+      "tag": "0659_event_visiting_player_invitations",
+      "breakpoints": true
     }
   ]
 }

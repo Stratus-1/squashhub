@@ -5857,3 +5857,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Tests: `src/test/renewal-invoice-date.test.ts` (3 pure, 3 disposable PostgreSQL with `RENEWAL_DATE_TEST_PORT`).
 - Not changed: invoice labels read "Renewal Fees 2026" for the 2027 fee year (generator uses the current year).
 - Follow-up (same day, Willem): the 7 issued invoices stay as they are, no resend. Migration 0657: `generate_member_renewal_invoices` words the label with the fee year (year of the due date) instead of the current year; 208 unsent, unpaid drafts (Uitsig 194, Riverside 14) reworded "Renewal Fees 2026" → "Renewal Fees 2027". Sent/paid rows untouched.
+
+## Visiting players at events: invitations and replies (11 Dec 2026)
+- Asked for: Willem wants players from other clubs added to events (e.g. Misfits Doubles), invited, and their light-fee share recorded against the organiser.
+- Built earlier the same day: `club_event_guests`, `club_event_light_guest_shares`, guest search/add/remove, mixed split in `event_lights_settle`, picker in Create/Edit Event, lists on the event page.
+- Added now (migration 0659): `club_event_guest_rsvps` (per event day), `event_invitation_links.guest_id`, service-only `issue_event_guest_invitation_link`, organiser view `event_guest_invite_status`, guest branch in `event_invitation_reply`, guest reply in `event_lights_attendance` (confirmed guests start ticked). Edge function `event-guest-invite` sends on the organiser's button only; `src/components/EventGuests.tsx` shows replies and the buttons.
+- Verification: rolled-back database trial (link issued, wrong club refused, accept and decline saved, no member reply row created); `src/test/event-guest-reply-label.test.ts` and `event-light-fee-split.test.ts` pass. No email was sent and the buttons were not pressed on screen.

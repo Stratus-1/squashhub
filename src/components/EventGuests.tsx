@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
 import { X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -147,6 +149,18 @@ export function EventGuestPicker({ clubId, guests, onChange }: {
   );
 }
 
+interface GuestInviteRow { guest_id: string; name: string; club_name: string; has_email: boolean; status: string | null; invited_at: string | null }
+interface GuestInviteStatus { instance_id: string | null; instance_date: string | null; guests: GuestInviteRow[] }
+
+/** What the organiser reads next to a visiting player for the next event day. */
+export function guestReplyLabel(g?: Pick<GuestInviteRow, "has_email" | "status" | "invited_at"> | null): string {
+  if (!g) return "";
+  if (g.status === "confirmed") return "Confirmed";
+  if (g.status === "declined") return "Declined";
+  if (!g.has_email) return "No email address";
+  return g.invited_at ? "Invited, no reply" : "Not invited yet";
+}
+
 interface GuestShareRow { id: string; guest_name: string; home_club_name: string; occurrence_date: string; amount: number }
 
 /** Event page: who is visiting, and (organiser and club admins only) each visiting player's light fees. */
@@ -174,6 +188,40 @@ export function EventVisitingPlayers({ eventId }: { eventId: string | undefined 
     enabled: !!eventId,
   });
 
+  // Only the organiser, club admins and Events permission holders get an answer here.
+  const queryClient = useQueryClient();
+  const [sending, setSending] = useState<"" | "send" | "test">("");
+  const { data: invite } = useQuery({
+    queryKey: ["event-guest-invite-status", eventId],
+    queryFn: async () => {
+      const { data, error } = await rpc("event_guest_invite_status", { _event_id: eventId });
+      if (error) return null;
+      return data as GuestInviteStatus;
+    },
+    enabled: !!eventId && guests.length > 0,
+  });
+  const replyOf = (guestId?: string) => invite?.guests.find((g) => g.guest_id === guestId);
+  const toInvite = (invite?.guests || []).filter((g) => g.has_email && !g.invited_at && g.status !== "confirmed" && g.status !== "declined").length;
+  const toRemind = (invite?.guests || []).filter((g) => g.has_email && g.invited_at && g.status === "invited").length;
+
+  async function sendInvites(mode: "send" | "test", resend = false) {
+    setSending(mode);
+    try {
+      const { data, error } = await supabase.functions.invoke("event-guest-invite", { body: { event_id: eventId, test: mode === "test", resend } });
+      if (error || (data as any)?.error) throw new Error((data as any)?.error || "The invitations could not be sent");
+      if (mode === "test") toast.success("A test copy was sent to your own email address.");
+      else {
+        const r = data as { sent: number; no_email: number; failed: number };
+        toast.success(`${r.sent} invitation${r.sent === 1 ? "" : "s"} sent.${r.no_email ? ` ${r.no_email} without an email address.` : ""}${r.failed ? ` ${r.failed} could not be sent.` : ""}`);
+      }
+      queryClient.invalidateQueries({ queryKey: ["event-guest-invite-status", eventId] });
+    } catch (e: any) {
+      toast.error(e?.message || "The invitations could not be sent");
+    } finally {
+      setSending("");
+    }
+  }
+
   const totals = useMemo(() => {
     const map = new Map<string, { name: string; club: string; total: number }>();
     for (const s of shares) {
@@ -194,11 +242,32 @@ export function EventVisitingPlayers({ eventId }: { eventId: string | undefined 
           <p className="text-sm font-semibold font-heading">Visiting players</p>
           <ul className="mt-2 space-y-1">
             {guests.map((g) => (
-              <li key={g.memberId} className="text-xs">
-                {g.name} <span className="text-muted-foreground">– {g.clubName}</span>
+              <li key={g.memberId} className="flex items-center justify-between gap-2 text-xs">
+                <span className="min-w-0 break-words">{g.name} <span className="text-muted-foreground">– {g.clubName}</span></span>
+                {invite?.instance_id ? (
+                  <span className="shrink-0 text-[11px] text-muted-foreground" data-testid="event-guest-reply">{guestReplyLabel(replyOf(g.guestId))}</span>
+                ) : null}
               </li>
             ))}
           </ul>
+          {invite?.instance_id && invite.instance_date ? (
+            <div className="mt-3 space-y-2 border-t pt-3" data-testid="event-guest-invite">
+              <p className="text-[11px] text-muted-foreground">
+                Replies shown are for {format(new Date(`${invite.instance_date}T12:00:00`), "EEE d MMM yyyy")}. The email has an Accept / Decline button that needs no login.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" disabled={!!sending || toInvite === 0} onClick={() => sendInvites("send")}>
+                  {toInvite > 0 ? `Email invitation to ${toInvite} visiting player${toInvite === 1 ? "" : "s"}` : "Invitations sent"}
+                </Button>
+                {toRemind > 0 ? (
+                  <Button size="sm" variant="outline" disabled={!!sending} onClick={() => sendInvites("send", true)}>
+                    Send again to {toRemind} without a reply
+                  </Button>
+                ) : null}
+                <Button size="sm" variant="ghost" disabled={!!sending} onClick={() => sendInvites("test")}>Send a test copy to me</Button>
+              </div>
+            </div>
+          ) : null}
         </Card>
       )}
       {shares.length > 0 && (

@@ -7315,6 +7315,52 @@ export type Database = {
           },
         ]
       }
+      club_event_guest_rsvps: {
+        Row: {
+          created_at: string
+          guest_id: string
+          id: string
+          instance_id: string
+          invited_at: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          guest_id: string
+          id?: string
+          instance_id: string
+          invited_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          guest_id?: string
+          id?: string
+          instance_id?: string
+          invited_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_event_guest_rsvps_guest_id_fkey"
+            columns: ["guest_id"]
+            isOneToOne: false
+            referencedRelation: "club_event_guests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_event_guest_rsvps_instance_id_fkey"
+            columns: ["instance_id"]
+            isOneToOne: false
+            referencedRelation: "club_event_instances"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_event_guests: {
         Row: {
           added_by: string | null
@@ -12117,6 +12163,7 @@ export type Database = {
           created_at: string
           event_id: string
           expires_at: string
+          guest_id: string | null
           instance_id: string | null
           token_hash: string
         }
@@ -12127,6 +12174,7 @@ export type Database = {
           created_at?: string
           event_id: string
           expires_at: string
+          guest_id?: string | null
           instance_id?: string | null
           token_hash: string
         }
@@ -12136,6 +12184,7 @@ export type Database = {
           created_at?: string
           event_id?: string
           expires_at?: string
+          guest_id?: string | null
           instance_id?: string | null
           token_hash?: string
         }
@@ -12159,6 +12208,13 @@ export type Database = {
             columns: ["event_id"]
             isOneToOne: false
             referencedRelation: "club_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_invitation_links_guest_id_fkey"
+            columns: ["guest_id"]
+            isOneToOne: false
+            referencedRelation: "club_event_guests"
             referencedColumns: ["id"]
           },
           {
@@ -28362,6 +28418,7 @@ export type Database = {
         Args: { _event_id: string; _member_id: string }
         Returns: Json
       }
+      event_guest_invite_status: { Args: { _event_id: string }; Returns: Json }
       event_guest_remove: { Args: { _guest_id: string }; Returns: undefined }
       event_guest_search: {
         Args: { _club_id: string; _q: string }
@@ -29179,6 +29236,10 @@ export type Database = {
       }
       is_public_club_document: { Args: { _path: string }; Returns: boolean }
       is_rankable_member: { Args: { _member_id: string }; Returns: boolean }
+      issue_event_guest_invitation_link: {
+        Args: { p_guest_id: string; p_instance_id: string }
+        Returns: Json
+      }
       issue_event_invitation_link: {
         Args: {
           p_club_id: string

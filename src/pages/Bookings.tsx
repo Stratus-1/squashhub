@@ -2589,11 +2589,8 @@ export default function Bookings() {
                   const slotDateTime = new Date(`${dateStr}T${time}:00`);
                   const slotEndDateTime = new Date(slotDateTime.getTime() + cellMinutes * 60000);
                   const isPastSlot = slotEndDateTime <= new Date();
-                  // A booking that started on an earlier row (e.g. a 35-min champs
-                  // game at 19:10 seen from the 19:30 row) is a continuation — mark
-                  // it as taken without repeating the players' names.
-                  const isContinuation = !!booking && !(isChampCell && isHoldRow(booking))
-                    && timeToMinutes(String((booking as any).start_time || "").slice(0, 5)) < timeToMinutes(time);
+                  // A booking that covers several rows repeats its names on every
+                  // row it covers (owner rule) — never a "continued" marker.
                   const isPeak = isPeakSlot(selectedDate, time, myClub);
                   const slotWatch = booking && !isBlocked ? watchForBooking(slotWatches, booking) : null;
                   const slotWatchable = !!booking && !isChampsReservation(booking as any)
@@ -2687,11 +2684,6 @@ export default function Bookings() {
                             </span>
                           ) : null}
                           {booking ? (
-                            isContinuation ? (
-                              <div className={cn("px-1.5 w-full min-w-0 text-center leading-tight", (slotWatch || slotWatchable) && "pr-7")}>
-                                <p className="text-[9px] text-muted-foreground/60 truncate">▲ continued</p>
-                              </div>
-                            ) : (
                             <div className={cn("px-1.5 w-full min-w-0 text-center leading-tight", (slotWatch || slotWatchable) && "pr-7")}>
                               <p className={cn(
                                 "font-semibold",
@@ -2712,7 +2704,6 @@ export default function Bookings() {
                                 <p className="text-[9px] text-muted-foreground truncate">{champContext}</p>
                               ) : null}
                             </div>
-                            )
                           ) : isPastSlot ? (
                             <span className="text-muted-foreground/20 text-[10px]">—</span>
                           ) : (

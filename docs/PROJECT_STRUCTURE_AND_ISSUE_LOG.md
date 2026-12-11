@@ -1,3 +1,8 @@
+## 2026-12-11 — Mwansa Chileshe active at both CSIR and Glenwood
+- The saved CSIR membership CSI0061 had been resigned on 31 October with reason `Glenwood`, while Glenwood NSF2538 stayed active; both rows already share the same `person_id`.
+- Owner explicitly confirmed Mwansa should be active at both clubs. Reinstated only CSI0061 through the authorised Club Admin → Members standing action; Glenwood and the separate Bryanston membership/person record were not changed. No code, schema, fees, access grants or messages changed.
+- Verified the Members screen reads `ACTIVE` after reload, the database has both CSIR and Glenwood active, and `member_suspension_log` records the reinstatement by Willem's account.
+
 ## 2026-12-11 — Shelly Bluetooth GATT error after selection
 - Willem reports the same `GATT Error Unknown` in Samsung Internet and Chrome while the Uitsig relay remains powered but offline. Physical failure stage remains unknown; no hardware was operated here.
 - Reproduced a concrete web transport defect with a simulated relay: both browser write methods exist, but the relay advertises only acknowledged writes; the code chose the unsupported method. Select from characteristic properties instead. GATT failures now include the operation stage; no automatic command replay, cloud/access/billing changes or native write-mode changes.

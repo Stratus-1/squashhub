@@ -10,7 +10,7 @@ const itemId = "33333333-3333-4333-8333-333333333333";
 function bridge(club: Record<string, unknown> = {}, credentials: Record<string, unknown> = {}, options: { order?: boolean; error?: boolean; previewError?: boolean; email?: string; status?: string; secret?: boolean; accountLimit?: boolean } = {}) {
   const rpc = vi.fn(async (name: string) => {
     if (name === "mobile_internal_secret_ok") return { data: options.secret !== false };
-    if (name === "resolve_qr_short_code") return { data: { found: true, bar_enabled: true, club: {}, menu: [{id:itemId}] } };
+    if (name === "resolve_qr_short_code") return { data: { found: true, bar_enabled: true, club: { cash_enabled: club.bar_cash_enabled !== true }, menu: [{id:itemId}] } };
     if (name === "bar_order_process_status") return { data: options.order ?? false, error: options.error ? {} : null };
     if (name === "bar_account_charge_preview") return { data: [{ bar_gated: true, shop_gated: false, current_owing: 750, allowance: 1050, private_field: "excluded" }], error: options.previewError ? {} : null };
     if (name === "bar_qr_charge_guest_tab_member_session" && options.accountLimit) return { data: null, error: { code: "P0001", message: "ACCOUNT_LIMIT|27.60|27.60|0.00" } };
@@ -37,6 +37,24 @@ function bridge(club: Record<string, unknown> = {}, credentials: Record<string, 
   return { send, rpc, from, fetchPayment };
 }
 describe("Player Bar settings parity", () => {
+  it.each([true, false, null, undefined])("returns both cash flags from the configured club value %s, not the menu projection", async (configured) => {
+    const b = bridge({ bar_cash_enabled: configured });
+    const response = await b.send();
+    expect(response.status).toBe(200);
+    const data = await response.json();
+    expect(data.cashEnabled).toBe(configured === true);
+    expect(data.club.cash_enabled).toBe(configured === true);
+    expect(data.menu).toEqual([{ id: itemId }]);
+    expect(b.fetchPayment).not.toHaveBeenCalled();
+  });
+  it.each([false, null, undefined])("still refuses cash settlement when the club value is %s", async (configured) => {
+    const b = bridge({ bar_cash_enabled: configured });
+    const response = await b.send("player_bar_settle_tab", { tabId: memberId, method: "cash" });
+    expect(response.status).toBe(403);
+    expect((await response.json()).error).toBe("Cash payments are not enabled at this club");
+    expect(b.rpc.mock.calls.some(([name]) => name === "settle_bar_guest_tab")).toBe(false);
+    expect(b.fetchPayment).not.toHaveBeenCalled();
+  });
   it("insufficient funds retain the server refusal and never retry or report settlement", async () => {
     const b = bridge({}, {}, { accountLimit: true });
     const response = await b.send("player_bar_settle_tab", { tabId: memberId, method: "member_account" });

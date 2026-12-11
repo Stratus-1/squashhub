@@ -1,3 +1,7 @@
+## 2026-12-11 — Player Bar cash-setting response parity
+- `player-admin-inspection` action `player_bar_data` now exposes the existing club `bar_cash_enabled` setting as additive `cashEnabled` and `club.cash_enabled` booleans, true only when explicitly enabled, overriding any stale menu projection.
+- No tables, migrations, new APIs, web UI or payment authorization changes. Focused handler regressions cover enabled, disabled, null and missing settings and preserve server-side cash settlement refusals.
+
 ## 2026-12-10 — Free-light yearly member allowances and booking access
 - Free lights previously removed only the minimum booking buffer; existing debt could still block a booking. Eligible members now bypass that balance gate in the web read/write and phone gates, retaining all other restrictions.
 - Optional yearly member limit (blank unlimited, explicit zero exhausted), 1 January Johannesburg reset, audited permission-checked editing, partial sponsorship capped to remaining allowance and holder attribution in shared-game mode.

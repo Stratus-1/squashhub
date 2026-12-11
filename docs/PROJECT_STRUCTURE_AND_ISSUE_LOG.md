@@ -5982,3 +5982,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Report (Willem): Ilana Kriel (CSI0075, resigned on 22 Nov when merged into Ilana Carstens) still listed in Members → Edit Membership Types at CSIR.
 - Cause: the dialog listed every club member row, resigned ones included.
 - Fix: `MembersTab.tsx` bulk membership-type dialog leaves out resigned members; saving and the member records are unchanged.
+
+### 11 Dec 2026 — Ilana Kriel duplicate deleted completely (CSIR)
+- Request (Willem): delete the merged duplicate in totality.
+- Removed: member row CSI0075 (resigned, no login, no fees, journals, matches, league rows or affiliations), her duplicate `people` row, 4 seed points lines, 3 ladder-history lines, 3 old snapshot entries, 2 unaccepted September tournament invitations, the cancelled activation invite, 3 notifications, message/email log lines.
+- Kept: `audit_events` (merge history plus `duplicate_member_deleted` with a full copy of everything removed). Ilana Carstens untouched.

@@ -4600,6 +4600,13 @@
       "when": 1796969600167,
       "tag": "0656_renewal_invoices_dated_on_renewal_date",
       "breakpoints": true
+    },
+    {
+      "idx": 657,
+      "version": "7",
+      "when": 1796970191726,
+      "tag": "0657_renewal_invoice_label_fee_year",
+      "breakpoints": true
     }
   ]
 }

@@ -5977,3 +5977,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - **Fix:** migration `0669` (settle + `visitor` flag in `event_lights_attendance`); the "Who played?" dialog labels visitors and says where the share goes.
 - **Data correction (audited, additive):** Martin's R15.69 offset on his account (system debit + reversing journal against the original), R15.69 charged to MisFits, share row and settlement payer list updated, `audit_events` action `event_light_fee_visitor_share_moved`. Event totals unchanged: debtors R188.30, lights income R188.30.
 - **Not exercised:** the changed settle function has not yet run on a real submission; the first one is the 18 Dec MisFits occurrence.
+
+### 11 Dec 2026 — Resigned member shown in Edit Membership Types
+- Report (Willem): Ilana Kriel (CSI0075, resigned on 22 Nov when merged into Ilana Carstens) still listed in Members → Edit Membership Types at CSIR.
+- Cause: the dialog listed every club member row, resigned ones included.
+- Fix: `MembersTab.tsx` bulk membership-type dialog leaves out resigned members; saving and the member records are unchanged.

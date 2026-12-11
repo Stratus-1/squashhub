@@ -2293,8 +2293,10 @@ function BulkMembershipTypesDialog({
     }
   }, [open, members]);
 
+  // Resigned members (including records merged into another) need no membership type.
   const filtered = members
     .filter((m) => {
+      if (((m as any).status || "active") === "resigned") return false;
       const q = search.trim().toLowerCase();
       if (!q) return true;
       return (

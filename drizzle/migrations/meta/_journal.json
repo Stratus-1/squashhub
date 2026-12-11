@@ -4621,6 +4621,13 @@
       "when": 1796973985443,
       "tag": "0659_event_visiting_player_invitations",
       "breakpoints": true
+    },
+    {
+      "idx": 660,
+      "version": "7",
+      "when": 1796980337843,
+      "tag": "0660_light_session_relay_confirmation",
+      "breakpoints": true
     }
   ]
 }

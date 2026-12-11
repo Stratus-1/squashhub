@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sponsorFreeLights } from "./free-lights.ts";
 import { bookingInProgress, manualLightCharge, manualSwitchOnRefusal, mayEndSession } from "./manual-lights.ts";
 import { endedBookingCloseAt, lightSessionHandover } from "./session-handover.ts";
+import { readRelayState, relayConfirmAction } from "./relay-confirm.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -734,7 +735,7 @@ Deno.serve(async (req) => {
         .in("court_id", courtIds),
       supabase
         .from("light_sessions")
-        .select("id, booking_id, court_id, user_id, started_at, status, club_id, fee_per_hour, manual_by_member_id")
+        .select("id, booking_id, court_id, user_id, started_at, status, club_id, fee_per_hour, manual_by_member_id, relay_confirmed_at, relay_retry_count")
         .eq("status", "active"),
     ]);
 
@@ -971,8 +972,31 @@ Deno.serve(async (req) => {
             duration_minutes: closed.durationMinutes,
           });
         } else if (autoOnWanted && existingSession) {
-          // Already on, keep going
-          results.push({ court: court.name, action: "on", status: "already_active" });
+          // Shelly Cloud acknowledges delivery, not actuation (Wi-Fi may be down).
+          // Until the relay itself has reported "on" once, read it back each
+          // minute and re-send the switch-on; after that, stop checking.
+          if (hasRelay && !existingSession.relay_confirmed_at) {
+            const state = await readRelayState({
+              server: normalizeShellyServer(court.relay_server),
+              authKey: authKey!,
+              deviceId: deviceId!,
+              channel: Number((court as any).relay_channel ?? 0),
+            });
+            const step = relayConfirmAction(state);
+            if (step === "confirm") {
+              await supabase.from("light_sessions").update({ relay_confirmed_at: new Date().toISOString() }).eq("id", existingSession.id);
+              results.push({ court: court.name, action: "on", status: "confirmed" });
+            } else if (step === "resend") {
+              const remainingSec = activeBooking ? bookingRemainingSeconds(activeBooking.date, activeBooking.end_time) : undefined;
+              await supabase.from("light_sessions").update({ relay_retry_count: Number(existingSession.relay_retry_count ?? 0) + 1 }).eq("id", existingSession.id);
+              const detail = await setShellyRelay({ server: court.relay_server, authKey: authKey!, deviceId: deviceId!, channel: (court as any).relay_channel, turn: "on", toggleAfterSeconds: remainingSec });
+              results.push({ court: court.name, action: "on", status: "resent", online: state.online, detail });
+            } else {
+              results.push({ court: court.name, action: "on", status: "unconfirmed" });
+            }
+          } else {
+            results.push({ court: court.name, action: "on", status: "already_active" });
+          }
         } else {
           // Either no booking, or booking doesn't want auto-on. Nothing to do.
           results.push({ court: court.name, action: "idle", status: "ok" });

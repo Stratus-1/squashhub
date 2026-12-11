@@ -5863,3 +5863,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Built earlier the same day: `club_event_guests`, `club_event_light_guest_shares`, guest search/add/remove, mixed split in `event_lights_settle`, picker in Create/Edit Event, lists on the event page.
 - Added now (migration 0659): `club_event_guest_rsvps` (per event day), `event_invitation_links.guest_id`, service-only `issue_event_guest_invitation_link`, organiser view `event_guest_invite_status`, guest branch in `event_invitation_reply`, guest reply in `event_lights_attendance` (confirmed guests start ticked). Edge function `event-guest-invite` sends on the organiser's button only; `src/components/EventGuests.tsx` shows replies and the buttons.
 - Verification: rolled-back database trial (link issued, wrong club refused, accept and decline saved, no member reply row created); `src/test/event-guest-reply-label.test.ts` and `event-light-fee-split.test.ts` pass. No email was sent and the buttons were not pressed on screen.
+
+### 11 Dec 2026 — Court lights: confirm the relay really switched on
+- Request (Willem): Wi-Fi was down at a booking start and the lights stayed off; keep checking until they are on, then stop.
+- Finding: the every-minute `court-lights-sweep` already retried when Shelly Cloud reported a failure (no session is created, so the next minute tries again), but once Cloud acknowledged a command the session was treated as lit and never checked again.
+- Change (migration 0660): `light_sessions.relay_confirmed_at` / `relay_retry_count`; `court-lights/relay-confirm.ts` reads the relay output via Shelly Cloud status; unconfirmed sessions re-send switch-on (with the remaining booking time as auto-off) until the relay reports on. Offline = re-send, unreadable = wait. Test `src/test/court-light-relay-confirm.test.ts`. No real relay was switched in testing.
+

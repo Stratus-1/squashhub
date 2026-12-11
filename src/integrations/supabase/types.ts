@@ -15526,6 +15526,8 @@ export type Database = {
           id: string
           manual_by_member_id: string | null
           purpose: string
+          relay_confirmed_at: string | null
+          relay_retry_count: number
           started_at: string
           status: string
           user_id: string
@@ -15543,6 +15545,8 @@ export type Database = {
           id?: string
           manual_by_member_id?: string | null
           purpose?: string
+          relay_confirmed_at?: string | null
+          relay_retry_count?: number
           started_at?: string
           status?: string
           user_id: string
@@ -15559,6 +15563,8 @@ export type Database = {
           id?: string
           manual_by_member_id?: string | null
           purpose?: string
+          relay_confirmed_at?: string | null
+          relay_retry_count?: number
           started_at?: string
           status?: string
           user_id?: string
@@ -25578,6 +25584,8 @@ export type Database = {
           id: string
           manual_by_member_id: string | null
           purpose: string
+          relay_confirmed_at: string | null
+          relay_retry_count: number
           started_at: string
           status: string
           user_id: string

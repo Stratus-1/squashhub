@@ -105,6 +105,24 @@ describe("categorisation", () => {
     expect(suggestMember(rows[1], [{ id: "m1", name: "Willem Pretorius" }])).toBe("m1");
     expect(suggestMember(rows[0], members)).toBeNull();
   });
+
+  it.each([
+    ["Monthly Acc Fee Headoffice *", -115],
+    ["Transaction Charge Headoffice *", -125.8],
+    ["Admin Charge Headoffice *", -46.25],
+    ["Archive Stmt Enq Settlement", -14],
+    ["Notific Fee Sms Notifyme", -13.2],
+  ])("defaults %s to Bank charges", (description, amount) => {
+    const suggestion = suggestAccount({
+      txn_date: "2026-10-01",
+      description,
+      reference: null,
+      amount,
+      balance: null,
+      fingerprint: description,
+    });
+    expect(suggestion).toEqual({ account: "bank_charges", confidence: "high" });
+  });
 });
 
 describe("summarise", () => {

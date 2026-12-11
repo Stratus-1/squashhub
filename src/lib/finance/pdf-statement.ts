@@ -14,13 +14,7 @@ export type PdfExtractResult = {
   pages: number;
 };
 
-async function getPdfjs() {
-  const pdfjs: any = await import("pdfjs-dist");
-  // Worker is bundled by Vite as a module worker
-  const workerUrl = (await import("pdfjs-dist/build/pdf.worker.mjs?url")).default;
-  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-  return pdfjs;
-}
+import { getPdfjs } from "@/lib/pdfjs";
 
 /** Reconstruct visual lines from pdf.js text items using their y-position. */
 function itemsToLines(items: any[]): string[] {

@@ -5927,3 +5927,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Change (migration `0664_event_courts_ignore_organiser_balance`): `enforce_booking_credit_allowance` returns before the balance gate for a `club_event` booking on the caller's own active event, one of its courts, a non-cancelled event day and inside its times. Ownership checks unchanged; ordinary bookings unchanged; no UI change.
 - Verified by a rolled-back trial on the Misfits Doubles booking with the Uitsig minimum raised: revive and shorten inside the event passed; another day, no event, and past the event's end time were all refused with the top-up message.
 - Test: `src/test/event-courts-organiser-balance.test.ts`.
+
+### 11 Dec 2026 — CSIR's first PDF bank statement would not load
+- Symptom (Willem): choosing `Oct Statement.pdf` showed "Setting up fake worker failed: Failed to fetch dynamically imported module" before any transactions were read.
+- Cause: the live host served pdf.js's emitted `.mjs` worker asset as `application/octet-stream`; browsers refuse that response as a dynamically imported module.
+- Change: shared `src/lib/pdfjs.ts` loads a Vite-bundled worker through `workerPort`; statement extraction and the existing PDF preview both use it, with no separate `.mjs` module fetch. No statement, transaction, allocation or ledger rules changed.
+- Verified in the signed-in CSIR preview with the original October statement: 50 transactions read for review, first-statement opening balance detected, worker responses `text/javascript`, no PDF errors. Import transactions was not clicked and CSIR still has no imported bank-statement rows.

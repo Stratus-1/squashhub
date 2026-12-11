@@ -2,12 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Download, Loader2 } from "lucide-react";
-
-async function getPdfjs() {
-  const pdfjs: any = await import("pdfjs-dist");
-  pdfjs.GlobalWorkerOptions.workerSrc = (await import("pdfjs-dist/build/pdf.worker.mjs?url")).default;
-  return pdfjs;
-}
+import { getPdfjs } from "@/lib/pdfjs";
 
 type Props = {
   open: boolean; onOpenChange: (open: boolean) => void; title: string;

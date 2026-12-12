@@ -771,6 +771,10 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
           </p>
         )}
 
+        <p className="text-xs text-muted-foreground">
+          If you want to pay your membership fee once-off, just select Top-up above and make the payment.
+        </p>
+
         {activeMandates.filter((m) => m.status === "active").length === 0 && arrearsOpen && (
           <div className="border-t pt-2 flex items-center justify-between gap-2">
             <div className="min-w-0">

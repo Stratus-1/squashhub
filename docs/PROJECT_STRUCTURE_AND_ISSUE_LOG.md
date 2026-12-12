@@ -1,3 +1,6 @@
+## 2026-12-12 — Once-off membership payment guidance
+- Added the owner's requested Top-up guidance under My Account → Payment methods, alongside the recurring-payment explanation. Wording only; payment flows and amounts unchanged.
+
 ## 2026-12-11 — Mwansa Chileshe active at both CSIR and Glenwood
 - The saved CSIR membership CSI0061 had been resigned on 31 October with reason `Glenwood`, while Glenwood NSF2538 stayed active; both rows already share the same `person_id`.
 - Owner explicitly confirmed Mwansa should be active at both clubs. Reinstated only CSI0061 through the authorised Club Admin → Members standing action; Glenwood and the separate Bryanston membership/person record were not changed. No code, schema, fees, access grants or messages changed.

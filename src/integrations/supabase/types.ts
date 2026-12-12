@@ -6798,6 +6798,36 @@ export type Database = {
           },
         ]
       }
+      club_control_notices: {
+        Row: {
+          club_id: string
+          expires_at: string
+          message: string
+          stop_bookings: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          club_id: string
+          expires_at: string
+          message: string
+          stop_bookings?: boolean
+        }
+        Update: {
+          club_id?: string
+          expires_at?: string
+          message?: string
+          stop_bookings?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_control_notices_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: true
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_data_bundles: {
         Row: {
           archived_at: string | null
@@ -28089,6 +28119,7 @@ export type Database = {
           name: string
         }[]
       }
+      club_booking_maintenance: { Args: { _club_id: string }; Returns: string }
       club_cancel_subscription: {
         Args: { _club_id: string; _reason?: string }
         Returns: Json

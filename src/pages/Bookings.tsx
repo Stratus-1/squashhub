@@ -3,6 +3,7 @@ import { functionErrorMessage } from "@/lib/function-error";
 import { bookingsForGridRow, champsGridLayout, championshipGridMinutes } from "@/lib/booking-grid";
 import { isPeakSlot as isPeakSlotShared } from "@/lib/peak-hours";
 import { PeakTimeIndicator } from "@/components/PeakTimeIndicator";
+import { ClubControlNotice } from "@/components/ClubControlNotice";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { startClubCheckout, readReturnSession, pollStitchPayment, clearPendingClubSession, clearReturnParams } from "@/lib/club-payments";
@@ -2052,6 +2053,7 @@ export default function Bookings() {
   return (
     <div className="bottom-nav-safe">
       <MemberSuspensionBanner />
+      {bookingClubId && <div className="px-4 pt-2"><ClubControlNotice clubId={bookingClubId} editable={false} /></div>}
       {/* Header */}
       <div className="px-4 pt-[max(1rem,env(safe-area-inset-top,1rem))] pb-2">
         <Button

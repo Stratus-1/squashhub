@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { AlertTriangle, DoorOpen, Loader2, MapPin, Power, ShieldCheck, Zap } from "lucide-react";
 import { useOfflineDevices } from "@/hooks/use-offline-devices";
 import { offlineDeviceWarnings, mainDoorOffline } from "@/lib/offline-devices";
+import { ClubControlNotice } from "@/components/ClubControlNotice";
 import { toast } from "sonner";
 import { offerBleRetry } from "@/lib/ble-retry-toast";
 import { cn } from "@/lib/utils";
@@ -110,6 +111,8 @@ export function DashboardDeviceControls({ className, compact = false }: { classN
           </div>
         </div>
       )}
+
+      <ClubControlNotice clubId={clubId} />
 
       <div className={compact ? "flex flex-wrap items-start gap-x-2 gap-y-2" : "space-y-3"}>
       {visibleGroups.map((group) => {

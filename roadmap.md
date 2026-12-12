@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Temporary Club Controls note and optional new-booking stop: 24 tests plus signed-in desktop/phone intercepted save/reload/remove and Courts display passed. No real note, booking, light or fee changed; UI needs publishing and Google hosting refresh.
 - [x] Personal dashboard event visibility: open-to-join events for all club members; private events for the selected invitee or organiser only. Ten rule tests and three invitation regressions pass; desktop/phone mocked-read browser checks pass. Events management and live data unchanged; needs publishing.
 - [x] Optional simultaneous-court booking rule added, off at every club. Twelve isolated rule tests plus nine booking regressions pass; Riverside signed-in checkbox/Edit/Cancel and intercepted Save/reopen verified. No real setting, booking, fee or light changed; screen needs publishing.
 - [x] Added the MisFits-only in-app attendance reminder once per occurrence when its last court lights switch off; removed the unintended MF Fridays reminder. Eight isolated tests pass; the organiser's real R188.30 notification remains unread, and no attendance or charges were submitted.

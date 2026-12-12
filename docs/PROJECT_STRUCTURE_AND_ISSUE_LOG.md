@@ -6003,3 +6003,10 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Added `clubs.allow_simultaneous_court_bookings`, default false, to Courts → Booking rules → Hours & daily limits. Existing settings permission applies.
 - Web participant guard and phone assert/policy respect the club choice; same-court occupancy, scheduled fixtures, eligibility, caps, balances and fees remain independent. GoBook remains its own booking authority.
 - Verified: 12 disposable PostgreSQL tests (web participant guard, occupied courts, club scope, mobile overlap clauses and preserved adjacency) plus 9 booking-window/balance regressions. Signed-in Riverside checkbox default/Edit/Cancel passed; intercepted Save/reopen verified without live writes. Build OK.
+
+### 12 Dec 2026 — Temporary Club Controls maintenance note
+- Owner request: administrators explain maintenance/repairs beside the connection warning for a chosen duration; Willem confirmed an optional switch to stop new bookings.
+- `club_control_notices` stores one note per club; existing server `is_club_admin` governs writes, members read their own club, and message/expiry validation runs on the server. `ClubControlNotice` shares display between Home and Courts, with editor only on Home and duration choices from one hour to 30 days.
+- Optional stop guards new active SquashHub booking inserts/reactivations (including event slots); mobile preflight and availability honour it. Existing active bookings, cancellation, lights and fees are unchanged; GoBook imports remain factual copies and GoBook is its own authority. Expiry/removal ends the stop without polling jobs.
+- Verified: 24 focused tests pass, including 13 disposable PostgreSQL tests for booking stop, expiry, member read/admin writes, club isolation and mobile guards. Signed-in Willem's Uitsig desktop/384px phone checks exercised intercepted save/reload/remove, the independent offline warning and Courts display. No real note, booking, light or fee was changed. Build OK.
+- New screens need publishing and the separate Google hosting refresh.

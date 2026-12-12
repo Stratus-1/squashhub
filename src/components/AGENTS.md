@@ -1,5 +1,7 @@
 # Shared component rules
 
+- Temporary maintenance uses `club_control_notices` and server `is_club_admin`; expiry/removal ends the optional new-booking guard, preserving active bookings and GoBook imports. Why: notes must not silently cancel play or override external authority.
+
 - Dashboard free-light spending uses the existing member-status RPC, separately from cash/credit spending; why: sponsorship must not inflate money available for bar/shop purchases.
 
 - One-time feature notices use a code-defined notice key plus server-side `feature_notice_dismissals` per user, with eligibility from a security-definer RPC; why: closed once means closed on every device, and audience rules stay server-side.

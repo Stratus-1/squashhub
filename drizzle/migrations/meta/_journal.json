@@ -4705,6 +4705,20 @@
       "when": 1797063378936,
       "tag": "0671_optional_simultaneous_court_bookings",
       "breakpoints": true
+    },
+    {
+      "idx": 672,
+      "version": "7",
+      "when": 1797068708462,
+      "tag": "0672_temporary_club_control_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 673,
+      "version": "7",
+      "when": 1797068823823,
+      "tag": "0673_club_maintenance_optional_booking_stop",
+      "breakpoints": true
     }
   ]
 }

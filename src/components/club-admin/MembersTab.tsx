@@ -2,6 +2,7 @@ import { computeJoinFee } from "@/lib/fee-proration";
 import { FeeAgeCheckPanel } from "./FeeAgeCheckPanel";
 import { FeeAgeMovesPanel } from "./FeeAgeMovesPanel";
 import { memberRemovalNeedsRetire } from "@/lib/member-removal";
+import { compareMemberNames } from "@/lib/member-name-order";
 import { useHasPermission } from "@/hooks/use-club-permissions";
 import { useState, useRef, useEffect } from "react";
 import { MemberBirthDateField, type MemberBirthDateHandle } from "@/components/MemberBirthDateField";
@@ -1184,7 +1185,7 @@ export function MembersTab({ clubId }: { clubId: string }) {
           };
           const group = filtered.filter(m => normalise(m.gender) === gender);
           const unassigned = gender === "Men" ? filtered.filter(m => !normalise(m.gender)) : [];
-          const all = [...group, ...unassigned];
+          const all = [...group, ...unassigned].sort(compareMemberNames);
 
           return (
             <div key={gender}>
@@ -2305,9 +2306,7 @@ function BulkMembershipTypesDialog({
         (m.club_member_number || "").toLowerCase().includes(q)
       );
     })
-    .sort((a, b) =>
-      (a.name || a.profiles?.name || "").localeCompare(b.name || b.profiles?.name || "")
-    );
+    .sort(compareMemberNames);
 
   const changed = members.filter(
     (m) => (draft[m.id] || "") !== (m.fee_category_id || "")

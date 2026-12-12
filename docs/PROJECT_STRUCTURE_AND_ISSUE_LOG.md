@@ -1,3 +1,6 @@
+## 2026-12-12 — Members alphabetical order
+- Members inherited role/joined-date order from the shared roster query. Sort the displayed Members groups A–Z by the club member's name (login-name fallback), case-insensitively; Aaron before Albert. Keep Men/Ladies grouping, unassigned members, filters and shared query order unchanged. Bulk membership-type list uses the same comparison.
+
 ## 2026-12-12 — My Account statement period
 - Owner request: default Account Statement to This month, with Previous month and Show full statement choices. Filter after full-history running balances; account totals and payment logic unchanged. Calendar boundaries use Johannesburg time, including January's previous month. Empty periods have a clear message; other URL parameters are preserved.
 - Verified: six focused tests pass (default, previous month, full history, year boundary, Johannesburg midnight, empty month); build OK. Full phone layout not visually checked. Needs publishing.

@@ -1,5 +1,7 @@
 # Tournament scheduling and structure rules
 
+- My Account wraps the reusable credit-transfer card with the same section inset as its neighbouring cards; why: account sizing should not change transfer displays on other screens.
+
 - Signed-in shop orders on ScanPay reuse OrderForm’s member checkout and existing account settlement; restore tabs on query navigation and preserve preview club scope. Why: shoes must not force guest/card checkout or introduce a second payment authority.
 
 - Member home uses the persistent Help & support entry instead of a separate large ticket section; preserve the existing assistant and ticket destinations. Why: one discoverable entry avoids duplicate help controls without deleting support history.

@@ -1,3 +1,6 @@
+## 2026-12-12 — Account credit-transfer card alignment
+- Credit transfers lacked the My Account section wrapper and reached the page edges. Added the same horizontal inset and section spacing as Shared Access and Monthly payments, locally on My Account; transfer logic and its popup unchanged.
+
 ## 2026-12-12 — Monthly payments placement and availability
 - Renamed My Account's Payment methods to Monthly payments and moved it immediately below the account balance/Top-up section. Zero-fee memberships no longer receive a generic setup offer from unrelated debt; clubs with recurring disabled or unsupported retain no section. Once-off payments, pricing and existing mandates unchanged.
 - Seventeen focused tests pass, including rendered setup/no-section cases; build OK. Full-page browser verification was blocked by Unknown member in the signed-in account preview; no real membership/payment settings changed.

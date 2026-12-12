@@ -975,7 +975,9 @@ export default function MyAccount() {
       {!isPayingForOther && <FamilyInviteCard clubMemberId={selfMemberId} />}
 
       {!isPayingForOther && !isViewingAs && clubId && clubMemberId && (club as any)?.tenant_type !== "association" && (
-        <MemberCreditTransfersCard clubId={clubId} memberId={clubMemberId} memberName={accountName} money={money} />
+        <div className="px-4 mt-4">
+          <MemberCreditTransfersCard clubId={clubId} memberId={clubMemberId} memberName={accountName} money={money} />
+        </div>
       )}
 
       {!isPayingForOther && (

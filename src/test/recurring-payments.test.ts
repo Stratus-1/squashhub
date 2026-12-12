@@ -1,13 +1,26 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_RECURRING_SETTINGS, allowedPeriods, arrearsOfferOpen, clubRecurringAvailable,
-  monthlyInstalment, planChargeExtra, recurringGatewayFor, supportsRecurring,
+  hasMonthlyMembershipFee, monthlyInstalment, planChargeExtra, recurringGatewayFor, supportsRecurring,
 } from "@/lib/recurring-payments";
 
 const s = { ...DEFAULT_RECURRING_SETTINGS("c"), allowed_months: [3, 6, 12], arrears_enabled: true,
   arrears_from: "2026-10-01", arrears_until: "2026-12-31", arrears_max_months: 6, arrears_min_amount: 200 };
 
 describe("recurring payments", () => {
+  it("hides zero-fee memberships even when unrelated charges are outstanding", () => {
+    expect(hasMonthlyMembershipFee({ annual_fee: 0, monthly_fee: null }, 500)).toBe(false);
+  });
+  it("offers monthly setup for payable memberships before invoicing", () => {
+    expect(hasMonthlyMembershipFee({ annual_fee: 2580, monthly_fee: 235 }, 0)).toBe(true);
+  });
+  it("recognises a monthly-only membership fee", () => {
+    expect(hasMonthlyMembershipFee({ annual_fee: 0, monthly_fee: 95 }, 0)).toBe(true);
+  });
+  it("does not offer generic setup without payable fees", () => {
+    expect(hasMonthlyMembershipFee(null, 0)).toBe(false);
+    expect(hasMonthlyMembershipFee(null, 1200)).toBe(true);
+  });
   it("gateway capability comes from one list", () => {
     expect(supportsRecurring("payfast")).toBe(true);
     expect(supportsRecurring("yoco")).toBe(false);

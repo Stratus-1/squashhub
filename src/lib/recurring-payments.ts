@@ -84,6 +84,16 @@ export function recurringYearTotal(annualFee: number | null | undefined, monthly
   return Math.round(Number(monthlyFee) * 12 * 100) / 100;
 }
 
+/** A saved zero-fee membership must not inherit unrelated outstanding charges. */
+export function hasMonthlyMembershipFee(
+  category: { annual_fee: number; monthly_fee?: number | null } | null | undefined,
+  fallbackAnnual = 0,
+) {
+  return category
+    ? recurringYearTotal(category.annual_fee, category.monthly_fee) > 0
+    : Number(fallbackAnnual) > 0;
+}
+
 /** Monthly instalment rounded UP to the cent so the balance is always covered. */
 export const monthlyInstalment = (outstanding: number, months: number) =>
   months > 0 ? Math.ceil((outstanding / months) * 100) / 100 : 0;

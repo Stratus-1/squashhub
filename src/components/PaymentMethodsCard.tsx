@@ -20,7 +20,7 @@ import { useClubCurrency } from "@/hooks/use-currency";
 import { toast } from "sonner";
 import {
   allowedPeriods, arrearsOfferOpen, clubRecurringAvailable, monthlyInstalment, recurringYearTotal,
-  needsReapprovalToIncrease, useClubRecurringSettings,
+  hasMonthlyMembershipFee, needsReapprovalToIncrease, useClubRecurringSettings,
 } from "@/lib/recurring-payments";
 
 type Mandate = {
@@ -78,7 +78,7 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
   const [addMonths, setAddMonths] = useState("");
   const [addBusy, setAddBusy] = useState(false);
 
-  const { data: recurring } = useClubRecurringSettings(clubId);
+  const { data: recurring, isLoading: recurringLoading } = useClubRecurringSettings(clubId);
   // Uncovered debt only: excludes charges already covered by a fee-structure
   // plan or an existing outstanding-balance plan, after the club's floating-balance rule.
   const { data: breakdown } = useQuery({
@@ -134,7 +134,7 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
   // The member's OWN fee category, whether or not the club flagged it
   // debit-order eligible. This is the only category that should ever be
   // offered for a monthly payment — a member never pays another category's fee.
-  const { data: myCategory = null } = useQuery({
+  const { data: myCategory = null, isLoading: myCategoryLoading } = useQuery({
     queryKey: ["my-fee-category", memberFeeCategoryId],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -217,8 +217,8 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
     enabled: !!clubMemberId && !!memberFeeCategoryId,
   });
 
-  // Every member must be able to set up a monthly recurring payment, even if
-  // their fee category isn't flagged debit-order eligible (or they have none).
+  // A member with payable fees can use monthly payments even if their category
+  // isn't flagged debit-order eligible. Zero-fee memberships are excluded below.
   const GENERAL_CATEGORY: FeeCategory = {
     id: "__general__",
     name: "Monthly club fees",
@@ -238,10 +238,11 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
     // Only ever offer the fee that actually applies to this member. If the club
     // hasn't assigned them a category, fall back to the generic monthly row —
     // never list every category in the club's fee structure.
+    if (!hasMonthlyMembershipFee(myCategory, fallbackAnnual)) return [];
     if (myCategory) return [myCategory];
     return [GENERAL_CATEGORY];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [myCategory]);
+  }, [myCategory, fallbackAnnual]);
 
 
 
@@ -383,7 +384,9 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
 
   const isPayfast = paymentGateway === "payfast";
   // Shown only when the club's gateway supports recurring AND the club allows it.
-  if (!clubRecurringAvailable(paymentGateway, recurring)) return null;
+  if (recurringLoading || (memberFeeCategoryId && myCategoryLoading)
+    || !clubRecurringAvailable(paymentGateway, recurring)
+    || !hasMonthlyMembershipFee(myCategory, fallbackAnnual)) return null;
   const periods = allowedPeriods(recurring, arrearsMode);
   const arrearsOpen = arrearsOfferOpen(recurring, outstanding);
   const arrearsPeriods = allowedPeriods(recurring, true);
@@ -625,7 +628,7 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
       transition={{ delay: 0.1 }}
     >
       <h2 className="text-sm font-semibold font-heading mb-2 flex items-center gap-2">
-        <CreditCard className="w-4 h-4" /> Payment methods
+        <CreditCard className="w-4 h-4" /> Monthly payments
       </h2>
 
       <Card className="p-3 space-y-3">

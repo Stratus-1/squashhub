@@ -1,3 +1,7 @@
+## 2026-12-12 — Monthly payments placement and availability
+- Renamed My Account's Payment methods to Monthly payments and moved it immediately below the account balance/Top-up section. Zero-fee memberships no longer receive a generic setup offer from unrelated debt; clubs with recurring disabled or unsupported retain no section. Once-off payments, pricing and existing mandates unchanged.
+- Seventeen focused tests pass, including rendered setup/no-section cases; build OK. Full-page browser verification was blocked by Unknown member in the signed-in account preview; no real membership/payment settings changed.
+
 ## 2026-12-12 — Once-off membership payment guidance
 - Added the owner's requested Top-up guidance under My Account → Payment methods, alongside the recurring-payment explanation. Wording only; payment flows and amounts unchanged.
 

@@ -955,6 +955,23 @@ export default function MyAccount() {
         </Card>
       </motion.div>
 
+      {clubId && clubMemberId && (
+        <div id="recurring-payments" ref={(el) => {
+          if (el && window.location.hash === "#recurring-payments" && !(el as any)._scrolled) {
+            (el as any)._scrolled = true;
+            setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+          }
+        }}>
+        <PaymentMethodsCard
+          clubId={clubId}
+          clubMemberId={clubMemberId}
+          paymentGateway={recurringGatewayFor(club as any)}
+          memberFeeCategoryId={feeCategoryId}
+        />
+        </div>
+      )}
+
+
       {!isPayingForOther && <FamilyInviteCard clubMemberId={selfMemberId} />}
 
       {!isPayingForOther && !isViewingAs && clubId && clubMemberId && (club as any)?.tenant_type !== "association" && (
@@ -977,21 +994,6 @@ export default function MyAccount() {
           when a bar-tab balance was still owing. */}
 
 
-      {clubId && clubMemberId && (
-        <div id="recurring-payments" ref={(el) => {
-          if (el && window.location.hash === "#recurring-payments" && !(el as any)._scrolled) {
-            (el as any)._scrolled = true;
-            setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
-          }
-        }}>
-        <PaymentMethodsCard
-          clubId={clubId}
-          clubMemberId={clubMemberId}
-          paymentGateway={recurringGatewayFor(club as any)}
-          memberFeeCategoryId={feeCategoryId}
-        />
-        </div>
-      )}
 
       {awaitingPayment && (
         <div className="px-4 mt-3">

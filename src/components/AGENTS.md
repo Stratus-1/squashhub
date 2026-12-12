@@ -1,5 +1,7 @@
 # Shared component rules
 
+- My Account monthly-payment visibility uses the club recurring gate and `hasMonthlyMembershipFee`; a saved zero-fee category never inherits unrelated debt, and the section follows Top-up. Why: complimentary members must not be offered fee setup or see unavailable club payment options.
+
 - Door location help stays on the Club Controls heading even when proximity hides door buttons; it explains GPS, permission and foreground use without changing access rules. Why: members need guidance before the control appears.
 
 - Temporary maintenance uses `club_control_notices` and server `is_club_admin`; expiry/removal ends the optional new-booking guard, preserving active bookings and GoBook imports. Why: notes must not silently cancel play or override external authority.

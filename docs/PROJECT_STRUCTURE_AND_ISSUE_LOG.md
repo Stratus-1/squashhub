@@ -1345,6 +1345,12 @@ using validated callback parameters. Never create or require one whitelist entry
 
 ## 4. Issue log
 
+### 2026-12-12 — Personal dashboard event visibility
+- **Symptom:** Dashboard Club Events showed invitation-only events to unrelated members.
+- **Finding:** Both dashboard layouts used the shared club-wide Events list without checking the selected member’s invitation.
+- **Fix:** Dashboard cards now show open-to-join events, the selected member’s non-left invitations, and their organiser’s events. No admin bypass on the personal dashboard; the Events management workspace is unchanged.
+- **Guard:** Ten pure visibility tests plus three invitation regressions passed. Signed-in CSIR desktop and 384px phone checks with mocked event/invitation reads show open and invited cards and hide an unrelated private event. Phone display preferences were intercepted to show the Events section; saved preferences, invitations, bookings and charges unchanged.
+
 ### 2026-12-09 — Member statement must stay over Members
 - **Symptom:** Clicking a member balance opened the statement but closing it left the administrator in Member Billing rather than the member list.
 - **Finding:** Members explicitly navigated to `tab=finance`; the earlier repeated-click fix handled that link but still changed the underlying area.

@@ -813,7 +813,7 @@ export default function Dashboard() {
           honestyBarEnabled={barEnabled && !!(effectiveClub as any)?.honesty_bar_enabled}
           hasAnyAdminAccess={hasAnyAdminAccess}
           isVisitor={(myClubMember?.role as string | undefined) === "visitor" || myClubMember?.fee_category?.name?.trim().toLowerCase() === "visitor"}
-          eventsSlot={<CreateClubEvent />}
+          eventsSlot={<CreateClubEvent dashboardMember={{ memberId: myMemberId, userId: effectiveUserId || null }} />}
           statsSlot={
             isPendingApplicant ? null : (
               <div className="space-y-3">
@@ -1386,7 +1386,7 @@ export default function Dashboard() {
       </div>)}
 
       {sec("events", <div className="px-4 mt-4">
-        <CreateClubEvent />
+        <CreateClubEvent dashboardMember={{ memberId: myMemberId, userId: effectiveUserId || null }} />
       </div>)}
 
 

@@ -8,3 +8,5 @@
 - Dates of birth are entered with `BirthDateInput` (Day/Month/Year lists), never a native date input; why: phone calendars only step back month by month.
 - Event time selection and the booking grid share `src/lib/bookings/court-slots.ts`; events select first/last inclusive slots and show the complete range, while saved events never auto-align on viewing. Why: court setup is the time authority and viewing must not reschedule events.
 - "Lights Active" lookups (`LiveSessionBanner`, Courts page) filter `light_sessions` by the club in view as well as the login; why: a login with memberships at several clubs must not see or end another club's lights.
+
+- Dashboard event cards use the shared pure visibility helper with the selected club member and effective user; open self-join, non-left invitations and organiser ownership qualify, never admin status. Why: personal dashboards must not inherit the club-wide Events management audience.

@@ -27,6 +27,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { EventLightsAttendancePrompt } from "@/components/EventLightsAttendance";
 import { eventAlreadyHoldsSlot } from "@/lib/events/event-court-rebooking";
+import { dashboardEventVisible } from "@/lib/events/dashboard-visibility";
 import { EventGuestPicker, loadEventGuests, syncEventGuests, type EventGuestPlayer } from "@/components/EventGuests";
 import { cn } from "@/lib/utils";
 import { format, addDays, addWeeks, addMonths, addYears } from "date-fns";
@@ -156,7 +157,7 @@ async function nextInstanceStatuses(eventIds: string[], memberIds?: string[]) {
   return out;
 }
 
-export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
+export function CreateClubEvent({ onClose, dashboardMember }: { onClose?: () => void; dashboardMember?: { memberId: string | null; userId: string | null } }) {
   const { user } = useAuth();
   const { club } = useClubContext();
   const { activeMember, isAdmin } = useMemberContext();
@@ -440,7 +441,7 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
       for (const [eventId, mids] of Object.entries(declinedMemberIds)) {
         declinedNames[eventId] = mids.map((mid) => nameMap[mid] || "Unknown");
       }
-      return { counts, confirmedNames, declinedNames };
+      return { counts, confirmedNames, declinedNames, invitations: data || [] };
 
     },
     enabled: eventIds.length > 0,
@@ -448,6 +449,10 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
   const rsvpCounts = rsvpData?.counts;
   const confirmedNames = rsvpData?.confirmedNames;
   const declinedNames = rsvpData?.declinedNames;
+  // Dashboard is personal even for administrators; the Events workspace remains unchanged.
+  const visibleEvents = dashboardMember
+    ? upcomingEvents.filter((event: any) => dashboardEventVisible(event, dashboardMember.memberId, dashboardMember.userId, rsvpData?.invitations || []))
+    : upcomingEvents;
 
   // Next upcoming (non-cancelled) occurrence per repeating event, so the list
   // shows the next date instead of the series' first date.
@@ -1899,9 +1904,9 @@ export function CreateClubEvent({ onClose }: { onClose?: () => void }) {
         <div className="flex justify-center py-4">
           <Loader2 className="w-4 h-4 animate-spin text-primary" />
         </div>
-      ) : upcomingEvents && upcomingEvents.length > 0 ? (
+      ) : visibleEvents && visibleEvents.length > 0 ? (
         <div className="space-y-2">
-          {upcomingEvents.map((e: any) => {
+          {visibleEvents.map((e: any) => {
             const counts = rsvpCounts?.[e.id];
             // Members who left the group keep a "left" row so they are never
             // re-invited — treat them as if they aren't on the list.

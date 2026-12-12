@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Capacitor } from "@capacitor/core";
 import { resolveBleMac } from "@/lib/shelly-ble-mac";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
@@ -21,7 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { Zap, ZapOff, ArrowRightLeft, Lightbulb, X, DoorOpen } from "lucide-react";
 import { triggerShellyDoor } from "@/lib/shelly-door";
-import { triggerShellyLights, LIGHTS_BLE_DONE } from "@/lib/shelly-lights";
+import { triggerShellyLights, LIGHTS_BLE_DONE, shouldAutoBluetoothLights } from "@/lib/shelly-lights";
 import { offerBleRetry } from "@/lib/ble-retry-toast";
 import { useMemberContext } from "@/contexts/MemberContext";
 import { markDoorOpened, wasDoorOpenedForBooking } from "@/lib/door-open-state";
@@ -125,11 +126,11 @@ export function LiveSessionBanner() {
   const { data: courtsData } = useQuery({
     queryKey: ["courts-list", clubId],
     queryFn: async () => {
-      let q = supabase.from("courts").select("id, name, relay_device_id, relay_ble_mac").eq("is_external", false).order("id");
+      let q = supabase.from("courts").select("id, name, relay_device_id, relay_ble_mac, relay_channel").eq("is_external", false).order("id");
       if (clubId) q = q.eq("club_id", clubId);
       const { data, error } = await q;
       if (error) throw error;
-      return (data || []) as { id: number; name: string; relay_device_id: string | null; relay_ble_mac: string | null }[];
+      return (data || []) as { id: number; name: string; relay_device_id: string | null; relay_ble_mac: string | null; relay_channel: number | null }[];
     },
     enabled: !!clubId,
   });
@@ -175,6 +176,25 @@ export function LiveSessionBanner() {
   // Clubs without lights integration (e.g. Nelspruit) never show a lights session.
   const displaySession = lightsIntegrationEnabled ? (activeSession || orphanSession) : null;
   const promptKey = displaySession ? `session:${displaySession.id}` : currentBooking ? `booking:${currentBooking.id}` : null;
+
+  // Phone apps only: when the booking asked for lights, the court's switch is
+  // reported offline and nothing is lit, switch on over Bluetooth once, quietly.
+  const autoLights = useRef<(() => void) | null>(null);
+  const autoLightsTried = useRef<string | null>(null);
+  const autoBookingId = shouldAutoBluetoothLights({
+    nativeApp: Capacitor.isNativePlatform(),
+    lightsIntegrationEnabled,
+    bleEnabled: !!(clubSecrets as any)?.ble_fallback_enabled,
+    lightsRequested: (currentBooking as any)?.lights_requested === true,
+    bookingHasStarted,
+    hasSession: activeSessions.some((s) => s.booking_id === currentBooking?.id),
+    lightsOffline: (offlineDevices ?? []).some((d) => !d.is_main_door),
+  }) ? currentBooking!.id : null;
+  useEffect(() => {
+    if (!autoBookingId || autoLightsTried.current === autoBookingId) return;
+    autoLightsTried.current = autoBookingId;
+    autoLights.current?.();
+  }, [autoBookingId]);
 
   // Nothing to show — must have lights integration OR door access to render
   if (!lightsIntegrationEnabled && !doorEnabled) return null;
@@ -249,7 +269,7 @@ export function LiveSessionBanner() {
     }
   };
 
-  const handleTurnOnLights = async () => {
+  const handleTurnOnLights = async (silent = false) => {
     if (!currentBooking || !user || !club?.id) return;
     setActionLoading(true);
     try {
@@ -265,22 +285,28 @@ export function LiveSessionBanner() {
         ble: {
           enabled: !!s.ble_fallback_enabled,
           password: s.shelly_ble_control_password,
-          channel: 0,
+          // One Shelly can switch two courts: use this court's own output.
+          channel: court?.relay_channel ?? 0,
           pulseMs: 3600_000,
         },
+        bookingEndsAt: new Date(`${currentBooking.date}T${currentBooking.end_time}`),
       });
-      toast.success(res.message);
+      if (!silent) toast.success(res.message);
       refetchSessions();
       queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
       queryClient.invalidateQueries({ queryKey: ["live-light-sessions", user.id] });
     } catch (e) {
-      if (!offerBleRetry(e, LIGHTS_BLE_DONE, () => refetchSessions())) {
+      if (silent) {
+        console.warn("[lights] automatic Bluetooth switch-on did not succeed", e);
+      } else if (!offerBleRetry(e, LIGHTS_BLE_DONE, () => refetchSessions())) {
         toast.error(errorMessage(e, "Failed to turn on lights"));
       }
     } finally {
       setActionLoading(false);
     }
   };
+
+  autoLights.current = () => { void handleTurnOnLights(true); };
 
   const handleOpenDoor = async () => {
     if (!currentBooking || !club?.id) return;
@@ -446,7 +472,7 @@ export function LiveSessionBanner() {
                     size="sm"
                     className="h-8 px-3 text-xs gap-1"
                     disabled={actionLoading}
-                    onClick={handleTurnOnLights}
+                    onClick={() => handleTurnOnLights()}
                   >
                     <Zap className="w-3.5 h-3.5" />
                     Turn On Lights

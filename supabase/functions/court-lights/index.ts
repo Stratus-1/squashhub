@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sponsorFreeLights } from "./free-lights.ts";
-import { bookingInProgress, manualLightCharge, manualSwitchOnRefusal, mayEndSession } from "./manual-lights.ts";
+import { bluetoothSwitchOnRefusal, bookingInProgress, manualLightCharge, manualSwitchOnRefusal, mayEndSession } from "./manual-lights.ts";
 import { endedBookingCloseAt, lightSessionHandover } from "./session-handover.ts";
 import { readRelayState, relayConfirmAction } from "./relay-confirm.ts";
 import { createCommandPacer, sendWhileBusy } from "./shelly-pace.ts";
@@ -349,21 +349,44 @@ Deno.serve(async (req) => {
       }
 
       // Get shelly auth key from club_secrets
-      const { data: secretsData } = clubId ? await supabase.from("club_secrets").select("shelly_auth_key").eq("club_id", clubId).maybeSingle() : { data: null };
+      const { data: secretsData } = clubId ? await supabase.from("club_secrets").select("shelly_auth_key, ble_fallback_enabled").eq("club_id", clubId).maybeSingle() : { data: null };
       const authKey = secretsData?.shelly_auth_key;
+
+      // The phone already switched the lights on over Bluetooth because the relay
+      // could not be reached over the internet: record the same session, send nothing.
+      const viaBluetooth = body.via_bluetooth === true;
+      if (viaBluetooth) {
+        const { date: today, time: timeNow } = localDateAndTime(new Date());
+        const refusal = bluetoothSwitchOnRefusal({
+          fallbackEnabled: (secretsData as any)?.ble_fallback_enabled === true,
+          bookingInProgress: bookingInProgress(booking as any, today, timeNow),
+        });
+        if (refusal) {
+          return new Response(JSON.stringify({ error: refusal.error }), {
+            status: refusal.status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        const { data: existing } = await supabase.from("light_sessions").select("id").eq("booking_id", bookingId).eq("status", "active").limit(1);
+        if (existing && existing.length > 0) {
+          return new Response(
+            JSON.stringify({ result: "lights_on", session_id: existing[0].id, relay_detail: "bluetooth (already recorded)" }),
+            { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+      }
       if (!courtInfo?.relay_device_id) {
         return new Response(JSON.stringify({ error: "No Shelly device ID configured for this court" }), {
           status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      if (!authKey) {
+      if (!authKey && !viaBluetooth) {
         return new Response(JSON.stringify({ error: "No Shelly cloud key configured for this club" }), {
           status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
 
-      let shellyResult = "";
-      try {
+      let shellyResult = viaBluetooth ? "bluetooth" : "";
+      if (!viaBluetooth) try {
         const remainingSec = bookingRemainingSeconds(booking.date, booking.end_time);
         shellyResult = await setShellyRelay({
           server: (courtInfo as any).relay_server,
@@ -384,7 +407,8 @@ Deno.serve(async (req) => {
         });
       } catch (e: any) {
         console.error("Shelly turn_on failed:", e);
-        return new Response(JSON.stringify({ error: e.message || "Shelly did not confirm the lights switched on" }), {
+        // `relay_unreachable` lets the phone fall back to Bluetooth at the court.
+        return new Response(JSON.stringify({ error: e.message || "Shelly did not confirm the lights switched on", code: "relay_unreachable" }), {
           status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }

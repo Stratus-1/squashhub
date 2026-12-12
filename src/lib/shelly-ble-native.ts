@@ -10,6 +10,7 @@
 
 import { BleClient, numbersToDataView } from "@capacitor-community/bluetooth-le";
 import type { BlePulseParams } from "./shelly-ble";
+import { isRequestedShelly } from "./shelly-ble-match";
 import {
   executeShellyRpc,
   SHELLY_RPC_DATA,
@@ -36,6 +37,30 @@ import {
 } from "./shelly-ble-transport";
 
 
+/** How long the app looks for the relay before giving up. */
+export const BLE_SCAN_TIMEOUT_MS = 12_000;
+
+async function findShellyNative(mac: string): Promise<{ deviceId: string; name?: string }> {
+  return new Promise((resolve, reject) => {
+    let done = false;
+    const finish = (fn: () => void) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      BleClient.stopLEScan().catch(() => { /* ignore */ }).finally(fn);
+    };
+    const timer = setTimeout(
+      () => finish(() => reject(new Error("The court's switch was not found over Bluetooth. Stand within a few metres of it with Bluetooth on and try again."))),
+      BLE_SCAN_TIMEOUT_MS,
+    );
+    BleClient.requestLEScan({}, (result) => {
+      if (isRequestedShelly({ deviceId: result.device?.deviceId, name: result.device?.name, localName: result.localName }, mac)) {
+        finish(() => resolve(result.device));
+      }
+    }).catch((err) => finish(() => reject(err)));
+  });
+}
+
 function bytesToDv(bytes: Uint8Array): DataView {
   return numbersToDataView(Array.from(bytes));
 }
@@ -47,19 +72,9 @@ function dataViewToBytes(value: DataView): Uint8Array {
 export async function pulseShellyBleNative(params: BlePulseParams): Promise<void> {
   await BleClient.initialize({ androidNeverForLocation: true });
 
-  const tail = params.mac.replace(/[^0-9a-f]/gi, "").slice(-6).toUpperCase();
-
-  // Scan briefly for a Shelly advertising the RPC service; pick the closest
-  // match by name tail if available, else the first Shelly seen.
-  const device = await BleClient.requestDevice({
-    services: [SHELLY_RPC_SERVICE],
-    namePrefix: "Shelly",
-    optionalServices: [SHELLY_RPC_SERVICE],
-  });
-
-  if (tail && device.name && !device.name.toUpperCase().includes(tail)) {
-    console.warn(`[shelly-ble-native] connected device ${device.name} does not match tail ${tail}`);
-  }
+  // No device list: the app looks for the one relay it was asked to switch and
+  // connects on its own. A relay that is not seen is never replaced by another.
+  const device = await findShellyNative(params.mac);
 
   const rpc: ShellyRpcRequest = {
     id: 1,

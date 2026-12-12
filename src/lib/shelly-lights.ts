@@ -19,6 +19,8 @@ export type ShellyLightsOptions = {
     channel?: number | null;
     pulseMs?: number | null;
   } | null;
+  /** Booking end: the relay's own switch-off timer over Bluetooth. */
+  bookingEndsAt?: Date | null;
 };
 
 export const LIGHTS_BLE_DONE = "Lights on via Bluetooth (offline). Billing will reconcile when you're back online.";
@@ -39,6 +41,42 @@ function isNetworkError(err: any) {
     msg.includes("Network request failed") ||
     msg.includes("fetch failed")
   );
+}
+
+/** The server reached Shelly Cloud but the relay itself did not answer (club Wi-Fi down). */
+export async function isRelayUnreachable(err: any): Promise<boolean> {
+  try {
+    const ctx = err?.context;
+    if (!ctx || ctx.status !== 502 || typeof ctx.clone !== "function") return false;
+    const body = await ctx.clone().json();
+    return body?.code === "relay_unreachable";
+  } catch {
+    return false;
+  }
+}
+
+/** Seconds the relay should stay on over Bluetooth: to the booking end, one hour when unknown. */
+export function bluetoothLightsMs(endsAt: Date | null | undefined, now = new Date()): number {
+  const left = endsAt ? endsAt.getTime() - now.getTime() : NaN;
+  if (!Number.isFinite(left)) return 3600_000;
+  return Math.min(Math.max(left, 60_000), 4 * 3600_000);
+}
+
+/**
+ * The phone apps switch booked lights on by themselves over Bluetooth only when
+ * every condition holds; the web app never does, because a browser needs a tap.
+ */
+export function shouldAutoBluetoothLights(c: {
+  nativeApp: boolean;
+  lightsIntegrationEnabled: boolean;
+  bleEnabled: boolean;
+  lightsRequested: boolean;
+  bookingHasStarted: boolean;
+  hasSession: boolean;
+  lightsOffline: boolean;
+}): boolean {
+  return c.nativeApp && c.lightsIntegrationEnabled && c.bleEnabled && c.lightsRequested
+    && c.bookingHasStarted && !c.hasSession && c.lightsOffline;
 }
 
 function queueAccessEvent(
@@ -88,13 +126,16 @@ export async function triggerShellyLights(opts: ShellyLightsOptions): Promise<Sh
       message: `Lights on! ⚡${data?.fee_charged ? ` R${Number(data.fee_charged).toFixed(2)}` : ""}`,
     };
   } catch (cloudErr: any) {
-    if (!isNetworkError(cloudErr)) {
-      const msg = await extractFunctionError(cloudErr, "Failed to turn on lights");
-      throw new Error(msg);
-    }
+    // Bluetooth takes over in two cases: the phone has no internet, or the
+    // phone is online but the relay has lost its connection.
+    const phoneOffline = isNetworkError(cloudErr);
+    const relayDown = !phoneOffline && await isRelayUnreachable(cloudErr);
+    const cloudMessage = async () => new Error(await extractFunctionError(cloudErr, "Failed to turn on lights"));
+    if (!phoneOffline && !relayDown) throw await cloudMessage();
 
     // 2) BLE fallback (per-court MAC + club-wide password)
     const ble = opts.ble;
+    if (relayDown && (!ble?.enabled || !opts.courtRelayBleMac || !isBleFallbackAvailable())) throw await cloudMessage();
     if (!ble?.enabled || !opts.courtRelayBleMac) {
       await queueAccessEvent(opts, "shelly_lights_cloud_offline", {
         error: String(cloudErr?.message || cloudErr),
@@ -120,7 +161,7 @@ export async function triggerShellyLights(opts: ShellyLightsOptions): Promise<Sh
           mac: opts.courtRelayBleMac!,
           password: ble.password ?? undefined,
           channel: ble.channel ?? 0,
-          pulseMs: ble.pulseMs ?? 3600_000, // full hour by default for lights
+          pulseMs: opts.bookingEndsAt ? bluetoothLightsMs(opts.bookingEndsAt) : (ble.pulseMs ?? 3600_000),
           turn: "on",
         });
       } catch (e) {
@@ -136,12 +177,20 @@ export async function triggerShellyLights(opts: ShellyLightsOptions): Promise<Sh
         { ble_mac: opts.courtRelayBleMac, error: bleErr ? String(bleErr?.message || bleErr) : null },
       );
       if (bleErr) throw bleErr;
+      // Phone online: record the session now so the fee and end time follow the
+      // normal rules. If that fails the queued entry above remains as the record.
+      if (relayDown) {
+        const { error } = await supabase.functions.invoke("court-lights", {
+          body: { action: "turn_on", booking_id: opts.bookingId, via_bluetooth: true },
+        });
+        if (error) console.warn("[shelly-lights] Bluetooth switch-on was not recorded", error);
+      }
     };
     await attempt();
     return {
       ok: true,
       via: "ble_fallback",
-      message: LIGHTS_BLE_DONE,
+      message: relayDown ? "Lights on! ⚡" : LIGHTS_BLE_DONE,
     };
   }
 }

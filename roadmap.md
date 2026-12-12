@@ -561,3 +561,8 @@
 - [x] Add the Event creator shares in the fees switch, saved per event; when off, the creator is omitted from attendance and cannot be charged a player's share.
 - [x] Finished the chosen visitor rule: visiting players share equally, with each visiting share charged separately to the creator's account; creator pays no share of his own. Signed-in mixed trial (2 members + 2 visitors: R47.25 each) and visitor-only trial (2 × R94.50 to creator) passed; creator tick refused, all test data removed. Ten focused tests and stubbed mixed/visitor-only browser checks passed. The Misfits account's own event is switched off; Johann's separate event is unchanged. Needs publishing.
 - [x] Event light fees: an invited player whose record at the club is visitor-type is charged to the organiser (one line per visitor), not to his own visitor account; move Martin Banda's R15.69 (MisFits 11 Dec 2026) to the MisFits account.
+
+## Automatic Bluetooth fallback for lights (Willem, 12 Dec 2026)
+- [x] Lights fall back to Bluetooth when the court switch is offline; silent in the phone apps, one tap in the Android web app; session recorded for the fee.
+- [ ] Test on one real court with an Android phone (waits on Willem at a club, with Bluetooth control enabled on the Shelly and the club Bluetooth backup switched on).
+- [ ] Release new Android and iPhone app versions (waits on the app build and store release).

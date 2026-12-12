@@ -123,7 +123,7 @@ export class BleTapNeededError extends Error {
   showAll: boolean;
   retry?: () => Promise<void>;
   constructor(showAll: boolean) {
-    super("The internet route failed. Tap “Use Bluetooth” to connect to the door directly.");
+    super("The internet route failed. Tap “Use Bluetooth” to connect directly.");
     this.name = "BleTapNeededError";
     this.showAll = showAll;
   }

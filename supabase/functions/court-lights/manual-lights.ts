@@ -49,3 +49,13 @@ export function manualLightCharge(
     reference: session.booking_id,
   };
 }
+
+/**
+ * Why a Bluetooth switch-on may not be recorded, or null when it may. The phone
+ * switched the relay itself, so only the club's setting and the booking time are checked.
+ */
+export function bluetoothSwitchOnRefusal(c: { fallbackEnabled: boolean; bookingInProgress: boolean }): { status: number; error: string } | null {
+  if (!c.fallbackEnabled) return { status: 403, error: "Bluetooth backup is not switched on for this club." };
+  if (!c.bookingInProgress) return { status: 409, error: "Lights can be recorded over Bluetooth only while this booking is in progress." };
+  return null;
+}

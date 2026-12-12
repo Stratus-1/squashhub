@@ -1,5 +1,7 @@
 # Shared component rules
 
+- Door location help stays on the Club Controls heading even when proximity hides door buttons; it explains GPS, permission and foreground use without changing access rules. Why: members need guidance before the control appears.
+
 - Temporary maintenance uses `club_control_notices` and server `is_club_admin`; expiry/removal ends the optional new-booking guard, preserving active bookings and GoBook imports. Why: notes must not silently cancel play or override external authority.
 
 - Dashboard free-light spending uses the existing member-status RPC, separately from cash/credit spending; why: sponsorship must not inflate money available for bar/shop purchases.

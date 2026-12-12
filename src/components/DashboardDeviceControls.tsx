@@ -4,7 +4,8 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { AlertTriangle, DoorOpen, Loader2, MapPin, Power, ShieldCheck, Zap } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { AlertTriangle, DoorOpen, Info, Loader2, MapPin, Power, ShieldCheck, Zap } from "lucide-react";
 import { useOfflineDevices } from "@/hooks/use-offline-devices";
 import { offlineDeviceWarnings, mainDoorOffline } from "@/lib/offline-devices";
 import { ClubControlNotice } from "@/components/ClubControlNotice";
@@ -56,6 +57,10 @@ export function DashboardDeviceControls({ className, compact = false }: { classN
   const { data: offlineSecrets } = useClubSecrets(clubId);
   const offlineWarnings = offlineDeviceWarnings(offline, !!(offlineSecrets as any)?.ble_fallback_enabled);
   const doorOffline = mainDoorOffline(offline);
+  const doorLocationEnabled = door.proximity.active || (devices || []).some(
+    (device) => device.enabled && device.category === "access" && device.geofence_enabled &&
+      device.geofence_latitude != null && device.geofence_longitude != null,
+  );
 
   const grouped = groupDevices((devices || []) as ClubDevice[]);
   // Dashboard actions are only for direct-access devices and staff gadgets.
@@ -75,7 +80,7 @@ export function DashboardDeviceControls({ className, compact = false }: { classN
   };
 
   const visibleGroups = DEVICE_CATEGORY_LIST.filter((g) => groupHasContent(g.slug));
-  if (!clubId || visibleGroups.length === 0) return null;
+  if (!clubId || (visibleGroups.length === 0 && !doorLocationEnabled)) return null;
 
   // Suspended/resigned or manually held members may not use any club device
   // (server: member_access_blocked). Arrears-only suspension is left to the
@@ -100,6 +105,22 @@ export function DashboardDeviceControls({ className, compact = false }: { classN
       <div className="flex items-center gap-1.5">
         <Zap className="w-4 h-4 text-primary" />
         <h2 className="text-sm font-semibold font-heading">Club Controls</h2>
+        {(door.available || doorLocationEnabled || enabledIn("access").length > 0) && (
+          <Popover>
+            <PopoverTrigger asChild>
+              <button type="button" aria-label="Door location help"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <Info className="h-4 w-4" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-72 space-y-2 text-xs">
+              <p className="font-semibold">Door access and phone location</p>
+              <p>Keep your phone’s Location/GPS switched on, allow SquashHub to use your location, and keep SquashHub open when you arrive.</p>
+              <p>If the club shows the door button only when you are nearby, it appears once your location confirms you are within the club’s set distance. Without location access, SquashHub cannot confirm that you are there.</p>
+              <p className="text-muted-foreground">Automatic door opening also needs your location. Admins may still have remote access.</p>
+            </PopoverContent>
+          </Popover>
+        )}
       </div>
 
       {offlineWarnings.length > 0 && (

@@ -6010,3 +6010,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Optional stop guards new active SquashHub booking inserts/reactivations (including event slots); mobile preflight and availability honour it. Existing active bookings, cancellation, lights and fees are unchanged; GoBook imports remain factual copies and GoBook is its own authority. Expiry/removal ends the stop without polling jobs.
 - Verified: 24 focused tests pass, including 13 disposable PostgreSQL tests for booking stop, expiry, member read/admin writes, club isolation and mobile guards. Signed-in Willem's Uitsig desktop/384px phone checks exercised intercepted save/reload/remove, the independent offline warning and Courts display. No real note, booking, light or fee was changed. Build OK.
 - New screens need publishing and the separate Google hosting refresh.
+
+### 12 Dec 2026 — Door location help
+- Owner request: explain that phone Location/GPS must be enabled for location-dependent door access.
+- Club Controls has tap-to-read help when a door is available or a door geofence is configured, including when proximity hides its button. Copy covers phone Location/GPS, SquashHub location permission, keeping the app open, the club's nearby-only choice and admin remote access. Door eligibility and automatic unlocking rules are unchanged.
+- Verified: signed-in Uitsig phone tap and desktop keyboard open the help; Escape dismisses it. Build OK; no live settings or door signals changed.

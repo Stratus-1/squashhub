@@ -5991,3 +5991,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 11 Dec 2026 — CSIR new member numbers continue the club series
 - Request (Willem): future CSIR numbers continue from the highest allocated number.
 - Change: `clubs.member_number_plain` (CSIR only) makes `assign_club_member_number` keep an empty prefix and `get_next_member_number` continue the numeric series; start 3560 (club list highest 3559). Existing numbers and other clubs unchanged.
+
+### 12 Dec 2026 — Optional simultaneous court bookings
+- Owner request: allow a parent to book a second court for children during his own booking, as an optional club booking rule.
+- Added `clubs.allow_simultaneous_court_bookings`, default false, to Courts → Booking rules → Hours & daily limits. Existing settings permission applies.
+- Web participant guard and phone assert/policy respect the club choice; same-court occupancy, scheduled fixtures, eligibility, caps, balances and fees remain independent. GoBook remains its own booking authority.
+- Verified: 12 disposable PostgreSQL tests (web participant guard, occupied courts, club scope, mobile overlap clauses and preserved adjacency) plus 9 booking-window/balance regressions. Signed-in Riverside checkbox default/Edit/Cancel passed; intercepted Save/reopen verified without live writes. Build OK.

@@ -240,3 +240,5 @@ The strongest mitigation is to preserve domain libraries and tests, centralize i
 
 ### Family addition approval boundary
 Family additions require separate admin approval and (for existing members) recipient acceptance. New relatives are pending club members; activation and fee/payer linking use the private `family_activate_approved` writer through `family_review_addition`. Generic application approval delegates to that action. Existing approved families remain unchanged; direct member updates cannot activate a pending family link.
+
+Simultaneous personal court bookings are a club opt-in (`clubs.allow_simultaneous_court_bookings`, default false). The web participant trigger resolves the owning club through the court, and mobile booking assertions/policy use the same setting. Court occupancy, scheduled fixtures, eligibility, caps, balance and charging guards remain independent; GoBook is not overridden.

@@ -4698,6 +4698,13 @@
       "when": 1797009230724,
       "tag": "0670_csir_member_numbers_continue_club_sequence",
       "breakpoints": true
+    },
+    {
+      "idx": 671,
+      "version": "7",
+      "when": 1797063378936,
+      "tag": "0671_optional_simultaneous_court_bookings",
+      "breakpoints": true
     }
   ]
 }

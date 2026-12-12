@@ -1,3 +1,7 @@
+## 2026-12-12 — My Account statement period
+- Owner request: default Account Statement to This month, with Previous month and Show full statement choices. Filter after full-history running balances; account totals and payment logic unchanged. Calendar boundaries use Johannesburg time, including January's previous month. Empty periods have a clear message; other URL parameters are preserved.
+- Verified: six focused tests pass (default, previous month, full history, year boundary, Johannesburg midnight, empty month); build OK. Full phone layout not visually checked. Needs publishing.
+
 ## 2026-12-12 — Account credit-transfer card alignment
 - Credit transfers lacked the My Account section wrapper and reached the page edges. Added the same horizontal inset and section spacing as Shared Access and Monthly payments, locally on My Account; transfer logic and its popup unchanged.
 

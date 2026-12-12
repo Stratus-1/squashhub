@@ -1,5 +1,7 @@
 # Tournament scheduling and structure rules
 
+- My Account statement periods use `src/lib/statement-period.ts` after full-history balances are calculated, with selection in URL search params; why: a display filter must never reset debt or running balances.
+
 - My Account wraps the reusable credit-transfer card with the same section inset as its neighbouring cards; why: account sizing should not change transfer displays on other screens.
 
 - Signed-in shop orders on ScanPay reuse OrderForm’s member checkout and existing account settlement; restore tabs on query navigation and preserve preview club scope. Why: shoes must not force guest/card checkout or introduce a second payment authority.

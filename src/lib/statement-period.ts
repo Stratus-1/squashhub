@@ -1,0 +1,28 @@
+export type StatementPeriod = "this-month" | "previous-month" | "full";
+
+export function statementPeriod(value: string | null): StatementPeriod {
+  return value === "previous-month" || value === "full" ? value : "this-month";
+}
+
+// Statements use the club's South African calendar, including around midnight.
+function monthKey(date: Date): string {
+  const parts = new Intl.DateTimeFormat("en-ZA", {
+    timeZone: "Africa/Johannesburg", year: "numeric", month: "2-digit",
+  }).formatToParts(date);
+  return `${parts.find(p => p.type === "year")!.value}-${parts.find(p => p.type === "month")!.value}`;
+}
+
+export function filterStatementPeriod<T extends { date: string }>(
+  lines: T[], period: StatementPeriod, now = new Date(),
+): T[] {
+  if (period === "full") return lines;
+  const [year, month] = monthKey(now).split("-").map(Number);
+  const target = period === "previous-month"
+    ? monthKey(new Date(Date.UTC(year, month - 2, 15)))
+    : monthKey(now);
+  // Filter only AFTER the full-history running balances have been calculated.
+  return lines.filter(line => {
+    const date = new Date(line.date);
+    return Number.isFinite(date.getTime()) && monthKey(date) === target;
+  });
+}

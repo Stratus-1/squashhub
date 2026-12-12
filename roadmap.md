@@ -1,4 +1,5 @@
 # Roadmap
+- [x] My Account defaults to This month, with Previous month and Show full statement choices. Six period/balance tests pass and build OK; full phone layout not visually checked. Needs publishing.
 - [x] My Account Monthly payments moved below Top-up and hidden for zero-fee memberships or unavailable club recurring payments. Seventeen focused tests pass and build OK. Full phone/desktop page check could not verify member layout because the signed-in preview showed Unknown member; no live fees, payments or settings changed. Needs publishing.
 - [x] Temporary Club Controls note and optional new-booking stop: 24 tests plus signed-in desktop/phone intercepted save/reload/remove and Courts display passed. No real note, booking, light or fee changed; UI needs publishing and Google hosting refresh.
 - [x] Personal dashboard event visibility: open-to-join events for all club members; private events for the selected invitee or organiser only. Ten rule tests and three invitation regressions pass; desktop/phone mocked-read browser checks pass. Events management and live data unchanged; needs publishing.

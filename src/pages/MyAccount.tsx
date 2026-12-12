@@ -19,6 +19,7 @@ import { useClubSecrets } from "@/hooks/use-club-secrets";
 import { fromExt } from "@/lib/supabase-ext";
 import { supabase } from "@/integrations/supabase/client";
 import { directBarStatementLines } from "@/lib/finance/direct-bar-lines";
+import { filterStatementPeriod, statementPeriod } from "@/lib/statement-period";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { toast } from "sonner";
@@ -330,6 +331,8 @@ export default function MyAccount() {
 
   // Newest first for display
   const statementLines: StatementLine[] = [...statementLinesChrono].reverse();
+  const selectedStatementPeriod = statementPeriod(searchParams.get("statement"));
+  const visibleStatementLines = filterStatementPeriod(statementLines, selectedStatementPeriod);
 
   // `creditBalance` name kept for downstream code. Semantics: positive = in credit,
   // negative = owes money — the inverse of the debit/credit running balance above.
@@ -1021,11 +1024,32 @@ export default function MyAccount() {
         transition={{ delay: 0.15 }}
       >
         <h2 className="text-sm font-semibold font-heading mb-2">Account Statement</h2>
+        <div className="flex items-center gap-2 mb-2">
+          <Label htmlFor="statement-period" className="text-xs">Show</Label>
+          <select
+            id="statement-period"
+            className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-xs"
+            value={selectedStatementPeriod}
+            onChange={(event) => {
+              const value = event.target.value;
+              setSearchParams(previous => {
+                const next = new URLSearchParams(previous);
+                if (value === "this-month") next.delete("statement");
+                else next.set("statement", value);
+                return next;
+              }, { replace: true });
+            }}
+          >
+            <option value="this-month">This month</option>
+            <option value="previous-month">Previous month</option>
+            <option value="full">Show full statement</option>
+          </select>
+        </div>
         {(journalLoading || txLoading || feesLoading) ? (
           <Card className="p-4 flex justify-center">
             <Loader2 className="w-5 h-5 animate-spin text-primary" />
           </Card>
-        ) : statementLines.length > 0 ? (
+        ) : visibleStatementLines.length > 0 ? (
           <Card className="overflow-hidden border">
             {/* Header */}
             <div className="grid grid-cols-[1fr_80px_80px_90px] gap-1 px-3 py-2 bg-muted/60 border-b text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -1036,7 +1060,7 @@ export default function MyAccount() {
             </div>
             {/* Rows */}
             <div className="divide-y">
-              {statementLines.map((line, i) => (
+              {visibleStatementLines.map((line) => (
                 <div
                   key={line.id}
                   className={cn(
@@ -1074,7 +1098,7 @@ export default function MyAccount() {
           </Card>
         ) : (
           <Card className="p-3 text-center text-sm text-muted-foreground">
-            No transactions yet
+            {selectedStatementPeriod === "full" ? "No transactions yet" : selectedStatementPeriod === "previous-month" ? "No transactions for the previous month" : "No transactions this month"}
           </Card>
         )}
       </motion.div>

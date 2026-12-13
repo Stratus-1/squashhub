@@ -1,3 +1,9 @@
+## 2026-12-13 — Android Player API missing saved door fence
+- Confirmed live `mobile_player_club_context(text,uuid,uuid)` omitted the five saved door-fence fields even though Gordons Bay has a configured location and 120m radius.
+- Migration 0677 adds only those five keys to the existing `club` projection, preserving the complete live function definition apart from that insertion, owner and ACL. Internal-secret/member checks, SECURITY DEFINER and search path are unchanged; no club settings/data or door enforcement changed.
+- Applied to the project's live Lovable Cloud database, then verified the live definition and permissions. Android can receive the saved configuration on its next context request; a physical Android/door test remains unperformed.
+- Verified: five isolated PostgreSQL RPC tests pass (exact saved values, all previous payload fields, unchanged settings, disabled/null settings, permissions and secret/club refusals). Latest app check is build OK. Gordons Bay's saved fence and auto-unlock settings were re-read unchanged after application.
+
 ## 2026-12-13 — GoBook automatic member-number matching
 - Owner asked whether Court Manager member numbers could improve GoBook links. Investigation found typed numeric searches already used `membershipNumber`, but Auto-match and the booking-time resolver used names only. Durbanville had 171 unlinked active members with prefixed numbers; CSIR had 57 with numbers.
 - Live read-only checks found exactly one active account for Durbanville Albert Van Zyl / 12426 (client 7687, surname-first) and Alex Hall / 14615 (client 27487); Alistair Inglis / 12896 and CSIR Alta Oosthuizen / 3291 returned none. No links or provider records changed during those checks.

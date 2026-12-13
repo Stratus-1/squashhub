@@ -88,6 +88,8 @@ Club-sponsored stock uses a private shared posting helper for authenticated bar-
 
 `AuthContext` owns the Supabase user and session. `ClubContext` resolves the active public and restricted club context. `MemberContext` resolves member records and the user's relationship to the club.
 
+The Player API's `mobile_player_club_context(text,uuid,uuid)` returns the selected club's saved `door_geofence_enabled`, `door_latitude`, `door_longitude`, `door_geofence_radius_m` and `door_button_near_only` inside `club`. Its internal-secret and club-membership guards remain authoritative; this read-only handoff neither changes settings nor replaces door-command authorization.
+
 Authorization spans:
 
 - platform super-admin roles;

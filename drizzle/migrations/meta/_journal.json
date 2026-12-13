@@ -4719,6 +4719,13 @@
       "when": 1797068823823,
       "tag": "0673_club_maintenance_optional_booking_stop",
       "breakpoints": true
+    },
+    {
+      "idx": 674,
+      "version": "7",
+      "when": 1797179124512,
+      "tag": "0674_optional_plain_imported_member_numbers",
+      "breakpoints": true
     }
   ]
 }

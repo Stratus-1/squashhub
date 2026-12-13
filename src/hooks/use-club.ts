@@ -31,6 +31,7 @@ export interface Club {
   member_number_prefix?: string;
   member_number_length?: number;
   member_number_start?: number;
+  member_number_plain?: boolean;
   challenge_levels_up?: number;
   mixed_ladder_enabled?: boolean;
   light_fee_per_hour?: number;

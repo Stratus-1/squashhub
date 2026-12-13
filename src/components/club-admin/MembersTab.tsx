@@ -3,6 +3,7 @@ import { FeeAgeCheckPanel } from "./FeeAgeCheckPanel";
 import { FeeAgeMovesPanel } from "./FeeAgeMovesPanel";
 import { memberRemovalNeedsRetire } from "@/lib/member-removal";
 import { compareMemberNames } from "@/lib/member-name-order";
+import { nextAllocatedMemberNumber } from "@/lib/member-number-series";
 import { useHasPermission } from "@/hooks/use-club-permissions";
 import { useState, useRef, useEffect } from "react";
 import { MemberBirthDateField, type MemberBirthDateHandle } from "@/components/MemberBirthDateField";
@@ -790,7 +791,8 @@ export function MembersTab({ clubId }: { clubId: string }) {
    * also seeds unpaid league-fee payment rows from the configured league_associations.
    */
   const handleAssignNumber = async (member: ClubMember) => {
-    const prefix = (club as any)?.member_number_prefix || "";
+    const plain = (club as any)?.member_number_plain === true;
+    const prefix = plain ? "" : (club as any)?.member_number_prefix || "";
     const length = (club as any)?.member_number_length || 4;
     const start = (club as any)?.member_number_start || 1;
     const tenantType = (club as any)?.tenant_type || "club";
@@ -801,19 +803,10 @@ export function MembersTab({ clubId }: { clubId: string }) {
       .eq("club_id", clubId)
       .not("club_member_number", "is", null);
 
-    let maxNum = start - 1;
-    const re = new RegExp(`^${prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\d+)$`);
-    for (const row of (existing || []) as any[]) {
-      const v = row.club_member_number || "";
-      const match = v.match(re);
-      if (match) {
-        const n = parseInt(match[1], 10);
-        if (!isNaN(n) && n > maxNum) maxNum = n;
-      }
-    }
-    const nextNum = maxNum + 1;
-    const padded = String(nextNum).padStart(length, "0");
-    const newNumber = `${prefix}${padded}`;
+    const newNumber = nextAllocatedMemberNumber(
+      { plain, prefix, length, start },
+      ((existing || []) as any[]).map(row => row.club_member_number),
+    );
 
     if (!confirm(`Allocate ${numberLabel} number "${newNumber}" to ${member.name || member.profiles?.name}?`)) return;
 

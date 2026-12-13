@@ -33,6 +33,7 @@ export function SettingsTab({ club, clubId }: { club: Club; clubId: string }) {
     member_number_prefix: club.member_number_prefix || "",
     member_number_length: club.member_number_length ?? 4,
     member_number_start: club.member_number_start ?? 1,
+    member_number_plain: club.member_number_plain ?? false,
     auto_number_existing_onboarding: (club as any).auto_number_existing_onboarding ?? false,
     challenge_levels_up: club.challenge_levels_up ?? 2,
     sender_email: "",
@@ -65,6 +66,7 @@ export function SettingsTab({ club, clubId }: { club: Club; clubId: string }) {
       member_number_prefix: club.member_number_prefix || "",
       member_number_length: club.member_number_length ?? 4,
       member_number_start: club.member_number_start ?? 1,
+      member_number_plain: club.member_number_plain ?? false,
       auto_number_existing_onboarding: (club as any).auto_number_existing_onboarding ?? false,
       challenge_levels_up: club.challenge_levels_up ?? 2,
       sender_email: secrets?.sender_email || "",
@@ -82,6 +84,37 @@ export function SettingsTab({ club, clubId }: { club: Club; clubId: string }) {
   const emailLock = useEditLock(resetForm);
   const signatureLock = useEditLock(resetForm);
 
+  // ClubAdmin first supplies a small club projection, then its full record.
+  // Refresh the saved numbering fields when that record arrives, but never
+  // overwrite an admin's in-progress edits.
+  useEffect(() => {
+    if (numberingLock.editing) return;
+    setForm(p => {
+      const next = {
+        member_number_prefix: club.member_number_prefix || "",
+        member_number_length: club.member_number_length ?? 4,
+        member_number_start: club.member_number_start ?? 1,
+        member_number_plain: club.member_number_plain ?? false,
+        auto_number_existing_onboarding: (club as any).auto_number_existing_onboarding ?? false,
+      };
+      if (
+        p.member_number_prefix === next.member_number_prefix
+        && p.member_number_length === next.member_number_length
+        && p.member_number_start === next.member_number_start
+        && p.member_number_plain === next.member_number_plain
+        && p.auto_number_existing_onboarding === next.auto_number_existing_onboarding
+      ) return p;
+      return { ...p, ...next };
+    });
+  }, [
+    club.member_number_prefix,
+    club.member_number_length,
+    club.member_number_start,
+    club.member_number_plain,
+    (club as any).auto_number_existing_onboarding,
+    numberingLock.editing,
+  ]);
+
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm(p => ({ ...p, [k]: e.target.value }));
 
@@ -93,9 +126,10 @@ export function SettingsTab({ club, clubId }: { club: Club; clubId: string }) {
       // Save non-sensitive settings to clubs table
       await updateClub.mutateAsync({
         id: club.id,
-        member_number_prefix: form.member_number_prefix,
+        member_number_prefix: form.member_number_plain ? "" : form.member_number_prefix,
         member_number_length: form.member_number_length,
         member_number_start: form.member_number_start,
+        member_number_plain: form.member_number_plain,
         auto_number_existing_onboarding: form.auto_number_existing_onboarding,
         challenge_levels_up: form.challenge_levels_up,
         email_signature_html: form.email_signature_html || null,
@@ -247,7 +281,7 @@ export function SettingsTab({ club, clubId }: { club: Club; clubId: string }) {
   };
 
   const steps: SetupStep[] = [
-    { id: "numbering", label: "Member numbering", description: "Set the prefix, length and starting number used to generate club member numbers.", complete: !!club.member_number_prefix },
+    { id: "numbering", label: "Member numbering", description: "Use imported numbers or set the prefix, length and starting number for new club member numbers.", complete: !!club.member_number_plain || !!club.member_number_prefix },
     { id: "email", label: "Email sending", description: "Connect the club's own mail server so notifications come from your address, not the platform default.", complete: !!secrets?.smtp_host && !!secrets?.sender_email },
     { id: "signature", label: "Signature", description: "Build the signature and disclaimer that get appended to every club email.", complete: !!(club as any).email_signature_html },
     { id: "arrears", label: "Arrears rules", description: "Decide when a member in arrears gets suspended, and see who is currently suspended.", complete: true },
@@ -271,7 +305,7 @@ export function SettingsTab({ club, clubId }: { club: Club; clubId: string }) {
           {/* Member Numbering */}
           <Card className="p-6 space-y-4">
             <h3 className="font-semibold">Member Numbering</h3>
-            <p className="text-sm text-muted-foreground">Configure how member numbers are generated (e.g. WRT-0001).</p>
+            <p className="text-sm text-muted-foreground">Keep imported numbers or configure generated member numbers (e.g. WRT-0001).</p>
             <EditLock
               editing={numberingLock.editing}
               onEdit={numberingLock.edit}
@@ -280,41 +314,66 @@ export function SettingsTab({ club, clubId }: { club: Club; clubId: string }) {
               saving={updateClub.isPending || updateSecrets.isPending}
               title="member numbering"
             >
+            <div className="flex items-start justify-between gap-4 rounded-md border p-3">
+              <div className="space-y-0.5">
+                <Label htmlFor="plain-member-numbers" className="text-sm font-medium">
+                  Use plain numbers from imported members
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Keep every imported number exactly as supplied. New members continue after the highest existing number, with no prefix. Existing numbers are never changed.
+                </p>
+              </div>
+              <Switch
+                id="plain-member-numbers"
+                checked={form.member_number_plain}
+                onCheckedChange={(checked) => setForm(p => ({
+                  ...p,
+                  member_number_plain: checked,
+                  member_number_prefix: checked ? "" : p.member_number_prefix,
+                }))}
+              />
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <Label>Prefix</Label>
-                  {(club.member_number_prefix || "").trim() !== "" && (
-                    <button
-                      type="button"
-                      onClick={() => setPrefixUnlocked(u => !u)}
-                      className="text-[11px] text-muted-foreground hover:text-foreground underline"
-                    >
-                      {prefixUnlocked ? "Lock" : "Unlock to edit"}
-                    </button>
+              {!form.member_number_plain && (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <Label>Prefix</Label>
+                    {(club.member_number_prefix || "").trim() !== "" && (
+                      <button
+                        type="button"
+                        onClick={() => setPrefixUnlocked(u => !u)}
+                        className="text-[11px] text-muted-foreground hover:text-foreground underline"
+                      >
+                        {prefixUnlocked ? "Lock" : "Unlock to edit"}
+                      </button>
+                    )}
+                  </div>
+                  <Input
+                    value={form.member_number_prefix}
+                    onChange={set("member_number_prefix")}
+                    placeholder="e.g. WRT"
+                    readOnly={(club.member_number_prefix || "").trim() !== "" && !prefixUnlocked}
+                    className={(club.member_number_prefix || "").trim() !== "" && !prefixUnlocked ? "bg-muted cursor-not-allowed" : ""}
+                  />
+                  {(club.member_number_prefix || "").trim() !== "" && !prefixUnlocked && (
+                    <p className="text-[11px] text-muted-foreground">Locked to prevent accidental changes. Unlock to edit.</p>
                   )}
                 </div>
-                <Input
-                  value={form.member_number_prefix}
-                  onChange={set("member_number_prefix")}
-                  placeholder="e.g. WRT"
-                  readOnly={(club.member_number_prefix || "").trim() !== "" && !prefixUnlocked}
-                  className={(club.member_number_prefix || "").trim() !== "" && !prefixUnlocked ? "bg-muted cursor-not-allowed" : ""}
-                />
-                {(club.member_number_prefix || "").trim() !== "" && !prefixUnlocked && (
-                  <p className="text-[11px] text-muted-foreground">Locked to prevent accidental changes. Unlock to edit.</p>
-                )}
-              </div>
+              )}
               <div className="space-y-1">
                 <Label>Number Length (digits)</Label>
                 <Input type="number" min={1} max={10} value={form.member_number_length} onChange={setNumber("member_number_length")} />
               </div>
               <div className="space-y-1">
-                <Label>Start From</Label>
+                <Label>Start From {form.member_number_plain && "(if no numbered members)"}</Label>
                 <Input type="number" min={0} value={form.member_number_start} onChange={setNumber("member_number_start")} />
               </div>
             </div>
-            {form.member_number_prefix && (
+            {form.member_number_plain ? (
+              <p className="text-xs text-muted-foreground">
+                New numbers: <span className="font-semibold text-foreground">highest existing number + 1</span>, without a prefix. Older prefixed imports count towards the highest number.
+              </p>
+            ) : form.member_number_prefix && (
               <p className="text-xs text-muted-foreground">
                 Preview: <span className="font-mono font-semibold text-foreground">{form.member_number_prefix}-{String(form.member_number_start).padStart(form.member_number_length, "0")}</span>
               </p>

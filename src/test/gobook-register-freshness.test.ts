@@ -4,6 +4,7 @@ import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
 import { expiredChampHold } from "../../supabase/functions/_shared/champ-hold-release";
 import { champsSlotStarts } from "../lib/tournaments/self-schedule";
+import { confidentMatch, goBookMembershipNumber, goBookSearchParameter, goBookSearchTerms, rankCandidates } from "../lib/gobook/client-search";
 
 // Execute the real edge handler with fake provider/database boundaries; no live services.
 const source = readFileSync("supabase/functions/gobook-api/index.ts", "utf8")
@@ -14,7 +15,13 @@ const source = readFileSync("supabase/functions/gobook-api/index.ts", "utf8")
   .replace(/^import .*champ-hold-release.*;$/m, "");
 const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
 type Mirror = { id: string; external_id: string; date: string; status: string; external_booker_name?: string; club_member_id?: string; court_id?: string; start_time?: string; end_time?: string };
-function harness(clubId = "test-club", linkedIds: string[] = [], now = "2026-10-20T10:34:00Z") {
+function harness(
+  clubId = "test-club",
+  linkedIds: string[] = [],
+  now = "2026-10-20T10:34:00Z",
+  memberRows: any[] = [],
+  clientResults: Record<string, any[]> = {},
+) {
   let handler: (req: Request) => Promise<Response> = async () => new Response();
   const mirrors: Mirror[] = [];
   const reads: string[] = [];
@@ -27,6 +34,11 @@ function harness(clubId = "test-club", linkedIds: string[] = [], now = "2026-10-
     if (url.pathname === "/Booking/List") {
       reads.push(url.search);
       return Response.json(providerRows, { status: providerStatus });
+    }
+    if (url.pathname === "/Client/Search") {
+      const key = `${url.searchParams.get("lastName") ? "lastName" : url.searchParams.get("emailAddress") ? "emailAddress" : "membershipNumber"}:${url.searchParams.get("lastName") || url.searchParams.get("emailAddress") || url.searchParams.get("membershipNumber")}`;
+      reads.push(url.search);
+      return Response.json(clientResults[key] ?? []);
     }
     throw new Error(`Unexpected provider endpoint: ${url.pathname}`);
   });
@@ -43,6 +55,7 @@ function harness(clubId = "test-club", linkedIds: string[] = [], now = "2026-10-
         select: () => query,
         eq: (key: string, value: unknown) => { filters[key] = value; return query; },
         like: () => query,
+        is: (key: string, value: unknown) => { filters[key] = value; return query; },
         limit: () => query,
         maybeSingle: () => { single = true; return query; },
         update: (value: unknown) => { patch = value; return query; },
@@ -53,7 +66,13 @@ function harness(clubId = "test-club", linkedIds: string[] = [], now = "2026-10-
             if (table === "club_secrets") return { data: { gobook_api_username: "fake", gobook_api_password: "fake" } };
             if (table === "clubs") return { data: { gobook_service_id: 42 } };
             if (table === "courts") return { data: [{ id: "court", name: "Court 1" }] };
-            if (table === "club_members") return { data: [] };
+            if (table === "club_members") {
+              if (patch) {
+                memberRows.filter((m) => m.id === filters.id).forEach((m) => Object.assign(m, patch));
+                return { data: null };
+              }
+              return { data: memberRows };
+            }
             // The sync protects fixture-linked bookings: no links in this harness.
             if (table === "club_champs_matches") {
               const links = linkedIds.filter(id => !filters.booking_id || id === filters.booking_id).map((booking_id) => ({ booking_id }));
@@ -85,7 +104,8 @@ function harness(clubId = "test-club", linkedIds: string[] = [], now = "2026-10-
     },
   };
   vm.runInNewContext(compiled, {
-    createClient: () => admin, fetch, Request, Response, URL, console,
+    createClient: () => admin, fetch, Request, Response, URL, console, setTimeout,
+    confidentMatch, goBookMembershipNumber, goBookSearchParameter, goBookSearchTerms, rankCandidates,
     expiredChampHold: (club: string, date: string, name: unknown) => expiredChampHold(club, date, name, new Date(now)),
     Deno: { env: { get: () => "test-only" }, serve: (fn: typeof handler) => { handler = fn; } },
   });
@@ -93,6 +113,7 @@ function harness(clubId = "test-club", linkedIds: string[] = [], now = "2026-10-
     mirrors, reads, cancellations,
     provider(rows: unknown, status = 200) { providerRows = rows; providerStatus = status; },
     sync(date: string) { return handler(new Request("http://localhost/sync", { method: "POST", headers: { Authorization: "Bearer test-only", "Content-Type": "application/json" }, body: JSON.stringify({ action: "sync_core_day", club_id: clubId, booking_date: date }) })); },
+    match() { return handler(new Request("http://localhost/match", { method: "POST", headers: { Authorization: "Bearer test-only", "Content-Type": "application/json" }, body: JSON.stringify({ action: "match_clients", club_id: clubId }) })); },
   };
 }
 const booking = (id: number, date: string) => ({ bookingId: id, bookingDate: date, consultantName: "Court 1", startTime: "18:00", endTime: "19:00", status: "A" });
@@ -207,5 +228,32 @@ describe("GoBook day reconciliation requires a fresh register", () => {
     expect((await h.sync("2026-10-11")).status).toBeGreaterThanOrEqual(500);
     expect(h.mirrors[0].status).toBe("active");
     expect(h.cancellations).toEqual([]);
+  });
+});
+
+describe("GoBook automatic membership-number links", () => {
+  it("links a prefixed member number to its one active account despite reversed names", async () => {
+    const member = { id: "member-albert", name: "Albert Van Zyl", email: null, club_member_number: "DSC12426", gobook_client_id: null };
+    const h = harness("test-club", [], "2026-10-20T10:34:00Z", [member], {
+      "membershipNumber:12426": [{ clientId: 7687, clientFirstName: "Van Zyl", clientLastName: "Albert", isActive: true }],
+    });
+    const result = await (await h.match()).json();
+    expect(result.linked).toEqual([{ memberId: "member-albert", name: "Albert Van Zyl", clientId: 7687, clientName: "Van Zyl Albert" }]);
+    expect(member.gobook_client_id).toBe(7687);
+    expect(h.reads[0]).toBe("?membershipNumber=12426");
+  });
+
+  it("does not link when two active accounts return for the same member number", async () => {
+    const member = { id: "member-albert", name: "Albert Van Zyl", email: null, club_member_number: "DSC12426", gobook_client_id: null };
+    const h = harness("test-club", [], "2026-10-20T10:34:00Z", [member], {
+      "membershipNumber:12426": [
+        { clientId: 7687, clientFirstName: "Van Zyl", clientLastName: "Albert", isActive: true },
+        { clientId: 7688, clientFirstName: "Albert", clientLastName: "Van Zyl", isActive: true },
+      ],
+    });
+    const result = await (await h.match()).json();
+    expect(result.linked).toEqual([]);
+    expect(result.ambiguous).toHaveLength(1);
+    expect(member.gobook_client_id).toBeNull();
   });
 });

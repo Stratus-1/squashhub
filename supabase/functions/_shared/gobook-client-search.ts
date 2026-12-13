@@ -46,10 +46,22 @@ export function surnameTerms(name: unknown): string[] {
   });
 }
 
-/** All GoBook searches to run for a member: email first (exact), then surnames. */
-export function goBookSearchTerms(name: unknown, email: unknown): string[] {
+/** Court Manager stores the numeric member number; SquashHub may add a club prefix. */
+export function goBookMembershipNumber(memberNumber: unknown): string {
+  const raw = String(memberNumber ?? "").trim();
+  if (/^\d+$/.test(raw)) return raw;
+  return raw.match(/^[A-Za-z]+-?(\d+)$/)?.[1] ?? "";
+}
+
+export function goBookSearchParameter(term: string): "lastName" | "emailAddress" | "membershipNumber" {
+  return term.includes("@") ? "emailAddress" : /^\d+$/.test(term) ? "membershipNumber" : "lastName";
+}
+
+/** All GoBook searches to run for a member: unique number, then exact email, then surnames. */
+export function goBookSearchTerms(name: unknown, email: unknown, memberNumber?: unknown): string[] {
+  const number = goBookMembershipNumber(memberNumber);
   const e = String(email ?? "").trim();
-  return [...(e.includes("@") ? [e] : []), ...surnameTerms(name)];
+  return [...(number ? [number] : []), ...(e.includes("@") ? [e] : []), ...surnameTerms(name)];
 }
 
 const sameFirst = (a: string, b: string) =>
@@ -75,17 +87,20 @@ export type GoBookCandidate = {
   lastName: string;
   isActive?: boolean;
   emailMatch: boolean;
+  membershipMatch?: boolean;
 };
 
-/** Order candidates: same email + first name, then same email, then same first name, then the rest. */
+/** Order candidates: member number, same email + first name, then other name evidence. */
 export function rankCandidates(memberName: unknown, list: GoBookCandidate[]): Array<GoBookCandidate & { firstNameMatch: boolean }> {
   const byId = new Map<number, GoBookCandidate>();
   for (const c of list) {
     const prev = byId.get(c.clientId);
-    byId.set(c.clientId, prev ? { ...prev, emailMatch: prev.emailMatch || c.emailMatch } : c);
+    byId.set(c.clientId, prev
+      ? { ...prev, emailMatch: prev.emailMatch || c.emailMatch, membershipMatch: prev.membershipMatch || c.membershipMatch }
+      : c);
   }
   const score = (c: GoBookCandidate & { firstNameMatch: boolean }) =>
-    (c.emailMatch ? 2 : 0) + (c.firstNameMatch ? 1 : 0) + (c.isActive === false ? -4 : 0);
+    (c.membershipMatch ? 4 : 0) + (c.emailMatch ? 2 : 0) + (c.firstNameMatch ? 1 : 0) + (c.isActive === false ? -4 : 0);
   return [...byId.values()]
     .map((c) => ({ ...c, firstNameMatch: firstNameMatches(memberName, c.firstName, c.lastName) }))
     .sort((x, y) => score(y) - score(x) || x.clientId - y.clientId);
@@ -94,6 +109,9 @@ export function rankCandidates(memberName: unknown, list: GoBookCandidate[]): Ar
 /** The single safe automatic link, or null when a person must choose. */
 export function confidentMatch(memberName: unknown, list: GoBookCandidate[]): GoBookCandidate | null {
   const ranked = rankCandidates(memberName, list).filter((c) => c.isActive !== false);
+  const membership = ranked.filter((c) => c.membershipMatch);
+  if (membership.length === 1) return membership[0];
+  if (membership.length > 1) return null;
   const emailAndName = ranked.filter((c) => c.emailMatch && c.firstNameMatch);
   if (emailAndName.length === 1) return emailAndName[0];
   if (emailAndName.length > 1) return null;

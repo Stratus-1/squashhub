@@ -6,12 +6,13 @@ import { Input } from "@/components/ui/input";
 import { Loader2, Link2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { goBookSearchTerms, rankCandidates, type GoBookCandidate } from "@/lib/gobook/client-search";
+import { goBookMembershipNumber, goBookSearchTerms, rankCandidates, type GoBookCandidate } from "@/lib/gobook/client-search";
 
 type Member = {
   id: string;
   name: string;
   email: string | null;
+  club_member_number: string | null;
   gobook_client_id: number | null;
   gobook_client_name: string | null;
 };
@@ -30,7 +31,7 @@ export function GoBookMemberLinkPanel({ clubId }: { clubId: string }) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("club_members")
-        .select("id, name, email, gobook_client_id, gobook_client_name")
+        .select("id, name, email, club_member_number, gobook_client_id, gobook_client_name")
         .eq("club_id", clubId)
         .eq("status", "active")
         .order("name");
@@ -43,7 +44,9 @@ export function GoBookMemberLinkPanel({ clubId }: { clubId: string }) {
   const linked = members.filter((m) => m.gobook_client_id);
   const unlinked = members.filter((m) => !m.gobook_client_id);
   const shown = unlinked.filter((m) =>
-    search ? m.name?.toLowerCase().includes(search.toLowerCase()) : true,
+    search
+      ? `${m.name ?? ""} ${m.club_member_number ?? ""}`.toLowerCase().includes(search.toLowerCase())
+      : true,
   );
 
   const autoMatch = async () => {
@@ -123,6 +126,7 @@ function MemberRow({ clubId, member }: { clubId: string; member: Member }) {
         if (error) throw error;
         if ((data as any)?.error) throw new Error((data as any).error);
         const isEmail = term.includes("@");
+        const isMembership = /^\d+$/.test(term) && goBookMembershipNumber(member.club_member_number) === term;
         for (const c of (data as any).clients ?? []) {
           found.push({
             clientId: Number(c.clientId),
@@ -130,6 +134,7 @@ function MemberRow({ clubId, member }: { clubId: string; member: Member }) {
             lastName: String(c.lastName ?? ""),
             isActive: c.isActive,
             emailMatch: isEmail && member.email?.trim().toLowerCase() === term.trim().toLowerCase(),
+            membershipMatch: isMembership,
           });
         }
       }
@@ -141,7 +146,7 @@ function MemberRow({ clubId, member }: { clubId: string; member: Member }) {
     }
   };
 
-  const lookup = () => search(goBookSearchTerms(member.name, member.email));
+  const lookup = () => search(goBookSearchTerms(member.name, member.email, member.club_member_number));
   const searchTyped = () => {
     const q = query.trim();
     if (q.length >= 2) search([q]);
@@ -189,7 +194,7 @@ function MemberRow({ clubId, member }: { clubId: string; member: Member }) {
                 <Button
                   key={c.clientId}
                   size="sm"
-                  variant={c.emailMatch || c.firstNameMatch ? "secondary" : "outline"}
+                  variant={c.membershipMatch || c.emailMatch || c.firstNameMatch ? "secondary" : "outline"}
                   className="h-auto min-h-6 py-0.5 text-[10px] flex-col items-start gap-0"
                   disabled={busy}
                   onClick={() => link(c)}
@@ -197,9 +202,10 @@ function MemberRow({ clubId, member }: { clubId: string; member: Member }) {
                   <span>
                     {`${c.firstName} ${c.lastName}`.trim()} (#{c.clientId})
                   </span>
-                  {(c.emailMatch || c.firstNameMatch || c.isActive === false) && (
+                  {(c.membershipMatch || c.emailMatch || c.firstNameMatch || c.isActive === false) && (
                     <span className="text-[9px] text-muted-foreground font-normal">
                       {[
+                        c.membershipMatch && "Same member number",
                         c.emailMatch && "Same email",
                         c.firstNameMatch && "Same first name",
                         c.isActive === false && "Inactive on GoBook",
@@ -223,7 +229,7 @@ function MemberRow({ clubId, member }: { clubId: string; member: Member }) {
           <div className="flex gap-1">
             <Input
               className="h-6 text-[11px]"
-              placeholder="Search GoBook by surname or email"
+              placeholder="Search GoBook by surname, email or member number"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && searchTyped()}

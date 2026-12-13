@@ -23,7 +23,7 @@
 import { checkBookingCaps } from "../_shared/booking-caps.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.95.0";
 import { goBookBalances } from "../_shared/gobook-balance.ts";
-import { confidentMatch, goBookSearchTerms, rankCandidates, type GoBookCandidate } from "../_shared/gobook-client-search.ts";
+import { confidentMatch, goBookMembershipNumber, goBookSearchParameter, goBookSearchTerms, rankCandidates, type GoBookCandidate } from "../_shared/gobook-client-search.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -315,7 +315,7 @@ Deno.serve(async (req) => {
     if (action === "find_client") {
       const raw = String(payload.query ?? "").trim();
       if (raw.length < 2) return json({ success: true, clients: [] });
-      const param = raw.includes("@") ? "emailAddress" : /^\d+$/.test(raw) ? "membershipNumber" : "lastName";
+      const param = goBookSearchParameter(raw);
       const clients = (await apiGet(token, `/Client/Search?${param}=${encodeURIComponent(raw)}`)) ?? [];
       return json({
         success: true,
@@ -343,7 +343,7 @@ Deno.serve(async (req) => {
     // pace calls so bulk matching doesn't hammer their API.
     const surnameCache = new Map<string, any[]>();
     let lastCallAt = 0;
-    const searchClients = async (term: string, param: "lastName" | "emailAddress" = "lastName") => {
+    const searchClients = async (term: string, param: "lastName" | "emailAddress" | "membershipNumber" = "lastName") => {
       const key = `${param}:${term.trim().toLowerCase()}`;
       if (!term.trim()) return [] as any[];
       if (surnameCache.has(key)) return surnameCache.get(key)!;
@@ -358,12 +358,12 @@ Deno.serve(async (req) => {
     const clientFullName = (c: any) =>
       `${c.clientFirstName ?? ""} ${c.clientLastName ?? ""}`.trim();
 
-    /** Auto-link every unmapped club member whose name matches exactly one GoBook client. */
+    /** Auto-link every unmapped club member with one confident number, email/name or exact-name match. */
     if (action === "match_clients") {
       if (!isAdmin && !isSuper) return json({ error: "Admin access required" }, 403);
       const { data: members } = await admin
         .from("club_members")
-        .select("id, name, email, gobook_client_id, gobook_client_name")
+        .select("id, name, email, club_member_number, gobook_client_id, gobook_client_name")
         .eq("club_id", clubId)
         .eq("status", "active");
 
@@ -380,19 +380,20 @@ Deno.serve(async (req) => {
       for (const m of members ?? []) {
         if (m.gobook_client_id) continue;
         if (onlyIds && !onlyIds.includes(String(m.id))) continue;
-        // Email first (exact), then each cleaned surname part (Snr/Jnr and
-        // double-barrelled names). Link only one confident match.
+        // Court Manager number first (unique), then exact email and cleaned
+        // surname parts. Link only one confident match.
         const found: GoBookCandidate[] = [];
-        for (const term of goBookSearchTerms(m.name, m.email)) {
-          const isEmail = term.includes("@");
-          const rows = await searchClients(term, isEmail ? "emailAddress" : "lastName");
+        for (const term of goBookSearchTerms(m.name, m.email, m.club_member_number)) {
+          const param = goBookSearchParameter(term);
+          const rows = await searchClients(term, param);
           for (const c of rows) {
             found.push({
               clientId: Number(c.clientId),
               firstName: String(c.clientFirstName ?? ""),
               lastName: String(c.clientLastName ?? ""),
               isActive: c.isActive,
-              emailMatch: isEmail,
+              emailMatch: param === "emailAddress",
+              membershipMatch: param === "membershipNumber",
             });
           }
         }
@@ -454,13 +455,13 @@ Deno.serve(async (req) => {
       return json({ success: true });
     }
 
-    /** Resolve a verified club member's GoBook client id (auto-links on an exact name match). */
+    /** Resolve a verified club member's GoBook client id (unique number, then exact name). */
     const resolveMyClient = async (mayActForOthers = false) => {
       const requestedMemberId = String(payload.club_member_id ?? "").trim();
       const canActForAnotherMember = !!(isAdmin || isSuper || mayActForOthers);
       let q = admin
         .from("club_members")
-        .select("id, name, email, user_id, gobook_client_id, gobook_client_name")
+        .select("id, name, email, user_id, club_member_number, gobook_client_id, gobook_client_name")
         .eq("club_id", clubId)
         .eq("status", "active");
       if (requestedMemberId) {
@@ -481,23 +482,38 @@ Deno.serve(async (req) => {
       if (me.gobook_client_id) {
         return { member: me, clientId: Number(me.gobook_client_id), candidates: [], forbidden: false };
       }
+      const linkResolved = async (client: any) => {
+        await admin
+          .from("club_members")
+          .update({
+            gobook_client_id: client.clientId,
+            gobook_client_name: clientFullName(client),
+            gobook_linked_at: new Date().toISOString(),
+          })
+          .eq("id", me.id)
+          .eq("club_id", clubId)
+          .is("gobook_client_id", null);
+        return { member: me, clientId: Number(client.clientId), candidates: [], forbidden: false };
+      };
+      const membershipNumber = goBookMembershipNumber(me.club_member_number);
+      const numberCandidates = (membershipNumber
+        ? await searchClients(membershipNumber, "membershipNumber")
+        : []).filter((c) => c.isActive !== false);
+      if (numberCandidates.length === 1) return linkResolved(numberCandidates[0]);
+      if (numberCandidates.length > 1) {
+        return {
+          member: me,
+          clientId: null,
+          candidates: numberCandidates.slice(0, 8).map((c) => ({ clientId: c.clientId, name: clientFullName(c) })),
+          forbidden: false,
+        };
+      }
       const surname = String(me.name ?? "").trim().split(/\s+/).slice(-1)[0] ?? "";
       const candidates = (surname.length >= 2 ? await searchClients(surname) : []).filter(
         (c) => c.isActive !== false,
       );
       const exact = candidates.filter((c) => norm(clientFullName(c)) === norm(me.name));
-      if (exact.length === 1) {
-        await admin
-          .from("club_members")
-          .update({
-            gobook_client_id: exact[0].clientId,
-            gobook_client_name: clientFullName(exact[0]),
-            gobook_linked_at: new Date().toISOString(),
-          })
-          .eq("id", me.id)
-          .eq("club_id", clubId);
-        return { member: me, clientId: Number(exact[0].clientId), candidates: [], forbidden: false };
-      }
+      if (exact.length === 1) return linkResolved(exact[0]);
       return {
         member: me,
         clientId: null,

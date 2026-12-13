@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { confidentMatch, goBookSearchTerms, rankCandidates, surnameTerms } from "./client-search";
+import { confidentMatch, goBookMembershipNumber, goBookSearchParameter, goBookSearchTerms, rankCandidates, surnameTerms } from "./client-search";
 
 const c = (clientId: number, firstName: string, lastName: string, emailMatch = false) => ({ clientId, firstName, lastName, isActive: true, emailMatch });
 
@@ -13,9 +13,22 @@ describe("GoBook client search", () => {
     expect(surnameTerms("Anja van der Merwe")[0]).toBe("van der Merwe");
   });
 
-  it("searches by email first", () => {
+  it("searches by email first when no membership number is available", () => {
     expect(goBookSearchTerms("Barend Lourens", "barend@x.co.za")).toEqual(["barend@x.co.za", "Lourens"]);
     expect(goBookSearchTerms("Barend Lourens", "")).toEqual(["Lourens"]);
+  });
+
+  it("uses the numeric part of a prefixed club membership number", () => {
+    expect(goBookMembershipNumber("DSC12426")).toBe("12426");
+    expect(goBookSearchTerms("Albert Van Zyl", "albert@example.com", "DSC12426")).toEqual([
+      "12426", "albert@example.com", "Van Zyl", "Zyl",
+    ]);
+    expect(goBookSearchParameter("12426")).toBe("membershipNumber");
+  });
+
+  it("never derives a GoBook number from an internal visitor marker", () => {
+    expect(goBookMembershipNumber("visitor:d4fc4ed4-ff3f-4280-91dc-8d00636186bd")).toBe("");
+    expect(goBookSearchTerms("Cameron Garvey", "", "visitor:d4fc4ed4-ff3f-4280-91dc-8d00636186bd")).toEqual(["Garvey"]);
   });
 
   it("links Richard Rilanco-Coetsee Snr to Richard Coetsee found by his email", () => {
@@ -46,5 +59,26 @@ describe("GoBook client search", () => {
   it("does not treat a different family member on the same email as a match", () => {
     expect(confidentMatch("Ulrich Strydom", [c(20820, "Andreas", "Strydom", true)])).toBeNull();
     expect(confidentMatch("Rico Rilanco - Coetsee Jnr", [c(4249, "Richard", "Coetsee", true)])).toBeNull();
+  });
+
+  it("links one active membership-number match even when GoBook names are reversed", () => {
+    const list = [{ ...c(7687, "Van Zyl", "Albert"), membershipMatch: true }];
+    expect(confidentMatch("Albert Van Zyl", list)?.clientId).toBe(7687);
+  });
+
+  it("requires a manual choice when a membership number returns two active accounts", () => {
+    const list = [
+      { ...c(7687, "Van Zyl", "Albert"), membershipMatch: true },
+      { ...c(7688, "Albert", "Van Zyl"), membershipMatch: true },
+    ];
+    expect(confidentMatch("Albert Van Zyl", list)).toBeNull();
+  });
+
+  it("prefers the unique membership-number account over a different exact-name account", () => {
+    const list = [
+      { ...c(7687, "Van Zyl", "Albert"), membershipMatch: true },
+      c(9999, "Albert", "Van Zyl"),
+    ];
+    expect(confidentMatch("Albert Van Zyl", list)?.clientId).toBe(7687);
   });
 });

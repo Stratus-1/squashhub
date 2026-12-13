@@ -571,3 +571,9 @@
 - [x] Lights fall back to Bluetooth when the court switch is offline; silent in the phone apps, one tap in the Android web app; session recorded for the fee.
 - [ ] Test on one real court with an Android phone (waits on Willem at a club, with Bluetooth control enabled on the Shelly and the club Bluetooth backup switched on).
 - [ ] Release new Android and iPhone app versions (waits on the app build and store release).
+
+## Plain member numbers for existing members (Willem, 13 Dec 2026)
+- [x] Durbanville: DSC removed from all 332 existing numbers; next new number 14632.
+- [x] Uitsig: prefix removed from all 261 existing numbers; Christian Reeve, Elmien Brink and Yolandi Strydom renumbered 7504–7506; next new number 7507.
+- [x] Bank statement import matches plain member numbers only as whole numbers.
+- [ ] League list codes for players without a league number can clash between plain-number clubs (waits on Willem's decision; no clash today).

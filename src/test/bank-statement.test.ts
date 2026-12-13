@@ -105,6 +105,14 @@ describe("categorisation", () => {
     expect(suggestMember(rows[1], [{ id: "m1", name: "Willem Pretorius" }])).toBe("m1");
     expect(suggestMember(rows[0], members)).toBeNull();
   });
+  it("matches a plain member number only as a whole number", () => {
+    const members = [{ id: "a", name: "Zed Quxley", member_number: "2313" }];
+    const row = (description: string) => ({ ...rows[0], description, reference: null }) as (typeof rows)[0];
+    expect(suggestMember(row("EFT 2313 fees"), members)).toBe("a");
+    expect(suggestMember(row("EFT UITS2313 fees"), members)).toBe("a");
+    expect(suggestMember(row("PAYMENT 20231345"), members)).toBeNull();
+    expect(suggestMember(row("ACC 123134"), members)).toBeNull();
+  });
 
   it.each([
     ["Monthly Acc Fee Headoffice *", -115],

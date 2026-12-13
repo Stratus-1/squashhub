@@ -435,8 +435,12 @@ export function suggestMember(
   const text = norm(`${row.description} ${row.reference || ""}`);
   if (!text) return null;
   for (const m of members) {
-    const num = (m.member_number || "").trim();
-    if (num.length >= 3 && text.includes(num.toLowerCase())) return m.id;
+    const num = (m.member_number || "").trim().toLowerCase();
+    if (num.length < 3) continue;
+    // A plain (digits-only) number must stand alone, so "2313" is found in "UITS2313"
+    // or "ref 2313" but never inside a longer run of digits such as a date or account number.
+    const found = /^\d+$/.test(num) ? new RegExp(`(^|\\D)${num}(\\D|$)`).test(text) : text.includes(num);
+    if (found) return m.id;
   }
   let best: { id: string; score: number } | null = null;
   for (const m of members) {

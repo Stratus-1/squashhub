@@ -577,3 +577,6 @@
 - [x] Uitsig: prefix removed from all 261 existing numbers; Christian Reeve, Elmien Brink and Yolandi Strydom renumbered 7504–7506; next new number 7507.
 - [x] Bank statement import matches plain member numbers only as whole numbers.
 - [ ] League list codes for players without a league number can clash between plain-number clubs (waits on Willem's decision; no clash today).
+- [x] Compare the Uitsig club list (11 Dec 2026) with SquashHub; spreadsheet in Files.
+- [x] GoBook number matching also requires a matching name; wrong Durbanville link (Christopher Rabie) removed.
+- [ ] Put Christian Reeve (3894), Elmien Brink (3895), Yolandi Strydom (3896) and Johann Snijder (3876) on their club-list numbers (waits on Willem's choice for the members now holding 3894–3896).

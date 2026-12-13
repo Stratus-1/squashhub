@@ -81,6 +81,19 @@ export function firstNameMatches(memberName: unknown, clientFirstName: unknown, 
   return lastWords.length === 1 && sameFirst(a, lastWords[0]) && memberSurnames.includes(normName(clientFirstName));
 }
 
+/**
+ * True when the member and the GoBook client share at least one real name word
+ * (either order, particles such as "van" ignored). A member number alone never
+ * proves identity: SquashHub-allocated numbers can equal another person's
+ * Court Manager number.
+ */
+export function sharesNameWord(memberName: unknown, clientFirstName: unknown, clientLastName?: unknown): boolean {
+  const words = (v: unknown) =>
+    nameWords(v).map((w) => normName(w)).filter((w) => w.length >= 3 && !PARTICLES.has(w));
+  const client = new Set(words(`${clientFirstName ?? ""} ${clientLastName ?? ""}`));
+  return words(memberName).some((w) => client.has(w));
+}
+
 export type GoBookCandidate = {
   clientId: number;
   firstName: string;
@@ -106,10 +119,10 @@ export function rankCandidates(memberName: unknown, list: GoBookCandidate[]): Ar
     .sort((x, y) => score(y) - score(x) || x.clientId - y.clientId);
 }
 
-/** The single safe automatic link, or null when a person must choose. */
+/** The single safe automatic link, or null when a person must choose. A number match counts only with a shared name word. */
 export function confidentMatch(memberName: unknown, list: GoBookCandidate[]): GoBookCandidate | null {
   const ranked = rankCandidates(memberName, list).filter((c) => c.isActive !== false);
-  const membership = ranked.filter((c) => c.membershipMatch);
+  const membership = ranked.filter((c) => c.membershipMatch && sharesNameWord(memberName, c.firstName, c.lastName));
   if (membership.length === 1) return membership[0];
   if (membership.length > 1) return null;
   const emailAndName = ranked.filter((c) => c.emailMatch && c.firstNameMatch);

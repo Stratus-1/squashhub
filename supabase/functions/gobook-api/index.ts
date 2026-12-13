@@ -23,7 +23,7 @@
 import { checkBookingCaps } from "../_shared/booking-caps.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.95.0";
 import { goBookBalances } from "../_shared/gobook-balance.ts";
-import { confidentMatch, goBookMembershipNumber, goBookSearchParameter, goBookSearchTerms, rankCandidates, type GoBookCandidate } from "../_shared/gobook-client-search.ts";
+import { confidentMatch, sharesNameWord, goBookMembershipNumber, goBookSearchParameter, goBookSearchTerms, rankCandidates, type GoBookCandidate } from "../_shared/gobook-client-search.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -498,7 +498,7 @@ Deno.serve(async (req) => {
       const membershipNumber = goBookMembershipNumber(me.club_member_number);
       const numberCandidates = (membershipNumber
         ? await searchClients(membershipNumber, "membershipNumber")
-        : []).filter((c) => c.isActive !== false);
+        : []).filter((c) => c.isActive !== false && sharesNameWord(me.name, c.clientFirstName, c.clientLastName));
       if (numberCandidates.length === 1) return linkResolved(numberCandidates[0]);
       if (numberCandidates.length > 1) {
         return {

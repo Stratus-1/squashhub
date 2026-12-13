@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { confidentMatch, goBookMembershipNumber, goBookSearchParameter, goBookSearchTerms, rankCandidates, surnameTerms } from "./client-search";
+import { confidentMatch, sharesNameWord, goBookMembershipNumber, goBookSearchParameter, goBookSearchTerms, rankCandidates, surnameTerms } from "./client-search";
 
 const c = (clientId: number, firstName: string, lastName: string, emailMatch = false) => ({ clientId, firstName, lastName, isActive: true, emailMatch });
 
@@ -80,5 +80,22 @@ describe("GoBook client search", () => {
       c(9999, "Albert", "Van Zyl"),
     ];
     expect(confidentMatch("Albert Van Zyl", list)?.clientId).toBe(7687);
+  });
+  it("never links a member number that belongs to somebody with a different name", () => {
+    // SquashHub gave Michelle Arpin 3894; in Court Manager 3894 is Christian Reeve.
+    expect(confidentMatch("Michelle Arpin", [{ ...c(28013, "Christian", "Reeve"), membershipMatch: true }])).toBeNull();
+    // An event account that happens to hold the same number as a junior.
+    expect(confidentMatch("Catelin Robson", [{ ...c(12, "", "Winter League 2026"), membershipMatch: true }])).toBeNull();
+  });
+
+  it("falls back to the exact-name account when the number points at somebody else", () => {
+    const list = [{ ...c(28013, "Christian", "Reeve"), membershipMatch: true }, c(555, "Michelle", "Arpin")];
+    expect(confidentMatch("Michelle Arpin", list)?.clientId).toBe(555);
+  });
+
+  it("treats names as shared in either order and ignores particles", () => {
+    expect(sharesNameWord("Albert Van Zyl", "Van Zyl", "Albert")).toBe(true);
+    expect(sharesNameWord("Pieter van Wyk", "Johan", "van Zyl")).toBe(false);
+    expect(sharesNameWord("Dané Coetzee", "Dane'", "Coetzee")).toBe(true);
   });
 });

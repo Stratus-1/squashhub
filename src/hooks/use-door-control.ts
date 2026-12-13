@@ -20,7 +20,7 @@ import { useMemberAccessGate } from "@/hooks/use-member-access-gate";
 import { useDoorProximity } from "@/hooks/use-door-proximity";
 import { useHasCapability } from "@/hooks/use-club-capabilities";
 import { useMemberPermission } from "@/hooks/use-club-permissions";
-import { doorLocationMessage } from "@/lib/door-location-message";
+import { checkDoorLocation } from "@/lib/door-location-message";
 
 const errorMessage = (e: unknown, fallback: string) =>
   e instanceof Error ? e.message : fallback;
@@ -129,13 +129,13 @@ export function useDoorControl(): DoorControl {
     opts: { allowBluetooth?: boolean } = {},
   ) => {
     if (!club?.id || !configured) return;
-    const locationMessage = doorLocationMessage({
-      enabled: !!club.door_geofence_enabled,
-      admin: isClubAdmin,
-      state: proximity.state,
-      allowed: proximity.allowed,
-    });
+    setLoading(true);
+    const locationMessage = await checkDoorLocation(
+      { enabled: !!club.door_geofence_enabled, admin: isClubAdmin, state: proximity.state },
+      proximity.refresh,
+    );
     if (locationMessage) {
+      setLoading(false);
       toast.error(locationMessage);
       return;
     }

@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { doorLocationMessage } from "@/lib/door-location-message";
+import { checkDoorLocation } from "@/lib/door-location-message";
 import { AlertTriangle, DoorOpen, Loader2, MapPin, Power, ShieldCheck, Zap } from "lucide-react";
 import { useOfflineDevices } from "@/hooks/use-offline-devices";
 import { offlineDeviceWarnings, mainDoorOffline } from "@/lib/offline-devices";
@@ -248,6 +248,7 @@ function DeviceRow({ device, clubId, compact }: { device: ClubDevice; clubId: st
   const control = useDeviceControl(clubId);
   const [optimistic, setOptimistic] = useState<boolean | null>(null);
   const [bleBusy, setBleBusy] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [compactState, setCompactState] = useState<boolean | null>(null);
   const [compactUnavailable, setCompactUnavailable] = useState(false);
   const Icon = deviceIcon(device);
@@ -282,7 +283,7 @@ function DeviceRow({ device, clubId, compact }: { device: ClubDevice; clubId: st
   const isPulse = device.control_mode === "pulse";
   const state = (compact ? compactState : optimistic) ?? device.last_state ?? false;
   const behaviour = describeDeviceSchedule(device) ?? describeDeviceBehaviour(device);
-  const busy = control.isPending || bleBusy;
+  const busy = control.isPending || bleBusy || locating;
 
   /**
    * Access relays get the same Bluetooth rescue as the main door: when the
@@ -355,15 +356,20 @@ function DeviceRow({ device, clubId, compact }: { device: ClubDevice; clubId: st
   };
 
   const run = async (action: "on" | "off" | "pulse", trigger: "manual" | "geofence" = "manual") => {
-    const locationMessage = doorLocationMessage({
-      enabled: device.category === "access" && !!device.geofence_enabled,
-      admin: isAdmin,
-      state: proximity.state,
-      allowed: proximity.allowed,
-    });
-    if (locationMessage) {
-      toast.error(locationMessage);
-      return false;
+    const fenced = device.category === "access" && !!device.geofence_enabled;
+    const needsFix = fenced && !isAdmin && proximity.state !== "inside" && proximity.state !== "disabled";
+    // Only fenced doors wait for a fresh fix; every other control stays synchronous.
+    if (needsFix) {
+      setLocating(true);
+      const locationMessage = await checkDoorLocation(
+        { enabled: fenced, admin: isAdmin, state: proximity.state },
+        proximity.refresh,
+      );
+      setLocating(false);
+      if (locationMessage) {
+        toast.error(locationMessage);
+        return false;
+      }
     }
     if (action !== "pulse" && !compact) setOptimistic(action === "on");
     try {

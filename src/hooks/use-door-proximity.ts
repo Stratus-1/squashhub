@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
  * GPS geofence helper for door access.
@@ -51,6 +51,13 @@ export function distanceMeters(
 }
 
 /** Median of the recent fixes — kills single-sample GPS spikes. */
+/** Outer ring test: forgive GPS error, but never by more than the ring itself
+ *  (a 5 m fence must stay a 5 m fence, not silently become 80 m). */
+export function insideFence(distanceM: number, accuracyM: number, radiusM: number) {
+  const slack = Math.min(accuracyM, Math.max(5, radiusM * 0.5), 75);
+  return distanceM <= radiusM + slack;
+}
+
 function median(values: number[]) {
   const s = [...values].sort((a, b) => a - b);
   return s[Math.floor(s.length / 2)];
@@ -70,6 +77,9 @@ export function useDoorProximity(fence: DoorGeofence) {
   const [accuracy, setAccuracy] = useState<number | null>(null);
   const watchId = useRef<number | null>(null);
   const samples = useRef<{ d: number; acc: number; t: number }[]>([]);
+  // Bumped after a tap-time fix succeeds, so a watch that died while GPS was
+  // off or permission was refused starts again.
+  const [restart, setRestart] = useState(0);
 
   useEffect(() => {
     if (!active) {
@@ -83,7 +93,7 @@ export function useDoorProximity(fence: DoorGeofence) {
       return;
     }
 
-    setState("locating");
+    setState((prev) => (restart > 0 && (prev === "inside" || prev === "outside") ? prev : "locating"));
     samples.current = [];
 
     const onPos = (pos: GeolocationPosition) => {
@@ -107,10 +117,7 @@ export function useDoorProximity(fence: DoorGeofence) {
       setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
       setAccuracy(acc);
 
-      // Outer ring: forgive GPS error, but never by more than the ring itself
-      // (a 5 m fence must stay a 5 m fence, not silently become 80 m).
-      const slack = Math.min(acc, Math.max(5, fence.radiusM * 0.5), 75);
-      const inOuter = d <= fence.radiusM + slack;
+      const inOuter = insideFence(d, acc, fence.radiusM);
 
       // Inner ring: strict. Only a reasonably accurate fix counts, and the
       // error budget is small so "at the door" really means at the door.
@@ -139,9 +146,46 @@ export function useDoorProximity(fence: DoorGeofence) {
         watchId.current = null;
       }
     };
-  }, [active, fence.latitude, fence.longitude, fence.radiusM, triggerRadiusM]);
+  }, [active, fence.latitude, fence.longitude, fence.radiusM, triggerRadiusM, restart]);
+
+  /**
+   * Fresh one-off fix for the moment the member taps the door button. The
+   * background watch can be stale: it stops for good when GPS was off or
+   * permission was refused at page load, and has no fix yet while locating.
+   */
+  const refresh = useCallback((): Promise<ProximityState> => {
+    if (!active) return Promise.resolve("disabled");
+    if (typeof navigator === "undefined" || !navigator.geolocation) return Promise.resolve("unavailable");
+    return new Promise((resolve) => {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const acc = pos.coords.accuracy ?? 0;
+          const d = distanceMeters(
+            pos.coords.latitude,
+            pos.coords.longitude,
+            fence.latitude as number,
+            fence.longitude as number,
+          );
+          const next: ProximityState = insideFence(d, acc, fence.radiusM) ? "inside" : "outside";
+          setDistance(d);
+          setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+          setAccuracy(acc);
+          setState(next);
+          setRestart((n) => n + 1);
+          resolve(next);
+        },
+        (err) => {
+          const next: ProximityState = err.code === err.PERMISSION_DENIED ? "denied" : "unavailable";
+          setState(next);
+          resolve(next);
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 15_000 },
+      );
+    });
+  }, [active, fence.latitude, fence.longitude, fence.radiusM]);
 
   return {
+    refresh,
     active,
     state,
     zone,

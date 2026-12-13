@@ -20,7 +20,7 @@ vi.mock("@/components/ClubControlNotice", () => ({ ClubControlNotice: () => null
 vi.mock("@/components/DoorCompatibilityCheck", () => ({ DoorCompatibilityCheck: () => null }));
 vi.mock("@/contexts/MemberContext", () => ({ useMemberContext: () => ({ activeMember: { id: "member-1" } }) }));
 vi.mock("@/hooks/use-geofence-auto-unlock", () => ({
-  useGeofenceAutoUnlock: () => ({ active: true, state: mocks.proximityState, allowed: mocks.proximityState === "inside" || mocks.proximityState === "disabled" }),
+  useGeofenceAutoUnlock: () => ({ active: true, state: mocks.proximityState, allowed: mocks.proximityState === "inside" || mocks.proximityState === "disabled", refresh: async () => mocks.proximityState }),
 }));
 
 vi.mock("@/hooks/use-club", () => ({
@@ -272,9 +272,8 @@ describe("DashboardDeviceControls", () => {
       geofence_latitude: -25, geofence_longitude: 28 })];
     render(<DashboardDeviceControls compact />);
     fireEvent.click(screen.getByRole("button", { name: "Side gate: Open" }));
-    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith(state === "outside"
-      ? "Please move closer to the club to open the door."
-      : "Please switch on your phone’s Location/GPS and allow SquashHub to use your location."));
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith(
+      expect.stringMatching(state === "outside" ? /move closer/ : /not allowed to use your location/)));
     expect(mocks.mutateAsync).not.toHaveBeenCalled();
   });
 

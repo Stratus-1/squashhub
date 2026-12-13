@@ -2,7 +2,7 @@
 
 - My Account monthly-payment visibility uses the club recurring gate and `hasMonthlyMembershipFee`; a saved zero-fee category never inherits unrelated debt, and the section follows Top-up. Why: complimentary members must not be offered fee setup or see unavailable club payment options.
 
-- Authorised door controls remain visible; main and registry activation use `doorLocationMessage` before cloud/Bluetooth commands when geofencing is enabled, preserving admin remote access. Why: missing GPS or distance must explain a refused tap, not hide the button.
+- Authorised door controls remain visible; main and registry activation use `doorLocationMessage` before cloud/Bluetooth commands when geofencing is enabled, preserving admin remote access. A tap that is not already inside takes a fresh one-off fix via `checkDoorLocation` instead of trusting the background watch. Why: missing GPS or distance must explain a refused tap, not hide the button, and a watch that died while GPS was off must not keep refusing.
 
 - Temporary maintenance uses `club_control_notices` and server `is_club_admin`; expiry/removal ends the optional new-booking guard, preserving active bookings and GoBook imports. Why: notes must not silently cancel play or override external authority.
 

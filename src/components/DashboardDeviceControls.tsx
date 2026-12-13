@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { doorLocationMessage } from "@/lib/door-location-message";
 import { AlertTriangle, DoorOpen, Loader2, MapPin, Power, ShieldCheck, Zap } from "lucide-react";
 import { useOfflineDevices } from "@/hooks/use-offline-devices";
 import { offlineDeviceWarnings, mainDoorOffline } from "@/lib/offline-devices";
@@ -105,22 +105,6 @@ export function DashboardDeviceControls({ className, compact = false }: { classN
       <div className="flex items-center gap-1.5">
         <Zap className="w-4 h-4 text-primary" />
         <h2 className="text-sm font-semibold font-heading">Club Controls</h2>
-        {(door.available || doorLocationEnabled || enabledIn("access").length > 0) && (
-          <Popover>
-            <PopoverTrigger asChild>
-              <button type="button"
-                className="inline-flex min-h-8 shrink-0 items-center justify-center rounded-md px-2 text-xs text-primary underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                Can’t see door button?
-              </button>
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-72 space-y-2 text-xs">
-              <p className="font-semibold">Door access and phone location</p>
-              <p>Keep your phone’s Location/GPS switched on, allow SquashHub to use your location, and keep SquashHub open when you arrive.</p>
-              <p>If the club shows the door button only when you are nearby, it appears once your location confirms you are within the club’s set distance. Without location access, SquashHub cannot confirm that you are there.</p>
-              <p className="text-muted-foreground">Automatic door opening also needs your location. Admins may still have remote access.</p>
-            </PopoverContent>
-          </Popover>
-        )}
       </div>
 
       {offlineWarnings.length > 0 && (
@@ -371,6 +355,16 @@ function DeviceRow({ device, clubId, compact }: { device: ClubDevice; clubId: st
   };
 
   const run = async (action: "on" | "off" | "pulse", trigger: "manual" | "geofence" = "manual") => {
+    const locationMessage = doorLocationMessage({
+      enabled: device.category === "access" && !!device.geofence_enabled,
+      admin: isAdmin,
+      state: proximity.state,
+      allowed: proximity.allowed,
+    });
+    if (locationMessage) {
+      toast.error(locationMessage);
+      return false;
+    }
     if (action !== "pulse" && !compact) setOptimistic(action === "on");
     try {
       const res = await control.mutateAsync({ deviceId: device.id, action, trigger });
@@ -433,12 +427,11 @@ function DeviceRow({ device, clubId, compact }: { device: ClubDevice; clubId: st
     !!device.geofence_enabled &&
     device.geofence_latitude != null &&
     device.geofence_longitude != null;
-  const nearOnly = hasFence && !!(device as any).button_near_door_only;
   const isAdmin = useIsClubAdmin();
   const proximity = useGeofenceAutoUnlock({
     id: `device-${device.id}`,
     enabled: autoOn,
-    watch: nearOnly,
+    watch: hasFence,
     fence: {
       enabled: hasFence,
       latitude: device.geofence_latitude ?? null,
@@ -447,7 +440,6 @@ function DeviceRow({ device, clubId, compact }: { device: ClubDevice; clubId: st
     },
     onEnter: async () => { await run("pulse", "geofence"); },
   });
-  if (nearOnly && !isAdmin && proximity.active && !proximity.allowed) return null;
 
   if (compact) {
     const action = isPulse ? (device.category === "access" ? "Open" : "Trigger") : state ? "Turn Off" : "Turn On";

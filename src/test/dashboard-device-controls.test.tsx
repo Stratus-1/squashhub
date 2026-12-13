@@ -11,6 +11,16 @@ const mocks = vi.hoisted(() => ({
   suspended: false,
   arrearsOnly: false,
   isAdmin: false,
+  proximityState: "disabled",
+  toastError: vi.fn(),
+}));
+
+vi.mock("sonner", () => ({ toast: { error: mocks.toastError, success: vi.fn() } }));
+vi.mock("@/components/ClubControlNotice", () => ({ ClubControlNotice: () => null }));
+vi.mock("@/components/DoorCompatibilityCheck", () => ({ DoorCompatibilityCheck: () => null }));
+vi.mock("@/contexts/MemberContext", () => ({ useMemberContext: () => ({ activeMember: { id: "member-1" } }) }));
+vi.mock("@/hooks/use-geofence-auto-unlock", () => ({
+  useGeofenceAutoUnlock: () => ({ active: true, state: mocks.proximityState, allowed: mocks.proximityState === "inside" || mocks.proximityState === "disabled" }),
 }));
 
 vi.mock("@/hooks/use-club", () => ({
@@ -93,6 +103,8 @@ describe("DashboardDeviceControls", () => {
     mocks.suspended = false;
     mocks.arrearsOnly = false;
     mocks.isAdmin = false;
+    mocks.proximityState = "disabled";
+    mocks.toastError.mockClear();
   });
 
   it("gives a suspended member no door, light or gadget controls", () => {
@@ -252,6 +264,28 @@ describe("DashboardDeviceControls", () => {
     fireEvent.click(screen.getByRole("button", { name: "Side gate: Open" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledExactlyOnceWith({ deviceId: "gate", action: "pulse", trigger: "manual" }));
+  });
+
+  it.each(["outside", "denied"])("keeps a fenced registry door visible but refuses a %s tap", async (state) => {
+    mocks.proximityState = state;
+    mocks.devices = [device({ category: "access", name: "Side gate", control_mode: "pulse", geofence_enabled: true,
+      geofence_latitude: -25, geofence_longitude: 28 })];
+    render(<DashboardDeviceControls compact />);
+    fireEvent.click(screen.getByRole("button", { name: "Side gate: Open" }));
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith(state === "outside"
+      ? "Please move closer to the club to open the door."
+      : "Please switch on your phone’s Location/GPS and allow SquashHub to use your location."));
+    expect(mocks.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])("allows a fenced registry door for an inside member or remote admin (%s)", async (admin) => {
+    mocks.isAdmin = admin;
+    mocks.proximityState = admin ? "outside" : "inside";
+    mocks.devices = [device({ category: "access", name: "Side gate", control_mode: "pulse", geofence_enabled: true,
+      geofence_latitude: -25, geofence_longitude: 28 })];
+    render(<DashboardDeviceControls compact />);
+    fireEvent.click(screen.getByRole("button", { name: "Side gate: Open" }));
+    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledExactlyOnceWith({ deviceId: "d1", action: "pulse", trigger: "manual" }));
   });
 
   it("keeps four controls in one strip across category boundaries", () => {

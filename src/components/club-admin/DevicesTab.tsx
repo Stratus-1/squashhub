@@ -1378,8 +1378,9 @@ export function DevicesTab({ clubId }: { clubId: string }) {
                       <div className="min-w-0">
                         <Label className="text-sm">GPS geofence</Label>
                         <p className="text-[11px] text-muted-foreground">
-                          The door's location. Used by the two optional behaviours below, which
-                          are independent of each other.
+                          When enabled, members must be within range to open the door.
+                          The button stays visible and explains location problems when tapped.
+                          Club admins keep remote access.
                         </p>
                       </div>
                       <Switch
@@ -1448,16 +1449,15 @@ export function DevicesTab({ clubId }: { clubId: string }) {
                         <div className="space-y-2 rounded-md border p-2.5">
                           <div className="flex items-center justify-between gap-3">
                             <div className="min-w-0">
-                              <Label className="text-sm">Only show button when near the door</Label>
+                              <Label className="text-sm">Door button location check</Label>
                               <p className="text-[11px] text-muted-foreground">
-                                Off: the Open Door button is always available to members allowed to use
-                                this door. On: members only see it inside the button radius. Club admins
-                                always keep remote access.
+                                The Open Door button stays visible to members allowed to use this door.
+                                Tapping it checks their location and asks them to enable GPS or move closer
+                                if needed. Club admins keep remote access.
                               </p>
                             </div>
-                            <Switch checked={form.near_only} onCheckedChange={(v) => set("near_only", v)} />
                           </div>
-                          {form.near_only && form.source === "main-access" && (
+                          {form.source === "main-access" && (
                             <div className="space-y-1.5">
                               <Label>Button radius (metres)</Label>
                               <Input
@@ -1469,7 +1469,7 @@ export function DevicesTab({ clubId }: { clubId: string }) {
                               />
                             </div>
                           )}
-                          {form.near_only && form.source === "registry" && (
+                          {form.source === "registry" && (
                             <p className="text-[11px] text-muted-foreground">Uses the geofence radius above.</p>
                           )}
                         </div>

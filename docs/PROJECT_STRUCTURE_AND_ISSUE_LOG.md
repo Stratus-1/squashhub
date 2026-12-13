@@ -1,3 +1,7 @@
+## 2026-12-13 — Visible door controls with location feedback
+- Owner-approved replacement for door help: keep authorised main/registry door controls visible, check geofencing on activation before any cloud/Bluetooth command, and distinguish missing GPS from outside range. Geofencing off and admin remote access stay normal; existing membership, role, automatic-opening and server guards retained.
+- Retired the misleading hide-button switch in device setup, retaining editable main-door distance. 47 focused tests pass, including rendered registry taps and main-door hook command refusals; no live door operated or full phone/browser layout checked.
+
 ## 2026-12-13 — Discoverable door location help
 - Replaced the information-only icon beside Club Controls with the “Can’t see door button?” help link so members can find the existing GPS explanation. The help content, eligibility and door access rules are unchanged.
 

@@ -20,6 +20,7 @@ import { useMemberAccessGate } from "@/hooks/use-member-access-gate";
 import { useDoorProximity } from "@/hooks/use-door-proximity";
 import { useHasCapability } from "@/hooks/use-club-capabilities";
 import { useMemberPermission } from "@/hooks/use-club-permissions";
+import { doorLocationMessage } from "@/lib/door-location-message";
 
 const errorMessage = (e: unknown, fallback: string) =>
   e instanceof Error ? e.message : fallback;
@@ -120,17 +121,24 @@ export function useDoorControl(): DoorControl {
 
   const configured =
     !!club?.id && accessOn && doorEnabled && !doorBlocked && !visitorBlocked && dashboardAllowed;
-  // The manual button follows access permissions. It is only restricted by
-  // location when the club explicitly chose "Only show button when near the
-  // door" — auto-unlock never hides it. Admins keep remote access.
-  const nearOnly = !!club?.door_button_near_only && !!club?.door_geofence_enabled;
-  const available = configured && !(nearOnly && proximity.active && !nearDoor);
+  // Location is checked on activation, never used to hide an authorised door.
+  const available = configured;
 
   const openDoor = async (
     trigger: "manual" | "geofence" = "manual",
     opts: { allowBluetooth?: boolean } = {},
   ) => {
-    if (!club?.id) return;
+    if (!club?.id || !configured) return;
+    const locationMessage = doorLocationMessage({
+      enabled: !!club.door_geofence_enabled,
+      admin: isClubAdmin,
+      state: proximity.state,
+      allowed: proximity.allowed,
+    });
+    if (locationMessage) {
+      toast.error(locationMessage);
+      return;
+    }
     setLoading(true);
     try {
       if (shellyEnabled) {

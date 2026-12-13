@@ -110,7 +110,7 @@ export function DashboardDeviceControls({ className, compact = false }: { classN
             <PopoverTrigger asChild>
               <button type="button"
                 className="inline-flex min-h-8 shrink-0 items-center justify-center rounded-md px-2 text-xs text-primary underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                Can’t see button?
+                Can’t see door button?
               </button>
             </PopoverTrigger>
             <PopoverContent align="start" className="w-72 space-y-2 text-xs">

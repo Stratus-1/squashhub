@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { AlertTriangle, DoorOpen, Info, Loader2, MapPin, Power, ShieldCheck, Zap } from "lucide-react";
+import { AlertTriangle, DoorOpen, Loader2, MapPin, Power, ShieldCheck, Zap } from "lucide-react";
 import { useOfflineDevices } from "@/hooks/use-offline-devices";
 import { offlineDeviceWarnings, mainDoorOffline } from "@/lib/offline-devices";
 import { ClubControlNotice } from "@/components/ClubControlNotice";
@@ -108,9 +108,9 @@ export function DashboardDeviceControls({ className, compact = false }: { classN
         {(door.available || doorLocationEnabled || enabledIn("access").length > 0) && (
           <Popover>
             <PopoverTrigger asChild>
-              <button type="button" aria-label="Door location help"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                <Info className="h-4 w-4" />
+              <button type="button"
+                className="inline-flex min-h-8 shrink-0 items-center justify-center rounded-md px-2 text-xs text-primary underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                Can’t see button?
               </button>
             </PopoverTrigger>
             <PopoverContent align="start" className="w-72 space-y-2 text-xs">

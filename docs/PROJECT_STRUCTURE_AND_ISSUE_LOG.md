@@ -1,3 +1,6 @@
+## 2026-12-13 — Discoverable door location help
+- Replaced the information-only icon beside Club Controls with “Can’t see button?” so members can find the existing GPS explanation. The help content, eligibility and door access rules are unchanged.
+
 ## 2026-12-12 — Members alphabetical order
 - Members inherited role/joined-date order from the shared roster query. Sort the displayed Members groups A–Z by the club member's name (login-name fallback), case-insensitively; Aaron before Albert. Keep Men/Ladies grouping, unassigned members, filters and shared query order unchanged. Bulk membership-type list uses the same comparison.
 

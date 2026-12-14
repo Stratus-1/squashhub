@@ -589,5 +589,5 @@
 ## Durbanville list of 14 Dec 2026 (waiting on Willem)
 - Done: opening balances removed (all member accounts zero, audited); 12 new members imported.
 - Done: all 255 fee invoices of 14 Dec removed (audited); Theo Engelbrecht was emailed his 2027 invoice before removal.
-- Done: existing numbers kept as they were (Willem); Dale Adams 14636, Andre Smit 14637, Jarred Coppin 14638, Cameron Garvey 14639 imported (16 new members in total).
-- Waiting on Willem/club: Henry Smit's real number (list says 190000); whether Christopher Rabie (14630) and Vanessa Rabie (13342) are one account; Richard Beck and Toni-Lee van Niekerk not on the club list; decline Morne Grove's duplicate application (14631); Cameron Garvey also has an old visitor record.
+- Done: numbers set to the club spreadsheet as the only truth (Willem, final): Eli Cox 14626, Dale Adams 14627, Hugo van Aarde 14628, Andre Smit 14629, Jarred Coppin 14630, Cameron Garvey 14631, Christopher Rabie 13342; not on the list and moved on: Richard Beck 14636, Toni-Lee van Niekerk 14637, Vanessa Rabie 14638, Morne Grove duplicate 14639.
+- Waiting on Willem/club: whether Vanessa Rabie (14638, same contact details as Christopher Rabie 13342), Richard Beck and Toni-Lee van Niekerk belong on the club list; decline Morne Grove's duplicate application (14639); Cameron Garvey also has an old visitor record.

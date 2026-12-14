@@ -4810,6 +4810,13 @@
       "when": 1797244187150,
       "tag": "0686_inactive_device_features_hide_member_warnings",
       "breakpoints": true
+    },
+    {
+      "idx": 687,
+      "version": "7",
+      "when": 1797250093466,
+      "tag": "0687_durbanville_member_numbers_follow_club_list",
+      "breakpoints": true
     }
   ]
 }

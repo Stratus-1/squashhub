@@ -51,16 +51,17 @@ export function DashboardDeviceControls({ className, compact = false }: { classN
   const door = useDoorControl();
   const { data: devices } = useClubDevices(clubId);
   const courtLightsOn = useHasCapability("lights", clubId);
+  const accessControlOn = useHasCapability("access_control", clubId);
   const gate = useMemberAccessGate();
   const isClubAdmin = useIsClubAdmin();
   const { data: offline } = useOfflineDevices(clubId);
   const { data: offlineSecrets } = useClubSecrets(clubId);
   const offlineWarnings = offlineDeviceWarnings(offline, !!(offlineSecrets as any)?.ble_fallback_enabled);
   const doorOffline = mainDoorOffline(offline);
-  const doorLocationEnabled = door.proximity.active || (devices || []).some(
+  const doorLocationEnabled = accessControlOn && (door.proximity.active || (devices || []).some(
     (device) => device.enabled && device.category === "access" && device.geofence_enabled &&
       device.geofence_latitude != null && device.geofence_longitude != null,
-  );
+  ));
 
   const grouped = groupDevices((devices || []) as ClubDevice[]);
   // Dashboard actions are only for direct-access devices and staff gadgets.
@@ -74,6 +75,7 @@ export function DashboardDeviceControls({ className, compact = false }: { classN
 
   const groupHasContent = (c: DeviceCategory) => {
     if (c === "lights") return courtLightsOn;
+    if (c === "access" && !accessControlOn) return false;
     if (enabledIn(c).length > 0) return true;
     if (c === "access") return door.available;
     return false;

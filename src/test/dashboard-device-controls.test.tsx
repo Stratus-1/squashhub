@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   devices: [] as ClubDevice[],
   doorAvailable: false,
   courtLightsOn: false,
+  accessControlOn: true,
   mutateAsync: vi.fn(),
   openDoor: vi.fn(),
   suspended: false,
@@ -39,7 +40,7 @@ vi.mock("@/hooks/use-member-access-gate", () => ({
 vi.mock("@/hooks/use-offline-devices", () => ({ useOfflineDevices: () => ({ data: [] }) }));
 
 vi.mock("@/hooks/use-club-capabilities", () => ({
-  useHasCapability: () => mocks.courtLightsOn,
+  useHasCapability: (slug: string) => slug === "lights" ? mocks.courtLightsOn : mocks.accessControlOn,
 }));
 
 vi.mock("@/hooks/use-club-devices", () => ({
@@ -98,6 +99,7 @@ describe("DashboardDeviceControls", () => {
     mocks.devices = [];
     mocks.doorAvailable = false;
     mocks.courtLightsOn = false;
+    mocks.accessControlOn = true;
     mocks.mutateAsync = vi.fn().mockResolvedValue({ ok: true, state: true, online: true });
     mocks.openDoor = vi.fn().mockResolvedValue(undefined);
     mocks.suspended = false;
@@ -160,6 +162,29 @@ describe("DashboardDeviceControls", () => {
     expect(screen.getByText("Side gate")).toBeTruthy();
     expect(screen.getByText("Clubhouse geyser")).toBeTruthy();
     expect(screen.queryByRole("switch", { name: /Court 1 court lights/i })).toBeNull();
+  });
+
+  it("hides installed access devices while Door Access is off", () => {
+    mocks.accessControlOn = false;
+    mocks.devices = [
+      device({ id: "security", category: "access", name: "Security Door", control_mode: "pulse" }),
+      device({ id: "court", category: "lights", name: "Court 2 lights" }),
+    ];
+    const { container } = render(<DashboardDeviceControls />);
+    expect(container.firstChild).toBeNull();
+    expect(screen.queryByText("Security Door")).toBeNull();
+    expect(screen.queryByText("Court lights")).toBeNull();
+  });
+
+  it("keeps active gadgets visible while Door Access and Court Lights are off", () => {
+    mocks.accessControlOn = false;
+    mocks.devices = [
+      device({ id: "security", category: "access", name: "Security Door", control_mode: "pulse" }),
+      device({ id: "geyser", category: "gadgets", name: "Clubhouse geyser" }),
+    ];
+    render(<DashboardDeviceControls />);
+    expect(screen.queryByText("Security Door")).toBeNull();
+    expect(screen.getByText("Clubhouse geyser")).toBeTruthy();
   });
 
   it("omits a group heading when that group has nothing in it", () => {

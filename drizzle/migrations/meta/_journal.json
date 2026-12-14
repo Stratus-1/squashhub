@@ -4803,6 +4803,13 @@
       "when": 1797234646248,
       "tag": "0685_approved_staff_door_authority",
       "breakpoints": true
+    },
+    {
+      "idx": 686,
+      "version": "7",
+      "when": 1797244187150,
+      "tag": "0686_inactive_device_features_hide_member_warnings",
+      "breakpoints": true
     }
   ]
 }

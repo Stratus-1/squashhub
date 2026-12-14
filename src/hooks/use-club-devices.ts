@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { fromExt } from "@/lib/supabase-ext";
 import { extractFunctionError } from "@/lib/shelly-errors";
 import type { ClubDevice, DeviceCategory } from "@/lib/devices";
-import { type Capability, withDependencies } from "@/lib/capabilities";
+import { type Capability } from "@/lib/capabilities";
 
 /**
  * Devices for a club, ordered for display.
@@ -44,24 +44,17 @@ export type DeviceDraft = Partial<ClubDevice> & {
   name: string;
 };
 
-/** Member-facing feature a device category belongs to. */
-const CATEGORY_CAPABILITY: Partial<Record<DeviceCategory, Capability>> = {
-  access: "access_control",
-  lights: "lights",
-};
-
 /**
- * Registering a working relay is the club saying "we use this".
- * Switch the matching member-facing feature on (plus IoT itself and any
- * dependency such as bookings for lights) so the admin does not have to hunt
- * for a second switch. Never turns anything off.
+ * Saving installed hardware only ensures the IoT setup area is available.
+ * Door Access and Court Lights are separate member-facing choices: registering
+ * or editing a relay must never switch either one back on for members.
  */
+export function capabilitiesForDeviceSave(device: Pick<ClubDevice, "enabled">): Capability[] {
+  return device.enabled === false ? [] : ["gadgets"];
+}
+
 async function activateCapabilitiesForDevice(device: ClubDevice): Promise<Capability[]> {
-  if (device.enabled === false) return [];
-  const wanted = new Set<Capability>();
-  withDependencies("gadgets", wanted);
-  const cap = CATEGORY_CAPABILITY[device.category];
-  if (cap) withDependencies(cap, wanted);
+  const wanted = new Set<Capability>(capabilitiesForDeviceSave(device));
 
   const { data: rows } = await fromExt("club_capabilities")
     .select("capability, enabled")

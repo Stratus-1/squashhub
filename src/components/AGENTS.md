@@ -16,3 +16,5 @@
 - "Lights Active" lookups (`LiveSessionBanner`, Courts page) filter `light_sessions` by the club in view as well as the login; why: a login with memberships at several clubs must not see or end another club's lights.
 
 - Dashboard event cards use the shared pure visibility helper with the selected club member and effective user; open self-join, non-left invitations and organiser ownership qualify, never admin status. Why: personal dashboards must not inherit the club-wide Events management audience.
+
+- Installed access/light relays stay hidden from member dashboards, booking banners and outage warnings while their feature capability is off; saving hardware activates only the IoT setup area, never Door Access or Court Lights. Admin device setup/testing remains available. Why: installation is not consent to use a member-facing feature.

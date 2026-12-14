@@ -10959,6 +10959,7 @@ export type Database = {
           external_booking_provider: string | null
           external_booking_url: string | null
           face_enrolment_required: boolean
+          family_billing_mode: string
           fee_reminder_days_before: number | null
           fill_top_down_enabled: boolean
           fill_up_leagues_enabled: boolean
@@ -11149,6 +11150,7 @@ export type Database = {
           external_booking_provider?: string | null
           external_booking_url?: string | null
           face_enrolment_required?: boolean
+          family_billing_mode?: string
           fee_reminder_days_before?: number | null
           fill_top_down_enabled?: boolean
           fill_up_leagues_enabled?: boolean
@@ -11338,6 +11340,7 @@ export type Database = {
           external_booking_provider?: string | null
           external_booking_url?: string | null
           face_enrolment_required?: boolean
+          family_billing_mode?: string
           fee_reminder_days_before?: number | null
           fill_top_down_enabled?: boolean
           fill_up_leagues_enabled?: boolean
@@ -16585,6 +16588,7 @@ export type Database = {
           club_id: string
           created_at: string
           delegate_member_id: string
+          family_group_id: string | null
           grantor_member_id: string
           id: string
           requested_at: string
@@ -16601,6 +16605,7 @@ export type Database = {
           club_id: string
           created_at?: string
           delegate_member_id: string
+          family_group_id?: string | null
           grantor_member_id: string
           id?: string
           requested_at?: string
@@ -16616,6 +16621,7 @@ export type Database = {
           club_id?: string
           created_at?: string
           delegate_member_id?: string
+          family_group_id?: string | null
           grantor_member_id?: string
           id?: string
           requested_at?: string
@@ -16640,6 +16646,13 @@ export type Database = {
             columns: ["delegate_member_id"]
             isOneToOne: false
             referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_account_delegations_family_group_id_fkey"
+            columns: ["family_group_id"]
+            isOneToOne: false
+            referencedRelation: "club_family_groups"
             referencedColumns: ["id"]
           },
           {
@@ -17152,9 +17165,13 @@ export type Database = {
           due_month: number
           family_additional_category_id: string | null
           family_allowed_relationships: string[]
+          family_child_category_id: string | null
           family_dependent_max_age: number | null
           family_max_additional: number | null
+          family_next_child_category_id: string | null
+          family_other_category_id: string | null
           family_role: string | null
+          family_spouse_category_id: string | null
           fee_class: string
           free_court_lights: boolean
           id: string
@@ -17190,9 +17207,13 @@ export type Database = {
           due_month?: number
           family_additional_category_id?: string | null
           family_allowed_relationships?: string[]
+          family_child_category_id?: string | null
           family_dependent_max_age?: number | null
           family_max_additional?: number | null
+          family_next_child_category_id?: string | null
+          family_other_category_id?: string | null
           family_role?: string | null
+          family_spouse_category_id?: string | null
           fee_class?: string
           free_court_lights?: boolean
           id?: string
@@ -17227,9 +17248,13 @@ export type Database = {
           due_month?: number
           family_additional_category_id?: string | null
           family_allowed_relationships?: string[]
+          family_child_category_id?: string | null
           family_dependent_max_age?: number | null
           family_max_additional?: number | null
+          family_next_child_category_id?: string | null
+          family_other_category_id?: string | null
           family_role?: string | null
+          family_spouse_category_id?: string | null
           fee_class?: string
           free_court_lights?: boolean
           id?: string
@@ -17268,6 +17293,34 @@ export type Database = {
           {
             foreignKeyName: "member_fee_categories_family_additional_category_id_fkey"
             columns: ["family_additional_category_id"]
+            isOneToOne: false
+            referencedRelation: "member_fee_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_fee_categories_family_child_category_id_fkey"
+            columns: ["family_child_category_id"]
+            isOneToOne: false
+            referencedRelation: "member_fee_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_fee_categories_family_next_child_category_id_fkey"
+            columns: ["family_next_child_category_id"]
+            isOneToOne: false
+            referencedRelation: "member_fee_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_fee_categories_family_other_category_id_fkey"
+            columns: ["family_other_category_id"]
+            isOneToOne: false
+            referencedRelation: "member_fee_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_fee_categories_family_spouse_category_id_fkey"
+            columns: ["family_spouse_category_id"]
             isOneToOne: false
             referencedRelation: "member_fee_categories"
             referencedColumns: ["id"]
@@ -25657,10 +25710,21 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      _family_member_category: {
+        Args: {
+          p_group: string
+          p_member: string
+          p_primary_category: string
+          p_relationship: string
+        }
+        Returns: string
+      }
+      _family_payer: { Args: { p_group: string }; Returns: string }
       _family_request_email_officials: {
         Args: { _family_member_id: string; _resend?: boolean }
         Returns: number
       }
+      _family_sync_pay_access: { Args: { p_group: string }; Returns: undefined }
       _fee_ledger_date: {
         Args: { p_due: string; p_fee_type: string }
         Returns: string
@@ -28546,6 +28610,19 @@ export type Database = {
         }
         Returns: string
       }
+      family_admin_link: {
+        Args: {
+          _category_id?: string
+          _member_id: string
+          _primary_member_id: string
+          _relationship: string
+        }
+        Returns: string
+      }
+      family_admin_unlink: {
+        Args: { _family_member_id: string }
+        Returns: undefined
+      }
       family_remove_member: {
         Args: { _family_member_id: string; _standard_category_id?: string }
         Returns: undefined
@@ -28565,6 +28642,10 @@ export type Database = {
       family_review_addition: {
         Args: { _approve: boolean; _family_member_id: string }
         Returns: boolean
+      }
+      family_set_billing_mode: {
+        Args: { _club_id: string; _mode: string }
+        Returns: undefined
       }
       federation_can_manage_org: {
         Args: { _org_id: string; _user_id: string }
@@ -30397,6 +30478,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string[]
       }
+      my_family_fees: { Args: { _club_member_id: string }; Returns: Json }
       new_invite_token: { Args: Record<PropertyKey, never>; Returns: string }
       new_model_cap: {
         Args: { _capability: string; _club_id: string; _user_id: string }
@@ -30854,6 +30936,7 @@ export type Database = {
           club_id: string
           created_at: string
           delegate_member_id: string
+          family_group_id: string | null
           grantor_member_id: string
           id: string
           requested_at: string

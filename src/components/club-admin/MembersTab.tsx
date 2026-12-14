@@ -22,7 +22,8 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { UserPlus, Upload, Download, Search, Edit2, Trash2, CheckCircle2, XCircle, ShieldCheck, ShieldOff, Eye } from "lucide-react";
+import { UserPlus, Upload, Download, Search, Edit2, Trash2, CheckCircle2, XCircle, ShieldCheck, ShieldOff, Eye, Users } from "lucide-react";
+import { FamiliesDialog } from "./FamiliesDialog";
 import { useNavigate } from "react-router-dom";
 import { useMemberContext } from "@/contexts/MemberContext";
 
@@ -476,6 +477,7 @@ export function MembersTab({ clubId }: { clubId: string }) {
   const [noCategoryOnly, setNoCategoryOnly] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [bulkTypesOpen, setBulkTypesOpen] = useState(false);
+  const [familiesOpen, setFamiliesOpen] = useState(false);
   const [editMember, setEditMember] = useState<ClubMember | null>(null);
   const [statementMember, setStatementMember] = useState<ClubMember | null>(null);
   const [affiliateMember, setAffiliateMember] = useState<ClubMember | null>(null);
@@ -1080,6 +1082,12 @@ export function MembersTab({ clubId }: { clubId: string }) {
           <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={handleCsvImport} />
           <AddMemberDialog clubId={clubId} open={addOpen} onOpenChange={setAddOpen} />
           </>)}
+          {canEditMembers && (
+            <Button variant="outline" size="sm" className="text-xs h-7" onClick={() => setFamiliesOpen(true)}>
+              <Users className="w-3.5 h-3.5 mr-1" />Families
+            </Button>
+          )}
+          <FamiliesDialog clubId={clubId} open={familiesOpen} onOpenChange={setFamiliesOpen} />
           {(canEditMembers || canManageFees) && (
             <Button variant="outline" size="sm" className="text-xs h-7" onClick={() => setBulkTypesOpen(true)}>
               <Edit2 className="w-3.5 h-3.5 mr-1" />Edit Membership Types

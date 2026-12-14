@@ -23,6 +23,8 @@ import {
   type FamilyCategory,
 } from "@/lib/family/family-package";
 
+import { FamilyMemberFees } from "./FamilyMemberFees";
+
 const NONE = "__none__";
 
 export function FamilyPackageCard({ clubId }: { clubId: string }) {
@@ -307,6 +309,8 @@ export function FamilyPackageCard({ clubId }: { clubId: string }) {
       {hasPrimary && <div className="flex justify-end">
         <Button size="sm" onClick={save} disabled={!canChange || saving || !touched}>Save family settings</Button>
       </div>}
+
+      {hasPrimary && !touched && <FamilyMemberFees clubId={clubId} categories={categories as any[]} canChange={canChange} money={money} />}
 
       {families.length > 0 && (
         <div className="border-t pt-3 space-y-2">

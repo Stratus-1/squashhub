@@ -4824,6 +4824,13 @@
       "when": 1797257388912,
       "tag": "0688_membership_renewal_date_and_payment_due_date",
       "breakpoints": true
+    },
+    {
+      "idx": 689,
+      "version": "7",
+      "when": 1797258843352,
+      "tag": "0689_family_each_member_invoiced",
+      "breakpoints": true
     }
   ]
 }

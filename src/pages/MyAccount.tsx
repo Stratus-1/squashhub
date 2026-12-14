@@ -42,6 +42,7 @@ import {
 
 import { SharedAccessCard } from "@/components/SharedAccessCard";
 import { MyFamilyCard } from "@/components/family/MyFamilyCard";
+import { FamilyFeesCard } from "@/components/family/FamilyFeesCard";
 import { checkBookingBalance } from "@/lib/booking-balance-gate";
 import { FamilyInviteCard } from "@/components/family/FamilyInviteCard";
 import { MemberFreeLightsNotice } from "@/components/club-admin/FreeLightsControls";
@@ -268,6 +269,18 @@ export default function MyAccount() {
     ...((fees || []) as any[]).filter((f: any) => !feesBilledElsewhere.has(f.id)),
     ...((payerFees || []) as any[]),
   ];
+  // Family members' own invoices this member may pay as the family's main member. They stay on
+  // each member's account, so they never count in this member's balance or statement; paying goes
+  // through the existing "pay for someone else" view of that member's account.
+  const { data: familyFees = [] } = useQuery({
+    queryKey: ["my-family-fees", clubMemberId],
+    enabled: !!clubMemberId && !isPayingForOther,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).rpc("my_family_fees", { _club_member_id: clubMemberId });
+      if (error) throw error;
+      return (data as any[]) || [];
+    },
+  });
   // Invoices that were sent but are not due yet do not affect the account until their due date.
   const notYetDueIds = new Set(notYetDueInvoices(combinedFees, todayJohannesburg()).map((f: any) => f.id));
 
@@ -435,7 +448,7 @@ export default function MyAccount() {
           toast.success("Payment received — thank you!");
           queryClient.invalidateQueries({ queryKey: ["credit-transactions"] });
           queryClient.invalidateQueries({ queryKey: ["club-member-fee-payments"] });
-          queryClient.invalidateQueries({ queryKey: ["family-payer-fees"] });
+          queryClient.invalidateQueries({ queryKey: ["family-payer-fees"] }); queryClient.invalidateQueries({ queryKey: ["my-family-fees"] });
           queryClient.invalidateQueries({ queryKey: ["member-journal-entries"] });
         } else if (status === "failed") {
           clearPendingClubSession(gateway, sid);
@@ -487,7 +500,7 @@ export default function MyAccount() {
               toast.success("Payment received — thank you!");
               queryClient.invalidateQueries({ queryKey: ["credit-transactions"] });
               queryClient.invalidateQueries({ queryKey: ["club-member-fee-payments"] });
-              queryClient.invalidateQueries({ queryKey: ["family-payer-fees"] });
+              queryClient.invalidateQueries({ queryKey: ["family-payer-fees"] }); queryClient.invalidateQueries({ queryKey: ["my-family-fees"] }); queryClient.invalidateQueries({ queryKey: ["my-family-fees"] });
               queryClient.invalidateQueries({ queryKey: ["member-journal-entries"] });
               return;
             }
@@ -567,7 +580,7 @@ export default function MyAccount() {
         toast.success("Payment received — thank you!");
         queryClient.invalidateQueries({ queryKey: ["credit-transactions"] });
         queryClient.invalidateQueries({ queryKey: ["club-member-fee-payments"] });
-        queryClient.invalidateQueries({ queryKey: ["family-payer-fees"] });
+        queryClient.invalidateQueries({ queryKey: ["family-payer-fees"] }); queryClient.invalidateQueries({ queryKey: ["my-family-fees"] });
         queryClient.invalidateQueries({ queryKey: ["member-journal-entries"] });
       } else if (status === "failed") {
         clearPendingClubSession("stitch", res.session_id);
@@ -743,6 +756,7 @@ export default function MyAccount() {
       queryClient.invalidateQueries({ queryKey: ["credit-transactions"] });
       queryClient.invalidateQueries({ queryKey: ["club-member-fee-payments"] });
       queryClient.invalidateQueries({ queryKey: ["family-payer-fees"] });
+      queryClient.invalidateQueries({ queryKey: ["my-family-fees"] });
       queryClient.invalidateQueries({ queryKey: ["member-journal-entries"] });
       if (vars.method === "eft") {
         toast.success("EFT payment recorded. Your secretary/admin will confirm receipt.");
@@ -985,7 +999,16 @@ export default function MyAccount() {
       )}
 
       {!isPayingForOther && (
-        <MyFamilyCard clubMemberId={selfMemberId} clubId={club?.id || null} />
+        <>
+          <MyFamilyCard clubMemberId={selfMemberId} clubId={club?.id || null} />
+          <div className="px-4 mt-4">
+            <FamilyFeesCard
+              familyFees={familyFees as any[]}
+              money={money}
+              onPayFor={(memberId) => { setViewAsMemberId(memberId); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+            />
+          </div>
+        </>
       )}
 
 

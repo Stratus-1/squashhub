@@ -593,3 +593,15 @@
 - Waiting on Willem/club: whether Vanessa Rabie (14638, same contact details as Christopher Rabie 13342), Richard Beck and Toni-Lee van Niekerk belong on the club list; decline Morne Grove's duplicate application (14639); Cameron Garvey also has an old visitor record.
 - Done 14 Dec 2026: membership renewal date (invoice date) and payment due date split; Uitsig due 31 Jan, Durbanville due end Feb; member account unaffected until the due date (My Account, member home, Player app figures).
 - Open: Club Admin member balances still show a not-yet-due invoice as outstanding (books view) — ask Willem whether to hide it there too. Send Willem a test copy of the invoice email before the next real send.
+
+## Family packages where every member pays (approved 14 Dec 2026)
+- [x] Fee per kind of family member + "who pays" choice on the Family package card
+- [x] Activation follows relationship and billing mode; main member gets pay access
+- [x] Club Admin → Members → Families: link, remove, suggested families
+- [x] Durbanville settings (Family + Dual packages, each member invoiced)
+- [x] My Account: main member sees each family member's unpaid fees and pays per member account
+- [ ] One card payment for the whole family (needs a tested way to land the money on each member's account; held)
+- [ ] Invoice email: family breakdown with "Pay for the whole family" / "Pay my own fee"; child invoices without an email go to the main member
+- [ ] Change the main member of a family (today: remove and link again)
+- Not run as a signed-in admin yet: link/remove in the Families view.
+- Open: reply on Nelspruit "Fees for a student?" ticket and let the help assistant read a club's fee list — waiting on Willem.

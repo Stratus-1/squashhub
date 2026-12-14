@@ -40,6 +40,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { format, addDays, subDays, getISODay, isToday, isTomorrow, isPast, parseISO } from "date-fns";
 import { gobookChangeDecision } from "@/lib/bookings/gobook-change";
 import { canSetGobookPartner, gobookPartnerCandidates } from "@/lib/bookings/gobook-partner";
+import { canChangeBookingOpponent } from "@/lib/bookings/booking-opponent";
 import { useBookings, useCancelBooking, useCreateBooking, useCreateChallenge, useProfile, useMyBookings } from "@/hooks/use-data";
 import {
   BOOKING_CHANNEL_LABELS,
@@ -702,10 +703,13 @@ export default function Bookings() {
   const [partnerPickOpen, setPartnerPickOpen] = useState(false);
   const [savingPartner, setSavingPartner] = useState(false);
   // The player who made a GoBook booking adds his partner here; the server repeats every check.
-  const saveGobookPartner = async (bookingId: string, partner: { memberId: string; userId: string | null; name: string; rank: number | null } | null) => {
+  const saveGobookPartner = async (bookingId: string, partner: { memberId: string; userId: string | null; name: string; rank: number | null } | null, word: "partner" | "opponent" = "partner") => {
     setSavingPartner(true);
     try {
-      const { error } = await (supabase.rpc as any)("set_gobook_booking_partner", {
+      // SquashHub's own bookings change the opponent; GoBook bookings keep their partner action.
+      const { error } = word === "opponent"
+        ? await (supabase.rpc as any)("set_booking_opponent", { _booking_id: bookingId, _opponent_member_id: partner?.memberId ?? null })
+        : await (supabase.rpc as any)("set_gobook_booking_partner", {
         _booking_id: bookingId,
         _partner_member_id: partner?.memberId ?? null,
       });
@@ -714,11 +718,11 @@ export default function Bookings() {
         ? { ...d, opponent_member_id: partner?.memberId ?? null, opponent_id: partner?.userId ?? null, opponent_name: partner?.name ?? null, opponent_rank: partner?.rank ?? null }
         : d));
       setPartnerPickOpen(false);
-      toast.success(partner ? `${partner.name} added as partner.` : "Partner removed.");
+      toast.success(partner ? (word === "opponent" ? `Opponent changed to ${partner.name}.` : `${partner.name} added as partner.`) : word === "opponent" ? "Opponent removed." : "Partner removed.");
       queryClient.invalidateQueries({ queryKey: ["bookings"] });
       queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
     } catch (e: any) {
-      toast.error(e?.message || "Could not save the partner");
+      toast.error(e?.message || `Could not save the ${word}`);
     } finally {
       setSavingPartner(false);
     }
@@ -2962,28 +2966,43 @@ export default function Bookings() {
                 {(() => {
                   const bd: any = bookingDetails;
                   const isGobook = bd.source === "gobook" || /^gobook:\d+$/.test(String(bd.external_id || ""));
-                  const offered = canSetGobookPartner({
+                  const isProtected = !!bd.is_blocked || !!bd.is_champ || isChampsReservation(bd) || !/^[0-9a-f-]{36}$/i.test(String(bd.id || ""));
+                  const canManageOthers = !!(isMemberAdmin || isSuperAdmin || canManageOthersBookings);
+                  const endMs = new Date(`${String(bd.date)}T${String(bd.end_time || "23:59:59").slice(0, 5)}`).getTime();
+                  const gobookOffered = canSetGobookPartner({
                     isGobook,
                     isBooker: bd.user_id === user?.id || (!!activeMember?.id && bd.club_member_id === activeMember.id),
-                    canManageOthers: !!(isMemberAdmin || isSuperAdmin || canManageOthersBookings),
-                    isProtected: !!bd.is_blocked || !!bd.is_champ || isChampsReservation(bd) || !/^[0-9a-f-]{36}$/i.test(String(bd.id || "")),
-                    endMs: new Date(`${String(bd.date)}T${String(bd.end_time || "23:59:59").slice(0, 5)}`).getTime(),
+                    canManageOthers,
+                    isProtected,
+                    endMs,
                     nowMs: Date.now(),
                   });
-                  if (!offered) return null;
+                  // Bookings made in SquashHub itself: change the opponent without cancelling.
+                  const opponentOffered = !gobookOffered && canChangeBookingOpponent({
+                    isSquashHub: !isGobook && (bd.source || "squashhub") === "squashhub",
+                    isBooker: bd.user_id === user?.id || (!!activeMember?.id && (bd.club_member_id === activeMember.id || bd.booked_by_member_id === activeMember.id)),
+                    canManageOthers,
+                    isProtected: isProtected || bookingDetailsActivityKind === "event" || !!bd.event_id || (bd.booking_type || "match") !== "match",
+                    isChallenge: !!bd.challenge_id,
+                    hasGuest: !!String(bd.guest_name || "").trim(),
+                    endMs,
+                    nowMs: Date.now(),
+                  });
+                  if (!gobookOffered && !opponentOffered) return null;
+                  const word: "partner" | "opponent" = opponentOffered ? "opponent" : "partner";
                   const candidates = gobookPartnerCandidates(((availablePlayers || []) as any[]), bd.club_member_id || null);
                   const hasPartner = !!(bd.opponent_member_id || bd.opponent_id);
                   return (
-                    <div className="flex flex-wrap items-center justify-end gap-2 pt-1" data-testid="gobook-partner">
+                    <div className="flex flex-wrap items-center justify-end gap-2 pt-1" data-testid={opponentOffered ? "booking-opponent" : "gobook-partner"}>
                       {hasPartner && (
-                        <Button variant="ghost" size="sm" disabled={savingPartner} onClick={() => saveGobookPartner(bd.id, null)}>
-                          Remove partner
+                        <Button variant="ghost" size="sm" disabled={savingPartner} onClick={() => saveGobookPartner(bd.id, null, word)}>
+                          Remove {word}
                         </Button>
                       )}
                       <Popover open={partnerPickOpen} onOpenChange={setPartnerPickOpen}>
                         <PopoverTrigger asChild>
-                          <Button variant="outline" size="sm" className="gap-1.5" disabled={savingPartner} aria-label={hasPartner ? "Change partner" : "Add partner"}>
-                            <Users className="w-3.5 h-3.5" /> {savingPartner ? "Saving…" : hasPartner ? "Change partner" : "Add partner"}
+                          <Button variant="outline" size="sm" className="gap-1.5" disabled={savingPartner} aria-label={hasPartner ? `Change ${word}` : `Add ${word}`}>
+                            <Users className="w-3.5 h-3.5" /> {savingPartner ? "Saving…" : hasPartner ? `Change ${word}` : `Add ${word}`}
                           </Button>
                         </PopoverTrigger>
                         <PopoverContent className="w-[min(320px,calc(100vw-2.5rem))] max-h-[var(--radix-popover-content-available-height)] overflow-hidden p-0" align="end" collisionPadding={12}>
@@ -2996,7 +3015,7 @@ export default function Bookings() {
                             }}
                             className="h-auto max-h-[var(--radix-popover-content-available-height)] [&_[cmdk-input-wrapper]]:shrink-0 [&_[cmdk-item]]:py-2.5"
                           >
-                            <CommandInput aria-label="Search partner" placeholder="Search by name or surname..." className="text-base" />
+                            <CommandInput aria-label={`Search ${word}`} placeholder="Search by name or surname..." className="text-base" />
                             <CommandList className="min-h-0 flex-1 max-h-[min(55dvh,420px)] overscroll-contain [touch-action:pan-y] [-webkit-overflow-scrolling:touch]">
                               <CommandEmpty>No other players found.</CommandEmpty>
                               <CommandGroup>
@@ -3004,7 +3023,7 @@ export default function Bookings() {
                                   <CommandItem
                                     key={p.id}
                                     value={`${p.name} ${typeof p.rank === "number" ? `#${p.rank}` : ""}`}
-                                    onSelect={() => saveGobookPartner(bd.id, { memberId: p.memberId, userId: p.userId, name: p.name, rank: p.rank })}
+                                    onSelect={() => saveGobookPartner(bd.id, { memberId: p.memberId, userId: p.userId, name: p.name, rank: p.rank }, word)}
                                   >
                                     <Check className={cn("mr-2 h-4 w-4", bd.opponent_member_id === p.memberId ? "opacity-100" : "opacity-0")} />
                                     {p.name} {typeof p.rank === "number" ? `(#${p.rank})` : "(Unranked)"}

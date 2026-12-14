@@ -31148,6 +31148,10 @@ export type Database = {
         }
         Returns: number
       }
+      set_booking_opponent: {
+        Args: { _booking_id: string; _opponent_member_id: string }
+        Returns: Json
+      }
       set_club_bar_switch: {
         Args: { _club_id: string; _key: string; _value: boolean }
         Returns: undefined

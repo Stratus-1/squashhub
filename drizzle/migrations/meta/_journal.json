@@ -4747,6 +4747,20 @@
       "when": 1797195786880,
       "tag": "0677_mobile_player_club_context_door_geofence_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 678,
+      "version": "7",
+      "when": 1797225305358,
+      "tag": "0678_change_opponent_on_squashhub_booking",
+      "breakpoints": true
+    },
+    {
+      "idx": 679,
+      "version": "7",
+      "when": 1797225329033,
+      "tag": "0679_booking_opponent_audit_keeps_previous_opponent",
+      "breakpoints": true
     }
   ]
 }

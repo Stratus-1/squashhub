@@ -6117,3 +6117,4 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 
 ### 14 Dec 2026 — Same-day peak booking switch
 - New club switch `peak_limit_off_same_day` (Courts → Booking rules, off everywhere): bookings for today skip the peak-hour cap, daily total still applies. Applied in the booking trigger, both Player app checks, the GoBook pre-check and the web screen; Player club context gains the key. 5 cap tests pass; Riverside admin screen shows the switch off. No real same-day booking made with the switch on.
+- 14 Dec (go-live): Willem approved the test reminder; `booking_reminders_live` set true and cron `booking-reminders-hourly` (`10 * * * *`, body `only: bookings`, internal-secret pattern of `event-reminders-daily`) added by data change, not migration (project URL/secret lookup). Only Uitsig has the club switch on; Durbanville left off on Willem's instruction.

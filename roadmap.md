@@ -612,5 +612,6 @@
 - [x] Booking pop-up: "Confirm this booking to me" / "Remind me" removed
 - [x] Confirmation to both players from the database, delivery method from the club's Booking rules
 - [x] Reminder sender rebuilt: club setup only, both players, once per booking; switch off at all clubs except Uitsig and Durbanville, default off
-- [ ] Go live: waits on Willem's OK on the test reminder email (sent 14 Dec); then set app setting `booking_reminders_live` = true and add the hourly check (`only: bookings`)
+- [x] Go live (Willem's OK 14 Dec): app setting `booking_reminders_live` = true, hourly check `booking-reminders-hourly` (10 past each hour, `only: bookings`); Uitsig only for now, Durbanville's switch is off
+- Not seen yet: the first real hourly reminder at Uitsig (check `bookings.reminder_sent_at` / delivery log).
 - Not exercised: a real booking at a club with confirmations on (Uitsig, Durbanville).

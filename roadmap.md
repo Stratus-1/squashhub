@@ -589,4 +589,5 @@
 ## Durbanville list of 14 Dec 2026 (waiting on Willem)
 - Done: opening balances removed (all member accounts zero, audited); 12 new members imported.
 - Done: all 255 fee invoices of 14 Dec removed (audited); Theo Engelbrecht was emailed his 2027 invoice before removal.
-- Waiting: four club-list numbers held by other people in SquashHub (14626-14631); Dale Adams, Andre Smit, Jarred Coppin, Cameron Garvey not yet imported; Christopher Rabie 13342 vs Vanessa Rabie; Richard Beck and Toni-Lee van Niekerk not on the club list; duplicate pending application for Morne Grove; Henry Smit's number 190000.
+- Done: numbers follow the club list; Dale Adams, Andre Smit, Jarred Coppin, Cameron Garvey imported (16 new members in total).
+- Waiting on Willem/club: Henry Smit's real number (list says 190000); whether Christopher Rabie (14638) and Vanessa Rabie (13342) are one account; Richard Beck and Toni-Lee van Niekerk not on the club list; decline Morne Grove's duplicate application (14639); Cameron Garvey also has an old visitor record.

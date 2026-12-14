@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Loader2, Pencil, Camera, Trash2, ScanFace, CheckCircle2 } from "lucide-react";
 import { FaceEnrolmentDialog } from "@/components/FaceEnrolmentDialog";
 import { GoBookCredentialsCard } from "@/components/GoBookCredentialsCard";
+import { ChangePasswordCard } from "@/components/ChangePasswordCard";
 import { NsaCredentialsCard } from "@/components/NsaCredentialsCard";
 import {
   SkillsExpertiseFields,
@@ -983,6 +984,7 @@ function ViewMode({
         <GoBookCredentialsCard clubMemberId={clubMember.id} />
       )}
 
+      <ChangePasswordCard />
 
       <DialogFooter>
         <Button variant="outline" onClick={close}>Done</Button>

@@ -4838,6 +4838,13 @@
       "when": 1797280095638,
       "tag": "0690_booking_messages_follow_club_setup",
       "breakpoints": true
+    },
+    {
+      "idx": 691,
+      "version": "7",
+      "when": 1797280373309,
+      "tag": "0691_booking_reminder_default_off",
+      "breakpoints": true
     }
   ]
 }

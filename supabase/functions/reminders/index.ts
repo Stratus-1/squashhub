@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.98.0";
 import { clubHasCapability } from "../_shared/capabilities.ts";
+import { bookingReminderPlayers, bookingReminderWindow } from "./booking-reminder.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -121,6 +122,11 @@ Deno.serve(async (req) => {
   }
 
   let section = "init";
+  let only = "";
+  try {
+    const parsed = await req.json();
+    if (parsed && typeof parsed.only === "string") only = parsed.only;
+  } catch { /* no body */ }
   try {
     const timeZone = Deno.env.get("REMINDERS_TIMEZONE") || "Africa/Johannesburg";
     const now = new Date();
@@ -140,19 +146,36 @@ Deno.serve(async (req) => {
       return capMemo.get(key)!;
     };
 
-    // 1) Booking reminders — switched OFF by owner decision (19 Oct 2026):
-    //    no 06:00 court booking reminder is sent to anyone.
+    // 1) Booking reminders — follow the club's Booking rules only (owner rule,
+    //    14 Dec 2026): the club switch, hours and channels decide; both players
+    //    are told; one reminder per booking, claimed on bookings.reminder_sent_at.
     section = "bookings";
     const dayAfter = isoDateInTz(addDays(now, 2), timeZone);
-    const BOOKING_REMINDERS_OFF = true;
-    const { data: bookings } = BOOKING_REMINDERS_OFF ? { data: [] as any[] } : await supabaseAdmin
-      .from("bookings")
-      .select("id,club_id,user_id,opponent_id,club_member_id,opponent_member_id,date,start_time,end_time,court_id,status,notify_channels,reminder_hours,external_id")
-      .eq("status", "active")
-      .in("date", [today, tomorrow, dayAfter])
-      .limit(500);
+    // Held until the owner has approved the reminder wording (app_settings switch).
+    const { data: liveSetting } = await supabaseAdmin
+      .from("app_settings").select("value").eq("key", "booking_reminders_live").maybeSingle();
+    const bookingRemindersLive = String((liveSetting as any)?.value || "") === "true";
+    const { data: reminderClubs } = !bookingRemindersLive ? { data: [] as any[] } : await supabaseAdmin
+      .from("clubs")
+      .select("id,booking_reminder_enabled,booking_reminder_channels,booking_reminder_hours,sms_enabled,whatsapp_enabled")
+      .eq("booking_reminder_enabled", true)
+      .limit(1000);
+    const clubMsgMemo = new Map<string, any>();
+    for (const c of reminderClubs || []) clubMsgMemo.set(String((c as any).id), c);
+    const reminderClubIds = [...clubMsgMemo.keys()];
 
-    // Court names for friendly reminder text (fall back to "Court <id>").
+    const { data: bookings } = reminderClubIds.length === 0 ? { data: [] as any[] } : await supabaseAdmin
+      .from("bookings")
+      .select("id,club_id,user_id,opponent_id,club_member_id,opponent_member_id,date,start_time,end_time,court_id,created_at,external_id")
+      .eq("status", "active")
+      .is("reminder_sent_at", null)
+      .is("event_id", null)
+      .is("ops_purpose", null)
+      .in("source", ["squashhub", "gobook"])
+      .in("club_id", reminderClubIds)
+      .in("date", [today, tomorrow, dayAfter])
+      .limit(2000);
+
     const courtNameMemo = new Map<string, string>();
     const bookingCourtIds = [...new Set((bookings || []).map((b: any) => b.court_id).filter((id: any) => id != null))];
     if (bookingCourtIds.length) {
@@ -161,30 +184,19 @@ Deno.serve(async (req) => {
     }
     const courtLabel = (id: any) => (id != null && courtNameMemo.get(String(id))) || `Court ${id}`;
 
-    // Club-level booking message defaults.
-    const clubMsgMemo = new Map<string, any>();
-    const bookingClubIds = [...new Set((bookings || []).map((b: any) => b.club_id).filter(Boolean).map(String))];
-    if (bookingClubIds.length) {
-      const { data: clubRows } = await supabaseAdmin
-        .from("clubs")
-        .select("id,booking_reminder_enabled,booking_reminder_channels,booking_reminder_hours,sms_enabled,whatsapp_enabled")
-        .in("id", bookingClubIds);
-      for (const c of clubRows || []) clubMsgMemo.set(String((c as any).id), c);
-    }
-
-    // Phone numbers for SMS / WhatsApp reminders.
-    const phoneMemo = new Map<string, { member_id: string; phone: string }>();
+    // Member names and phone numbers of both players.
+    const memberMemo = new Map<string, { name: string; phone: string }>();
     const memberIds = [...new Set((bookings || [])
       .flatMap((b: any) => [b.club_member_id, b.opponent_member_id])
       .filter(Boolean).map(String))];
-    if (memberIds.length) {
+    for (let i = 0; i < memberIds.length; i += 200) {
       const { data: memberRows } = await supabaseAdmin
-        .from("club_members").select("id,user_id,phone").in("id", memberIds);
+        .from("club_members").select("id,name,phone").in("id", memberIds.slice(i, i + 200));
       for (const m of memberRows || []) {
-        const phone = String((m as any).phone || "").trim();
-        if (phone && (m as any).user_id) {
-          phoneMemo.set(String((m as any).user_id), { member_id: String((m as any).id), phone });
-        }
+        memberMemo.set(String((m as any).id), {
+          name: String((m as any).name || "").trim(),
+          phone: String((m as any).phone || "").trim(),
+        });
       }
     }
 
@@ -193,7 +205,6 @@ Deno.serve(async (req) => {
       const hhmmss = String(startTime || "00:00:00").slice(0, 8);
       const naive = Date.parse(`${dateStr}T${hhmmss.length === 5 ? `${hhmmss}:00` : hhmmss}Z`);
       if (Number.isNaN(naive)) return NaN;
-      // Offset of the club timezone at that instant (ms east of UTC).
       const probe = new Date(naive);
       const asTz = new Date(probe.toLocaleString("en-US", { timeZone })).getTime();
       const asUtc = new Date(probe.toLocaleString("en-US", { timeZone: "UTC" })).getTime();
@@ -201,27 +212,34 @@ Deno.serve(async (req) => {
     };
 
     for (const b of bookings || []) {
-      if (!(await capOn((b as any).club_id, "bookings"))) continue;
       // Tournament fixture bookings never get the court booking reminder (owner decision).
       if (/^(champ|sbs):/.test(String((b as any).external_id || ""))) continue;
-      const club = clubMsgMemo.get(String((b as any).club_id)) || {};
-      if (club.booking_reminder_enabled === false && (b as any).reminder_hours == null) continue;
-
-      const hours = Number(
-        (b as any).reminder_hours ?? club.booking_reminder_hours ?? 24,
-      );
-      if (!(hours > 0)) continue;
+      const club = clubMsgMemo.get(String((b as any).club_id));
+      if (!club) continue;
+      if (!(b as any).club_member_id && !(b as any).user_id) continue;
 
       const startMs = bookingStartMs(String((b as any).date), String((b as any).start_time || ""));
-      const dueMs = startMs - hours * 60 * 60 * 1000;
-      if (Number.isNaN(startMs)) continue;
-      if (now.getTime() < dueMs || now.getTime() >= startMs) continue;
+      const window = bookingReminderWindow({
+        nowMs: now.getTime(),
+        startMs,
+        hours: Number(club.booking_reminder_hours ?? 24),
+        createdMs: Date.parse(String((b as any).created_at || "")),
+      });
+      if (!window.due) continue;
+      if (!(await capOn((b as any).club_id, "bookings"))) continue;
 
-      const channels: string[] = Array.isArray((b as any).notify_channels) && (b as any).notify_channels.length
-        ? (b as any).notify_channels
-        : (Array.isArray(club.booking_reminder_channels) && club.booking_reminder_channels.length
-          ? club.booking_reminder_channels
-          : ["inapp"]);
+      // Claim the booking so a second run can never send it again.
+      const { data: claimed } = await supabaseAdmin.from("bookings")
+        .update({ reminder_sent_at: new Date().toISOString() })
+        .eq("id", (b as any).id)
+        .is("reminder_sent_at", null)
+        .select("id");
+      if (!claimed || claimed.length === 0) { skipped += 1; continue; }
+
+      const channels: string[] = Array.isArray(club.booking_reminder_channels) && club.booking_reminder_channels.length
+        ? club.booking_reminder_channels
+        : ["inapp"];
+      const wantsNotice = channels.includes("inapp") || channels.includes("email");
       const wantsEmail = channels.includes("email");
       const wantsSms = channels.includes("sms") && !!club.sms_enabled;
       const wantsWhatsApp = channels.includes("whatsapp") && !!club.whatsapp_enabled;
@@ -230,34 +248,37 @@ Deno.serve(async (req) => {
       const end = String((b as any).end_time || "").slice(0, 5);
       const bookingDate = String((b as any).date);
       const title = "Court booking reminder";
-      const message = `${courtLabel((b as any).court_id)} · ${bookingDate} ${start}-${end}`;
-      const recipients = [String((b as any).user_id || ""), (b as any).opponent_id ? String((b as any).opponent_id) : ""]
-        .filter((id) => /^[0-9a-fA-F-]{32,36}$/.test(id));
+      const players = bookingReminderPlayers(b as any);
 
-      for (const uid of recipients) {
-        const ok = await sendReminder({
-          user_id: uid,
-          kind: "booking_upcoming",
-          ref_table: "bookings",
-          ref_id: String((b as any).id),
-          scheduled_for: bookingDate,
-          title,
-          message,
-          url: "/bookings",
-          data: {
-            booking_id: String((b as any).id),
-            date: bookingDate,
-            ...(wantsEmail ? {} : { suppress_email: "true" }),
-          },
-        });
-        if (!ok) { skipped += 1; continue; }
-        sent += 1;
-
-        const contact = phoneMemo.get(uid);
-        if (contact && (wantsSms || wantsWhatsApp)) {
-          const body = `${title}: ${message}`;
-          const recipients = [{ member_id: contact.member_id, phone: contact.phone }];
-          try {
+      for (const player of players) {
+        const other = players.find((p) => p !== player);
+        const otherName = other?.memberId ? memberMemo.get(other.memberId)?.name : "";
+        const message = `${courtLabel((b as any).court_id)} · ${bookingDate} ${start}-${end}${otherName ? ` · with ${otherName}` : ""}`;
+        try {
+          if (wantsNotice) {
+            const { error } = await supabaseAdmin.from("notifications").insert({
+              user_id: player.userId,
+              club_member_id: player.memberId,
+              title,
+              message,
+              type: "reminder",
+              url: `/bookings?date=${bookingDate}`,
+              data: {
+                kind: "booking_upcoming",
+                ref_table: "bookings",
+                ref_id: String((b as any).id),
+                booking_id: String((b as any).id),
+                club_id: String((b as any).club_id),
+                date: bookingDate,
+                ...(wantsEmail ? {} : { suppress_email: "true" }),
+              },
+            } as any);
+            if (error) throw error;
+          }
+          const phone = player.memberId ? memberMemo.get(player.memberId)?.phone : "";
+          if (player.memberId && phone && (wantsSms || wantsWhatsApp)) {
+            const body = `${title}: ${message}`;
+            const recipients = [{ member_id: player.memberId, phone }];
             if (wantsWhatsApp) {
               await supabaseAdmin.functions.invoke("send-whatsapp", {
                 body: { club_id: (b as any).club_id, recipients, body, kind: "booking_reminder", category: "utility" },
@@ -267,15 +288,20 @@ Deno.serve(async (req) => {
                 body: { club_id: (b as any).club_id, recipients, body, kind: "booking_reminder" },
               });
             }
-          } catch (e) {
-            console.error("booking reminder message failed", e);
           }
+          sent += 1;
+        } catch (e) {
+          console.error("booking reminder failed", e);
+          skipped += 1;
         }
       }
+    }
 
-      await supabaseAdmin.from("bookings")
-        .update({ reminder_sent_at: new Date().toISOString() })
-        .eq("id", (b as any).id);
+    // The hourly run only looks at booking reminders.
+    if (only === "bookings") {
+      return new Response(JSON.stringify({ ok: true, only, sent, skipped }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     // 1b) Visitor fees — charged once the slot has passed. Two cases:

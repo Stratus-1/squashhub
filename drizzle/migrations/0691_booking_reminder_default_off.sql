@@ -1,0 +1,1 @@
+ALTER TABLE public.clubs ALTER COLUMN booking_reminder_enabled SET DEFAULT false;

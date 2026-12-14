@@ -1,3 +1,9 @@
+## 2026-12-14 — Staff & service provider role and registration
+- Owner revised the initial non-playing fee-category proposal to a separate role beside Member and Visitor, with a separate Club Admin Staff & service providers list.
+- Migrations 0680–0685 applied live: additive staff role and derived playing exclusion, category-less pending registration, explicit audited staff approval, approved-active base maintenance permission and door authority; legacy category marker retired. Personal booking/league/championship/challenge writers refuse staff as players; existing history and fees preserved.
+- Berdina Esterhuizen at Uitsig moved to staff with no category/member number, approved on Willem’s instruction, billing-exempt and off-ladder. Existing devices/ops_booking grants retained; no full administration, messages, payments or hardware operations.
+- Browser checked real Uitsig staff list/detail opening, absence from Members, staff signup form and all three discoverable registration choices; no account registration or edit save submitted. Isolated database tests cover signup, review, scope, playing refusals, work slots and fee exclusion; door GPS regressions retained. Physical door/lights and separate Android Player app not tested; web screens need publishing.
+
 ## 2026-12-13 — Android Player API missing saved door fence
 - Confirmed live `mobile_player_club_context(text,uuid,uuid)` omitted the five saved door-fence fields even though Gordons Bay has a configured location and 120m radius.
 - Migration 0677 adds only those five keys to the existing `club` projection, preserving the complete live function definition apart from that insertion, owner and ACL. Internal-secret/member checks, SECURITY DEFINER and search path are unchanged; no club settings/data or door enforcement changed.

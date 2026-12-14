@@ -1,0 +1,1 @@
+GRANT SELECT (is_non_playing) ON public.club_members TO authenticated;

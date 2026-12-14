@@ -9073,6 +9073,7 @@ export type Database = {
           id: string
           id_number: string | null
           is_league_only_membership: boolean
+          is_non_playing: boolean
           is_pending_approval: boolean
           join_kind: string | null
           join_source: string | null
@@ -9138,6 +9139,7 @@ export type Database = {
           id?: string
           id_number?: string | null
           is_league_only_membership?: boolean
+          is_non_playing?: boolean
           is_pending_approval?: boolean
           join_kind?: string | null
           join_source?: string | null
@@ -9202,6 +9204,7 @@ export type Database = {
           id?: string
           id_number?: string | null
           is_league_only_membership?: boolean
+          is_non_playing?: boolean
           is_pending_approval?: boolean
           join_kind?: string | null
           join_source?: string | null
@@ -17152,6 +17155,7 @@ export type Database = {
           fee_class: string
           free_court_lights: boolean
           id: string
+          is_non_playing: boolean
           monthly_fee: number | null
           name: string
           pro_rate: boolean
@@ -17187,6 +17191,7 @@ export type Database = {
           fee_class?: string
           free_court_lights?: boolean
           id?: string
+          is_non_playing?: boolean
           monthly_fee?: number | null
           name: string
           pro_rate?: boolean
@@ -17221,6 +17226,7 @@ export type Database = {
           fee_class?: string
           free_court_lights?: boolean
           id?: string
+          is_non_playing?: boolean
           monthly_fee?: number | null
           name?: string
           pro_rate?: boolean
@@ -30949,6 +30955,10 @@ export type Database = {
         Args: { _approve: boolean; _invoice_id: string; _note?: string }
         Returns: undefined
       }
+      review_staff_application: {
+        Args: { _approve: boolean; _member_id: string }
+        Returns: undefined
+      }
       run_permission_shadow: { Args: { _club_id: string }; Returns: Json }
       save_bells_match_result: {
         Args: {
@@ -31914,7 +31924,7 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"
-      club_member_role: "captain" | "admin" | "member" | "visitor"
+      club_member_role: "captain" | "admin" | "member" | "visitor" | "staff"
       gl_account:
         | "debtors"
         | "fee_income"
@@ -32106,7 +32116,7 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "moderator", "user"],
-      club_member_role: ["captain", "admin", "member", "visitor"],
+      club_member_role: ["captain", "admin", "member", "visitor", "staff"],
       gl_account: [
         "debtors",
         "fee_income",

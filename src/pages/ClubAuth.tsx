@@ -1,3 +1,4 @@
+import { clubRegistrationType } from "@/lib/non-playing-staff";
 import { useState, useRef, useEffect } from "react";
 import { GoogleSignInButton, GoogleAuthDivider, isGoogleAuthDisabled } from "@/components/GoogleSignInButton";
 import { useAuth } from "@/contexts/AuthContext";
@@ -149,15 +150,17 @@ export default function ClubAuth() {
   // Controlled tab state — login is the default view; the other "tabs"
   // are reached via links underneath the sign-in form (per UX redesign).
   const intent = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("intent") : null;
-  const initialTab: "login" | "existing" | "new" | "visitor" =
-    intent === "visitor"
+  const initialTab: "login" | "existing" | "new" | "visitor" | "staff" =
+    intent === "staff"
+      ? "staff"
+      : intent === "visitor"
       ? "visitor"
       : intent === "apply"
         ? "new"
         : intent === "existing"
           ? "existing"
           : "login";
-  const [activeTab, setActiveTab] = useState<"login" | "existing" | "new" | "visitor">(initialTab);
+  const [activeTab, setActiveTab] = useState<"login" | "existing" | "new" | "visitor" | "staff">(initialTab);
 
   // Storage key for pending Google-visitor completion (survives OAuth round-trip).
   const pendingVisitorKey = `sh.pending_visitor_registration.${club?.id || "unknown"}`;
@@ -718,7 +721,7 @@ export default function ClubAuth() {
 
   const handleNewMemberSignup = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!membership.allowed) {
+    if (activeTab !== "staff" && !membership.allowed) {
       toast.error("New membership applications are unavailable here. Please contact the club directly.");
       return;
     }
@@ -793,7 +796,7 @@ export default function ClubAuth() {
       club ? {
         clubName: club.name,
         subdomain: subdomain || "",
-        registrationType: isAssociation ? "association_member" : "club_member",
+        registrationType: clubRegistrationType(activeTab, isAssociation),
         ...(isAssociation && homeClub ? { homeClubId: homeClub.id, homeClubName: homeClub.name, homeClubSubdomain: homeClub.subdomain } : {}),
       } : undefined
     );
@@ -1212,6 +1215,7 @@ export default function ClubAuth() {
             <TabsTrigger value="existing">Existing Member</TabsTrigger>
             {membership.allowed && <TabsTrigger value="new">New Member</TabsTrigger>}
             <TabsTrigger value="visitor">Visitor</TabsTrigger>
+            <TabsTrigger value="staff">Staff & service provider</TabsTrigger>
           </TabsList>
 
           {/* ─── LOG IN ─── */}
@@ -1285,6 +1289,10 @@ export default function ClubAuth() {
                       Sign up as a new member
                     </Button>
                   </p> : <MembershipUnavailableNotice club={club} pending={membership.pending} failed={membership.failed} />}
+                  <p className="text-xs">
+                    <span className="text-muted-foreground">Work at the club? </span>
+                    <Button variant="link" className="h-auto p-0 text-xs" type="button" onClick={() => setActiveTab("staff")}>Register as staff & service provider</Button>
+                  </p>
                   <div className="pt-2 text-[11px] text-muted-foreground">
                     Visiting?{" "}
                     <button
@@ -1623,9 +1631,9 @@ export default function ClubAuth() {
           </TabsContent>
 
           {/* ─── NEW MEMBER ─── */}
-          <TabsContent value="new">
-            {!membership.allowed ? <Card className="p-6"><MembershipUnavailableNotice club={club} pending={membership.pending} failed={membership.failed} /></Card> : <Card className="p-6">
-              {isNsaClub && (
+          <TabsContent value={activeTab === "staff" ? "staff" : "new"}>
+            {activeTab !== "staff" && !membership.allowed ? <Card className="p-6"><MembershipUnavailableNotice club={club} pending={membership.pending} failed={membership.failed} /></Card> : <Card className="p-6">
+              {activeTab !== "staff" && isNsaClub && (
                 <div className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs">
                   <p className="font-semibold text-foreground">Already an NSA league player?</p>
                   <p className="text-muted-foreground mt-0.5">
@@ -1641,12 +1649,14 @@ export default function ClubAuth() {
                 </div>
               )}
               <p className="text-xs text-muted-foreground mb-4">
-                {isAssociation
+                {activeTab === "staff"
+                  ? <>Register as a Staff & service provider at {clubName}. This is not playing membership. Confirm your email, then wait for the club to approve your access and assign work permissions.</>
+                  : isAssociation
                   ? <>New to {clubName}? Create an account and select your home club below.</>
                   : <>New to {clubName}? Create an account and complete your profile.</>}
               </p>
 
-              {!hideGoogleAuth && !isAssociation && (
+              {activeTab !== "staff" && !hideGoogleAuth && !isAssociation && (
                 <div className="mb-4 space-y-2">
                   <GoogleSignInButton label="Register with Google" showHint />
                   <GoogleAuthDivider text="or register with email and password" />

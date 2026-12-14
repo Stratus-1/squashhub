@@ -15,10 +15,12 @@ import { useFeeCategories } from "@/hooks/use-club";
 
 interface Props {
   clubId: string;
+  staffOnly?: boolean;
 }
 
 interface PendingApplicant {
   id: string;
+  role?: string;
   name: string | null;
   email: string | null;
   phone: string | null;
@@ -55,7 +57,7 @@ const STATUS_LABEL: Record<ApplicationStatus, string> = {
  * admin is asked to choose it here. Setting the category raises the pro-rata
  * club joining fee (same as the member picking it in the signup wizard).
  */
-export function PendingApplicationsPanel({ clubId }: Props) {
+export function PendingApplicationsPanel({ clubId, staffOnly = false }: Props) {
   const qc = useQueryClient();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [categoryFor, setCategoryFor] = useState<PendingApplicant | null>(null);
@@ -63,7 +65,7 @@ export function PendingApplicationsPanel({ clubId }: Props) {
   const { data: feeCategories = [] } = useFeeCategories(clubId);
 
   const { data: pending = [] } = useQuery({
-    queryKey: ["pending-applications", clubId],
+    queryKey: ["pending-applications", clubId, staffOnly],
     queryFn: async () => {
       const { data, error } = await (supabase.from as any)("club_members")
         .select("id, name, email, phone, gender, applied_at, fee_category_id, role, billing_exempt, join_source, join_kind")
@@ -71,7 +73,7 @@ export function PendingApplicationsPanel({ clubId }: Props) {
         .eq("is_pending_approval", true)
         .order("applied_at", { ascending: true });
       if (error) throw error;
-      const rows = (data || []) as any[];
+      const rows = ((data || []) as any[]).filter(r => staffOnly ? r.role === "staff" : r.role !== "staff");
       const ids = rows.map((r) => r.id);
       const unpaid = new Map<string, number>();
       if (ids.length) {
@@ -136,13 +138,13 @@ export function PendingApplicationsPanel({ clubId }: Props) {
   const review = async (member: PendingApplicant, approve: boolean) => {
     setBusyId(member.id);
     try {
-      if (approve) {
+      if (approve && member.role !== "staff") {
         // The member normally raised this fee in the signup wizard; this is the
         // idempotent safety net so approval never leaves a member unbilled.
         // Existing members who weren't on the list (joined via a tournament link) never pay joining fees.
         if (member.join_kind !== "existing_unlisted") await raiseJoiningFee(member.id, member.fee_category_id);
       }
-      const { error } = await (supabase.rpc as any)("review_membership_application", {
+      const { error } = await (supabase.rpc as any)(member.role === "staff" ? "review_staff_application" : "review_membership_application", {
         _member_id: member.id,
         _approve: approve,
       });
@@ -165,7 +167,7 @@ export function PendingApplicationsPanel({ clubId }: Props) {
   };
 
   const onApprove = (p: PendingApplicant) => {
-    if (!p.fee_category_id) {
+    if (p.role !== "staff" && !p.fee_category_id) {
       setCategoryId("");
       setCategoryFor(p);
       return;
@@ -200,7 +202,7 @@ export function PendingApplicationsPanel({ clubId }: Props) {
     <Card className="p-3 border-amber-500/50 bg-amber-500/5 space-y-2">
       <div className="flex items-center gap-2">
         <UserPlus className="w-4 h-4 text-amber-600" />
-        <h3 className="text-[13px] font-semibold">Membership applications</h3>
+        <h3 className="text-[13px] font-semibold">{staffOnly ? "Staff applications" : "Membership applications"}</h3>
         <Badge variant="outline" className="text-[10px] border-amber-500/60 text-amber-700 dark:text-amber-400">
           {pending.length} pending
         </Badge>
@@ -209,8 +211,7 @@ export function PendingApplicationsPanel({ clubId }: Props) {
         {pending.some((p) => p.family)
           ? "People marked Family addition were added by a member on a Family Package; the others signed up themselves."
           : "These people signed up themselves."}{" "}
-        They can only see their own record and fee statement until you approve
-        them (or their first fee is paid, depending on your activation setting).
+        {staffOnly ? "Staff must be approved before door access; work permissions are assigned separately. No membership fee applies." : "They can only see their own record and fee statement until you approve them (or their first fee is paid, depending on your activation setting)."}
       </p>
       <div className="space-y-1.5">
         {pending.map((p) => (

@@ -13,7 +13,7 @@ interface AuthContextType {
     name: string,
     phone?: string,
     consents?: { termsAcceptedAt?: string; privacyAcceptedAt?: string },
-    club?: { clubName: string; subdomain: string; registrationType?: "club_owner" | "club_member" | "association_owner" | "association_member"; homeClubId?: string; homeClubName?: string; homeClubSubdomain?: string; joinKind?: "existing_unlisted" }
+    club?: { clubName: string; subdomain: string; registrationType?: "club_owner" | "club_member" | "association_owner" | "association_member" | "staff"; homeClubId?: string; homeClubName?: string; homeClubSubdomain?: string; joinKind?: "existing_unlisted" }
   ) => Promise<{ error: Error | null; userId: string | null }>;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
@@ -118,7 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     name: string,
     phone?: string,
     consents?: { termsAcceptedAt?: string; privacyAcceptedAt?: string },
-    club?: { clubName: string; subdomain: string; registrationType?: "club_owner" | "club_member" | "association_owner" | "association_member"; homeClubId?: string; homeClubName?: string; homeClubSubdomain?: string; joinKind?: "existing_unlisted" }
+    club?: { clubName: string; subdomain: string; registrationType?: "club_owner" | "club_member" | "association_owner" | "association_member" | "staff"; homeClubId?: string; homeClubName?: string; homeClubSubdomain?: string; joinKind?: "existing_unlisted" }
   ) => {
     const metadata: Record<string, string> = { name };
     if (phone) metadata.phone = phone;

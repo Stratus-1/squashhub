@@ -21,6 +21,7 @@ import { ClubInfoTab } from "@/components/club-admin/ClubInfoTab";
 import { FinanceTab } from "@/components/club-admin/FinanceTab";
 import { BankingTab } from "@/components/club-admin/BankingTab";
 import { CourtsTab } from "@/components/club-admin/CourtsTab";
+import { StaffTab } from "@/components/club-admin/StaffTab";
 import { MembersTab } from "@/components/club-admin/MembersTab";
 import { ClubRankingsTab } from "@/components/club-admin/ClubRankingsTab";
 import { LeaguesTab } from "@/components/club-admin/LeaguesTab";
@@ -106,6 +107,7 @@ const SETUP_TABS: AdminTab[] = [
 const OPERATIONS_TABS: AdminTab[] = [
   { value: "members", label: "Members", icon: Users, permission: "members", color: "indigo" },
   { value: "users", label: "Users", icon: UserCheck, permission: "users", color: "violet" },
+  { value: "staff", label: "Staff & service providers", icon: Users, permission: "members", color: "teal", noStatus: true },
   { value: "visitors", label: "Visitors", icon: Globe, permission: "visitors", color: "sky", capability: "visitors" },
   { value: "skills", label: "Skills Directory", icon: HeartHandshake, permission: "members", color: "rose", noStatus: true, capability: "skills" },
   { value: "finance", label: "Club Finance", icon: Landmark, permission: "finance", color: "teal", capability: "finance" },
@@ -137,6 +139,7 @@ const TAB_DESCRIPTIONS: Record<string, string> = {
   members: "Member roster and details",
   users: "App logins linked to members",
   visitors: "Visitor registrations",
+  staff: "Non-member staff, service providers and work permissions",
   skills: "Members' professional skills",
   finance: "Ledger, accounts and reports",
   champs: "Club tournaments and draws",
@@ -305,6 +308,7 @@ export default function ClubAdmin() {
       case "banking": return <BankingTab club={club} clubId={club.id} />;
       case "finance": return <FinanceTab club={club} clubId={club.id} />;
       case "members": return <MembersTab clubId={club.id} />;
+      case "staff": return <StaffTab clubId={club.id} />;
       case "users": return <UsersTab clubId={club.id} />;
       case "visitors": return <VisitorsTab clubId={club.id} />;
       case "ladder": return <ClubRankingsTab clubId={club.id} />;

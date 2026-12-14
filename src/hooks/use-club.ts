@@ -88,7 +88,7 @@ export interface ClubMember {
   user_id?: string;
   name?: string;
   email?: string;
-  role: "captain" | "admin" | "member" | "visitor";
+  role: "captain" | "admin" | "member" | "visitor" | "staff";
   club_member_number?: string;
   plays_league: boolean;
   ladder_position?: number;
@@ -97,6 +97,7 @@ export interface ClubMember {
   phone?: string;
   address?: string;
   fee_category_id?: string;
+  is_non_playing?: boolean;
   avatar_url?: string | null;
   joined_at: string;
   updated_at: string;
@@ -146,6 +147,7 @@ export interface MemberFeeCategory {
   annual_fee: number;
   sort_order: number;
   fee_class: "club_income" | "pass_through";
+  is_non_playing?: boolean;
   qualifying_min_age?: number | null;
   qualifying_under_age?: number | null;
 }
@@ -334,7 +336,7 @@ export function useIsSuperAdmin() {
  * are private PII: the database only exposes them to the member themselves and to
  * club admins, through the club_member_private_fields() function.
  */
-export const CLUB_MEMBER_COLUMNS = "ladder_admin_status,id,club_id,user_id,role,club_member_number,plays_league,ladder_position,cross_gender_ladder_position,joined_at,updated_at,fee_category_id,phone,name,email,gender,skill_level,avatar_url,home_club_id,enable_league_association_id,is_league_only_membership,pending_captain_claim,face_consent_at,face_provisioned_at,face_provider_person_id,home_club_name,status,ranking_points,access_suspended_at,suspension_status,suspension_reason,suspension_outstanding,suspended_at,suspension_cleared_at,suspension_manual,whatsapp_opt_out,billing_exempt,person_id,occupation,skills,skills_other,volunteer_willing,skills_updated_at,is_pending_approval,applied_at,approved_at,approved_by,gobook_client_id,gobook_client_name,gobook_linked_at,sms_opt_out";
+export const CLUB_MEMBER_COLUMNS = "is_non_playing,ladder_admin_status,id,club_id,user_id,role,club_member_number,plays_league,ladder_position,cross_gender_ladder_position,joined_at,updated_at,fee_category_id,phone,name,email,gender,skill_level,avatar_url,home_club_id,enable_league_association_id,is_league_only_membership,pending_captain_claim,face_consent_at,face_provisioned_at,face_provider_person_id,home_club_name,status,ranking_points,access_suspended_at,suspension_status,suspension_reason,suspension_outstanding,suspended_at,suspension_cleared_at,suspension_manual,whatsapp_opt_out,billing_exempt,person_id,occupation,skills,skills_other,volunteer_willing,skills_updated_at,is_pending_approval,applied_at,approved_at,approved_by,gobook_client_id,gobook_client_name,gobook_linked_at,sms_opt_out";
 
 /** Fetches id_number/address for members the current user is allowed to see (self or club admin). */
 export async function fetchClubMemberPrivateFields(clubId: string) {

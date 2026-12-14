@@ -1,3 +1,4 @@
+import { hasPlayingMembership } from "@/lib/non-playing-staff";
 import { buildTimeSlots } from "@/lib/bookings/court-slots";
 import { functionErrorMessage } from "@/lib/function-error";
 import { bookingsForGridRow, champsGridLayout, championshipGridMinutes } from "@/lib/booking-grid";
@@ -1154,7 +1155,7 @@ export default function Bookings() {
       // Get club members (scoped to current club) with their ladder rank
       const { data: members, error: membersError } = await (supabase as any)
         .from("club_members")
-        .select("id, name, user_id, email, ladder_position, role")
+        .select("id, name, user_id, email, ladder_position, role, is_non_playing")
         .eq("club_id", bookingClubId);
       if (membersError) throw membersError;
 
@@ -1182,6 +1183,7 @@ export default function Bookings() {
       const loginCount = new Map<string, number>();
       for (const m of (members || [])) if (m.user_id) loginCount.set(m.user_id, (loginCount.get(m.user_id) || 0) + 1);
       for (const m of (members || [])) {
+        if (!hasPlayingMembership(m)) continue;
         const shared = !!m.user_id && (loginCount.get(m.user_id) || 0) > 1;
         const key = shared ? m.id : (m.user_id || m.id);
         if (seen.has(key)) continue;
@@ -1301,6 +1303,10 @@ export default function Bookings() {
 
   const handleBook = async () => {
     if (!bookingDialog) return;
+    if (!hasPlayingMembership(activeMember) && !bookFor) {
+      toast.error("Staff and service providers have no playing membership. Use Maintenance / Cleaning for work slots.");
+      return;
+    }
     if (accessGate.isBlocked("bookings")) {
       toast.error(accessGate.reason || "Account suspended — settle outstanding fees to book courts.");
       return;
@@ -3398,6 +3404,7 @@ export default function Bookings() {
           <DialogHeader>
             <DialogTitle className="font-heading">Book Court</DialogTitle>
             <DialogDescription className="sr-only">Confirm the selected court, time, opponent, guest, visitor, and lights options.</DialogDescription>
+            {!hasPlayingMembership(activeMember) && !bookFor && <p className="text-xs text-muted-foreground">Non-playing staff: use Maintenance / Cleaning for work slots.</p>}
             <p className="text-xs text-muted-foreground">Booking as <span className="font-medium text-foreground">{activeMember?.name || me?.name || "You"}</span></p>
           </DialogHeader>
           {bookingDialog && (
@@ -3785,7 +3792,7 @@ export default function Bookings() {
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setBookingDialog(null)}>Cancel</Button>
-            <Button onClick={handleBook} disabled={submittingBooking || createBooking.isPending || createChallenge.isPending}>
+            <Button onClick={handleBook} disabled={(!hasPlayingMembership(activeMember) && !bookFor) || submittingBooking || createBooking.isPending || createChallenge.isPending}>
               {submittingBooking || createBooking.isPending || createChallenge.isPending
                 ? ((myClub as any)?.uses_gobook ? "Submitting to GoBook…" : "Booking…")
                 : "Confirm Booking"}

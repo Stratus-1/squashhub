@@ -1,3 +1,4 @@
+import { staffBasePermissions } from "@/lib/non-playing-staff";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { isChairmanRole } from "@/lib/chairman-permissions";
 import { fromExt } from "@/lib/supabase-ext";
@@ -130,8 +131,8 @@ export function useHasPermission(permission: PermissionSlug): boolean {
   const { data: memberRow } = useQuery({
     queryKey: ["member-role", memberId],
     queryFn: async () => {
-      const { data } = await fromExt("club_members").select("role").eq("id", memberId!).single();
-      return data as { role: string } | null;
+      const { data } = await fromExt("club_members").select("role,status,is_pending_approval").eq("id", memberId!).single();
+      return data as { role: string; status: string; is_pending_approval: boolean } | null;
     },
     enabled: !!memberId,
   });
@@ -146,6 +147,7 @@ export function useHasPermission(permission: PermissionSlug): boolean {
   const { data: perm } = useMemberPermission(memberId);
 
   if (isSuperAdmin) return true;
+  if (staffBasePermissions(memberRow).includes(permission)) return true;
   // Explicit grants always count — including restricted slugs handed out by a super admin.
   // A whole area covers its parts; any part lets the member view the area.
   const held = [...(perm?.custom_permissions ?? []), ...(perm?.club_permission_roles?.permissions ?? [])];
@@ -181,8 +183,8 @@ export function useMyPermissionsStatus(): { permissions: Set<string>; isLoading:
   const { data: memberRow, isPending: memberRolePending } = useQuery({
     queryKey: ["member-role", memberId],
     queryFn: async () => {
-      const { data } = await fromExt("club_members").select("role").eq("id", memberId!).single();
-      return data as { role: string } | null;
+      const { data } = await fromExt("club_members").select("role,status,is_pending_approval").eq("id", memberId!).single();
+      return data as { role: string; status: string; is_pending_approval: boolean } | null;
     },
     enabled: !!memberId,
   });
@@ -201,6 +203,7 @@ export function useMyPermissionsStatus(): { permissions: Set<string>; isLoading:
   // Explicit grants first (these may include restricted slugs granted by a super admin),
   // expanded so a whole area includes its parts and any part includes "<area>.view".
   const perms = expandPermissions([
+    ...staffBasePermissions(memberRow),
     ...(perm?.custom_permissions ?? []),
     ...(perm?.club_permission_roles?.permissions ?? []),
   ]);
@@ -306,8 +309,8 @@ export function useMemberHasAdminAccess(memberId: string | undefined): boolean {
   const { data: memberRow } = useQuery({
     queryKey: ["member-role", memberId],
     queryFn: async () => {
-      const { data } = await fromExt("club_members").select("role").eq("id", memberId!).single();
-      return data as { role: string } | null;
+      const { data } = await fromExt("club_members").select("role,status,is_pending_approval").eq("id", memberId!).single();
+      return data as { role: string; status: string; is_pending_approval: boolean } | null;
     },
     enabled: !!memberId,
   });

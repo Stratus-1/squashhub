@@ -34,7 +34,7 @@ export function isSelfApplication(row: ApplicationRow | null | undefined, ownerC
 export function isApplicationIncomplete(row: ApplicationRow | null | undefined, ownerCreatedAt?: string | null): boolean {
   if (!row) return false;
   const role = String(row.role || "").toLowerCase();
-  if (role === "visitor" || role === "admin" || role === "captain") return false;
+  if (role === "visitor" || role === "admin" || role === "captain" || role === "staff") return false;
   if (row.billing_exempt) return false;
   if (!row.fee_category_id && isSelfApplication(row, ownerCreatedAt)) {
     // The signup wizard writes phone, ID number and gender to the member row
@@ -54,6 +54,7 @@ export function applicationStatus(
   row: ApplicationRow,
   opts: { ownerCreatedAt?: string | null; unpaidJoiningFees: number },
 ): ApplicationStatus {
+  if (row.role === "staff") return "awaiting_approval";
   if (isApplicationIncomplete({ ...row, is_pending_approval: true }, opts.ownerCreatedAt)) return "incomplete";
   if (opts.unpaidJoiningFees > 0) return "awaiting_payment";
   return "awaiting_approval";

@@ -285,6 +285,7 @@ function MemberCard({ member: m, fees, payableFees, glBilled, glPaid, delegateTi
           <span className="text-[10px] text-muted-foreground truncate flex-1 min-w-0">– {m.fee_category.name}</span>
         )}
         {!m.fee_category?.name && <span className="flex-1 min-w-0" />}
+        {m.is_non_playing && <Badge variant="outline" className="text-[9px] shrink-0">Non-member staff</Badge>}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
@@ -455,7 +456,7 @@ export function MembersTab({ clubId }: { clubId: string }) {
   // Exclude visitor-role entries — they live in the Visitors tab to avoid mixing them with real members.
   // Pending applicants live in the applications panel above until they are approved.
   const members = allMembersRaw.filter(
-    (m: any) => String(m.role || "").toLowerCase() !== "visitor" && !m.is_pending_approval,
+    (m: any) => !["visitor", "staff"].includes(String(m.role || "").toLowerCase()) && !m.is_pending_approval,
   );
 
   const { data: feeCategories = [] } = useFeeCategories(clubId);
@@ -1104,7 +1105,7 @@ export function MembersTab({ clubId }: { clubId: string }) {
       <FeeAgeCheckPanel clubId={clubId} onOpenMember={canEditMembers ? (id) => { const m = (members as any[]).find(x => x.id === id); if (m) setEditMember(m); } : undefined} />
       <FeeAgeMovesPanel clubId={clubId} canApprove={canEditMembers || canManageFees} />
       {canApproveMembers && <PendingApplicationsPanel clubId={clubId} />}
-      {canEditMembers && <MemberActivationPanel clubId={clubId} members={allMembersRaw as any} />}
+      {canEditMembers && <MemberActivationPanel clubId={clubId} members={allMembersRaw.filter(m => m.role !== "staff") as any} />}
 
       <BulkMembershipTypesDialog clubId={clubId} open={bulkTypesOpen} onOpenChange={setBulkTypesOpen} members={members} feeCategories={feeCategories} />
 
@@ -1826,11 +1827,11 @@ function EditMemberDialog({ member, feeCategories, clubId, onClose }: { member: 
       toast.error("Please enter a valid phone number in international format (e.g. +27821234567)");
       return;
     }
-    if (!form.gender) {
+    if (!form.gender && form.role !== "staff") {
       toast.error("Gender is required");
       return;
     }
-    if (!form.fee_category_id) {
+    if (!form.fee_category_id && form.role !== "staff") {
       toast.error("Fee category is required");
       return;
     }
@@ -2064,6 +2065,7 @@ function EditMemberDialog({ member, feeCategories, clubId, onClose }: { member: 
               <option value="admin">Admin</option>
               <option value="captain">Captain</option>
               <option value="visitor">Visitor</option>
+              <option value="staff">Staff & service provider</option>
             </select>
           </div>
           <div className="space-y-1">

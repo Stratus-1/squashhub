@@ -117,7 +117,7 @@ export function useDoorControl(): DoorControl {
     !!myPermission?.is_full_admin ||
     (!!myPermission?.permission_role_id && doorRoleIds.includes(myPermission.permission_role_id));
   const dashboardAllowed =
-    isClubAdmin || (club?.door_show_on_dashboard !== false && roleAllowed);
+    isClubAdmin || activeMember?.role === "staff" || (club?.door_show_on_dashboard !== false && roleAllowed);
 
   const configured =
     !!club?.id && accessOn && doorEnabled && !doorBlocked && !visitorBlocked && dashboardAllowed;

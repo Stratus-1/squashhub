@@ -134,6 +134,7 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
     max_bookings_per_day: (club as any).max_bookings_per_day ?? 4,
     block_back_to_back_bookings: !!(club as any).block_back_to_back_bookings,
     peak_limit_off_same_day: !!(club as any).peak_limit_off_same_day,
+    peak_blocked_pair_under_age: (club as any).peak_blocked_pair_under_age != null ? String((club as any).peak_blocked_pair_under_age) : "",
     allow_simultaneous_court_bookings: !!(club as any).allow_simultaneous_court_bookings,
     max_member_events_per_month: memberEventsPerMonth(club as any),
     max_member_event_occurrences: memberEventOccurrences(club as any),
@@ -154,16 +155,22 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
       max_bookings_per_day: (club as any).max_bookings_per_day ?? 4,
     block_back_to_back_bookings: !!(club as any).block_back_to_back_bookings,
     peak_limit_off_same_day: !!(club as any).peak_limit_off_same_day,
+    peak_blocked_pair_under_age: (club as any).peak_blocked_pair_under_age != null ? String((club as any).peak_blocked_pair_under_age) : "",
     allow_simultaneous_court_bookings: !!(club as any).allow_simultaneous_court_bookings,
       max_member_events_per_month: memberEventsPerMonth(club as any),
       max_member_event_occurrences: memberEventOccurrences(club as any),
       booking_days_ahead: bookingDaysAhead(club as any),
     });
-  }, [club.id, (club as any).peak_limit_off_same_day, club.booking_slot_minutes, (club as any).booking_open_time, (club as any).booking_last_slot_time, club.peak_weekday_start, club.peak_weekday_end, club.peak_weekend_start, club.peak_weekend_end, club.max_peak_bookings_per_day, JSON.stringify((club as any).peak_day_overrides ?? {}), (club as any).max_bookings_per_day, (club as any).max_member_events_per_month, (club as any).booking_days_ahead, (club as any).allow_simultaneous_court_bookings]);
+  }, [club.id, (club as any).peak_blocked_pair_under_age, (club as any).peak_limit_off_same_day, club.booking_slot_minutes, (club as any).booking_open_time, (club as any).booking_last_slot_time, club.peak_weekday_start, club.peak_weekday_end, club.peak_weekend_start, club.peak_weekend_end, club.max_peak_bookings_per_day, JSON.stringify((club as any).peak_day_overrides ?? {}), (club as any).max_bookings_per_day, (club as any).max_member_events_per_month, (club as any).booking_days_ahead, (club as any).allow_simultaneous_court_bookings]);
 
   const handleSaveRules = async (onDone?: () => void) => {
     if (rulesForm.booking_last_slot_time <= rulesForm.booking_open_time) {
       toast.error("Last booking time must be after the opening time");
+      return;
+    }
+    const youngAge = rulesForm.peak_blocked_pair_under_age.trim() === "" ? null : Math.round(Number(rulesForm.peak_blocked_pair_under_age));
+    if (youngAge !== null && (!Number.isFinite(youngAge) || youngAge < 1 || youngAge > 119)) {
+      toast.error("Peak-time age: enter an age between 1 and 119, or leave it blank");
       return;
     }
     try {
@@ -176,6 +183,7 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
         max_bookings_per_day: rulesForm.max_bookings_per_day,
         block_back_to_back_bookings: rulesForm.block_back_to_back_bookings,
         peak_limit_off_same_day: rulesForm.peak_limit_off_same_day,
+        peak_blocked_pair_under_age: youngAge,
         allow_simultaneous_court_bookings: rulesForm.allow_simultaneous_court_bookings,
         max_member_events_per_month: rulesForm.max_member_events_per_month,
         max_member_event_occurrences: rulesForm.max_member_event_occurrences,
@@ -201,6 +209,7 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
       max_bookings_per_day: (club as any).max_bookings_per_day ?? 4,
     block_back_to_back_bookings: !!(club as any).block_back_to_back_bookings,
     peak_limit_off_same_day: !!(club as any).peak_limit_off_same_day,
+    peak_blocked_pair_under_age: (club as any).peak_blocked_pair_under_age != null ? String((club as any).peak_blocked_pair_under_age) : "",
     allow_simultaneous_court_bookings: !!(club as any).allow_simultaneous_court_bookings,
       max_member_events_per_month: memberEventsPerMonth(club as any),
       max_member_event_occurrences: memberEventOccurrences(club as any),
@@ -430,6 +439,25 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
                   Each court must be free. Daily and peak limits, account checks and normal fees still apply.
                   This changes SquashHub bookings only, not GoBook's rules.
                 </span>
+              </span>
+            </label>
+
+            <label className="flex items-start justify-between gap-2 border-t pt-2" data-testid="peak-young-pair-rule">
+              <span className="text-[11px] leading-tight">
+                Peak time not for two young players together
+                <span className="block text-[10px] text-muted-foreground">
+                  Two players who are both younger than the age may not book a peak-hour slot together, on any
+                  court. Blank = no rule. A younger player with an older partner can still book, whoever makes
+                  the booking.
+                </span>
+              </span>
+              <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
+                younger than
+                <input type="number" min={1} max={119} inputMode="numeric" placeholder="–"
+                  aria-label="Peak time: two players both younger than this age may not book together"
+                  value={rulesForm.peak_blocked_pair_under_age}
+                  onChange={e => setRulesForm(p => ({ ...p, peak_blocked_pair_under_age: e.target.value }))}
+                  className="h-6 w-12 rounded-md border border-input bg-background px-1 text-xs text-foreground" />
               </span>
             </label>
 

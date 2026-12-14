@@ -621,3 +621,7 @@
 - [x] Counter screen: "Court bookings" button and dialog; club switch in Bar / POS settings (off everywhere)
 - [x] Tests; rolled-back live trial at Riverside (book, list, cancel, refusals)
 - Not exercised: the window on a real counter tablet with a real PIN. Open: members without a login cannot be booked for at the counter (cancel works).
+
+## Peak time not for two young players (Willem, 14 Dec 2026)
+- [x] Club age setting under Courts → Booking rules (blank everywhere); checked when a booking is saved
+- Open: Willem to say which club and age to switch on.

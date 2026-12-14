@@ -11020,6 +11020,7 @@ export type Database = {
           payment_gateway_fee_percent: number | null
           payment_gateway_public_key: string | null
           payment_gateways: string[]
+          peak_blocked_pair_under_age: number | null
           peak_cancel_restrict_enabled: boolean
           peak_day_overrides: NonNullable<Json>
           peak_late_cancel_allowed: boolean
@@ -11212,6 +11213,7 @@ export type Database = {
           payment_gateway_fee_percent?: number | null
           payment_gateway_public_key?: string | null
           payment_gateways?: string[]
+          peak_blocked_pair_under_age?: number | null
           peak_cancel_restrict_enabled?: boolean
           peak_day_overrides?: NonNullable<Json>
           peak_late_cancel_allowed?: boolean
@@ -11403,6 +11405,7 @@ export type Database = {
           payment_gateway_fee_percent?: number | null
           payment_gateway_public_key?: string | null
           payment_gateways?: string[]
+          peak_blocked_pair_under_age?: number | null
           peak_cancel_restrict_enabled?: boolean
           peak_day_overrides?: NonNullable<Json>
           peak_late_cancel_allowed?: boolean

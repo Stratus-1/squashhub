@@ -35,9 +35,19 @@ Today each membership type on the Fees page has one date, labelled "due date". I
 | Fee year / season on the invoice | "Due date" on invoice and email |
 | Pro-rata joining fees | Not counted against spending power until this date |
 | When invoices go out (days before renewal) | Overdue age for suspension rules and reminders |
-| Date the fee is entered in the club's books | Wording on My Account ("not due yet") |
+| Date the fee is entered in the club's books | When the invoice starts to count on the member account |
 
 Recurring monthly collections keep their own monthly dates.
+
+## Member account until the due date
+
+Confirmed in the code: bookings and purchases already ignore an invoice that is not yet due, but the balance shown on My Account still subtracts it, so a member in credit appears to owe money from the day the invoice is issued.
+
+- Until the payment due date, an unpaid membership invoice does not affect the member account at all: the balance and "available" figures on My Account, the member home and the admin member balance are shown as if the invoice were not there, and the member can keep spending his credit.
+- The invoice itself stays visible in the member's list of invoices with its due date and a Pay button, so he can pay early.
+- From the day after the due date the unpaid amount counts against the account as normal.
+- The sentence "Invoices you've received that aren't due yet…" is removed; no "not due yet" wording anywhere.
+- The club's books are unchanged: the fee is still recorded on the renewal date.
 
 ## Club settings and existing invoices
 
@@ -65,6 +75,7 @@ Changes:
 - `invoice-pdf.ts`, `membership-renewal-invoice.tsx`: new `issueDate` row and final-date sentence; deploy `send-renewal-invoices`.
 - Uitsig/Durbanville settings and the 204 invoice dates applied as audited data changes with counts checked first.
 - Tests: extend `renewal-invoice-date.test.ts` and `invoice-due-gate.test.ts`; add a small test for the due-date calculation (end of February, leap year, due month before renewal month, empty = renewal date) and a database test that generation writes both dates.
+- Member account display: one shared calculation of "invoices not yet due" (same rule as `member_account_gate`: unpaid, issued, `invoice_due_date` after today in Johannesburg, own or paid-for members) applied in `MyAccount.tsx`, `AvailableToSpendCard`, the Members balance popup and `mobile_member_finance_payload`; remove the sentence in `MyAccount.tsx`; test with a member in credit before, on and after the due date.
 - Android Player app: `mobile_member_finance_payload` keeps the same field, now carrying the later date; no app change needed.
 
 ## Optional ideas

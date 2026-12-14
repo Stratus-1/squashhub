@@ -18,6 +18,9 @@ interface Props {
   invoiceNumber?: string
   feeLabel?: string
   amount?: number | string
+  /** Invoice date: the renewal date. */
+  issueDate?: string
+  /** Last day to pay a once-off fee. */
   dueDate?: string
   bankName?: string
   bankAccountName?: string
@@ -51,6 +54,7 @@ const Email = ({
   invoiceNumber = '',
   feeLabel = 'Annual Membership Renewal',
   amount = 0,
+  issueDate = '',
   dueDate = '',
   bankName,
   bankAccountName,
@@ -105,12 +109,20 @@ const Email = ({
 
         <Section style={card}>
           <Row label="Invoice #" value={invoiceNumber} />
+          {issueDate ? <Row label="Invoice Date" value={issueDate} /> : null}
           <Row label="Item" value={feeLabel} />
           <Row label="Amount" value={fmtAmount(amount)} />
           {recurringActiveMonthly && Number(paidSoFar) > 0 ? <Row label="Paid so far" value={fmtAmount(paidSoFar)} /> : null}
           {recurringActiveMonthly && balance !== undefined ? <Row label="Still to be collected monthly" value={fmtAmount(balance)} /> : null}
           {!recurringActiveMonthly && <Row label="Due Date" value={dueDate} />}
         </Section>
+
+        {!recurringActiveMonthly && dueDate ? (
+          <Text style={text}>
+            <strong>Final date for payment: {dueDate}.</strong>
+            {recurringLabel ? ' This date applies when you pay once-off. If you choose the monthly card payment below, your payments are collected on the monthly dates you set up instead.' : null}
+          </Text>
+        ) : null}
 
         {recurringActiveMonthly && paymentUrl ? (
           <Text style={text}>
@@ -230,7 +242,8 @@ export const template = {
     invoiceNumber: 'NSC-2027-00042',
     feeLabel: 'Renewal Fees 2027 — Pensioners',
     amount: 850,
-    dueDate: '1 March 2027',
+    issueDate: '1 January 2027',
+    dueDate: '31 January 2027',
     bankName: 'FNB',
     bankAccountName: 'Nelspruit Squash Club',
     bankAccountNumber: '1234567890',

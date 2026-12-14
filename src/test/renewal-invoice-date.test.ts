@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { readFileSync } from "node:fs";
-import { renewalInvoiceDate } from "@/lib/invoices/invoice-date";
+import { longDate, notYetDueInvoices, payByLabel, paymentDueDate, renewalInvoiceDate } from "@/lib/invoices/invoice-date";
 
 describe("renewal invoice date (owner rule, 11 Dec 2026)", () => {
   it("an invoice sent in December for a 1 January renewal is dated 1 January", () => {
@@ -15,6 +15,40 @@ describe("renewal invoice date (owner rule, 11 Dec 2026)", () => {
   it("copes with a missing date", () => {
     expect(renewalInvoiceDate("2026-12-11", null)).toBe("2026-12-11");
     expect(renewalInvoiceDate(null, "2027-01-01")).toBe("2027-01-01");
+  });
+});
+
+describe("payment due date after the renewal date (owner rule, 14 Dec 2026)", () => {
+  it("Uitsig: renews 1 January, due 31 January", () => {
+    expect(paymentDueDate("2027-01-01", 1, 31)).toBe("2027-01-31");
+  });
+  it("Durbanville: renews 2 January, due the end of February, 29 February in a leap year", () => {
+    expect(paymentDueDate("2027-01-02", 2, 31)).toBe("2027-02-28");
+    expect(paymentDueDate("2028-01-02", 2, 31)).toBe("2028-02-29");
+  });
+  it("a due month before the renewal month falls in the following year", () => {
+    expect(paymentDueDate("2027-11-01", 1, 31)).toBe("2028-01-31");
+  });
+  it("no due date chosen means payable on the renewal date", () => {
+    expect(paymentDueDate("2027-01-01", null, null)).toBe("2027-01-01");
+  });
+  it("words the dates for invoices and the Fees page", () => {
+    expect(longDate("2027-01-31")).toBe("31 January 2027");
+    expect(payByLabel(1, 31)).toBe("31 Jan");
+    expect(payByLabel(2, 31)).toBe("end Feb");
+  });
+});
+
+describe("an invoice does not affect the member account until its due date", () => {
+  const inv = { id: "a", paid: false, amount: 2580, invoice_issued_at: "2026-12-14T08:00:00Z", invoice_due_date: "2027-01-31" };
+  it("is left out before and on the due date, and counts from the day after", () => {
+    expect(notYetDueInvoices([inv], "2026-12-20")).toHaveLength(1);
+    expect(notYetDueInvoices([inv], "2027-01-30")).toHaveLength(1);
+    expect(notYetDueInvoices([inv], "2027-01-31")).toHaveLength(0);
+    expect(notYetDueInvoices([inv], "2027-02-01")).toHaveLength(0);
+  });
+  it("paid invoices and invoices not yet sent are not part of it", () => {
+    expect(notYetDueInvoices([{ ...inv, paid: true }, { ...inv, invoice_issued_at: null }], "2026-12-20")).toHaveLength(0);
   });
 });
 

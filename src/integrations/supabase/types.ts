@@ -8740,6 +8740,7 @@ export type Database = {
           invoice_email_status: string | null
           invoice_issued_at: string | null
           invoice_number: string | null
+          invoice_renewal_date: string | null
           invoice_send_date: string | null
           is_pass_through: boolean
           linked_fee_payment_id: string | null
@@ -8769,6 +8770,7 @@ export type Database = {
           invoice_email_status?: string | null
           invoice_issued_at?: string | null
           invoice_number?: string | null
+          invoice_renewal_date?: string | null
           invoice_send_date?: string | null
           is_pass_through?: boolean
           linked_fee_payment_id?: string | null
@@ -8797,6 +8799,7 @@ export type Database = {
           invoice_email_status?: string | null
           invoice_issued_at?: string | null
           invoice_number?: string | null
+          invoice_renewal_date?: string | null
           invoice_send_date?: string | null
           is_pass_through?: boolean
           linked_fee_payment_id?: string | null
@@ -17158,6 +17161,8 @@ export type Database = {
           is_non_playing: boolean
           monthly_fee: number | null
           name: string
+          payment_due_day: number | null
+          payment_due_month: number | null
           pro_rate: boolean
           qualifying_min_age: number | null
           qualifying_under_age: number | null
@@ -17194,6 +17199,8 @@ export type Database = {
           is_non_playing?: boolean
           monthly_fee?: number | null
           name: string
+          payment_due_day?: number | null
+          payment_due_month?: number | null
           pro_rate?: boolean
           qualifying_min_age?: number | null
           qualifying_under_age?: number | null
@@ -17229,6 +17236,8 @@ export type Database = {
           is_non_playing?: boolean
           monthly_fee?: number | null
           name?: string
+          payment_due_day?: number | null
+          payment_due_month?: number | null
           pro_rate?: boolean
           qualifying_min_age?: number | null
           qualifying_under_age?: number | null
@@ -25654,6 +25663,10 @@ export type Database = {
       }
       _fee_ledger_date: {
         Args: { p_due: string; p_fee_type: string }
+        Returns: string
+      }
+      _fee_payment_due_date: {
+        Args: { p_day: number; p_month: number; p_renewal: string }
         Returns: string
       }
       _free_lights_can_edit: { Args: { _club: string }; Returns: boolean }

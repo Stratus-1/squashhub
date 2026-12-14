@@ -4817,6 +4817,13 @@
       "when": 1797250093466,
       "tag": "0687_durbanville_member_numbers_follow_club_list",
       "breakpoints": true
+    },
+    {
+      "idx": 688,
+      "version": "7",
+      "when": 1797257388912,
+      "tag": "0688_membership_renewal_date_and_payment_due_date",
+      "breakpoints": true
     }
   ]
 }

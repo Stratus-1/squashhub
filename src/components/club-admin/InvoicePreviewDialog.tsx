@@ -26,7 +26,7 @@ export function InvoicePreviewDialog({ invoiceId, onClose }: Props) {
         .from("club_member_fee_payments")
         .select(`
           id, fee_label, amount, paid, season_year,
-          invoice_number, invoice_due_date, invoice_send_date,
+          invoice_number, invoice_due_date, invoice_renewal_date, invoice_send_date,
           invoice_issued_at, invoice_email_sent_at,
           club_members!club_member_fee_payments_club_member_id_fkey!inner (
             id, name, email, phone, club_id,
@@ -131,7 +131,7 @@ export function InvoicePreviewDialog({ invoiceId, onClose }: Props) {
 
   const inv = data?.inv;
   // Issued early, a renewal invoice is dated on its renewal date so it falls in the fee year it is for.
-  const invoiceDate = renewalInvoiceDate((inv as any)?.invoice_issued_at ?? (inv as any)?.invoice_send_date, (inv as any)?.invoice_due_date);
+  const invoiceDate = renewalInvoiceDate((inv as any)?.invoice_issued_at ?? (inv as any)?.invoice_send_date, (inv as any)?.invoice_renewal_date ?? (inv as any)?.invoice_due_date);
   const cm = inv?.club_members;
   const club = cm?.clubs;
   const secrets = data?.secrets || {};
@@ -160,7 +160,7 @@ export function InvoicePreviewDialog({ invoiceId, onClose }: Props) {
               <div className="text-right">
                 <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Invoice</p>
                 <p className="font-mono font-semibold">{inv.invoice_number}</p>
-                <p className="text-[11px] text-muted-foreground mt-2">Issue date</p>
+                <p className="text-[11px] text-muted-foreground mt-2">Invoice date</p>
                 <p className="text-xs">{fmtDate(invoiceDate)}</p>
                 <p className="text-[11px] text-muted-foreground mt-1">Due date</p>
                 <p className="text-xs font-semibold">{fmtDate(inv.invoice_due_date)}</p>

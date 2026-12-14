@@ -1,4 +1,5 @@
 import { PageHeader } from "@/components/PageHeader";
+import { notYetDueInvoices, todayJohannesburg } from "@/lib/invoices/invoice-date";
 import { MemberCreditTransfersCard } from "@/components/finance/MemberCreditTransfersCard";
 import { GoBookBalance } from "@/components/GoBookBalance";
 import { BackToDashboard } from "@/components/BackToDashboard";
@@ -267,6 +268,8 @@ export default function MyAccount() {
     ...((fees || []) as any[]).filter((f: any) => !feesBilledElsewhere.has(f.id)),
     ...((payerFees || []) as any[]),
   ];
+  // Invoices that were sent but are not due yet do not affect the account until their due date.
+  const notYetDueIds = new Set(notYetDueInvoices(combinedFees, todayJohannesburg()).map((f: any) => f.id));
 
 
   // Build statement lines from the GL control accounts.
@@ -280,6 +283,7 @@ export default function MyAccount() {
     for (const entry of (journalEntries || [])) {
       // A fee somebody else is recorded as paying belongs on THEIR statement.
       if ((entry as any).fee_payment_id && feesBilledElsewhere.has((entry as any).fee_payment_id)) continue;
+      if ((entry as any).fee_payment_id && notYetDueIds.has((entry as any).fee_payment_id)) continue;
       const debit = Math.abs(Number((entry as any).debit || 0));
       const credit = Math.abs(Number((entry as any).credit || 0));
       if (debit <= 0 && credit <= 0) continue;
@@ -297,7 +301,7 @@ export default function MyAccount() {
     // family member's account, so only what is still owing shows here.
     for (const fee of ((payerFees || []) as any[])) {
       const amount = Number(fee.amount || 0);
-      if (fee.paid || amount <= 0) continue;
+      if (fee.paid || amount <= 0 || notYetDueIds.has(fee.id)) continue;
       lines.push({
         id: `famfee-${fee.id}`,
         date: fee.created_at,
@@ -398,7 +402,7 @@ export default function MyAccount() {
   // Available "cash" in wallet (top-ups minus confirmed account charges),
   // i.e. how much can still be spent paying outstanding fees via credit.
   const unpaidFeesTotal = combinedFees
-    .filter((f: any) => !f.paid)
+    .filter((f: any) => !f.paid && !notYetDueIds.has(f.id))
     .reduce((s: number, f: any) => s + Number(f.amount), 0);
   const availableCash = creditBalance + unpaidFeesTotal;
 
@@ -891,9 +895,6 @@ export default function MyAccount() {
                 </p>
                 <p className="text-[10px] text-muted-foreground mt-0.5">
                   Top-ups less outstanding fees & bar tab
-                </p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">
-                  Invoices you've received that aren't due yet don't count against what you can spend until their due date.
                 </p>
               </div>
             </div>

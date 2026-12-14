@@ -28,9 +28,12 @@ interface Item {
   amount: number;
   due_month: number;
   due_day: number;
+  pay_month?: number | null;
+  pay_day?: number | null;
   member_count: number;
 }
 
+import { payByLabel } from "@/lib/invoices/invoice-date";
 const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
 export function GenerateInvoicesDialog({ open, clubId, onClose, onConfirm, isPending }: Props) {
@@ -43,7 +46,7 @@ export function GenerateInvoicesDialog({ open, clubId, onClose, onConfirm, isPen
       const [catsRes, leaguesRes, nbfRes, membersRes, affRes] = await Promise.all([
         supabase
           .from("member_fee_categories")
-          .select("id, name, annual_fee, due_month, due_day")
+          .select("id, name, annual_fee, due_month, due_day, payment_due_month, payment_due_day")
           .eq("club_id", clubId)
           .eq("active", true)
           .gt("annual_fee", 0)
@@ -92,6 +95,7 @@ export function GenerateInvoicesDialog({ open, clubId, onClose, onConfirm, isPen
           id: c.id, kind: "category" as const,
           name: c.name, amount: Number(c.annual_fee) || 0,
           due_month: c.due_month || 3, due_day: c.due_day || 1,
+          pay_month: c.payment_due_month ?? null, pay_day: c.payment_due_day ?? null,
           member_count: catCounts.get(c.id) || 0,
         })),
         ...(leaguesRes.data || []).map((l: any) => ({
@@ -224,7 +228,7 @@ export function GenerateInvoicesDialog({ open, clubId, onClose, onConfirm, isPen
                           <Checkbox checked={selected.has(key)} onCheckedChange={() => toggle(key)} />
                           <div className="flex-1 min-w-0">
                             <div className="text-sm font-medium truncate">{i.name}</div>
-                            <div className="text-[11px] text-muted-foreground">Due {fmtDue(i.due_month, i.due_day)}</div>
+                            <div className="text-[11px] text-muted-foreground">{i.kind === "category" ? <>Renews {fmtDue(i.due_month, i.due_day)}{i.pay_month && i.pay_day ? ` · Pay by ${payByLabel(i.pay_month, i.pay_day)}` : ""}</> : <>Due {fmtDue(i.due_month, i.due_day)}</>}</div>
                           </div>
                           <Badge variant="outline" className="text-[10px]">
                             {i.member_count} member{i.member_count === 1 ? "" : "s"}

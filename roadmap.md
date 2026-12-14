@@ -591,3 +591,5 @@
 - Done: all 255 fee invoices of 14 Dec removed (audited); Theo Engelbrecht was emailed his 2027 invoice before removal.
 - Done: numbers set to the club spreadsheet as the only truth (Willem, final): Eli Cox 14626, Dale Adams 14627, Hugo van Aarde 14628, Andre Smit 14629, Jarred Coppin 14630, Cameron Garvey 14631, Christopher Rabie 13342; not on the list and moved on: Richard Beck 14636, Toni-Lee van Niekerk 14637, Vanessa Rabie 14638, Morne Grove duplicate 14639.
 - Waiting on Willem/club: whether Vanessa Rabie (14638, same contact details as Christopher Rabie 13342), Richard Beck and Toni-Lee van Niekerk belong on the club list; decline Morne Grove's duplicate application (14639); Cameron Garvey also has an old visitor record.
+- Done 14 Dec 2026: membership renewal date (invoice date) and payment due date split; Uitsig due 31 Jan, Durbanville due end Feb; member account unaffected until the due date (My Account, member home, Player app figures).
+- Open: Club Admin member balances still show a not-yet-due invoice as outstanding (books view) — ask Willem whether to hide it there too. Send Willem a test copy of the invoice email before the next real send.

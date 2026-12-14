@@ -1,7 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { invoicePayUrl, invoiceRecurringUrl } from '../_shared/invoice-pay-token.ts'
 import { payNowGateway } from '../_shared/invoice-pay.ts'
-import { renewalInvoiceDate } from '../_shared/invoice-date.ts'
+import { longDate, renewalInvoiceDate } from '../_shared/invoice-date.ts'
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
 import { buildInvoicePdf } from './invoice-pdf.ts'
 import { sendAppEmail } from '../_shared/send-app-email.ts'
@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
   let query = supabase
     .from('club_member_fee_payments')
     .select(`
-      id, fee_label, amount, invoice_number, invoice_due_date, invoice_issued_at, club_member_id,
+      id, fee_label, amount, invoice_number, invoice_due_date, invoice_renewal_date, invoice_issued_at, club_member_id,
       fee_type, season_year, is_pass_through, auto_seeded, invoice_email_status,
       club_members:club_member_id ( id, name, email, club_id, user_id, fee_category_id,
         clubs:club_id ( name, payment_gateway, payment_gateways, subdomain, email, phone, logo_url,
@@ -155,6 +155,8 @@ Deno.serve(async (req) => {
     const invoiceTotal = Math.round((Number(r.amount) + (active?.paid ?? 0)) * 100) / 100
     const accountUrl = club.subdomain ? `https://${club.subdomain}.squashhub.co.za/my-account` : 'https://squashhub.co.za/my-account'
 
+    // Invoice date = the renewal date (or today when sent after it); the due date is the last day to pay.
+    const issueDate = renewalInvoiceDate(todaySA, (r as any).invoice_renewal_date ?? r.invoice_due_date)
     try {
       const payNowUrl = !active && payNowGateway(club) ? await invoicePayUrl(r.id, club.subdomain) : undefined
       // Private link to set up the monthly payment without signing in (needs the member's own login to exist).
@@ -163,7 +165,7 @@ Deno.serve(async (req) => {
       try {
         const pdfBytes = await buildInvoicePdf({
           clubName: club.name, clubEmail: club.email, clubPhone: club.phone, logoUrl: club.logo_url,
-          memberName: cm.name, invoiceNumber: r.invoice_number, issueDate: renewalInvoiceDate(todaySA, r.invoice_due_date), dueDate: r.invoice_due_date,
+          memberName: cm.name, invoiceNumber: r.invoice_number, issueDate: longDate(issueDate), dueDate: active ? null : longDate(r.invoice_due_date),
           description: r.fee_label, amount: invoiceTotal, paid: active?.paid,
           recurringNote: active ? recurringPdfNote(active) : undefined, bankName: secrets.bank_name,
           bankAccountName: secrets.bank_account_name, bankAccountNumber: secrets.bank_account_number,
@@ -183,7 +185,8 @@ Deno.serve(async (req) => {
             invoiceNumber: r.invoice_number,
             feeLabel: r.fee_label,
             amount: invoiceTotal,
-            dueDate: r.invoice_due_date,
+            issueDate: longDate(issueDate),
+            dueDate: longDate(r.invoice_due_date),
             bankName: secrets.bank_name,
             bankAccountName: secrets.bank_account_name,
             bankAccountNumber: secrets.bank_account_number,

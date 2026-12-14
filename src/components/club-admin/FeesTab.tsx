@@ -33,6 +33,7 @@ import { defaultRateSeason, nextFeeSeason, feeChangesInSeason, feeHistorySeasons
 import { History, Lock } from "lucide-react";
 
 
+import { longDate, payByLabel, paymentDueDate } from "@/lib/invoices/invoice-date";
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 const SHORT_MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
@@ -50,6 +51,9 @@ interface UnifiedFee {
   active: boolean;
   dueMonth: number; // 1-12
   dueDay: number; // 1-31
+  /** Membership types only: last day to pay a once-off fee. Empty = payable on the renewal date. */
+  payDueMonth?: number | null;
+  payDueDay?: number | null;
   showOnLanding?: boolean;
   billingPeriod: "annual" | "monthly";
   debitOrderEligible: boolean;
@@ -146,6 +150,7 @@ export function FeesTab({ clubId, tenantType = "club" }: { clubId: string; tenan
       id: c.id, name: c.name, type: "membership", typeLabel: "Membership",
       amount: c.annual_fee, monthlyFee: (c as any).monthly_fee ?? null, feeClass: c.fee_class, proRate: (c as any).pro_rate ?? true,
       active: (c as any).active ?? true, dueMonth: (c as any).due_month ?? 1, dueDay: (c as any).due_day ?? 1,
+      payDueMonth: (c as any).payment_due_month ?? null, payDueDay: (c as any).payment_due_day ?? null,
       showOnLanding: (c as any).show_on_landing ?? false,
       billingPeriod: ((c as any).billing_period ?? "annual") as any,
       debitOrderEligible: (c as any).debit_order_eligible ?? false,
@@ -377,7 +382,7 @@ export function FeesTab({ clubId, tenantType = "club" }: { clubId: string; tenan
                 <TableHead>Fee Name</TableHead>
                 <TableHead>Type</TableHead>
                 <TableHead className="text-right">Amount ({currencySymbol})</TableHead>
-                <TableHead>Due</TableHead>
+                <TableHead title="Renewal date (the invoice date) and, where set, the last day to pay">Renews / pay by</TableHead>
                 <TableHead className="text-center">Pro-rate</TableHead>
                 <TableHead className="text-center">Active</TableHead>
                 <TableHead className="text-center" title="When ON, this fee row is displayed publicly on your Club Landing page (the public /c/<club> page) so prospective members can see pricing before joining. When OFF, the fee is still billed to members internally but hidden from the public page.">
@@ -414,7 +419,7 @@ export function FeesTab({ clubId, tenantType = "club" }: { clubId: string; tenan
                     <Badge variant="outline" className="text-[10px]">{fee.typeLabel}</Badge>
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{money(fee.amount)}{fee.billingPeriod === "monthly" ? <span className="text-[10px] text-muted-foreground">/mo</span> : null}{fee.monthlyFee ? <div className="text-[10px] text-muted-foreground">{money(fee.monthlyFee)} monthly</div> : null}</TableCell>
-                  <TableCell className="text-sm">{fee.visitorPassKind ? <span className="text-muted-foreground italic">On purchase</span> : fee.type === "registration" ? <span className="text-muted-foreground italic">On join</span> : fee.billingPeriod === "monthly" ? <span className="text-muted-foreground">Monthly (day {fee.dueDay})</span> : `${fee.dueDay} ${SHORT_MONTHS[fee.dueMonth - 1]}`}</TableCell>
+                  <TableCell className="text-sm">{fee.visitorPassKind ? <span className="text-muted-foreground italic">On purchase</span> : fee.type === "registration" ? <span className="text-muted-foreground italic">On join</span> : fee.billingPeriod === "monthly" ? <span className="text-muted-foreground">Monthly (day {fee.dueDay})</span> : fee.type === "membership" && fee.payDueMonth && fee.payDueDay ? <span>{fee.dueDay} {SHORT_MONTHS[fee.dueMonth - 1]}<span className="block text-[11px] text-muted-foreground">pay by {payByLabel(fee.payDueMonth, fee.payDueDay)}</span></span> : `${fee.dueDay} ${SHORT_MONTHS[fee.dueMonth - 1]}`}</TableCell>
                   <TableCell className="text-center">{fee.proRate ? "Yes" : "No"}</TableCell>
                   <TableCell className="text-center">
                     <Switch disabled={!canEditFees} checked={fee.active} onCheckedChange={() => handleToggleActive(fee)} className="mx-auto" />
@@ -489,7 +494,7 @@ export function FeesTab({ clubId, tenantType = "club" }: { clubId: string; tenan
 
       <Card className="p-4 bg-muted/50 space-y-3">
         <div className="flex items-center gap-3">
-          <Label className="whitespace-nowrap">Reminder days before due date:</Label>
+          <Label className="whitespace-nowrap">Send invoices this many days before the renewal date:</Label>
           <Input disabled={!canEditFees} type="number" min={1} max={90} className="w-20" value={reminderDays} onChange={e => handleReminderDays(Number(e.target.value))} />
         </div>
         <p className="text-xs text-muted-foreground">
@@ -570,6 +575,9 @@ function FeeDialog({ clubId, open, onOpenChange, existing, tenantType = "club", 
   const [proRate, setProRate] = useState(existing?.proRate ?? (feeType === "membership" || feeType === "league_affiliation"));
   const [feeDueMonth, setFeeDueMonth] = useState(existing?.dueMonth ?? 1);
   const [feeDueDay, setFeeDueDay] = useState(existing?.dueDay ?? 1);
+  // Payment due date (grace period) for membership types; 0 = same as the renewal date.
+  const [payDueMonth, setPayDueMonth] = useState(existing?.payDueMonth ?? 0);
+  const [payDueDay, setPayDueDay] = useState(existing?.payDueDay ?? 31);
   const [debitOrderEligible, setDebitOrderEligible] = useState(existing?.debitOrderEligible ?? false);
   const [debitOrderRail, setDebitOrderRail] = useState<"debicheck" | "eft" | "either">(existing?.debitOrderRail ?? "either");
   const [description, setDescription] = useState(() => {
@@ -634,6 +642,15 @@ function FeeDialog({ clubId, open, onOpenChange, existing, tenantType = "club", 
   const amountChanged = !isEdit || Number(amount) !== Number(existing?.amount ?? 0);
   const rateFields = amountChanged ? { rate_season_year: rateSeason } : {};
 
+  // The next renewal date for this membership type, used to show the due date it leads to.
+  const nextRenewal = (() => {
+    const today = new Date().toISOString().slice(0, 10);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const y = new Date().getFullYear();
+    const thisYear = `${y}-${pad(feeDueMonth)}-${pad(feeDueDay)}`;
+    return thisYear > today ? thisYear : `${y + 1}-${pad(feeDueMonth)}-${pad(feeDueDay)}`;
+  })();
+
   const handleSave = async () => {
     const finalName = hideNameForAffiliation ? (name.trim() || tenantName || "League Affiliation") : name;
     if (!finalName.trim()) { toast.error("Fee name is required"); return; }
@@ -656,7 +673,7 @@ function FeeDialog({ clubId, open, onOpenChange, existing, tenantType = "club", 
       const ageNum = (v: string) => { const n = parseInt(v, 10); return v.trim() !== "" && Number.isFinite(n) && n > 0 && n < 120 ? n : null; };
       const ageFields = isVisitorPass ? {} : { qualifying_min_age: ageNum(minAge), qualifying_under_age: ageNum(underAge), age_move_to_category_id: moveTo || null };
       const monthlyNum = Number(monthlyFee);
-      const payload = { name: finalName, description, annual_fee: amount, monthly_fee: billingPeriod !== "monthly" && monthlyFee.trim() !== "" && monthlyNum > 0 ? monthlyNum : null, sort_order: sortOrder, fee_class: feeClass, pro_rate: billingPeriod === "monthly" ? false : proRate, due_month: feeDueMonth, due_day: feeDueDay, billing_period: billingPeriod, ...debitFields, ...rateFields, ...ageFields };
+      const payload = { name: finalName, description, annual_fee: amount, monthly_fee: billingPeriod !== "monthly" && monthlyFee.trim() !== "" && monthlyNum > 0 ? monthlyNum : null, sort_order: sortOrder, fee_class: feeClass, pro_rate: billingPeriod === "monthly" ? false : proRate, due_month: feeDueMonth, due_day: feeDueDay, payment_due_month: billingPeriod !== "monthly" && payDueMonth ? payDueMonth : null, payment_due_day: billingPeriod !== "monthly" && payDueMonth ? payDueDay : null, billing_period: billingPeriod, ...debitFields, ...rateFields, ...ageFields };
       if (isEdit) {
         const { error } = await fromExt("member_fee_categories").update(payload).eq("id", existing!.id);
         if (error) { toast.error(error.message); return; }
@@ -781,20 +798,48 @@ function FeeDialog({ clubId, open, onOpenChange, existing, tenantType = "club", 
                   <Input type="number" min={0} value={amount} onChange={e => setAmount(Number(e.target.value))} />
                 </div>
                 <div className="space-y-1">
-                  <Label>Due Day</Label>
+                  <Label>{feeType === "membership" && billingPeriod !== "monthly" ? "Renewal Day" : "Due Day"}</Label>
                   <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={feeDueDay} onChange={e => setFeeDueDay(Number(e.target.value))}>
                     {Array.from({ length: 31 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
                   </select>
                 </div>
                 {billingPeriod !== "monthly" && (
                   <div className="space-y-1">
-                    <Label>Due Month</Label>
+                    <Label>{feeType === "membership" ? "Renewal Month" : "Due Month"}</Label>
                     <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={feeDueMonth} onChange={e => setFeeDueMonth(Number(e.target.value))}>
                       {MONTHS.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
                     </select>
                   </div>
                 )}
               </div>
+              {feeType === "membership" && billingPeriod !== "monthly" && (
+                <div className="space-y-1">
+                  <p className="text-[10px] text-muted-foreground">The renewal date starts the new fee year and is the invoice date.</p>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label htmlFor="pay-due-month">Payment due month</Label>
+                      <select id="pay-due-month" className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={payDueMonth} onChange={e => setPayDueMonth(Number(e.target.value))}>
+                        <option value={0}>Same as renewal date</option>
+                        {MONTHS.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
+                      </select>
+                    </div>
+                    {payDueMonth > 0 && (
+                      <div className="space-y-1">
+                        <Label htmlFor="pay-due-day">Payment due day</Label>
+                        <select id="pay-due-day" className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={payDueDay} onChange={e => setPayDueDay(Number(e.target.value))}>
+                          {Array.from({ length: 30 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
+                          <option value={31}>Last day of the month</option>
+                        </select>
+                      </div>
+                    )}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    {payDueMonth > 0
+                      ? `Once-off payments are due by ${longDate(paymentDueDate(nextRenewal, payDueMonth, payDueDay))} for the renewal on ${longDate(nextRenewal)}. Until then the invoice does not affect the member's account.`
+                      : "Once-off payments are due on the renewal date. Choose a later date to give members time to pay."}
+                  </p>
+                </div>
+              )}
               {billingPeriod === "monthly" && (
                 <p className="text-[10px] text-muted-foreground">Charged to the member's account every month on day {feeDueDay}. Pro-rate does not apply to monthly fees.</p>
               )}

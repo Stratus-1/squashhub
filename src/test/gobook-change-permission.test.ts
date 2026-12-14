@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gobookChangeDecision } from "@/lib/bookings/gobook-change";
+import { clubBooksThroughGobook, gobookChangeDecision } from "@/lib/bookings/gobook-change";
 
 const now = Date.parse("2026-12-10T08:00:00+02:00");
 const base = {
@@ -49,5 +49,18 @@ describe("changing a GoBook booking from SquashHub", () => {
     expect(gobookChangeDecision({ ...base, canManageOthers: true, nowMs: late, endMs }).canClearLocally).toBe(true);
     expect(gobookChangeDecision({ ...base, canManageOthers: true, nowMs: endMs + 1, endMs }).canClearLocally).toBe(false);
     expect(gobookChangeDecision({ ...base, canManageOthers: true }).canClearLocally).toBe(false);
+  });
+});
+
+describe("a club that has left GoBook", () => {
+  it("no longer treats its old imported bookings as GoBook bookings", () => {
+    // Uitsig, 14 Dec 2026: connection details still saved, but the club books in SquashHub.
+    expect(clubBooksThroughGobook({ external_booking_provider: null, uses_gobook: false })).toBe(false);
+    expect(clubBooksThroughGobook(null)).toBe(false);
+  });
+
+  it("keeps GoBook rules for clubs still booking through GoBook", () => {
+    expect(clubBooksThroughGobook({ external_booking_provider: "gobook" })).toBe(true);
+    expect(clubBooksThroughGobook({ external_booking_provider: null, uses_gobook: true })).toBe(true);
   });
 });

@@ -63,3 +63,16 @@ export function gobookChangeDecision(i: GobookChangeInput): GobookChangeDecision
 
   return { memberId, allowed: !reason, reason, canClearLocally };
 }
+
+/**
+ * A booking still lives in GoBook only while its club books through GoBook.
+ * Once a club has left GoBook, rows that were imported earlier are ordinary
+ * SquashHub bookings: GoBook is never asked, and the usual cancel rules apply.
+ */
+export function clubBooksThroughGobook(club: {
+  external_booking_provider?: string | null;
+  uses_gobook?: boolean | null;
+} | null | undefined): boolean {
+  const provider = club?.external_booking_provider || (club?.uses_gobook ? "gobook" : null);
+  return provider === "gobook";
+}

@@ -1860,7 +1860,7 @@ export default function Bookings() {
       if (bookingSucceeded && moveSource) {
         const src: any = moveSource;
         try {
-          if (src.source === "gobook") {
+          if (src.source === "gobook" && externalProvider === "gobook") {
             const externalBookingId = String(src.external_id || "").match(/^gobook:(\d+)$/)?.[1] || "";
             // Official API mode uses the club-level account, so the signed-in
             // member identifies the booking owner. Legacy mode keeps the saved
@@ -3119,8 +3119,9 @@ export default function Bookings() {
                 || (!!activeMember?.id && (bookingDetails as any).opponent_member_id === activeMember.id);
               const isAdmin = isMemberAdmin;
 
-              const isGoBookBooking = (bookingDetails as any).source === 'gobook'
-                || /^gobook:\d+$/.test(String((bookingDetails as any).external_id || ''));
+              // Rows imported before a club left GoBook are ordinary bookings now.
+              const isGoBookBooking = externalProvider === "gobook" && ((bookingDetails as any).source === 'gobook'
+                || /^gobook:\d+$/.test(String((bookingDetails as any).external_id || '')));
 
               const bookingDateStr = String(bookingDetails.date);
               const endTimeStr = String(bookingDetails.end_time || "23:59:59").slice(0, 5);

@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { clubBooksThroughGobook } from "@/lib/bookings/gobook-change";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMemberContext } from "@/contexts/MemberContext";
@@ -455,10 +456,11 @@ export function useCancelBooking() {
       if (gobookBookingId && (booking as any)?.club_id) {
         const { data: club } = await supabase
           .from("clubs")
-          .select("gobook_api_enabled")
+          .select("gobook_api_enabled, external_booking_provider, uses_gobook")
           .eq("id", (booking as any).club_id)
           .maybeSingle();
-        if ((club as any)?.gobook_api_enabled) {
+        // A club that has left GoBook no longer owns the booking there: cancel here only.
+        if ((club as any)?.gobook_api_enabled && clubBooksThroughGobook(club as any)) {
           const { data, error } = await supabase.functions.invoke("gobook-api", {
             body: {
               action: "cancel",

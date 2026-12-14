@@ -8,6 +8,7 @@ import { useBarTips } from "@/hooks/use-bar-tips";
 import { BarStaffPay } from "@/components/bar/BarStaffPay";
 import { StaffTips } from "@/components/bar/StaffTips";
 import { MemberDebitSwitches } from "@/components/club-admin/bar/MemberDebitSwitches";
+import { CounterBookingsSwitch } from "@/components/club-admin/bar/CounterBookingsSwitch";
 import { useBarImageLibrary, suggestLibraryImages } from "@/lib/bar-image-library";
 import { showBarChargeError } from "@/lib/bar-charge-toast";
 import { useAccountChargePreview } from "@/hooks/use-account-charge-preview";
@@ -296,6 +297,7 @@ export function HonestyBarTab({ club, clubId }: { club: Club; clubId: string }) 
           </div>)}
         </div>
         {clubId && <MemberDebitSwitches clubId={clubId} showMemberLimits={(club as any)?.bar_account_tab_enabled !== false} />}
+        {clubId && <CounterBookingsSwitch clubId={clubId} />}
       </Card>
 
 

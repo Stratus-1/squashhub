@@ -4852,6 +4852,20 @@
       "when": 1797280718171,
       "tag": "0692_peak_limit_same_day_off",
       "breakpoints": true
+    },
+    {
+      "idx": 693,
+      "version": "7",
+      "when": 1797282202433,
+      "tag": "0693_counter_mode_court_bookings",
+      "breakpoints": true
+    },
+    {
+      "idx": 694,
+      "version": "7",
+      "when": 1797282355093,
+      "tag": "0694_counter_booking_member_without_login_message",
+      "breakpoints": true
     }
   ]
 }

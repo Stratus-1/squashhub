@@ -5802,6 +5802,7 @@ export type Database = {
           costing_enabled: boolean
           costing_enabled_at: string | null
           costing_enabled_by: string | null
+          counter_bookings_enabled: boolean
           created_at: string
           default_open_tab: string
           online_tips_ready: boolean
@@ -5826,6 +5827,7 @@ export type Database = {
           costing_enabled?: boolean
           costing_enabled_at?: string | null
           costing_enabled_by?: string | null
+          counter_bookings_enabled?: boolean
           created_at?: string
           default_open_tab?: string
           online_tips_ready?: boolean
@@ -5849,6 +5851,7 @@ export type Database = {
           costing_enabled?: boolean
           costing_enabled_at?: string | null
           costing_enabled_by?: string | null
+          counter_bookings_enabled?: boolean
           created_at?: string
           default_open_tab?: string
           online_tips_ready?: boolean
@@ -25440,6 +25443,10 @@ export type Database = {
         }
         Returns: Json
       }
+      _bar_counter_booking_ctx: {
+        Args: { _token: string }
+        Returns: Record<string, unknown>
+      }
       _bar_counter_device: { Args: { _token: string }; Returns: string }
       _bar_earn_tip: {
         Args: { _id: string; _member?: string; _method: string }
@@ -26997,6 +27004,26 @@ export type Database = {
         Args: { _club_id?: string; _token?: string }
         Returns: Json
       }
+      bar_counter_book_for_member: {
+        Args: {
+          _court_id: number
+          _date: string
+          _member_id: string
+          _opponent_member_id?: string
+          _start_time: string
+          _token: string
+        }
+        Returns: Json
+      }
+      bar_counter_booking_day: {
+        Args: { _date: string; _member_id: string; _token: string }
+        Returns: Json
+      }
+      bar_counter_bookings_state: { Args: { _token: string }; Returns: Json }
+      bar_counter_cancel_member_booking: {
+        Args: { _booking_id: string; _member_id: string; _token: string }
+        Returns: Json
+      }
       bar_counter_charge_member_account: {
         Args: { _club_id?: string; _tab_id: string; _token?: string }
         Returns: Json
@@ -27023,6 +27050,10 @@ export type Database = {
         Returns: string
       }
       bar_counter_end_shift: { Args: { _token: string }; Returns: undefined }
+      bar_counter_member_bookings: {
+        Args: { _member_id: string; _token: string }
+        Returns: Json
+      }
       bar_counter_notify_ready: {
         Args: {
           _club_id?: string

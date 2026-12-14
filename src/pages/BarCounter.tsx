@@ -8,6 +8,7 @@ import { CashUp } from "@/components/bar/CashUp";
 import { ShiftStartDialog, type CounterShiftStatus } from "@/components/bar/ShiftStartDialog";
 import { PaymentMethodConfirm, PAY_METHOD_STYLE, type CounterPayMethod } from "@/components/bar/PaymentMethodConfirm";
 import { CounterClubUseDialog } from "@/components/bar/CounterClubUseDialog";
+import { CounterBookingsButton } from "@/components/bar/CounterBookingsDialog";
 import { ShiftSummary, ShiftTabs, useShiftOverview } from "@/components/bar/ShiftOverview";
 import { emptyTip, tipQuote, type TipChoice } from "@/lib/bar/tips";
 /**
@@ -845,6 +846,7 @@ export default function BarCounter() {
         <div className="flex items-center gap-1 flex-wrap">
           <Button size="sm" variant="outline" className="gap-1" onClick={() => setClubUseOpen(true)}><Gift className="h-4 w-4" />Club sponsored</Button>
           {clubUseOpen && <CounterClubUseDialog key={token} token={token} operator={operator} items={board.items} onClose={() => setClubUseOpen(false)} />}
+          <CounterBookingsButton token={token} operator={operator} />
           <Dialog open={!!removeLine} onOpenChange={(o) => { if (!o && !removing) { setRemoveLine(null); setRemoveReason(""); } }}>
             <DialogContent className="max-w-sm">
               <DialogHeader>

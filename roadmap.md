@@ -615,3 +615,9 @@
 - [x] Go live (Willem's OK 14 Dec): app setting `booking_reminders_live` = true, hourly check `booking-reminders-hourly` (10 past each hour, `only: bookings`); Uitsig only for now, Durbanville's switch is off
 - Not seen yet: the first real hourly reminder at Uitsig (check `bookings.reminder_sent_at` / delivery log).
 - Not exercised: a real booking at a club with confirmations on (Uitsig, Durbanville).
+
+## Counter mode bookings for barmen (Willem, 14 Dec 2026)
+- [x] Server: PIN-session RPCs to list a member's upcoming bookings, see a day's open slots, book for a member and cancel a member's booking (member's own limits/balance apply, barman recorded)
+- [x] Counter screen: "Court bookings" button and dialog; club switch in Bar / POS settings (off everywhere)
+- [x] Tests; rolled-back live trial at Riverside (book, list, cancel, refusals)
+- Not exercised: the window on a real counter tablet with a real PIN. Open: members without a login cannot be booked for at the counter (cancel works).

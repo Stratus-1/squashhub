@@ -607,3 +607,9 @@
 - [ ] Change the main member of a family (today: remove and link again)
 - Not run as a signed-in admin yet: link/remove in the Families view.
 - Open: reply on Nelspruit "Fees for a student?" ticket and let the help assistant read a club's fee list — waiting on Willem.
+
+## Booking messages follow the club setup (Willem, 14 Dec 2026)
+- [x] Booking pop-up: "Confirm this booking to me" / "Remind me" removed
+- [x] Confirmation to both players from the database, delivery method from the club's Booking rules
+- [ ] Booking reminders to both players: sender is still switched off for everyone (Oct 2026 decision) and runs once a day; needs Willem's answer on which clubs (every club's switch is on by default), then an hourly check so "3 hours before" works
+- Not exercised: a real booking at a club with confirmations on (Uitsig, Durbanville).

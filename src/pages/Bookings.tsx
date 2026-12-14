@@ -44,14 +44,9 @@ import { canSetGobookPartner, gobookPartnerCandidates } from "@/lib/bookings/gob
 import { canChangeBookingOpponent } from "@/lib/bookings/booking-opponent";
 import { useBookings, useCancelBooking, useCreateBooking, useCreateChallenge, useProfile, useMyBookings } from "@/hooks/use-data";
 import {
-  BOOKING_CHANNEL_LABELS,
-  REMINDER_HOUR_OPTIONS,
   availableChannels,
   normaliseChannels,
   sendBookingMessage,
-  loadBookingPref,
-  saveBookingPref,
-  type BookingChannel,
 } from "@/lib/booking-notify";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMemberContext } from "@/contexts/MemberContext";
@@ -333,7 +328,6 @@ export default function Bookings() {
   const [memberSearchOpen, setMemberSearchOpen] = useState(false);
   const [visitorSearchOpen, setVisitorSearchOpen] = useState(false);
   const [bookForOpen, setBookForOpen] = useState(false);
-  const [reminderOptionsOpen, setReminderOptionsOpen] = useState(false);
   const [bookingDialog, setBookingDialog] = useState<{
     courtId: number;
     time: string;
@@ -346,10 +340,6 @@ export default function Bookings() {
     duration: 30 | 40 | 45 | 60 | 90;
     lightsOn: boolean;
     lightFeeSplit: "booker" | "shared";
-    /** Confirmation + reminder choices for this booking. */
-    notifyChannels: BookingChannel[];
-    reminderHours: number;
-    confirmNow: boolean;
   } | null>(null);
   const [calendarPrompt, setCalendarPrompt] = useState<{
     open: boolean;
@@ -493,7 +483,9 @@ export default function Bookings() {
   const lightsAlwaysAuto = lightsIntegrationEnabled;
   const lightFeePerHour = lightsIntegrationEnabled ? ((myClub as any)?.light_fee_per_hour ?? 0) : 0;
 
-  // Booking messages — club defaults, overridable per booking by the member.
+  // Booking messages follow the club's Booking rules only; members cannot
+  // change them per booking. In-app and email are sent by the database for
+  // both players; only SMS / WhatsApp are sent from here.
   const msgChannelsAllowed = useMemo(
     () => availableChannels({
       smsEnabled: (myClub as any)?.sms_enabled,
@@ -502,14 +494,10 @@ export default function Bookings() {
     [(myClub as any)?.sms_enabled, (myClub as any)?.whatsapp_enabled],
   );
   const clubConfirmOn = !!(myClub as any)?.booking_confirm_enabled;
-  const clubRemindOn = (myClub as any)?.booking_reminder_enabled ?? true;
-  const clubRemindHours = Math.max(0, Number((myClub as any)?.booking_reminder_hours ?? 24));
-  const clubMsgChannels = useMemo(
-    () => normaliseChannels(
-      (myClub as any)?.booking_reminder_channels ?? (myClub as any)?.booking_confirm_channels,
-      msgChannelsAllowed,
-    ),
-    [(myClub as any)?.booking_reminder_channels, (myClub as any)?.booking_confirm_channels, msgChannelsAllowed],
+  const clubConfirmPhoneChannels = useMemo(
+    () => normaliseChannels((myClub as any)?.booking_confirm_channels, msgChannelsAllowed)
+      .filter((ch) => ch === "sms" || ch === "whatsapp"),
+    [(myClub as any)?.booking_confirm_channels, msgChannelsAllowed],
   );
   const visitorFee = Number((myClub as any)?.visitor_booking_fee ?? 0);
   // Visitors pay through their visitor pass, not a per-booking court fee.
@@ -1702,48 +1690,32 @@ export default function Bookings() {
         }
       }
 
-      // Store this member's confirmation / reminder choices on the booking so
-      // the nightly reminder job knows when and how to message them.
       const bookingRowId = (created as any)?.id || bookingId;
-      try {
-        saveBookingPref({
-          channels: bookingDialog.notifyChannels,
-          reminderHours: bookingDialog.reminderHours,
-          confirm: bookingDialog.confirmNow,
-        });
-        await fromExt("bookings")
-          .update({
-            notify_channels: bookingDialog.notifyChannels,
-            reminder_hours: bookingDialog.reminderHours,
-          })
-          .eq("id", bookingRowId);
-      } catch (e: any) {
-        console.error("Failed to save booking reminder settings:", e);
-      }
 
       const opponent = bookingDialog.opponentId
         ? (availablePlayers || []).find((p: any) => p.id === bookingDialog.opponentId) || null
         : null;
 
-      // Booking confirmation to the booker and (when a member) the 2nd player.
-      if (bookingDialog.confirmNow && bookingClubId) {
+      // Confirmation follows the club's Booking rules. In-app and email go to
+      // both players from the database; SMS / WhatsApp are sent here.
+      if (clubConfirmOn && clubConfirmPhoneChannels.length && bookingClubId) {
         const courtName = courtsData?.find((c: any) => c.id === bookingDialog.courtId)?.name
           || "your court";
         const text = `Your court booking is confirmed: ${courtName} on ${dateStr} at ${bookingDialog.time}–${endTime}.`;
         try {
           await sendBookingMessage({
             clubId: bookingClubId,
-            channels: bookingDialog.notifyChannels,
+            channels: clubConfirmPhoneChannels,
             kind: "confirmation",
             title: "Court booking confirmed",
             text,
             url: "/bookings",
             targets: [
               onBehalf
-                ? { userId: bookingUserId || null, phone: null }
-                : { userId: user?.id || null, phone: (me as any)?.phone || null },
+                ? { memberId: bookingMemberId || null, phone: null }
+                : { memberId: activeMember?.id || null, phone: (me as any)?.phone || null },
               ...(opponent
-                ? [{ userId: (opponent as any).userId || null, phone: (opponent as any).phone || null }]
+                ? [{ memberId: (opponent as any).memberId || null, phone: (opponent as any).phone || null }]
                 : []),
             ],
           });
@@ -2697,21 +2669,11 @@ export default function Bookings() {
                                 if (mins > 0) prefillDuration = mins as any;
                               }
                             }
-                            {
-                              const pref = loadBookingPref({
-                                channels: clubMsgChannels,
-                                reminderHours: clubRemindOn ? clubRemindHours : 0,
-                                confirm: clubConfirmOn,
-                              });
-                              setBookingDialog({
-                                courtId, time, opponentId: "", guestName: "", playerMode: "none",
-                                isFriendly: true, duration: prefillDuration,
-                                lightsOn: lightsIntegrationEnabled, lightFeeSplit: "booker",
-                                notifyChannels: normaliseChannels(pref.channels, msgChannelsAllowed),
-                                reminderHours: pref.reminderHours,
-                                confirmNow: pref.confirm,
-                              });
-                            }
+                            setBookingDialog({
+                              courtId, time, opponentId: "", guestName: "", playerMode: "none",
+                              isFriendly: true, duration: prefillDuration,
+                              lightsOn: lightsIntegrationEnabled, lightFeeSplit: "booker",
+                            });
                           }}
                         >
                           {isPeak && <PeakTimeIndicator />}
@@ -3708,86 +3670,6 @@ export default function Bookings() {
                 </div>
               )}
 
-              {/* Confirmation + reminder for this booking */}
-              <div className="space-y-2 rounded-xl border p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <Label className="text-xs font-semibold">Confirm this booking to me</Label>
-                  <Switch
-                    checked={bookingDialog.confirmNow}
-                    onCheckedChange={(v) => setBookingDialog((s) => s ? { ...s, confirmNow: v } : s)}
-                  />
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor="booking-remind-me" className="text-xs font-semibold">Remind me</Label>
-                  <Switch
-                    id="booking-remind-me"
-                    checked={bookingDialog.reminderHours > 0}
-                    onCheckedChange={(enabled) => {
-                      setBookingDialog((s) => s ? { ...s, reminderHours: enabled ? 24 : 0 } : s);
-                      setReminderOptionsOpen(enabled);
-                    }}
-                  />
-                </div>
-                {(bookingDialog.confirmNow || bookingDialog.reminderHours > 0) && (
-                  <Popover open={reminderOptionsOpen} onOpenChange={setReminderOptionsOpen}>
-                    <PopoverTrigger asChild>
-                      <Button variant="outline" className="h-auto min-h-9 w-full justify-between gap-2 text-xs" aria-label="Edit booking message options">
-                        <span className="truncate">
-                          {bookingDialog.reminderHours > 0 ? `${bookingDialog.reminderHours} hours before · ` : "Send via "}
-                          {bookingDialog.notifyChannels.map((ch) => BOOKING_CHANNEL_LABELS[ch]).join(", ")}
-                        </span>
-                        <ChevronsUpDown className="h-3.5 w-3.5 shrink-0" />
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent align="start" collisionPadding={12} className="w-[min(280px,calc(100vw-24px))] space-y-3 p-3">
-                      {bookingDialog.reminderHours > 0 && (
-                        <div className="space-y-1">
-                          <Label htmlFor="booking-reminder-hours" className="text-xs">Hours before</Label>
-                          <Select value={String(bookingDialog.reminderHours)} onValueChange={(value) => setBookingDialog((s) => s ? { ...s, reminderHours: Number(value) } : s)}>
-                            <SelectTrigger id="booking-reminder-hours"><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                              {Array.from(new Set([...REMINDER_HOUR_OPTIONS.filter((h) => h > 0), bookingDialog.reminderHours])).sort((a, b) => a - b).map((h) => (
-                                <SelectItem key={h} value={String(h)}>{h} hours before</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                      )}
-                      <div className="space-y-1">
-                        <Label className="text-xs">Send via</Label>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="outline" className="w-full justify-between text-xs" aria-label="Reminder delivery method">
-                              <span className="truncate">{bookingDialog.notifyChannels.map((ch) => BOOKING_CHANNEL_LABELS[ch]).join(", ")}</span>
-                              <ChevronsUpDown className="h-3.5 w-3.5 shrink-0" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="start" collisionPadding={12}>
-                            {msgChannelsAllowed.map((ch) => (
-                              <DropdownMenuCheckboxItem
-                                key={ch}
-                                checked={bookingDialog.notifyChannels.includes(ch)}
-                                onSelect={(event) => event.preventDefault()}
-                                onCheckedChange={() => setBookingDialog((s) => {
-                                  if (!s) return s;
-                                  const next = s.notifyChannels.includes(ch) ? s.notifyChannels.filter((c) => c !== ch) : [...s.notifyChannels, ch];
-                                  return { ...s, notifyChannels: next.length ? next : s.notifyChannels };
-                                })}
-                              >
-                                {BOOKING_CHANNEL_LABELS[ch]}
-                              </DropdownMenuCheckboxItem>
-                            ))}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                      <Button className="w-full" size="sm" onClick={() => setReminderOptionsOpen(false)}>Done</Button>
-                    </PopoverContent>
-                  </Popover>
-                )}
-                <p className="text-[10px] text-muted-foreground">
-                  Your 2nd player gets the same messages on their own saved preference.
-                </p>
-              </div>
             </div>
           )}
           <DialogFooter>

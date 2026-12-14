@@ -4831,6 +4831,13 @@
       "when": 1797258843352,
       "tag": "0689_family_each_member_invoiced",
       "breakpoints": true
+    },
+    {
+      "idx": 690,
+      "version": "7",
+      "when": 1797280095638,
+      "tag": "0690_booking_messages_follow_club_setup",
+      "breakpoints": true
     }
   ]
 }

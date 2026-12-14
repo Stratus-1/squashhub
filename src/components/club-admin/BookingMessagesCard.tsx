@@ -96,8 +96,8 @@ export function BookingMessagesCard({ club }: { club: Club }) {
         <div>
           <h3 className="font-semibold text-sm">Booking messages</h3>
           <p className="text-xs text-muted-foreground">
-            How members are told about their court bookings. Each member can change this for their own
-            booking when they book.
+            How members are told about their court bookings. These settings apply to every booking and
+            go to both players; members cannot change them when they book.
           </p>
         </div>
 
@@ -121,7 +121,7 @@ export function BookingMessagesCard({ club }: { club: Club }) {
           <div className="flex items-center justify-between gap-2">
             <div>
               <Label className="text-xs font-semibold">Reminder before the booking</Label>
-              <p className="text-[11px] text-muted-foreground">Default timing for everyone at this club.</p>
+              <p className="text-[11px] text-muted-foreground">Sent to the booker and the opponent.</p>
             </div>
             <Switch
               checked={form.remindOn}

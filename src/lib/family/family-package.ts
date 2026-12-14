@@ -26,6 +26,7 @@ export interface FamilyCategory {
   family_allowed_relationships?: string[] | null;
   family_dependent_max_age?: number | null;
   family_additional_category_id?: string | null;
+  family_spouse_category_id?: string | null;
   pro_rate?: boolean | null;
 }
 

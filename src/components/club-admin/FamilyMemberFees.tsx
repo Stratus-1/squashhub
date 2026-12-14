@@ -17,6 +17,9 @@ const FIELDS = [
 type FieldKey = (typeof FIELDS)[number]["key"];
 type Row = Record<FieldKey, string | null>;
 
+const isDual = (category: { name: string }) => /^dual\b/i.test(category.name.trim());
+const dualSecond = (category: { name: string }) => /^dual\s+second\b/i.test(category.name.trim());
+
 /** Per package: which membership type each kind of family member gets, and the club's choice of who pays. */
 export function FamilyMemberFees({ clubId, categories, canChange, money }: {
   clubId: string; categories: any[]; canChange: boolean; money: (n: number) => string;
@@ -49,7 +52,16 @@ export function FamilyMemberFees({ clubId, categories, canChange, money }: {
     setSaving(true);
     try {
       for (const p of packages) {
-        const { error } = await fromExt("member_fee_categories").update(rows[p.id] as any).eq("id", p.id);
+        // Save only fields edited in this package, never the neighbouring package.
+        const changes = Object.fromEntries(FIELDS
+          .filter((f) => !isDual(p) || f.key === "family_spouse_category_id")
+          .filter((f) => (rows[p.id]?.[f.key] ?? null) !== (p[f.key] ?? null))
+          .map((f) => [f.key, rows[p.id]?.[f.key] ?? null]));
+        if (Object.keys(changes).length === 0) continue;
+        if (isDual(p) && !categories.some((c) => dualSecond(c) && c.id === changes.family_spouse_category_id)) {
+          throw new Error("Choose Dual Second for the Dual partner");
+        }
+        const { error } = await fromExt("member_fee_categories").update(changes as any).eq("id", p.id);
         if (error) throw error;
       }
       if (effMode !== savedMode) {
@@ -85,21 +97,22 @@ export function FamilyMemberFees({ clubId, categories, canChange, money }: {
       </div>
 
       <div className="space-y-2">
-        <p className="text-xs font-medium">Membership type for each kind of family member</p>
-        <p className="text-[11px] text-muted-foreground">Leave on “Additional Family Member fee” to use the fee chosen above. A member added to a family gets the type for his relationship.</p>
+        <p className="text-xs font-medium">Membership types for Dual and Family packages</p>
+        <p className="text-[11px] text-muted-foreground">Each package has its own choices. Dual is for the main member and one partner only. Family includes the partner and children.</p>
         {packages.map((p) => (
-          <div key={p.id} className="rounded-md border p-2 space-y-2">
+          <section key={p.id} aria-label={`${p.name} member fees`} className="rounded-md border p-2 space-y-2">
             <p className="text-xs font-medium">{p.name} — {money(p.annual_fee)}</p>
-            <div className="grid gap-2 md:grid-cols-4">
-              {FIELDS.map((f) => (
+            {isDual(p) && <p className="text-[11px] text-muted-foreground">Dual Principle + Dual Second. No children or other family members in this package.</p>}
+            <div className={isDual(p) ? "max-w-sm" : "grid gap-2 md:grid-cols-4"}>
+              {FIELDS.filter((f) => !isDual(p) || f.key === "family_spouse_category_id").map((f) => (
                 <div key={f.key} className="space-y-1">
                   <Label className="text-[11px]" htmlFor={`${p.id}-${f.key}`}>{f.label}</Label>
-                  <Select disabled={!canChange} value={rows[p.id]?.[f.key] ?? SAME}
+                  <Select disabled={!canChange} value={isDual(p) && !categories.some((c) => dualSecond(c) && c.id === rows[p.id]?.[f.key]) ? SAME : rows[p.id]?.[f.key] ?? SAME}
                     onValueChange={(v) => { setDirty(true); setRows((r) => ({ ...r, [p.id]: { ...r[p.id], [f.key]: v === SAME ? null : v } })); }}>
                     <SelectTrigger id={`${p.id}-${f.key}`} className="h-8 text-xs"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value={SAME}>{f.key === "family_next_child_category_id" ? "Same as first child" : "Additional Family Member fee"}</SelectItem>
-                      {categories.filter((c) => c.id !== p.id && c.family_role !== "primary").map((c) => (
+                      <SelectItem value={SAME} disabled={isDual(p)}>{isDual(p) ? "Choose Dual Second" : f.key === "family_next_child_category_id" ? "Same as first child" : "Additional Family Member fee"}</SelectItem>
+                      {categories.filter((c) => c.id !== p.id && c.family_role !== "primary" && (isDual(p) ? dualSecond(c) : !isDual(c))).map((c) => (
                         <SelectItem key={c.id} value={c.id}>{c.name} — {money(c.annual_fee)}</SelectItem>
                       ))}
                     </SelectContent>
@@ -107,7 +120,7 @@ export function FamilyMemberFees({ clubId, categories, canChange, money }: {
                 </div>
               ))}
             </div>
-          </div>
+          </section>
         ))}
       </div>
       <div className="flex justify-end">

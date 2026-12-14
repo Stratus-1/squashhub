@@ -200,7 +200,7 @@ export function FamilyPackageCard({ clubId }: { clubId: string }) {
           <h3 className="font-semibold text-sm">Family package</h3>
           <p className="text-xs text-muted-foreground">
             {hasPrimary
-              ? `Pick which of your fees is the ${FAMILY_PRIMARY_LABEL} and which is the ${FAMILY_ADDITIONAL_LABEL}. The names are the same at every club — your amounts stay exactly as they are.`
+              ? "Choose the main Family package here. Set the partner and children's membership types once, in the package choices below. Your amounts stay unchanged."
               : `Only if your club offers a family option: choose which fee is the ${FAMILY_PRIMARY_LABEL}. Otherwise leave this as Not set.`}
           </p>
         </div>
@@ -218,7 +218,7 @@ export function FamilyPackageCard({ clubId }: { clubId: string }) {
           </Select>
         </div>
         {hasPrimary && (<>
-        <div className="space-y-1">
+        {!current?.family_spouse_category_id && <div className="space-y-1">
           <Label className="text-xs">{FAMILY_ADDITIONAL_LABEL} fee</Label>
           <Select disabled={!canChange} value={effAdditional || NONE} onValueChange={(v) => { startEdit(); setAdditionalId(v === NONE ? "" : v); }}>
             <SelectTrigger className="h-9"><SelectValue placeholder="Not set" /></SelectTrigger>
@@ -227,7 +227,7 @@ export function FamilyPackageCard({ clubId }: { clubId: string }) {
               {options.map((o) => <SelectItem key={o.id} value={o.id}>{o.label}</SelectItem>)}
             </SelectContent>
           </Select>
-        </div>
+        </div>}
         <div className="space-y-1">
           <Label className="text-xs">Additional members included (blank = no limit)</Label>
           <Input disabled={!canChange} type="number" min={0} className="h-9" value={effMax}
@@ -268,8 +268,7 @@ export function FamilyPackageCard({ clubId }: { clubId: string }) {
           <div className="space-y-1">
             <Label className="text-xs">Other fees that may also add family members (optional)</Label>
             <p className="text-[11px] text-muted-foreground">
-              E.g. Honorary or longstanding members — free categories are listed too. They use the same rules and{" "}
-              {FAMILY_ADDITIONAL_LABEL} fee as above. Visitors and the {FAMILY_ADDITIONAL_LABEL} fee itself are never listed.
+              Tick other main membership types that may link people. Each selected package has its own partner/member choices below. Visitors and the additional-member fee itself are never listed.
             </p>
             <div className="flex flex-wrap gap-4 pt-1">
               {candidates.map((c) => (

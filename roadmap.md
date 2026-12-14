@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Simplify Fees: Dual Principle offers only Dual Second; package edits are isolated and the configured Family partner fee is selected only below. Fifteen focused tests and signed-in Durbanville choices/duplicate-label checks pass; no saved settings changed. Screens need publishing.
 - [x] Families / Dual linking prompts: protected-address lookup corrected using the existing private-field RPC; all unlinked package members shown even without a confident surname match, with explicit Choose link and visible load errors. Eight focused tests and real signed-in Durbanville review/selection checks pass; no links, fees or permissions changed. UI needs publishing.
 - [x] Sent Willem-approved note to Theo Engelbrecht about Vanessa Solomon's password-reset email, without any reset/account link; delivery record confirms one sent at 11:22:58 UTC, zero failed/skipped.
 - [x] Theo follow-up superseded by Willem's request to remove Vanessa's login so she can register again; no second email or account link sent.

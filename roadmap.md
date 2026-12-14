@@ -585,3 +585,8 @@
 - [x] Compare the Uitsig club list (11 Dec 2026) with SquashHub; spreadsheet in Files.
 - [x] GoBook number matching also requires a matching name; wrong Durbanville link (Christopher Rabie) removed.
 - [ ] Put Christian Reeve (3894), Elmien Brink (3895), Yolandi Strydom (3896) and Johann Snijder (3876) on their club-list numbers (waits on Willem's choice for the members now holding 3894–3896).
+
+## Durbanville list of 14 Dec 2026 (waiting on Willem)
+- Done: opening balances removed (all member accounts zero, audited); 12 new members imported.
+- Waiting: fee invoices raised 14 Dec (254 renewal invoices 2027, Theo Engelbrecht's emailed one and a manual R2,250 bill) - remove or keep?
+- Waiting: four club-list numbers held by other people in SquashHub (14626-14631); Dale Adams, Andre Smit, Jarred Coppin, Cameron Garvey not yet imported; Christopher Rabie 13342 vs Vanessa Rabie; Richard Beck and Toni-Lee van Niekerk not on the club list; duplicate pending application for Morne Grove; Henry Smit's number 190000.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { relationshipForCategory, suggestFamilies } from "@/lib/family/family-suggestions";
+import { relationshipForCategory, suggestFamilies, unlinkedPackageMembers } from "@/lib/family/family-suggestions";
 
 const cats = [
   { id: "fam", family_role: "primary", family_additional_category_id: "second", family_spouse_category_id: "second", family_child_category_id: "jnr1", family_next_child_category_id: "jnr2" },
@@ -8,6 +8,22 @@ const cats = [
 ];
 
 describe("suggested families (admin confirms each one)", () => {
+  it("shows Dual members needing links even with different surnames", () => {
+    const members = [{ id: "p", name: "Jan Botha", fee_category_id: "dual" }, { id: "s", name: "Anna Nel", fee_category_id: "dual2" }, { id: "x", name: "Piet Nel", fee_category_id: "adult" }];
+    expect(suggestFamilies(members, cats, new Set())).toEqual([]);
+    expect(unlinkedPackageMembers(members, cats, new Set()).map((m) => m.id)).toEqual(["p", "s"]);
+  });
+
+  it("keeps ambiguous Dual partners in the review without guessing their main member", () => {
+    const members = [{ id: "p1", name: "Jan Botha", fee_category_id: "dual" }, { id: "p2", name: "Piet Botha", fee_category_id: "dual" }, { id: "s", name: "Anna Botha", fee_category_id: "dual2" }];
+    expect(suggestFamilies(members, cats, new Set())).toEqual([]);
+    expect(unlinkedPackageMembers(members, cats, new Set()).map((m) => m.id)).toEqual(["p1", "p2", "s"]);
+  });
+
+  it("excludes linked members and includes every configured family child type", () => {
+    const members = [{ id: "p", name: "Jan Botha", fee_category_id: "fam" }, { id: "s", name: "Sara Botha", fee_category_id: "second" }, { id: "c1", name: "One Botha", fee_category_id: "jnr1" }, { id: "c2", name: "Two Botha", fee_category_id: "jnr2" }];
+    expect(unlinkedPackageMembers(members, cats, new Set(["p", "s"])).map((m) => m.id)).toEqual(["c1", "c2"]);
+  });
   it("reads the relationship from the membership type of the package", () => {
     expect(relationshipForCategory(cats[0], "second")).toBe("spouse");
     expect(relationshipForCategory(cats[0], "jnr2")).toBe("child");

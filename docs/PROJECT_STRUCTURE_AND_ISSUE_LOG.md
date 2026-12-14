@@ -1393,6 +1393,12 @@ using validated callback parameters. Never create or require one whitelist entry
 
 ## 4. Issue log
 
+### 2026-12-14 — Families omitted Dual linking prompts
+- **Symptom:** Opening Members → Families did not prompt administrators to link Dual members.
+- **Finding:** The Families query selected the protected `club_members.address` column directly and failed with permission denied, while the screen presented the failure as an empty list. Confident suggestions also omitted different-surname and ambiguous partners.
+- **Fix:** Read addresses through the existing authorised `club_member_private_fields` RPC, paginate public member columns, show failed loads explicitly, and list every unlinked configured Family/Dual package member with Choose link. Existing family-group primaries count as linked. No automatic links, changed permissions or live member writes.
+- **Guard:** Eight focused suggestion/review tests pass. Signed-in Durbanville browser check showed all 18 unlinked Dual members, including ambiguous/different-surname partners; choosing a primary leaves the partner blank, choosing a secondary preserves its fee category and requires an explicit main member. No link saved. The separate pending-applications panel still reports an unrelated read-permission error.
+
 ### 2026-12-12 — Personal dashboard event visibility
 - **Symptom:** Dashboard Club Events showed invitation-only events to unrelated members.
 - **Finding:** Both dashboard layouts used the shared club-wide Events list without checking the selected member’s invitation.

@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Families / Dual linking prompts: protected-address lookup corrected using the existing private-field RPC; all unlinked package members shown even without a confident surname match, with explicit Choose link and visible load errors. Eight focused tests and real signed-in Durbanville review/selection checks pass; no links, fees or permissions changed. UI needs publishing.
 - [x] Sent Willem-approved note to Theo Engelbrecht about Vanessa Solomon's password-reset email, without any reset/account link; delivery record confirms one sent at 11:22:58 UTC, zero failed/skipped.
 - [x] Theo follow-up superseded by Willem's request to remove Vanessa's login so she can register again; no second email or account link sent.
 - [x] Removed only Vanessa Solomon's Durbanville login (auth user 18fc4d48-8042-4f4a-968e-a59f577f3e96); member d432ff7b-d338-4fc0-b023-28a1126cc329 remains active with person, email and number 13260, automatically unlinked and audit a4d5e846-14b5-43aa-9a87-066806abff9a. Auth/profile absent and her email matches only this unclaimed member; she must complete registration herself.

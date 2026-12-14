@@ -43,6 +43,13 @@ export function relationshipForCategory(pkg: SuggestCategory, categoryId?: strin
   return null;
 }
 
+/** Every unlinked package member needs review, even when no safe pairing can be suggested. */
+export function unlinkedPackageMembers(members: SuggestMember[], categories: SuggestCategory[], linkedIds: Set<string>): SuggestMember[] {
+  const packages = categories.filter((c) => c.family_role === "primary");
+  return members.filter((m) => !linkedIds.has(m.id) && packages.some((p) =>
+    m.fee_category_id === p.id || relationshipForCategory(p, m.fee_category_id) !== null));
+}
+
 export function suggestFamilies(members: SuggestMember[], categories: SuggestCategory[], linkedIds: Set<string>): FamilySuggestion[] {
   const catById = new Map(categories.map((c) => [c.id, c]));
   const isPackage = (m: SuggestMember) => catById.get(m.fee_category_id || "")?.family_role === "primary";

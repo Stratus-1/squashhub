@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { fromExt } from "@/lib/supabase-ext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { suggestFamilies, relationshipForCategory, type FamilyRelationship } from "@/lib/family/family-suggestions";
+import { suggestFamilies, relationshipForCategory, unlinkedPackageMembers, type FamilyRelationship } from "@/lib/family/family-suggestions";
 
 const REL_LABEL: Record<string, string> = { spouse: "Spouse / partner", child: "Child / dependent", other: "Other family member", primary: "Main member" };
 const selectCls = "flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs";
@@ -22,23 +22,37 @@ export function FamiliesDialog({ clubId, open, onOpenChange }: { clubId: string;
   const [busy, setBusy] = useState(false);
   const [relOverride, setRelOverride] = useState<Record<string, FamilyRelationship>>({});
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["families-admin", clubId],
     enabled: open && !!clubId,
     queryFn: async () => {
-      const [m, c, g, club] = await Promise.all([
-        fromExt("club_members").select("id, name, email, phone, address, fee_category_id, status, role, club_member_number").eq("club_id", clubId).order("name").limit(5000),
+      const loadMembers = async () => {
+        const all: any[] = [];
+        for (;;) {
+          const page = await fromExt("club_members").select("id, name, email, phone, fee_category_id, status, role, club_member_number").eq("club_id", clubId).order("name").order("id").range(all.length, all.length + 499);
+          if (page.error) throw page.error;
+          if (!page.data?.length) break;
+          all.push(...page.data);
+        }
+        return all;
+      };
+      const [m, c, g, club, privateFields] = await Promise.all([
+        loadMembers(),
         fromExt("member_fee_categories").select("id, name, annual_fee, active, family_role, family_additional_category_id, family_spouse_category_id, family_child_category_id, family_next_child_category_id, family_other_category_id").eq("club_id", clubId).order("sort_order"),
         fromExt("club_family_groups").select("id, primary_member_id, status").eq("club_id", clubId).eq("status", "active"),
         fromExt("clubs").select("family_billing_mode").eq("id", clubId).maybeSingle(),
+        (supabase as any).rpc("club_member_private_fields", { _club_id: clubId }),
       ]);
-      if (m.error) throw m.error; if (c.error) throw c.error; if (g.error) throw g.error;
+      if (c.error) throw c.error; if (g.error) throw g.error; if (club.error) throw club.error; if (privateFields.error) throw privateFields.error;
+      const addresses = new Map((privateFields.data || []).map((r: any) => [r.member_id, r.address]));
       const groupIds = (g.data || []).map((x: any) => x.id);
-      const rows = groupIds.length
-        ? ((await fromExt("club_family_members").select("id, family_group_id, club_member_id, relationship, status").in("family_group_id", groupIds).neq("status", "removed")).data || [])
-        : [];
+      const familyRows = groupIds.length
+        ? await fromExt("club_family_members").select("id, family_group_id, club_member_id, relationship, status").in("family_group_id", groupIds).neq("status", "removed")
+        : { data: [], error: null };
+      if (familyRows.error) throw familyRows.error;
+      const rows = familyRows.data || [];
       return {
-        members: ((m.data || []) as any[]).filter((x) => (x.status || "active") !== "resigned" && x.role !== "visitor" && x.role !== "staff"),
+        members: m.filter((x) => (x.status || "active") !== "resigned" && x.role !== "visitor" && x.role !== "staff").map((x) => ({ ...x, address: addresses.get(x.id) || null })),
         categories: (c.data || []) as any[], groups: (g.data || []) as any[], rows: rows as any[],
         mode: (club.data?.family_billing_mode as string) || "primary_pays",
       };
@@ -49,12 +63,16 @@ export function FamiliesDialog({ clubId, open, onOpenChange }: { clubId: string;
   const categories = data?.categories ?? [];
   const memberById = useMemo(() => new Map(members.map((m: any) => [m.id, m])), [members]);
   const catById = useMemo(() => new Map(categories.map((c: any) => [c.id, c])), [categories]);
-  const linkedIds = useMemo(() => new Set<string>((data?.rows ?? []).map((r: any) => r.club_member_id)), [data]);
+  const linkedIds = useMemo(() => new Set<string>([
+    ...(data?.rows ?? []).map((r: any) => r.club_member_id),
+    ...(data?.groups ?? []).map((g: any) => g.primary_member_id),
+  ]), [data]);
   const packageMembers = members.filter((m: any) => catById.get(m.fee_category_id)?.family_role === "primary");
   const families = (data?.groups ?? [])
     .map((g: any) => ({ ...g, rows: (data?.rows ?? []).filter((r: any) => r.family_group_id === g.id && r.club_member_id !== g.primary_member_id) }))
     .filter((g: any) => g.rows.length > 0);
   const suggestions = useMemo(() => suggestFamilies(members, categories, linkedIds), [members, categories, linkedIds]);
+  const needsLinking = useMemo(() => unlinkedPackageMembers(members, categories, linkedIds), [members, categories, linkedIds]);
   const catName = (id?: string | null) => catById.get(id || "")?.name || "No membership type";
 
   const refresh = () => {
@@ -99,7 +117,12 @@ export function FamiliesDialog({ clubId, open, onOpenChange }: { clubId: string;
           </DialogDescription>
         </DialogHeader>
 
-        {isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : (
+        {isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : isError ? (
+          <div role="alert" className="space-y-2">
+            <p>Could not load families. No linking information is available yet.</p>
+            <Button variant="outline" size="sm" onClick={() => refetch()}>Try again</Button>
+          </div>
+        ) : (
           <div className="space-y-5 text-[13px]">
             <section className="space-y-2" aria-label="Link a member">
               <h3 className="font-semibold text-sm">Link a member to a family</h3>
@@ -142,6 +165,27 @@ export function FamiliesDialog({ clubId, open, onOpenChange }: { clubId: string;
                   </div>
                 </div>
               )}
+            </section>
+
+            <section className="space-y-2" aria-label="Family and Dual members needing links">
+              <h3 className="font-semibold text-sm">Family / Dual members needing links ({needsLinking.length})</h3>
+              <p className="text-xs text-muted-foreground">Every unlinked package member appears here, even with a different surname or more than one possible partner. Choose the correct main member and partner above; nothing is linked automatically.</p>
+              {needsLinking.length === 0 && <p className="text-xs text-muted-foreground">All package members are linked.</p>}
+              {needsLinking.map((m) => {
+                const isPrimary = catById.get(m.fee_category_id || "")?.family_role === "primary";
+                return <div key={m.id} className="flex flex-wrap items-center gap-2 rounded-md border p-2">
+                  <span className="flex-1 min-w-[180px]">{m.name} <span className="text-muted-foreground">· {catName(m.fee_category_id)}</span></span>
+                  <Button size="sm" variant="outline" className="h-7 text-xs" aria-label={`Choose link for ${m.name}`}
+                    onClick={() => {
+                      setPrimaryId(isPrimary ? m.id : "");
+                      setMemberId(isPrimary ? "" : m.id);
+                      setCategoryId(isPrimary ? "" : m.fee_category_id || "");
+                      const possible = categories.filter((p: any) => p.family_role === "primary").map((p: any) => relationshipForCategory(p, m.fee_category_id)).filter(Boolean);
+                      setRelationship(possible[0] || "spouse");
+                      document.getElementById(isPrimary ? "fam-member" : "fam-primary")?.focus();
+                    }}>Choose link</Button>
+                </div>;
+              })}
             </section>
 
             <section className="space-y-2" aria-label="Suggested families">

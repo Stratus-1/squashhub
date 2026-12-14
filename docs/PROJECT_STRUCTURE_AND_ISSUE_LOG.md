@@ -6114,3 +6114,6 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Reminders: `reminders` function still has booking reminders off and runs daily at 04:00 UTC; activation waits on the owner's choice of clubs.
 - Verified: build OK; signed-in Riverside booking pop-up shows no switches (nothing booked). No real booking made at a club with confirmations on.
 - 14 Dec (later): reminder sender rebuilt per the club row (both players, once per booking, `only: bookings` mode for an hourly run); `booking_reminder_enabled` set false at all clubs except Uitsig and Durbanville and default false; sending held behind app setting `booking_reminders_live` until Willem approves the test email. 4 timing/recipient tests pass. Hourly schedule not created yet.
+
+### 14 Dec 2026 — Same-day peak booking switch
+- New club switch `peak_limit_off_same_day` (Courts → Booking rules, off everywhere): bookings for today skip the peak-hour cap, daily total still applies. Applied in the booking trigger, both Player app checks, the GoBook pre-check and the web screen; Player club context gains the key. 5 cap tests pass; Riverside admin screen shows the switch off. No real same-day booking made with the switch on.

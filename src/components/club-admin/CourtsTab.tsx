@@ -133,6 +133,7 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
     peak_day_overrides: ((club as any).peak_day_overrides ?? {}) as PeakOverrides,
     max_bookings_per_day: (club as any).max_bookings_per_day ?? 4,
     block_back_to_back_bookings: !!(club as any).block_back_to_back_bookings,
+    peak_limit_off_same_day: !!(club as any).peak_limit_off_same_day,
     allow_simultaneous_court_bookings: !!(club as any).allow_simultaneous_court_bookings,
     max_member_events_per_month: memberEventsPerMonth(club as any),
     max_member_event_occurrences: memberEventOccurrences(club as any),
@@ -152,12 +153,13 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
       peak_day_overrides: ((club as any).peak_day_overrides ?? {}) as PeakOverrides,
       max_bookings_per_day: (club as any).max_bookings_per_day ?? 4,
     block_back_to_back_bookings: !!(club as any).block_back_to_back_bookings,
+    peak_limit_off_same_day: !!(club as any).peak_limit_off_same_day,
     allow_simultaneous_court_bookings: !!(club as any).allow_simultaneous_court_bookings,
       max_member_events_per_month: memberEventsPerMonth(club as any),
       max_member_event_occurrences: memberEventOccurrences(club as any),
       booking_days_ahead: bookingDaysAhead(club as any),
     });
-  }, [club.id, club.booking_slot_minutes, (club as any).booking_open_time, (club as any).booking_last_slot_time, club.peak_weekday_start, club.peak_weekday_end, club.peak_weekend_start, club.peak_weekend_end, club.max_peak_bookings_per_day, JSON.stringify((club as any).peak_day_overrides ?? {}), (club as any).max_bookings_per_day, (club as any).max_member_events_per_month, (club as any).booking_days_ahead, (club as any).allow_simultaneous_court_bookings]);
+  }, [club.id, (club as any).peak_limit_off_same_day, club.booking_slot_minutes, (club as any).booking_open_time, (club as any).booking_last_slot_time, club.peak_weekday_start, club.peak_weekday_end, club.peak_weekend_start, club.peak_weekend_end, club.max_peak_bookings_per_day, JSON.stringify((club as any).peak_day_overrides ?? {}), (club as any).max_bookings_per_day, (club as any).max_member_events_per_month, (club as any).booking_days_ahead, (club as any).allow_simultaneous_court_bookings]);
 
   const handleSaveRules = async (onDone?: () => void) => {
     if (rulesForm.booking_last_slot_time <= rulesForm.booking_open_time) {
@@ -173,6 +175,7 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
         max_peak_bookings_per_day: rulesForm.max_peak_bookings_per_day,
         max_bookings_per_day: rulesForm.max_bookings_per_day,
         block_back_to_back_bookings: rulesForm.block_back_to_back_bookings,
+        peak_limit_off_same_day: rulesForm.peak_limit_off_same_day,
         allow_simultaneous_court_bookings: rulesForm.allow_simultaneous_court_bookings,
         max_member_events_per_month: rulesForm.max_member_events_per_month,
         max_member_event_occurrences: rulesForm.max_member_event_occurrences,
@@ -197,6 +200,7 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
       peak_day_overrides: ((club as any).peak_day_overrides ?? {}) as PeakOverrides,
       max_bookings_per_day: (club as any).max_bookings_per_day ?? 4,
     block_back_to_back_bookings: !!(club as any).block_back_to_back_bookings,
+    peak_limit_off_same_day: !!(club as any).peak_limit_off_same_day,
     allow_simultaneous_court_bookings: !!(club as any).allow_simultaneous_court_bookings,
       max_member_events_per_month: memberEventsPerMonth(club as any),
       max_member_event_occurrences: memberEventOccurrences(club as any),
@@ -379,6 +383,22 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
                 <p className="text-[10px] text-muted-foreground">Limit during peak hours only.</p>
               </div>
             </div>
+
+            <label className="flex items-start gap-2 pt-1 cursor-pointer">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={rulesForm.peak_limit_off_same_day}
+                onChange={e => setRulesForm(p => ({ ...p, peak_limit_off_same_day: e.target.checked }))}
+              />
+              <span className="text-[11px] leading-tight">
+                No peak limit for bookings made on the day
+                <span className="block text-[10px] text-muted-foreground">
+                  When the booking is for today, a member may book any number of peak-hour slots, up to the
+                  total bookings per day. Bookings for later days keep the peak limit.
+                </span>
+              </span>
+            </label>
 
             <label className="flex items-start gap-2 pt-1 cursor-pointer">
               <input

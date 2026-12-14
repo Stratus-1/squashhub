@@ -16,3 +16,16 @@ it("bookings_unlimited bypasses; non-peak permission does not bypass peak", () =
   expect(checkBookingCaps({ ...base, unlimited: true, start: "18:45", end: "19:30", existing })).toBeNull();
   expect(checkBookingCaps({ ...base, unlimitedNonPeak: true, start: "18:45", end: "19:30", existing })).toMatch(/Peak-hour/);
 });
+it("same-day switch: any number of peak bookings today, up to the daily total", () => {
+  const today = "2026-11-05";
+  const on = { ...base, club: { ...club, max_bookings_per_day: 3, peak_limit_off_same_day: true }, today };
+  const onePeak = [{ start_time: "17:15", end_time: "18:00" }];
+  expect(checkBookingCaps({ ...on, start: "18:45", end: "19:30", existing: onePeak })).toBeNull();
+  // Switch on but booking for another day: peak limit still applies.
+  expect(checkBookingCaps({ ...on, date: "2026-11-12", start: "18:45", end: "19:30", existing: onePeak })).toMatch(/Peak-hour/);
+  // Switch off: peak limit applies today.
+  expect(checkBookingCaps({ ...on, club: { ...club, max_bookings_per_day: 3 }, start: "18:45", end: "19:30", existing: onePeak })).toMatch(/Peak-hour/);
+  // Daily total still applies today.
+  const three = [...onePeak, { start_time: "18:00", end_time: "18:45" }, { start_time: "06:00", end_time: "06:45" }];
+  expect(checkBookingCaps({ ...on, start: "18:45", end: "19:30", existing: three })).toMatch(/Daily/);
+});

@@ -11021,6 +11021,7 @@ export type Database = {
           peak_day_overrides: NonNullable<Json>
           peak_late_cancel_allowed: boolean
           peak_late_cancel_fee: number
+          peak_limit_off_same_day: boolean
           peak_no_show_fee: number
           peak_penalties_enabled: boolean
           peak_penalties_enabled_at: string | null
@@ -11212,6 +11213,7 @@ export type Database = {
           peak_day_overrides?: NonNullable<Json>
           peak_late_cancel_allowed?: boolean
           peak_late_cancel_fee?: number
+          peak_limit_off_same_day?: boolean
           peak_no_show_fee?: number
           peak_penalties_enabled?: boolean
           peak_penalties_enabled_at?: string | null
@@ -11402,6 +11404,7 @@ export type Database = {
           peak_day_overrides?: NonNullable<Json>
           peak_late_cancel_allowed?: boolean
           peak_late_cancel_fee?: number
+          peak_limit_off_same_day?: boolean
           peak_no_show_fee?: number
           peak_penalties_enabled?: boolean
           peak_penalties_enabled_at?: string | null

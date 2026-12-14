@@ -1401,8 +1401,8 @@ export default function Bookings() {
         }
       }
 
-      // 2. Enforce peak-hour cap
-      if (isPeak) {
+      // 2. Enforce peak-hour cap (lifted for today's bookings when the club allows it)
+      if (isPeak && !((myClub as any)?.peak_limit_off_same_day && isToday(selectedDate))) {
         const peakCountFor = (memberId?: string | null, userId?: string | null) =>
           bookingsFor(memberId, userId).filter((b: any) =>
             isPeakSlot(selectedDate, String(b.start_time || ""), myClub)

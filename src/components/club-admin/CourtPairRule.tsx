@@ -24,16 +24,15 @@ export function CourtPairRule({ court }: { clubId?: string; court: { id: number;
   };
 
   return (
-    <label className="flex items-center justify-between gap-2 text-[11px]" data-testid={`court-pair-rule-${court.id}`}>
-      <span className="font-medium text-foreground">{court.name}</span>
-      <span className="flex items-center gap-1 text-muted-foreground">
-        younger than
-        <input type="number" min={1} max={119} inputMode="numeric" value={value} placeholder="–"
+    <tr className="border-t" data-testid={`court-pair-rule-${court.id}`}>
+      <td className="whitespace-nowrap px-2 py-1 text-xs font-medium">{court.name}</td>
+      <td className="px-2 py-1">
+        <input type="number" min={1} max={119} inputMode="numeric" value={value} placeholder="No rule"
           aria-label={`${court.name}: two players both younger than this age may not book together`}
           onChange={e => setValue(e.target.value)} onBlur={save} onKeyDown={e => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-          className="h-6 w-12 rounded-md border border-input bg-background px-1 text-xs text-foreground" />
-      </span>
-    </label>
+          className="h-7 w-24 rounded-md border border-input bg-background px-1.5 text-xs text-foreground disabled:opacity-100" />
+      </td>
+    </tr>
   );
 }
 
@@ -50,14 +49,22 @@ export function CourtPairRulesList({ clubId }: { clubId: string }) {
   });
   if (!courts.length) return null;
   return (
-    <div className="space-y-1 border-t pt-2" data-testid="court-pair-rules">
-      <p className="text-[11px] leading-tight">
-        Court not for two young players together
-        <span className="block text-[10px] text-muted-foreground">
-          Per court: two players who are both younger than the age may not book it together. Blank = no rule. A younger player with an older partner can still book.
-        </span>
+    <div className="space-y-1" data-testid="court-pair-rules">
+      <h4 className="text-center text-base font-extrabold uppercase tracking-wide">COURT-SPECIFIC RULES</h4>
+      <div className="overflow-x-auto rounded-lg border">
+        <table className="w-full border-collapse text-xs" data-testid="court-pair-rules-table">
+          <thead className="bg-muted/50">
+            <tr>
+              <th className="px-2 py-1.5 text-left align-bottom text-[11px] font-semibold leading-tight text-muted-foreground">Court</th>
+              <th className="px-2 py-1.5 text-left align-bottom text-[11px] font-semibold leading-tight text-muted-foreground">No booking when both players are younger than</th>
+            </tr>
+          </thead>
+          <tbody>{courts.map(c => <CourtPairRule key={c.id} court={c} />)}</tbody>
+        </table>
+      </div>
+      <p className="text-[10px] text-muted-foreground">
+        This rule uses age, not membership type. Blank = no rule. A younger player with an older partner can still book, whoever makes the booking.
       </p>
-      {courts.map(c => <CourtPairRule key={c.id} court={c} />)}
     </div>
   );
 }

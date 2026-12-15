@@ -1,3 +1,8 @@
+## 2026-12-15 — Per-court age rule presented as a booking-rules matrix
+- Willem asked whether the young-pair court rule was integrated into the membership-type matrices. It was already below them, but visually separate.
+- Presentation only: the same per-court controls now appear under a bold centred COURT-SPECIFIC RULES heading in a table with one row per court and an age column. Age rather than membership type remains authoritative; a young player with an older partner remains allowed. Existing values, save behavior and booking enforcement are unchanged.
+- Verified: seven focused booking-rule tests pass and the signed-in CSIR screen shows all four court rows and age inputs with no page errors. No setting was saved; the screen needs publishing.
+
 ## 2026-12-14 — Inactive Shelly features stayed visible at Durbanville
 - Durbanville uses GoBook/Court Manager and has Door Access and Court Lights switched off, but installed Shelly hardware still produced member-home offline warnings and a Security Door button.
 - Rule: installed hardware does not activate a member-facing feature. Dashboard access devices and the booking-banner door now follow Door Access; `club_offline_devices` omits door/light warnings while those capabilities are off; saving a relay activates only the IoT setup area, never reactivates Door Access or Court Lights. `get_club_member_config` reports no door method and withholds door Bluetooth details while Door Access is off.

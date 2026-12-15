@@ -12,6 +12,8 @@
 
 export type VisitorPassKind = "day" | "three_day" | "month";
 
+export type PassAudience = "visitor" | "temporary";
+
 export type VisitorPassStatus =
   | "pending_payment"
   | "pending_approval"
@@ -44,6 +46,10 @@ export interface VisitorPass {
   approved_at: string | null;
   fee_payment_id: string | null;
   created_at: string;
+  /** "visitor" = visitor pass; "temporary" = temporary membership period. */
+  audience?: PassAudience;
+  /** Chosen first day (club time), YYYY-MM-DD. Null = legacy pass in hours from activation. */
+  requested_start_date?: string | null;
 }
 
 export const VISITOR_PASS_KINDS: VisitorPassKind[] = ["day", "three_day", "month"];
@@ -106,9 +112,13 @@ export function visitorPassStatusLabel(
       return "Cancelled";
     case "expired":
       return "Expired";
-    case "active":
-      if (!isPassLive(pass as any, now)) return "Expired";
-      return "Active";
+    case "active": {
+      if (isPassLive(pass as any, now)) return "Active";
+      const from = (pass as any).valid_from as string | null | undefined;
+      // Approved and paid, but the chosen first day has not arrived yet.
+      if (from && new Date(from) > now && pass.valid_until && new Date(pass.valid_until) > now) return "Starts later";
+      return "Expired";
+    }
   }
   return "No visitor pass";
 }
@@ -152,4 +162,103 @@ export function visitorBookingDecision(opts: {
     return { allowed: false, reason: "Your visitor pass is not paid yet — settle it on your account to start booking." };
   }
   return { allowed: false, reason: "Your visitor pass is waiting for the club to approve it." };
+}
+
+
+// ---------------------------------------------------------------------------
+// Calendar-day periods (dated visitor passes and temporary membership).
+// Mirrors pass_period_window() / member_period_covers() in the database.
+// ---------------------------------------------------------------------------
+
+export const TEMPORARY_PERIOD_LABEL: Record<VisitorPassKind, string> = {
+  day: "1 day",
+  three_day: "3 days",
+  month: "1 month",
+};
+
+const CLUB_TZ = "Africa/Johannesburg";
+
+/** Today's date at the club, YYYY-MM-DD. */
+export function todayAtClub(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: CLUB_TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+function addDays(iso: string, n: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/**
+ * The days a period covers. `ends` is the day it is over (the "renewal" day);
+ * `lastDay` is the last day he may play.
+ * 1 day: ends the next day. 3 days: ends on the fourth day. Month: the same
+ * date next month (31 Jan runs to the last day of February).
+ */
+export function periodDates(kind: VisitorPassKind, startIso: string): { start: string; lastDay: string; ends: string } {
+  let ends: string;
+  if (kind === "day") ends = addDays(startIso, 1);
+  else if (kind === "three_day") ends = addDays(startIso, 3);
+  else {
+    const [y, m, d] = startIso.split("-").map(Number);
+    const lastOfNext = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    ends = new Date(Date.UTC(y, m, Math.min(d, lastOfNext))).toISOString().slice(0, 10);
+  }
+  return { start: startIso, lastDay: addDays(ends, -1), ends };
+}
+
+export function formatDay(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+}
+
+/** "10 Mar 2027" for one day, "10 Mar 2027 to 12 Mar 2027" otherwise. */
+export function describePeriod(kind: VisitorPassKind, startIso: string): string {
+  const p = periodDates(kind, startIso);
+  return p.start === p.lastDay ? formatDay(p.start) : `${formatDay(p.start)} to ${formatDay(p.lastDay)}`;
+}
+
+/** The start date a request may use: today or later, at most six months ahead. */
+export function startDateProblem(startIso: string, now: Date = new Date()): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startIso)) return "Choose a start date.";
+  const today = todayAtClub(now);
+  if (startIso < today) return "Choose today or a later start date.";
+  if (startIso > addDays(today, 180)) return "Choose a start date within the next six months.";
+  return null;
+}
+
+/** Whether an approved, paid period covers a court date (YYYY-MM-DD, club time). */
+export function periodCoversDate(
+  pass: Pick<VisitorPass, "status" | "valid_from" | "valid_until"> | null | undefined,
+  dateIso: string,
+  now: Date = new Date(),
+): boolean {
+  if (!pass || pass.status !== "active" || !pass.valid_from || !pass.valid_until) return false;
+  const until = new Date(pass.valid_until).getTime();
+  if (until <= now.getTime()) return false;
+  const dayStart = Date.parse(`${dateIso}T00:00:00+02:00`);
+  const dayEnd = dayStart + 24 * 60 * 60 * 1000;
+  return dayEnd > new Date(pass.valid_from).getTime() && dayStart < until;
+}
+
+/**
+ * Whether a temporary member may book a court on this date himself.
+ * The database (enforce_pass_period_booking_dates) is the authority.
+ */
+export function temporaryBookingDecision(opts: {
+  passes: Array<Pick<VisitorPass, "status" | "valid_from" | "valid_until">>;
+  dateIso: string;
+  now?: Date;
+}): VisitorBookingDecision {
+  const now = opts.now ?? new Date();
+  if (opts.passes.some((p) => periodCoversDate(p, opts.dateIso, now))) return { allowed: true };
+  if (opts.passes.some((p) => p.status === "pending_approval")) {
+    return { allowed: false, reason: "Your temporary membership is waiting for the club to approve it." };
+  }
+  if (opts.passes.some((p) => p.status === "pending_payment")) {
+    return { allowed: false, reason: "Your temporary membership is approved but not paid yet. Pay it on My Account to start booking." };
+  }
+  if (opts.passes.some((p) => p.status === "active" && p.valid_until && new Date(p.valid_until) > now)) {
+    return { allowed: false, reason: `Your temporary membership does not cover ${formatDay(opts.dateIso)}. Choose a date inside your period.` };
+  }
+  return { allowed: false, reason: "You need an approved, paid temporary membership period to book a court. Request one from your account." };
 }

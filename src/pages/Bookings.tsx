@@ -41,7 +41,7 @@ import { canWatchSlot, dayFromSearch, watchForBooking, type SlotWatch } from "@/
 import { bookingActivityKind, bookingLightFeePayer, eventSettingsForBooking } from "@/lib/bookings/booking-presentation";
 import { motion, AnimatePresence } from "framer-motion";
 import { format, addDays, subDays, getISODay, isToday, isTomorrow, isPast, parseISO } from "date-fns";
-import { gobookChangeDecision } from "@/lib/bookings/gobook-change";
+import { GOBOOK_NOT_SYNCED_LABEL, gobookChangeDecision, gobookSendOutcome, gobookSubmitMode } from "@/lib/bookings/gobook-change";
 import { canSetGobookPartner, gobookPartnerCandidates } from "@/lib/bookings/gobook-partner";
 import { canChangeBookingOpponent } from "@/lib/bookings/booking-opponent";
 import { useBookings, useCancelBooking, useCreateBooking, useCreateChallenge, useProfile, useMyBookings } from "@/hooks/use-data";
@@ -1547,14 +1547,40 @@ export default function Bookings() {
     }
 
     setSubmittingBooking(true);
+    // Decide from the club's saved settings read now, never from a cached or
+    // reduced copy: a GoBook club's booking must never be saved here only.
     // Legacy website mode books by whole hour, so it still needs 60-minute
     // slots. The official API matches GoBook's own slots by start/end time,
     // so any club slot length (30/40/45/60) can be pushed through.
-    const usingGobook =
-      !!(myClub as any)?.uses_gobook &&
-      !!activeMember?.id &&
-      (gobookApiMode || ((myClub as any)?.booking_slot_minutes ?? 60) === 60);
-    const usingGobookApi = usingGobook && gobookApiMode;
+    const onlineNow = typeof navigator === "undefined" ? true : navigator.onLine;
+    let providerClub: any = clubBooking;
+    if (onlineNow && myClub?.id) {
+      const { data: fresh, error: freshError } = await fromExt("clubs")
+        .select("external_booking_provider, uses_gobook, gobook_api_enabled, booking_slot_minutes")
+        .eq("id", myClub.id)
+        .maybeSingle();
+      if (freshError || !fresh) {
+        setSubmittingBooking(false);
+        toast.error("Could not confirm how this club books its courts. Please try again.");
+        return;
+      }
+      providerClub = fresh;
+    }
+    const submitMode = gobookSubmitMode({
+      club: providerClub,
+      slotMinutes: providerClub?.booking_slot_minutes ?? (myClub as any)?.booking_slot_minutes,
+      hasMember: !!activeMember?.id,
+      online: onlineNow,
+    });
+    if (submitMode === "blocked") {
+      setSubmittingBooking(false);
+      toast.error(onlineNow
+        ? "This club books its courts through GoBook and this booking could not be sent there. Please book on GoBook."
+        : "This club books its courts through GoBook, so booking needs an internet connection.");
+      return;
+    }
+    const usingGobook = submitMode !== "none";
+    const usingGobookApi = submitMode === "api";
     const progressToastId = usingGobook
       ? toast.loading(usingGobookApi ? "Submitting booking to GoBook…" : "Submitting booking to GoBook…", {
           description: "This can take 10–20 seconds. Please don't close this window.",
@@ -1629,6 +1655,9 @@ export default function Bookings() {
       const opponentMemberId = pickedOpponent?.memberId || null;
       const opponentUserId: string | null = pickedOpponent?.userId || null;
       let gobookMirror: { court: number; externalId: string; externalBookerName: string | null } | null = null;
+      // GoBook could not be reached: the booking is saved as "Not synced with
+      // GoBook" and sent again automatically by the retry worker.
+      let gobookPending = false;
 
       if (usingGobook) {
         if (!myClub?.id) throw new Error("No active club selected");
@@ -1661,18 +1690,35 @@ export default function Bookings() {
           }));
         }
         const msg = await extractFunctionError(data, error);
-        if (msg) throw new Error(`GoBook booking failed: ${msg}`);
         const bookedId = usingGobookApi ? (data as any)?.bookingId : null;
-        // In official API mode a booking without a provider id could never be
-        // cancelled or moved later, so we refuse to mirror it locally.
-        if (usingGobookApi && !bookedId) {
-          throw new Error("GoBook did not return a booking reference. Refresh the grid to check whether the slot was taken.");
+        let answer: any = data;
+        const errorResponse = (error as any)?.context;
+        if (error && errorResponse && typeof errorResponse.clone === "function") {
+          try { answer = await errorResponse.clone().json(); } catch { /* no readable answer */ }
         }
-        gobookMirror = {
-          court: Number((data as any)?.court || selectedCourt?.id || 0),
-          externalId: bookedId ? `gobook:${bookedId}` : `${dateStr.replace(/-/g, "")}-${String((data as any)?.court || 0)}-${String(bookingDialog.time).replace(":", "")}`,
-          externalBookerName: labelA || null,
-        };
+        const sendOutcome = usingGobookApi
+          ? gobookSendOutcome({
+              status: error ? (typeof errorResponse?.status === "number" ? errorResponse.status : null) : 200,
+              retryable: !!answer?.retryable,
+              providerAccepted: !!answer?.providerAccepted,
+              hasBookingId: !!bookedId && !msg,
+            })
+          : (msg ? "refused" : "ok");
+        if (sendOutcome === "retry") {
+          gobookPending = true;
+        } else {
+          if (msg) throw new Error(`GoBook booking failed: ${msg}`);
+          // In official API mode a booking without a provider id could never be
+          // cancelled or moved later, so we refuse to mirror it locally.
+          if (usingGobookApi && !bookedId) {
+            throw new Error("GoBook did not return a booking reference. Refresh the grid to check whether the slot was taken.");
+          }
+          gobookMirror = {
+            court: Number((data as any)?.court || selectedCourt?.id || 0),
+            externalId: bookedId ? `gobook:${bookedId}` : `${dateStr.replace(/-/g, "")}-${String((data as any)?.court || 0)}-${String(bookingDialog.time).replace(":", "")}`,
+            externalBookerName: labelA || null,
+          };
+        }
       }
 
       const created = await createBooking.mutateAsync({
@@ -1707,6 +1753,18 @@ export default function Bookings() {
       }
 
       const bookingRowId = (created as any)?.id || bookingId;
+
+      if (gobookPending) {
+        const { error: pendingError } = await (supabase as any).rpc("booking_mark_gobook_pending", { _booking_id: bookingRowId });
+        if (pendingError) {
+          toast.error("The booking did not go through to GoBook and could not be queued to try again. Please book it on GoBook.", { duration: 15000 });
+        } else {
+          toast.warning("The booking did not go through to GoBook yet", {
+            description: "It shows here as \"Not synced with GoBook\". We will try again every minute and tell you if GoBook does not accept it.",
+            duration: 15000,
+          });
+        }
+      }
 
       const opponent = bookingDialog.opponentId
         ? (availablePlayers || []).find((p: any) => p.id === bookingDialog.opponentId) || null
@@ -2647,7 +2705,10 @@ export default function Bookings() {
                                 ? isMine
                                   ? "bg-primary/20 border-primary/60 hover:bg-primary/30 text-primary-foreground cursor-pointer shadow-sm shadow-primary/20"
                                   : "bg-card/80 border-border/50 hover:bg-card hover:border-border cursor-pointer"
-                                : "border-emerald-500/30 bg-emerald-500/[0.06] hover:bg-emerald-500/15 hover:border-emerald-400/60 text-emerald-200/90 cursor-pointer"
+                                : "border-emerald-500/30 bg-emerald-500/[0.06] hover:bg-emerald-500/15 hover:border-emerald-400/60 text-emerald-200/90 cursor-pointer",
+                            // Saved here but not (yet) on GoBook.
+                            (booking as any)?.gobook_sync_status === "pending" && "ring-2 ring-amber-500",
+                            (booking as any)?.gobook_sync_status === "failed" && "ring-2 ring-destructive"
                           )}
                           onClick={() => {
                             if (isPastSlot && !booking) return;
@@ -2946,6 +3007,16 @@ export default function Bookings() {
                       {typeof bookingDetails.opponent_rank === "number" ? ` (#${bookingDetails.opponent_rank})` : ""}
                     </span>
                   </div>
+                )}
+                {(bookingDetails as any).gobook_sync_status === "pending" && (
+                  <p className="text-xs font-semibold text-amber-500">
+                    {GOBOOK_NOT_SYNCED_LABEL}. We are trying again automatically.
+                  </p>
+                )}
+                {(bookingDetails as any).gobook_sync_status === "failed" && (
+                  <p className="text-xs font-semibold text-destructive">
+                    {GOBOOK_NOT_SYNCED_LABEL}{(bookingDetails as any).gobook_sync_error ? `: ${(bookingDetails as any).gobook_sync_error}` : "."}
+                  </p>
                 )}
                 {(() => {
                   const bd: any = bookingDetails;

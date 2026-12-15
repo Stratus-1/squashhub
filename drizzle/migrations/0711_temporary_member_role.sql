@@ -1,0 +1,1 @@
+ALTER TYPE public.club_member_role ADD VALUE IF NOT EXISTS 'temporary';

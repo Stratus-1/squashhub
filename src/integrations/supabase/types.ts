@@ -3709,6 +3709,10 @@ export type Database = {
           event_id: string | null
           external_booker_name: string | null
           external_id: string | null
+          gobook_sync_attempts: number
+          gobook_sync_error: string | null
+          gobook_sync_next_at: string | null
+          gobook_sync_status: string | null
           guest_name: string | null
           id: string
           is_friendly: boolean
@@ -3758,6 +3762,10 @@ export type Database = {
           event_id?: string | null
           external_booker_name?: string | null
           external_id?: string | null
+          gobook_sync_attempts?: number
+          gobook_sync_error?: string | null
+          gobook_sync_next_at?: string | null
+          gobook_sync_status?: string | null
           guest_name?: string | null
           id?: string
           is_friendly?: boolean
@@ -3798,6 +3806,10 @@ export type Database = {
           event_id?: string | null
           external_booker_name?: string | null
           external_id?: string | null
+          gobook_sync_attempts?: number
+          gobook_sync_error?: string | null
+          gobook_sync_next_at?: string | null
+          gobook_sync_status?: string | null
           guest_name?: string | null
           id?: string
           is_friendly?: boolean
@@ -10714,6 +10726,7 @@ export type Database = {
           amount: number
           approved_at: string | null
           approved_by: string | null
+          audience: string
           cancel_reason: string | null
           cancelled_at: string | null
           club_id: string
@@ -10723,6 +10736,7 @@ export type Database = {
           fee_payment_id: string | null
           id: string
           pass_kind: string
+          requested_start_date: string | null
           status: string
           updated_at: string
           valid_from: string | null
@@ -10733,6 +10747,7 @@ export type Database = {
           amount?: number
           approved_at?: string | null
           approved_by?: string | null
+          audience?: string
           cancel_reason?: string | null
           cancelled_at?: string | null
           club_id: string
@@ -10742,6 +10757,7 @@ export type Database = {
           fee_payment_id?: string | null
           id?: string
           pass_kind: string
+          requested_start_date?: string | null
           status?: string
           updated_at?: string
           valid_from?: string | null
@@ -10751,6 +10767,7 @@ export type Database = {
           amount?: number
           approved_at?: string | null
           approved_by?: string | null
+          audience?: string
           cancel_reason?: string | null
           cancelled_at?: string | null
           club_id?: string
@@ -10760,6 +10777,7 @@ export type Database = {
           fee_payment_id?: string | null
           id?: string
           pass_kind?: string
+          requested_start_date?: string | null
           status?: string
           updated_at?: string
           valid_from?: string | null
@@ -17300,6 +17318,7 @@ export type Database = {
           recurring_rails: string[]
           show_on_landing: boolean
           sort_order: number
+          temporary_period_kind: string | null
           updated_at: string
           visitor_pass_kind: string | null
         }
@@ -17342,6 +17361,7 @@ export type Database = {
           recurring_rails?: string[]
           show_on_landing?: boolean
           sort_order?: number
+          temporary_period_kind?: string | null
           updated_at?: string
           visitor_pass_kind?: string | null
         }
@@ -17383,6 +17403,7 @@ export type Database = {
           recurring_rails?: string[]
           show_on_landing?: boolean
           sort_order?: number
+          temporary_period_kind?: string | null
           updated_at?: string
           visitor_pass_kind?: string | null
         }
@@ -26371,6 +26392,10 @@ export type Database = {
         Args: { _instance_id: string }
         Returns: undefined
       }
+      _pass_reverse_unpaid_fee: {
+        Args: { p_note: string; p_pass_id: string }
+        Returns: undefined
+      }
       _post_booking_penalty: {
         Args: {
           _amount: number
@@ -26408,6 +26433,7 @@ export type Database = {
         Returns: number
       }
       _sa_id_dob: { Args: { _id: string }; Returns: string }
+      _safe_date: { Args: { p: string }; Returns: string }
       _settle_member_renewal_invoices: {
         Args: { _member: string }
         Returns: number
@@ -26519,12 +26545,18 @@ export type Database = {
         }
         Returns: Json
       }
-      admin_decide_visitor_pass: {
-        Args: { p_approve: boolean; p_pass_id: string; p_reason?: string }
+      admin_decide_temporary_period: {
+        Args: {
+          p_approve: boolean
+          p_pass_id: string
+          p_reason?: string
+          p_start_date?: string
+        }
         Returns: {
           amount: number
           approved_at: string | null
           approved_by: string | null
+          audience: string
           cancel_reason: string | null
           cancelled_at: string | null
           club_id: string
@@ -26534,6 +26566,36 @@ export type Database = {
           fee_payment_id: string | null
           id: string
           pass_kind: string
+          requested_start_date: string | null
+          status: string
+          updated_at: string
+          valid_from: string | null
+          valid_until: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "club_visitor_passes"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      admin_decide_visitor_pass: {
+        Args: { p_approve: boolean; p_pass_id: string; p_reason?: string }
+        Returns: {
+          amount: number
+          approved_at: string | null
+          approved_by: string | null
+          audience: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          club_id: string
+          club_member_id: string
+          created_at: string
+          fee_category_id: string | null
+          fee_payment_id: string | null
+          id: string
+          pass_kind: string
+          requested_start_date: string | null
           status: string
           updated_at: string
           valid_from: string | null
@@ -27974,6 +28036,10 @@ export type Database = {
         Args: { _booking_id: string; _payer_member_id?: string }
         Returns: number
       }
+      booking_mark_gobook_pending: {
+        Args: { _booking_id: string }
+        Returns: undefined
+      }
       booking_notice_data: {
         Args: {
           p_booking: Omit<
@@ -28624,6 +28690,10 @@ export type Database = {
         }[]
       }
       club_booking_maintenance: { Args: { _club_id: string }; Returns: string }
+      club_books_through_gobook_api: {
+        Args: { p_club_id: string }
+        Returns: boolean
+      }
       club_cancel_subscription: {
         Args: { _club_id: string; _reason?: string }
         Returns: Json
@@ -28821,6 +28891,33 @@ export type Database = {
         Returns: {
           players: number
           teams: number
+        }[]
+      }
+      club_temporary_membership_options: {
+        Args: { p_club_id: string }
+        Returns: {
+          amount: number
+          kind: string
+          name: string
+        }[]
+      }
+      club_temporary_requests: {
+        Args: { p_club_id: string }
+        Returns: {
+          amount: number
+          category_name: string
+          club_member_id: string
+          created_at: string
+          first_application: boolean
+          member_email: string
+          member_name: string
+          member_phone: string
+          pass_id: string
+          pass_kind: string
+          requested_start_date: string
+          status: string
+          valid_from: string
+          valid_until: string
         }[]
       }
       copy_league_season_teams: {
@@ -30570,6 +30667,10 @@ export type Database = {
         Returns: Json
       }
       member_free_lights: { Args: { _member: string }; Returns: boolean }
+      member_has_current_period: {
+        Args: { p_club_member_id: string }
+        Returns: boolean
+      }
       member_has_permission: {
         Args: { _member_id: string; _permission: string }
         Returns: boolean
@@ -30585,6 +30686,10 @@ export type Database = {
       member_outstanding_breakdown: {
         Args: { p_club_member_id: string }
         Returns: Json
+      }
+      member_period_covers: {
+        Args: { p_club_member_id: string; p_date: string }
+        Returns: boolean
       }
       member_transferable_credit: {
         Args: { _club_id: string; _member_id: string }
@@ -30904,6 +31009,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      my_pass_refresh: {
+        Args: { p_club_member_id: string }
+        Returns: undefined
+      }
       new_invite_token: { Args: Record<PropertyKey, never>; Returns: string }
       new_model_cap: {
         Args: { _capability: string; _club_id: string; _user_id: string }
@@ -31029,6 +31138,13 @@ export type Database = {
         }[]
       }
       org_owning_association: { Args: { _org_id: string }; Returns: string }
+      pass_period_window: {
+        Args: { p_kind: string; p_start: string }
+        Returns: {
+          valid_from: string
+          valid_until: string
+        }[]
+      }
       people_duplicate_candidates: {
         Args: { _limit?: number }
         Returns: {
@@ -32017,6 +32133,35 @@ export type Database = {
         Args: { _label: string; _tid: string }
         Returns: string
       }
+      temporary_request_period: {
+        Args: { p_club_member_id: string; p_kind: string; p_start_date: string }
+        Returns: {
+          amount: number
+          approved_at: string | null
+          approved_by: string | null
+          audience: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          club_id: string
+          club_member_id: string
+          created_at: string
+          fee_category_id: string | null
+          fee_payment_id: string | null
+          id: string
+          pass_kind: string
+          requested_start_date: string | null
+          status: string
+          updated_at: string
+          valid_from: string | null
+          valid_until: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "club_visitor_passes"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       tournament_bookable_court_ids: {
         Args: { _champ: string; _round_label?: string; _stage?: string }
         Returns: number[]
@@ -32381,6 +32526,7 @@ export type Database = {
           amount: number
           approved_at: string | null
           approved_by: string | null
+          audience: string
           cancel_reason: string | null
           cancelled_at: string | null
           club_id: string
@@ -32390,6 +32536,7 @@ export type Database = {
           fee_payment_id: string | null
           id: string
           pass_kind: string
+          requested_start_date: string | null
           status: string
           updated_at: string
           valid_from: string | null
@@ -32403,11 +32550,16 @@ export type Database = {
         }
       }
       visitor_purchase_pass: {
-        Args: { p_club_member_id: string; p_pass_kind: string }
+        Args: {
+          p_club_member_id: string
+          p_pass_kind: string
+          p_start_date?: string
+        }
         Returns: {
           amount: number
           approved_at: string | null
           approved_by: string | null
+          audience: string
           cancel_reason: string | null
           cancelled_at: string | null
           club_id: string
@@ -32417,6 +32569,7 @@ export type Database = {
           fee_payment_id: string | null
           id: string
           pass_kind: string
+          requested_start_date: string | null
           status: string
           updated_at: string
           valid_from: string | null
@@ -32455,7 +32608,13 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"
-      club_member_role: "captain" | "admin" | "member" | "visitor" | "staff"
+      club_member_role:
+        | "captain"
+        | "admin"
+        | "member"
+        | "visitor"
+        | "staff"
+        | "temporary"
       gl_account:
         | "debtors"
         | "fee_income"
@@ -32647,7 +32806,14 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "moderator", "user"],
-      club_member_role: ["captain", "admin", "member", "visitor", "staff"],
+      club_member_role: [
+        "captain",
+        "admin",
+        "member",
+        "visitor",
+        "staff",
+        "temporary",
+      ],
       gl_account: [
         "debtors",
         "fee_income",

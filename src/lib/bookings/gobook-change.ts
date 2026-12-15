@@ -76,3 +76,42 @@ export function clubBooksThroughGobook(club: {
   const provider = club?.external_booking_provider || (club?.uses_gobook ? "gobook" : null);
   return provider === "gobook";
 }
+
+/**
+ * How a new booking must be placed at the moment of booking.
+ * "api" / "website" = it has to go to GoBook first; "blocked" = the club books
+ * through GoBook but this booking cannot be sent there right now, so it must
+ * not be saved in SquashHub only; "none" = an ordinary SquashHub booking.
+ */
+export function gobookSubmitMode(input: {
+  club: { external_booking_provider?: string | null; uses_gobook?: boolean | null; gobook_api_enabled?: boolean | null } | null | undefined;
+  slotMinutes: number | null | undefined;
+  hasMember: boolean;
+  online: boolean;
+}): "api" | "website" | "blocked" | "none" {
+  if (!clubBooksThroughGobook(input.club)) return "none";
+  if (!input.online || !input.hasMember) return "blocked";
+  if (input.club?.gobook_api_enabled) return "api";
+  return (input.slotMinutes ?? 60) === 60 ? "website" : "blocked";
+}
+
+/**
+ * What a failed send to GoBook means for the member.
+ * "refused" = GoBook or the club's rules said no: nothing is saved.
+ * "retry" = GoBook could not be reached or has not confirmed yet: the booking
+ * is saved as "Not synced with GoBook" and sent again automatically.
+ */
+export function gobookSendOutcome(input: {
+  /** HTTP status of the answer, or null when no answer arrived at all. */
+  status: number | null;
+  retryable?: boolean | null;
+  providerAccepted?: boolean | null;
+  hasBookingId: boolean;
+}): "ok" | "retry" | "refused" {
+  if (input.hasBookingId) return "ok";
+  if (input.providerAccepted || input.retryable) return "retry";
+  if (input.status === null || input.status >= 500) return "retry";
+  return "refused";
+}
+
+export const GOBOOK_NOT_SYNCED_LABEL = "Not synced with GoBook";

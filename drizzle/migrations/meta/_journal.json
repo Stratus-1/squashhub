@@ -4971,6 +4971,34 @@
       "when": 1797326272635,
       "tag": "0709_payroll_pending_lookup_lock_order",
       "breakpoints": true
+    },
+    {
+      "idx": 710,
+      "version": "7",
+      "when": 1797329159181,
+      "tag": "0710_mobile_booking_refuse_gobook_clubs",
+      "breakpoints": true
+    },
+    {
+      "idx": 711,
+      "version": "7",
+      "when": 1797329393553,
+      "tag": "0711_temporary_member_role",
+      "breakpoints": true
+    },
+    {
+      "idx": 712,
+      "version": "7",
+      "when": 1797329852124,
+      "tag": "0712_temporary_membership_periods",
+      "breakpoints": true
+    },
+    {
+      "idx": 713,
+      "version": "7",
+      "when": 1797330107550,
+      "tag": "0713_gobook_unsynced_booking_retry",
+      "breakpoints": true
     }
   ]
 }

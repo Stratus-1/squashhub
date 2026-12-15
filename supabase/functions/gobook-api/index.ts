@@ -32,6 +32,8 @@ const corsHeaders = {
 
 const API_BASE = "https://api.gobook.co.za";
 
+import { authenticateCronRequest } from "../_shared/cron-auth.ts";
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -213,6 +215,122 @@ const bookerNameFrom = (value: any) => String(
   ?? "",
 ).trim() || null;
 
+/** One attempt a minute, for about half an hour, then the booking is reported as not on GoBook. */
+const MAX_SYNC_ATTEMPTS = 30;
+
+/**
+ * Places bookings that were saved in SquashHub but are not on GoBook yet
+ * (bookings.gobook_sync_status = 'pending'). Each one is sent through the
+ * ordinary "book" action in the member's name, so every rule is the same.
+ * GoBook accepts -> the row becomes a GoBook booking. GoBook refuses -> the
+ * booking is cancelled here and the member is told. Unreachable -> try again.
+ */
+async function retryUnsynced(admin: any, serviceHeaders: Record<string, string>) {
+  const nowIso = new Date().toISOString();
+  const { data: rows, error } = await admin.from("bookings")
+    .select("id, club_id, club_member_id, opponent_member_id, court_id, date, start_time, end_time, guest_name, gobook_sync_attempts")
+    .eq("gobook_sync_status", "pending").eq("status", "active")
+    .or(`gobook_sync_next_at.is.null,gobook_sync_next_at.lte.${nowIso}`)
+    .order("created_at").limit(10);
+  if (error) return { error: error.message };
+  const results: Array<{ id: string; outcome: string; reason?: string }> = [];
+  const selfUrl = `${Deno.env.get("SUPABASE_URL")}/functions/v1/gobook-api`;
+
+  for (const b of rows ?? []) {
+    const attempts = Number(b.gobook_sync_attempts ?? 0) + 1;
+    const hh = (t: unknown) => String(t ?? "").slice(0, 5);
+    const { data: club } = await admin.from("clubs")
+      .select("uses_gobook, external_booking_provider, gobook_api_enabled").eq("id", b.club_id).maybeSingle();
+    const viaApi = (club?.external_booking_provider || (club?.uses_gobook ? "gobook" : null)) === "gobook" && !!club?.gobook_api_enabled;
+    if (!viaApi) {
+      // The club no longer books through GoBook: an ordinary SquashHub booking.
+      await admin.from("bookings").update({ gobook_sync_status: null, gobook_sync_error: null, gobook_sync_next_at: null }).eq("id", b.id);
+      results.push({ id: b.id, outcome: "not_gobook" });
+      continue;
+    }
+    const memberIds = [b.club_member_id, b.opponent_member_id].filter(Boolean);
+    const { data: people } = memberIds.length
+      ? await admin.from("club_members").select("id, name, user_id").in("id", memberIds)
+      : { data: [] as any[] };
+    const booker = (people ?? []).find((m: any) => m.id === b.club_member_id);
+    const opponent = (people ?? []).find((m: any) => m.id === b.opponent_member_id);
+    const tell = async (title: string, message: string) => {
+      if (!booker?.user_id) return;
+      await admin.from("notifications").insert({ user_id: booker.user_id, type: "gobook_booking_sync", title, message, url: "/bookings" });
+    };
+    const when = `${b.date} ${hh(b.start_time)}`;
+    const giveUp = async (reason: string) => {
+      await admin.from("bookings").update({
+        gobook_sync_status: "failed", gobook_sync_error: reason.slice(0, 500), gobook_sync_attempts: attempts, gobook_sync_next_at: null,
+      }).eq("id", b.id);
+      await tell("Booking is not on GoBook", `Your booking for ${when} could not be placed on GoBook: ${reason} Please book it on GoBook or ask the club.`);
+      results.push({ id: b.id, outcome: "failed", reason });
+    };
+
+    const startMs = Date.parse(`${b.date}T${hh(b.start_time)}:00+02:00`);
+    if (!b.club_member_id) { await giveUp("The booking has no member to book for."); continue; }
+    if (!(startMs > Date.now())) { await giveUp("The booking time passed before GoBook could be reached."); continue; }
+
+    let status = 0;
+    let body: any = null;
+    try {
+      const res = await fetch(selfUrl, {
+        method: "POST",
+        headers: serviceHeaders,
+        body: JSON.stringify({
+          action: "book", club_id: b.club_id, club_member_id: b.club_member_id, booking_date: b.date,
+          court_id: b.court_id, start_time: hh(b.start_time), end_time: hh(b.end_time),
+          notes: [booker?.name, opponent?.name || b.guest_name].filter(Boolean).join(" v ").slice(0, 200),
+        }),
+      });
+      status = res.status;
+      body = await res.json().catch(() => null);
+    } catch (e) {
+      body = { error: (e as Error).message, retryable: true };
+    }
+    const reason = String(body?.error || "GoBook did not answer").slice(0, 500);
+
+    if (status === 200 && body?.bookingId) {
+      await admin.from("bookings").update({
+        source: "gobook", external_id: `gobook:${body.bookingId}`, external_booker_name: booker?.name ?? null,
+        gobook_sync_status: "synced", gobook_sync_error: null, gobook_sync_attempts: attempts, gobook_sync_next_at: null,
+      }).eq("id", b.id);
+      results.push({ id: b.id, outcome: "synced" });
+      continue;
+    }
+    const refused = status >= 400 && status < 500 && !body?.retryable;
+    if (refused) {
+      // GoBook (or the club's rules) said no: the slot must not stay held here.
+      const { error: cancelError } = await admin.from("bookings").update({
+        status: "cancelled", released_at: nowIso, released_reason: `Not accepted by GoBook: ${reason}`.slice(0, 500),
+        gobook_sync_status: "failed", gobook_sync_error: reason, gobook_sync_attempts: attempts, gobook_sync_next_at: null,
+      }).eq("id", b.id);
+      if (cancelError) { await giveUp(reason); continue; }
+      await tell("Booking not accepted by GoBook", `Your booking for ${when} was not accepted by GoBook and has been removed: ${reason}`);
+      results.push({ id: b.id, outcome: "refused", reason });
+      continue;
+    }
+    if (attempts >= MAX_SYNC_ATTEMPTS) { await giveUp(reason); continue; }
+    await admin.from("bookings").update({
+      gobook_sync_attempts: attempts, gobook_sync_error: reason,
+      gobook_sync_next_at: new Date(Date.now() + 50_000).toISOString(),
+    }).eq("id", b.id);
+    results.push({ id: b.id, outcome: "retry", reason });
+  }
+  // Something is still waiting: come back in a minute. The run is woken when a
+  // booking is queued and keeps itself going only while work remains, so no
+  // every-minute schedule runs when nothing is waiting.
+  if (results.some((r) => r.outcome === "retry")) {
+    const again = (async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60_000));
+      await fetch(selfUrl, { method: "POST", headers: serviceHeaders, body: JSON.stringify({ action: "retry_unsynced" }) }).catch(() => null);
+    })();
+    const runtime = (globalThis as any).EdgeRuntime;
+    if (runtime?.waitUntil) runtime.waitUntil(again);
+  }
+  return { processed: results.length, results };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -224,12 +342,28 @@ Deno.serve(async (req) => {
 
     const authHeader = req.headers.get("Authorization") ?? "";
     const jwt = authHeader.replace(/^Bearer\s+/i, "");
-    const { data: userRes } = await admin.auth.getUser(jwt);
-    const user = userRes?.user;
+    // Service mode: the retry worker (cron) may place a member's unsynced
+    // booking on GoBook. Same shared secret as gobook-sync; only "book" and
+    // "retry_unsynced" are open to it.
+    const cronHeader = req.headers.get("X-Cron-Secret") || req.headers.get("x-cron-secret");
+    const cronSecret = Deno.env.get("CRON_SECRET") ?? "";
+    const legacyCron = !!cronSecret && cronHeader === cronSecret;
+    const managedCron = !legacyCron && authenticateCronRequest(req) === null;
+    const serviceMode = legacyCron || managedCron;
+    const serviceHeaders: Record<string, string> = { "Content-Type": "application/json" };
+    if (legacyCron) serviceHeaders["X-Cron-Secret"] = cronSecret;
+    else if (managedCron) serviceHeaders["Authorization"] = authHeader;
+    const userRes = serviceMode ? null : (await admin.auth.getUser(jwt)).data;
+    const user = serviceMode ? ({ id: "00000000-0000-0000-0000-000000000000" } as any) : userRes?.user;
     if (!user) return json({ error: "Not authenticated" }, 401);
 
     const payload = await req.json().catch(() => ({}));
     const action = String(payload.action ?? "");
+    if (action === "retry_unsynced") {
+      if (!serviceMode) return json({ error: "Forbidden" }, 403);
+      return json(await retryUnsynced(admin, serviceHeaders));
+    }
+    if (serviceMode && action !== "book") return json({ error: "Forbidden" }, 403);
     const clubId = String(payload.club_id ?? "");
     if (!clubId) return json({ error: "club_id is required" }, 400);
 
@@ -240,7 +374,7 @@ Deno.serve(async (req) => {
       _user_id: user.id,
       _club_id: clubId,
     });
-    const { data: isSuper } = await admin.rpc("has_role", { _user_id: user.id, _role: "admin" });
+    const isSuper = serviceMode ? true : !!(await admin.rpc("has_role", { _user_id: user.id, _role: "admin" })).data;
     if (SETUP_ACTIONS.includes(action)) {
       if (!isAdmin && !isSuper) return json({ error: "Admin access required" }, 403);
     } else if (!isAdmin && !isSuper) {
@@ -1079,6 +1213,7 @@ Deno.serve(async (req) => {
     return json({ error: `Unknown action "${action}"` }, 400);
   } catch (e) {
     console.error("gobook-api", e);
-    return json({ error: (e as Error).message || "Unexpected error" }, 500);
+    // Unexpected failures (GoBook unreachable, sign-in to GoBook failed) may be tried again.
+    return json({ error: (e as Error).message || "Unexpected error", retryable: true }, 500);
   }
 });

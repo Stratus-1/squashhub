@@ -654,3 +654,14 @@
 - [x] Replace fixed-payday blocking with explicit repeatable runs; retain prior payouts, rolling attendance cutoff, permissions and unpaid-tip cap.
 - [x] Remove fixed payday setup, verify run review and repeat-run safeguards without a real payout; 28 focused checks pass, signed-in review makes no payment request.
 - [x] Owner chose zero suggested fixed salary when already paid for the same month; explicit admin override retained.
+
+## Temporary membership and dated visitor passes (approved 15 Dec 2026)
+- [ ] Database: temporary role, temporary fee types (off everywhere), dated periods, approve-then-pay flow, booking gate
+- [ ] Visitor passes: chosen start date, calendar-day periods; existing passes keep their dates
+- [ ] Screens: Fees, sign-up choice, approvals, member "Request another period", visitor start date
+- [ ] Emails to applicant (approved please pay / declined): test copies to Willem first, nothing switched on
+- [ ] Tests, Riverside signed-in check, rollout reminder
+
+## Durbanville: Theo Engelbrecht booking missing from GoBook (15 Dec 2026)
+- [x] Three routes could save a GoBook club's booking in SquashHub only (Player app, web before settings loaded, offline); all now send to GoBook or refuse. Open: Theo's 15 Dec 15:30 Court 4 booking is still SquashHub-only; needs publishing for the web part; Player app cannot book at GoBook clubs until it can send to GoBook.
+- [x] (Willem 15 Dec, first priority; Theo's booking placed on GoBook, ref 3712306; retry worker, wake trigger, hourly backstop, web note built; open: publish web part, a real unreachable-GoBook case has not occurred yet, Android app does not yet display the gobookSync note) Theo's booking: say whether GoBook refused; place it on GoBook. Future: a failed GoBook send must say so, retry automatically, and the booking must not show in SquashHub or must be marked "Not synced with GoBook". Temporary membership paused meanwhile (database part live, screens not built).

@@ -60,6 +60,7 @@ function harness(caller: Caller) {
     },
   };
   vm.runInNewContext(compiled, {
+    PLAYER_SECRET_HEADER: "x-squashhub-internal-secret", verifyPlayerRequest: async () => ({ ok: false, status: 401, error: "Unauthorized" }),
     createClient: () => admin, fetch, Request, Response, URL, console,
     Deno: { env: { get: () => "test-only" }, serve: (fn: typeof handler) => { handler = fn; } },
   });

@@ -7,6 +7,7 @@ import {
   lightsPaymentBody, lightsReference, lightsTransferLines, mapGoBookPaymentStatus,
 } from "../_shared/gobook-lights-topup.ts";
 import { cardTopupExpiryCutoff } from "../_shared/lights-topup-expiry.ts";
+import { PLAYER_SECRET_HEADER, verifyPlayerRequest } from "../_shared/player-api-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -155,9 +156,20 @@ Deno.serve(async (req) => {
     if (payload.action === "process") return json({ success: true, results: await processAll() });
     if (payload.action !== "create") return json({ error: "Unknown action" }, 400);
 
-    const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
-    const { data: u } = await admin.auth.getUser(jwt);
-    if (!u?.user) return json({ error: "Please log in again to top up your Lights." }, 401);
+    // Trusted Firebase Player API (secret + exact active member + login email) or the web login.
+    // A supplied secret that fails is refused; it never falls back to the web login.
+    const playerSecret = req.headers.get(PLAYER_SECRET_HEADER);
+    let userId: string;
+    if (playerSecret !== null) {
+      const verified = await verifyPlayerRequest(admin, playerSecret, payload);
+      if (!verified.ok) return json({ error: verified.error }, verified.status);
+      userId = verified.userId;
+    } else {
+      const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+      const { data: u } = await admin.auth.getUser(jwt);
+      if (!u?.user) return json({ error: "Please log in again to top up your Lights." }, 401);
+      userId = u.user.id;
+    }
 
     const clubId = String(payload.club_id ?? "");
     const memberId = String(payload.club_member_id ?? "");
@@ -171,7 +183,7 @@ Deno.serve(async (req) => {
     const { data: club } = await admin.from("clubs").select("uses_gobook, gobook_api_enabled").eq("id", clubId).maybeSingle();
     if (!club?.uses_gobook || !club?.gobook_api_enabled) return json({ error: "GoBook is not enabled for this club" }, 403);
     const { data: member } = await admin.from("club_members").select("id, gobook_client_id")
-      .eq("id", memberId).eq("club_id", clubId).eq("user_id", u.user.id).eq("status", "active").maybeSingle();
+      .eq("id", memberId).eq("club_id", clubId).eq("user_id", userId).eq("status", "active").maybeSingle();
     if (!member) return json({ error: "You can only top up your own Lights account" }, 403);
     const clientId = Number(member.gobook_client_id);
     if (!Number.isInteger(clientId) || clientId <= 0) return json({ error: "Your GoBook account is not linked" }, 400);
@@ -190,7 +202,7 @@ Deno.serve(async (req) => {
     const { data: row, error } = await admin.from("gobook_lights_topups").insert({
       id, club_id: clubId, club_member_id: memberId, gobook_client_id: clientId, amount, method,
       status: method === "account" ? "ready" : "awaiting_payment",
-      reference: lightsReference(id), created_by: u.user.id,
+      reference: lightsReference(id), created_by: userId,
     }).select("id, reference, status, amount").single();
     if (error) throw error;
     return json({ success: true, topup: row });

@@ -10,6 +10,8 @@ import { confidentMatch, goBookMembershipNumber, goBookSearchParameter, goBookSe
 const source = readFileSync("supabase/functions/gobook-api/index.ts", "utf8")
   .replace(/^import .*https:\/\/esm\.sh\/.*;$/m, "")
   .replace(/^import .*gobook-balance.*;$/m, "")
+  .replace(/^import .*player-api-auth.*;$/m, "")
+  .replace(/^import .*cron-auth.*;$/m, "")
   .replace(/^import .*booking-caps.*;$/m, "")
   .replace(/^import .*gobook-client-search.*;$/m, "")
   .replace(/^import .*champ-hold-release.*;$/m, "");
@@ -104,6 +106,7 @@ function harness(
     },
   };
   vm.runInNewContext(compiled, {
+    PLAYER_SECRET_HEADER: "x-squashhub-internal-secret", verifyPlayerRequest: async () => ({ ok: false, status: 401, error: "Unauthorized" }),
     createClient: () => admin, fetch, Request, Response, URL, console, setTimeout,
     confidentMatch, goBookMembershipNumber, goBookSearchParameter, goBookSearchTerms, rankCandidates,
     expiredChampHold: (club: string, date: string, name: unknown) => expiredChampHold(club, date, name, new Date(now)),

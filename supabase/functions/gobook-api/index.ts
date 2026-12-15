@@ -23,6 +23,7 @@
 import { checkBookingCaps, todayJohannesburg } from "../_shared/booking-caps.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.95.0";
 import { goBookBalances } from "../_shared/gobook-balance.ts";
+import { PLAYER_SECRET_HEADER, verifyPlayerRequest } from "../_shared/player-api-auth.ts";
 import { confidentMatch, sharesNameWord, goBookMembershipNumber, goBookSearchParameter, goBookSearchTerms, rankCandidates, type GoBookCandidate } from "../_shared/gobook-client-search.ts";
 
 const corsHeaders = {
@@ -344,6 +345,19 @@ Deno.serve(async (req) => {
 
     const authHeader = req.headers.get("Authorization") ?? "";
     const jwt = authHeader.replace(/^Bearer\s+/i, "");
+    // Trusted Firebase Player API: secret + exact active member + that member's login
+    // email. Only the member's own Lights balance is open to it, and a supplied secret
+    // that fails never falls back to the web login below.
+    const playerSecret = req.headers.get(PLAYER_SECRET_HEADER);
+    let playerPayload: any = null;
+    let player: { userId: string; clubId: string; memberId: string } | null = null;
+    if (playerSecret !== null) {
+      playerPayload = await req.json().catch(() => ({}));
+      const verified = await verifyPlayerRequest(admin, playerSecret, playerPayload);
+      if (!verified.ok) return json({ error: verified.error }, verified.status);
+      if (String(playerPayload?.action ?? "") !== "my_balance") return json({ error: "Forbidden" }, 403);
+      player = verified;
+    }
     // Service mode: the retry worker (cron) may place a member's unsynced
     // booking on GoBook. Same shared secret as gobook-sync; only "book" and
     // "retry_unsynced" are open to it.
@@ -359,17 +373,18 @@ Deno.serve(async (req) => {
       }
       return internalSecret;
     };
-    let serviceMode = (!!cronSecret && cronHeader === cronSecret)
-      || (!!internalHeader && internalHeader === (await loadInternalSecret()));
-    const userRes = serviceMode ? null : (await admin.auth.getUser(jwt)).data;
+    let serviceMode = !player && ((!!cronSecret && cronHeader === cronSecret)
+      || (!!internalHeader && internalHeader === (await loadInternalSecret())));
+    const userRes = serviceMode || player ? null : (await admin.auth.getUser(jwt)).data;
     // The managed hourly schedule signs in with its own credential.
-    if (!serviceMode && !userRes?.user && typeof authenticateCronRequest === "function" && authenticateCronRequest(req) === null) {
+    if (!serviceMode && !player && !userRes?.user && typeof authenticateCronRequest === "function" && authenticateCronRequest(req) === null) {
       serviceMode = true;
     }
-    const user = serviceMode ? ({ id: "00000000-0000-0000-0000-000000000000" } as any) : userRes?.user;
+    const user = player ? ({ id: player.userId } as any)
+      : serviceMode ? ({ id: "00000000-0000-0000-0000-000000000000" } as any) : userRes?.user;
     if (!user) return json({ error: "Not authenticated" }, 401);
 
-    const payload = await req.json().catch(() => ({}));
+    const payload = player ? playerPayload : await req.json().catch(() => ({}));
     const action = String(payload.action ?? "");
     if (action === "retry_unsynced") {
       if (!serviceMode) return json({ error: "Forbidden" }, 403);
@@ -395,6 +410,15 @@ Deno.serve(async (req) => {
         _club_id: clubId,
       });
       if (!isMember) return json({ error: "Club membership required" }, 403);
+    }
+
+    if (player) {
+      // Answered before any GoBook sign-in, so a club without GoBook needs no credentials.
+      const { data: playerClub } = await admin.from("clubs")
+        .select("uses_gobook, gobook_api_enabled").eq("id", clubId).maybeSingle();
+      if (!playerClub?.uses_gobook || !playerClub?.gobook_api_enabled) {
+        return json({ success: true, state: "disabled", balance: null, accounts: [] });
+      }
     }
 
     const { data: secrets } = await admin
@@ -682,7 +706,7 @@ Deno.serve(async (req) => {
       if (!memberId) return json({ error: "club_member_id is required" }, 400);
       let memberQuery = admin.from("club_members")
         .select("id, gobook_client_id").eq("club_id", clubId).eq("id", memberId).eq("status", "active");
-      if (!isAdmin && !isSuper) memberQuery = memberQuery.eq("user_id", user.id);
+      if (player || (!isAdmin && !isSuper)) memberQuery = memberQuery.eq("user_id", user.id);
       const { data: member } = await memberQuery.maybeSingle();
       if (!member) return json({ error: "You may only view your own GoBook balance" }, 403);
       const clientId = Number(member.gobook_client_id);

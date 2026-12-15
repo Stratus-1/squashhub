@@ -6249,3 +6249,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 15 Dec 2026 — Subtle booking matrix colour cues
 - Yes/No choices (including inherited and locked values) use subtle green/red surfaces; cancellation modes use green/amber/red. Amounts, limits and minimum-balance choices differ in amber only when their effective value differs from the club standard; explicit equal values stay neutral. Text labels and inheritance markers remain visible. Presentation only; no rules, saved settings, permissions or Android payloads changed.
 - Verification: eight existing matrix tests pass; signed-in Uitsig desktop/phone, both themes and edit/cancel checks pass with no page errors or saved settings. Locked colours explicitly override the local neutral disabled-control surface. Screen changes pending publishing; Android Player needs no change (admin-only presentation).
+
+### 15 Dec 2026 — Reported all-club browser certificate incident
+- Willem supplied Edge screenshot at nsc.squashhub.co.za/auth showing ERR_ECH_FALLBACK_CERTIFICATE_INVALID, before app execution. Public DNS uses Cloudflare; these club domains are not configured as this Lovable project’s custom domains.
+- Fresh Chromium with normal certificate verification loads nsc/uit/csi Sign In screens (HTTP 200); curl also verifies root/nsc/uit HTTPS. Cloudflare ECH documentation explains the encrypted handshake; this does not confirm the cause on Willem’s browser/network. No app/auth/DNS/TLS changes made. Await cross-browser/device/network comparison.

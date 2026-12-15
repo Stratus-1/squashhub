@@ -5020,6 +5020,13 @@
       "when": 1797341036303,
       "tag": "0716_mobile_booking_gobook_sync_payloads",
       "breakpoints": true
+    },
+    {
+      "idx": 717,
+      "version": "7",
+      "when": 1797341926649,
+      "tag": "0717_mobile_attendance_observation_adapters",
+      "breakpoints": true
     }
   ]
 }

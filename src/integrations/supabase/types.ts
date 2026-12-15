@@ -30843,6 +30843,15 @@ export type Database = {
         Args: { p_club_id: string; p_member_id: string; p_sync_secret: string }
         Returns: Json
       }
+      mobile_my_observation_bookings: {
+        Args: {
+          p_account_user_id: string
+          p_club_id: string
+          p_member_id: string
+          p_sync_secret: string
+        }
+        Returns: Json
+      }
       mobile_platform_admin_club_overview: {
         Args: {
           p_admin_user_id: string
@@ -30884,6 +30893,20 @@ export type Database = {
           p_member_id: string
           p_sync_secret: string
           p_to?: string
+        }
+        Returns: Json
+      }
+      mobile_record_booking_observation: {
+        Args: {
+          p_account_user_id: string
+          p_accuracy_m: number
+          p_booking_id: string
+          p_club_id: string
+          p_latitude: number
+          p_longitude: number
+          p_manual?: boolean
+          p_member_id: string
+          p_sync_secret: string
         }
         Returns: Json
       }

@@ -5055,6 +5055,13 @@
       "when": 1797346337902,
       "tag": "0721_mobile_finance_invoice_issued_at",
       "breakpoints": true
+    },
+    {
+      "idx": 722,
+      "version": "7",
+      "when": 1797352498988,
+      "tag": "0722_door_opening_feeds_attendance_trial",
+      "breakpoints": true
     }
   ]
 }

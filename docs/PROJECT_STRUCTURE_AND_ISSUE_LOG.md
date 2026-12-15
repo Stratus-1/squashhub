@@ -6292,3 +6292,10 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Run twice with `skip_team_allocation` via the owner's session: 1,118 listed members, 228 on no team sheet, roster now 1,149 ACTIVE / 298 INACTIVE (before 1,043 / 398), 0 team allocations. Magalan Pather NSF0039 ACTIVE and linked (affiliation added by owner request, Uitsig member 3914).
 - Six club league numbers were deactivated because NSA no longer lists them as active members: Hilton Fisher NSF0003 (CSIR), Michelle Arpin 6696, Elsie Morkel NSF0559, Michiel Heyns Snr NSF0346, Etienne Badenhorst NSF4389, Deon du Plessis NSF6892 (Uitsig). Juano Eksteen (CSIR, saved as 6086) was wrongly deactivated by the first run and restored by the second after the digits-only fix.
 - Not done: sex and SquashSA validity are read but not stored; no automatic schedule (previous run was 27 Aug 2026). Android Player: no change.
+
+### 2026-12-15 — Door openings feed the attendance-only trial
+- Report (Willem, Uitsig): Attendance review showed "Attendance unknown" for every evening game although the players had opened the door with the app. Court arrival checks are deliberately off during the trial so no lights are switched off.
+- Cause: `arrival_from_door_event` only wrote a `booking_arrivals` row when `_booking_arrival_checked` was true (court ticked). Attendance-only (`_booking_observation_enabled`) bookings were skipped.
+- Fix: migration `0722_door_opening_feeds_attendance_trial` — a booked player's door opening also records `source='door'` for attendance-only bookings, from 60 minutes before start until the end. Arrival-checked courts keep the 30-minute rule. An arrival row only removes the game from review / no-show processing; it never drives lights, bookings or penalties.
+- Data: Uitsig door openings of 15 Dec backfilled (6 of 7 evening games; Riaan & Lienke van Reeuwyk 18:00 had no door opening by either player).
+- Verification: 4 disposable-PostgreSQL tests (`src/test/door-opening-attendance-trial-db.test.ts`, `DOOR_ATTENDANCE_TEST_SOCKET`). Not covered: a player let in by someone else stays unknown unless his phone records location.

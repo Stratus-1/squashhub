@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sponsorFreeLights } from "./free-lights.ts";
 import { bluetoothSwitchOnRefusal, bookingInProgress, manualLightCharge, manualLightPayer, manualSwitchOnRefusal, mayEndSession } from "./manual-lights.ts";
 import { endedBookingCloseAt, lightSessionHandover } from "./session-handover.ts";
-import { readRelayState, relayConfirmAction } from "./relay-confirm.ts";
+import { readRelayState, relayConfirmAction, relayTimerNeedsExtending, relayTimerOffAt } from "./relay-confirm.ts";
 import { createCommandPacer, sendWhileBusy } from "./shelly-pace.ts";
 
 // One pacer per run of this function: commands to the same Shelly account are spaced out.
@@ -389,8 +389,10 @@ Deno.serve(async (req) => {
       }
 
       let shellyResult = viaBluetooth ? "bluetooth" : "";
+      let relayOffAt: string | null = null;
       if (!viaBluetooth) try {
         const remainingSec = bookingRemainingSeconds(booking.date, booking.end_time);
+        relayOffAt = relayTimerOffAt(Date.now(), remainingSec);
         shellyResult = await setShellyRelay({
           server: (courtInfo as any).relay_server,
           authKey,
@@ -432,6 +434,7 @@ Deno.serve(async (req) => {
           fee_per_hour: feePerHour,
           status: "active",
           manual_by_member_id: manualMemberId,
+          relay_off_at: relayOffAt,
         })
         .select("id")
         .single();
@@ -773,7 +776,7 @@ Deno.serve(async (req) => {
         .in("court_id", courtIds),
       supabase
         .from("light_sessions")
-        .select("id, booking_id, court_id, user_id, started_at, status, club_id, fee_per_hour, manual_by_member_id, relay_confirmed_at, relay_retry_count")
+        .select("id, booking_id, court_id, user_id, started_at, status, club_id, fee_per_hour, manual_by_member_id, relay_confirmed_at, relay_retry_count, relay_off_at")
         .eq("status", "active"),
     ]);
 
@@ -964,8 +967,10 @@ Deno.serve(async (req) => {
           // session so usage / billing is tracked.
           let shellyResult = "no-relay";
           let relayOk = true;
+          let relayOffAt: string | null = null;
           if (hasRelay) {
             const remainingSec = activeBooking ? bookingRemainingSeconds(activeBooking.date, activeBooking.end_time) : undefined;
+            relayOffAt = relayTimerOffAt(Date.now(), remainingSec);
             shellyResult = await setShellyRelay({ server: court.relay_server, authKey: authKey!, deviceId: deviceId!, channel: (court as any).relay_channel, turn: "on", toggleAfterSeconds: remainingSec });
             // Use the device's auto-off timer so the Shelly turns itself off at
             // the end of the booking even if our cron misses the turn-off window.
@@ -988,6 +993,7 @@ Deno.serve(async (req) => {
               club_id: court.club_id,
               fee_per_hour: feePerHour,
               status: "active",
+              relay_off_at: relayOffAt,
             });
           }
 
@@ -1026,12 +1032,25 @@ Deno.serve(async (req) => {
               results.push({ court: court.name, action: "on", status: "confirmed" });
             } else if (step === "resend") {
               const remainingSec = activeBooking ? bookingRemainingSeconds(activeBooking.date, activeBooking.end_time) : undefined;
-              await supabase.from("light_sessions").update({ relay_retry_count: Number(existingSession.relay_retry_count ?? 0) + 1 }).eq("id", existingSession.id);
+              await supabase.from("light_sessions").update({ relay_retry_count: Number(existingSession.relay_retry_count ?? 0) + 1, relay_off_at: relayTimerOffAt(Date.now(), remainingSec) }).eq("id", existingSession.id);
               const detail = await setShellyRelay({ server: court.relay_server, authKey: authKey!, deviceId: deviceId!, channel: (court as any).relay_channel, turn: "on", toggleAfterSeconds: remainingSec });
               results.push({ court: court.name, action: "on", status: "resent", online: state.online, detail });
             } else {
               results.push({ court: court.name, action: "on", status: "unconfirmed" });
             }
+          } else if (
+            hasRelay && activeBooking && existingSession.booking_id === activeBooking.id
+            && relayTimerNeedsExtending(existingSession.relay_off_at, Date.now(), bookingRemainingSeconds(activeBooking.date, activeBooking.end_time))
+          ) {
+            // The booking was lengthened (the next slot was added to it) after the
+            // switch-on: the relay's own timer still fires at the old end. Send the
+            // switch-on again so the timer runs to the new end; this also brings the
+            // lights back if the old timer has already switched them off.
+            const remainingSec = bookingRemainingSeconds(activeBooking.date, activeBooking.end_time);
+            const detail = await setShellyRelay({ server: court.relay_server, authKey: authKey!, deviceId: deviceId!, channel: (court as any).relay_channel, turn: "on", toggleAfterSeconds: remainingSec });
+            // Read the relay back next minute, as after any switch-on.
+            await supabase.from("light_sessions").update({ relay_off_at: relayTimerOffAt(Date.now(), remainingSec), relay_confirmed_at: null }).eq("id", existingSession.id);
+            results.push({ court: court.name, action: "on", status: "extended", detail });
           } else {
             results.push({ court: court.name, action: "on", status: "already_active" });
           }

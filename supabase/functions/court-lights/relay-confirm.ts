@@ -61,3 +61,25 @@ export async function readRelayState(params: {
     return { online: null, output: null };
   }
 }
+
+/** When the relay's own switch-off timer fires, for a switch-on sent at `nowMs`. */
+export function relayTimerOffAt(nowMs: number, remainingSec: number | null | undefined): string | null {
+  if (typeof remainingSec !== "number" || !(remainingSec > 0)) return null;
+  return new Date(nowMs + Math.round(remainingSec) * 1000).toISOString();
+}
+
+/**
+ * True when the booking now ends more than a minute after the relay's timer will
+ * switch the lights off: the booking was lengthened after the switch-on (the next
+ * slot was added to it). Sessions without a recorded timer are left alone.
+ */
+export function relayTimerNeedsExtending(
+  relayOffAt: string | null | undefined,
+  nowMs: number,
+  remainingSec: number | null | undefined,
+): boolean {
+  if (!relayOffAt || typeof remainingSec !== "number" || !(remainingSec > 0)) return false;
+  const offMs = Date.parse(relayOffAt);
+  if (Number.isNaN(offMs)) return false;
+  return nowMs + remainingSec * 1000 - offMs > 60_000;
+}

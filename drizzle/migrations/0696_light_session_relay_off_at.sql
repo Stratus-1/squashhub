@@ -1,0 +1,2 @@
+ALTER TABLE public.light_sessions ADD COLUMN IF NOT EXISTS relay_off_at timestamptz;
+COMMENT ON COLUMN public.light_sessions.relay_off_at IS 'When the relay''s own switch-off timer (set at switch-on) fires. The sweep re-sends the switch-on with a new timer when the booking now ends later, e.g. after the next slot was added to the same booking.';

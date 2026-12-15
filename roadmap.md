@@ -625,3 +625,8 @@
 ## Peak time not for two young players (Willem, 14 Dec 2026)
 - [x] Club age setting under Courts → Booking rules (blank everywhere); checked when a booking is saved
 - Open: Willem to say which club and age to switch on.
+
+## Lights stay on when a booking is lengthened (Willem, 15 Dec 2026)
+- [x] Cause found (Brian Paterson, Uitsig Court 4): switch's own timer kept the old end after the next slot was added
+- [x] Lights check re-sends the switch-on with the new end; tests
+- Not exercised: a real lengthened booking at a court.

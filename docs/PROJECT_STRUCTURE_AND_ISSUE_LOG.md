@@ -6138,3 +6138,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 
 ### 14 Dec 2026 – Peak time not for two young players together
 - New optional club setting `clubs.peak_blocked_pair_under_age` (Courts → Booking rules, blank = off at every club). Bookings trigger `enforce_peak_young_pair_rule` refuses a peak-hour booking only when both players are under the age; a junior with an older partner, off-peak bookings, solo bookings, events, league/tournament games and imports are untouched; `bookings_unlimited` holders exempt. Rolled-back Riverside trial confirmed each case.
+
+### 15 Dec 2026 – Lights went off when the next slot was added to a booking (Uitsig, Brian Paterson)
+- Report: booked the last minutes of 06:00–06:45 on Court 4 at 06:28, then the next slot; lights went off at 06:45 and stayed off until he moved the booking to Court 3.
+- Cause: booking the adjoining slot with the same opponent lengthens the existing booking (`useCreateBooking` merge). The relay's own switch-off timer was set for the old end; the light session stayed open and already confirmed, so the sweep answered "already active" and never switched on again.
+- Fix: migration 0696 adds `light_sessions.relay_off_at`; `court-lights` saves the timer's firing time at each switch-on and the sweep re-sends the switch-on with a new timer when the same booking now ends more than a minute later (`relayTimerNeedsExtending`). Tests in `src/test/court-light-extended-booking.test.ts`. No real relay was operated to verify.
+- Not changed: the 20 minutes recorded on Court 4 (R14.00) include about 3 minutes with the lights off; left as charged.

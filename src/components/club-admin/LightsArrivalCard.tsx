@@ -57,9 +57,8 @@ export function LightsArrivalCard({ club }: { club: Club }) {
     },
   });
   const savedAny = courts.some((x) => x.arrival_check_enabled);
-  // Nothing is saved until the admin clicks Edit and then Save, so a stray click cannot change a fee or a rule.
+  // Arrival settings save only after Edit and Save; light rates belong to the membership-type matrix.
   const saved = () => ({
-    fee: String(Number(c.light_fee_per_hour ?? 0)),
     minutes: String(c.arrival_grace_minutes ?? 10),
     lightsOff: c.arrival_lights_off !== false,
     release: c.arrival_release_slot !== false,
@@ -70,7 +69,7 @@ export function LightsArrivalCard({ club }: { club: Club }) {
   const lock = useEditLock(() => setF(saved()));
   const [saving, setSaving] = useState(false);
   const courtsKey = courts.map((x) => `${x.id}:${x.arrival_check_enabled ? 1 : 0}`).join(",");
-  useEffect(() => { if (!lock.editing) setF(saved()); }, [club.id, c.light_fee_per_hour, c.arrival_grace_minutes, c.arrival_lights_off, c.arrival_release_slot, c.arrival_penalty_scope, courtsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!lock.editing) setF(saved()); }, [club.id, c.arrival_grace_minutes, c.arrival_lights_off, c.arrival_release_slot, c.arrival_penalty_scope, courtsKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const anyCourt = courts.some((x) => f.courts[x.id]);
   const scope = f.scope;
   const hasLocation = c.geo_latitude != null && c.geo_longitude != null;
@@ -89,10 +88,8 @@ export function LightsArrivalCard({ club }: { club: Club }) {
   const saveAll = async () => {
     setSaving(true);
     try {
-      const fee = lightFeeFromInput(f.fee);
       await updateClub.mutateAsync({
         id: club.id,
-        light_fee_per_hour: fee,
         arrival_grace_minutes: clampGraceMinutes(f.minutes),
         arrival_lights_off: f.lightsOff || f.release,
         arrival_release_slot: f.release,
@@ -132,24 +129,7 @@ export function LightsArrivalCard({ club }: { club: Club }) {
       </div>
 
       <EditLock editing={lock.editing} onEdit={lock.edit} onCancel={lock.cancel} onSave={saveAll} saving={saving} title="court lights and arrival check" className="border-t pt-3">
-      <div className="space-y-1">
-        <label className="flex flex-wrap items-center gap-2 text-[11px]">
-          Light fee charged to members
-          <span className="text-muted-foreground">{symbol}</span>
-          <input
-            type="number" min={0} step="0.01" inputMode="decimal" value={f.fee}
-            aria-label="Light fee per hour"
-            onChange={(e) => setF((p) => ({ ...p, fee: e.target.value }))}
-            className="h-7 w-20 rounded-md border border-input bg-background px-1 text-xs text-foreground"
-          />
-          per hour
-        </label>
-        <p className="text-[10px] text-muted-foreground">
-          Charged to the member's account for the time the lights were on. Enter 0 if members do not pay for lights.
-        </p>
-      </div>
-
-      <div className="space-y-2 border-t pt-3">
+      <div className="space-y-2">
         <p className="text-[11px] leading-tight">
           Check that players arrive (geofence)
           <span className="block text-[10px] text-muted-foreground">

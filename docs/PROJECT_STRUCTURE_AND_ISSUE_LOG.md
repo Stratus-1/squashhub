@@ -6162,3 +6162,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Separate dated observation RPCs collect either booked player's permitted location after ten minutes, recheck club distance and ownership server-side, and only write arrival evidence. Existing court enforcement is untouched and remains off at Uitsig.
 - The web phone hook includes observation bookings; review excludes any recorded arrival and lists unknown attendance after fifteen minutes. No missing location automatically turns lights off, releases a booking or charges a penalty.
 - Native Player's separate client is unchanged; actual phone/GPS arrival needs field verification with SquashHub open and location permitted.
+
+### 15 Dec 2026 – Booking rules per membership type
+- Request (Willem): booking rules were getting messy; clubs need different rules per fee category for peak and normal hours.
+- Built: Courts → Booking rules now has two tabs, "Club setup" and "Rules per membership type" (peak-hours table and normal-hours table, one row per membership type, Club standard row first). Table `club_booking_category_rules` stores only differences; `_club_booking_rules` overlays them on the club row in the peak-cap and back-to-back triggers, `booking_peak_late_status`, `guard_peak_late_cancel`, no-show penalties, the Player app functions and the counter booking functions (migration 0702). Web booking screen reads `booking_rules_for_member`.
+- Decisions: booker's membership type decides; own penalty amount per type; GoBook clubs get only the "Apply GoBook rules" tick; existing club settings untouched (no rows seeded). Per-court young-pair rule now sits under the tables.
+- Verified: rolled-back Riverside trial (restricted type refused in peak, allowed as opponent and off-peak, other type unchanged, GoBook club ignores overrides); `src/test/booking-category-rules.test.ts`.

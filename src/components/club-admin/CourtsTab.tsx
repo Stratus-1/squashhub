@@ -40,6 +40,7 @@ import { BookingMessagesCard } from "./BookingMessagesCard";
 import { VisitorBookingRulesCard } from "./VisitorBookingRulesCard";
 import { CourtDisplayCard } from "./CourtDisplayCard";
 import { CourtPairRulesList } from "./CourtPairRule";
+import { BookingCategoryRulesMatrix } from "./BookingCategoryRulesMatrix";
 import { LightsArrivalCard } from "./LightsArrivalCard";
 
 type RelayDevice = string;
@@ -105,14 +106,20 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
   const [searchParams, setSearchParams] = useSearchParams();
   // Booking rules are split into sections; the left-hand menu shows one at a time.
   const ruleSections = [
-    { id: "hours", label: "Hours & daily limits", hint: "Slot length, opening hours, bookings per day, events" },
+    { id: "hours", label: "Hours & events", hint: "Slot length, opening hours, same-time bookings, events" },
     { id: "peak", label: "Peak hours", hint: "Busy times for each day" },
-    { id: "penalties", label: "Late cancellations & penalties", hint: "Peak-hour cancellations and no-shows" },
+    { id: "penalties", label: "Attendance review", hint: "Possible peak no-shows and penalties charged" },
     ...((club as any).lights_integration_enabled ? [{ id: "lights", label: "Lights & arrival check", hint: "Automatic lights and arrival check per court" }] : []),
     { id: "balance", label: "Minimum balance", hint: "Credit needed before booking" },
     { id: "visitors", label: "Visitor bookings", hint: "Rules for visitors and guests" },
     { id: "messages", label: "Booking messages", hint: "Messages sent about bookings" },
   ];
+  const rulesTab = searchParams.get("rules") === "types" ? "types" : "club";
+  const setRulesTab = (id: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (id === "types") next.set("rules", "types"); else next.delete("rules");
+    setSearchParams(next, { replace: true });
+  };
   const ruleSection = ruleSections.find((x) => x.id === searchParams.get("rule"))?.id ?? "hours";
   const setRuleSection = (id: string) => {
     const next = new URLSearchParams(searchParams);
@@ -179,15 +186,10 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
         booking_slot_minutes: rulesForm.booking_slot_minutes,
         booking_open_time: rulesForm.booking_open_time,
         booking_last_slot_time: rulesForm.booking_last_slot_time,
-        max_peak_bookings_per_day: rulesForm.max_peak_bookings_per_day,
-        max_bookings_per_day: rulesForm.max_bookings_per_day,
-        block_back_to_back_bookings: rulesForm.block_back_to_back_bookings,
-        peak_limit_off_same_day: rulesForm.peak_limit_off_same_day,
         peak_blocked_pair_under_age: youngAge,
         allow_simultaneous_court_bookings: rulesForm.allow_simultaneous_court_bookings,
         max_member_events_per_month: rulesForm.max_member_events_per_month,
         max_member_event_occurrences: rulesForm.max_member_event_occurrences,
-        booking_days_ahead: bookingDaysAhead(rulesForm),
       } as any);
       toast.success("Booking rules saved");
       onDone?.();
@@ -263,7 +265,22 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
 
 
       {step === "rules" && (
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+      <div className="space-y-4">
+        <div role="tablist" aria-label="Booking rules" className="flex gap-1.5">
+          {[{ id: "club", label: "Club setup" }, { id: "types", label: "Rules per membership type" }].map((t) => (
+            <button key={t.id} type="button" role="tab" aria-selected={rulesTab === t.id} onClick={() => setRulesTab(t.id)}
+              className={cn("rounded-md border px-3 py-2 text-xs font-semibold transition-colors",
+                rulesTab === t.id ? "border-primary bg-primary text-primary-foreground" : "bg-card text-foreground hover:bg-muted")}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+        {/* Both tabs stay mounted (hidden) so unsaved edits survive switching. */}
+        <div className={cn("space-y-4", rulesTab !== "types" && "hidden")}>
+          <BookingCategoryRulesMatrix club={club}><CourtPairRulesList clubId={clubId} /></BookingCategoryRulesMatrix>
+          <PeakPenaltyCard club={club} />
+        </div>
+      <div className={cn("flex flex-col gap-4 lg:flex-row lg:items-start", rulesTab !== "club" && "hidden")}>
         <nav aria-label="Booking rule sections" className="flex gap-1.5 overflow-x-auto pb-1 lg:sticky lg:top-4 lg:w-60 lg:shrink-0 lg:flex-col lg:overflow-visible lg:pb-0">
           {ruleSections.map((x) => {
             const active = x.id === ruleSection;
@@ -367,63 +384,8 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
 
           {/* 2. Daily caps */}
           <div className="space-y-2 rounded-lg border p-3 bg-muted/30">
-            <Label className="text-xs font-semibold">2. Per-member daily limits</Label>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label className="text-[11px] text-muted-foreground">Total bookings / day</Label>
-                <Input
-                  type="number" min={1} max={20} step={1}
-                  className="h-8 text-xs"
-                  value={rulesForm.max_bookings_per_day}
-                  onChange={e => setRulesForm(p => ({ ...p, max_bookings_per_day: Math.max(1, parseInt(e.target.value) || 1) }))}
-                />
-                <p className="text-[10px] text-muted-foreground">Across the whole day (peak + off-peak).</p>
-              </div>
-
-              <div className="space-y-1">
-                <Label className="text-[11px] text-muted-foreground">Of those, max during peak</Label>
-                <Input
-                  type="number" min={1} max={10} step={1}
-                  className="h-8 text-xs"
-                  value={rulesForm.max_peak_bookings_per_day}
-                  onChange={e => setRulesForm(p => ({ ...p, max_peak_bookings_per_day: Math.max(1, parseInt(e.target.value) || 1) }))}
-                />
-                <p className="text-[10px] text-muted-foreground">Limit during peak hours only.</p>
-              </div>
-            </div>
-
-            <label className="flex items-start gap-2 pt-1 cursor-pointer">
-              <input
-                type="checkbox"
-                className="mt-0.5"
-                checked={rulesForm.peak_limit_off_same_day}
-                onChange={e => setRulesForm(p => ({ ...p, peak_limit_off_same_day: e.target.checked }))}
-              />
-              <span className="text-[11px] leading-tight">
-                No peak limit for bookings made on the day
-                <span className="block text-[10px] text-muted-foreground">
-                  When the booking is for today, a member may book any number of peak-hour slots, up to the
-                  total bookings per day. Bookings for later days keep the peak limit.
-                </span>
-              </span>
-            </label>
-
-            <label className="flex items-start gap-2 pt-1 cursor-pointer">
-              <input
-                type="checkbox"
-                className="mt-0.5"
-                checked={rulesForm.block_back_to_back_bookings}
-                onChange={e => setRulesForm(p => ({ ...p, block_back_to_back_bookings: e.target.checked }))}
-              />
-              <span className="text-[11px] leading-tight">
-                No back-to-back slots
-                <span className="block text-[10px] text-muted-foreground">
-                  Members may still book more than once a day (say morning and evening), but not two slots
-                  directly after each other.
-                </span>
-              </span>
-            </label>
+            <Label className="text-xs font-semibold">2. Same-time bookings and young players</Label>
+            <p className="text-[10px] text-muted-foreground">Bookings per day, peak limits, back-to-back slots and days ahead are now under “Rules per membership type”.</p>
 
             <label className="flex items-start gap-2 pt-1 cursor-pointer">
               <input
@@ -461,23 +423,6 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
               </span>
             </label>
 
-            <CourtPairRulesList clubId={clubId} />
-          </div>
-
-          {/* How far ahead members can book */}
-          <div className="space-y-1 rounded-lg border p-3 bg-muted/30">
-            <Label className="text-xs font-semibold">How far ahead members can book</Label>
-            <div className="flex items-center gap-2">
-              <Input
-                type="number" min={MIN_BOOKING_DAYS_AHEAD} max={MAX_BOOKING_DAYS_AHEAD} step={1}
-                className="h-8 text-xs w-24"
-                aria-label="Days members can see and book ahead"
-                value={rulesForm.booking_days_ahead}
-                onChange={e => setRulesForm(p => ({ ...p, booking_days_ahead: Math.min(MAX_BOOKING_DAYS_AHEAD, Math.max(MIN_BOOKING_DAYS_AHEAD, parseInt(e.target.value) || MIN_BOOKING_DAYS_AHEAD)) }))}
-              />
-              <span className="text-[11px] text-muted-foreground">days, counting today</span>
-            </div>
-            <p className="text-[10px] text-muted-foreground">Members can see and book this many days on the booking screen. Standard is 7; set 8 to open the same weekday next week. Admins can always look further.</p>
           </div>
 
           {/* 3. Member-created events */}
@@ -514,7 +459,6 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
 
         {/* Peak-hour cancellation & no-show penalty fees — opt-in */}
         <div className={ruleSectionClass("penalties")}>
-          <PeakPenaltyCard club={club} />
           <PeakNoShowPanel club={club} />
         </div>
 
@@ -589,6 +533,7 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
 
         <div className={ruleSectionClass("messages")}><BookingMessagesCard club={club} /></div>
         </div>
+      </div>
       </div>
       )}
 

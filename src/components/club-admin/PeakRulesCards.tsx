@@ -116,7 +116,7 @@ export function PeakPenaltyCard({ club }: { club: Club }) {
         }}
       >
         <div>
-          <h3 className="font-semibold text-sm">{lighting ? "5. Peak-hour cancellation & no-show penalty fees" : "5. Peak-hour late cancellations"}</h3>
+          <h3 className="font-semibold text-sm">{lighting ? "Club standard: peak-hour late cancellations and penalty amounts" : "Club standard: peak-hour late cancellations"}</h3>
           <p className="text-[11px] text-muted-foreground">
             Optional. Everything here is off until you switch it on. Late means inside one {slot}-minute slot before the booking starts — no grace period. Off-peak bookings are never affected.
           </p>

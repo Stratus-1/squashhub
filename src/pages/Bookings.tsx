@@ -35,6 +35,8 @@ import {
 import { cn } from "@/lib/utils";
 import { bookForCandidates, bookingLimitsApply, resolveBookingParty } from "@/lib/bookings/book-for";
 import { bookingDaysAhead, isWithinBookingWindow } from "@/lib/bookings/booking-window";
+import { clubForMember, membershipTypeBlock } from "@/lib/bookings/category-rules";
+import { useMemberBookingRules } from "@/hooks/use-booking-category-rules";
 import { canWatchSlot, dayFromSearch, watchForBooking, type SlotWatch } from "@/lib/bookings/slot-watch";
 import { bookingActivityKind, bookingLightFeePayer, eventSettingsForBooking } from "@/lib/bookings/booking-presentation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -1246,6 +1248,11 @@ export default function Bookings() {
   const onBehalf = party.onBehalf;
   const bookingMemberId = party.memberId;
   const bookingUserId = party.userId;
+  // Rules per membership type: the booking member's type decides (club standard with his type's changes).
+  const { data: memberRules } = useMemberBookingRules(bookingMemberId);
+  const rulesClub: any = clubForMember(myClub as any, memberRules);
+  const memberMaxPeakPerDay = Math.max(1, Number(rulesClub?.max_peak_bookings_per_day ?? maxPeakPerDay));
+  const memberMaxBookingsPerDay = Math.max(1, Number(rulesClub?.max_bookings_per_day ?? maxBookingsPerDay));
 
   // Registered visitors only appear here while they hold a live (active,
   // in-window, paid or club-approved free) day / 3-day / month visitor pass —
@@ -1362,22 +1369,27 @@ export default function Bookings() {
     const isPeak = isPeakSlot(selectedDate, bookingDialog.time, myClub);
     const limitsApply = bookingLimitsApply({ onBehalf, limitsBypassed: bookingLimitsBypassed, offPeakBypass: canBypassNonPeak, isPeak });
     if (limitsApply) {
+      const typeBlock = membershipTypeBlock(memberRules, isPeak);
+      if (typeBlock) {
+        toast.error(typeBlock);
+        return;
+      }
       const myTotal = bookingsFor(bookingMemberId, bookingUserId).length;
-      if (myTotal >= maxBookingsPerDay) {
-        toast.error(`Daily booking limit reached (max ${maxBookingsPerDay} per day).`);
+      if (myTotal >= memberMaxBookingsPerDay) {
+        toast.error(`Daily booking limit reached (max ${memberMaxBookingsPerDay} per day).`);
         return;
       }
       if (opp) {
         const oppTotal = bookingsFor((opp as any).memberId, (opp as any).id).length;
-        if (oppTotal >= maxBookingsPerDay) {
-          toast.error(`${(opp as any).name || "Your opponent"} has reached the daily booking limit (max ${maxBookingsPerDay} per day).`);
+        if (oppTotal >= memberMaxBookingsPerDay) {
+          toast.error(`${(opp as any).name || "Your opponent"} has reached the daily booking limit (max ${memberMaxBookingsPerDay} per day).`);
           return;
         }
       }
 
       // 1b. Optional "no back-to-back slots" rule — a member may play twice in a
       //     day (morning and evening) but not take two slots directly in a row.
-      if ((myClub as any)?.block_back_to_back_bookings) {
+      if (rulesClub?.block_back_to_back_bookings) {
         const toMin = (t: string) => {
           const [h, m] = String(t).slice(0, 5).split(":").map(Number);
           return (h || 0) * 60 + (m || 0);
@@ -1402,18 +1414,18 @@ export default function Bookings() {
       }
 
       // 2. Enforce peak-hour cap (lifted for today's bookings when the club allows it)
-      if (isPeak && !((myClub as any)?.peak_limit_off_same_day && isToday(selectedDate))) {
+      if (isPeak && !(rulesClub?.peak_limit_off_same_day && isToday(selectedDate))) {
         const peakCountFor = (memberId?: string | null, userId?: string | null) =>
           bookingsFor(memberId, userId).filter((b: any) =>
             isPeakSlot(selectedDate, String(b.start_time || ""), myClub)
           ).length;
 
-        if (peakCountFor(bookingMemberId, bookingUserId) >= maxPeakPerDay) {
-          toast.error(`Peak-hour limit reached (max ${maxPeakPerDay} per day).`);
+        if (peakCountFor(bookingMemberId, bookingUserId) >= memberMaxPeakPerDay) {
+          toast.error(`Peak-hour limit reached (max ${memberMaxPeakPerDay} per day).`);
           return;
         }
-        if (opp && peakCountFor((opp as any).memberId, (opp as any).id) >= maxPeakPerDay) {
-          toast.error(`${(opp as any).name || "Your opponent"} has already reached the peak-hour limit (max ${maxPeakPerDay} per day).`);
+        if (opp && peakCountFor((opp as any).memberId, (opp as any).id) >= memberMaxPeakPerDay) {
+          toast.error(`${(opp as any).name || "Your opponent"} has already reached the peak-hour limit (max ${memberMaxPeakPerDay} per day).`);
           return;
         }
       }
@@ -2095,7 +2107,7 @@ export default function Bookings() {
               variant="ghost"
               size="icon"
               className="h-8 w-8 rounded-full"
-              disabled={!isMemberAdmin && !isSuperAdmin && !isWithinBookingWindow(addDays(selectedDate, 1), new Date(), bookingDaysAhead(myClub as any))}
+              disabled={!isMemberAdmin && !isSuperAdmin && !isWithinBookingWindow(addDays(selectedDate, 1), new Date(), bookingDaysAhead(rulesClub))}
               onClick={() => setSelectedDate(addDays(selectedDate, 1))}
             >
               <ChevronRight className="w-4 h-4" />
@@ -2439,7 +2451,7 @@ export default function Bookings() {
           )}
         </div>
       )}
-      <DateChips selectedDate={selectedDate} onSelect={setSelectedDate} isAdmin={isMemberAdmin} isSuperAdmin={isSuperAdmin} daysAhead={bookingDaysAhead(myClub as any)} />
+      <DateChips selectedDate={selectedDate} onSelect={setSelectedDate} isAdmin={isMemberAdmin} isSuperAdmin={isSuperAdmin} daysAhead={bookingDaysAhead(rulesClub)} />
       {isFullAdmin && myClub?.id && (
         <BulkLeagueBookingsDialog open={bulkLeagueOpen} onOpenChange={setBulkLeagueOpen} clubId={myClub.id} />
       )}

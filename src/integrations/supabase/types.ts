@@ -6017,6 +6017,79 @@ export type Database = {
           },
         ]
       }
+      club_booking_category_rules: {
+        Row: {
+          advance_days: number | null
+          back_to_back_blocked: boolean | null
+          book_allowed: boolean | null
+          club_id: string
+          created_at: string
+          fee_category_id: string
+          id: string
+          late_cancel_mode: string | null
+          late_cancel_penalty: number | null
+          max_peak_per_day: number | null
+          max_per_day: number | null
+          no_show_penalty: number | null
+          peak_allowed: boolean | null
+          peak_limit_off_same_day: boolean | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          advance_days?: number | null
+          back_to_back_blocked?: boolean | null
+          book_allowed?: boolean | null
+          club_id: string
+          created_at?: string
+          fee_category_id: string
+          id?: string
+          late_cancel_mode?: string | null
+          late_cancel_penalty?: number | null
+          max_peak_per_day?: number | null
+          max_per_day?: number | null
+          no_show_penalty?: number | null
+          peak_allowed?: boolean | null
+          peak_limit_off_same_day?: boolean | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          advance_days?: number | null
+          back_to_back_blocked?: boolean | null
+          book_allowed?: boolean | null
+          club_id?: string
+          created_at?: string
+          fee_category_id?: string
+          id?: string
+          late_cancel_mode?: string | null
+          late_cancel_penalty?: number | null
+          max_peak_per_day?: number | null
+          max_per_day?: number | null
+          no_show_penalty?: number | null
+          peak_allowed?: boolean | null
+          peak_limit_off_same_day?: boolean | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_booking_category_rules_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_booking_category_rules_fee_category_id_fkey"
+            columns: ["fee_category_id"]
+            isOneToOne: true
+            referencedRelation: "member_fee_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_capabilities: {
         Row: {
           capability: string
@@ -25574,6 +25647,33 @@ export type Database = {
         }
         Returns: boolean
       }
+      _booking_category_rule: {
+        Args: { _member: string }
+        Returns: {
+          advance_days: number | null
+          back_to_back_blocked: boolean | null
+          book_allowed: boolean | null
+          club_id: string
+          created_at: string
+          fee_category_id: string
+          id: string
+          late_cancel_mode: string | null
+          late_cancel_penalty: number | null
+          max_peak_per_day: number | null
+          max_per_day: number | null
+          no_show_penalty: number | null
+          peak_allowed: boolean | null
+          peak_limit_off_same_day: boolean | null
+          updated_at: string
+          updated_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "club_booking_category_rules"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       _booking_observation_enabled: {
         Args: {
           _b: Omit<
@@ -25655,6 +25755,215 @@ export type Database = {
       _champ_unavailability_allowed: {
         Args: { p_champ_id: string }
         Returns: boolean
+      }
+      _club_booking_rules: {
+        Args: {
+          _member: string
+          c: Omit<
+            Database["public"]["Tables"]["clubs"]["Row"],
+            Database["public"]["Tables"]["clubs"]["ComputedFields"]
+          >
+        }
+        Returns: {
+          accepted_payment_methods: string[]
+          address: string | null
+          allow_annual_billing: boolean
+          allow_biannual_billing: boolean
+          allow_simultaneous_court_bookings: boolean
+          allow_solo_bookings: boolean
+          annual_billing_request_note: string | null
+          annual_billing_requested_at: string | null
+          annual_billing_requested_by: string | null
+          arrival_grace_minutes: number
+          arrival_lights_off: boolean
+          arrival_penalty_scope: string
+          arrival_release_slot: boolean
+          attendance_observation_started_at: string | null
+          attendance_observation_until: string | null
+          auto_number_existing_onboarding: boolean
+          bar_account_tab_enabled: boolean
+          bar_card_provider: string | null
+          bar_card_swipe_enabled: boolean
+          bar_cash_enabled: boolean
+          bar_order_process_enabled: boolean
+          bar_orders_open_until: string | null
+          bar_orders_opened_by: string | null
+          bar_pay_online_enabled: boolean
+          baseline_amount: number | null
+          baseline_currency: string | null
+          baseline_cycle: string | null
+          baseline_member_count: number | null
+          baseline_set_at: string | null
+          block_back_to_back_bookings: boolean
+          booking_confirm_channels: string[]
+          booking_confirm_enabled: boolean
+          booking_days_ahead: number
+          booking_last_slot_time: string
+          booking_open_time: string
+          booking_reminder_channels: string[]
+          booking_reminder_enabled: boolean
+          booking_reminder_hours: number
+          booking_slot_minutes: number
+          chairman_member_id: string | null
+          challenge_levels_up: number | null
+          champ_result_emails: boolean
+          club_captain_member_id: string | null
+          club_manager_member_id: string | null
+          contact_person_name: string | null
+          created_at: string
+          created_by: string | null
+          cross_gender_league_play_allowed: boolean | null
+          currency_code: string
+          currency_symbol: string
+          door_auto_unlock_enabled: boolean
+          door_auto_unlock_radius_m: number
+          door_auto_unlock_seconds: number
+          door_button_near_only: boolean
+          door_dashboard_role_ids: string[]
+          door_geofence_enabled: boolean
+          door_geofence_radius_m: number
+          door_latitude: number | null
+          door_longitude: number | null
+          door_show_on_dashboard: boolean
+          dynamic_court_reflow_enabled: boolean
+          early_payment_bonus_enabled: boolean
+          early_payment_bonus_pay_by: string | null
+          early_payment_bonus_percent: number
+          early_payment_bonus_season_year: number | null
+          email: string | null
+          email_disclaimer: string | null
+          email_signature_html: string | null
+          external_booking_label: string | null
+          external_booking_provider: string | null
+          external_booking_url: string | null
+          face_enrolment_required: boolean
+          family_billing_mode: string
+          fee_reminder_days_before: number | null
+          fill_top_down_enabled: boolean
+          fill_up_leagues_enabled: boolean
+          financial_year_end_month: number
+          free_lights_office_bearers: boolean
+          free_lights_shared_mode: string
+          free_tier_until: string | null
+          free_visitor_bookings_per_year: number
+          gateway_fee_pct_capitec: number | null
+          gateway_fee_pct_card_intl: number | null
+          gateway_fee_pct_card_local: number | null
+          gateway_fee_pct_wallet: number | null
+          general_management_member_id: string | null
+          geo_latitude: number | null
+          geo_longitude: number | null
+          geo_radius_m: number
+          gobook_api_enabled: boolean
+          gobook_provider_id: number | null
+          gobook_service_id: number | null
+          gobook_url: string | null
+          history_import_enabled: boolean
+          history_imported_at: string | null
+          honesty_bar_enabled: boolean
+          host_cleaning_fee_cents_per_day: number
+          host_court_fee_cents_per_hour: number
+          id: string
+          league_captain_member_id: string | null
+          league_fee_due_day: number
+          league_fee_due_month: number
+          league_member_annual_fee: number
+          league_week_start_dow: number
+          light_fee_per_hour: number | null
+          lights_auto_for_imports: boolean
+          lights_auto_with_booking: boolean
+          lights_integration_enabled: boolean
+          logo_url: string | null
+          max_bookings_per_day: number
+          max_member_event_occurrences: number
+          max_member_events_per_month: number
+          max_peak_bookings_per_day: number
+          member_activation_mode: string
+          member_fee_annual: number | null
+          member_fee_due_month: number | null
+          member_number_length: number | null
+          member_number_plain: boolean
+          member_number_prefix: string | null
+          member_number_start: number | null
+          min_booking_balance: number | null
+          mixed_ladder_enabled: boolean
+          name: string
+          next_invoice_seq: number
+          nsa_club_id: string | null
+          participation_active: boolean
+          payment_gateway: string | null
+          payment_gateway_fee_percent: number | null
+          payment_gateway_public_key: string | null
+          payment_gateways: string[]
+          peak_blocked_pair_under_age: number | null
+          peak_cancel_restrict_enabled: boolean
+          peak_day_overrides: NonNullable<Json>
+          peak_late_cancel_allowed: boolean
+          peak_late_cancel_fee: number
+          peak_limit_off_same_day: boolean
+          peak_no_show_fee: number
+          peak_penalties_enabled: boolean
+          peak_penalties_enabled_at: string | null
+          peak_weekday_end: string
+          peak_weekday_start: string
+          peak_weekend_end: string
+          peak_weekend_start: string
+          phone: string | null
+          points_base_win: number
+          points_favourite_win_min: number
+          points_from_challenges: boolean
+          points_from_leagues: boolean
+          points_from_tournaments: boolean
+          points_loser_deduction: number
+          points_upset_bonus_per_rank: number
+          public_applications_enabled: boolean
+          ranking_points_enabled: boolean
+          ranking_provisional_enabled: boolean
+          ranking_provisional_min_matches: number
+          ranking_provisional_start_points: number
+          require_visitor_for_member_booking: boolean
+          result_verify_email: boolean
+          roster_seeded_at: string | null
+          secretary_member_id: string | null
+          shelly_integration_enabled: boolean
+          shelly_supply_mode: string | null
+          show_delegates_on_landing: boolean
+          sla_accepted_at: string | null
+          sla_accepted_by: string | null
+          sla_accepted_name: string | null
+          sla_accepted_role: string | null
+          sla_billing_option: string | null
+          sla_payment_method: string | null
+          sla_version: string | null
+          sms_enabled: boolean
+          sms_sender_id: string | null
+          subdomain: string | null
+          suspension_rules: NonNullable<Json>
+          tenant_type: string
+          treasurer_member_id: string | null
+          updated_at: string
+          uses_gobook: boolean
+          variance_threshold_pct: number | null
+          vice_chairman_member_id: string | null
+          visitor_booking_fee: number
+          visitor_fee_prepay_required: boolean
+          visitor_home_clubs_enabled: boolean
+          visitor_pass_requires_approval: boolean
+          visitor_self_booking_fee: number
+          visitors_access_control: boolean
+          visitors_can_book: boolean
+          whatsapp_enabled: boolean
+          whatsapp_opted_in_at: string | null
+          whatsapp_opted_in_by: string | null
+          whatsapp_rate_override: number | null
+          whatsapp_sender_mode: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "clubs"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       _club_fee_age_moves: {
         Args: { p_club_id: string; p_today?: string }
@@ -27642,6 +27951,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string[]
       }
+      booking_rules_for_member: { Args: { _member_id: string }; Returns: Json }
       booking_visitor_entitled: {
         Args: { p_club_id: string; p_club_member_id: string; p_user_id: string }
         Returns: boolean

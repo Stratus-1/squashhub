@@ -1,0 +1,257 @@
+import { ReactNode, useEffect, useMemo, useState } from "react";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+import { Club, useFeeCategories, useUpdateClub } from "@/hooks/use-club";
+import { useClubCurrency } from "@/hooks/use-currency";
+import { useBookingCategoryRules, useSaveBookingCategoryRules } from "@/hooks/use-booking-category-rules";
+import { clubBooksThroughGobook } from "@/lib/bookings/gobook-change";
+import {
+  CategoryRule, LATE_CANCEL_LABEL, LateCancelMode, RuleField, emptyRule, ruleFollowsStandard, standardRules,
+} from "@/lib/bookings/category-rules";
+import { EditLock, useEditLock } from "./setup/EditLock";
+
+const yesNo = (v: boolean) => (v ? "Yes" : "No");
+const cellCls = "h-7 w-full min-w-[4.5rem] rounded-md border border-input bg-background px-1.5 text-xs text-foreground disabled:opacity-100";
+const changedCls = "border-primary bg-primary/10 font-semibold";
+
+type Std = { max_per_day: number; max_peak_per_day: number; peak_limit_off_same_day: boolean; advance_days: number; back_to_back_blocked: boolean };
+const stdOf = (club: Club): Std => {
+  const s = standardRules(club);
+  return { max_per_day: s.max_per_day, max_peak_per_day: s.max_peak_per_day, peak_limit_off_same_day: s.peak_limit_off_same_day, advance_days: s.advance_days, back_to_back_blocked: s.back_to_back_blocked };
+};
+
+/** Yes / No choice for a membership type; blank follows the club standard. */
+function BoolCell({ value, standard, onChange, label }: { value: boolean | null; standard: boolean; onChange: (v: boolean | null) => void; label: string }) {
+  return (
+    <select aria-label={label} className={cn(cellCls, value !== null && changedCls)} value={value === null ? "" : value ? "y" : "n"}
+      onChange={(e) => onChange(e.target.value === "" ? null : e.target.value === "y")}>
+      <option value="">= {yesNo(standard)}</option>
+      <option value="y">Yes</option>
+      <option value="n">No</option>
+    </select>
+  );
+}
+
+/** Number for a membership type; empty follows the club standard (shown as the placeholder). */
+function NumCell({ value, standard, onChange, label, min, max, prefix }: { value: number | null; standard: number; onChange: (v: number | null) => void; label: string; min: number; max: number; prefix?: string }) {
+  return (
+    <input type="number" inputMode="numeric" aria-label={label} min={min} max={max} step={1}
+      className={cn(cellCls, value !== null && changedCls)} placeholder={`= ${prefix ?? ""}${standard}`} value={value ?? ""}
+      onChange={(e) => {
+        if (e.target.value === "") return onChange(null);
+        const n = Math.round(Number(e.target.value));
+        onChange(Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null);
+      }} />
+  );
+}
+
+const Th = ({ children, className }: { children: ReactNode; className?: string }) => (
+  <th className={cn("px-2 py-1.5 text-left align-bottom text-[11px] font-semibold leading-tight text-muted-foreground", className)}>{children}</th>
+);
+const Td = ({ children, className }: { children: ReactNode; className?: string }) => <td className={cn("px-2 py-1 align-middle", className)}>{children}</td>;
+
+/**
+ * Rules per membership type: one table for peak hours and one for normal hours.
+ * The Club standard row is the club's saved rule; a membership type stores only what differs.
+ */
+export function BookingCategoryRulesMatrix({ club, children }: { club: Club; children?: ReactNode }) {
+  const c = club as any;
+  const gobook = clubBooksThroughGobook(c);
+  const lighting = !!c.lights_integration_enabled;
+  const { symbol } = useClubCurrency();
+  const { data: categories = [] } = useFeeCategories(club.id);
+  const { data: saved = [] } = useBookingCategoryRules(gobook ? undefined : club.id);
+  const updateClub = useUpdateClub();
+  const saveRules = useSaveBookingCategoryRules(club.id);
+  const full = standardRules(c);
+
+  const types = useMemo(
+    () => (categories as any[]).filter((f) => f.active !== false && !f.visitor_pass_kind && !f.is_non_playing),
+    [categories],
+  );
+  const fromSaved = () => Object.fromEntries(types.map((t) => [t.id, { ...emptyRule(t.id), ...(saved.find((r) => r.fee_category_id === t.id) || {}) }])) as Record<string, CategoryRule>;
+  const [std, setStd] = useState<Std>(() => stdOf(club));
+  const [rows, setRows] = useState<Record<string, CategoryRule>>(fromSaved);
+  const reset = () => { setStd(stdOf(club)); setRows(fromSaved()); };
+  const lock = useEditLock(reset);
+  const savedKey = JSON.stringify(saved) + types.map((t) => t.id).join(",") + JSON.stringify(stdOf(club));
+  useEffect(() => { if (!lock.editing) reset(); }, [club.id, savedKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const set = (id: string, field: RuleField, value: any) => setRows((p) => ({ ...p, [id]: { ...(p[id] || emptyRule(id)), [field]: value } }));
+  const row = (id: string) => rows[id] || emptyRule(id);
+
+  const onSave = async () => {
+    try {
+      const before = stdOf(club);
+      if (JSON.stringify(before) !== JSON.stringify(std)) {
+        await updateClub.mutateAsync({
+          id: club.id,
+          max_bookings_per_day: std.max_per_day,
+          max_peak_bookings_per_day: std.max_peak_per_day,
+          peak_limit_off_same_day: std.peak_limit_off_same_day,
+          booking_days_ahead: std.advance_days,
+          block_back_to_back_bookings: std.back_to_back_blocked,
+        } as any);
+      }
+      if (!gobook) await saveRules.mutateAsync(types.map((t) => row(t.id)));
+      toast.success("Booking rules saved");
+      lock.done();
+    } catch (e: any) { toast.error(e.message || "Failed to save"); }
+  };
+
+  const stdNum = (field: "max_per_day" | "max_peak_per_day" | "advance_days", label: string, min: number, max: number) => (
+    <input type="number" inputMode="numeric" aria-label={`Club standard: ${label}`} min={min} max={max} step={1} className={cellCls}
+      value={std[field]} onChange={(e) => setStd((p) => ({ ...p, [field]: Math.min(max, Math.max(min, parseInt(e.target.value) || min)) }))} />
+  );
+  const stdBool = (field: "peak_limit_off_same_day" | "back_to_back_blocked", label: string) => (
+    <select aria-label={`Club standard: ${label}`} className={cellCls} value={std[field] ? "y" : "n"}
+      onChange={(e) => setStd((p) => ({ ...p, [field]: e.target.value === "y" }))}>
+      <option value="y">Yes</option>
+      <option value="n">No</option>
+    </select>
+  );
+  const typeRows = gobook ? [] : types;
+  const nameCell = (t: any) => (
+    <Td className="whitespace-nowrap text-xs font-medium">
+      {t.name}
+      {!ruleFollowsStandard(row(t.id)) && lock.editing && (
+        <Button type="button" variant="link" size="sm" className="ml-1 h-auto p-0 text-[10px]" onClick={() => setRows((p) => ({ ...p, [t.id]: emptyRule(t.id) }))}>
+          Back to standard
+        </Button>
+      )}
+    </Td>
+  );
+  const fixed = (text: string) => <span className="text-xs text-muted-foreground">{text}</span>;
+
+  return (
+    <Card className="space-y-4 p-4" data-testid="booking-category-rules">
+      <EditLock editing={lock.editing} onEdit={lock.edit} onCancel={lock.cancel} onSave={onSave}
+        saving={updateClub.isPending || saveRules.isPending} title="rules per membership type">
+        <div>
+          <h3 className="text-sm font-semibold">Rules per membership type</h3>
+          <p className="text-[11px] text-muted-foreground">
+            The <b>Club standard</b> row applies to everybody. Change a membership type only where it differs; an empty cell
+            (shown with “=”) follows the standard. Changed cells are highlighted. The membership type of the member who makes
+            the booking decides; the opponent's type never blocks a booking.
+          </p>
+        </div>
+
+        {gobook && (
+          <label className="flex items-start gap-2 rounded-lg border bg-muted/30 p-3 text-xs">
+            <input type="checkbox" checked readOnly disabled className="mt-0.5" aria-label="Apply GoBook rules" />
+            <span>
+              <b>Apply GoBook rules</b>
+              <span className="block text-[11px] text-muted-foreground">
+                This club books through GoBook. A member may try any booking and GoBook accepts or refuses it, so rules per
+                membership type are not used here. Only the club standard below is still checked before a booking is sent to GoBook.
+              </span>
+            </span>
+          </label>
+        )}
+
+        <div className="space-y-1">
+          <h4 className="text-xs font-semibold">Peak hours</h4>
+          <div className="overflow-x-auto rounded-lg border">
+            <table className="w-full border-collapse text-xs" data-testid="peak-rules-table">
+              <thead className="bg-muted/50">
+                <tr>
+                  <Th>Membership type</Th>
+                  <Th>May book in peak</Th>
+                  <Th>Peak games per day</Th>
+                  <Th>No peak limit on the day</Th>
+                  <Th>Cancel in the last slot before</Th>
+                  {lighting && <Th>Late-cancel penalty</Th>}
+                  {lighting && <Th>No-show penalty</Th>}
+                </tr>
+              </thead>
+              <tbody>
+                <tr className="border-t bg-muted/30">
+                  <Td className="whitespace-nowrap text-xs font-semibold">Club standard</Td>
+                  <Td>{fixed("Yes")}</Td>
+                  <Td>{stdNum("max_peak_per_day", "peak games per day", 1, 20)}</Td>
+                  <Td>{stdBool("peak_limit_off_same_day", "no peak limit on the day")}</Td>
+                  <Td>{fixed(LATE_CANCEL_LABEL[full.late_cancel_mode])}</Td>
+                  {lighting && <Td>{fixed(`${symbol}${full.late_cancel_penalty}`)}</Td>}
+                  {lighting && <Td>{fixed(`${symbol}${full.no_show_penalty}`)}</Td>}
+                </tr>
+                {typeRows.map((t) => {
+                  const r = row(t.id);
+                  const peakOff = r.peak_allowed === false;
+                  return (
+                    <tr key={t.id} className="border-t">
+                      {nameCell(t)}
+                      <Td><BoolCell label={`${t.name}: may book in peak`} value={r.peak_allowed} standard onChange={(v) => set(t.id, "peak_allowed", v)} /></Td>
+                      <Td>{peakOff ? fixed("–") : <NumCell label={`${t.name}: peak games per day`} value={r.max_peak_per_day} standard={std.max_peak_per_day} min={1} max={20} onChange={(v) => set(t.id, "max_peak_per_day", v)} />}</Td>
+                      <Td>{peakOff ? fixed("–") : <BoolCell label={`${t.name}: no peak limit on the day`} value={r.peak_limit_off_same_day} standard={std.peak_limit_off_same_day} onChange={(v) => set(t.id, "peak_limit_off_same_day", v)} />}</Td>
+                      <Td>
+                        <select aria-label={`${t.name}: cancel in the last slot before`} className={cn(cellCls, r.late_cancel_mode !== null && changedCls)}
+                          value={r.late_cancel_mode ?? ""} onChange={(e) => set(t.id, "late_cancel_mode", (e.target.value || null) as LateCancelMode | null)}>
+                          <option value="">= {LATE_CANCEL_LABEL[full.late_cancel_mode]}</option>
+                          <option value="allowed">Allowed</option>
+                          {lighting && <option value="penalty">With penalty</option>}
+                          <option value="not_allowed">Not allowed</option>
+                        </select>
+                      </Td>
+                      {lighting && <Td><NumCell label={`${t.name}: late-cancel penalty`} value={r.late_cancel_penalty} standard={full.late_cancel_penalty} prefix={symbol} min={0} max={100000} onChange={(v) => set(t.id, "late_cancel_penalty", v)} /></Td>}
+                      {lighting && <Td><NumCell label={`${t.name}: no-show penalty`} value={r.no_show_penalty} standard={full.no_show_penalty} prefix={symbol} min={0} max={100000} onChange={(v) => set(t.id, "no_show_penalty", v)} /></Td>}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-[10px] text-muted-foreground">
+            The club standard for late cancellations{lighting ? " and penalty amounts" : ""} is set in the card below; an amount entered there applies to every
+            membership type until you change one here. A member who may not book in peak can still play when a member who may book makes the booking.
+          </p>
+        </div>
+
+        <div className="space-y-1">
+          <h4 className="text-xs font-semibold">Normal hours</h4>
+          <div className="overflow-x-auto rounded-lg border">
+            <table className="w-full border-collapse text-xs" data-testid="normal-rules-table">
+              <thead className="bg-muted/50">
+                <tr>
+                  <Th>Membership type</Th>
+                  <Th>May book</Th>
+                  <Th>Games per day (total)</Th>
+                  <Th>Days ahead he can see and book</Th>
+                  <Th>No back-to-back slots</Th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr className="border-t bg-muted/30">
+                  <Td className="whitespace-nowrap text-xs font-semibold">Club standard</Td>
+                  <Td>{fixed("Yes")}</Td>
+                  <Td>{stdNum("max_per_day", "games per day", 1, 20)}</Td>
+                  <Td>{stdNum("advance_days", "days ahead", 1, 60)}</Td>
+                  <Td>{stdBool("back_to_back_blocked", "no back-to-back slots")}</Td>
+                </tr>
+                {typeRows.map((t) => {
+                  const r = row(t.id);
+                  return (
+                    <tr key={t.id} className="border-t">
+                      {nameCell(t)}
+                      <Td><BoolCell label={`${t.name}: may book in normal hours`} value={r.book_allowed} standard onChange={(v) => set(t.id, "book_allowed", v)} /></Td>
+                      <Td><NumCell label={`${t.name}: games per day`} value={r.max_per_day} standard={std.max_per_day} min={1} max={20} onChange={(v) => set(t.id, "max_per_day", v)} /></Td>
+                      <Td><NumCell label={`${t.name}: days ahead`} value={r.advance_days} standard={std.advance_days} min={1} max={60} onChange={(v) => set(t.id, "advance_days", v)} /></Td>
+                      <Td><BoolCell label={`${t.name}: no back-to-back slots`} value={r.back_to_back_blocked} standard={std.back_to_back_blocked} onChange={(v) => set(t.id, "back_to_back_blocked", v)} /></Td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-[10px] text-muted-foreground">
+            Games per day counts peak and normal hours together. Days ahead counts today (7 = today and the next six days). Admins and people
+            with the unlimited-bookings permission are not limited; events, league and tournament games are not affected.
+          </p>
+        </div>
+
+        {children}
+      </EditLock>
+    </Card>
+  );
+}

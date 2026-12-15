@@ -4915,6 +4915,13 @@
       "when": 1797318037581,
       "tag": "0701_attendance_only_observation_trial",
       "breakpoints": true
+    },
+    {
+      "idx": 702,
+      "version": "7",
+      "when": 1797319519836,
+      "tag": "0702_booking_rules_per_membership_type",
+      "breakpoints": true
     }
   ]
 }

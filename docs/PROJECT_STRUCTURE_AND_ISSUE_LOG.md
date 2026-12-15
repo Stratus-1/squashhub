@@ -6187,3 +6187,6 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 
 ### 15 Dec 2026 – Remove duplicate light-fee setting
 - Removed the hourly fee input from Lights & arrival check; rates are managed only in Rules per membership type. Arrival saves no longer submit a light rate, preserving matrix settings. Existing fees and arrival enforcement are unchanged.
+
+### 15 Dec 2026 – Club setup becomes a main Courts tab
+- Courts now shows List courts → Club setup → Booking rules → Other venues. Club setup retains the existing settings menu; Booking rules opens the membership-type matrices directly. Both panels stay mounted when switching between them to preserve unsaved edits. No settings or enforcement changed.

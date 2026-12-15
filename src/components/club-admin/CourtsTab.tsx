@@ -112,12 +112,6 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
     { id: "visitors", label: "Visitor bookings", hint: "Rules for visitors and guests" },
     { id: "messages", label: "Booking messages", hint: "Messages sent about bookings" },
   ];
-  const rulesTab = searchParams.get("rules") === "types" ? "types" : "club";
-  const setRulesTab = (id: string) => {
-    const next = new URLSearchParams(searchParams);
-    if (id === "types") next.set("rules", "types"); else next.delete("rules");
-    setSearchParams(next, { replace: true });
-  };
   const ruleSection = ruleSections.find((x) => x.id === searchParams.get("rule"))?.id ?? "hours";
   const setRuleSection = (id: string) => {
     const next = new URLSearchParams(searchParams);
@@ -220,7 +214,8 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
 
   const steps: SetupStep[] = [
     { id: "courts", label: "List courts", description: "Step one — name the courts your club plays on and choose which booking system those courts use.", complete: false },
-    { id: "rules", label: "Booking rules", description: "Set slot length, opening hours, peak times and how many bookings a member may make.", complete: true },
+    { id: "club", label: "Club setup", description: "Set slot length, opening hours, peak times, arrival checks and booking messages.", complete: true },
+    { id: "rules", label: "Booking rules", description: "Set peak and normal booking rules, light fees and minimum balances per membership type.", complete: true },
     { id: "venues", label: "Other venues", description: "External tournament venues at other clubs.", complete: true },
 
   ];
@@ -245,23 +240,14 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
       )}
 
 
-      {step === "rules" && (
+      {(step === "rules" || step === "club") && (
       <div className="space-y-4">
-        <div role="tablist" aria-label="Booking rules" className="flex gap-1.5">
-          {[{ id: "club", label: "Club setup" }, { id: "types", label: "Rules per membership type" }].map((t) => (
-            <button key={t.id} type="button" role="tab" aria-selected={rulesTab === t.id} onClick={() => setRulesTab(t.id)}
-              className={cn("rounded-md border px-3 py-2 text-xs font-semibold transition-colors",
-                rulesTab === t.id ? "border-primary bg-primary text-primary-foreground" : "bg-card text-foreground hover:bg-muted")}>
-              {t.label}
-            </button>
-          ))}
-        </div>
-        {/* Both tabs stay mounted (hidden) so unsaved edits survive switching. */}
-        <div className={cn("space-y-4", rulesTab !== "types" && "hidden")}>
+        {/* Both main-tab panels stay mounted so unsaved edits survive switching. */}
+        <div className={cn("space-y-4", step !== "rules" && "hidden")}>
           <BookingCategoryRulesMatrix club={club}><CourtPairRulesList clubId={clubId} /></BookingCategoryRulesMatrix>
           <PeakPenaltyCard club={club} />
         </div>
-      <div className={cn("flex flex-col gap-4 lg:flex-row lg:items-start", rulesTab !== "club" && "hidden")}>
+      <div className={cn("flex flex-col gap-4 lg:flex-row lg:items-start", step !== "club" && "hidden")}>
         <nav aria-label="Booking rule sections" className="flex gap-1.5 overflow-x-auto pb-1 lg:sticky lg:top-4 lg:w-60 lg:shrink-0 lg:flex-col lg:overflow-visible lg:pb-0">
           {ruleSections.map((x) => {
             const active = x.id === ruleSection;

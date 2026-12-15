@@ -6035,6 +6035,7 @@ export type Database = {
           allow_solo_bookings: boolean | null
           back_to_back_blocked: boolean | null
           book_allowed: boolean | null
+          booking_limit_off_same_day: boolean | null
           club_id: string
           created_at: string
           fee_category_id: string
@@ -6059,6 +6060,7 @@ export type Database = {
           allow_solo_bookings?: boolean | null
           back_to_back_blocked?: boolean | null
           book_allowed?: boolean | null
+          booking_limit_off_same_day?: boolean | null
           club_id: string
           created_at?: string
           fee_category_id: string
@@ -6082,6 +6084,7 @@ export type Database = {
           allow_solo_bookings?: boolean | null
           back_to_back_blocked?: boolean | null
           book_allowed?: boolean | null
+          booking_limit_off_same_day?: boolean | null
           club_id?: string
           created_at?: string
           fee_category_id?: string
@@ -11034,6 +11037,7 @@ export type Database = {
           booking_confirm_enabled: boolean
           booking_days_ahead: number
           booking_last_slot_time: string
+          booking_limit_off_same_day: boolean
           booking_open_time: string
           booking_reminder_channels: string[]
           booking_reminder_enabled: boolean
@@ -11229,6 +11233,7 @@ export type Database = {
           booking_confirm_enabled?: boolean
           booking_days_ahead?: number
           booking_last_slot_time?: string
+          booking_limit_off_same_day?: boolean
           booking_open_time?: string
           booking_reminder_channels?: string[]
           booking_reminder_enabled?: boolean
@@ -11423,6 +11428,7 @@ export type Database = {
           booking_confirm_enabled?: boolean
           booking_days_ahead?: number
           booking_last_slot_time?: string
+          booking_limit_off_same_day?: boolean
           booking_open_time?: string
           booking_reminder_channels?: string[]
           booking_reminder_enabled?: boolean
@@ -25702,6 +25708,7 @@ export type Database = {
           allow_solo_bookings: boolean | null
           back_to_back_blocked: boolean | null
           book_allowed: boolean | null
+          booking_limit_off_same_day: boolean | null
           club_id: string
           created_at: string
           fee_category_id: string
@@ -25852,6 +25859,7 @@ export type Database = {
           booking_confirm_enabled: boolean
           booking_days_ahead: number
           booking_last_slot_time: string
+          booking_limit_off_same_day: boolean
           booking_open_time: string
           booking_reminder_channels: string[]
           booking_reminder_enabled: boolean

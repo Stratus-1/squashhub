@@ -35,7 +35,7 @@ import {
 import { cn } from "@/lib/utils";
 import { bookForCandidates, bookingLimitsApply, resolveBookingParty } from "@/lib/bookings/book-for";
 import { bookingDaysAhead, isWithinBookingWindow } from "@/lib/bookings/booking-window";
-import { clubForMember, memberLightFeePerHour, membershipTypeBlock } from "@/lib/bookings/category-rules";
+import { clubForMember, dailyBookingLimitApplies, memberLightFeePerHour, membershipTypeBlock } from "@/lib/bookings/category-rules";
 import { lightFeePerSlot as lightFeeAmountPerSlot } from "@/lib/bookings/light-fee-display";
 import { useMemberBookingRules } from "@/hooks/use-booking-category-rules";
 import { canWatchSlot, dayFromSearch, watchForBooking, type SlotWatch } from "@/lib/bookings/slot-watch";
@@ -1380,16 +1380,18 @@ export default function Bookings() {
         toast.error(typeBlock);
         return;
       }
-      const myTotal = bookingsFor(bookingMemberId, bookingUserId).length;
-      if (myTotal >= memberMaxBookingsPerDay) {
-        toast.error(`Daily booking limit reached (max ${memberMaxBookingsPerDay} per day).`);
-        return;
-      }
-      if (opp) {
-        const oppTotal = bookingsFor((opp as any).memberId, (opp as any).id).length;
-        if (oppTotal >= memberMaxBookingsPerDay) {
-          toast.error(`${(opp as any).name || "Your opponent"} has reached the daily booking limit (max ${memberMaxBookingsPerDay} per day).`);
+      if (dailyBookingLimitApplies(rulesClub, isToday(selectedDate))) {
+        const myTotal = bookingsFor(bookingMemberId, bookingUserId).length;
+        if (myTotal >= memberMaxBookingsPerDay) {
+          toast.error(`Daily booking limit reached (max ${memberMaxBookingsPerDay} per day).`);
           return;
+        }
+        if (opp) {
+          const oppTotal = bookingsFor((opp as any).memberId, (opp as any).id).length;
+          if (oppTotal >= memberMaxBookingsPerDay) {
+            toast.error(`${(opp as any).name || "Your opponent"} has reached the daily booking limit (max ${memberMaxBookingsPerDay} per day).`);
+            return;
+          }
         }
       }
 

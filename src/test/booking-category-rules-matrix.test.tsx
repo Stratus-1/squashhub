@@ -34,7 +34,7 @@ describe("Rules per membership type table", () => {
     const peak = within(screen.getByTestId("peak-rules-table"));
     expect(peak.getByText("Club standard")).toBeInTheDocument();
     expect((peak.getByLabelText("Club standard: peak games per day") as HTMLInputElement).value).toBe("1");
-    expect((peak.getByLabelText("Club standard: no peak limit on the day") as HTMLSelectElement).value).toBe("y");
+    expect((peak.getByLabelText("Club standard: peak hours: no limit same day") as HTMLSelectElement).value).toBe("y");
     expect(peak.getAllByText("With penalty").length).toBeGreaterThan(0);
     expect(peak.getByText("Premium")).toBeInTheDocument();
     expect(peak.getByText("Scholar")).toBeInTheDocument();
@@ -47,6 +47,8 @@ describe("Rules per membership type table", () => {
     const normal = within(screen.getByTestId("normal-rules-table"));
     expect((normal.getByLabelText("Scholar: normal light fee per slot") as HTMLInputElement).placeholder).toBe("= R31.5");
     expect((normal.getByLabelText("Club standard: games per day") as HTMLInputElement).value).toBe("3");
+    expect((normal.getByLabelText("Club standard: normal hours: no limit same day") as HTMLSelectElement).value).toBe("n");
+    expect((normal.getByLabelText("Scholar: normal hours: no limit same day") as HTMLSelectElement).value).toBe("");
     expect((normal.getByLabelText("Club standard: days ahead") as HTMLInputElement).value).toBe("7");
     expect((normal.getByLabelText("Club standard: minimum balance amount") as HTMLInputElement).value).toBe("20");
     expect((normal.getByLabelText("Club standard: solo bookings allowed") as HTMLSelectElement).value).toBe("n");
@@ -57,7 +59,7 @@ describe("Rules per membership type table", () => {
 
   it("shows a membership type's saved changes", () => {
     saved.push({ fee_category_id: "scholar", peak_allowed: false, no_show_penalty: 20, book_allowed: null, max_per_day: null, max_peak_per_day: null,
-      peak_limit_off_same_day: null, advance_days: null, back_to_back_blocked: null, late_cancel_mode: null, late_cancel_penalty: null,
+      peak_limit_off_same_day: null, booking_limit_off_same_day: true, advance_days: null, back_to_back_blocked: null, late_cancel_mode: null, late_cancel_penalty: null,
       peak_light_fee_per_hour: 60, normal_light_fee_per_hour: 25, allow_solo_bookings: true, min_booking_balance: 10, min_booking_balance_disabled: null });
     render(<BookingCategoryRulesMatrix club={club} />);
     expect((screen.getByLabelText("Scholar: may book in peak") as HTMLSelectElement).value).toBe("n");
@@ -67,6 +69,7 @@ describe("Rules per membership type table", () => {
     expect((screen.getByLabelText("Scholar: minimum balance choice") as HTMLSelectElement).value).toBe("amount");
     expect((screen.getByLabelText("Scholar: minimum balance amount") as HTMLInputElement).value).toBe("10");
     expect((within(screen.getByTestId("normal-rules-table")).getByLabelText("Scholar: solo bookings allowed") as HTMLSelectElement).value).toBe("y");
+    expect((within(screen.getByTestId("normal-rules-table")).getByLabelText("Scholar: normal hours: no limit same day") as HTMLSelectElement).value).toBe("y");
     expect((screen.getByLabelText("Premium: peak light fee per slot") as HTMLInputElement).value).toBe("");
     expect((screen.getByLabelText("Premium: may book in peak") as HTMLSelectElement).value).toBe("");
   });
@@ -97,10 +100,11 @@ describe("Rules per membership type table", () => {
     expect((screen.getByLabelText("Premium: no-show penalty") as HTMLInputElement).placeholder).toBe("= R75");
     expect((screen.getByLabelText("Scholar: no-show penalty") as HTMLInputElement).value).toBe("20");
     fireEvent.change(screen.getByLabelText("Club standard: cancel in the last slot before"), { target: { value: "not_allowed" } });
+    fireEvent.change(screen.getByLabelText("Club standard: normal hours: no limit same day"), { target: { value: "n" } });
     fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
     await waitFor(() => expect(updateClub).toHaveBeenCalledWith(expect.objectContaining({
       peak_cancel_restrict_enabled: true, peak_penalties_enabled: true, peak_late_cancel_allowed: false,
-      peak_late_cancel_fee: 50, peak_no_show_fee: 75,
+      peak_late_cancel_fee: 50, peak_no_show_fee: 75, booking_limit_off_same_day: false,
     })));
   });
 

@@ -1077,7 +1077,7 @@ Deno.serve(async (req) => {
       if (payload.club_member_id && payload.start_time && payload.end_time) {
         const { data: capMember } = await admin.from("club_members").select("id, user_id").eq("id", String(payload.club_member_id)).eq("club_id", clubId).maybeSingle();
         if (capMember) {
-          const { data: capClub } = await admin.from("clubs").select("peak_weekday_start, peak_weekday_end, peak_weekend_start, peak_weekend_end, peak_day_overrides, max_bookings_per_day, max_peak_bookings_per_day, peak_limit_off_same_day").eq("id", clubId).maybeSingle();
+          const { data: capClub } = await admin.from("clubs").select("peak_weekday_start, peak_weekday_end, peak_weekend_start, peak_weekend_end, peak_day_overrides, max_bookings_per_day, max_peak_bookings_per_day, peak_limit_off_same_day, booking_limit_off_same_day").eq("id", clubId).maybeSingle();
           const { data: mine } = await admin.from("bookings").select("start_time, end_time, source, external_id, external_booker_name")
             .eq("club_id", clubId).eq("date", bookingDate).eq("status", "active")
             .or(`club_member_id.eq.${capMember.id},opponent_member_id.eq.${capMember.id}`);

@@ -23,13 +23,14 @@ suite("booking matrix installed SQL authority (isolated)", () => {
     await sql.unsafe(`DROP SCHEMA public CASCADE; CREATE SCHEMA public;
       CREATE TABLE clubs(id uuid PRIMARY KEY, external_booking_provider text, uses_gobook boolean DEFAULT false,
         max_bookings_per_day int DEFAULT 3,max_peak_bookings_per_day int DEFAULT 1,peak_limit_off_same_day boolean DEFAULT false,
+        booking_limit_off_same_day boolean DEFAULT false,
         booking_days_ahead int DEFAULT 7,block_back_to_back_bookings boolean DEFAULT false,peak_late_cancel_fee numeric DEFAULT 50,
         peak_no_show_fee numeric DEFAULT 50,min_booking_balance numeric DEFAULT 25,allow_solo_bookings boolean DEFAULT true,
         require_visitor_for_member_booking boolean DEFAULT false,peak_cancel_restrict_enabled boolean DEFAULT true,
         peak_penalties_enabled boolean DEFAULT true,peak_late_cancel_allowed boolean DEFAULT true,light_fee_per_hour numeric DEFAULT 42);
       CREATE TABLE club_members(id uuid PRIMARY KEY,club_id uuid,fee_category_id uuid);
       CREATE TABLE club_booking_category_rules(id uuid DEFAULT gen_random_uuid(),club_id uuid,fee_category_id uuid,
-        book_allowed boolean,peak_allowed boolean,max_per_day int,max_peak_per_day int,peak_limit_off_same_day boolean,advance_days int,
+        book_allowed boolean,peak_allowed boolean,max_per_day int,max_peak_per_day int,peak_limit_off_same_day boolean,booking_limit_off_same_day boolean,advance_days int,
         back_to_back_blocked boolean,late_cancel_mode text,late_cancel_penalty numeric,no_show_penalty numeric,
         min_booking_balance numeric,min_booking_balance_disabled boolean,allow_solo_bookings boolean,
         peak_light_fee_per_hour numeric,normal_light_fee_per_hour numeric);
@@ -41,7 +42,7 @@ suite("booking matrix installed SQL authority (isolated)", () => {
       CREATE FUNCTION is_club_admin_or_permitted(uuid,uuid,text) RETURNS boolean LANGUAGE sql AS $$SELECT false$$;`);
     for (const [file, name] of [
       ["0702_booking_rules_per_membership_type", "_booking_category_rule"],
-      ["0705_category_balance_and_solo_booking_rules", "_club_booking_rules"],
+      ["0715_normal_hours_same_day_booking_limit", "_club_booking_rules"],
       ["0702_booking_rules_per_membership_type", "enforce_peak_booking_cap"],
       ["0705_category_balance_and_solo_booking_rules", "enforce_solo_booking_rule"],
       ["0703_light_fees_per_membership_type", "booking_light_fee_per_hour"],
@@ -64,6 +65,13 @@ suite("booking matrix installed SQL authority (isolated)", () => {
     await book(premium,"16:00"); await book(premium,"17:00");
     await book(scholar,"16:00"); await expect(book(scholar,"17:00")).rejects.toThrow("Peak-hour booking limit reached");
     await book(premium,"16:00",null,1); await expect(book(premium,"17:00",null,1)).rejects.toThrow("Peak-hour booking limit reached");
+  });
+  it("normal-hours same-day exception resolves per member without changing the peak exception", async () => {
+    await sql`insert into club_booking_category_rules(club_id,fee_category_id,booking_limit_off_same_day) values(${club},${premium},true)`;
+    expect(await resolve(premium)).toMatchObject({booking_limit_off_same_day:true,peak_limit_off_same_day:false});
+    expect(await resolve(scholar)).toMatchObject({booking_limit_off_same_day:false,peak_limit_off_same_day:false});
+    await sql`update clubs set booking_limit_off_same_day=true where id=${club}`;
+    expect(await resolve(scholar)).toMatchObject({booking_limit_off_same_day:true});
   });
   it("Scholar cannot make a peak booking but may play as Premium's opponent and book off-peak", async () => {
     await sql`insert into club_booking_category_rules(club_id,fee_category_id,peak_allowed) values(${club},${scholar},false)`;

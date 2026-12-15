@@ -19,10 +19,10 @@ const cellCls = "h-7 w-full min-w-[4.5rem] rounded-md border border-input bg-bac
 const tableCls = "w-full lg:w-auto border-collapse text-xs [&_th]:!text-[12px] [&_td]:!text-[12px] [&_input]:!text-[12px] [&_select]:!text-[12px] [&_span]:!text-[12px]";
 const changedCls = "border-primary bg-primary/10 font-semibold";
 
-type Std = { max_per_day: number; max_peak_per_day: number; peak_limit_off_same_day: boolean; advance_days: number; back_to_back_blocked: boolean; light_fee_per_hour: number; min_booking_balance: number | null; solo_allowed: boolean; peak_cancel_restrict_enabled: boolean; peak_penalties_enabled: boolean; peak_late_cancel_allowed: boolean; peak_late_cancel_fee: number; peak_no_show_fee: number };
+type Std = { max_per_day: number; max_peak_per_day: number; peak_limit_off_same_day: boolean; booking_limit_off_same_day: boolean; advance_days: number; back_to_back_blocked: boolean; light_fee_per_hour: number; min_booking_balance: number | null; solo_allowed: boolean; peak_cancel_restrict_enabled: boolean; peak_penalties_enabled: boolean; peak_late_cancel_allowed: boolean; peak_late_cancel_fee: number; peak_no_show_fee: number };
 const stdOf = (club: Club): Std => {
   const s = standardRules(club);
-  return { max_per_day: s.max_per_day, max_peak_per_day: s.max_peak_per_day, peak_limit_off_same_day: s.peak_limit_off_same_day, advance_days: s.advance_days, back_to_back_blocked: s.back_to_back_blocked, light_fee_per_hour: s.peak_light_fee_per_hour, min_booking_balance: s.min_booking_balance, solo_allowed: s.solo_allowed, peak_cancel_restrict_enabled: !!(club as any).peak_cancel_restrict_enabled, peak_penalties_enabled: !!(club as any).peak_penalties_enabled, peak_late_cancel_allowed: !!(club as any).peak_late_cancel_allowed, peak_late_cancel_fee: s.late_cancel_penalty, peak_no_show_fee: s.no_show_penalty };
+  return { max_per_day: s.max_per_day, max_peak_per_day: s.max_peak_per_day, peak_limit_off_same_day: s.peak_limit_off_same_day, booking_limit_off_same_day: s.booking_limit_off_same_day, advance_days: s.advance_days, back_to_back_blocked: s.back_to_back_blocked, light_fee_per_hour: s.peak_light_fee_per_hour, min_booking_balance: s.min_booking_balance, solo_allowed: s.solo_allowed, peak_cancel_restrict_enabled: !!(club as any).peak_cancel_restrict_enabled, peak_penalties_enabled: !!(club as any).peak_penalties_enabled, peak_late_cancel_allowed: !!(club as any).peak_late_cancel_allowed, peak_late_cancel_fee: s.late_cancel_penalty, peak_no_show_fee: s.no_show_penalty };
 };
 
 /** Yes / No choice for a membership type; blank follows the club standard. */
@@ -139,6 +139,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
           max_bookings_per_day: std.max_per_day,
           max_peak_bookings_per_day: std.max_peak_per_day,
           peak_limit_off_same_day: std.peak_limit_off_same_day,
+          booking_limit_off_same_day: std.booking_limit_off_same_day,
           booking_days_ahead: std.advance_days,
           block_back_to_back_bookings: std.back_to_back_blocked,
           light_fee_per_hour: std.light_fee_per_hour,
@@ -162,7 +163,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
     <input type="number" inputMode="numeric" aria-label={`Club standard: ${label}`} min={min} max={max} step={1} className={cellCls}
       value={std[field]} onChange={(e) => setStd((p) => ({ ...p, [field]: Math.min(max, Math.max(min, parseInt(e.target.value) || min)) }))} />
   );
-  const stdBool = (field: "peak_limit_off_same_day" | "back_to_back_blocked" | "solo_allowed" | "peak_penalties_enabled", label: string) => (
+  const stdBool = (field: "peak_limit_off_same_day" | "booking_limit_off_same_day" | "back_to_back_blocked" | "solo_allowed" | "peak_penalties_enabled", label: string) => (
     <select aria-label={`Club standard: ${label}`} className={cellCls} value={std[field] ? "y" : "n"}
       onChange={(e) => setStd((p) => ({ ...p, [field]: e.target.value === "y" }))}>
       <option value="y">Yes</option>
@@ -247,7 +248,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
                   <Th>May book in peak</Th>
                   <Th>Solo bookings allowed</Th>
                   <Th>Peak games per day</Th>
-                  <Th>No peak limit on the day</Th>
+                  <Th>No limit same day</Th>
                   {lighting && <Th>Light fee / slot</Th>}
                   <Th>Cancel in the last slot before</Th>
                   {lighting && <Th>Charge penalty fees</Th>}
@@ -261,7 +262,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
                   <Td>{fixed("Yes")}</Td>
                   <Td>{stdBool("solo_allowed", "solo bookings allowed")}</Td>
                   <Td>{stdNum("max_peak_per_day", "peak games per day", 1, 20)}</Td>
-                  <Td>{stdBool("peak_limit_off_same_day", "no peak limit on the day")}</Td>
+                  <Td>{stdBool("peak_limit_off_same_day", "peak hours: no limit same day")}</Td>
                   {lighting && <Td>{stdMoney("peak light fee per slot")}</Td>}
                   <Td>
                     <select aria-label="Club standard: cancel in the last slot before" className={cellCls} value={lateMode}
@@ -284,7 +285,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
                       <Td><BoolCell label={`${t.name}: may book in peak`} value={r.peak_allowed} standard onChange={(v) => set(t.id, "peak_allowed", v)} /></Td>
                       <Td><BoolCell label={`${t.name}: solo bookings allowed`} value={r.allow_solo_bookings} standard={std.solo_allowed} onChange={(v) => set(t.id, "allow_solo_bookings", v)} /></Td>
                       <Td>{peakOff ? fixed("–") : <NumCell label={`${t.name}: peak games per day`} value={r.max_peak_per_day} standard={std.max_peak_per_day} min={1} max={20} onChange={(v) => set(t.id, "max_peak_per_day", v)} />}</Td>
-                      <Td>{peakOff ? fixed("–") : <BoolCell label={`${t.name}: no peak limit on the day`} value={r.peak_limit_off_same_day} standard={std.peak_limit_off_same_day} onChange={(v) => set(t.id, "peak_limit_off_same_day", v)} />}</Td>
+                      <Td>{peakOff ? fixed("–") : <BoolCell label={`${t.name}: peak hours: no limit same day`} value={r.peak_limit_off_same_day} standard={std.peak_limit_off_same_day} onChange={(v) => set(t.id, "peak_limit_off_same_day", v)} />}</Td>
                       {lighting && <Td><MoneyCell label={`${t.name}: peak light fee per slot`} value={r.peak_light_fee_per_hour} standard={std.light_fee_per_hour} prefix={symbol} slotMinutes={slotMinutes} onChange={(v) => set(t.id, "peak_light_fee_per_hour", v)} /></Td>}
                       <Td>
                         <select aria-label={`${t.name}: cancel in the last slot before`} className={cn(cellCls, r.late_cancel_mode !== null && changedCls)}
@@ -320,6 +321,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
                   <Th>May book</Th>
                   <Th>Solo bookings allowed</Th>
                   <Th>Games per day (total)</Th>
+                  <Th>No limit same day</Th>
                   <Th>Days ahead he can see and book</Th>
                   <Th>No back-to-back slots</Th>
                   {lighting && <Th>Light fee / slot</Th>}
@@ -332,6 +334,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
                   <Td>{fixed("Yes")}</Td>
                   <Td>{stdBool("solo_allowed", "solo bookings allowed")}</Td>
                   <Td>{stdNum("max_per_day", "games per day", 1, 20)}</Td>
+                  <Td>{stdBool("booking_limit_off_same_day", "normal hours: no limit same day")}</Td>
                   <Td>{stdNum("advance_days", "days ahead", 1, 60)}</Td>
                   <Td>{stdBool("back_to_back_blocked", "no back-to-back slots")}</Td>
                   {lighting && <Td>{stdMoney("normal light fee per slot")}</Td>}
@@ -345,6 +348,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
                       <Td><BoolCell label={`${t.name}: may book in normal hours`} value={r.book_allowed} standard onChange={(v) => set(t.id, "book_allowed", v)} /></Td>
                       <Td><BoolCell label={`${t.name}: solo bookings allowed`} value={r.allow_solo_bookings} standard={std.solo_allowed} onChange={(v) => set(t.id, "allow_solo_bookings", v)} /></Td>
                       <Td><NumCell label={`${t.name}: games per day`} value={r.max_per_day} standard={std.max_per_day} min={1} max={20} onChange={(v) => set(t.id, "max_per_day", v)} /></Td>
+                      <Td><BoolCell label={`${t.name}: normal hours: no limit same day`} value={r.booking_limit_off_same_day} standard={std.booking_limit_off_same_day} onChange={(v) => set(t.id, "booking_limit_off_same_day", v)} /></Td>
                       <Td><NumCell label={`${t.name}: days ahead`} value={r.advance_days} standard={std.advance_days} min={1} max={60} onChange={(v) => set(t.id, "advance_days", v)} /></Td>
                       <Td><BoolCell label={`${t.name}: no back-to-back slots`} value={r.back_to_back_blocked} standard={std.back_to_back_blocked} onChange={(v) => set(t.id, "back_to_back_blocked", v)} /></Td>
                       {lighting && <Td><MoneyCell label={`${t.name}: normal light fee per slot`} value={r.normal_light_fee_per_hour} standard={std.light_fee_per_hour} prefix={symbol} slotMinutes={slotMinutes} onChange={(v) => set(t.id, "normal_light_fee_per_hour", v)} /></Td>}
@@ -357,7 +361,8 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
             </table>
           </div>
           <p className="text-[10px] text-muted-foreground">
-            Games per day counts peak and normal hours together. Days ahead counts today (7 = today and the next six days). Admins and people
+            Games per day counts peak and normal hours together. No limit same day lifts only this total daily cap for bookings made for today;
+            the separate peak-hour limit still applies unless its own same-day choice is Yes. Days ahead counts today (7 = today and the next six days). Admins and people
             with the unlimited-bookings permission are not limited; events, league and tournament games are not affected. Solo = Yes permits a booking with no opponent or visitor.
             Minimum balance is checked together with approved credit and recurring-payment allowances; No minimum is different from requiring R0.
           </p>

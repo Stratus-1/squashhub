@@ -9,6 +9,8 @@ export type PeakClub = {
   max_bookings_per_day?: number | null; max_peak_bookings_per_day?: number | null;
   /** Club switch: no peak-hour limit for bookings on today's date. */
   peak_limit_off_same_day?: boolean | null;
+  /** Independent club switch: no total daily limit for bookings on today's date. */
+  booking_limit_off_same_day?: boolean | null;
 };
 export type CapBooking = { start_time: string; end_time: string };
 
@@ -37,8 +39,10 @@ export function checkBookingCaps(opts: {
   const newPeak = inPeak(opts.start, opts.end);
   if (opts.unlimited || (!newPeak && opts.unlimitedNonPeak)) return null;
   const maxDaily = Math.max(1, opts.club.max_bookings_per_day ?? 4);
-  if (opts.existing.length >= maxDaily) return `Daily booking limit reached (max ${maxDaily} per day)`;
-  if (newPeak && !peakLimitOffToday(opts.club.peak_limit_off_same_day, opts.date, opts.today)) {
+  if (!limitOffToday(opts.club.booking_limit_off_same_day, opts.date, opts.today) && opts.existing.length >= maxDaily) {
+    return `Daily booking limit reached (max ${maxDaily} per day)`;
+  }
+  if (newPeak && !limitOffToday(opts.club.peak_limit_off_same_day, opts.date, opts.today)) {
     const maxPeak = Math.max(1, opts.club.max_peak_bookings_per_day ?? 1);
     if (opts.existing.filter((b) => inPeak(b.start_time, b.end_time)).length >= maxPeak) {
       return `Peak-hour booking limit reached (max ${maxPeak} per day)`;
@@ -47,10 +51,13 @@ export function checkBookingCaps(opts: {
   return null;
 }
 
-/** The peak-hour limit is lifted only when the club switch is on and the booking is for today. */
-export function peakLimitOffToday(switchOn: boolean | null | undefined, bookingDate: string, today?: string | null): boolean {
+/** A same-day limit lifts only when its switch is on and the booking is for today. */
+export function limitOffToday(switchOn: boolean | null | undefined, bookingDate: string, today?: string | null): boolean {
   return !!switchOn && !!today && bookingDate === today;
 }
+
+// Backwards-compatible name for existing callers.
+export const peakLimitOffToday = limitOffToday;
 
 export function todayJohannesburg(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Johannesburg", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);

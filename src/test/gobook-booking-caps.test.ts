@@ -29,3 +29,18 @@ it("same-day switch: any number of peak bookings today, up to the daily total", 
   const three = [...onePeak, { start_time: "18:00", end_time: "18:45" }, { start_time: "06:00", end_time: "06:45" }];
   expect(checkBookingCaps({ ...on, start: "18:45", end: "19:30", existing: three })).toMatch(/Daily/);
 });
+it("normal-hours same-day switch lifts only today's total daily limit", () => {
+  const today = "2026-11-05";
+  const on = { ...base, club: { ...club, booking_limit_off_same_day: true }, today };
+  const two = [{ start_time: "06:00", end_time: "06:45" }, { start_time: "07:00", end_time: "07:45" }];
+  expect(checkBookingCaps({ ...on, start: "08:00", end: "08:45", existing: two })).toBeNull();
+  expect(checkBookingCaps({ ...on, date: "2026-11-12", start: "08:00", end: "08:45", existing: two })).toMatch(/Daily/);
+  expect(checkBookingCaps({ ...on, club, start: "08:00", end: "08:45", existing: two })).toMatch(/Daily/);
+});
+it("normal-hours same-day switch does not lift the independent peak limit", () => {
+  const today = "2026-11-05";
+  const onePeak = [{ start_time: "17:15", end_time: "18:00" }];
+  const clubWithNormalOff = { ...club, max_bookings_per_day: 3, booking_limit_off_same_day: true };
+  expect(checkBookingCaps({ ...base, club: clubWithNormalOff, today, start: "18:45", end: "19:30", existing: onePeak })).toMatch(/Peak-hour/);
+  expect(checkBookingCaps({ ...base, club: { ...clubWithNormalOff, peak_limit_off_same_day: true }, today, start: "18:45", end: "19:30", existing: onePeak })).toBeNull();
+});

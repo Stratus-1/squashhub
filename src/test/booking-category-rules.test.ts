@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  clubForMember, clubLateCancelMode, emptyRule, membershipTypeBlock, ruleFollowsStandard, rulesForCategory, standardRules,
+  clubForMember, clubLateCancelMode, dailyBookingLimitApplies, emptyRule, membershipTypeBlock, ruleFollowsStandard, rulesForCategory, standardRules,
 } from "@/lib/bookings/category-rules";
 
 // Uitsig as saved on 15 Dec 2026: 3 games a day, 1 in peak, no peak limit on the day for everyone.
@@ -13,7 +13,7 @@ const uitsig = {
 describe("booking rules per membership type", () => {
   it("keeps the club's existing settings as the club standard", () => {
     expect(standardRules(uitsig)).toEqual({
-      book_allowed: true, peak_allowed: true, max_per_day: 3, max_peak_per_day: 1, peak_limit_off_same_day: true,
+      book_allowed: true, peak_allowed: true, max_per_day: 3, max_peak_per_day: 1, peak_limit_off_same_day: true, booking_limit_off_same_day: false,
       advance_days: 7, back_to_back_blocked: false, late_cancel_mode: "penalty", late_cancel_penalty: 50, no_show_penalty: 50,
       peak_light_fee_per_hour: 0, normal_light_fee_per_hour: 0, min_booking_balance: null, solo_allowed: true,
     });
@@ -30,6 +30,16 @@ describe("booking rules per membership type", () => {
     const premium = { ...emptyRule("premium"), peak_limit_off_same_day: true };
     expect(rulesForCategory(club, premium).peak_limit_off_same_day).toBe(true);
     expect(rulesForCategory(club, emptyRule("scholar")).peak_limit_off_same_day).toBe(false);
+  });
+
+  it("normal-hours same-day exception is inherited per type and applies only today", () => {
+    const club = { ...uitsig, booking_limit_off_same_day: false };
+    const premium = { ...emptyRule("premium"), booking_limit_off_same_day: true };
+    expect(rulesForCategory(club, premium).booking_limit_off_same_day).toBe(true);
+    expect(rulesForCategory(club, emptyRule("scholar")).booking_limit_off_same_day).toBe(false);
+    expect(dailyBookingLimitApplies(clubForMember(club, { booking_limit_off_same_day: true }), true)).toBe(false);
+    expect(dailyBookingLimitApplies(clubForMember(club, { booking_limit_off_same_day: true }), false)).toBe(true);
+    expect(dailyBookingLimitApplies(club, true)).toBe(true);
   });
 
   it("each membership type has its own penalty amounts; an amount on the standard applies until changed", () => {

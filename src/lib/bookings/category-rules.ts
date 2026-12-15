@@ -14,6 +14,7 @@ export interface CategoryRule {
   max_per_day: number | null;
   max_peak_per_day: number | null;
   peak_limit_off_same_day: boolean | null;
+  booking_limit_off_same_day: boolean | null;
   advance_days: number | null;
   back_to_back_blocked: boolean | null;
   late_cancel_mode: LateCancelMode | null;
@@ -28,7 +29,7 @@ export interface CategoryRule {
 
 export type RuleField = Exclude<keyof CategoryRule, "fee_category_id">;
 export const RULE_FIELDS: RuleField[] = [
-  "book_allowed", "peak_allowed", "max_per_day", "max_peak_per_day", "peak_limit_off_same_day",
+  "book_allowed", "peak_allowed", "max_per_day", "max_peak_per_day", "peak_limit_off_same_day", "booking_limit_off_same_day",
   "advance_days", "back_to_back_blocked", "late_cancel_mode", "late_cancel_penalty", "no_show_penalty",
   "peak_light_fee_per_hour", "normal_light_fee_per_hour", "min_booking_balance", "min_booking_balance_disabled",
   "allow_solo_bookings",
@@ -41,6 +42,7 @@ export interface BookingRules {
   max_per_day: number;
   max_peak_per_day: number;
   peak_limit_off_same_day: boolean;
+  booking_limit_off_same_day: boolean;
   advance_days: number;
   back_to_back_blocked: boolean;
   late_cancel_mode: LateCancelMode;
@@ -54,7 +56,7 @@ export interface BookingRules {
 
 export const emptyRule = (feeCategoryId: string): CategoryRule => ({
   fee_category_id: feeCategoryId, book_allowed: null, peak_allowed: null, max_per_day: null, max_peak_per_day: null,
-  peak_limit_off_same_day: null, advance_days: null, back_to_back_blocked: null, late_cancel_mode: null,
+  peak_limit_off_same_day: null, booking_limit_off_same_day: null, advance_days: null, back_to_back_blocked: null, late_cancel_mode: null,
   late_cancel_penalty: null, no_show_penalty: null, peak_light_fee_per_hour: null, normal_light_fee_per_hour: null,
   min_booking_balance: null, min_booking_balance_disabled: null, allow_solo_bookings: null,
 });
@@ -78,6 +80,7 @@ export function standardRules(club: any): BookingRules {
     max_per_day: Math.max(1, Number(club?.max_bookings_per_day ?? 4)),
     max_peak_per_day: Math.max(1, Number(club?.max_peak_bookings_per_day ?? 1)),
     peak_limit_off_same_day: !!club?.peak_limit_off_same_day,
+    booking_limit_off_same_day: !!club?.booking_limit_off_same_day,
     advance_days: Math.max(1, Number(club?.booking_days_ahead ?? 7)),
     back_to_back_blocked: !!club?.block_back_to_back_bookings,
     late_cancel_mode: clubLateCancelMode(club),
@@ -110,7 +113,8 @@ export function rulesForCategory(club: any, rule: CategoryRule | null | undefine
 export interface MemberRulesPayload {
   book_allowed?: boolean; peak_allowed?: boolean;
   max_bookings_per_day?: number | null; max_peak_bookings_per_day?: number | null;
-  peak_limit_off_same_day?: boolean; booking_days_ahead?: number | null; block_back_to_back_bookings?: boolean;
+  peak_limit_off_same_day?: boolean; booking_limit_off_same_day?: boolean;
+  booking_days_ahead?: number | null; block_back_to_back_bookings?: boolean;
   peak_light_fee_per_hour?: number | null; normal_light_fee_per_hour?: number | null;
   min_booking_balance?: number | null; allow_solo_bookings?: boolean; require_visitor_for_member_booking?: boolean;
 }
@@ -124,12 +128,18 @@ export function clubForMember<T extends Record<string, any> | null | undefined>(
     max_bookings_per_day: pick("max_bookings_per_day", club.max_bookings_per_day),
     max_peak_bookings_per_day: pick("max_peak_bookings_per_day", club.max_peak_bookings_per_day),
     peak_limit_off_same_day: pick("peak_limit_off_same_day", club.peak_limit_off_same_day),
+    booking_limit_off_same_day: pick("booking_limit_off_same_day", club.booking_limit_off_same_day),
     booking_days_ahead: pick("booking_days_ahead", club.booking_days_ahead),
     block_back_to_back_bookings: pick("block_back_to_back_bookings", club.block_back_to_back_bookings),
     min_booking_balance: Object.prototype.hasOwnProperty.call(rules, "min_booking_balance") ? rules.min_booking_balance : club.min_booking_balance,
     allow_solo_bookings: pick("allow_solo_bookings", club.allow_solo_bookings),
     require_visitor_for_member_booking: pick("require_visitor_for_member_booking", club.require_visitor_for_member_booking),
   };
+}
+
+/** The total daily cap is independent of the peak cap and lifts only for today's bookings. */
+export function dailyBookingLimitApplies(club: any, bookingIsToday: boolean): boolean {
+  return !(club?.booking_limit_off_same_day && bookingIsToday);
 }
 
 /** The booker's own hourly rate for the selected period. */

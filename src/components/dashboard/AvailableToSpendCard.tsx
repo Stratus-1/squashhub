@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { useSpendSummary } from "@/hooks/use-spend-summary";
 import { useFreeLightsMember } from "@/hooks/use-free-lights";
 import { useClubCurrency } from "@/hooks/use-currency";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 
 const R = (n: number) => `R${Math.abs(n).toFixed(2)}`;
 
@@ -13,6 +15,19 @@ export function AvailableToSpendCard({ clubId, memberId }: { clubId?: string | n
   const { data, isLoading, error } = useSpendSummary(clubId, memberId);
   const freeLights = <FreeLightsAvailable memberId={memberId} />;
   const [open, setOpen] = useState(false);
+  // Same query (and cache) as the GoBook balance panel: only clubs that book through GoBook get the note.
+  const gobook = useQuery({
+    queryKey: ["gobook-balance-settings", clubId],
+    enabled: !!clubId && !!memberId,
+    staleTime: 60_000,
+    queryFn: async () => {
+      if (!clubId) return null;
+      const { data, error } = await supabase.from("clubs").select("uses_gobook, gobook_api_enabled").eq("id", clubId).maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+  const usesGoBook = !!gobook.data?.uses_gobook && !!gobook.data?.gobook_api_enabled;
   const nav = useNavigate();
   if (isLoading || error || !data) return freeLights;
   const ok = data.available > 0;
@@ -35,6 +50,11 @@ export function AvailableToSpendCard({ clubId, memberId }: { clubId?: string | n
           {data.bookingShortfall > 0
             ? `Top up at least ${R(data.bookingShortfall)} to book a court (minimum ${R(data.bookingMin)}).`
             : `Court bookings OK (minimum ${R(data.bookingMin)}).`}
+        </div>
+      )}
+      {usesGoBook && (
+        <div className="mt-1 text-muted-foreground" data-testid="gobook-excluded-note">
+          This is your SquashHub member account. It excludes your GoBook Lights credit, which stays with GoBook while court bookings run through GoBook — see it under Courts or My Account.
         </div>
       )}
       {data.barBlocked && <div className="mt-1 text-destructive">Top up {data.available < 0 ? `at least ${R(data.available)}` : "your account"} to charge bar or shop items to your account.</div>}

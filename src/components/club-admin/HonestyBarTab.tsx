@@ -217,7 +217,7 @@ export function HonestyBarTab({ club, clubId }: { club: Club; clubId: string }) 
     { id: "stock-purchases", label: "Stock purchases", description: "Record supplier invoices so stock levels and bar cost of sales stay accurate.", complete: stockPurchases.length > 0 },
     { id: "stock-levels", label: "Stock levels", description: "See stock on hand on any date and run a stock take to find differences.", complete: items.length > 0 },
     { id: "costing", label: "Costing & margins", description: "Optional average-cost tracking with cost of sales, gross profit and margin.", complete: false },
-    { id: "staff", label: "Staff", description: "Monthly salaries, pay day and the monthly salary-and-tips payout for the people behind the bar.", complete: false },
+    { id: "staff", label: "Staff", description: "Staff pay, unpaid tips and on-demand month-end payroll review and processing.", complete: false },
     { id: "reports", label: "Reports", description: "", complete: enabled },
   ].filter((s) => s.id === "stock-purchases" ? canStock : s.id === "staff" ? (canStaff || canPayroll) : true);
 

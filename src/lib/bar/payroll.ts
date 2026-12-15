@@ -38,6 +38,11 @@ export function suggestedPay(basis: PayBasis, monthlySalary: number, shiftRate: 
   return Math.round(monthlySalary * 100) / 100;
 }
 
+/** Already paid fixed salaries default to zero for that month; review overrides remain explicit. */
+export function suggestedMonthlyPay(salary: number, month: string, paidMonths: string[] = []): number {
+  return paidMonths.includes(month.slice(0, 7)) ? 0 : Math.round(salary * 100) / 100;
+}
+
 /** A payout line is only shown when something is payable on it — nothing to pay means no line. */
 export function payrollLinePayable(salary: string, tips: string): boolean {
   return (payrollAmount(salary) || 0) > 0 || (payrollAmount(tips) || 0) > 0;

@@ -6190,3 +6190,11 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 
 ### 15 Dec 2026 – Club setup becomes a main Courts tab
 - Courts now shows List courts → Club setup → Booking rules → Other venues. Club setup retains the existing settings menu; Booking rules opens the membership-type matrices directly. Both panels stay mounted when switching between them to preserve unsaved edits. No settings or enforcement changed.
+
+### 15 Dec 2026 – On-demand payroll replaces fixed payday cycle
+- Willem: authorised management runs month end whenever ready, including another run in the same month. Deon's 15 Dec attempt was blocked by November's payroll occupying the December cycle key (paid 1 Dec); existing payouts are retained.
+- Migrations 0706–0709: replace monthly uniqueness with one pending run per club; explicit preparation reuses a pending run, otherwise creates a new run from the previous confirmed attendance cutoff. Automatic preparation retired and its cron job removed. Confirmation retains permissions, tip cap, audited override/accounting and idempotent retry; open attendance no longer blocks it.
+- Fixed monthly salaries already paid for the selected earned month default to zero (Willem approved); explicit adjustments remain possible. Preview remains read-only until explicit processing, and zero-pay lines are excluded from reports/payments. Staff UI no longer offers a fixed payday.
+- Verification: 28 focused tests, including six disposable PostgreSQL writer tests covering repeat runs, rolling cutoff/open shifts, pending reuse, confirmation retry, salary-zero/override, permissions, unpaid-tip cap and no automatic preparation. No real staff payout was made.
+
+- Signed-in Staff screen verified: no fixed payday input, Run month end opens review, explicit processing remains separate, zero-salary adjustment opens, and no prepare/confirm request was made. Deon’s own device/session was not exercised.

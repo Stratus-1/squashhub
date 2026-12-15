@@ -25566,6 +25566,15 @@ export type Database = {
         Args: { _club_id: string; _staff_id: string; _tab_id?: string }
         Returns: string
       }
+      _bar_monthly_pay_suggestion: {
+        Args: {
+          _club: string
+          _earned: string
+          _salary: number
+          _staff: string
+        }
+        Returns: number
+      }
       _bar_order_json: { Args: { _order_id: string }; Returns: Json }
       _bar_payment_correction_context: {
         Args: { _club_id: string; _tab_id: string }

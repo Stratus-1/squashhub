@@ -4943,6 +4943,34 @@
       "when": 1797324554325,
       "tag": "0705_category_balance_and_solo_booking_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 706,
+      "version": "7",
+      "when": 1797325940053,
+      "tag": "0706_payroll_on_demand_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 707,
+      "version": "7",
+      "when": 1797326115789,
+      "tag": "0707_payroll_repeat_monthly_salary_default",
+      "breakpoints": true
+    },
+    {
+      "idx": 708,
+      "version": "7",
+      "when": 1797326185342,
+      "tag": "0708_payroll_keep_monthly_override_slots",
+      "breakpoints": true
+    },
+    {
+      "idx": 709,
+      "version": "7",
+      "when": 1797326272635,
+      "tag": "0709_payroll_pending_lookup_lock_order",
+      "breakpoints": true
     }
   ]
 }

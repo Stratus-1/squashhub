@@ -1393,6 +1393,12 @@ using validated callback parameters. Never create or require one whitelist entry
 
 ## 4. Issue log
 
+### 2026-12-15 — Manual court lights incorrectly refused active administrators
+- **Symptom:** Manual switch-on returned “You need an active member account” for an administrator with an account.
+- **Finding:** The payer query ordered `club_members` by nonexistent `created_at` and discarded the read error; live schema has `joined_at` instead.
+- **Fix:** Resolve the caller's own club-scoped selected member using `joined_at` plus `id`; abort failed reads with a retry message before any relay command. Existing admin, active-account, booking-time and charging checks remain unchanged.
+- **Guard:** Focused tests cover valid payer ordering/scoping, failed versus empty reads, missing club, existing permissions and sole-admin charging. No physical relay or member charge is created in testing.
+
 ### 2026-12-14 — Families omitted Dual linking prompts
 - **Symptom:** Opening Members → Families did not prompt administrators to link Dual members.
 - **Finding:** The Families query selected the protected `club_members.address` column directly and failed with permission denied, while the screen presented the failure as an empty list. Confident suggestions also omitted different-surname and ambiguous partners.

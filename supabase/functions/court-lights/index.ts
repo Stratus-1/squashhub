@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sponsorFreeLights } from "./free-lights.ts";
-import { bluetoothSwitchOnRefusal, bookingInProgress, manualLightCharge, manualSwitchOnRefusal, mayEndSession } from "./manual-lights.ts";
+import { bluetoothSwitchOnRefusal, bookingInProgress, manualLightCharge, manualLightPayer, manualSwitchOnRefusal, mayEndSession } from "./manual-lights.ts";
 import { endedBookingCloseAt, lightSessionHandover } from "./session-handover.ts";
 import { readRelayState, relayConfirmAction } from "./relay-confirm.ts";
 import { createCommandPacer, sendWhileBusy } from "./shelly-pace.ts";
@@ -327,10 +327,13 @@ Deno.serve(async (req) => {
       let manualMemberId: string | null = null;
       if (manual) {
         const { data: isAdmin } = clubId ? await supabase.rpc("is_club_admin", { _user_id: userId, _club_id: clubId }) : { data: false };
-        let payerQuery = supabase.from("club_members").select("id, status").eq("user_id", userId).eq("club_id", clubId);
-        if (typeof body.member_id === "string" && body.member_id) payerQuery = payerQuery.eq("id", body.member_id);
-        const { data: payers } = clubId ? await payerQuery.order("created_at").limit(1) : { data: [] };
-        const payer = (payers as any[] | null)?.[0] ?? null;
+        const { payer, error: payerError } = await manualLightPayer(supabase, userId, clubId, body.member_id);
+        if (payerError) {
+          console.error("manual_lights_payer_lookup_failed");
+          return new Response(JSON.stringify({ error: "Could not check your member account. Please try again." }), {
+            status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
         const { data: lit } = await supabase.from("light_sessions").select("id").eq("court_id", booking.court_id).eq("status", "active").limit(1);
         const { date: today, time: timeNow } = localDateAndTime(new Date());
         const refusal = manualSwitchOnRefusal({

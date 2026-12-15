@@ -1,6 +1,15 @@
 // Manual court lights: an admin opens a booking and switches the lights on or off by hand.
 // The admin who switched them on pays, on their own member account, from switch-on to switch-off.
 
+/** Resolve only the caller's own club member; a failed read is not a missing account. */
+export async function manualLightPayer(client: any, userId: string, clubId: string | undefined, memberId?: unknown) {
+  if (!clubId) return { payer: null, error: null };
+  let query = client.from("club_members").select("id, status").eq("user_id", userId).eq("club_id", clubId);
+  if (typeof memberId === "string" && memberId) query = query.eq("id", memberId);
+  const { data, error } = await query.order("joined_at").order("id").limit(1);
+  return { payer: error ? null : data?.[0] ?? null, error };
+}
+
 export type ManualOnCheck = {
   isAdmin: boolean;
   payerMemberId: string | null;

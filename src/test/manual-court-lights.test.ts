@@ -1,9 +1,35 @@
-import { describe, expect, it } from "vitest";
-import { bookingInProgress, manualLightCharge, manualSwitchOnRefusal, mayEndSession } from "../../supabase/functions/court-lights/manual-lights";
+import { describe, expect, it, vi } from "vitest";
+import { bookingInProgress, manualLightCharge, manualLightPayer, manualSwitchOnRefusal, mayEndSession } from "../../supabase/functions/court-lights/manual-lights";
 
 const ok = { isAdmin: true, payerMemberId: "admin-member", payerActive: true, bookingInProgress: true, courtAlreadyLit: false };
 
 describe("manual court lights", () => {
+  function payerClient(data: unknown, error: unknown = null) {
+    const query = { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(), limit: vi.fn().mockResolvedValue({ data, error }) };
+    return { client: { from: vi.fn().mockReturnValue(query) }, query };
+  }
+  it("reads the selected admin's own club account using real member ordering fields", async () => {
+    const payer = { id: "admin-member", status: "active" };
+    const { client, query } = payerClient([payer]);
+    expect(await manualLightPayer(client, "admin-user", "club", "admin-member")).toEqual({ payer, error: null });
+    expect(client.from).toHaveBeenCalledWith("club_members");
+    expect(query.eq.mock.calls).toEqual([["user_id", "admin-user"], ["club_id", "club"], ["id", "admin-member"]]);
+    expect(query.order.mock.calls).toEqual([["joined_at"], ["id"]]);
+    expect(query.limit).toHaveBeenCalledWith(1);
+    expect(manualSwitchOnRefusal({ ...ok, payerMemberId: payer.id, payerActive: payer.status === "active" })).toBeNull();
+  });
+  it("keeps lookup failures distinct from a genuinely missing member", async () => {
+    const error = { code: "42703" };
+    const failed = payerClient(null, error);
+    expect(await manualLightPayer(failed.client, "admin-user", "club")).toEqual({ payer: null, error });
+    const missing = payerClient([]);
+    expect(await manualLightPayer(missing.client, "admin-user", "club")).toEqual({ payer: null, error: null });
+  });
+  it("never reads an unscoped member account when the court has no club", async () => {
+    const { client } = payerClient([]);
+    expect(await manualLightPayer(client, "admin-user", undefined)).toEqual({ payer: null, error: null });
+    expect(client.from).not.toHaveBeenCalled();
+  });
   it("lets an admin with a member account switch on during the booking", () => {
     expect(manualSwitchOnRefusal(ok)).toBeNull();
   });

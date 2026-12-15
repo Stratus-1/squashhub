@@ -1,5 +1,7 @@
 # Court lights rules
 
+- Manual payer lookup orders member rows by `joined_at` and `id`, keeps caller/club/selected-member filters, and aborts read errors before relay commands; why: a database failure must never masquerade as a missing account or select another payer.
+
 - Automatic booking lights are requested by `apply_auto_lights_on_booking`: direct ordinary bookings follow `clubs.lights_integration_enabled`, while imported bookings additionally require `clubs.lights_auto_for_imports` (currently Uitsig only). The every-minute `court-lights-sweep` performs normal switch-on/off, not preloaded Shelly schedules; why: one server-owned controller must decide, without a second lighting authority.
 - `court-lights-schedule` also invokes that same controller immediately when an active, lights-requested booking is saved during its slot; why: a final-minute booking would otherwise end before the next minute's sweep.
 - A new booking never inherits the prior booking's open light session: the sweep closes the old session at its scheduled booking end (also on delayed ordinary offs), then starts the current booking; why: Shelly's auto-off may already have ended the output, and a stale database session must neither block the next switch-on nor overcharge the prior player.

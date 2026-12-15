@@ -43,3 +43,5 @@
 - A possible no-show an admin dismisses is a `booking_penalties` row with status `ignored`, amount 0 and no fee line, written only by `admin_ignore_booking_no_show` and removed only by `admin_restore_ignored_no_show`; why: one row per booking keeps it off the list and out of the automatic sweep without ever touching the member's account.
 
 - Courts cancellation/penalty defaults and the existing club-wide charging switch are edited only in the PEAK HOURS matrix Club standard row; preserve saved flags until explicit edits, because a second settings card duplicates authority on phone and desktop.
+
+- Booking matrix colours are presentation-only: effective booleans (including inheritance) use Yes/No tones, cancellation modes use allowed/penalty/blocked tones, and numeric/minimum overrides use amber only when different from the standard; why: colour must explain rules without changing saved values.

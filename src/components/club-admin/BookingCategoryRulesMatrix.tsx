@@ -17,7 +17,14 @@ import { hourlyLightFeeFromSlot, lightFeePerSlot } from "@/lib/bookings/light-fe
 const yesNo = (v: boolean) => (v ? "Yes" : "No");
 const cellCls = "h-7 w-full min-w-[4.5rem] rounded-md border border-input bg-background px-1.5 text-xs text-foreground disabled:opacity-100";
 const tableCls = "w-full lg:w-auto border-collapse text-xs [&_th]:!text-[12px] [&_td]:!text-[12px] [&_input]:!text-[12px] [&_select]:!text-[12px] [&_span]:!text-[12px]";
-const changedCls = "border-primary bg-primary/10 font-semibold";
+const changedCls = "!border-warning/50 !bg-warning/10 font-semibold";
+// Colour the effective choice, including inherited values; keep labels as the non-colour cue.
+const boolTone = (value: boolean) => value
+  ? "!border-success/40 !bg-success/10"
+  : "!border-destructive/35 !bg-destructive/10";
+const cancelTone = (mode: LateCancelMode) => mode === "allowed"
+  ? boolTone(true) : mode === "not_allowed" ? boolTone(false) : "!border-warning/50 !bg-warning/10";
+const differs = (value: number | null, standard: number) => value !== null && value !== standard;
 
 type Std = { max_per_day: number; max_peak_per_day: number; peak_limit_off_same_day: boolean; booking_limit_off_same_day: boolean; advance_days: number; back_to_back_blocked: boolean; light_fee_per_hour: number; min_booking_balance: number | null; solo_allowed: boolean; peak_cancel_restrict_enabled: boolean; peak_penalties_enabled: boolean; peak_late_cancel_allowed: boolean; peak_late_cancel_fee: number; peak_no_show_fee: number };
 const stdOf = (club: Club): Std => {
@@ -28,7 +35,7 @@ const stdOf = (club: Club): Std => {
 /** Yes / No choice for a membership type; blank follows the club standard. */
 function BoolCell({ value, standard, onChange, label }: { value: boolean | null; standard: boolean; onChange: (v: boolean | null) => void; label: string }) {
   return (
-    <select aria-label={label} className={cn(cellCls, value !== null && changedCls)} value={value === null ? "" : value ? "y" : "n"}
+    <select aria-label={label} className={cn(cellCls, boolTone(value ?? standard), value !== null && value !== standard && "font-semibold")} value={value === null ? "" : value ? "y" : "n"}
       onChange={(e) => onChange(e.target.value === "" ? null : e.target.value === "y")}>
       <option value="">= {yesNo(standard)}</option>
       <option value="y">Yes</option>
@@ -41,7 +48,7 @@ function BoolCell({ value, standard, onChange, label }: { value: boolean | null;
 function NumCell({ value, standard, onChange, label, min, max, prefix }: { value: number | null; standard: number; onChange: (v: number | null) => void; label: string; min: number; max: number; prefix?: string }) {
   return (
     <input type="number" inputMode="numeric" aria-label={label} min={min} max={max} step={1}
-      className={cn(cellCls, value !== null && changedCls)} placeholder={`= ${prefix ?? ""}${standard}`} value={value ?? ""}
+      className={cn(cellCls, differs(value, standard) && changedCls)} placeholder={`= ${prefix ?? ""}${standard}`} value={value ?? ""}
       onChange={(e) => {
         if (e.target.value === "") return onChange(null);
         const n = Math.round(Number(e.target.value));
@@ -55,7 +62,7 @@ function MoneyCell({ value, standard, onChange, label, prefix, slotMinutes }: { 
   const displayed = value === null ? null : lightFeePerSlot(value, slotMinutes);
   return (
     <input type="number" inputMode="decimal" aria-label={label} min={0} max={100000} step={0.01}
-      className={cn(cellCls, "min-w-[5rem]", value !== null && changedCls)} placeholder={`= ${prefix}${lightFeePerSlot(standard, slotMinutes)}`} value={displayed ?? ""}
+      className={cn(cellCls, "min-w-[5rem]", differs(value, standard) && changedCls)} placeholder={`= ${prefix}${lightFeePerSlot(standard, slotMinutes)}`} value={displayed ?? ""}
       onChange={(e) => {
         if (e.target.value === "") return onChange(null);
         const n = Number(e.target.value);
@@ -70,9 +77,10 @@ function MinBalanceCell({ amount, disabled, standard, onChange, label, prefix }:
   onChange: (next: { amount: number | null; disabled: boolean | null }) => void;
 }) {
   const mode = disabled === true ? "off" : amount !== null ? "amount" : "";
+  const different = mode === "off" ? standard !== null : amount !== null && amount !== standard;
   return (
     <div className="min-w-[10rem] space-y-1">
-      <select aria-label={`${label} choice`} className={cn(cellCls, mode !== "" && changedCls)} value={mode}
+      <select aria-label={`${label} choice`} className={cn(cellCls, different && changedCls)} value={mode}
         onChange={(e) => {
           if (e.target.value === "off") onChange({ amount: null, disabled: true });
           else if (e.target.value === "amount") onChange({ amount: standard ?? 0, disabled: null });
@@ -84,7 +92,7 @@ function MinBalanceCell({ amount, disabled, standard, onChange, label, prefix }:
       </select>
       {mode === "amount" && (
         <input type="number" inputMode="decimal" aria-label={`${label} amount`} min={0} max={100000} step={0.01}
-          className={cn(cellCls, "min-w-[5rem]", changedCls)} value={amount ?? ""}
+          className={cn(cellCls, "min-w-[5rem]", different && changedCls)} value={amount ?? ""}
           onChange={(e) => {
             const n = Number(e.target.value);
             onChange({ amount: Number.isFinite(n) ? Math.round(Math.min(100000, Math.max(0, n)) * 100) / 100 : 0, disabled: null });
@@ -164,7 +172,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
       value={std[field]} onChange={(e) => setStd((p) => ({ ...p, [field]: Math.min(max, Math.max(min, parseInt(e.target.value) || min)) }))} />
   );
   const stdBool = (field: "peak_limit_off_same_day" | "booking_limit_off_same_day" | "back_to_back_blocked" | "solo_allowed" | "peak_penalties_enabled", label: string) => (
-    <select aria-label={`Club standard: ${label}`} className={cellCls} value={std[field] ? "y" : "n"}
+    <select aria-label={`Club standard: ${label}`} className={cn(cellCls, boolTone(std[field]))} value={std[field] ? "y" : "n"}
       onChange={(e) => setStd((p) => ({ ...p, [field]: e.target.value === "y" }))}>
       <option value="y">Yes</option>
       <option value="n">No</option>
@@ -210,7 +218,9 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
       )}
     </Td>
   );
-  const fixed = (text: string) => <span className="text-xs text-muted-foreground">{text}</span>;
+  const fixed = (text: string) => <span className={cn("text-xs", text === "Yes" || text === "No"
+    ? cn("inline-block rounded-md border px-1.5 py-1", boolTone(text === "Yes"))
+    : "text-muted-foreground")}>{text}</span>;
 
   return (
     <Card className="space-y-4 p-4" data-testid="booking-category-rules">
@@ -220,7 +230,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
           <h3 className="text-sm font-semibold">Rules per membership type</h3>
           <p className="text-[11px] text-muted-foreground">
             The <b>Club standard</b> row applies to everybody. Change a membership type only where it differs; an empty cell
-            (shown with “=”) follows the standard. Changed cells are highlighted. The membership type of the member who makes
+            (shown with “=”) follows the standard. Green = Yes; red = No. Amber amounts differ from the standard; cancellation choices use green for Allowed, amber for With penalty and red for Not allowed. The membership type of the member who makes
             the booking decides; the opponent's type never blocks a booking. When light fees are split, each player pays for half the time at his own rate.
           </p>
         </div>
@@ -265,7 +275,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
                   <Td>{stdBool("peak_limit_off_same_day", "peak hours: no limit same day")}</Td>
                   {lighting && <Td>{stdMoney("peak light fee per slot")}</Td>}
                   <Td>
-                    <select aria-label="Club standard: cancel in the last slot before" className={cellCls} value={lateMode}
+                    <select aria-label="Club standard: cancel in the last slot before" className={cn(cellCls, cancelTone(lateMode))} value={lateMode}
                       onChange={(e) => setStd((p) => ({ ...p, peak_cancel_restrict_enabled: e.target.value !== "allowed", peak_late_cancel_allowed: e.target.value === "penalty", ...(e.target.value === "penalty" ? { peak_penalties_enabled: true } : {}) }))}>
                       <option value="allowed">Allowed</option>
                       {lighting && <option value="penalty">With penalty</option>}
@@ -288,7 +298,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
                       <Td>{peakOff ? fixed("–") : <BoolCell label={`${t.name}: peak hours: no limit same day`} value={r.peak_limit_off_same_day} standard={std.peak_limit_off_same_day} onChange={(v) => set(t.id, "peak_limit_off_same_day", v)} />}</Td>
                       {lighting && <Td><MoneyCell label={`${t.name}: peak light fee per slot`} value={r.peak_light_fee_per_hour} standard={std.light_fee_per_hour} prefix={symbol} slotMinutes={slotMinutes} onChange={(v) => set(t.id, "peak_light_fee_per_hour", v)} /></Td>}
                       <Td>
-                        <select aria-label={`${t.name}: cancel in the last slot before`} className={cn(cellCls, r.late_cancel_mode !== null && changedCls)}
+                        <select aria-label={`${t.name}: cancel in the last slot before`} className={cn(cellCls, cancelTone(r.late_cancel_mode ?? lateMode), r.late_cancel_mode !== null && r.late_cancel_mode !== lateMode && "font-semibold")}
                           value={r.late_cancel_mode ?? ""} onChange={(e) => set(t.id, "late_cancel_mode", (e.target.value || null) as LateCancelMode | null)}>
                           <option value="">= {LATE_CANCEL_LABEL[lateMode]}</option>
                           <option value="allowed">Allowed</option>

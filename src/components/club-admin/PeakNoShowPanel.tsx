@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Club } from "@/hooks/use-club";
 import { isPeakSlot } from "@/lib/peak-hours";
+import { needsAttendanceReview } from "@/lib/booking-attendance-review";
 
 /** The court's own name ("Court 3"), never its record number. */
 export function courtLabel(courtId: number | null | undefined, names: Record<string, string>): string {
@@ -39,25 +40,34 @@ export function penaltyText(p: { kind?: string | null; amount?: number | string 
 export function PeakNoShowPanel({ club }: { club: Club }) {
   const c = club as any;
   const active = !!c.peak_penalties_enabled && !!c.lights_integration_enabled && !!c.peak_penalties_enabled_at;
+  const observation = !!c.attendance_observation_started_at;
   const qc = useQueryClient();
-  const { data } = useQuery({
-    queryKey: ["peak-no-shows", club.id],
+  const { data, error } = useQuery({
+    queryKey: ["peak-no-shows", club.id, c.attendance_observation_started_at],
+    refetchInterval: 60_000,
     enabled: active,
     queryFn: async () => {
       const since = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
       const today = new Date().toISOString().slice(0, 10);
-      const [{ data: bookings }, { data: pens }] = await Promise.all([
-        supabase.from("bookings").select("id, date, start_time, court_id, club_member_id, opponent_member_id, guest_name, status, created_at")
+      const [bookingResult, penaltyResult, arrivalResult] = await Promise.all([
+        supabase.from("bookings").select("id, date, start_time, court_id, club_member_id, opponent_member_id, guest_name, status, created_at, source, booking_type, event_id")
           .eq("club_id", club.id).gte("date", since).lte("date", today).neq("status", "cancelled")
           .gte("created_at", c.peak_penalties_enabled_at).not("club_member_id", "is", null).limit(500),
         (supabase.from as any)("booking_penalties").select("id, booking_id, kind, amount, status, booking_date, booking_start, court_id, club_member_id")
           .eq("club_id", club.id).order("created_at", { ascending: false }).limit(50),
+        supabase.from("booking_arrivals").select("booking_id").eq("club_id", club.id).gte("created_at", `${since}T00:00:00+02:00`),
       ]);
+      for (const result of [bookingResult, penaltyResult, arrivalResult]) if (result.error) throw result.error;
+      const bookings = bookingResult.data;
+      const pens = penaltyResult.data;
+      const arrived = new Set((arrivalResult.data || []).map((a: any) => a.booking_id));
       const done = new Set((pens || []).map((p: any) => p.booking_id));
       const now = Date.now();
       const candidates = (bookings || []).filter((b: any) => {
         const d = new Date(`${b.date}T00:00:00`);
-        return !done.has(b.id) && isPeakSlot(d, b.start_time, c) && new Date(`${b.date}T${b.start_time}`).getTime() <= now;
+        return !done.has(b.id) && isPeakSlot(d, b.start_time, c) && needsAttendanceReview(
+          b, arrived.has(b.id), now, c.attendance_observation_started_at, c.attendance_observation_until,
+        );
       });
       const memberIds = Array.from(new Set(
         [...candidates.flatMap((b: any) => [b.club_member_id, b.opponent_member_id]), ...(pens || []).map((p: any) => p.club_member_id)]
@@ -115,18 +125,20 @@ export function PeakNoShowPanel({ club }: { club: Club }) {
   return (
     <Card className="p-4 space-y-3 lg:col-span-2">
       <div>
-        <h3 className="font-semibold text-sm">Possible peak no-shows</h3>
-        <p className="text-[11px] text-muted-foreground">Started peak bookings from the last two days. Check attendance before confirming — nothing is charged until you do. Ignore a booking that was played.</p>
+        <h3 className="font-semibold text-sm">{observation ? "Peak booking attendance review" : "Possible peak no-shows"}</h3>
+        <p className="text-[11px] text-muted-foreground">{observation ? "Attendance-only trial: either player arriving removes the game from this list. No location means attendance unknown, not a no-show. Lights and bookings are unchanged." : "Started peak bookings from the last two days. Check attendance before confirming — nothing is charged until you do. Ignore a booking that was played."}</p>
       </div>
-      {(data?.candidates || []).length === 0 ? (
+      {error && <p className="text-xs text-destructive">Could not load attendance. Please try again.</p>}
+      {!error && (data?.candidates || []).length === 0 ? (
         <p className="text-[11px] text-muted-foreground">Nothing to review.</p>
       ) : (
         <div className="divide-y rounded-lg border">
-          {data!.candidates.map((b: any) => (
+          {(data?.candidates || []).map((b: any) => (
             <div key={b.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
               <span>
                 {b.date} {String(b.start_time).slice(0, 5)} · {courtLabel(b.court_id, data!.courtNames)}
                 {bookingPlayers(b, data!.memberNames) && <> · <span className="font-medium">{bookingPlayers(b, data!.memberNames)}</span></>}
+                {observation && <span className="block text-muted-foreground">Attendance unknown — check with the players</span>}
               </span>
               <span className="flex shrink-0 items-center gap-1">
                 <Button size="sm" variant="ghost" className="h-7 text-[11px]" onClick={() => ignore(b.id)}>Ignore</Button>

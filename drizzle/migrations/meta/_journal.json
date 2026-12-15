@@ -4908,6 +4908,13 @@
       "when": 1797316481334,
       "tag": "0700_peak_no_show_ignore",
       "breakpoints": true
+    },
+    {
+      "idx": 701,
+      "version": "7",
+      "when": 1797318037581,
+      "tag": "0701_attendance_only_observation_trial",
+      "breakpoints": true
     }
   ]
 }

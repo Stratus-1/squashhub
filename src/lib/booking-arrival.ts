@@ -19,6 +19,7 @@ export interface ArrivalBooking {
   longitude: number | null;
   radius_m: number;
   arrived: boolean;
+  attendance_only?: boolean;
 }
 
 /** The phone starts looking this long before the booking starts. */
@@ -60,9 +61,9 @@ export function isAtClub(distanceM: number, accuracyM: number, radiusM: number):
 export type ArrivalPhase = "early" | "open" | "ended";
 
 /** Check-in is possible from 30 minutes before the start until the booking ends. */
-export function arrivalPhase(b: Pick<ArrivalBooking, "date" | "start_time" | "end_time">, now: number): ArrivalPhase {
+export function arrivalPhase(b: Pick<ArrivalBooking, "date" | "start_time" | "end_time" | "attendance_only">, now: number): ArrivalPhase {
   if (now >= at(b.date, b.end_time)) return "ended";
-  if (now < at(b.date, b.start_time) - ARRIVAL_LEAD_MINUTES * 60_000) return "early";
+  if (now < at(b.date, b.start_time) + (b.attendance_only ? 10 : -ARRIVAL_LEAD_MINUTES) * 60_000) return "early";
   return "open";
 }
 

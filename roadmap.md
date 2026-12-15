@@ -636,3 +636,10 @@
 - [x] Fees page: move "Fee changes for <year>" log to the bottom, collapsed, with an open-log control (Willem, 15 Dec 2026)
 - [x] Possible peak no-shows / penalties list: show court name instead of court id, and the players of each booking (Willem, 15 Dec 2026)
 - [x] Possible peak no-shows: Ignore (leaves the list, nothing charged) with Put back; Waive stays on charged penalties (Willem, 15 Dec 2026)
+
+## Attendance-only Uitsig trial (15 Dec 2026)
+- [x] Dismissed all seven currently listed Uitsig possible no-shows without charges or cancellations.
+- [x] Separate attendance-only observation after ten minutes; trial scheduled until 17 Dec 09:01 SAST, court enforcement unchanged.
+- [x] Recorded arrivals excluded; unknown attendance after fifteen minutes; focused logic and screen tests.
+- Pending publication: new web/PWA location collector and review labels. Signed-in browser check redirected to home; screen behaviour verified with isolated tests instead.
+- Open: real players to use SquashHub with location permitted during the two-day trial.

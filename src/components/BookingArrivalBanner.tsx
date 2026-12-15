@@ -13,6 +13,16 @@ const hm = (ms: number) => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-d
 export function BookingArrivalBanner() {
   const { target, checking, message, checkIn } = useBookingArrival();
   if (!target) return null;
+  if (target.attendance_only) return (
+    <div className="mx-auto flex max-w-7xl items-center gap-2 rounded border bg-card px-3 py-2 text-xs" role="status" data-testid="booking-observation-banner">
+      <MapPin className="h-4 w-4 shrink-0" />
+      <div className="flex-1">
+        <p>{target.court_name}: attendance check only. Keep SquashHub open and allow location. Lights and booking are unchanged.</p>
+        {message && <p className="text-muted-foreground">{message}</p>}
+      </div>
+      <Button size="sm" variant="outline" disabled={checking} onClick={checkIn}>{checking ? "Checking…" : "I'm here"}</Button>
+    </div>
+  );
   return (
     <div
       className="fixed inset-x-2 bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] z-40 mx-auto max-w-md rounded-xl border bg-card p-3 text-card-foreground shadow-lg md:bottom-4"

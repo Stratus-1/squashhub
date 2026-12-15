@@ -4,6 +4,8 @@ Last verified against the repository on 2026-08-25.
 
 ## System purpose
 
+Attendance-only observation uses dated club windows and separate participant-only `my_observation_bookings` / `record_booking_observation` RPCs. They store positive arrival evidence in `booking_arrivals` after server-side ownership/time/distance checks. They never broaden `_booking_arrival_checked`, call the no-show sweep, or control lights/booking release/charges. The web/PWA phone hook observes permitted GPS with the app open; the independent native Player client is unchanged.
+
 Free-light member allowances use existing sponsorship accounting: a nullable yearly limit on the member preserves unlimited entitlements; sponsorships record the allowance holder for shared-game charges. Server-side Johannesburg calendar-year totals drive member status, My Account, usage reports and web/mobile booking balance gates. Settlement locks holders and caps offsets; authorisation and other booking constraints remain unchanged.
 
 Closed terminal bar tabs can be corrected to their existing linked member through permission-checked preview/confirm RPCs. The writer locks the club cash-up, tab and member, compares the preview fingerprint, appends balanced debtor/bank and fee-reversal journals, updates saved cash-up method totals with the existing reconciliation helper and audits the action. It never rewrites stock, sale amounts, dates or staff; online, tipped and ambiguous/shared-reference payments fail closed.

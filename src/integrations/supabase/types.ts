@@ -3735,11 +3735,13 @@ export type Database = {
           user_id: string | null
           visitor_fee_charged_at: string | null
           _booking_arrival_checked: boolean | null
+          _booking_observation_enabled: boolean | null
           booking_notice_data: Json | null
           mobile_booking_row_payload: Json | null
         }
         ComputedFields:
           | "_booking_arrival_checked"
+          | "_booking_observation_enabled"
           | "booking_notice_data"
           | "mobile_booking_row_payload"
         Insert: {
@@ -10905,6 +10907,8 @@ export type Database = {
           arrival_lights_off: boolean
           arrival_penalty_scope: string
           arrival_release_slot: boolean
+          attendance_observation_started_at: string | null
+          attendance_observation_until: string | null
           auto_number_existing_onboarding: boolean
           bar_account_tab_enabled: boolean
           bar_card_provider: string | null
@@ -11098,6 +11102,8 @@ export type Database = {
           arrival_lights_off?: boolean
           arrival_penalty_scope?: string
           arrival_release_slot?: boolean
+          attendance_observation_started_at?: string | null
+          attendance_observation_until?: string | null
           auto_number_existing_onboarding?: boolean
           bar_account_tab_enabled?: boolean
           bar_card_provider?: string | null
@@ -11290,6 +11296,8 @@ export type Database = {
           arrival_lights_off?: boolean
           arrival_penalty_scope?: string
           arrival_release_slot?: boolean
+          attendance_observation_started_at?: string | null
+          attendance_observation_until?: string | null
           auto_number_existing_onboarding?: boolean
           bar_account_tab_enabled?: boolean
           bar_card_provider?: string | null
@@ -25566,6 +25574,15 @@ export type Database = {
         }
         Returns: boolean
       }
+      _booking_observation_enabled: {
+        Args: {
+          _b: Omit<
+            Database["public"]["Tables"]["bookings"]["Row"],
+            Database["public"]["Tables"]["bookings"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
       _booking_rule_user: {
         Args: { _booked_by: string; _member: string }
         Returns: string
@@ -30536,6 +30553,10 @@ export type Database = {
         Returns: string[]
       }
       my_family_fees: { Args: { _club_member_id: string }; Returns: Json }
+      my_observation_bookings: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       new_invite_token: { Args: Record<PropertyKey, never>; Returns: string }
       new_model_cap: {
         Args: { _capability: string; _club_id: string; _user_id: string }
@@ -30895,6 +30916,16 @@ export type Database = {
         Returns: Json
       }
       record_booking_arrival: {
+        Args: {
+          _accuracy_m: number
+          _booking_id: string
+          _latitude: number
+          _longitude: number
+          _manual?: boolean
+        }
+        Returns: Json
+      }
+      record_booking_observation: {
         Args: {
           _accuracy_m: number
           _booking_id: string

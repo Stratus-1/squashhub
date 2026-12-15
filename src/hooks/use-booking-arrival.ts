@@ -27,11 +27,15 @@ export function useBookingArrival() {
     queryKey: [KEY, user?.id],
     enabled: !!user?.id,
     staleTime: 60_000,
-    refetchInterval: 5 * 60_000,
+    refetchInterval: 60_000,
     queryFn: async () => {
-      const { data, error } = await rpcExt("my_arrival_bookings");
-      if (error) return [] as ArrivalBooking[];
-      return (Array.isArray(data) ? data : []) as ArrivalBooking[];
+      const [enforced, observed] = await Promise.all([
+        rpcExt("my_arrival_bookings"), rpcExt("my_observation_bookings"),
+      ]);
+      return [
+        ...(!enforced.error && Array.isArray(enforced.data) ? enforced.data : []),
+        ...(!observed.error && Array.isArray(observed.data) ? observed.data : []),
+      ] as ArrivalBooking[];
     },
   });
 
@@ -48,7 +52,7 @@ export function useBookingArrival() {
       if (sending.current) return null;
       sending.current = true;
       try {
-        const { data, error } = await rpcExt("record_booking_arrival", {
+        const { data, error } = await rpcExt(b.attendance_only ? "record_booking_observation" : "record_booking_arrival", {
           _booking_id: b.booking_id,
           _latitude: pos.coords.latitude,
           _longitude: pos.coords.longitude,
@@ -95,7 +99,9 @@ export function useBookingArrival() {
       async (pos) => {
         const res = await send(target, pos, true);
         setChecking(false);
-        if (!res?.ok) setMessage(res?.message || arrivalFailureText(res?.reason, res?.distance_m));
+        if (!res?.ok) setMessage(res?.reason === "outside_time" && target.attendance_only
+          ? "Attendance can be checked from ten minutes into your booking until it ends."
+          : res?.message || arrivalFailureText(res?.reason, res?.distance_m));
       },
       (err) => {
         setChecking(false);

@@ -6156,3 +6156,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 15 Dec 2026 – Possible peak no-shows: Ignore
 - Request (Willem): a listed possible no-show needs a way to be dismissed without charging.
 - Change: `admin_ignore_booking_no_show` saves a `booking_penalties` row with status `ignored`, amount 0 and no fee line, so the booking leaves the list and the arrival sweep skips it; `admin_restore_ignored_no_show` removes only an ignored row. `PeakNoShowPanel` shows Ignore beside Confirm no-show and Put back on ignored rows; Waive is unchanged (charged penalties only).
+
+### 15 Dec 2026 – Uitsig attendance-only trial
+- Willem requested clearing current possible no-shows and a two-day phone-location trial. Seven listed Uitsig bookings were marked ignored (zero amount; no booking cancellation or charge).
+- Separate dated observation RPCs collect either booked player's permitted location after ten minutes, recheck club distance and ownership server-side, and only write arrival evidence. Existing court enforcement is untouched and remains off at Uitsig.
+- The web phone hook includes observation bookings; review excludes any recorded arrival and lists unknown attendance after fifteen minutes. No missing location automatically turns lights off, releases a booking or charges a penalty.
+- Native Player's separate client is unchanged; actual phone/GPS arrival needs field verification with SquashHub open and location permitted.

@@ -44,7 +44,7 @@ export async function verifyPlayerRequest(admin: any, secret: string, payload: u
   const { data: secretOk } = await admin.rpc("mobile_internal_secret_ok", { p_sync_secret: secret });
   if (secretOk !== true) return { ok: false, status: 401, error: "Unauthorized" };
   const shape = playerRequestShape(payload);
-  if (!shape.ok) return shape;
+  if ("error" in shape) return { ok: false, status: shape.status, error: shape.error };
   const { data: member } = await admin.from("club_members").select("id, user_id")
     .eq("id", shape.memberId).eq("club_id", shape.clubId).eq("status", "active").maybeSingle();
   if (!member) return { ok: false, status: 403, error: "Member is not active at this club" };

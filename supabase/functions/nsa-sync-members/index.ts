@@ -5,6 +5,8 @@
 // platform_league_members keyed by (association_id, user_code).
 //
 // Strategy:
+//   0. Fetch NSA's public member list (userlisting.php?json&limit=-1): every
+//      ACTIVE member of every club. It decides who is a current member.
 //   1. Fetch the season fixtures (status=completed) to discover every
 //      unique team (id, code, club name) that played in the season.
 //   2. For each unique team id, fetch team.php?json&team=<id> to get the
@@ -36,6 +38,12 @@ type NsaTeamPlayer = {
   surname: string;
   result_summary?: { won?: string | number; lost?: string | number; played?: string | number };
 };
+type NsaListedMember = {
+  code: string; name: string; surname: string; sex?: string;
+  club?: string; club_id?: string; squashsa_valid?: string | null; state?: string;
+};
+// A full list has over a thousand members; far fewer means a partial answer.
+const MIN_MEMBER_LIST = 200;
 type NsaTeam = { code: string; club: string; club_id: string; players: NsaTeamPlayer[] };
 
 function jsonResp(status: number, body: unknown) {
@@ -44,6 +52,12 @@ function jsonResp(status: number, body: unknown) {
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 }
+
+// A league number saved as digits only (e.g. 6086) is the same member as NSF6086.
+const normNumber = (v: unknown): string => {
+  const n = String(v ?? "").trim().toUpperCase();
+  return /^\d+$/.test(n) ? `NSF${n}` : n;
+};
 
 const toInt = (v: unknown): number => {
   const n = Number(v);
@@ -76,7 +90,7 @@ Deno.serve(async (req) => {
     if (!roleRow) return jsonResp(403, { error: "Super-admin only" });
   }
 
-  let body: { association_id?: string; season?: string } = {};
+  let body: { association_id?: string; season?: string; skip_team_allocation?: boolean } = {};
   try { body = await req.json(); } catch { return jsonResp(400, { error: "Invalid JSON" }); }
 
   const associationId = body.association_id?.trim();
@@ -105,6 +119,31 @@ Deno.serve(async (req) => {
     fixtures = await r.json();
   } catch (e) {
     return jsonResp(502, { error: `NSA fixtures fetch failed: ${(e as Error).message}` });
+  }
+
+  // 1b. NSA's member list (every ACTIVE member of every club, league player or not).
+  // This, not team sheets, decides who is a current member: a valid member who plays
+  // no league must stay registrable and keep his league number. Abort rather than
+  // deactivate anyone when the list cannot be read or looks incomplete.
+  let memberList: NsaListedMember[] = [];
+  try {
+    const r = await fetch(`${NSA_BASE}/userlisting.php?json&limit=-1`, {
+      headers: { Accept: "application/json", "User-Agent": "SquashHub-Sync/1.0" },
+    });
+    if (!r.ok) return jsonResp(502, { error: `NSA member list HTTP ${r.status}` });
+    const parsed = await r.json();
+    if (!Array.isArray(parsed)) return jsonResp(502, { error: "NSA member list was not a list" });
+    memberList = parsed;
+  } catch (e) {
+    return jsonResp(502, { error: `NSA member list fetch failed: ${(e as Error).message}` });
+  }
+  const listedByCode = new Map<string, NsaListedMember>();
+  for (const m of memberList) {
+    const code = String(m?.code || "").trim().toUpperCase();
+    if (code && String(m?.state || "ACTIVE").toUpperCase() === "ACTIVE") listedByCode.set(code, m);
+  }
+  if (listedByCode.size < MIN_MEMBER_LIST) {
+    return jsonResp(502, { error: `NSA member list looks incomplete (${listedByCode.size} members); nothing changed` });
   }
 
   const teamMap = new Map<string, NsaTeamRef>();
@@ -179,13 +218,40 @@ Deno.serve(async (req) => {
   }
 
   // 4. Pre-load existing rows to count inserts vs updates
-  const { data: existingRows } = await supabase
-    .from("platform_league_members")
-    .select("user_code, surname, first_name, affiliation, club_name, user_state, league_matches")
-    .eq("association_id", associationId)
-    .range(0, 49999);
+  // Read in pages: one answer is capped at 1,000 rows and the list is longer than that.
+  const existingRows: any[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
+      .from("platform_league_members")
+      .select("user_code, surname, first_name, affiliation, club_name, user_state, league_matches")
+      .eq("association_id", associationId)
+      .order("user_code", { ascending: true })
+      .range(from, from + 999);
+    if (error) return jsonResp(500, { error: `Could not read the saved member list: ${error.message}` });
+    existingRows.push(...(data ?? []));
+    if ((data ?? []).length < 1000) break;
+  }
   const existingByCode = new Map<string, any>();
   for (const r of existingRows ?? []) existingByCode.set(String(r.user_code).toUpperCase(), r);
+
+  // 4b. Listed members who are on no team sheet: current members with 0 league matches.
+  // Their last known team code is kept; only name, club and state follow NSA's list.
+  let listedOnly = 0;
+  for (const [code, m] of listedByCode) {
+    if (rowsByCode.has(code)) continue;
+    listedOnly += 1;
+    rowsByCode.set(code, {
+      association_id: associationId,
+      user_code: code,
+      surname: (m.surname || "").trim(),
+      first_name: (m.name || "").trim(),
+      affiliation: existingByCode.get(code)?.affiliation || "",
+      club_name: (m.club || "").trim() || existingByCode.get(code)?.club_name || "",
+      user_state: "ACTIVE",
+      league_matches: 0,
+    });
+    if (m.club_id) nsaClubIdByCode.set(code, String(m.club_id));
+  }
 
   let inserted = 0;
   let updated = 0;
@@ -256,25 +322,31 @@ Deno.serve(async (req) => {
   let linkedMembers = 0;
 
   if (localAssocIds.length > 0) {
-    const { data: affs } = await supabase
-      .from("member_association_affiliations")
-      .select("id, club_member_id, association_id, league_association_number, active")
-      .in("association_id", localAssocIds)
-      .range(0, 49999);
-
-    const affList = affs ?? [];
+    const affList: any[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabase
+        .from("member_association_affiliations")
+        .select("id, club_member_id, association_id, league_association_number, active")
+        .in("association_id", localAssocIds)
+        .order("id", { ascending: true })
+        .range(from, from + 999);
+      if (error) return jsonResp(500, { error: `Could not read members' league numbers: ${error.message}` });
+      affList.push(...(data ?? []));
+      if ((data ?? []).length < 1000) break;
+    }
     const toActivate: string[] = [];
     const toDeactivate: string[] = [];
     // user_code -> { club_member_id, club_id }
     const matchedMembers = new Map<string, { club_member_id: string; club_id: string }>();
 
     for (const a of affList) {
-      const num = String(a.league_association_number || "").trim().toUpperCase();
+      const num = normNumber(a.league_association_number);
       if (num && rosterCodes.has(num)) {
         if (!a.active) toActivate.push(a.id);
         const club_id = clubIdByLocalAssoc.get(a.association_id);
         if (club_id) matchedMembers.set(num, { club_member_id: a.club_member_id, club_id });
-      } else if (a.active) {
+      } else if (a.active && num) {
+        // A line with no league number has nothing to compare; leave it alone.
         toDeactivate.push(a.id);
       }
     }
@@ -300,7 +372,7 @@ Deno.serve(async (req) => {
     // Registration status: on a current-season NSA team sheet = active.
     // Manually-set statuses are never overwritten by the sync.
     const nowIso = new Date().toISOString();
-    const onSheet = affList.filter((a) => rosterCodes.has(String(a.league_association_number || "").trim().toUpperCase())).map((a) => a.id);
+    const onSheet = affList.filter((a) => rosterCodes.has(normNumber(a.league_association_number))).map((a) => a.id);
     const offSheet = affList.filter((a) => !onSheet.includes(a.id) && a.league_association_number).map((a) => a.id);
     for (const [ids, status] of [[onSheet, "active"], [offSheet, "inactive"]] as const) {
       for (let i = 0; i < ids.length; i += 500) {
@@ -313,7 +385,8 @@ Deno.serve(async (req) => {
     }
 
     // Auto-allocate matched members to local league teams (by nsa_team_id)
-    if (matchedMembers.size > 0) {
+    // skip_team_allocation: refresh members only, leaving clubs' team lists untouched.
+    if (matchedMembers.size > 0 && body.skip_team_allocation !== true) {
       const allClubIds = [...new Set([...matchedMembers.values()].map((m) => m.club_id))];
       const { data: leagueRows } = await supabase
         .from("leagues")
@@ -365,7 +438,7 @@ Deno.serve(async (req) => {
   }
 
   const summary =
-    `${allRows.length} players · ${teamRosters.size} teams · ` +
+    `${allRows.length} members (${listedOnly} not on a team sheet) · ${teamRosters.size} teams · ` +
     `${inserted} new · ${updated} updated · ${unchanged} unchanged · ` +
     `${platformDeactivated} marked inactive · ` +
     `${linkedMembers} linked to club members (${affActivated} re-activated, ${affDeactivated} deactivated) · ` +
@@ -386,6 +459,8 @@ Deno.serve(async (req) => {
     season,
     fetched_teams: teamRosters.size,
     fetched_players: fetchedPlayers,
+    listed_members: listedByCode.size,
+    listed_only: listedOnly,
     inserted,
     updated,
     unchanged,

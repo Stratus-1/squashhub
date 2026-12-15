@@ -677,3 +677,7 @@
 - [x] Publish the website, then send the approved booking-rules feature update (15 Dec 2026): 20 in-app notifications sent across 7 non-GoBook clubs, no failed sends; campaign d03babc5-036f-4cab-8f6d-d40c8c2d002a. Once-only dismissal tests passed; signed-in link check blocked by member identity confirmation.
 
 - [x] Registration by league number: any number on the league list is accepted (owner rule 15 Dec 2026); live, 6 tests.
+
+- [x] NSF0039 linked to Magalan Pather (Uitsig member 3914).
+- [x] NSA member refresh reads NSA's full member list (live, run 15 Dec 2026).
+- [ ] NSA refresh follow-ups awaiting Willem: automatic daily refresh; store SquashSA validity and sex; NSA administrator login for email/phone/validity date.

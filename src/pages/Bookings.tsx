@@ -2781,7 +2781,7 @@ export default function Bookings() {
                               <p className={cn(
                                 "font-semibold",
                                 !isBlocked && !isEventBooking
-                                  ? "text-[length:10px] leading-tight whitespace-normal break-words"
+                                  ? "text-[length:11px] leading-tight whitespace-normal break-words"
                                   : "text-[11px] truncate",
                                 isBlocked
                                   ? "text-destructive"

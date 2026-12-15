@@ -1,3 +1,8 @@
+## 2026-12-15 — Direct member-booking grid label readability
+- Willem asked for slightly larger names on direct bookings made by members, without changing event or other booking labels.
+- Presentation only: ordinary member-booking names increased from 10px to 11px in the court grid; full-name wrapping remains enabled and event/other booking labels retain their existing styling. No booking data, rules or Android Player payload changed.
+- Verified on the signed-in Uitsig court grid: direct member labels compute to 11px, long names still fit, and no page errors occurred. Screen update needs publishing.
+
 ## 2026-12-15 — Android finance invoice issue-date contract
 - Request: allow the existing Firebase Player finance response to distinguish unissued future-due invoice drafts.
 - Migration 0721 adds only `invoiceIssuedAt` from `invoice_issued_at` to both `fees` and `payerFees` in `mobile_member_finance_payload(text,uuid,uuid)`; all existing keys, calculations, authorization and fee records remain unchanged.

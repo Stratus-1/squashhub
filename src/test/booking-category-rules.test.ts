@@ -15,7 +15,7 @@ describe("booking rules per membership type", () => {
     expect(standardRules(uitsig)).toEqual({
       book_allowed: true, peak_allowed: true, max_per_day: 3, max_peak_per_day: 1, peak_limit_off_same_day: true,
       advance_days: 7, back_to_back_blocked: false, late_cancel_mode: "penalty", late_cancel_penalty: 50, no_show_penalty: 50,
-      peak_light_fee_per_hour: 0, normal_light_fee_per_hour: 0,
+      peak_light_fee_per_hour: 0, normal_light_fee_per_hour: 0, min_booking_balance: null, solo_allowed: true,
     });
   });
 
@@ -39,6 +39,16 @@ describe("booking rules per membership type", () => {
     expect(rulesForCategory(uitsig, honorary)).toMatchObject({ late_cancel_penalty: 0, no_show_penalty: 0, late_cancel_mode: "allowed" });
     expect(rulesForCategory({ ...uitsig, peak_no_show_fee: 80 }, scholar).no_show_penalty).toBe(20);
     expect(rulesForCategory({ ...uitsig, peak_no_show_fee: 80 }, emptyRule("premium")).no_show_penalty).toBe(80);
+  });
+
+  it("each membership type can allow solo bookings and set or disable its minimum balance", () => {
+    const club = { ...uitsig, allow_solo_bookings: false, require_visitor_for_member_booking: true, min_booking_balance: 50 };
+    expect(standardRules(club)).toMatchObject({ solo_allowed: false, min_booking_balance: 50 });
+    const temporary = { ...emptyRule("temporary"), allow_solo_bookings: true, min_booking_balance: 10 };
+    const honorary = { ...emptyRule("honorary"), allow_solo_bookings: false, min_booking_balance_disabled: true };
+    expect(rulesForCategory(club, temporary)).toMatchObject({ solo_allowed: true, min_booking_balance: 10 });
+    expect(rulesForCategory(club, honorary)).toMatchObject({ solo_allowed: false, min_booking_balance: null });
+    expect(rulesForCategory(club, emptyRule("premium"))).toMatchObject({ solo_allowed: false, min_booking_balance: 50 });
   });
 
   it("a club that books through GoBook ignores membership-type changes", () => {
@@ -70,5 +80,8 @@ describe("booking rules per membership type", () => {
       id: "c", max_bookings_per_day: 1, max_peak_bookings_per_day: 1, booking_days_ahead: 3, peak_limit_off_same_day: true,
     });
     expect(clubForMember(club, { max_bookings_per_day: null }).max_bookings_per_day).toBe(3);
+    expect(clubForMember({ ...club, min_booking_balance: 50, allow_solo_bookings: false, require_visitor_for_member_booking: true }, {
+      min_booking_balance: null, allow_solo_bookings: true, require_visitor_for_member_booking: false,
+    })).toMatchObject({ min_booking_balance: null, allow_solo_bookings: true, require_visitor_for_member_booking: false });
   });
 });

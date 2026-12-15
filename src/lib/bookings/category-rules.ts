@@ -21,13 +21,17 @@ export interface CategoryRule {
   no_show_penalty: number | null;
   peak_light_fee_per_hour: number | null;
   normal_light_fee_per_hour: number | null;
+  min_booking_balance: number | null;
+  min_booking_balance_disabled: boolean | null;
+  allow_solo_bookings: boolean | null;
 }
 
 export type RuleField = Exclude<keyof CategoryRule, "fee_category_id">;
 export const RULE_FIELDS: RuleField[] = [
   "book_allowed", "peak_allowed", "max_per_day", "max_peak_per_day", "peak_limit_off_same_day",
   "advance_days", "back_to_back_blocked", "late_cancel_mode", "late_cancel_penalty", "no_show_penalty",
-  "peak_light_fee_per_hour", "normal_light_fee_per_hour",
+  "peak_light_fee_per_hour", "normal_light_fee_per_hour", "min_booking_balance", "min_booking_balance_disabled",
+  "allow_solo_bookings",
 ];
 
 /** The rule set that applies to a member, with every value filled in. */
@@ -44,12 +48,15 @@ export interface BookingRules {
   no_show_penalty: number;
   peak_light_fee_per_hour: number;
   normal_light_fee_per_hour: number;
+  min_booking_balance: number | null;
+  solo_allowed: boolean;
 }
 
 export const emptyRule = (feeCategoryId: string): CategoryRule => ({
   fee_category_id: feeCategoryId, book_allowed: null, peak_allowed: null, max_per_day: null, max_peak_per_day: null,
   peak_limit_off_same_day: null, advance_days: null, back_to_back_blocked: null, late_cancel_mode: null,
   late_cancel_penalty: null, no_show_penalty: null, peak_light_fee_per_hour: null, normal_light_fee_per_hour: null,
+  min_booking_balance: null, min_booking_balance_disabled: null, allow_solo_bookings: null,
 });
 
 /** True when the membership type changes nothing, so no row needs to be kept for it. */
@@ -78,6 +85,9 @@ export function standardRules(club: any): BookingRules {
     no_show_penalty: Math.max(0, Number(club?.peak_no_show_fee ?? 0)),
     peak_light_fee_per_hour: lightFee,
     normal_light_fee_per_hour: lightFee,
+    min_booking_balance: club?.min_booking_balance === null || club?.min_booking_balance === undefined
+      ? null : Math.max(0, Number(club.min_booking_balance)),
+    solo_allowed: (club?.allow_solo_bookings ?? true) && !club?.require_visitor_for_member_booking,
   };
 }
 
@@ -86,7 +96,13 @@ export function rulesForCategory(club: any, rule: CategoryRule | null | undefine
   const std = standardRules(club);
   if (!rule || clubBooksThroughGobook(club)) return std;
   const out: any = { ...std };
-  for (const f of RULE_FIELDS) if (rule[f] !== null && rule[f] !== undefined) out[f] = rule[f];
+  for (const f of RULE_FIELDS) {
+    if (f === "min_booking_balance" || f === "min_booking_balance_disabled" || f === "allow_solo_bookings") continue;
+    if (rule[f] !== null && rule[f] !== undefined) out[f] = rule[f];
+  }
+  if (rule.allow_solo_bookings !== null && rule.allow_solo_bookings !== undefined) out.solo_allowed = rule.allow_solo_bookings;
+  if (rule.min_booking_balance_disabled === true) out.min_booking_balance = null;
+  else if (rule.min_booking_balance !== null && rule.min_booking_balance !== undefined) out.min_booking_balance = rule.min_booking_balance;
   return out as BookingRules;
 }
 
@@ -96,6 +112,7 @@ export interface MemberRulesPayload {
   max_bookings_per_day?: number | null; max_peak_bookings_per_day?: number | null;
   peak_limit_off_same_day?: boolean; booking_days_ahead?: number | null; block_back_to_back_bookings?: boolean;
   peak_light_fee_per_hour?: number | null; normal_light_fee_per_hour?: number | null;
+  min_booking_balance?: number | null; allow_solo_bookings?: boolean; require_visitor_for_member_booking?: boolean;
 }
 
 /** The club record as it applies to one member on the booking screen. Unknown rules = club standard. */
@@ -109,6 +126,9 @@ export function clubForMember<T extends Record<string, any> | null | undefined>(
     peak_limit_off_same_day: pick("peak_limit_off_same_day", club.peak_limit_off_same_day),
     booking_days_ahead: pick("booking_days_ahead", club.booking_days_ahead),
     block_back_to_back_bookings: pick("block_back_to_back_bookings", club.block_back_to_back_bookings),
+    min_booking_balance: Object.prototype.hasOwnProperty.call(rules, "min_booking_balance") ? rules.min_booking_balance : club.min_booking_balance,
+    allow_solo_bookings: pick("allow_solo_bookings", club.allow_solo_bookings),
+    require_visitor_for_member_booking: pick("require_visitor_for_member_booking", club.require_visitor_for_member_booking),
   };
 }
 

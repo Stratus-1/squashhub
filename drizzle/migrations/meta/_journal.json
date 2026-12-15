@@ -4936,6 +4936,13 @@
       "when": 1797323615039,
       "tag": "0704_shared_lights_each_player_own_rate",
       "breakpoints": true
+    },
+    {
+      "idx": 705,
+      "version": "7",
+      "when": 1797324554325,
+      "tag": "0705_category_balance_and_solo_booking_rules",
+      "breakpoints": true
     }
   ]
 }

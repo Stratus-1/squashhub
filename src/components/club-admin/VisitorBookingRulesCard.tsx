@@ -9,12 +9,12 @@ import { useClubCurrency } from "@/hooks/use-currency";
 import { EditLock, useEditLock } from "./setup/EditLock";
 
 /**
- * Court booking rules for guests a MEMBER brings along, plus the solo-booking
- * rule. Registered visitors (who they are, whether they may book for
- * themselves, and their per-visit fee) are owned by the Visitors page — that
- * is the single source of truth; do not duplicate those controls here.
- * The guest fee is raised after the booking slot has passed, so a cancelled
- * booking never costs anything.
+ * Court booking rules for guests a MEMBER brings along. Solo-booking choices
+ * live in Rules per membership type. Registered visitors (who they are,
+ * whether they may book for themselves, and their per-visit fee) are owned by
+ * the Visitors page — that is the single source of truth; do not duplicate
+ * those controls here. The guest fee is raised after the booking slot has
+ * passed, so a cancelled booking never costs anything.
  */
 export function VisitorBookingRulesCard({ club }: { club: Club }) {
   const updateClub = useUpdateClub();
@@ -23,7 +23,6 @@ export function VisitorBookingRulesCard({ club }: { club: Club }) {
   const initial = () => ({
     guestFee: Number((club as any).visitor_booking_fee ?? 0),
     requireVisitor: !!(club as any).require_visitor_for_member_booking,
-    allowSolo: (club as any).allow_solo_bookings ?? true,
     freeVisits: Number((club as any).free_visitor_bookings_per_year ?? 0),
     prepay: !!(club as any).visitor_fee_prepay_required,
   });
@@ -37,7 +36,6 @@ export function VisitorBookingRulesCard({ club }: { club: Club }) {
     club.id,
     (club as any).visitor_booking_fee,
     (club as any).require_visitor_for_member_booking,
-    (club as any).allow_solo_bookings,
     (club as any).free_visitor_bookings_per_year,
     (club as any).visitor_fee_prepay_required,
 
@@ -50,8 +48,6 @@ export function VisitorBookingRulesCard({ club }: { club: Club }) {
         id: club.id,
         visitor_booking_fee: Math.max(0, form.guestFee || 0),
         require_visitor_for_member_booking: form.requireVisitor,
-
-        allow_solo_bookings: form.allowSolo,
         free_visitor_bookings_per_year: Math.max(0, Math.floor(form.freeVisits || 0)),
         visitor_fee_prepay_required: form.prepay,
       } as any);
@@ -76,30 +72,8 @@ export function VisitorBookingRulesCard({ club }: { club: Club }) {
         <div>
           <h3 className="font-semibold text-sm">Visitors and court bookings</h3>
           <p className="text-xs text-muted-foreground">
-            Who must be named on a booking, and what a member pays when they bring a guest.
+            Visitor naming and what a member pays when they bring a guest. Solo-booking choices are in Rules per membership type.
           </p>
-        </div>
-
-        {/* 0. Solo bookings */}
-        <div className="space-y-1 rounded-lg border p-3">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <Label className="text-xs font-semibold">Allow members to make solo bookings</Label>
-              <p className="text-[11px] text-muted-foreground">
-                A solo booking names only the member. Switch this off and every booking must name a second player — another member or a visitor (visitors are allowed).
-              </p>
-            </div>
-            <Switch
-              checked={form.allowSolo}
-              onCheckedChange={(v) => setForm((p) => ({ ...p, allowSolo: v }))}
-            />
-          </div>
-          {!form.allowSolo && (
-            <p className="text-[11px] text-muted-foreground pt-1">
-              This applies to everyone, including club admins — events, tournaments and maintenance are booked
-              through their own functions, so no exceptions are needed here.
-            </p>
-          )}
         </div>
 
         {/* A visitor booking their own court pays through their visitor PASS —

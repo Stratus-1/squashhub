@@ -6020,6 +6020,7 @@ export type Database = {
       club_booking_category_rules: {
         Row: {
           advance_days: number | null
+          allow_solo_bookings: boolean | null
           back_to_back_blocked: boolean | null
           book_allowed: boolean | null
           club_id: string
@@ -6030,6 +6031,8 @@ export type Database = {
           late_cancel_penalty: number | null
           max_peak_per_day: number | null
           max_per_day: number | null
+          min_booking_balance: number | null
+          min_booking_balance_disabled: boolean | null
           no_show_penalty: number | null
           normal_light_fee_per_hour: number | null
           peak_allowed: boolean | null
@@ -6041,6 +6044,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           advance_days?: number | null
+          allow_solo_bookings?: boolean | null
           back_to_back_blocked?: boolean | null
           book_allowed?: boolean | null
           club_id: string
@@ -6051,6 +6055,8 @@ export type Database = {
           late_cancel_penalty?: number | null
           max_peak_per_day?: number | null
           max_per_day?: number | null
+          min_booking_balance?: number | null
+          min_booking_balance_disabled?: boolean | null
           no_show_penalty?: number | null
           normal_light_fee_per_hour?: number | null
           peak_allowed?: boolean | null
@@ -6061,6 +6067,7 @@ export type Database = {
         }
         Update: {
           advance_days?: number | null
+          allow_solo_bookings?: boolean | null
           back_to_back_blocked?: boolean | null
           book_allowed?: boolean | null
           club_id?: string
@@ -6071,6 +6078,8 @@ export type Database = {
           late_cancel_penalty?: number | null
           max_peak_per_day?: number | null
           max_per_day?: number | null
+          min_booking_balance?: number | null
+          min_booking_balance_disabled?: boolean | null
           no_show_penalty?: number | null
           normal_light_fee_per_hour?: number | null
           peak_allowed?: boolean | null
@@ -25660,6 +25669,7 @@ export type Database = {
         Args: { _member: string }
         Returns: {
           advance_days: number | null
+          allow_solo_bookings: boolean | null
           back_to_back_blocked: boolean | null
           book_allowed: boolean | null
           club_id: string
@@ -25670,6 +25680,8 @@ export type Database = {
           late_cancel_penalty: number | null
           max_peak_per_day: number | null
           max_per_day: number | null
+          min_booking_balance: number | null
+          min_booking_balance_disabled: boolean | null
           no_show_penalty: number | null
           normal_light_fee_per_hour: number | null
           peak_allowed: boolean | null

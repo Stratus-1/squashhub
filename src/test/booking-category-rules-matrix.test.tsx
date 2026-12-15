@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { render, screen, cleanup, within, fireEvent } from "@testing-library/react";
 
 const saved: any[] = [];
 vi.mock("@/hooks/use-club", () => ({
@@ -11,6 +11,7 @@ vi.mock("@/hooks/use-club", () => ({
   useUpdateClub: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/use-currency", () => ({ useClubCurrency: () => ({ symbol: "R" }) }));
+vi.mock("@/components/club-admin/CreditBookingCrossRef", () => ({ DefaultCreditNote: () => null }));
 vi.mock("@/hooks/use-booking-category-rules", () => ({
   useBookingCategoryRules: () => ({ data: saved }),
   useSaveBookingCategoryRules: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -22,6 +23,7 @@ const club: any = {
   id: "c1", max_bookings_per_day: 3, max_peak_bookings_per_day: 1, peak_limit_off_same_day: true, booking_days_ahead: 7,
   block_back_to_back_bookings: false, peak_cancel_restrict_enabled: true, peak_penalties_enabled: true, peak_late_cancel_allowed: true,
   peak_late_cancel_fee: 50, peak_no_show_fee: 50, lights_integration_enabled: true, light_fee_per_hour: 42, uses_gobook: false,
+  min_booking_balance: 20, allow_solo_bookings: false, require_visitor_for_member_booking: false,
 };
 afterEach(() => { cleanup(); saved.length = 0; });
 
@@ -45,17 +47,25 @@ describe("Rules per membership type table", () => {
     expect((normal.getByLabelText("Scholar: normal light fee per hour") as HTMLInputElement).placeholder).toBe("= R42");
     expect((normal.getByLabelText("Club standard: games per day") as HTMLInputElement).value).toBe("3");
     expect((normal.getByLabelText("Club standard: days ahead") as HTMLInputElement).value).toBe("7");
+    expect((normal.getByLabelText("Club standard: minimum balance amount") as HTMLInputElement).value).toBe("20");
+    expect((normal.getByLabelText("Club standard: solo bookings allowed") as HTMLSelectElement).value).toBe("n");
+    expect((normal.getByLabelText("Scholar: minimum balance choice") as HTMLSelectElement).value).toBe("");
+    expect((normal.getByLabelText("Scholar: solo bookings allowed") as HTMLSelectElement).value).toBe("");
+    expect((peak.getByLabelText("Scholar: solo bookings allowed") as HTMLSelectElement).value).toBe("");
   });
 
   it("shows a membership type's saved changes", () => {
     saved.push({ fee_category_id: "scholar", peak_allowed: false, no_show_penalty: 20, book_allowed: null, max_per_day: null, max_peak_per_day: null,
       peak_limit_off_same_day: null, advance_days: null, back_to_back_blocked: null, late_cancel_mode: null, late_cancel_penalty: null,
-      peak_light_fee_per_hour: 60, normal_light_fee_per_hour: 25 });
+      peak_light_fee_per_hour: 60, normal_light_fee_per_hour: 25, allow_solo_bookings: true, min_booking_balance: 10, min_booking_balance_disabled: null });
     render(<BookingCategoryRulesMatrix club={club} />);
     expect((screen.getByLabelText("Scholar: may book in peak") as HTMLSelectElement).value).toBe("n");
     expect((screen.getByLabelText("Scholar: no-show penalty") as HTMLInputElement).value).toBe("20");
     expect((screen.getByLabelText("Scholar: peak light fee per hour") as HTMLInputElement).value).toBe("60");
     expect((screen.getByLabelText("Scholar: normal light fee per hour") as HTMLInputElement).value).toBe("25");
+    expect((screen.getByLabelText("Scholar: minimum balance choice") as HTMLSelectElement).value).toBe("amount");
+    expect((screen.getByLabelText("Scholar: minimum balance amount") as HTMLInputElement).value).toBe("10");
+    expect((within(screen.getByTestId("normal-rules-table")).getByLabelText("Scholar: solo bookings allowed") as HTMLSelectElement).value).toBe("y");
     expect((screen.getByLabelText("Premium: peak light fee per hour") as HTMLInputElement).value).toBe("");
     expect((screen.getByLabelText("Premium: may book in peak") as HTMLSelectElement).value).toBe("");
   });
@@ -65,6 +75,17 @@ describe("Rules per membership type table", () => {
     expect(screen.getByLabelText("Apply GoBook rules")).toBeChecked();
     expect(screen.queryByLabelText("Scholar: may book in peak")).toBeNull();
     expect(screen.getByLabelText("Club standard: games per day")).toBeInTheDocument();
+  });
+
+  it("shares one solo choice across both periods and supports an explicit no-minimum override", () => {
+    render(<BookingCategoryRulesMatrix club={club} />);
+    const peak = within(screen.getByTestId("peak-rules-table"));
+    const normal = within(screen.getByTestId("normal-rules-table"));
+    fireEvent.change(peak.getByLabelText("Scholar: solo bookings allowed"), { target: { value: "y" } });
+    expect((normal.getByLabelText("Scholar: solo bookings allowed") as HTMLSelectElement).value).toBe("y");
+    fireEvent.change(normal.getByLabelText("Scholar: minimum balance choice"), { target: { value: "off" } });
+    expect((normal.getByLabelText("Scholar: minimum balance choice") as HTMLSelectElement).value).toBe("off");
+    expect(normal.queryByLabelText("Scholar: minimum balance amount")).toBeNull();
   });
 
   it("hides penalty amounts where the club has no SquashHub court lights", () => {

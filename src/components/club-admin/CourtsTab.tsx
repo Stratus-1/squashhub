@@ -32,7 +32,6 @@ import {
 import { GoBookApiCard } from "./GoBookApiCard";
 import { SetupSteps, SetupStepNav, type SetupStep } from "./setup/SetupSteps";
 import { EditLock, useEditLock } from "./setup/EditLock";
-import { DefaultCreditNote, MIN_BOOKING_BALANCE_KEY } from "./CreditBookingCrossRef";
 import { PeakNoShowPanel } from "./PeakNoShowPanel";
 import { PeakHoursCard, PeakPenaltyCard, BookingHoursSummary } from "./PeakRulesCards";
 import type { PeakOverrides } from "@/lib/peak-hours";
@@ -110,7 +109,6 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
     { id: "peak", label: "Peak hours", hint: "Busy times for each day" },
     { id: "penalties", label: "Attendance review", hint: "Possible peak no-shows and penalties charged" },
     ...((club as any).lights_integration_enabled ? [{ id: "lights", label: "Lights & arrival check", hint: "Automatic lights and arrival check per court" }] : []),
-    { id: "balance", label: "Minimum balance", hint: "Credit needed before booking" },
     { id: "visitors", label: "Visitor bookings", hint: "Rules for visitors and guests" },
     { id: "messages", label: "Booking messages", hint: "Messages sent about bookings" },
   ];
@@ -226,23 +224,6 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
     { id: "venues", label: "Other venues", description: "External tournament venues at other clubs.", complete: true },
 
   ];
-
-  const [balanceForm, setBalanceForm] = useState({
-    min_booking_balance: ((club as any).min_booking_balance ?? null) as number | null,
-  });
-
-  useEffect(() => {
-    setBalanceForm({
-      min_booking_balance: ((club as any).min_booking_balance ?? null) as number | null,
-    });
-  }, [(club as any).min_booking_balance]);
-
-  const resetBalance = () => {
-    setBalanceForm({
-      min_booking_balance: ((club as any).min_booking_balance ?? null) as number | null,
-    });
-  };
-  const balanceLock = useEditLock(resetBalance);
 
   return (
     <div className="space-y-4 mt-4">
@@ -464,70 +445,6 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
 
         {/* Lights with every booking + arrival check per court — all off by default */}
         <div className={ruleSectionClass("lights")}><LightsArrivalCard club={club} /></div>
-
-        {/* Minimum booking balance — independent of lights */}
-        <div className={ruleSectionClass("balance")}>
-        <Card className="p-4 space-y-3">
-        <EditLock
-          editing={balanceLock.editing}
-          onEdit={balanceLock.edit}
-          onCancel={balanceLock.cancel}
-          onSave={async () => {
-            try {
-              await updateClub.mutateAsync({ id: club.id, min_booking_balance: balanceForm.min_booking_balance } as any);
-              void queryClient.invalidateQueries({ queryKey: [MIN_BOOKING_BALANCE_KEY] });
-              toast.success("Minimum balance saved");
-              balanceLock.done();
-            } catch (err: any) {
-              toast.error(err.message || "Failed to save");
-            }
-          }}
-          saving={updateClub.isPending}
-          title="minimum balance"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h3 className="font-semibold text-sm">Minimum balance required to book a court</h3>
-              <p className="text-xs text-muted-foreground">
-                {balanceForm.min_booking_balance !== null
-                  ? "Members need at least this credit on their account before booking."
-                  : "Disabled — any active member can book regardless of account balance."}
-              </p>
-            </div>
-            <Switch
-              checked={balanceForm.min_booking_balance !== null}
-              onCheckedChange={(checked) =>
-                setBalanceForm(p => ({
-                  ...p,
-                  min_booking_balance: checked ? (p.min_booking_balance ?? 20) : null,
-                }))
-              }
-            />
-          </div>
-
-          {balanceForm.min_booking_balance !== null && (
-            <>
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground">{currencySymbol}</span>
-                <Input
-                  type="number" min={0} step={1}
-                  className="h-8 text-xs w-28"
-                  value={balanceForm.min_booking_balance}
-                  onChange={e => setBalanceForm(p => ({ ...p, min_booking_balance: Math.max(0, parseFloat(e.target.value) || 0) }))}
-                />
-                <span className="text-[11px] text-muted-foreground">credit required</span>
-              </div>
-              <p className="text-[10px] text-muted-foreground leading-snug">
-                Members on an arranged monthly payment plan are allowed to carry their plan's outstanding
-                balance as debt (plus this buffer). If short, they're prompted to top up before the booking
-                is confirmed.
-              </p>
-            </>
-          )}
-          <DefaultCreditNote clubId={club.id} />
-        </EditLock>
-        </Card>
-        </div>
 
         <div className={ruleSectionClass("visitors")}><VisitorBookingRulesCard club={club} /></div>
 

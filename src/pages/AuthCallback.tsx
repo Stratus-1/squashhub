@@ -193,6 +193,8 @@ export default function AuthCallback() {
                 home_club_id: null,
                 home_club_name: null,
                 home_club_subdomain: null,
+                temporary_period_kind: null,
+                temporary_start_date: null,
               },
             });
             navigate(`/?club=${encodeURIComponent(memberRedirectClub)}`, { replace: true });

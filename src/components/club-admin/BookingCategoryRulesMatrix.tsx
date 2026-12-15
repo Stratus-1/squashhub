@@ -12,6 +12,7 @@ import {
 } from "@/lib/bookings/category-rules";
 import { EditLock, useEditLock } from "./setup/EditLock";
 import { DefaultCreditNote } from "./CreditBookingCrossRef";
+import { hourlyLightFeeFromSlot, lightFeePerSlot } from "@/lib/bookings/light-fee-display";
 
 const yesNo = (v: boolean) => (v ? "Yes" : "No");
 const cellCls = "h-7 w-full min-w-[4.5rem] rounded-md border border-input bg-background px-1.5 text-xs text-foreground disabled:opacity-100";
@@ -49,15 +50,16 @@ function NumCell({ value, standard, onChange, label, min, max, prefix }: { value
   );
 }
 
-/** Hourly money amount; empty follows the club standard and zero means free. */
-function MoneyCell({ value, standard, onChange, label, prefix }: { value: number | null; standard: number; onChange: (v: number | null) => void; label: string; prefix: string }) {
+/** Per-slot money amount; empty follows the club standard and zero means free. Stored hourly. */
+function MoneyCell({ value, standard, onChange, label, prefix, slotMinutes }: { value: number | null; standard: number; onChange: (v: number | null) => void; label: string; prefix: string; slotMinutes: number }) {
+  const displayed = value === null ? null : lightFeePerSlot(value, slotMinutes);
   return (
     <input type="number" inputMode="decimal" aria-label={label} min={0} max={100000} step={0.01}
-      className={cn(cellCls, "min-w-[5rem]", value !== null && changedCls)} placeholder={`= ${prefix}${standard}`} value={value ?? ""}
+      className={cn(cellCls, "min-w-[5rem]", value !== null && changedCls)} placeholder={`= ${prefix}${lightFeePerSlot(standard, slotMinutes)}`} value={displayed ?? ""}
       onChange={(e) => {
         if (e.target.value === "") return onChange(null);
         const n = Number(e.target.value);
-        onChange(Number.isFinite(n) ? Math.round(Math.min(100000, Math.max(0, n)) * 100) / 100 : null);
+        onChange(Number.isFinite(n) ? hourlyLightFeeFromSlot(Math.min(100000, Math.max(0, n)), slotMinutes) : null);
       }} />
   );
 }
@@ -167,13 +169,18 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
       <option value="n">No</option>
     </select>
   );
-  const stdMoney = (label: string, field: "light_fee_per_hour" | "peak_late_cancel_fee" | "peak_no_show_fee" = "light_fee_per_hour") => (
-    <input type="number" inputMode="decimal" aria-label={`Club standard: ${label}`} min={0} max={100000} step={0.01} className={cn(cellCls, "min-w-[5rem]")}
-      value={std[field]} onChange={(e) => {
-        const n = Number(e.target.value);
-        setStd((p) => ({ ...p, [field]: Number.isFinite(n) ? Math.round(Math.min(100000, Math.max(0, n)) * 100) / 100 : 0 }));
-      }} />
-  );
+  const slotMinutes = Number(c.booking_slot_minutes ?? 30);
+  const stdMoney = (label: string, field: "light_fee_per_hour" | "peak_late_cancel_fee" | "peak_no_show_fee" = "light_fee_per_hour") => {
+    const isLight = field === "light_fee_per_hour";
+    return (
+      <input type="number" inputMode="decimal" aria-label={`Club standard: ${label}`} min={0} max={100000} step={0.01} className={cn(cellCls, "min-w-[5rem]")}
+        value={isLight ? lightFeePerSlot(std[field], slotMinutes) : std[field]} onChange={(e) => {
+          const n = Number(e.target.value);
+          const amount = Number.isFinite(n) ? Math.round(Math.min(100000, Math.max(0, n)) * 100) / 100 : 0;
+          setStd((p) => ({ ...p, [field]: isLight ? hourlyLightFeeFromSlot(amount, slotMinutes) : amount }));
+        }} />
+    );
+  };
   const stdMinBalance = () => (
     <div className="flex min-w-[10rem] items-center gap-1">
       <select aria-label="Club standard: minimum balance mode" className={cellCls} value={std.min_booking_balance === null ? "off" : "amount"}
@@ -241,7 +248,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
                   <Th>Solo bookings allowed</Th>
                   <Th>Peak games per day</Th>
                   <Th>No peak limit on the day</Th>
-                  {lighting && <Th>Light fee / hour</Th>}
+                  {lighting && <Th>Light fee / slot</Th>}
                   <Th>Cancel in the last slot before</Th>
                   {lighting && <Th>Charge penalty fees</Th>}
                   {lighting && <Th>Late-cancel penalty</Th>}
@@ -255,7 +262,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
                   <Td>{stdBool("solo_allowed", "solo bookings allowed")}</Td>
                   <Td>{stdNum("max_peak_per_day", "peak games per day", 1, 20)}</Td>
                   <Td>{stdBool("peak_limit_off_same_day", "no peak limit on the day")}</Td>
-                  {lighting && <Td>{stdMoney("peak light fee per hour")}</Td>}
+                  {lighting && <Td>{stdMoney("peak light fee per slot")}</Td>}
                   <Td>
                     <select aria-label="Club standard: cancel in the last slot before" className={cellCls} value={lateMode}
                       onChange={(e) => setStd((p) => ({ ...p, peak_cancel_restrict_enabled: e.target.value !== "allowed", peak_late_cancel_allowed: e.target.value === "penalty", ...(e.target.value === "penalty" ? { peak_penalties_enabled: true } : {}) }))}>
@@ -278,7 +285,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
                       <Td><BoolCell label={`${t.name}: solo bookings allowed`} value={r.allow_solo_bookings} standard={std.solo_allowed} onChange={(v) => set(t.id, "allow_solo_bookings", v)} /></Td>
                       <Td>{peakOff ? fixed("–") : <NumCell label={`${t.name}: peak games per day`} value={r.max_peak_per_day} standard={std.max_peak_per_day} min={1} max={20} onChange={(v) => set(t.id, "max_peak_per_day", v)} />}</Td>
                       <Td>{peakOff ? fixed("–") : <BoolCell label={`${t.name}: no peak limit on the day`} value={r.peak_limit_off_same_day} standard={std.peak_limit_off_same_day} onChange={(v) => set(t.id, "peak_limit_off_same_day", v)} />}</Td>
-                      {lighting && <Td><MoneyCell label={`${t.name}: peak light fee per hour`} value={r.peak_light_fee_per_hour} standard={std.light_fee_per_hour} prefix={symbol} onChange={(v) => set(t.id, "peak_light_fee_per_hour", v)} /></Td>}
+                      {lighting && <Td><MoneyCell label={`${t.name}: peak light fee per slot`} value={r.peak_light_fee_per_hour} standard={std.light_fee_per_hour} prefix={symbol} slotMinutes={slotMinutes} onChange={(v) => set(t.id, "peak_light_fee_per_hour", v)} /></Td>}
                       <Td>
                         <select aria-label={`${t.name}: cancel in the last slot before`} className={cn(cellCls, r.late_cancel_mode !== null && changedCls)}
                           value={r.late_cancel_mode ?? ""} onChange={(e) => set(t.id, "late_cancel_mode", (e.target.value || null) as LateCancelMode | null)}>
@@ -299,7 +306,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
           </div>
           <p className="text-[10px] text-muted-foreground">
             The club standard for late cancellations{lighting ? " and penalty amounts" : ""} is set in the Club standard row above; an amount entered there applies to every
-            membership type until you change one here. Charge penalty fees is the club-wide switch; amounts alone do not turn charges on. Late means the last {c.booking_slot_minutes ?? 30}-minute slot before the booking. Off-peak bookings are not affected; new penalties are never backdated. The standard light fee applies to both periods and every type until changed. A member who may not book in peak can still play when a member who may book makes the booking. The solo-booking choice is shared with normal hours.
+            membership type until you change one here. Charge penalty fees is the club-wide switch; amounts alone do not turn charges on. Late means the last {c.booking_slot_minutes ?? 30}-minute slot before the booking. Off-peak bookings are not affected; new penalties are never backdated. Light fees are entered per {slotMinutes}-minute slot and apply to both periods and every type until changed; charging still follows actual usage. A member who may not book in peak can still play when a member who may book makes the booking. The solo-booking choice is shared with normal hours.
           </p>
         </div>
 
@@ -315,7 +322,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
                   <Th>Games per day (total)</Th>
                   <Th>Days ahead he can see and book</Th>
                   <Th>No back-to-back slots</Th>
-                  {lighting && <Th>Light fee / hour</Th>}
+                  {lighting && <Th>Light fee / slot</Th>}
                   <Th>Minimum balance to book</Th>
                 </tr>
               </thead>
@@ -327,7 +334,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
                   <Td>{stdNum("max_per_day", "games per day", 1, 20)}</Td>
                   <Td>{stdNum("advance_days", "days ahead", 1, 60)}</Td>
                   <Td>{stdBool("back_to_back_blocked", "no back-to-back slots")}</Td>
-                  {lighting && <Td>{stdMoney("normal light fee per hour")}</Td>}
+                  {lighting && <Td>{stdMoney("normal light fee per slot")}</Td>}
                   <Td>{stdMinBalance()}</Td>
                 </tr>
                 {typeRows.map((t) => {
@@ -340,7 +347,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
                       <Td><NumCell label={`${t.name}: games per day`} value={r.max_per_day} standard={std.max_per_day} min={1} max={20} onChange={(v) => set(t.id, "max_per_day", v)} /></Td>
                       <Td><NumCell label={`${t.name}: days ahead`} value={r.advance_days} standard={std.advance_days} min={1} max={60} onChange={(v) => set(t.id, "advance_days", v)} /></Td>
                       <Td><BoolCell label={`${t.name}: no back-to-back slots`} value={r.back_to_back_blocked} standard={std.back_to_back_blocked} onChange={(v) => set(t.id, "back_to_back_blocked", v)} /></Td>
-                      {lighting && <Td><MoneyCell label={`${t.name}: normal light fee per hour`} value={r.normal_light_fee_per_hour} standard={std.light_fee_per_hour} prefix={symbol} onChange={(v) => set(t.id, "normal_light_fee_per_hour", v)} /></Td>}
+                      {lighting && <Td><MoneyCell label={`${t.name}: normal light fee per slot`} value={r.normal_light_fee_per_hour} standard={std.light_fee_per_hour} prefix={symbol} slotMinutes={slotMinutes} onChange={(v) => set(t.id, "normal_light_fee_per_hour", v)} /></Td>}
                       <Td><MinBalanceCell label={`${t.name}: minimum balance`} amount={r.min_booking_balance} disabled={r.min_booking_balance_disabled} standard={std.min_booking_balance} prefix={symbol}
                         onChange={({ amount, disabled }) => setRows((p) => ({ ...p, [t.id]: { ...row(t.id), min_booking_balance: amount, min_booking_balance_disabled: disabled } }))} /></Td>
                     </tr>

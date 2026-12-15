@@ -13,7 +13,7 @@ interface AuthContextType {
     name: string,
     phone?: string,
     consents?: { termsAcceptedAt?: string; privacyAcceptedAt?: string },
-    club?: { clubName: string; subdomain: string; registrationType?: "club_owner" | "club_member" | "association_owner" | "association_member" | "staff"; homeClubId?: string; homeClubName?: string; homeClubSubdomain?: string; joinKind?: "existing_unlisted" }
+    club?: { clubName: string; subdomain: string; registrationType?: "club_owner" | "club_member" | "association_owner" | "association_member" | "staff" | "temporary"; homeClubId?: string; homeClubName?: string; homeClubSubdomain?: string; joinKind?: "existing_unlisted"; temporaryPeriodKind?: "day" | "three_day" | "month"; temporaryStartDate?: string }
   ) => Promise<{ error: Error | null; userId: string | null }>;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
@@ -118,7 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     name: string,
     phone?: string,
     consents?: { termsAcceptedAt?: string; privacyAcceptedAt?: string },
-    club?: { clubName: string; subdomain: string; registrationType?: "club_owner" | "club_member" | "association_owner" | "association_member" | "staff"; homeClubId?: string; homeClubName?: string; homeClubSubdomain?: string; joinKind?: "existing_unlisted" }
+    club?: { clubName: string; subdomain: string; registrationType?: "club_owner" | "club_member" | "association_owner" | "association_member" | "staff" | "temporary"; homeClubId?: string; homeClubName?: string; homeClubSubdomain?: string; joinKind?: "existing_unlisted"; temporaryPeriodKind?: "day" | "three_day" | "month"; temporaryStartDate?: string }
   ) => {
     const metadata: Record<string, string> = { name };
     if (phone) metadata.phone = phone;
@@ -131,6 +131,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (club?.homeClubName) metadata.home_club_name = club.homeClubName;
     if (club?.homeClubSubdomain) metadata.home_club_subdomain = club.homeClubSubdomain;
     if (club?.joinKind) metadata.club_join_kind = club.joinKind;
+    if (club?.temporaryPeriodKind) metadata.temporary_period_kind = club.temporaryPeriodKind;
+    if (club?.temporaryStartDate) metadata.temporary_start_date = club.temporaryStartDate;
     const { data, error } = await supabase.auth.signUp({
       email,
       password,

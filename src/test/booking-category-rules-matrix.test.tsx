@@ -23,7 +23,7 @@ import { BookingCategoryRulesMatrix } from "@/components/club-admin/BookingCateg
 const club: any = {
   id: "c1", max_bookings_per_day: 3, max_peak_bookings_per_day: 1, peak_limit_off_same_day: true, booking_days_ahead: 7,
   block_back_to_back_bookings: false, peak_cancel_restrict_enabled: true, peak_penalties_enabled: true, peak_late_cancel_allowed: true,
-  peak_late_cancel_fee: 50, peak_no_show_fee: 50, lights_integration_enabled: true, light_fee_per_hour: 42, uses_gobook: false,
+  peak_late_cancel_fee: 50, peak_no_show_fee: 50, lights_integration_enabled: true, light_fee_per_hour: 42, booking_slot_minutes: 45, uses_gobook: false,
   min_booking_balance: 20, allow_solo_bookings: false, require_visitor_for_member_booking: false,
 };
 afterEach(() => { cleanup(); saved.length = 0; updateClub.mockClear(); });
@@ -42,10 +42,10 @@ describe("Rules per membership type table", () => {
     // Nothing changed yet: every membership type follows the standard.
     expect((peak.getByLabelText("Scholar: may book in peak") as HTMLSelectElement).value).toBe("");
     expect((peak.getByLabelText("Scholar: no-show penalty") as HTMLInputElement).placeholder).toBe("= R50");
-    expect((peak.getByLabelText("Scholar: peak light fee per hour") as HTMLInputElement).placeholder).toBe("= R42");
-    expect((peak.getByLabelText("Club standard: peak light fee per hour") as HTMLInputElement).value).toBe("42");
+    expect((peak.getByLabelText("Scholar: peak light fee per slot") as HTMLInputElement).placeholder).toBe("= R31.5");
+    expect((peak.getByLabelText("Club standard: peak light fee per slot") as HTMLInputElement).value).toBe("31.5");
     const normal = within(screen.getByTestId("normal-rules-table"));
-    expect((normal.getByLabelText("Scholar: normal light fee per hour") as HTMLInputElement).placeholder).toBe("= R42");
+    expect((normal.getByLabelText("Scholar: normal light fee per slot") as HTMLInputElement).placeholder).toBe("= R31.5");
     expect((normal.getByLabelText("Club standard: games per day") as HTMLInputElement).value).toBe("3");
     expect((normal.getByLabelText("Club standard: days ahead") as HTMLInputElement).value).toBe("7");
     expect((normal.getByLabelText("Club standard: minimum balance amount") as HTMLInputElement).value).toBe("20");
@@ -62,12 +62,12 @@ describe("Rules per membership type table", () => {
     render(<BookingCategoryRulesMatrix club={club} />);
     expect((screen.getByLabelText("Scholar: may book in peak") as HTMLSelectElement).value).toBe("n");
     expect((screen.getByLabelText("Scholar: no-show penalty") as HTMLInputElement).value).toBe("20");
-    expect((screen.getByLabelText("Scholar: peak light fee per hour") as HTMLInputElement).value).toBe("60");
-    expect((screen.getByLabelText("Scholar: normal light fee per hour") as HTMLInputElement).value).toBe("25");
+    expect((screen.getByLabelText("Scholar: peak light fee per slot") as HTMLInputElement).value).toBe("45");
+    expect((screen.getByLabelText("Scholar: normal light fee per slot") as HTMLInputElement).value).toBe("18.75");
     expect((screen.getByLabelText("Scholar: minimum balance choice") as HTMLSelectElement).value).toBe("amount");
     expect((screen.getByLabelText("Scholar: minimum balance amount") as HTMLInputElement).value).toBe("10");
     expect((within(screen.getByTestId("normal-rules-table")).getByLabelText("Scholar: solo bookings allowed") as HTMLSelectElement).value).toBe("y");
-    expect((screen.getByLabelText("Premium: peak light fee per hour") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Premium: peak light fee per slot") as HTMLInputElement).value).toBe("");
     expect((screen.getByLabelText("Premium: may book in peak") as HTMLSelectElement).value).toBe("");
   });
 
@@ -110,6 +110,15 @@ describe("Rules per membership type table", () => {
     fireEvent.change(screen.getByLabelText("Club standard: no-show penalty"), { target: { value: "60" } });
     fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
     await waitFor(() => expect(updateClub).toHaveBeenCalledWith(expect.objectContaining({ peak_penalties_enabled: false, peak_no_show_fee: 60 })));
+  });
+
+  it("saves a 45-minute R30 slot fee as the existing R40 hourly rate", async () => {
+    render(<BookingCategoryRulesMatrix club={club} />);
+    expect((screen.getByLabelText("Club standard: peak light fee per slot") as HTMLInputElement).value).toBe("31.5");
+    fireEvent.click(screen.getByRole("button", { name: /^Edit$/ }));
+    fireEvent.change(screen.getByLabelText("Club standard: peak light fee per slot"), { target: { value: "30" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
+    await waitFor(() => expect(updateClub).toHaveBeenCalledWith(expect.objectContaining({ light_fee_per_hour: 40 })));
   });
 
   it("hides penalty amounts where the club has no SquashHub court lights", () => {

@@ -8,6 +8,12 @@ export function staffBasePermissions(member?: { role?: string; status?: string; 
   return member?.role === "staff" && member.status === "active" && member.is_pending_approval === false ? ["ops_booking"] : [];
 }
 
-export function clubRegistrationType(choice: string, association: boolean): "staff" | "club_member" | "association_member" {
-  return choice === "staff" ? "staff" : association ? "association_member" : "club_member";
+export function clubRegistrationType(
+  choice: string,
+  association: boolean,
+  membershipKind: "full" | "temporary" = "full",
+): "staff" | "club_member" | "association_member" | "temporary" {
+  if (choice === "staff") return "staff";
+  if (association) return "association_member";
+  return membershipKind === "temporary" ? "temporary" : "club_member";
 }

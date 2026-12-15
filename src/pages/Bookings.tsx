@@ -36,6 +36,7 @@ import { cn } from "@/lib/utils";
 import { bookForCandidates, bookingLimitsApply, resolveBookingParty } from "@/lib/bookings/book-for";
 import { bookingDaysAhead, isWithinBookingWindow } from "@/lib/bookings/booking-window";
 import { clubForMember, memberLightFeePerHour, membershipTypeBlock } from "@/lib/bookings/category-rules";
+import { lightFeePerSlot as lightFeeAmountPerSlot } from "@/lib/bookings/light-fee-display";
 import { useMemberBookingRules } from "@/hooks/use-booking-category-rules";
 import { canWatchSlot, dayFromSearch, watchForBooking, type SlotWatch } from "@/lib/bookings/slot-watch";
 import { bookingActivityKind, bookingLightFeePayer, eventSettingsForBooking } from "@/lib/bookings/booking-presentation";
@@ -1255,6 +1256,7 @@ export default function Bookings() {
   const lightFeePerHour = lightsIntegrationEnabled
     ? memberLightFeePerHour(memberRules, myClub, isPeakSlotShared(lightFeeDate, lightFeeTime, myClub))
     : 0;
+  const lightFeePerSlot = lightFeeAmountPerSlot(lightFeePerHour, slotMinutes);
   const memberMaxPeakPerDay = Math.max(1, Number(rulesClub?.max_peak_bookings_per_day ?? maxPeakPerDay));
   const memberMaxBookingsPerDay = Math.max(1, Number(rulesClub?.max_bookings_per_day ?? maxBookingsPerDay));
 
@@ -3495,7 +3497,7 @@ export default function Bookings() {
                   <Label className="text-xs font-semibold">Lights go on automatically</Label>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
                     {lightFeePerHour > 0
-                      ? `Lights turn on when your booking starts · R${lightFeePerHour}/hr`
+                      ? `Lights turn on when your booking starts · ${money(lightFeePerSlot)} per ${slotMinutes}-minute slot`
                       : "Lights turn on when your booking starts"}
                   </p>
                 </div>
@@ -3754,7 +3756,7 @@ export default function Bookings() {
               {bookingDialog.lightsOn && lightFeePerHour > 0 && (
                 <div className="rounded-xl bg-accent/10 border border-accent/30 p-3 text-xs">
                   <span className="font-semibold">💡 Your light fee:</span>{" "}
-                  {money(lightFeePerHour)}/hr — charged for actual usage; if split, each player pays half at his own rate
+                  {money(lightFeePerSlot)} per {slotMinutes}-minute slot — charged for actual usage; if split, each player pays half at his own rate
                 </div>
               )}
 

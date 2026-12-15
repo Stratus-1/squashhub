@@ -29,7 +29,10 @@ import { useDuplicateGuard } from "@/components/auth/DuplicateAccountGuard";
 import { VisitorPassCard } from "@/components/VisitorPassCard";
 import { useMembershipAvailability } from "@/hooks/use-membership-availability";
 import { MembershipUnavailableNotice } from "@/components/auth/MembershipUnavailableNotice";
-import { useMyVisitorPass, useVisitorPassOptions } from "@/hooks/use-visitor-pass";
+import { useMyVisitorPass, useTemporaryOptions, useVisitorPassOptions } from "@/hooks/use-visitor-pass";
+import { describePeriod, startDateProblem, todayAtClub, type VisitorPassKind } from "@/lib/visitor-pass";
+import { formatApplicationFee } from "@/lib/membership-application-info";
+import { MembershipApplicationInfo } from "@/components/auth/MembershipApplicationInfo";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -102,6 +105,15 @@ export default function ClubAuth() {
   const [newPassword, setNewPassword] = useState("");
   const [newConfirm, setNewConfirm] = useState("");
   const [newAcceptTerms, setNewAcceptTerms] = useState(false);
+  const [newMembershipKind, setNewMembershipKind] = useState<"full" | "temporary">("full");
+  const [temporaryKind, setTemporaryKind] = useState<VisitorPassKind>("day");
+  const [temporaryStartDate, setTemporaryStartDate] = useState(() => todayAtClub());
+  const { data: temporaryOptions = [] } = useTemporaryOptions(club?.id);
+  useEffect(() => {
+    if (temporaryOptions.length > 0 && !temporaryOptions.some((option) => option.kind === temporaryKind)) {
+      setTemporaryKind(temporaryOptions[0].kind);
+    }
+  }, [temporaryOptions, temporaryKind]);
   // "Is this you?" prompt when the club already has a member with this email.
   const [emailMatch, setEmailMatch] = useState<null | { status: "already_linked" | "verification_mismatch"; email: string; phone: string }>(null);
   const [emailConfirmedDifferent, setEmailConfirmedDifferent] = useState<string>("");
@@ -749,6 +761,18 @@ export default function ClubAuth() {
       toast.error("Please accept the Terms of Use and Privacy Policy");
       return;
     }
+    const isTemporaryApplication = activeTab !== "staff" && !isAssociation && newMembershipKind === "temporary";
+    if (isTemporaryApplication) {
+      if (!temporaryOptions.some((option) => option.kind === temporaryKind)) {
+        toast.error("Choose an available temporary membership period");
+        return;
+      }
+      const problem = startDateProblem(temporaryStartDate);
+      if (problem) {
+        toast.error(problem);
+        return;
+      }
+    }
     // Same-email guard: if this club already has a member with this email,
     // ask "Is this you?" before creating anything, so people sign in / claim
     // their existing record instead of becoming a duplicate member.
@@ -796,7 +820,8 @@ export default function ClubAuth() {
       club ? {
         clubName: club.name,
         subdomain: subdomain || "",
-        registrationType: clubRegistrationType(activeTab, isAssociation),
+        registrationType: clubRegistrationType(activeTab, isAssociation, newMembershipKind),
+        ...(isTemporaryApplication ? { temporaryPeriodKind: temporaryKind, temporaryStartDate } : {}),
         ...(isAssociation && homeClub ? { homeClubId: homeClub.id, homeClubName: homeClub.name, homeClubSubdomain: homeClub.subdomain } : {}),
       } : undefined
     );
@@ -1633,7 +1658,7 @@ export default function ClubAuth() {
           {/* ─── NEW MEMBER ─── */}
           <TabsContent value={activeTab === "staff" ? "staff" : "new"}>
             {activeTab !== "staff" && !membership.allowed ? <Card className="p-6"><MembershipUnavailableNotice club={club} pending={membership.pending} failed={membership.failed} /></Card> : <Card className="p-6">
-              {activeTab !== "staff" && isNsaClub && (
+              {activeTab !== "staff" && isNsaClub && newMembershipKind !== "temporary" && (
                 <div className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs">
                   <p className="font-semibold text-foreground">Already an NSA league player?</p>
                   <p className="text-muted-foreground mt-0.5">
@@ -1653,10 +1678,78 @@ export default function ClubAuth() {
                   ? <>Register as a Staff & service provider at {clubName}. This is not playing membership. Confirm your email, then wait for the club to approve your access and assign work permissions.</>
                   : isAssociation
                   ? <>New to {clubName}? Create an account and select your home club below.</>
-                  : <>New to {clubName}? Create an account and complete your profile.</>}
+                  : newMembershipKind === "temporary"
+                    ? <>Apply for a temporary playing period at {clubName}. The club approves it first, then you pay before booking.</>
+                    : <>New to {clubName}? Create an account and complete your profile.</>}
               </p>
 
-              {activeTab !== "staff" && !hideGoogleAuth && !isAssociation && (
+              {activeTab !== "staff" && !isAssociation && temporaryOptions.length > 0 && (
+                <fieldset className="mb-4 rounded-lg border border-border bg-muted/30 p-3">
+                  <legend className="px-1 text-xs font-semibold">What are you applying for?</legend>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(["full", "temporary"] as const).map((kind) => (
+                      <button
+                        key={kind}
+                        type="button"
+                        aria-pressed={newMembershipKind === kind}
+                        onClick={() => setNewMembershipKind(kind)}
+                        className={`rounded-md border px-2 py-2 text-xs font-medium transition-colors ${newMembershipKind === kind ? "border-primary bg-primary/10 text-foreground" : "border-border bg-background text-muted-foreground hover:bg-muted"}`}
+                      >
+                        {kind === "full" ? "Full membership" : "Temporary membership"}
+                      </button>
+                    ))}
+                  </div>
+
+                  {newMembershipKind === "temporary" && (
+                    <div className="mt-3 space-y-3 border-t border-border pt-3">
+                      <div>
+                        <Label>Temporary period <span className="text-destructive">*</span></Label>
+                        <div className="mt-1 space-y-1.5">
+                          {temporaryOptions.map((option) => (
+                            <label key={option.kind} className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-border bg-background px-3 py-2 text-xs">
+                              <span className="flex items-center gap-2">
+                                <input
+                                  type="radio"
+                                  name="temporary-period"
+                                  value={option.kind}
+                                  checked={temporaryKind === option.kind}
+                                  onChange={() => setTemporaryKind(option.kind)}
+                                />
+                                <span className="font-medium">{option.name}</span>
+                              </span>
+                              <span className="shrink-0 font-semibold tabular-nums">{formatApplicationFee(option.amount, "temporary")}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                      <div>
+                        <Label htmlFor="temporary-start-date">Start date <span className="text-destructive">*</span></Label>
+                        <Input
+                          id="temporary-start-date"
+                          type="date"
+                          min={todayAtClub()}
+                          value={temporaryStartDate}
+                          onChange={(event) => setTemporaryStartDate(event.target.value)}
+                          required={newMembershipKind === "temporary"}
+                        />
+                        {!startDateProblem(temporaryStartDate) && (
+                          <p className="mt-1 text-[11px] text-muted-foreground">
+                            Requested playing dates: <span className="font-medium text-foreground">{describePeriod(temporaryKind, temporaryStartDate)}</span>.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </fieldset>
+              )}
+
+              {activeTab !== "staff" && !isAssociation && (
+                <div className="mb-4">
+                  <MembershipApplicationInfo clubId={club?.id} clubName={clubName} temporaryOptions={temporaryOptions} />
+                </div>
+              )}
+
+              {activeTab !== "staff" && !hideGoogleAuth && !isAssociation && newMembershipKind !== "temporary" && (
                 <div className="mb-4 space-y-2">
                   <GoogleSignInButton label="Register with Google" showHint />
                   <GoogleAuthDivider text="or register with email and password" />
@@ -1742,7 +1835,7 @@ export default function ClubAuth() {
                 <TermsCheckbox checked={newAcceptTerms} onCheckedChange={setNewAcceptTerms} />
                 <HCaptcha ref={captchaRef} />
                 <Button type="submit" className="w-full" disabled={loading}>
-                  {loading ? "Creating account..." : "Register"}
+                  {loading ? "Creating account..." : newMembershipKind === "temporary" && activeTab !== "staff" ? "Apply for temporary membership" : "Register"}
                 </Button>
               </form>
             </Card>}

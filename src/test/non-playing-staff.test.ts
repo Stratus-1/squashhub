@@ -20,6 +20,9 @@ describe("Staff & service provider role", () => {
   expect(clubRegistrationType("staff",false)).toBe("staff");
   expect(clubRegistrationType("new",false)).toBe("club_member");
   expect(clubRegistrationType("new",true)).toBe("association_member");
+  expect(clubRegistrationType("new",false,"temporary")).toBe("temporary");
+  expect(clubRegistrationType("new",true,"temporary")).toBe("association_member");
+  expect(clubRegistrationType("staff",false,"temporary")).toBe("staff");
  });
  it("requires staff approval, never a membership category or payment", () => {
   const row={role:"staff",is_pending_approval:true};

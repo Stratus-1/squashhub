@@ -48,6 +48,7 @@ Day             | =        | 1             | 3               | =
 - Existing settings stay intact: the Club standard row is filled from what each club has saved today and no membership type starts with a change, so every club behaves exactly as now and nothing is set up again.
 - Mixed pairs: the booker's membership type decides. A Premium member may book a peak slot with a junior; the junior cannot book that slot himself.
 - Penalties: each membership type has its own late-cancel and no-show amount (for example Premium R50, Scholar R20, Honorary R0). The penalty is charged at the amount of the member who is charged today.
+- Enter once, applies to all: an amount or choice typed into the Club standard row (for example the late-cancel or no-show penalty) applies to every membership type straight away. The admin then changes only the types that differ; those cells keep their own value when the standard changes later.
 - Cancel in the last slot before a peak game has three choices per type: Allowed, Allowed with penalty, Not allowed.
 - Clubs that book through GoBook see one tick, "Apply GoBook rules", instead of the tables. The full tables are for clubs that book in SquashHub.
 - Penalty columns show only where the club uses SquashHub court lights, as today.
@@ -58,7 +59,7 @@ Day             | =        | 1             | 3               | =
 ## Club examples
 
 - Uitsig: "No limit on the day" is on for everyone today. Set the standard to No and tick it for Premium only.
-- Durbanville: set "May book in peak" to No for Junior, Junior League, Family Jnr 1, Family Jnr 2 and School. Durbanville books through GoBook today, so this applies once its bookings are made in SquashHub; until then it has the GoBook tick.
+- Durbanville: set "May book in peak" to No for Junior, Junior League, Family Jnr 1, Family Jnr 2 and School. Confirmed: Durbanville books through GoBook, so it has only the "Apply GoBook rules" tick for now and this setup applies once its bookings are made in SquashHub.
 
 ## Build order
 

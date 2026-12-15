@@ -413,5 +413,8 @@ hit the queries above.
 ### Booking at GoBook clubs (15 Dec 2026)
 `mobile_booking_create` now returns `gobookSync`. At a club that books through the GoBook API (CSIR, Durbanville) the value is `pending`: the booking is saved and sent to GoBook automatically within about a minute; show it as "Not synced with GoBook" until a refresh shows `source = gobook`. If GoBook refuses it, the booking is cancelled and the member gets an in-app notice. GoBook clubs without the API connection raise an error asking the member to book on the website or GoBook.
 
+### Persistent GoBook sync state (15 Dec 2026)
+The existing `mobile_booking_row_payload` and `mobile_player_home_payload_base.bookings` builders now include nullable `gobook_sync_status` and `gobook_sync_error` directly from the saved booking. Android should retain these two fields on booking detail and home refreshes rather than relying only on the creation response. Retry attempts and next retry timestamps are not exposed. This is a backend-only additive payload change; no new endpoint, setting, permission or sync behaviour. Physical Android integration remains untested.
+
 ### Normal-hours same-day booking limit (15 Dec 2026)
 `mobile_player_club_context.club.booking_limit_off_same_day` (snake case) and `mobile_booking_availability.policy.bookingLimitOffSameDay` (camel case) are additive resolved booleans for the booking member. When true, only the total daily cap lifts for a booking dated today (Johannesburg); `peak_limit_off_same_day` / `peakLimitOffSameDay` remains the independent peak-cap exception. Server availability and creation already enforce the rule, so native code should display returned reasons and must not create a separate Android preference. All existing clubs default false.

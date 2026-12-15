@@ -6253,3 +6253,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 15 Dec 2026 — Reported all-club browser certificate incident
 - Willem supplied Edge screenshot at nsc.squashhub.co.za/auth showing ERR_ECH_FALLBACK_CERTIFICATE_INVALID, before app execution. Public DNS uses Cloudflare; these club domains are not configured as this Lovable project’s custom domains.
 - Fresh Chromium with normal certificate verification loads nsc/uit/csi Sign In screens (HTTP 200); curl also verifies root/nsc/uit HTTPS. Cloudflare ECH documentation explains the encrypted handshake; this does not confirm the cause on Willem’s browser/network. No app/auth/DNS/TLS changes made. Await cross-browser/device/network comparison.
+
+
+### 15 Dec 2026 — Persistent GoBook sync state in existing Android booking payloads
+- Narrow backend-only request: add `gobook_sync_status` and `gobook_sync_error` from the saved booking to `mobile_booking_row_payload(bookings)` and the bookings JSON in `mobile_player_home_payload_base(text,uuid,uuid,date,date)`. Migration 0716 patches only the two existing JSON builders through their installed definitions; no new table, RPC, API, setting, UI or sync behaviour.
+- Live readback confirms both fields, unchanged SECURITY DEFINER/search path/grants, and no retry attempt counts or next retry timestamps. Eight isolated PostgreSQL tests pass: four persisted states in both payloads, explicit nulls, preservation of every prior return value and the remaining function definitions, function metadata, and home club/date/cancelled filters plus secret/membership guards. No live bookings modified.
+- Daniel handover: retain nullable `gobook_sync_status`/`gobook_sync_error` in Android booking detail and home refresh models. Backend is live immediately; no web publishing needed. Native app code and physical Android were not changed or tested.

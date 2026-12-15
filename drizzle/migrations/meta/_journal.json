@@ -5013,6 +5013,13 @@
       "when": 1797336951221,
       "tag": "0715_normal_hours_same_day_booking_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 716,
+      "version": "7",
+      "when": 1797341036303,
+      "tag": "0716_mobile_booking_gobook_sync_payloads",
+      "breakpoints": true
     }
   ]
 }

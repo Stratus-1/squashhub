@@ -5027,6 +5027,13 @@
       "when": 1797341926649,
       "tag": "0717_mobile_attendance_observation_adapters",
       "breakpoints": true
+    },
+    {
+      "idx": 718,
+      "version": "7",
+      "when": 1797342407327,
+      "tag": "0718_mobile_availability_slot_light_fee",
+      "breakpoints": true
     }
   ]
 }

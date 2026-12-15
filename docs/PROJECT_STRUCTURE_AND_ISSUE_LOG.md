@@ -1,3 +1,8 @@
+## 2026-12-15 — Android finance invoice issue-date contract
+- Request: allow the existing Firebase Player finance response to distinguish unissued future-due invoice drafts.
+- Migration 0721 adds only `invoiceIssuedAt` from `invoice_issued_at` to both `fees` and `payerFees` in `mobile_member_finance_payload(text,uuid,uuid)`; all existing keys, calculations, authorization and fee records remain unchanged.
+- Guard: five isolated PostgreSQL tests verify issued timestamps, explicit nulls in both lists, complete old-payload/definition parity and unchanged grants/security/club checks. Android/Firebase consumption is not exercised here; no web publishing is needed.
+
 ## 2026-12-15 — Membership-type minimum balance and solo bookings
 - Added nullable `min_booking_balance`, `min_booking_balance_disabled` and `allow_solo_bookings` overrides to `club_booking_category_rules` (migration 0705). Existing club settings stay on `clubs` as the Club standard; no existing rows or bookings changed.
 - NORMAL HOURS now has a minimum-balance choice per membership type, explicitly distinguishing No minimum from R0. Both PEAK HOURS and NORMAL HOURS show Solo bookings allowed; one shared choice covers both periods. The older duplicate minimum-balance card and solo switch were removed.

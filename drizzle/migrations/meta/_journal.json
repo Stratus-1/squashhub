@@ -5048,6 +5048,13 @@
       "when": 1797344959886,
       "tag": "0720_league_number_accept_any_listed",
       "breakpoints": true
+    },
+    {
+      "idx": 721,
+      "version": "7",
+      "when": 1797346337902,
+      "tag": "0721_mobile_finance_invoice_issued_at",
+      "breakpoints": true
     }
   ]
 }

@@ -1,14 +1,15 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { render, screen, cleanup, within, fireEvent } from "@testing-library/react";
+import { render, screen, cleanup, within, fireEvent, waitFor } from "@testing-library/react";
 
 const saved: any[] = [];
+const updateClub = vi.hoisted(() => vi.fn());
 vi.mock("@/hooks/use-club", () => ({
   useFeeCategories: () => ({ data: [
     { id: "premium", name: "Premium", active: true },
     { id: "scholar", name: "Scholar", active: true },
     { id: "pass", name: "Day pass", active: true, visitor_pass_kind: "day" },
   ] }),
-  useUpdateClub: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUpdateClub: () => ({ mutateAsync: updateClub, isPending: false }),
 }));
 vi.mock("@/hooks/use-currency", () => ({ useClubCurrency: () => ({ symbol: "R" }) }));
 vi.mock("@/components/club-admin/CreditBookingCrossRef", () => ({ DefaultCreditNote: () => null }));
@@ -25,7 +26,7 @@ const club: any = {
   peak_late_cancel_fee: 50, peak_no_show_fee: 50, lights_integration_enabled: true, light_fee_per_hour: 42, uses_gobook: false,
   min_booking_balance: 20, allow_solo_bookings: false, require_visitor_for_member_booking: false,
 };
-afterEach(() => { cleanup(); saved.length = 0; });
+afterEach(() => { cleanup(); saved.length = 0; updateClub.mockClear(); });
 
 describe("Rules per membership type table", () => {
   it("shows the club's saved settings as the Club standard and one row per playing membership type", () => {
@@ -86,6 +87,29 @@ describe("Rules per membership type table", () => {
     fireEvent.change(normal.getByLabelText("Scholar: minimum balance choice"), { target: { value: "off" } });
     expect((normal.getByLabelText("Scholar: minimum balance choice") as HTMLSelectElement).value).toBe("off");
     expect(normal.queryByLabelText("Scholar: minimum balance amount")).toBeNull();
+  });
+
+  it("saves club defaults from the matrix and updates inherited amounts without touching type overrides", async () => {
+    saved.push({ fee_category_id: "scholar", no_show_penalty: 20 });
+    render(<BookingCategoryRulesMatrix club={club} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Edit$/ }));
+    fireEvent.change(screen.getByLabelText("Club standard: no-show penalty"), { target: { value: "75" } });
+    expect((screen.getByLabelText("Premium: no-show penalty") as HTMLInputElement).placeholder).toBe("= R75");
+    expect((screen.getByLabelText("Scholar: no-show penalty") as HTMLInputElement).value).toBe("20");
+    fireEvent.change(screen.getByLabelText("Club standard: cancel in the last slot before"), { target: { value: "not_allowed" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
+    await waitFor(() => expect(updateClub).toHaveBeenCalledWith(expect.objectContaining({
+      peak_cancel_restrict_enabled: true, peak_penalties_enabled: true, peak_late_cancel_allowed: false,
+      peak_late_cancel_fee: 50, peak_no_show_fee: 75,
+    })));
+  });
+
+  it("does not turn on charging when only a standard amount changes", async () => {
+    render(<BookingCategoryRulesMatrix club={{ ...club, peak_penalties_enabled: false }} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Edit$/ }));
+    fireEvent.change(screen.getByLabelText("Club standard: no-show penalty"), { target: { value: "60" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
+    await waitFor(() => expect(updateClub).toHaveBeenCalledWith(expect.objectContaining({ peak_penalties_enabled: false, peak_no_show_fee: 60 })));
   });
 
   it("hides penalty amounts where the club has no SquashHub court lights", () => {

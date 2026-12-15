@@ -6201,3 +6201,6 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 
 ### 15 Dec 2026 – Compact booking matrix typography
 - Peak and normal tables use consistent 12px headings, membership names and field values, locally overriding global field enlargement. Column headings centred; desktop tables use compact natural widths and narrower cell spacing/money fields. Booking settings and enforcement unchanged.
+
+### 15 Dec 2026 – Consolidate penalty controls into the booking matrix
+- The old PeakPenaltyCard still rendered below the matrix on desktop and mobile because the club-standard cancellation choice and penalty amounts were read-only in the matrix. Moved these controls and the existing club-wide penalty switch into the PEAK HOURS Club standard row and removed the duplicate card from Courts. Existing flags/amounts remain unchanged until explicit Save; category inheritance and server enforcement unchanged.

@@ -8,7 +8,7 @@ import { useClubCurrency } from "@/hooks/use-currency";
 import { useBookingCategoryRules, useSaveBookingCategoryRules } from "@/hooks/use-booking-category-rules";
 import { clubBooksThroughGobook } from "@/lib/bookings/gobook-change";
 import {
-  CategoryRule, LATE_CANCEL_LABEL, LateCancelMode, RuleField, emptyRule, ruleFollowsStandard, standardRules,
+  CategoryRule, LATE_CANCEL_LABEL, LateCancelMode, RuleField, emptyRule, ruleFollowsStandard, standardRules, clubLateCancelMode,
 } from "@/lib/bookings/category-rules";
 import { EditLock, useEditLock } from "./setup/EditLock";
 import { DefaultCreditNote } from "./CreditBookingCrossRef";
@@ -18,10 +18,10 @@ const cellCls = "h-7 w-full min-w-[4.5rem] rounded-md border border-input bg-bac
 const tableCls = "w-full lg:w-auto border-collapse text-xs [&_th]:!text-[12px] [&_td]:!text-[12px] [&_input]:!text-[12px] [&_select]:!text-[12px] [&_span]:!text-[12px]";
 const changedCls = "border-primary bg-primary/10 font-semibold";
 
-type Std = { max_per_day: number; max_peak_per_day: number; peak_limit_off_same_day: boolean; advance_days: number; back_to_back_blocked: boolean; light_fee_per_hour: number; min_booking_balance: number | null; solo_allowed: boolean };
+type Std = { max_per_day: number; max_peak_per_day: number; peak_limit_off_same_day: boolean; advance_days: number; back_to_back_blocked: boolean; light_fee_per_hour: number; min_booking_balance: number | null; solo_allowed: boolean; peak_cancel_restrict_enabled: boolean; peak_penalties_enabled: boolean; peak_late_cancel_allowed: boolean; peak_late_cancel_fee: number; peak_no_show_fee: number };
 const stdOf = (club: Club): Std => {
   const s = standardRules(club);
-  return { max_per_day: s.max_per_day, max_peak_per_day: s.max_peak_per_day, peak_limit_off_same_day: s.peak_limit_off_same_day, advance_days: s.advance_days, back_to_back_blocked: s.back_to_back_blocked, light_fee_per_hour: s.peak_light_fee_per_hour, min_booking_balance: s.min_booking_balance, solo_allowed: s.solo_allowed };
+  return { max_per_day: s.max_per_day, max_peak_per_day: s.max_peak_per_day, peak_limit_off_same_day: s.peak_limit_off_same_day, advance_days: s.advance_days, back_to_back_blocked: s.back_to_back_blocked, light_fee_per_hour: s.peak_light_fee_per_hour, min_booking_balance: s.min_booking_balance, solo_allowed: s.solo_allowed, peak_cancel_restrict_enabled: !!(club as any).peak_cancel_restrict_enabled, peak_penalties_enabled: !!(club as any).peak_penalties_enabled, peak_late_cancel_allowed: !!(club as any).peak_late_cancel_allowed, peak_late_cancel_fee: s.late_cancel_penalty, peak_no_show_fee: s.no_show_penalty };
 };
 
 /** Yes / No choice for a membership type; blank follows the club standard. */
@@ -110,7 +110,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
   const { data: saved = [] } = useBookingCategoryRules(gobook ? undefined : club.id);
   const updateClub = useUpdateClub();
   const saveRules = useSaveBookingCategoryRules(club.id);
-  const full = standardRules(c);
+
 
   const types = useMemo(
     () => (categories as any[]).filter((f) => f.active !== false && !f.visitor_pass_kind && !f.is_non_playing),
@@ -118,6 +118,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
   );
   const fromSaved = () => Object.fromEntries(types.map((t) => [t.id, { ...emptyRule(t.id), ...(saved.find((r) => r.fee_category_id === t.id) || {}) }])) as Record<string, CategoryRule>;
   const [std, setStd] = useState<Std>(() => stdOf(club));
+  const lateMode = clubLateCancelMode(std);
   const [rows, setRows] = useState<Record<string, CategoryRule>>(fromSaved);
   const reset = () => { setStd(stdOf(club)); setRows(fromSaved()); };
   const lock = useEditLock(reset);
@@ -141,6 +142,11 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
           light_fee_per_hour: std.light_fee_per_hour,
           min_booking_balance: std.min_booking_balance,
           allow_solo_bookings: std.solo_allowed,
+          peak_cancel_restrict_enabled: std.peak_cancel_restrict_enabled,
+          peak_penalties_enabled: std.peak_penalties_enabled,
+          peak_late_cancel_allowed: std.peak_late_cancel_allowed,
+          peak_late_cancel_fee: std.peak_late_cancel_fee,
+          peak_no_show_fee: std.peak_no_show_fee,
           ...(std.solo_allowed ? { require_visitor_for_member_booking: false } : {}),
         } as any);
       }
@@ -154,18 +160,18 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
     <input type="number" inputMode="numeric" aria-label={`Club standard: ${label}`} min={min} max={max} step={1} className={cellCls}
       value={std[field]} onChange={(e) => setStd((p) => ({ ...p, [field]: Math.min(max, Math.max(min, parseInt(e.target.value) || min)) }))} />
   );
-  const stdBool = (field: "peak_limit_off_same_day" | "back_to_back_blocked" | "solo_allowed", label: string) => (
+  const stdBool = (field: "peak_limit_off_same_day" | "back_to_back_blocked" | "solo_allowed" | "peak_penalties_enabled", label: string) => (
     <select aria-label={`Club standard: ${label}`} className={cellCls} value={std[field] ? "y" : "n"}
       onChange={(e) => setStd((p) => ({ ...p, [field]: e.target.value === "y" }))}>
       <option value="y">Yes</option>
       <option value="n">No</option>
     </select>
   );
-  const stdMoney = (label: string) => (
+  const stdMoney = (label: string, field: "light_fee_per_hour" | "peak_late_cancel_fee" | "peak_no_show_fee" = "light_fee_per_hour") => (
     <input type="number" inputMode="decimal" aria-label={`Club standard: ${label}`} min={0} max={100000} step={0.01} className={cn(cellCls, "min-w-[5rem]")}
-      value={std.light_fee_per_hour} onChange={(e) => {
+      value={std[field]} onChange={(e) => {
         const n = Number(e.target.value);
-        setStd((p) => ({ ...p, light_fee_per_hour: Number.isFinite(n) ? Math.round(Math.min(100000, Math.max(0, n)) * 100) / 100 : 0 }));
+        setStd((p) => ({ ...p, [field]: Number.isFinite(n) ? Math.round(Math.min(100000, Math.max(0, n)) * 100) / 100 : 0 }));
       }} />
   );
   const stdMinBalance = () => (
@@ -237,6 +243,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
                   <Th>No peak limit on the day</Th>
                   {lighting && <Th>Light fee / hour</Th>}
                   <Th>Cancel in the last slot before</Th>
+                  {lighting && <Th>Charge penalty fees</Th>}
                   {lighting && <Th>Late-cancel penalty</Th>}
                   {lighting && <Th>No-show penalty</Th>}
                 </tr>
@@ -249,9 +256,17 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
                   <Td>{stdNum("max_peak_per_day", "peak games per day", 1, 20)}</Td>
                   <Td>{stdBool("peak_limit_off_same_day", "no peak limit on the day")}</Td>
                   {lighting && <Td>{stdMoney("peak light fee per hour")}</Td>}
-                  <Td>{fixed(LATE_CANCEL_LABEL[full.late_cancel_mode])}</Td>
-                  {lighting && <Td>{fixed(`${symbol}${full.late_cancel_penalty}`)}</Td>}
-                  {lighting && <Td>{fixed(`${symbol}${full.no_show_penalty}`)}</Td>}
+                  <Td>
+                    <select aria-label="Club standard: cancel in the last slot before" className={cellCls} value={lateMode}
+                      onChange={(e) => setStd((p) => ({ ...p, peak_cancel_restrict_enabled: e.target.value !== "allowed", peak_late_cancel_allowed: e.target.value === "penalty", ...(e.target.value === "penalty" ? { peak_penalties_enabled: true } : {}) }))}>
+                      <option value="allowed">Allowed</option>
+                      {lighting && <option value="penalty">With penalty</option>}
+                      <option value="not_allowed">Not allowed</option>
+                    </select>
+                  </Td>
+                  {lighting && <Td>{stdBool("peak_penalties_enabled", "charge penalty fees")}</Td>}
+                  {lighting && <Td>{stdMoney("late-cancel penalty", "peak_late_cancel_fee")}</Td>}
+                  {lighting && <Td>{stdMoney("no-show penalty", "peak_no_show_fee")}</Td>}
                 </tr>
                 {typeRows.map((t) => {
                   const r = row(t.id);
@@ -267,14 +282,15 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
                       <Td>
                         <select aria-label={`${t.name}: cancel in the last slot before`} className={cn(cellCls, r.late_cancel_mode !== null && changedCls)}
                           value={r.late_cancel_mode ?? ""} onChange={(e) => set(t.id, "late_cancel_mode", (e.target.value || null) as LateCancelMode | null)}>
-                          <option value="">= {LATE_CANCEL_LABEL[full.late_cancel_mode]}</option>
+                          <option value="">= {LATE_CANCEL_LABEL[lateMode]}</option>
                           <option value="allowed">Allowed</option>
                           {lighting && <option value="penalty">With penalty</option>}
                           <option value="not_allowed">Not allowed</option>
                         </select>
                       </Td>
-                      {lighting && <Td><NumCell label={`${t.name}: late-cancel penalty`} value={r.late_cancel_penalty} standard={full.late_cancel_penalty} prefix={symbol} min={0} max={100000} onChange={(v) => set(t.id, "late_cancel_penalty", v)} /></Td>}
-                      {lighting && <Td><NumCell label={`${t.name}: no-show penalty`} value={r.no_show_penalty} standard={full.no_show_penalty} prefix={symbol} min={0} max={100000} onChange={(v) => set(t.id, "no_show_penalty", v)} /></Td>}
+                      {lighting && <Td>{fixed(yesNo(std.peak_penalties_enabled))}</Td>}
+                      {lighting && <Td><NumCell label={`${t.name}: late-cancel penalty`} value={r.late_cancel_penalty} standard={std.peak_late_cancel_fee} prefix={symbol} min={0} max={100000} onChange={(v) => set(t.id, "late_cancel_penalty", v)} /></Td>}
+                      {lighting && <Td><NumCell label={`${t.name}: no-show penalty`} value={r.no_show_penalty} standard={std.peak_no_show_fee} prefix={symbol} min={0} max={100000} onChange={(v) => set(t.id, "no_show_penalty", v)} /></Td>}
                     </tr>
                   );
                 })}
@@ -282,8 +298,8 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
             </table>
           </div>
           <p className="text-[10px] text-muted-foreground">
-            The club standard for late cancellations{lighting ? " and penalty amounts" : ""} is set in the card below; an amount entered there applies to every
-            membership type until you change one here. The standard light fee applies to both periods and every type until changed. A member who may not book in peak can still play when a member who may book makes the booking. The solo-booking choice is shared with normal hours.
+            The club standard for late cancellations{lighting ? " and penalty amounts" : ""} is set in the Club standard row above; an amount entered there applies to every
+            membership type until you change one here. Charge penalty fees is the club-wide switch; amounts alone do not turn charges on. Late means the last {c.booking_slot_minutes ?? 30}-minute slot before the booking. Off-peak bookings are not affected; new penalties are never backdated. The standard light fee applies to both periods and every type until changed. A member who may not book in peak can still play when a member who may book makes the booking. The solo-booking choice is shared with normal hours.
           </p>
         </div>
 

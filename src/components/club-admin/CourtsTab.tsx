@@ -33,7 +33,7 @@ import { GoBookApiCard } from "./GoBookApiCard";
 import { SetupSteps, SetupStepNav, type SetupStep } from "./setup/SetupSteps";
 import { EditLock, useEditLock } from "./setup/EditLock";
 import { PeakNoShowPanel } from "./PeakNoShowPanel";
-import { PeakHoursCard, PeakPenaltyCard, BookingHoursSummary } from "./PeakRulesCards";
+import { PeakHoursCard, BookingHoursSummary } from "./PeakRulesCards";
 import type { PeakOverrides } from "@/lib/peak-hours";
 import { BookingMessagesCard } from "./BookingMessagesCard";
 import { VisitorBookingRulesCard } from "./VisitorBookingRulesCard";
@@ -245,7 +245,6 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
         {/* Both main-tab panels stay mounted so unsaved edits survive switching. */}
         <div className={cn("space-y-4", step !== "rules" && "hidden")}>
           <BookingCategoryRulesMatrix club={club}><CourtPairRulesList clubId={clubId} /></BookingCategoryRulesMatrix>
-          <PeakPenaltyCard club={club} />
         </div>
       <div className={cn("flex flex-col gap-4 lg:flex-row lg:items-start", step !== "club" && "hidden")}>
         <nav aria-label="Booking rule sections" className="flex gap-1.5 overflow-x-auto pb-1 lg:sticky lg:top-4 lg:w-60 lg:shrink-0 lg:flex-col lg:overflow-visible lg:pb-0">

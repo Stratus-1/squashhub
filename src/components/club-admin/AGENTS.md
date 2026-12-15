@@ -41,3 +41,5 @@
 
 - Family fee editors keep package-local choices: Dual offers only its second-member fee, configured partner fees appear once, and saving writes only changed fields for that package. Why: a Dual edit must never inherit or overwrite Family settings.
 - A possible no-show an admin dismisses is a `booking_penalties` row with status `ignored`, amount 0 and no fee line, written only by `admin_ignore_booking_no_show` and removed only by `admin_restore_ignored_no_show`; why: one row per booking keeps it off the list and out of the automatic sweep without ever touching the member's account.
+
+- Courts cancellation/penalty defaults and the existing club-wide charging switch are edited only in the PEAK HOURS matrix Club standard row; preserve saved flags until explicit edits, because a second settings card duplicates authority on phone and desktop.

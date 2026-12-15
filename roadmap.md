@@ -635,3 +635,4 @@
 - [x] Committee emails (membership applications, visitor passes): Willem approved the test copies; switched on at all clubs 15 Dec 2026
 - [x] Fees page: move "Fee changes for <year>" log to the bottom, collapsed, with an open-log control (Willem, 15 Dec 2026)
 - [x] Possible peak no-shows / penalties list: show court name instead of court id, and the players of each booking (Willem, 15 Dec 2026)
+- [x] Possible peak no-shows: Ignore (leaves the list, nothing charged) with Put back; Waive stays on charged penalties (Willem, 15 Dec 2026)

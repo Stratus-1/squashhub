@@ -40,3 +40,4 @@
 - `clubs.league_captain_member_id` and `general_management_member_id` are listed office bearers for the Club Committee membership type, its outsider check and the public list only; they are deliberately absent from `is_club_admin`, approvals, comms and `useIsOfficeBearer`; why: committee status for fees must not grant administration rights.
 
 - Family fee editors keep package-local choices: Dual offers only its second-member fee, configured partner fees appear once, and saving writes only changed fields for that package. Why: a Dual edit must never inherit or overwrite Family settings.
+- A possible no-show an admin dismisses is a `booking_penalties` row with status `ignored`, amount 0 and no fee line, written only by `admin_ignore_booking_no_show` and removed only by `admin_restore_ignored_no_show`; why: one row per booking keeps it off the list and out of the automatic sweep without ever touching the member's account.

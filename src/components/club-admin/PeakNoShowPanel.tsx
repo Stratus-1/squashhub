@@ -25,6 +25,13 @@ export function bookingPlayers(
   return list.join(" & ");
 }
 
+/** How a saved record reads in the recent list; an ignored no-show never shows an amount. */
+export function penaltyText(p: { kind?: string | null; amount?: number | string | null; status?: string | null }): string {
+  if (p.status === "ignored") return "Not a no-show · ignored · nothing charged";
+  const kind = p.kind === "no_show" ? "No-show" : p.kind === "late_cancel" ? "Late cancel" : "Admin late cancel";
+  return `${kind} · ${p.amount} · ${p.status}`;
+}
+
 /**
  * Possible no-shows: started peak bookings from the last 2 days (made after penalties
  * were switched on) with no penalty yet. Nothing is charged until an admin confirms.
@@ -81,6 +88,21 @@ export function PeakNoShowPanel({ club }: { club: Club }) {
     toast.success("No-show recorded");
     qc.invalidateQueries({ queryKey: ["peak-no-shows", club.id] });
   };
+  const ignore = async (id: string) => {
+    const b = (data?.candidates || []).find((x: any) => x.id === id);
+    const who = b ? bookingPlayers(b, data!.memberNames) : "";
+    if (!window.confirm(`Ignore this booking${who ? ` (${who})` : ""}? It leaves the list and nothing is charged.`)) return;
+    const { error } = await (supabase.rpc as any)("admin_ignore_booking_no_show", { _booking_id: id, _note: null });
+    if (error) return toast.error(error.message);
+    toast.success("Ignored — nothing charged");
+    qc.invalidateQueries({ queryKey: ["peak-no-shows", club.id] });
+  };
+  const putBack = async (id: string) => {
+    const { error } = await (supabase.rpc as any)("admin_restore_ignored_no_show", { _penalty_id: id });
+    if (error) return toast.error(error.message);
+    toast.success("Back on the list of possible no-shows");
+    qc.invalidateQueries({ queryKey: ["peak-no-shows", club.id] });
+  };
   const waive = async (id: string) => {
     const reason = window.prompt("Reason for waiving this penalty (logged):");
     if (!reason?.trim()) return;
@@ -94,7 +116,7 @@ export function PeakNoShowPanel({ club }: { club: Club }) {
     <Card className="p-4 space-y-3 lg:col-span-2">
       <div>
         <h3 className="font-semibold text-sm">Possible peak no-shows</h3>
-        <p className="text-[11px] text-muted-foreground">Started peak bookings from the last two days. Check attendance before confirming — nothing is charged until you do.</p>
+        <p className="text-[11px] text-muted-foreground">Started peak bookings from the last two days. Check attendance before confirming — nothing is charged until you do. Ignore a booking that was played.</p>
       </div>
       {(data?.candidates || []).length === 0 ? (
         <p className="text-[11px] text-muted-foreground">Nothing to review.</p>
@@ -106,7 +128,10 @@ export function PeakNoShowPanel({ club }: { club: Club }) {
                 {b.date} {String(b.start_time).slice(0, 5)} · {courtLabel(b.court_id, data!.courtNames)}
                 {bookingPlayers(b, data!.memberNames) && <> · <span className="font-medium">{bookingPlayers(b, data!.memberNames)}</span></>}
               </span>
-              <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => confirm(b.id)}>Confirm no-show</Button>
+              <span className="flex shrink-0 items-center gap-1">
+                <Button size="sm" variant="ghost" className="h-7 text-[11px]" onClick={() => ignore(b.id)}>Ignore</Button>
+                <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => confirm(b.id)}>Confirm no-show</Button>
+              </span>
             </div>
           ))}
         </div>
@@ -120,10 +145,13 @@ export function PeakNoShowPanel({ club }: { club: Club }) {
                 <span>
                   {p.booking_date} {String(p.booking_start || "").slice(0, 5)} · {courtLabel(p.court_id, data!.courtNames)} ·{" "}
                   {p.club_member_id && data!.memberNames[p.club_member_id] ? <><span className="font-medium">{data!.memberNames[p.club_member_id]}</span> · </> : null}
-                  {p.kind === "no_show" ? "No-show" : p.kind === "late_cancel" ? "Late cancel" : "Admin late cancel"} · {p.amount} · {p.status}
+                  {penaltyText(p)}
                 </span>
                 {p.status === "charged" && (
                   <Button size="sm" variant="ghost" className="h-7 text-[11px]" onClick={() => waive(p.id)}>Waive</Button>
+                )}
+                {p.status === "ignored" && (
+                  <Button size="sm" variant="ghost" className="h-7 text-[11px]" onClick={() => putBack(p.id)}>Put back</Button>
                 )}
               </div>
             ))}

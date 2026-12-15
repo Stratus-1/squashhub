@@ -26191,6 +26191,10 @@ export type Database = {
         Args: { _journal_ref: string; _note?: string }
         Returns: Json
       }
+      admin_ignore_booking_no_show: {
+        Args: { _booking_id: string; _note?: string }
+        Returns: Json
+      }
       admin_list_club_visitors: {
         Args: { _club_id: string }
         Returns: {
@@ -26264,6 +26268,10 @@ export type Database = {
       }
       admin_resolve_duplicate_member: {
         Args: { _reason?: string; _source_id: string; _target_id: string }
+        Returns: Json
+      }
+      admin_restore_ignored_no_show: {
+        Args: { _penalty_id: string }
         Returns: Json
       }
       admin_restore_released_booking: {

@@ -47,7 +47,7 @@ export function AvailableToSpendCard({ clubId, memberId }: { clubId?: string | n
       )}
       {usesGoBook && (
         <div className="mt-1 text-muted-foreground" data-testid="gobook-excluded-note">
-          This is your SquashHub member account. It excludes your GoBook Lights credit{goBookCredit != null ? <>, which amounts to <span className="font-semibold text-foreground tabular-nums">{format(goBookCredit, 2)}</span>.</> : "."}
+          This is your SquashHub member account. It excludes your GoBook Lights credit{goBookCredit != null ? <>, which amounts to <span className="font-semibold text-foreground tabular-nums">{format(goBookCredit, 2)}</span>.</> : "."}{" "}Top up Lights under Courts or My Account.
         </div>
       )}
       {data.barBlocked && <div className="mt-1 text-destructive">Top up {data.available < 0 ? `at least ${R(data.available)}` : "your account"} to charge bar or shop items to your account.</div>}

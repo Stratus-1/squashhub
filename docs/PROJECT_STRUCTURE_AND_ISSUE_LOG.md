@@ -6198,3 +6198,6 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Verification: 28 focused tests, including six disposable PostgreSQL writer tests covering repeat runs, rolling cutoff/open shifts, pending reuse, confirmation retry, salary-zero/override, permissions, unpaid-tip cap and no automatic preparation. No real staff payout was made.
 
 - Signed-in Staff screen verified: no fixed payday input, Run month end opens review, explicit processing remains separate, zero-salary adjustment opens, and no prepare/confirm request was made. Deon’s own device/session was not exercised.
+
+### 15 Dec 2026 – Compact booking matrix typography
+- Peak and normal tables use consistent 12px headings, membership names and field values, locally overriding global field enlargement. Column headings centred; desktop tables use compact natural widths and narrower cell spacing/money fields. Booking settings and enforcement unchanged.

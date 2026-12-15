@@ -15,6 +15,7 @@ import { DefaultCreditNote } from "./CreditBookingCrossRef";
 
 const yesNo = (v: boolean) => (v ? "Yes" : "No");
 const cellCls = "h-7 w-full min-w-[4.5rem] rounded-md border border-input bg-background px-1.5 text-xs text-foreground disabled:opacity-100";
+const tableCls = "w-full lg:w-auto border-collapse text-xs [&_th]:!text-[12px] [&_td]:!text-[12px] [&_input]:!text-[12px] [&_select]:!text-[12px] [&_span]:!text-[12px]";
 const changedCls = "border-primary bg-primary/10 font-semibold";
 
 type Std = { max_per_day: number; max_peak_per_day: number; peak_limit_off_same_day: boolean; advance_days: number; back_to_back_blocked: boolean; light_fee_per_hour: number; min_booking_balance: number | null; solo_allowed: boolean };
@@ -52,7 +53,7 @@ function NumCell({ value, standard, onChange, label, min, max, prefix }: { value
 function MoneyCell({ value, standard, onChange, label, prefix }: { value: number | null; standard: number; onChange: (v: number | null) => void; label: string; prefix: string }) {
   return (
     <input type="number" inputMode="decimal" aria-label={label} min={0} max={100000} step={0.01}
-      className={cn(cellCls, "min-w-[6rem]", value !== null && changedCls)} placeholder={`= ${prefix}${standard}`} value={value ?? ""}
+      className={cn(cellCls, "min-w-[5rem]", value !== null && changedCls)} placeholder={`= ${prefix}${standard}`} value={value ?? ""}
       onChange={(e) => {
         if (e.target.value === "") return onChange(null);
         const n = Number(e.target.value);
@@ -81,7 +82,7 @@ function MinBalanceCell({ amount, disabled, standard, onChange, label, prefix }:
       </select>
       {mode === "amount" && (
         <input type="number" inputMode="decimal" aria-label={`${label} amount`} min={0} max={100000} step={0.01}
-          className={cn(cellCls, "min-w-[6rem]", changedCls)} value={amount ?? ""}
+          className={cn(cellCls, "min-w-[5rem]", changedCls)} value={amount ?? ""}
           onChange={(e) => {
             const n = Number(e.target.value);
             onChange({ amount: Number.isFinite(n) ? Math.round(Math.min(100000, Math.max(0, n)) * 100) / 100 : 0, disabled: null });
@@ -92,9 +93,9 @@ function MinBalanceCell({ amount, disabled, standard, onChange, label, prefix }:
 }
 
 const Th = ({ children, className }: { children: ReactNode; className?: string }) => (
-  <th className={cn("px-2 py-1.5 text-left align-bottom text-[11px] font-semibold leading-tight text-muted-foreground", className)}>{children}</th>
+  <th className={cn("px-1.5 py-1.5 text-center align-middle lg:max-w-[7rem] text-xs font-semibold leading-tight text-muted-foreground", className)}>{children}</th>
 );
-const Td = ({ children, className }: { children: ReactNode; className?: string }) => <td className={cn("px-2 py-1 align-middle", className)}>{children}</td>;
+const Td = ({ children, className }: { children: ReactNode; className?: string }) => <td className={cn("px-1.5 py-1 align-middle lg:w-[5rem] first:lg:w-auto", className)}>{children}</td>;
 
 /**
  * Rules per membership type: one table for peak hours and one for normal hours.
@@ -161,7 +162,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
     </select>
   );
   const stdMoney = (label: string) => (
-    <input type="number" inputMode="decimal" aria-label={`Club standard: ${label}`} min={0} max={100000} step={0.01} className={cn(cellCls, "min-w-[6rem]")}
+    <input type="number" inputMode="decimal" aria-label={`Club standard: ${label}`} min={0} max={100000} step={0.01} className={cn(cellCls, "min-w-[5rem]")}
       value={std.light_fee_per_hour} onChange={(e) => {
         const n = Number(e.target.value);
         setStd((p) => ({ ...p, light_fee_per_hour: Number.isFinite(n) ? Math.round(Math.min(100000, Math.max(0, n)) * 100) / 100 : 0 }));
@@ -176,7 +177,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
       </select>
       {std.min_booking_balance !== null && (
         <input type="number" inputMode="decimal" aria-label="Club standard: minimum balance amount" min={0} max={100000} step={0.01}
-          className={cn(cellCls, "min-w-[6rem]")} value={std.min_booking_balance}
+          className={cn(cellCls, "min-w-[5rem]")} value={std.min_booking_balance}
           onChange={(e) => {
             const n = Number(e.target.value);
             setStd((p) => ({ ...p, min_booking_balance: Number.isFinite(n) ? Math.round(Math.min(100000, Math.max(0, n)) * 100) / 100 : 0 }));
@@ -226,7 +227,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
         <div className="space-y-1">
           <h4 className="text-center text-base font-extrabold uppercase tracking-wide">PEAK HOURS</h4>
           <div className="overflow-x-auto rounded-lg border">
-            <table className="w-full border-collapse text-xs" data-testid="peak-rules-table">
+            <table className={tableCls} data-testid="peak-rules-table">
               <thead className="bg-muted/50">
                 <tr>
                   <Th>Membership type</Th>
@@ -289,7 +290,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
         <div className="space-y-1">
           <h4 className="text-center text-base font-extrabold uppercase tracking-wide">NORMAL HOURS</h4>
           <div className="overflow-x-auto rounded-lg border">
-            <table className="w-full border-collapse text-xs" data-testid="normal-rules-table">
+            <table className={tableCls} data-testid="normal-rules-table">
               <thead className="bg-muted/50">
                 <tr>
                   <Th>Membership type</Th>

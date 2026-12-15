@@ -101,8 +101,12 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
   const { data: secrets } = useClubSecrets(clubId);
   const updateSecrets = useUpdateClubSecrets();
   const { symbol: currencySymbol } = useClubCurrency();
-  const [step, setStep] = useState("courts");
   const [searchParams, setSearchParams] = useSearchParams();
+  // Links (e.g. a feature update) may open a step directly: ?tab=courts&step=rules.
+  const [step, setStep] = useState(() => {
+    const wanted = searchParams.get("step");
+    return wanted && ["courts", "club", "rules", "venues"].includes(wanted) ? wanted : "courts";
+  });
   // Booking rules are split into sections; the left-hand menu shows one at a time.
   const ruleSections = [
     { id: "hours", label: "Hours & events", hint: "Slot length, opening hours, same-time bookings, events" },

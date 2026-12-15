@@ -343,8 +343,12 @@ Deno.serve(async (req) => {
                 title: subject,
                 message: plain.slice(0, 500),
                 type: "platform_update",
-                url: campaign.audience_type === "members" ? "/updates" : "/club-admin?tab=updates",
-                data: { platform_campaign_id: campaignId, action_label: actionLabel, action_url: actionUrl, once_up_notice: campaign.audience_type === "members" },
+                // A feature update for committees shows once and opens the screen it
+                // describes; ordinary notices keep opening the updates inbox.
+                url: campaign.audience_type === "members"
+                  ? "/updates"
+                  : campaign.kind === "feature_update" && actionUrl.startsWith("/") ? actionUrl : "/club-admin?tab=updates",
+                data: { platform_campaign_id: campaignId, action_label: actionLabel, action_url: actionUrl, once_up_notice: campaign.audience_type === "members" || campaign.kind === "feature_update" },
               });
               if (notificationError) throw notificationError;
             }

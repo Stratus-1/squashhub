@@ -9,8 +9,8 @@ import { goBookBalanceTone, memberGoBookBalance, goBookLightsAccounts } from "@/
 
 type Balance = { state: "available" | "not_linked" | "unavailable"; accounts?: { balance: number; asAt: string | null; accountName: string }[] };
 
-export function GoBookBalance({ clubId, memberId, onStartTopUp }: { clubId?: string | null; memberId?: string | null; onStartTopUp?: (amount: number, method: "card" | "eft") => void }) {
-  const { format } = useClubCurrency();
+/** Club GoBook switch plus the member's read-only GoBook Lights balance; one cache for every screen that shows it. */
+export function useGoBookMemberBalance(clubId?: string | null, memberId?: string | null) {
   const settings = useQuery({
     queryKey: ["gobook-balance-settings", clubId],
     enabled: !!clubId && !!memberId,
@@ -45,6 +45,12 @@ export function GoBookBalance({ clubId, memberId, onStartTopUp }: { clubId?: str
       return { ...result, accounts, state: result.state === "available" && !accounts.length ? "unavailable" : result.state };
     },
   });
+  return { enabled, query };
+}
+
+export function GoBookBalance({ clubId, memberId, onStartTopUp }: { clubId?: string | null; memberId?: string | null; onStartTopUp?: (amount: number, method: "card" | "eft") => void }) {
+  const { format } = useClubCurrency();
+  const { enabled, query } = useGoBookMemberBalance(clubId, memberId);
   if (!enabled || !memberId) return null;
   return (
     <section aria-label="GoBook Court Manager balance" className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-3 border-y border-border py-3 text-[13px]">

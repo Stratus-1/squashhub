@@ -21,7 +21,7 @@ import { BookingCategoryRulesMatrix } from "@/components/club-admin/BookingCateg
 const club: any = {
   id: "c1", max_bookings_per_day: 3, max_peak_bookings_per_day: 1, peak_limit_off_same_day: true, booking_days_ahead: 7,
   block_back_to_back_bookings: false, peak_cancel_restrict_enabled: true, peak_penalties_enabled: true, peak_late_cancel_allowed: true,
-  peak_late_cancel_fee: 50, peak_no_show_fee: 50, lights_integration_enabled: true, uses_gobook: false,
+  peak_late_cancel_fee: 50, peak_no_show_fee: 50, lights_integration_enabled: true, light_fee_per_hour: 42, uses_gobook: false,
 };
 afterEach(() => { cleanup(); saved.length = 0; });
 
@@ -39,17 +39,24 @@ describe("Rules per membership type table", () => {
     // Nothing changed yet: every membership type follows the standard.
     expect((peak.getByLabelText("Scholar: may book in peak") as HTMLSelectElement).value).toBe("");
     expect((peak.getByLabelText("Scholar: no-show penalty") as HTMLInputElement).placeholder).toBe("= R50");
+    expect((peak.getByLabelText("Scholar: peak light fee per hour") as HTMLInputElement).placeholder).toBe("= R42");
+    expect((peak.getByLabelText("Club standard: peak light fee per hour") as HTMLInputElement).value).toBe("42");
     const normal = within(screen.getByTestId("normal-rules-table"));
+    expect((normal.getByLabelText("Scholar: normal light fee per hour") as HTMLInputElement).placeholder).toBe("= R42");
     expect((normal.getByLabelText("Club standard: games per day") as HTMLInputElement).value).toBe("3");
     expect((normal.getByLabelText("Club standard: days ahead") as HTMLInputElement).value).toBe("7");
   });
 
   it("shows a membership type's saved changes", () => {
     saved.push({ fee_category_id: "scholar", peak_allowed: false, no_show_penalty: 20, book_allowed: null, max_per_day: null, max_peak_per_day: null,
-      peak_limit_off_same_day: null, advance_days: null, back_to_back_blocked: null, late_cancel_mode: null, late_cancel_penalty: null });
+      peak_limit_off_same_day: null, advance_days: null, back_to_back_blocked: null, late_cancel_mode: null, late_cancel_penalty: null,
+      peak_light_fee_per_hour: 60, normal_light_fee_per_hour: 25 });
     render(<BookingCategoryRulesMatrix club={club} />);
     expect((screen.getByLabelText("Scholar: may book in peak") as HTMLSelectElement).value).toBe("n");
     expect((screen.getByLabelText("Scholar: no-show penalty") as HTMLInputElement).value).toBe("20");
+    expect((screen.getByLabelText("Scholar: peak light fee per hour") as HTMLInputElement).value).toBe("60");
+    expect((screen.getByLabelText("Scholar: normal light fee per hour") as HTMLInputElement).value).toBe("25");
+    expect((screen.getByLabelText("Premium: peak light fee per hour") as HTMLInputElement).value).toBe("");
     expect((screen.getByLabelText("Premium: may book in peak") as HTMLSelectElement).value).toBe("");
   });
 

@@ -4922,6 +4922,20 @@
       "when": 1797319519836,
       "tag": "0702_booking_rules_per_membership_type",
       "breakpoints": true
+    },
+    {
+      "idx": 703,
+      "version": "7",
+      "when": 1797323578285,
+      "tag": "0703_light_fees_per_membership_type",
+      "breakpoints": true
+    },
+    {
+      "idx": 704,
+      "version": "7",
+      "when": 1797323615039,
+      "tag": "0704_shared_lights_each_player_own_rate",
+      "breakpoints": true
     }
   ]
 }

@@ -19,12 +19,15 @@ export interface CategoryRule {
   late_cancel_mode: LateCancelMode | null;
   late_cancel_penalty: number | null;
   no_show_penalty: number | null;
+  peak_light_fee_per_hour: number | null;
+  normal_light_fee_per_hour: number | null;
 }
 
 export type RuleField = Exclude<keyof CategoryRule, "fee_category_id">;
 export const RULE_FIELDS: RuleField[] = [
   "book_allowed", "peak_allowed", "max_per_day", "max_peak_per_day", "peak_limit_off_same_day",
   "advance_days", "back_to_back_blocked", "late_cancel_mode", "late_cancel_penalty", "no_show_penalty",
+  "peak_light_fee_per_hour", "normal_light_fee_per_hour",
 ];
 
 /** The rule set that applies to a member, with every value filled in. */
@@ -39,12 +42,14 @@ export interface BookingRules {
   late_cancel_mode: LateCancelMode;
   late_cancel_penalty: number;
   no_show_penalty: number;
+  peak_light_fee_per_hour: number;
+  normal_light_fee_per_hour: number;
 }
 
 export const emptyRule = (feeCategoryId: string): CategoryRule => ({
   fee_category_id: feeCategoryId, book_allowed: null, peak_allowed: null, max_per_day: null, max_peak_per_day: null,
   peak_limit_off_same_day: null, advance_days: null, back_to_back_blocked: null, late_cancel_mode: null,
-  late_cancel_penalty: null, no_show_penalty: null,
+  late_cancel_penalty: null, no_show_penalty: null, peak_light_fee_per_hour: null, normal_light_fee_per_hour: null,
 });
 
 /** True when the membership type changes nothing, so no row needs to be kept for it. */
@@ -59,6 +64,7 @@ export function clubLateCancelMode(club: any): LateCancelMode {
 
 /** The club standard, exactly as the club has it saved today. */
 export function standardRules(club: any): BookingRules {
+  const lightFee = Math.max(0, Number(club?.light_fee_per_hour ?? 0));
   return {
     book_allowed: true,
     peak_allowed: true,
@@ -70,6 +76,8 @@ export function standardRules(club: any): BookingRules {
     late_cancel_mode: clubLateCancelMode(club),
     late_cancel_penalty: Math.max(0, Number(club?.peak_late_cancel_fee ?? 0)),
     no_show_penalty: Math.max(0, Number(club?.peak_no_show_fee ?? 0)),
+    peak_light_fee_per_hour: lightFee,
+    normal_light_fee_per_hour: lightFee,
   };
 }
 
@@ -87,6 +95,7 @@ export interface MemberRulesPayload {
   book_allowed?: boolean; peak_allowed?: boolean;
   max_bookings_per_day?: number | null; max_peak_bookings_per_day?: number | null;
   peak_limit_off_same_day?: boolean; booking_days_ahead?: number | null; block_back_to_back_bookings?: boolean;
+  peak_light_fee_per_hour?: number | null; normal_light_fee_per_hour?: number | null;
 }
 
 /** The club record as it applies to one member on the booking screen. Unknown rules = club standard. */
@@ -101,6 +110,12 @@ export function clubForMember<T extends Record<string, any> | null | undefined>(
     booking_days_ahead: pick("booking_days_ahead", club.booking_days_ahead),
     block_back_to_back_bookings: pick("block_back_to_back_bookings", club.block_back_to_back_bookings),
   };
+}
+
+/** The booker's own hourly rate for the selected period. */
+export function memberLightFeePerHour(rules: MemberRulesPayload | null | undefined, club: any, isPeak: boolean): number {
+  const field = isPeak ? "peak_light_fee_per_hour" : "normal_light_fee_per_hour";
+  return Math.max(0, Number(rules?.[field] ?? club?.light_fee_per_hour ?? 0));
 }
 
 /** Why this member may not book this slot himself, or null when he may. An opponent's type never blocks. */

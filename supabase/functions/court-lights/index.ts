@@ -4,6 +4,7 @@ import { bluetoothSwitchOnRefusal, bookingInProgress, manualLightCharge, manualL
 import { endedBookingCloseAt, lightSessionHandover } from "./session-handover.ts";
 import { readRelayState, relayConfirmAction, relayTimerNeedsExtending, relayTimerOffAt } from "./relay-confirm.ts";
 import { createCommandPacer, sendWhileBusy } from "./shelly-pace.ts";
+import { bookingLightRates, lightSessionCharges } from "./light-fees.ts";
 
 // One pacer per run of this function: commands to the same Shelly account are spaced out.
 const paceShellyCommand = createCommandPacer();
@@ -299,7 +300,7 @@ Deno.serve(async (req) => {
       // Verify booking belongs to user and is active
       const { data: booking, error: bErr } = await supabase
         .from("bookings")
-        .select("id, court_id, user_id, date, start_time, end_time, status")
+        .select("id, court_id, user_id, date, start_time, end_time, status, club_member_id, opponent_member_id")
         .eq("id", bookingId)
         .eq("status", "active")
         .maybeSingle();
@@ -320,7 +321,7 @@ Deno.serve(async (req) => {
         .maybeSingle();
 
       const club = (courtInfo as any)?.clubs;
-      const feePerHour = club?.light_fee_per_hour ?? 0;
+      const standardFeePerHour = Number(club?.light_fee_per_hour ?? 0) || 0;
       const clubId = courtInfo?.club_id;
 
       // Manual switch-on by an admin: the admin's own member account pays from now until switch-off.
@@ -350,6 +351,10 @@ Deno.serve(async (req) => {
         }
         manualMemberId = payer.id;
       }
+
+      // Capture each player's category rate before operating the relay. Shared
+      // games use both rates; a manual switch-on uses only the admin payer's.
+      const lightRates = await bookingLightRates(supabase, booking as any, standardFeePerHour, manual ? manualMemberId : undefined);
 
       // Get shelly auth key from club_secrets
       const { data: secretsData } = clubId ? await supabase.from("club_secrets").select("shelly_auth_key, ble_fallback_enabled").eq("club_id", clubId).maybeSingle() : { data: null };
@@ -431,7 +436,8 @@ Deno.serve(async (req) => {
           court_id: booking.court_id,
           user_id: userId,
           club_id: clubId,
-          fee_per_hour: feePerHour,
+          fee_per_hour: lightRates.booker,
+          opponent_fee_per_hour: lightRates.opponent,
           status: "active",
           manual_by_member_id: manualMemberId,
           relay_off_at: relayOffAt,
@@ -499,12 +505,27 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Close session and calculate fee
+    // Close session and calculate each player's charge from the rates captured
+    // when the session started, never from rates edited later.
     const now = new Date();
     const startedAt = new Date(session.started_at);
     const durationMinutes = Math.max(1, Math.round((now.getTime() - startedAt.getTime()) / 60000));
     const feePerHour = Number(session.fee_per_hour) || 0;
-    const feeCharged = Math.round(((durationMinutes / 60) * feePerHour) * 100) / 100;
+    const { data: bookingData } = await supabase
+      .from("bookings")
+      .select("light_fee_split, club_member_id, opponent_member_id, user_id, opponent_id, date, start_time, court_id")
+      .eq("id", session.booking_id)
+      .maybeSingle();
+    const feeSplit = (bookingData as any)?.light_fee_split || "booker";
+    const opponentMemberId = (bookingData as any)?.opponent_member_id;
+    const charges = lightSessionCharges({
+      durationMinutes,
+      bookerFeePerHour: feePerHour,
+      opponentFeePerHour: session.opponent_fee_per_hour,
+      feeSplit,
+      hasOpponent: !!opponentMemberId,
+    });
+    const feeCharged = charges.total;
 
     await supabase
       .from("light_sessions")
@@ -529,13 +550,6 @@ Deno.serve(async (req) => {
 
     // Deduct fee from member credit (with split support)
     if (feeCharged > 0) {
-      // Check booking for fee split preference
-      const { data: bookingData } = await supabase
-        .from("bookings")
-        .select("light_fee_split, club_member_id, opponent_member_id, user_id, opponent_id, date, start_time, court_id")
-        .eq("id", session.booking_id)
-        .maybeSingle();
-
       // Check if this booking belongs to a club event with attendee splitting
       // Check if this booking belongs to a club event:
       // - "attendees" split → database trigger handles distribution, skip here
@@ -553,19 +567,14 @@ Deno.serve(async (req) => {
           manualLightCharge(session as any, feeCharged, durationMinutes, court?.name || `Court ${session.court_id}`, now.toISOString()),
         );
       } else if (!isEventSplit) {
-        const feeSplit = (bookingData as any)?.light_fee_split || "booker";
-        const opponentMemberId = (bookingData as any)?.opponent_member_id;
-
         if (feeSplit === "shared" && opponentMemberId) {
-          const halfFee = Math.round((feeCharged / 2) * 100) / 100;
-          const bookerFee = feeCharged - halfFee;
           const bookerMemberId = (bookingData as any)?.club_member_id;
 
-          await supabase.from("member_credit_transactions").insert({
+          if (charges.booker > 0) await supabase.from("member_credit_transactions").insert({
             user_id: session.user_id,
             club_id: session.club_id,
             club_member_id: bookerMemberId || null,
-            amount: bookerFee,
+            amount: charges.booker,
             type: "credit",
             method: "system",
             status: "confirmed",
@@ -584,11 +593,11 @@ Deno.serve(async (req) => {
             opponentUserId = oppMember?.user_id;
           }
 
-          await supabase.from("member_credit_transactions").insert({
+          if (charges.opponent > 0) await supabase.from("member_credit_transactions").insert({
             user_id: opponentUserId || session.user_id,
             club_id: session.club_id,
             club_member_id: opponentMemberId,
-            amount: halfFee,
+            amount: charges.opponent,
             type: "credit",
             method: "system",
             status: "confirmed",
@@ -670,6 +679,7 @@ Deno.serve(async (req) => {
         user_id: userId,
         club_id: session.club_id,
         fee_per_hour: feePerHour,
+        opponent_fee_per_hour: session.opponent_fee_per_hour,
         status: "active",
       });
 
@@ -761,13 +771,13 @@ Deno.serve(async (req) => {
     const [{ data: bookings, error: bookErr }, { data: champsMatches, error: champsErr }, { data: activeSessions, error: sessErr }] = await Promise.all([
       supabase
         .from("bookings")
-        .select("id, court_id, date, start_time, end_time, user_id, lights_requested")
+        .select("id, court_id, date, start_time, end_time, user_id, lights_requested, club_member_id, opponent_member_id")
         .eq("date", todayStr)
         .eq("status", "active")
         // Lights were switched off because nobody arrived: no longer keeps the lights on.
         .is("no_show_lights_off_at", null)
         .in("court_id", courtIds)
-        .returns<{ id: string; court_id: string; date: string; start_time: string; end_time: string; user_id: string; lights_requested: boolean }[]>(),
+        .returns<{ id: string; court_id: string; date: string; start_time: string; end_time: string; user_id: string; lights_requested: boolean; club_member_id: string | null; opponent_member_id: string | null }[]>(),
       supabase
         .from("club_champs_matches")
         .select("id, court_id, scheduled_time")
@@ -776,7 +786,7 @@ Deno.serve(async (req) => {
         .in("court_id", courtIds),
       supabase
         .from("light_sessions")
-        .select("id, booking_id, court_id, user_id, started_at, status, club_id, fee_per_hour, manual_by_member_id, relay_confirmed_at, relay_retry_count, relay_off_at")
+        .select("id, booking_id, court_id, user_id, started_at, status, club_id, fee_per_hour, opponent_fee_per_hour, manual_by_member_id, relay_confirmed_at, relay_retry_count, relay_off_at")
         .eq("status", "active"),
     ]);
 
@@ -838,7 +848,21 @@ Deno.serve(async (req) => {
 
         const startedAt = new Date(session.started_at);
         const durationMinutes = Math.max(1, Math.round((closeAt.getTime() - startedAt.getTime()) / 60000));
-        const feeCharged = Math.round(((durationMinutes / 60) * feePerHour) * 100) / 100;
+        const { data: bookingData } = await supabase
+          .from("bookings")
+          .select("light_fee_split, club_member_id, opponent_member_id, user_id, opponent_id, start_time, court_id")
+          .eq("id", session.booking_id)
+          .maybeSingle();
+        const feeSplit = (bookingData as any)?.light_fee_split || "booker";
+        const opponentMemberId = (bookingData as any)?.opponent_member_id;
+        const charges = lightSessionCharges({
+          durationMinutes,
+          bookerFeePerHour: session.fee_per_hour,
+          opponentFeePerHour: session.opponent_fee_per_hour,
+          feeSplit,
+          hasOpponent: !!opponentMemberId,
+        });
+        const feeCharged = charges.total;
 
         await supabase.from("light_sessions").update({
           ended_at: closeAt.toISOString(),
@@ -848,12 +872,6 @@ Deno.serve(async (req) => {
         }).eq("id", session.id);
 
         if (feeCharged > 0) {
-          const { data: bookingData } = await supabase
-            .from("bookings")
-            .select("light_fee_split, club_member_id, opponent_member_id, user_id, opponent_id, start_time, court_id")
-            .eq("id", session.booking_id)
-            .maybeSingle();
-
           let isEventSplit = false;
           // The booking must belong to the event itself (never just the same court and
           // start time): "attendees" waits for the organiser's attendance, "none" is free.
@@ -867,19 +885,14 @@ Deno.serve(async (req) => {
               manualLightCharge(session, feeCharged, durationMinutes, court.name, now.toISOString()),
             );
           } else if (!isEventSplit) {
-            const feeSplit = (bookingData as any)?.light_fee_split || "booker";
-            const opponentMemberId = (bookingData as any)?.opponent_member_id;
-
             if (feeSplit === "shared" && opponentMemberId) {
-              const halfFee = Math.round((feeCharged / 2) * 100) / 100;
-              const bookerFee = feeCharged - halfFee;
               const bookerMemberId = (bookingData as any)?.club_member_id;
 
-              await supabase.from("member_credit_transactions").insert({
+              if (charges.booker > 0) await supabase.from("member_credit_transactions").insert({
                 user_id: session.user_id,
                 club_id: session.club_id,
                 club_member_id: bookerMemberId || null,
-                amount: bookerFee,
+                amount: charges.booker,
                 type: "credit",
                 method: "system",
                 status: "confirmed",
@@ -898,11 +911,11 @@ Deno.serve(async (req) => {
                 opponentUserId = oppMember?.user_id;
               }
 
-              await supabase.from("member_credit_transactions").insert({
+              if (charges.opponent > 0) await supabase.from("member_credit_transactions").insert({
                 user_id: opponentUserId || session.user_id,
                 club_id: session.club_id,
                 club_member_id: opponentMemberId,
-                amount: halfFee,
+                amount: charges.opponent,
                 type: "credit",
                 method: "system",
                 status: "confirmed",
@@ -961,6 +974,9 @@ Deno.serve(async (req) => {
         }
 
         if (autoOnWanted && !existingSession) {
+          const lightRates = activeBooking
+            ? await bookingLightRates(supabase, activeBooking, feePerHour)
+            : { booker: feePerHour, opponent: null };
 
           // Turn ON and create light session. If the court has no physical
           // relay configured (or no Shelly auth key), we still create the
@@ -991,7 +1007,8 @@ Deno.serve(async (req) => {
               court_id: court.id,
               user_id: activeBooking.user_id,
               club_id: court.club_id,
-              fee_per_hour: feePerHour,
+              fee_per_hour: lightRates.booker,
+              opponent_fee_per_hour: lightRates.opponent,
               status: "active",
               relay_off_at: relayOffAt,
             });

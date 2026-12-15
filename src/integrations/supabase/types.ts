@@ -6031,7 +6031,9 @@ export type Database = {
           max_peak_per_day: number | null
           max_per_day: number | null
           no_show_penalty: number | null
+          normal_light_fee_per_hour: number | null
           peak_allowed: boolean | null
+          peak_light_fee_per_hour: number | null
           peak_limit_off_same_day: boolean | null
           updated_at: string
           updated_by: string | null
@@ -6050,7 +6052,9 @@ export type Database = {
           max_peak_per_day?: number | null
           max_per_day?: number | null
           no_show_penalty?: number | null
+          normal_light_fee_per_hour?: number | null
           peak_allowed?: boolean | null
+          peak_light_fee_per_hour?: number | null
           peak_limit_off_same_day?: boolean | null
           updated_at?: string
           updated_by?: string | null
@@ -6068,7 +6072,9 @@ export type Database = {
           max_peak_per_day?: number | null
           max_per_day?: number | null
           no_show_penalty?: number | null
+          normal_light_fee_per_hour?: number | null
           peak_allowed?: boolean | null
+          peak_light_fee_per_hour?: number | null
           peak_limit_off_same_day?: boolean | null
           updated_at?: string
           updated_by?: string | null
@@ -15669,6 +15675,7 @@ export type Database = {
           fee_per_hour: number | null
           id: string
           manual_by_member_id: string | null
+          opponent_fee_per_hour: number | null
           purpose: string
           relay_confirmed_at: string | null
           relay_off_at: string | null
@@ -15689,6 +15696,7 @@ export type Database = {
           fee_per_hour?: number | null
           id?: string
           manual_by_member_id?: string | null
+          opponent_fee_per_hour?: number | null
           purpose?: string
           relay_confirmed_at?: string | null
           relay_off_at?: string | null
@@ -15708,6 +15716,7 @@ export type Database = {
           fee_per_hour?: number | null
           id?: string
           manual_by_member_id?: string | null
+          opponent_fee_per_hour?: number | null
           purpose?: string
           relay_confirmed_at?: string | null
           relay_off_at?: string | null
@@ -25662,7 +25671,9 @@ export type Database = {
           max_peak_per_day: number | null
           max_per_day: number | null
           no_show_penalty: number | null
+          normal_light_fee_per_hour: number | null
           peak_allowed: boolean | null
+          peak_light_fee_per_hour: number | null
           peak_limit_off_same_day: boolean | null
           updated_at: string
           updated_by: string | null
@@ -26038,6 +26049,7 @@ export type Database = {
           fee_per_hour: number | null
           id: string
           manual_by_member_id: string | null
+          opponent_fee_per_hour: number | null
           purpose: string
           relay_confirmed_at: string | null
           relay_off_at: string | null
@@ -27936,6 +27948,10 @@ export type Database = {
       booking_event_light_split: {
         Args: { _booking_id: string }
         Returns: string
+      }
+      booking_light_fee_per_hour: {
+        Args: { _booking_id: string; _payer_member_id?: string }
+        Returns: number
       }
       booking_notice_data: {
         Args: {

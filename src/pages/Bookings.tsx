@@ -35,7 +35,7 @@ import {
 import { cn } from "@/lib/utils";
 import { bookForCandidates, bookingLimitsApply, resolveBookingParty } from "@/lib/bookings/book-for";
 import { bookingDaysAhead, isWithinBookingWindow } from "@/lib/bookings/booking-window";
-import { clubForMember, membershipTypeBlock } from "@/lib/bookings/category-rules";
+import { clubForMember, memberLightFeePerHour, membershipTypeBlock } from "@/lib/bookings/category-rules";
 import { useMemberBookingRules } from "@/hooks/use-booking-category-rules";
 import { canWatchSlot, dayFromSearch, watchForBooking, type SlotWatch } from "@/lib/bookings/slot-watch";
 import { bookingActivityKind, bookingLightFeePayer, eventSettingsForBooking } from "@/lib/bookings/booking-presentation";
@@ -483,7 +483,6 @@ export default function Bookings() {
   const lightsIntegrationEnabled = !!(myClub as any)?.lights_integration_enabled;
   // Automatic lights are standard wherever the integration is enabled (server-enforced too).
   const lightsAlwaysAuto = lightsIntegrationEnabled;
-  const lightFeePerHour = lightsIntegrationEnabled ? ((myClub as any)?.light_fee_per_hour ?? 0) : 0;
 
   // Booking messages follow the club's Booking rules only; members cannot
   // change them per booking. In-app and email are sent by the database for
@@ -1251,6 +1250,11 @@ export default function Bookings() {
   // Rules per membership type: the booking member's type decides (club standard with his type's changes).
   const { data: memberRules } = useMemberBookingRules(bookingMemberId);
   const rulesClub: any = clubForMember(myClub as any, memberRules);
+  const lightFeeDate = bookingDialog ? selectedDate : bookingDetails?.date ? new Date(`${bookingDetails.date}T12:00:00`) : selectedDate;
+  const lightFeeTime = bookingDialog?.time || bookingDetails?.start_time || "12:00";
+  const lightFeePerHour = lightsIntegrationEnabled
+    ? memberLightFeePerHour(memberRules, myClub, isPeakSlotShared(lightFeeDate, lightFeeTime, myClub))
+    : 0;
   const memberMaxPeakPerDay = Math.max(1, Number(rulesClub?.max_peak_bookings_per_day ?? maxPeakPerDay));
   const memberMaxBookingsPerDay = Math.max(1, Number(rulesClub?.max_bookings_per_day ?? maxBookingsPerDay));
 
@@ -3670,16 +3674,16 @@ export default function Bookings() {
                   </div>
                   <p className="text-[10px] text-muted-foreground">
                     {bookingDialog.lightFeeSplit === "shared"
-                      ? "Half the light fee will be deducted from each player's account"
-                      : "Full light fee will be deducted from your account"}
+                      ? "Each player pays for half the time at his own membership type's light rate"
+                      : "Full light fee will be deducted from your account at your membership type's rate"}
                   </p>
                 </div>
               )}
 
               {bookingDialog.lightsOn && lightFeePerHour > 0 && (
                 <div className="rounded-xl bg-accent/10 border border-accent/30 p-3 text-xs">
-                  <span className="font-semibold">💡 Light fee:</span>{" "}
-                  {money(lightFeePerHour)}/hr — charged based on actual usage when lights turn off
+                  <span className="font-semibold">💡 Your light fee:</span>{" "}
+                  {money(lightFeePerHour)}/hr — charged for actual usage; if split, each player pays half at his own rate
                 </div>
               )}
 

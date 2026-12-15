@@ -15,6 +15,7 @@ describe("booking rules per membership type", () => {
     expect(standardRules(uitsig)).toEqual({
       book_allowed: true, peak_allowed: true, max_per_day: 3, max_peak_per_day: 1, peak_limit_off_same_day: true,
       advance_days: 7, back_to_back_blocked: false, late_cancel_mode: "penalty", late_cancel_penalty: 50, no_show_penalty: 50,
+      peak_light_fee_per_hour: 0, normal_light_fee_per_hour: 0,
     });
   });
 

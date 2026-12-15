@@ -26004,6 +26004,10 @@ export type Database = {
         Args: { _as_of?: string; _member_id: string }
         Returns: number
       }
+      _membership_application_email_committee: {
+        Args: { _member_id: string; _test_email?: string }
+        Returns: number
+      }
       _notify_event_light_attendance: {
         Args: { _instance_id: string }
         Returns: undefined

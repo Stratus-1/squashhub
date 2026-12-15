@@ -4880,6 +4880,13 @@
       "when": 1797313428577,
       "tag": "0696_light_session_relay_off_at",
       "breakpoints": true
+    },
+    {
+      "idx": 697,
+      "version": "7",
+      "when": 1797315665383,
+      "tag": "0697_membership_application_committee_emails",
+      "breakpoints": true
     }
   ]
 }

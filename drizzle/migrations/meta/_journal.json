@@ -4999,6 +4999,13 @@
       "when": 1797330107550,
       "tag": "0713_gobook_unsynced_booking_retry",
       "breakpoints": true
+    },
+    {
+      "idx": 714,
+      "version": "7",
+      "when": 1797330611700,
+      "tag": "0714_gobook_unsynced_retry_wake",
+      "breakpoints": true
     }
   ]
 }

@@ -409,3 +409,6 @@ hit the queries above.
 
 ### player_bar_order: optional order options (24 Nov 2026)
 `player_bar_order` accepts optional `fulfilment` ("collect" | "deliver"), `location` (required for deliver, max 60) and `note` (max 200), matching the web order dialog. Omitted = collect, no note.
+
+### Booking at GoBook clubs (15 Dec 2026)
+`mobile_booking_create` now returns `gobookSync`. At a club that books through the GoBook API (CSIR, Durbanville) the value is `pending`: the booking is saved and sent to GoBook automatically within about a minute; show it as "Not synced with GoBook" until a refresh shows `source = gobook`. If GoBook refuses it, the booking is cancelled and the member gets an in-app notice. GoBook clubs without the API connection raise an error asking the member to book on the website or GoBook.

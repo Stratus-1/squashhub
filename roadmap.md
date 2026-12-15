@@ -656,8 +656,8 @@
 - [x] Owner chose zero suggested fixed salary when already paid for the same month; explicit admin override retained.
 
 ## Temporary membership and dated visitor passes (approved 15 Dec 2026)
-- [ ] Database: temporary role, temporary fee types (off everywhere), dated periods, approve-then-pay flow, booking gate
-- [ ] Visitor passes: chosen start date, calendar-day periods; existing passes keep their dates
+- [x] Database: temporary role, temporary fee types (off everywhere, R0), dated periods, approve-then-pay flow, booking gate (migrations 0711, 0712; date rules and booking decision in src/lib/visitor-pass.ts with 9 tests). PAUSED here on Willem's instruction to fix the GoBook booking first; not checked yet: chairman approval against the finance guard, applicant emails
+- [ ] Visitor passes: database accepts a start date; the pass screen does not ask for it yet (passes without a date still run in hours as before)
 - [ ] Screens: Fees, sign-up choice, approvals, member "Request another period", visitor start date
 - [ ] Emails to applicant (approved please pay / declined): test copies to Willem first, nothing switched on
 - [ ] Tests, Riverside signed-in check, rollout reminder

@@ -225,7 +225,9 @@ const MAX_SYNC_ATTEMPTS = 30;
  * GoBook accepts -> the row becomes a GoBook booking. GoBook refuses -> the
  * booking is cancelled here and the member is told. Unreachable -> try again.
  */
-async function retryUnsynced(admin: any, serviceHeaders: Record<string, string>) {
+async function retryUnsynced(admin: any, internalSecret: string) {
+  if (!internalSecret) return { error: "The GoBook retry key is not set up" };
+  const serviceHeaders = { "Content-Type": "application/json", "x-internal-secret": internalSecret };
   const nowIso = new Date().toISOString();
   const { data: rows, error } = await admin.from("bookings")
     .select("id, club_id, club_member_id, opponent_member_id, court_id, date, start_time, end_time, guest_name, gobook_sync_attempts")
@@ -347,13 +349,23 @@ Deno.serve(async (req) => {
     // "retry_unsynced" are open to it.
     const cronHeader = req.headers.get("X-Cron-Secret") || req.headers.get("x-cron-secret");
     const cronSecret = Deno.env.get("CRON_SECRET") ?? "";
-    const legacyCron = !!cronSecret && cronHeader === cronSecret;
-    const managedCron = !legacyCron && authenticateCronRequest(req) === null;
-    const serviceMode = legacyCron || managedCron;
-    const serviceHeaders: Record<string, string> = { "Content-Type": "application/json" };
-    if (legacyCron) serviceHeaders["X-Cron-Secret"] = cronSecret;
-    else if (managedCron) serviceHeaders["Authorization"] = authHeader;
+    const internalHeader = req.headers.get("x-internal-secret");
+    let internalSecret = "";
+    const loadInternalSecret = async () => {
+      if (!internalSecret) {
+        const { data } = await admin.from("app_settings").select("value")
+          .eq("key", "gobook_retry_private_internal_secret").maybeSingle();
+        internalSecret = String(data?.value ?? "");
+      }
+      return internalSecret;
+    };
+    let serviceMode = (!!cronSecret && cronHeader === cronSecret)
+      || (!!internalHeader && internalHeader === (await loadInternalSecret()));
     const userRes = serviceMode ? null : (await admin.auth.getUser(jwt)).data;
+    // The managed hourly schedule signs in with its own credential.
+    if (!serviceMode && !userRes?.user && typeof authenticateCronRequest === "function" && authenticateCronRequest(req) === null) {
+      serviceMode = true;
+    }
     const user = serviceMode ? ({ id: "00000000-0000-0000-0000-000000000000" } as any) : userRes?.user;
     if (!user) return json({ error: "Not authenticated" }, 401);
 
@@ -361,7 +373,7 @@ Deno.serve(async (req) => {
     const action = String(payload.action ?? "");
     if (action === "retry_unsynced") {
       if (!serviceMode) return json({ error: "Forbidden" }, 403);
-      return json(await retryUnsynced(admin, serviceHeaders));
+      return json(await retryUnsynced(admin, await loadInternalSecret()));
     }
     if (serviceMode && action !== "book") return json({ error: "Forbidden" }, 403);
     const clubId = String(payload.club_id ?? "");

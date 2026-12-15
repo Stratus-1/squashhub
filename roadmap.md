@@ -634,3 +634,4 @@
 - [x] Committee emails also for visitor applications and visitor pass purchases (1/3/30-day), with "please approve" when the club requires pass approval (Willem, 15 Dec 2026)
 - [x] Committee emails (membership applications, visitor passes): Willem approved the test copies; switched on at all clubs 15 Dec 2026
 - [x] Fees page: move "Fee changes for <year>" log to the bottom, collapsed, with an open-log control (Willem, 15 Dec 2026)
+- [x] Possible peak no-shows / penalties list: show court name instead of court id, and the players of each booking (Willem, 15 Dec 2026)

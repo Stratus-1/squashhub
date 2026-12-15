@@ -6,6 +6,25 @@ import { supabase } from "@/integrations/supabase/client";
 import { Club } from "@/hooks/use-club";
 import { isPeakSlot } from "@/lib/peak-hours";
 
+/** The court's own name ("Court 3"), never its record number. */
+export function courtLabel(courtId: number | null | undefined, names: Record<string, string>): string {
+  const name = courtId == null ? "" : (names[String(courtId)] || "").trim();
+  return name || "Court";
+}
+
+/** Who was booked on the court: the member, plus the opponent or named guest. */
+export function bookingPlayers(
+  b: { club_member_id?: string | null; opponent_member_id?: string | null; guest_name?: string | null },
+  names: Record<string, string>,
+): string {
+  const list = [
+    b.club_member_id ? names[b.club_member_id] : "",
+    b.opponent_member_id ? names[b.opponent_member_id] : "",
+    !b.opponent_member_id ? (b.guest_name || "").trim() : "",
+  ].filter(Boolean);
+  return list.join(" & ");
+}
+
 /**
  * Possible no-shows: started peak bookings from the last 2 days (made after penalties
  * were switched on) with no penalty yet. Nothing is charged until an admin confirms.
@@ -21,7 +40,7 @@ export function PeakNoShowPanel({ club }: { club: Club }) {
       const since = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
       const today = new Date().toISOString().slice(0, 10);
       const [{ data: bookings }, { data: pens }] = await Promise.all([
-        supabase.from("bookings").select("id, date, start_time, court_id, club_member_id, guest_name, status, created_at")
+        supabase.from("bookings").select("id, date, start_time, court_id, club_member_id, opponent_member_id, guest_name, status, created_at")
           .eq("club_id", club.id).gte("date", since).lte("date", today).neq("status", "cancelled")
           .gte("created_at", c.peak_penalties_enabled_at).not("club_member_id", "is", null).limit(500),
         (supabase.from as any)("booking_penalties").select("id, booking_id, kind, amount, status, booking_date, booking_start, court_id, club_member_id")
@@ -33,13 +52,30 @@ export function PeakNoShowPanel({ club }: { club: Club }) {
         const d = new Date(`${b.date}T00:00:00`);
         return !done.has(b.id) && isPeakSlot(d, b.start_time, c) && new Date(`${b.date}T${b.start_time}`).getTime() <= now;
       });
-      return { candidates, penalties: pens || [] };
+      const memberIds = Array.from(new Set(
+        [...candidates.flatMap((b: any) => [b.club_member_id, b.opponent_member_id]), ...(pens || []).map((p: any) => p.club_member_id)]
+          .filter(Boolean),
+      )) as string[];
+      const [{ data: courts }, { data: members }] = await Promise.all([
+        supabase.from("courts").select("id, name").eq("club_id", club.id),
+        memberIds.length
+          ? supabase.from("club_members").select("id, name").eq("club_id", club.id).in("id", memberIds)
+          : Promise.resolve({ data: [] as any[] }),
+      ]);
+      const courtNames: Record<string, string> = Object.fromEntries((courts || []).map((x: any) => [String(x.id), x.name || ""]));
+      const memberNames: Record<string, string> = Object.fromEntries((members || []).map((x: any) => [x.id, x.name || ""]));
+      candidates.sort((a: any, b: any) => `${b.date} ${b.start_time}`.localeCompare(`${a.date} ${a.start_time}`)
+        || courtLabel(a.court_id, courtNames).localeCompare(courtLabel(b.court_id, courtNames)));
+      return { candidates, penalties: pens || [], courtNames, memberNames };
     },
   });
   if (!active) return null;
 
   const confirm = async (id: string) => {
-    if (!window.confirm("Confirm this member did not show? The no-show penalty will be charged to the original booker.")) return;
+    const b = (data?.candidates || []).find((x: any) => x.id === id);
+    const who = b ? bookingPlayers(b, data!.memberNames) : "";
+    const booker = b?.club_member_id ? data!.memberNames[b.club_member_id] : "";
+    if (!window.confirm(`Confirm ${who || "this member"} did not show? The no-show penalty will be charged to ${booker || "the original booker"}.`)) return;
     const { error } = await (supabase.rpc as any)("admin_confirm_booking_no_show", { _booking_id: id, _note: null });
     if (error) return toast.error(error.message);
     toast.success("No-show recorded");
@@ -66,7 +102,10 @@ export function PeakNoShowPanel({ club }: { club: Club }) {
         <div className="divide-y rounded-lg border">
           {data!.candidates.map((b: any) => (
             <div key={b.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
-              <span>{b.date} {String(b.start_time).slice(0, 5)} · Court {b.court_id}</span>
+              <span>
+                {b.date} {String(b.start_time).slice(0, 5)} · {courtLabel(b.court_id, data!.courtNames)}
+                {bookingPlayers(b, data!.memberNames) && <> · <span className="font-medium">{bookingPlayers(b, data!.memberNames)}</span></>}
+              </span>
               <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => confirm(b.id)}>Confirm no-show</Button>
             </div>
           ))}
@@ -79,7 +118,8 @@ export function PeakNoShowPanel({ club }: { club: Club }) {
             {data!.penalties.map((p: any) => (
               <div key={p.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
                 <span>
-                  {p.booking_date} {String(p.booking_start || "").slice(0, 5)} · Court {p.court_id} ·{" "}
+                  {p.booking_date} {String(p.booking_start || "").slice(0, 5)} · {courtLabel(p.court_id, data!.courtNames)} ·{" "}
+                  {p.club_member_id && data!.memberNames[p.club_member_id] ? <><span className="font-medium">{data!.memberNames[p.club_member_id]}</span> · </> : null}
                   {p.kind === "no_show" ? "No-show" : p.kind === "late_cancel" ? "Late cancel" : "Admin late cancel"} · {p.amount} · {p.status}
                 </span>
                 {p.status === "charged" && (

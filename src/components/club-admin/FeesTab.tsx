@@ -468,25 +468,6 @@ export function FeesTab({ clubId, tenantType = "club" }: { clubId: string; tenan
         </Card>
         )}
 
-        {seasonChanges.length > 0 && (
-          <Card className="p-3 mt-3 space-y-1.5">
-            <p className="text-xs font-semibold inline-flex items-center gap-1.5"><History className="w-3.5 h-3.5" />Fee changes for {feeSeason}</p>
-            {seasonChanges.map((c, i) => (
-              <div key={i} className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                <span>
-                  <span className="font-medium">{c.fee_name || "Fee"}</span>{" "}
-                  {c.change_kind === "added" && <>added at {money(Number(c.amount ?? 0))}</>}
-                  {c.change_kind === "removed" && <>removed</>}
-                  {c.change_kind === "changed" && <>{money(Number(c.previous_amount ?? 0))} → {money(Number(c.amount ?? 0))}</>}
-                </span>
-                <span className="text-muted-foreground">
-                  {new Date(c.changed_at).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" })}
-                  {c.changed_by_name ? ` · ${c.changed_by_name}` : ""}
-                </span>
-              </div>
-            ))}
-          </Card>
-        )}
       </div>
 
       {!isAssociation && <FamilyPackageCard clubId={clubId} />}
@@ -501,6 +482,34 @@ export function FeesTab({ clubId, tenantType = "club" }: { clubId: string; tenan
           <strong>Pro-rate:</strong> When enabled, self-registering members are charged a proportional fee based on months remaining.
         </p>
       </Card>
+
+        {seasonChanges.length > 0 && (
+          <Card className="p-3">
+          <details className="group">
+            <summary className="cursor-pointer list-none flex items-center justify-between gap-2 text-xs font-semibold [&::-webkit-details-marker]:hidden">
+              <span className="inline-flex items-center gap-1.5"><History className="w-3.5 h-3.5" />Fee changes for {feeSeason} ({seasonChanges.length})</span>
+              <span className="text-primary font-medium group-open:hidden">Open log</span>
+              <span className="text-primary font-medium hidden group-open:inline">Close log</span>
+            </summary>
+            <div className="mt-2 space-y-1.5">
+            {seasonChanges.map((c, i) => (
+              <div key={i} className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <span>
+                  <span className="font-medium">{c.fee_name || "Fee"}</span>{" "}
+                  {c.change_kind === "added" && <>added at {money(Number(c.amount ?? 0))}</>}
+                  {c.change_kind === "removed" && <>removed</>}
+                  {c.change_kind === "changed" && <>{money(Number(c.previous_amount ?? 0))} → {money(Number(c.amount ?? 0))}</>}
+                </span>
+                <span className="text-muted-foreground">
+                  {new Date(c.changed_at).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" })}
+                  {c.changed_by_name ? ` · ${c.changed_by_name}` : ""}
+                </span>
+              </div>
+            ))}
+            </div>
+          </details>
+          </Card>
+        )}
       </>
       )}
 

@@ -632,4 +632,5 @@
 - Not exercised: a real lengthened booking at a court.
 
 - [x] Committee emails also for visitor applications and visitor pass purchases (1/3/30-day), with "please approve" when the club requires pass approval (Willem, 15 Dec 2026)
-- [ ] Committee emails (membership applications, visitor passes): held until Willem approves the test copies (switch `membership_application_emails_live`)
+- [x] Committee emails (membership applications, visitor passes): Willem approved the test copies; switched on at all clubs 15 Dec 2026
+- [x] Fees page: move "Fee changes for <year>" log to the bottom, collapsed, with an open-log control (Willem, 15 Dec 2026)

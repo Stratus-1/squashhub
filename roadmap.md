@@ -630,3 +630,6 @@
 - [x] Cause found (Brian Paterson, Uitsig Court 4): switch's own timer kept the old end after the next slot was added
 - [x] Lights check re-sends the switch-on with the new end; tests
 - Not exercised: a real lengthened booking at a court.
+
+- [x] Committee emails also for visitor applications and visitor pass purchases (1/3/30-day), with "please approve" when the club requires pass approval (Willem, 15 Dec 2026)
+- [ ] Committee emails (membership applications, visitor passes): held until Willem approves the test copies (switch `membership_application_emails_live`)

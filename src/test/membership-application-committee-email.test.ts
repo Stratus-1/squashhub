@@ -38,3 +38,28 @@ describe("a new membership application emails the club committee", () => {
     expect(trigger).toMatch(/PERFORM public\._membership_application_email_committee\(NEW\.id\);\s+EXCEPTION WHEN OTHERS THEN/);
   });
 });
+
+const passSql = readFileSync(
+  join(__dirname, "../../drizzle/migrations/0698_visitor_pass_committee_emails.sql"),
+  "utf8",
+);
+
+describe("a visitor taking a pass emails the club committee", () => {
+  it("only once the pass is settled, and once per address per pass", () => {
+    expect(passSql).toContain("IF p.status NOT IN ('pending_approval', 'active') THEN RETURN 0; END IF;");
+    expect(passSql).toMatch(/AFTER INSERT OR UPDATE OF status ON public\.club_visitor_passes/);
+    expect(passSql).toMatch(/NOT EXISTS \(SELECT 1 FROM public\.email_outbox x[\s\S]{0,160}x\.ref_id = p\.id/);
+    expect(passSql).toContain("'membership_application_emails_live'");
+  });
+
+  it("asks club admins to approve only where the club requires pass approval", () => {
+    expect(passSql).toContain("(p.status = 'pending_approval') AS needs");
+    expect(passSql).toContain("WHEN t.needs AND t.approver THEN 'Visitor pass – please approve'");
+    expect(passSql).toContain("public.is_club_admin(cm.user_id, p.club_id)) AS approver");
+    expect(passSql).toContain("your club does not ask for visitor passes to be approved, so no action is needed");
+  });
+
+  it("an email failure never blocks the pass", () => {
+    expect(passSql).toMatch(/PERFORM public\._visitor_pass_email_committee\(NEW\.id\);\s+EXCEPTION WHEN OTHERS THEN/);
+  });
+});

@@ -26103,6 +26103,10 @@ export type Database = {
         }
         Returns: string
       }
+      _visitor_pass_email_committee: {
+        Args: { _pass_id: string; _test_email?: string }
+        Returns: number
+      }
       accept_tournament_invite: {
         Args: {
           p_accept: boolean

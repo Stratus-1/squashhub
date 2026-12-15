@@ -5034,6 +5034,20 @@
       "when": 1797342407327,
       "tag": "0718_mobile_availability_slot_light_fee",
       "breakpoints": true
+    },
+    {
+      "idx": 719,
+      "version": "7",
+      "when": 1797344927207,
+      "tag": "0719_league_number_accept_club_listed_inactive",
+      "breakpoints": true
+    },
+    {
+      "idx": 720,
+      "version": "7",
+      "when": 1797344959886,
+      "tag": "0720_league_number_accept_any_listed",
+      "breakpoints": true
     }
   ]
 }

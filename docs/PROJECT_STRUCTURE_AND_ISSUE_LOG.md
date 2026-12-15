@@ -6268,3 +6268,10 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 15 Dec 2026 — Member light price on Player availability slots
 - Migration 0718 patches only the slot JSON builder of `mobile_booking_availability` (anchored in-place replace with guards) to add `lightFeePerHour` and `currency`, using the existing `_booking_category_rule`, `club_peak_window` slot flag and club fallback, the same source as `booking_rules_for_member` + web `memberLightFeePerHour`. No new function, table, setting or screen; decisions, grants and authorization unchanged.
 - Eight isolated PostgreSQL tests pass, including slot-by-slot equality with the web price functions and a checksum match of the pre-change definition with the hosted one. Native Android code and a physical phone were not changed or tested.
+
+### League number refused at registration for players on no team sheet (15 Dec 2026)
+- Report: Magalan Pather (Uitsig, NSF0039, valid NSA member until 31 Mar 2027) got "No member found with that league number". Admin added him by hand (member 3914).
+- Cause: `nsa-sync-members` marks a roster row ACTIVE only when the player is on a team in this season's completed fixtures; everyone else becomes INACTIVE (398 of 1,441 Northerns rows). `lookup_member_by_league_number` and `claim_member_by_league_number` accepted ACTIVE rows only.
+- Owner rule: registration looks for reasons to register, not to refuse; league play is irrelevant to getting a login.
+- Fix: migrations 0719 (club-listed inactive only) then 0720 (final): both functions accept any roster number of an association linked to the club; the 0719 helper is dropped. A number already linked to another login is still refused. Roster sync and `user_state` unchanged.
+- Tests: `src/test/league-number-registration-db.test.ts` (6, disposable PostgreSQL). Live read-only lookup for Uitsig NSF0039 now returns his roster entry. No screen change, no publishing. Android Player: no change (web registration only).

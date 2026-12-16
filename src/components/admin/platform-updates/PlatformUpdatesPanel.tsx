@@ -60,7 +60,9 @@ export function PlatformUpdatesPanel() {
               <p className="text-sm font-medium truncate">{u.subject || u.name}</p>
               <p className="text-[11px] text-muted-foreground line-clamp-2">{htmlToText(u.body_html)}</p>
               <p className="text-[11px] text-muted-foreground mt-0.5">
-                {AUD_LABEL[u.audience_type] ?? u.audience_type}
+                {u.audience_type === "members" && (u.audience_club_ids ?? []).length
+                  ? `Members of ${u.audience_club_ids.length} chosen club${u.audience_club_ids.length === 1 ? "" : "s"}`
+                  : AUD_LABEL[u.audience_type] ?? u.audience_type}
                 {u.sent_at ? ` · posted ${new Date(u.sent_at).toLocaleString()} · ${u.sent_count}/${u.total_recipients}` : ""}
               </p>
             </button>

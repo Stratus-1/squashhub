@@ -8,7 +8,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.98.0";
 import { renderMerge, htmlToPlainText } from "../_shared/comms-render.ts";
 import { sendAppEmail } from "../_shared/send-app-email.ts";
-import { receivesMemberFeatureUpdate } from "../_shared/member-update-audience.ts";
+import { memberUpdateClubIds, receivesMemberFeatureUpdate } from "../_shared/member-update-audience.ts";
 import {
   PLATFORM_SIGNATURE_HTML,
   PLATFORM_EMAIL_FOOTER_HTML,
@@ -60,6 +60,9 @@ async function targetClubs(c: any): Promise<any[]> {
 
   if (c.audience_type === "clubs") {
     ids = (c.audience_club_ids ?? []) as string[];
+  } else if (c.audience_type === "members" && (c.audience_club_ids ?? []).length) {
+    // A member update may be narrowed to chosen clubs (in-app only, as always).
+    ids = c.audience_club_ids as string[];
   } else if (c.audience_type === "association") {
     const { data } = await admin
       .from("association_affiliated_clubs")
@@ -136,14 +139,18 @@ async function expandRecipients(c: any) {
 
   let rows: any[] = [];
   if (c.audience_type === "members") {
-    // Every active member with a login, across all clubs (in-app only).
+    // Every active member with a login (in-app only): all clubs, or only the
+    // clubs the update names.
+    const onlyClubs = memberUpdateClubIds(c.audience_club_ids);
     for (let from = 0; ; from += 1000) {
-      const { data } = await admin
+      let q = admin
         .from("club_members")
         .select("id,club_id,user_id,name,email,phone,role,status,whatsapp_opt_out,sms_opt_out")
         .not("user_id", "is", null)
         .eq("status", "active")
-        .neq("role", "visitor")
+        .neq("role", "visitor");
+      if (onlyClubs) q = q.in("club_id", onlyClubs);
+      const { data } = await q
         .order("id")
         .range(from, from + 999);
       rows.push(...(data ?? []));
@@ -259,6 +266,28 @@ Deno.serve(async (req) => {
     if (!channels.length) return json({ error: "No channels selected" }, 400);
     if (!String(campaign.body_html || "").replace(/<[^>]*>/g, "").trim()) {
       return json({ error: "This campaign has no message body" }, 400);
+    }
+
+    // Test copy: the update goes to one named person only (in-app) and the
+    // campaign stays a draft, so the real send still happens once.
+    const testMemberId = typeof body?.test_member_id === "string" ? body.test_member_id : null;
+    if (testMemberId) {
+      const { data: m } = await admin.from("club_members")
+        .select("id,club_id,user_id,name").eq("id", testMemberId).maybeSingle();
+      if (!m?.user_id) return json({ error: "Test recipient has no login" }, 400);
+      const vars = { action_label: String(campaign.action_label || ""), action_url: String(campaign.action_url || "") };
+      const actionUrl = renderMerge(campaign.action_url || "", vars);
+      const { error } = await admin.from("notifications").insert({
+        user_id: m.user_id,
+        club_member_id: m.id,
+        title: `[Test] ${renderMerge(campaign.subject || "Update from SquashHub", vars)}`,
+        message: htmlToPlainText(renderMerge(campaign.body_html || "", vars)).slice(0, 500),
+        type: "platform_update",
+        url: campaign.audience_type === "members" ? "/updates" : actionUrl.startsWith("/") ? actionUrl : "/club-admin?tab=updates",
+        data: { platform_campaign_id: campaignId, action_label: vars.action_label, action_url: actionUrl, once_up_notice: true, test: true },
+      });
+      if (error) return json({ error: error.message }, 500);
+      return json({ ok: true, test: true, recipients: 1 });
     }
 
     const { clubs, recipients } = await expandRecipients(campaign);

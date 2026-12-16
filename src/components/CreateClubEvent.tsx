@@ -14,7 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { CalendarPlus, CalendarOff, Pause, Play, Loader2, Users, Trash2, Check, X, ChevronRight, ChevronLeft, Pencil, Info, Send, LogOut } from "lucide-react";
+import { CalendarPlus, CalendarDays, CalendarOff, Pause, Play, Loader2, Users, Trash2, Check, X, ChevronRight, ChevronLeft, Pencil, Info, Send, LogOut } from "lucide-react";
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useAuth } from "@/contexts/AuthContext";
@@ -1925,9 +1925,12 @@ export function CreateClubEvent({ onClose, dashboardMember }: { onClose?: () => 
                       aria-label={`Open ${e.title}`}
                       className="min-w-0 flex-1 rounded-sm outline-none transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center gap-2">
                         <p className="text-sm font-medium truncate">{e.title}</p>
-                        <ChevronRight className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
+                        <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-primary/40 px-2 text-[10px] font-medium text-primary">
+                          <CalendarDays className="w-3.5 h-3.5" />
+                          Open
+                        </span>
                       </div>
                       <p className="text-xs text-muted-foreground">
                         {(() => {

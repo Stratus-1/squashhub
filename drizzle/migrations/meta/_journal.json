@@ -5118,6 +5118,13 @@
       "when": 1797465179461,
       "tag": "0730_visiting_player_in_app_event_invitations",
       "breakpoints": true
+    },
+    {
+      "idx": 731,
+      "version": "7",
+      "when": 1797465325774,
+      "tag": "0731_event_invitation_owner_null_guard",
+      "breakpoints": true
     }
   ]
 }

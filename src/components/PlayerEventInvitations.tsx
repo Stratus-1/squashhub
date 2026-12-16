@@ -5,15 +5,19 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useMemberContext } from "@/contexts/MemberContext";
+import { useClubContext } from "@/contexts/ClubContext";
 import { toast } from "sonner";
 import { format } from "date-fns";
+import { useEffect, useRef } from "react";
 
 export function PlayerEventInvitations({ memberId, eventId, instanceId, awayOnly = false, onResolved }: {
   memberId?: string | null; eventId?: string; instanceId?: string | null; awayOnly?: boolean; onResolved?: () => void;
 }) {
   const { activeMember } = useMemberContext();
+  const { club } = useClubContext();
   const selectedId = memberId || activeMember?.id;
   const qc = useQueryClient();
+  const resolved = useRef(false);
   const { data = [], isLoading, error } = useQuery({
     queryKey: ["player-event-invitations", selectedId, eventId, instanceId],
     queryFn: async () => {
@@ -37,11 +41,18 @@ export function PlayerEventInvitations({ memberId, eventId, instanceId, awayOnly
         qc.invalidateQueries({ queryKey: [key] });
       }
       toast.success(vars.status === "confirmed" ? "You're confirmed — see you there!" : "RSVP declined");
+      resolved.current = true;
       onResolved?.();
     },
     onError: (e: Error) => toast.error(e.message || "Could not update your RSVP"),
   });
-  const invitations = awayOnly ? data.filter(i => i.club_id !== (activeMember as any)?.club_id) : data;
+  useEffect(() => {
+    if (onResolved && !resolved.current && data.length > 0 && data.every(i => i.status === "confirmed" || i.status === "declined")) {
+      resolved.current = true;
+      onResolved();
+    }
+  }, [data, onResolved]);
+  const invitations = awayOnly ? data.filter(i => i.club_id !== club?.id) : data;
   if (!selectedId) return null;
   if (error) return <p className="text-xs text-destructive">Could not load your event invitations. Please try again.</p>;
   if (isLoading) return eventId ? <p className="text-xs text-muted-foreground">Loading your invitation…</p> : null;

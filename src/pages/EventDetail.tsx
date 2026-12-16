@@ -1,6 +1,7 @@
 import { PageHeader } from "@/components/PageHeader";
 import { EventVisitingPlayers } from "@/components/EventGuests";
 import { EventGuestRecordBook } from "@/components/EventGuestRecordBook";
+import { CreateClubEvent } from "@/components/CreateClubEvent";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -63,7 +64,7 @@ export default function EventDetail() {
       if (!id) return null;
       const { data, error } = await supabase
         .from("club_events")
-        .select("id,club_id,title,description,start_date,start_time,end_time,recurrence,event_type,status")
+        .select("*, club_event_courts(court_id)")
         .eq("id", id)
         .maybeSingle();
       if (error) throw error;
@@ -235,6 +236,8 @@ export default function EventDetail() {
             </p>
           ) : null}
         </Card>
+
+        <CreateClubEvent editEvent={event} />
 
         <Card className="p-4">
           <p className="text-sm font-semibold font-heading">Your reply</p>

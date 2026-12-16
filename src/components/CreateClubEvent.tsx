@@ -158,7 +158,7 @@ async function nextInstanceStatuses(eventIds: string[], memberIds?: string[]) {
   return out;
 }
 
-export function CreateClubEvent({ onClose, dashboardMember }: { onClose?: () => void; dashboardMember?: { memberId: string | null; userId: string | null } }) {
+export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClose?: () => void; dashboardMember?: { memberId: string | null; userId: string | null }; editEvent?: any }) {
   const { user } = useAuth();
   const { club } = useClubContext();
   const { activeMember, isAdmin } = useMemberContext();
@@ -1778,6 +1778,9 @@ export function CreateClubEvent({ onClose, dashboardMember }: { onClose?: () => 
       queryClient.invalidateQueries({ queryKey: ["club-event-rsvps-data"] });
       queryClient.invalidateQueries({ queryKey: ["club-event-my-rsvps"] });
       toast.success("Event updated!");
+      queryClient.invalidateQueries({ queryKey: ["club-event", editingEventId] });
+      queryClient.invalidateQueries({ queryKey: ["club-event-next-instance", editingEventId] });
+      queryClient.invalidateQueries({ queryKey: ["club-event-rsvp-counts", editingEventId] });
       setCreateOpen(false);
       setEditingEventId(null);
       resetForm();
@@ -1865,6 +1868,12 @@ export function CreateClubEvent({ onClose, dashboardMember }: { onClose?: () => 
 
   return (
     <div className="space-y-3">
+      {editEvent && (editEvent.created_by === user?.id || isAdmin) && (
+        <Button size="sm" variant="outline" onClick={() => startEdit(editEvent)}>
+          <Pencil className="w-3.5 h-3.5 mr-1.5" /> Edit event
+        </Button>
+      )}
+      {!editEvent && <>
       {!onClose && <EventLightsAttendancePrompt clubId={clubId} />}
       {!onClose && (
         <div className="flex items-center justify-between">
@@ -2115,16 +2124,6 @@ export function CreateClubEvent({ onClose, dashboardMember }: { onClose?: () => 
                         </Button>
                       )}
                       {(isCreator || isAdmin) && (
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-6 w-6"
-                          onClick={() => startEdit(e)}
-                        >
-                          <Pencil className="w-3 h-3 text-muted-foreground" />
-                        </Button>
-                      )}
-                      {(isCreator || isAdmin) && (
                         <AlertDialog onOpenChange={(o) => { if (o) setDeleteBookings(true); }}>
                           <AlertDialogTrigger asChild>
                             <Button size="icon" variant="ghost" className="h-6 w-6">
@@ -2186,6 +2185,7 @@ export function CreateClubEvent({ onClose, dashboardMember }: { onClose?: () => 
 
         </Card>
       )}
+      </>}
 
       {/* Create Event Dialog - Multi-step */}
       <Dialog open={createOpen} onOpenChange={(open) => { setCreateOpen(open); if (!open) resetForm(); }}>

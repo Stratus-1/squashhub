@@ -12,7 +12,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { InvoicePreviewDialog } from "./InvoicePreviewDialog";
 import { GenerateInvoicesDialog } from "./GenerateInvoicesDialog";
 import { ImportLeagueFeesDialog } from "./ImportLeagueFeesDialog";
-import { deletableRenewalInvoiceIds, splitRenewalInvoiceBatches } from "@/lib/finance/renewal-invoice-batches";
+import { chunkInvoiceIds, deletableRenewalInvoiceIds, splitRenewalInvoiceBatches } from "@/lib/finance/renewal-invoice-batches";
 
 interface Props { clubId: string }
 
@@ -136,23 +136,37 @@ export function RenewalInvoicesTab({ clubId }: Props) {
   };
 
   const [sendingAll, setSendingAll] = useState(false);
+  const [sendProgress, setSendProgress] = useState<{ done: number; total: number } | null>(null);
   const sendAll = async () => {
     const ids = sendableIds;
     if (!ids.length) return;
     setSendingAll(true);
-    let sent = 0, failed = 0, skipped = 0;
+    setSendProgress({ done: 0, total: ids.length });
+    let sent = 0, failed = 0, skipped = 0, stopped = 0;
+    // Small groups keep each request short; a group that fails is tried once more
+    // and never stops the rest of the run. Already-sent invoices are skipped by the sender.
+    const groups = chunkInvoiceIds(ids);
     try {
-      for (let i = 0; i < ids.length; i += 20) {
-        const { data, error } = await supabase.functions.invoke("send-renewal-invoices", { body: { ids: ids.slice(i, i + 20) } });
-        if (error) throw error;
-        const r = data as any;
-        sent += r.sent || 0; failed += r.failed || 0; skipped += r.skipped || 0;
+      for (const group of groups) {
+        let r: any = null;
+        for (let attempt = 0; attempt < 2 && !r; attempt++) {
+          try {
+            const { data, error } = await supabase.functions.invoke("send-renewal-invoices", { body: { ids: group } });
+            if (error) throw error;
+            r = data;
+          } catch {
+            if (attempt === 0) await new Promise((res) => setTimeout(res, 4000));
+          }
+        }
+        if (r) { sent += r.sent || 0; failed += r.failed || 0; skipped += r.skipped || 0; }
+        else stopped += group.length;
+        setSendProgress((p) => (p ? { ...p, done: Math.min(p.total, p.done + group.length) } : p));
       }
-      toast.success(`Sent ${sent}${failed ? `, ${failed} failed` : ""}${skipped ? `, ${skipped} skipped (no email)` : ""}`);
-    } catch (e: any) {
-      toast.error(e.message || "Send failed");
+      const summary = `Sent ${sent}${failed ? `, ${failed} failed` : ""}${skipped ? `, ${skipped} skipped (no email)` : ""}${stopped ? `, ${stopped} not confirmed – check the list and send again` : ""}`;
+      if (failed || stopped) toast.warning(summary); else toast.success(summary);
     } finally {
       setSendingAll(false);
+      setSendProgress(null);
       qc.invalidateQueries({ queryKey: ["renewal-invoices", clubId] });
     }
   };
@@ -273,7 +287,7 @@ export function RenewalInvoicesTab({ clubId }: Props) {
               <AlertDialogTrigger asChild>
                 <Button size="sm" variant="outline" className="gap-1.5 h-8" disabled={sendingAll || sendableIds.length === 0}>
                   {sendingAll ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-                  Send all {section === "new" ? "new" : "archived"} ({sendableIds.length})
+                  {sendProgress ? `Sending ${sendProgress.done} of ${sendProgress.total}…` : `Send all ${section === "new" ? "new" : "archived"} (${sendableIds.length})`}
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent>

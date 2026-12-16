@@ -54,3 +54,14 @@ describe("renewal invoice batches", () => {
     expect(deletableRenewalInvoiceIds(newInvoices)).toEqual(["new-pending"]);
   });
 });
+
+import { chunkInvoiceIds as chunkIds } from "./renewal-invoice-batches";
+describe("chunkInvoiceIds", () => {
+  it("sends every invoice exactly once, five at a time", () => {
+    const ids = Array.from({ length: 182 }, (_, i) => `id-${i}`);
+    const groups = chunkIds(ids);
+    expect(groups.every((g) => g.length <= 5)).toBe(true);
+    expect(groups.flat()).toEqual(ids);
+    expect(groups).toHaveLength(37);
+  });
+});

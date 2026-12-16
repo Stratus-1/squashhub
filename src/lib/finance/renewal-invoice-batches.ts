@@ -26,3 +26,11 @@ export function deletableRenewalInvoiceIds<T extends RenewalInvoiceBatchRow>(row
     .filter((row) => !row.paid && !row.invoice_email_sent_at)
     .map((row) => row.id);
 }
+
+/** Invoices are emailed a few at a time so one slow mail server reply cannot cut a long run short. */
+export const INVOICE_SEND_GROUP_SIZE = 5;
+export function chunkInvoiceIds(ids: string[], size = INVOICE_SEND_GROUP_SIZE): string[][] {
+  const groups: string[][] = [];
+  for (let i = 0; i < ids.length; i += size) groups.push(ids.slice(i, i + size));
+  return groups;
+}

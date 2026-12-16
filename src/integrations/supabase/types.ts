@@ -26193,6 +26193,19 @@ export type Database = {
         Args: { _club: string; _guest: string; _organiser: string }
         Returns: string
       }
+      _event_guest_statement_shares: {
+        Args: { _club: string; _organiser: string }
+        Returns: {
+          amount: number
+          created_at: string
+          guest_member_id: string
+          guest_name: string
+          home_club_name: string
+          id: string
+          label: string
+          occurrence_date: string
+        }[]
+      }
       _event_instance_invitees: {
         Args: { _instance_id: string }
         Returns: {

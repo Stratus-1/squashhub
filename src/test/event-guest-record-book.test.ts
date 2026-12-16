@@ -17,6 +17,11 @@ describe("visiting players' record book", () => {
     expect(s.balance).toBe(-25.85);
     expect(guestBalanceLabel(s.balance, money)).toBe("Owes R25.85");
   });
+  it("keeps Martin Banda's older R15.69 and newer R15.75 visitor shares together", () => {
+    const lines = [line("share", 15.69, "2026-12-11"), line("share", 15.75, "2026-12-16")];
+    expect(guestBookSummary(lines)).toEqual({ paid: 0, used: 31.44, balance: -31.44 });
+    expect(guestBalanceLabel(guestBookSummary(lines).balance, money)).toBe("Owes R31.44");
+  });
   it("shows an exactly used-up payment as settled", () => {
     expect(guestBalanceLabel(guestBookSummary([line("payment", 15.75, "2026-12-15"), line("share", 15.75, "2026-12-16")]).balance, money)).toBe("Settled");
   });

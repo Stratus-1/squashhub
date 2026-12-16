@@ -684,4 +684,4 @@
 - [x] NSA member refresh reads NSA's full member list (live, run 15 Dec 2026).
 - [ ] NSA refresh follow-ups awaiting Willem: automatic daily refresh; store SquashSA validity and sex; NSA administrator login for email/phone/validity date.
 - [x] Checked Uitsig email sending on 16 Dec: 45 renewal invoices sent (40 today, latest 13:22 SA), 168 pending (165 with email), zero failed; no queued/sending/failed paced outbox rows. Latest invoice run stopped on CPU time exceeded, not pacing; automatic send date remains 18 Dec. Read-only investigation, no emails sent or settings changed.
-- [ ] "Did you know? Lights on before your game" member update (16 Dec 2026): draft saved for Uitsig + Gordons Bay members, test copy in Willem's notifications; post only after Willem's OK.
+- [x] "Did you know? Lights on before your game" member update (16 Dec 2026): Willem approved; posted once to 195 distinct active member logins at Uitsig + Gordons Bay through the existing Updates inbox and notifications. No email/WhatsApp or booking/light changes; signed-in handset viewing remains untested.

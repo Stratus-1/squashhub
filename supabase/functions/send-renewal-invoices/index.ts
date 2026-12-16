@@ -7,6 +7,10 @@ import { buildInvoicePdf } from './invoice-pdf.ts'
 import { sendAppEmail } from '../_shared/send-app-email.ts'
 import { earlyBonusNote, recurringOffer } from './renewal-notes.ts'
 import { financialCaller, assertFinanceAdministrator } from '../_shared/chairman-finance.ts'
+import { authenticateCronRequest } from '../_shared/cron-auth.ts'
+
+const RUN_BUDGET_MS = 35_000
+const MAX_CONTINUATIONS = 60
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
@@ -20,10 +24,13 @@ Deno.serve(async (req) => {
   let testEmail: string | null = null
   // Set by the payment functions when a recurring payment has just become active.
   let confirmMandateId: string | null = null
+  // How many times the unattended job has already handed its remaining invoices on.
+  let continued = 0
   try {
     if (req.method === 'POST') {
       const body = await req.json().catch(() => ({}))
       if (Array.isArray(body?.ids)) onlyIds = body.ids
+      if (Number.isInteger(body?.continued) && body.continued > 0) continued = body.continued
       if (typeof body?.mandate_id === 'string' && /^[0-9a-f-]{36}$/i.test(body.mandate_id)) confirmMandateId = body.mandate_id
       if (typeof body?.test_email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.test_email.trim())) testEmail = body.test_email.trim().toLowerCase()
     }
@@ -39,6 +46,12 @@ Deno.serve(async (req) => {
   }
 
   const today = new Date().toISOString().slice(0, 10)
+  // The unattended send runs every hour so invoices held back by a club's email pace go out
+  // in the following hours; it only works during the day (09:00-19:59 Johannesburg).
+  if (!onlyIds && !confirmMandateId) {
+    const hourSA = new Date(Date.now() + 2 * 3600 * 1000).getUTCHours()
+    if (hourSA < 9 || hourSA >= 20) return new Response(JSON.stringify({ checked: 0, sent: 0, failed: 0, skipped: 0, waiting: 0, outside_hours: true }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
+  }
   let query = supabase
     .from('club_member_fee_payments')
     .select(`
@@ -50,6 +63,7 @@ Deno.serve(async (req) => {
       )
     `)
     .eq('paid', false)
+    .order('id')
     .limit(500)
   // A copy to another address (test/forward) may also be made of an already-sent, unpaid invoice.
   if (!testEmail && !confirmMandateId) query = query.eq('invoice_email_status', 'pending')
@@ -71,7 +85,8 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const userId = await financialCaller(req, supabase as any)
+    // The managed hourly schedule signs in with its own credential; everyone else as before.
+    const userId = authenticateCronRequest(req) === null ? null : await financialCaller(req, supabase as any)
     if (testEmail && (!userId || onlyIds?.length !== 1)) throw new Error('Test send needs a signed-in finance administrator and one invoice')
     if (userId) {
       if (!onlyIds?.length) throw new Error('Choose invoices for financial administration')
@@ -91,13 +106,22 @@ Deno.serve(async (req) => {
   const categoryCache = new Map<string, any>()
   const todaySA = new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10)
 
-  for (const r of rows ?? []) {
+  // One invoice takes about three seconds (PDF + mail server). A request that runs too long is
+  // cut off by the platform with nothing reported, so stop in good time and report what is left.
+  const startedAt = Date.now()
+  let remaining = 0
+  // Clubs whose mailbox has used this hour's allowance: their invoices stay unsent for a later hour.
+  const fullClubs = new Set<string>()
+  const waitingIds: string[] = []
+  for (const [index, r] of (rows ?? []).entries()) {
+    if (Date.now() - startedAt > RUN_BUDGET_MS) { remaining = (rows ?? []).length - index; break }
     const cm: any = r.club_members
     const club: any = cm?.clubs
     if ((!cm?.email && !testEmail) || !club) {
       skipped++
       continue
     }
+    if (fullClubs.has(cm.club_id) && !testEmail && !confirmMandateId) { waitingIds.push(r.id); continue }
 
     let secrets = clubSecretsCache.get(cm.club_id)
     if (!secrets) {
@@ -178,6 +202,7 @@ Deno.serve(async (req) => {
         templateName: 'membership-renewal-invoice',
         recipientEmail: testEmail || cm.email,
         clubId: cm.club_id,
+        waitForClubMailbox: !testEmail && !confirmMandateId,
         idempotencyKey: testEmail ? `renewal-invoice-test-${r.id}-${Date.now()}` : confirmMandateId ? `recurring-setup-${confirmMandateId}-${r.id}` : `renewal-invoice-${r.id}`,
         templateData: {
             memberName: cm.name,
@@ -207,6 +232,7 @@ Deno.serve(async (req) => {
           balance: active ? Number(r.amount) : undefined,
         },
       })
+      if (!sendResult.ok && sendResult.deferred) { fullClubs.add(cm.club_id); waitingIds.push(r.id); continue }
       if (!sendResult.ok) throw new Error(sendResult.error)
       // A test copy also hands its links back to the finance administrator who sent it, for checking.
       if (testEmail) { sent++; testLinks = { payNowUrl, recurringSetupUrl }; continue }
@@ -240,7 +266,26 @@ Deno.serve(async (req) => {
     }
   }
 
-  return new Response(JSON.stringify({ checked: rows?.length ?? 0, sent, failed, skipped, test_links: testLinks }), {
+  // Invoices an administrator asked to send now but which must wait for the club's email pace
+  // are released to the hourly send, so nobody has to press Send again.
+  if (waitingIds.length && onlyIds) {
+    const { error: relErr } = await supabase.from('club_member_fee_payments').update({ invoice_send_date: today })
+      .in('id', waitingIds).eq('invoice_email_status', 'pending').or(`invoice_send_date.is.null,invoice_send_date.gt.${today}`)
+    if (relErr) console.error('release to hourly send failed', relErr.message)
+  }
+
+  // The unattended send hands the rest to a fresh request, so one morning clears the queue.
+  // Only after real progress, and a bounded number of times, so it can never loop on its own.
+  if (remaining > 0 && !onlyIds && !testEmail && sent > 0 && continued < MAX_CONTINUATIONS) {
+    const next = fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/send-renewal-invoices`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}` },
+      body: JSON.stringify({ continued: continued + 1 }),
+    }).then((res) => res.body?.cancel()).catch((e) => console.error('continuation failed', (e as Error).message))
+    try { (globalThis as any).EdgeRuntime?.waitUntil?.(next) } catch (_) { /* best effort */ }
+  }
+
+  return new Response(JSON.stringify({ checked: rows?.length ?? 0, sent, failed, skipped, waiting: waitingIds.length, remaining, test_links: testLinks }), {
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     status: 200,
   })

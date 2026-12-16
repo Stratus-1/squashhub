@@ -1,6 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { EmailAPIError } from 'npm:@lovable.dev/email-js@0.1.0'
 import { sendTemplateEmail, renderTemplateEmail, injectHeader } from './transactional-email-templates/send-email.ts'
+import { CLUB_SMTP_VIA, clubSmtpHasRoom, clubSmtpSentLastHour } from './club-smtp-pace.ts'
 
 /**
  * Server-side app-email send used across this project's edge functions.
@@ -19,12 +20,18 @@ export interface SendAppEmailArgs {
   replyTo?: string
   /** Only delivered when the club sends via its own SMTP. */
   attachments?: { filename: string; content: Uint8Array; contentType?: string }[]
+  /**
+   * For emails that must come from the club's own mailbox (invoices with their PDF): when the
+   * club's hourly allowance is used nothing is sent and `deferred` is returned, so the caller
+   * sends it later; a refusal by the club's mail server is an error, not a platform send.
+   */
+  waitForClubMailbox?: boolean
 }
 
 export type SendAppEmailResult =
   | { ok: true; sent: true }
   | { ok: true; sent: false; reason: 'recipient_suppressed' }
-  | { ok: false; error: string; code?: string; rateLimited?: boolean; retryAfterSeconds?: number }
+  | { ok: false; error: string; code?: string; rateLimited?: boolean; retryAfterSeconds?: number; deferred?: boolean }
 
 /** Managed email API rate limits are transient — wait and retry a couple of times. */
 const MAX_RATE_LIMIT_RETRIES = 2
@@ -76,16 +83,23 @@ const ALLOWED_SMTP_PORTS = new Set([25, 465, 587, 2525])
 function escapeHtml(s: string) { return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!)) }
 const _unusedEscape = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!))
 
-/** Returns true when sent via club SMTP, false when the club has no SMTP configured. */
-async function trySendViaClubSmtp(args: SendAppEmailArgs): Promise<boolean> {
+/**
+ * 'sent' = delivered via club SMTP; 'none' = the club has no SMTP configured;
+ * 'full' = its mailbox has used this hour's allowance.
+ */
+async function trySendViaClubSmtp(args: SendAppEmailArgs): Promise<'sent' | 'none' | 'full'> {
   const { templateName, recipientEmail, templateData, clubId, replyTo, attachments } = args
-  if (!clubId || PLATFORM_TEMPLATES.has(templateName)) return false
+  if (!clubId || PLATFORM_TEMPLATES.has(templateName)) return 'none'
   const db = admin()
   const { data: secrets } = await db.from('club_secrets')
-    .select('smtp_host,smtp_port,smtp_user,smtp_pass,sender_name,sender_email').eq('club_id', clubId).maybeSingle()
-  if (!secrets?.smtp_host || !secrets?.smtp_user || !secrets?.smtp_pass || !secrets?.sender_email) return false
+    .select('smtp_host,smtp_port,smtp_user,smtp_pass,sender_name,sender_email,smtp_hourly_limit').eq('club_id', clubId).maybeSingle()
+  if (!secrets?.smtp_host || !secrets?.smtp_user || !secrets?.smtp_pass || !secrets?.sender_email) return 'none'
   const port = Number(secrets.smtp_port) || 587
-  if (!ALLOWED_SMTP_PORTS.has(port)) return false
+  if (!ALLOWED_SMTP_PORTS.has(port)) return 'none'
+  // Same pace as member notifications, one shared count. A failed count never holds an email back.
+  try {
+    if (!clubSmtpHasRoom(String(secrets.smtp_host), (secrets as any).smtp_hourly_limit, await clubSmtpSentLastHour(db, clubId))) return 'full'
+  } catch (e) { console.warn('club mailbox pace check failed', { message: (e as Error).message }) }
   const { data: club } = await db.from('clubs').select('name,email,email_signature_html,email_disclaimer').eq('id', clubId).maybeSingle()
   const r = await renderTemplateEmail(templateName, (templateData ?? {}) as Record<string, any>)
   const sig = club?.email_signature_html
@@ -112,22 +126,30 @@ async function trySendViaClubSmtp(args: SendAppEmailArgs): Promise<boolean> {
     replyTo: replyTo || club?.email || undefined,
     attachments: attachments?.map((a) => ({ filename: a.filename, content: a.content, contentType: a.contentType || 'application/pdf' })),
   })
-  return true
+  return 'sent'
 }
 
 export async function sendAppEmail(args: SendAppEmailArgs): Promise<SendAppEmailResult> {
   const { templateName, recipientEmail, templateData, idempotencyKey, clubId, replyTo } = args
 
   try {
-    if (await trySendViaClubSmtp(args)) {
-      await logSend({ club_id: clubId ?? null, template_name: templateName, recipient_email: recipientEmail, status: 'sent' })
+    const route = await trySendViaClubSmtp(args)
+    if (route === 'sent') {
+      await logSend({ club_id: clubId ?? null, template_name: templateName, recipient_email: recipientEmail, status: 'sent', metadata: { via: CLUB_SMTP_VIA } })
       return { ok: true, sent: true }
     }
+    // Over the hourly allowance: wait for the club mailbox when asked, otherwise use the platform sender.
+    if (route === 'full' && args.waitForClubMailbox) return { ok: false, deferred: true, error: 'Club mailbox hourly limit reached' }
   } catch (e) {
     const message = (e as Error).message
-    console.error('club SMTP send failed', { templateName, message })
-    await logSend({ club_id: clubId ?? null, template_name: templateName, recipient_email: recipientEmail, status: 'failed', error_message: `Club SMTP: ${message}` })
-    return { ok: false, error: `Club email (SMTP) failed: ${message}` }
+    await logSend({ club_id: clubId ?? null, template_name: templateName, recipient_email: recipientEmail, status: 'failed', error_message: `Club SMTP: ${message}`, metadata: { via: CLUB_SMTP_VIA } })
+    if (args.waitForClubMailbox) {
+      console.error('club SMTP send failed', { templateName, message })
+      return { ok: false, error: `Club email (SMTP) failed: ${message}` }
+    }
+    // Same rule as member notifications: the refusal is recorded and the email then goes
+    // out through the platform sender (attachments are not carried on that route).
+    console.error('club SMTP send failed, using platform sender', { templateName, message })
   }
 
   for (let attempt = 0; ; attempt++) {

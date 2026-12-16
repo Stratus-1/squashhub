@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.98.0";
-import { clubSmtpHourlyLimit } from "../_shared/club-smtp-pace.ts";
+import { clubSmtpHasRoom, clubSmtpSentLastHour } from "../_shared/club-smtp-pace.ts";
 import { checkDrawEmailPolicy } from '../_shared/draw-email-policy.ts'
 import { sendAppEmail } from '../_shared/send-app-email.ts'
 import { eventInvitationTarget, eventInvitationUrl } from '../_shared/event-invite.ts'
@@ -319,16 +319,7 @@ function htmlToPlainText(html: string): string {
 
 async function clubSmtpHourlyQuotaReached(cfg: ClubMail): Promise<boolean> {
   try {
-    const limit = clubSmtpHourlyLimit(cfg.smtpHost, cfg.hourlyLimit);
-    if (limit === null) return false; // club chose "No limit"
-    const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-    const { count } = await supabaseAdmin
-      .from("email_send_log")
-      .select("id", { count: "exact", head: true })
-      .eq("club_id", cfg.clubId)
-      .eq("template_name", "club-smtp")
-      .gte("created_at", since);
-    return (count ?? 0) >= limit;
+    return !clubSmtpHasRoom(cfg.smtpHost, cfg.hourlyLimit, await clubSmtpSentLastHour(supabaseAdmin, cfg.clubId));
   } catch (e) {
     console.warn("[email-notifications] hourly quota check failed", e);
     return false;

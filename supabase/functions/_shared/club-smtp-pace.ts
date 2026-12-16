@@ -23,3 +23,28 @@ export function clubSmtpHourlyLimit(host: string, saved: unknown): number | null
   if (n === 0) return null;
   return Math.floor(n);
 }
+
+/** Marks an email_send_log row as sent (or attempted) through the club's own mailbox. */
+export const CLUB_SMTP_VIA = "club-smtp";
+
+/** True while the club mailbox may still send this hour; false = send through the platform sender. */
+export function clubSmtpHasRoom(host: string, saved: unknown, sentLastHour: number): boolean {
+  const limit = clubSmtpHourlyLimit(host, saved);
+  return limit === null || sentLastHour < limit;
+}
+
+/**
+ * Emails the club mailbox handled in the last hour, whichever function sent them:
+ * notification rows (template "club-smtp") plus template emails such as invoices
+ * (metadata.via = "club-smtp"). One shared count keeps one allowance per club.
+ */
+// deno-lint-ignore no-explicit-any
+export async function clubSmtpSentLastHour(db: any, clubId: string, now = Date.now()): Promise<number> {
+  const since = new Date(now - 60 * 60 * 1000).toISOString();
+  const base = () => db.from("email_send_log").select("id", { count: "exact", head: true }).eq("club_id", clubId).gte("created_at", since);
+  const [a, b] = await Promise.all([
+    base().eq("template_name", CLUB_SMTP_VIA),
+    base().neq("template_name", CLUB_SMTP_VIA).eq("metadata->>via", CLUB_SMTP_VIA),
+  ]);
+  return (a.count ?? 0) + (b.count ?? 0);
+}

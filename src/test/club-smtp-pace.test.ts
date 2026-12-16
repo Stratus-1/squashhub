@@ -19,3 +19,35 @@ describe("club mailbox email pace", () => {
     expect(clubSmtpHourlyLimit("smtp.example.com", "abc")).toBe(100);
   });
 });
+
+import { clubSmtpHasRoom, clubSmtpSentLastHour } from "../../supabase/functions/_shared/club-smtp-pace";
+
+describe("one hourly allowance for all club emails", () => {
+  it("sends through the club mailbox until the allowance is used, then through SquashHub", () => {
+    expect(clubSmtpHasRoom("smtp.uitsigsquashclub.co.za", null, 99)).toBe(true);
+    expect(clubSmtpHasRoom("smtp.uitsigsquashclub.co.za", null, 100)).toBe(false);
+    expect(clubSmtpHasRoom("smtp.example.com", 50, 50)).toBe(false);
+  });
+  it("never moves a No limit club off its own mailbox", () => {
+    expect(clubSmtpHasRoom("smtp.gmail.com", 0, 5000)).toBe(true);
+  });
+  it("counts notifications and invoice emails together", async () => {
+    const rows = [
+      { template_name: "club-smtp", metadata: null },
+      { template_name: "club-smtp", metadata: null },
+      { template_name: "membership-renewal-invoice", metadata: { via: "club-smtp" } },
+      { template_name: "membership-renewal-invoice", metadata: {} }, // went through SquashHub
+    ];
+    const db = { from: () => {
+      let set = rows.slice();
+      const q: any = {
+        select: () => q, gte: () => q,
+        eq: (col: string, v: string) => { set = set.filter((r: any) => col === "club_id" ? true : col === "template_name" ? r.template_name === v : r.metadata?.via === v); return q; },
+        neq: (_c: string, v: string) => { set = set.filter((r) => r.template_name !== v); return q; },
+        then: (ok: (v: { count: number }) => unknown) => Promise.resolve({ count: set.length }).then(ok),
+      };
+      return q;
+    } };
+    expect(await clubSmtpSentLastHour(db, "club-1")).toBe(3);
+  });
+});

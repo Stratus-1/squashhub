@@ -142,7 +142,7 @@ export function RenewalInvoicesTab({ clubId }: Props) {
     if (!ids.length) return;
     setSendingAll(true);
     setSendProgress({ done: 0, total: ids.length });
-    let sent = 0, failed = 0, skipped = 0, stopped = 0;
+    let sent = 0, failed = 0, skipped = 0, stopped = 0, waiting = 0;
     // Small groups keep each request short; a group that fails is tried once more
     // and never stops the rest of the run. Already-sent invoices are skipped by the sender.
     const groups = chunkInvoiceIds(ids);
@@ -158,11 +158,11 @@ export function RenewalInvoicesTab({ clubId }: Props) {
             if (attempt === 0) await new Promise((res) => setTimeout(res, 4000));
           }
         }
-        if (r) { sent += r.sent || 0; failed += r.failed || 0; skipped += r.skipped || 0; }
+        if (r) { sent += r.sent || 0; failed += r.failed || 0; skipped += r.skipped || 0; waiting += r.waiting || 0; }
         else stopped += group.length;
         setSendProgress((p) => (p ? { ...p, done: Math.min(p.total, p.done + group.length) } : p));
       }
-      const summary = `Sent ${sent}${failed ? `, ${failed} failed` : ""}${skipped ? `, ${skipped} skipped (no email)` : ""}${stopped ? `, ${stopped} not confirmed – check the list and send again` : ""}`;
+      const summary = `Sent ${sent}${failed ? `, ${failed} failed` : ""}${waiting ? `, ${waiting} waiting for the club's hourly email limit – they go out automatically over the next hours` : ""}${skipped ? `, ${skipped} skipped (no email)` : ""}${stopped ? `, ${stopped} not confirmed – check the list and send again` : ""}`;
       if (failed || stopped) toast.warning(summary); else toast.success(summary);
     } finally {
       setSendingAll(false);

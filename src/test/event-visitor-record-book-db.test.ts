@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const migrations = [
   "drizzle/migrations/0727_event_visitor_record_book_links.sql",
   "drizzle/migrations/0728_event_guest_record_book_statement_history.sql",
+  "drizzle/migrations/0729_event_visitor_home_club_labels.sql",
 ].map((file) => readFileSync(file, "utf8"));
 const port = process.env.EVENT_VISITOR_RECORD_TEST_PORT;
 const suite = port ? describe : describe.skip;
@@ -41,7 +42,7 @@ suite("visitor-type invitees in the record book (disposable PostgreSQL)", () => 
 
       CREATE TABLE public.club_members(
         id uuid PRIMARY KEY, club_id uuid NOT NULL, name text NOT NULL, role text NOT NULL,
-        status text NOT NULL, user_id uuid, joined_at timestamptz NOT NULL DEFAULT now()
+        status text NOT NULL, user_id uuid, home_club_name text, joined_at timestamptz NOT NULL DEFAULT now()
       );
       CREATE TABLE public.club_events(
         id uuid PRIMARY KEY, club_id uuid NOT NULL, created_by uuid NOT NULL, title text NOT NULL,
@@ -100,12 +101,12 @@ suite("visitor-type invitees in the record book (disposable PostgreSQL)", () => 
         SELECT '${visitor}'::uuid
       $$;
 
-      INSERT INTO public.club_members(id, club_id, name, role, status, user_id) VALUES
-        ('${organiserMember}', '${club}', 'Misfits Doubles', 'member', 'active', '${organiserUser}'),
-        ('${visitor}', '${club}', 'Martin Banda', 'visitor', 'active', NULL),
-        ('${duplicateOne}', '${club}', 'Duplicate Visitor', 'visitor', 'active', NULL),
-        ('${duplicateTwo}', '${club}', 'Duplicate Visitor', 'visitor', 'active', NULL),
-        ('${outsidePlayer}', '22222222-2222-2222-2222-222222222222', 'Martin Rolfe', 'member', 'active', NULL);
+      INSERT INTO public.club_members(id, club_id, name, role, status, user_id, home_club_name) VALUES
+        ('${organiserMember}', '${club}', 'Misfits Doubles', 'member', 'active', '${organiserUser}', NULL),
+        ('${visitor}', '${club}', 'Martin Banda', 'visitor', 'active', NULL, 'Pretoria Country Club'),
+        ('${duplicateOne}', '${club}', 'Duplicate Visitor', 'visitor', 'active', NULL, NULL),
+        ('${duplicateTwo}', '${club}', 'Duplicate Visitor', 'visitor', 'active', NULL, NULL),
+        ('${outsidePlayer}', '22222222-2222-2222-2222-222222222222', 'Martin Rolfe', 'member', 'active', NULL, NULL);
       INSERT INTO public.club_events(id, club_id, created_by, title, light_fee_split, start_time, end_time, booked_by_member_id)
         VALUES ('${event}', '${club}', '${organiserUser}', 'Misfits Doubles', 'attendees', '16:30', '18:00', '${organiserMember}');
       INSERT INTO public.club_event_instances(id, event_id, instance_date)
@@ -147,7 +148,7 @@ suite("visitor-type invitees in the record book (disposable PostgreSQL)", () => 
     await sql`SELECT set_config('request.jwt.claim.sub', ${organiserUser}, false)`;
     const historical = await sql`SELECT * FROM public._event_guest_statement_shares(${club}, ${organiserUser})`;
     expect(historical).toHaveLength(1);
-    expect(historical[0]).toMatchObject({ id: oldCharge, guest_member_id: visitor, guest_name: "Martin Banda", label: "MisFits Doubles" });
+    expect(historical[0]).toMatchObject({ id: oldCharge, guest_member_id: visitor, guest_name: "Martin Banda", home_club_name: "Pretoria Country Club", label: "MisFits Doubles" });
     expect(Number(historical[0].amount)).toBe(15.69);
     expect(historical[0].occurrence_date.toISOString().slice(0, 10)).toBe("2026-12-11");
 
@@ -166,12 +167,12 @@ suite("visitor-type invitees in the record book (disposable PostgreSQL)", () => 
     expect(result.event_lights_settle).toMatchObject({ ok: true, payers: 2, visiting_players: 2, visiting_total: 31.5 });
 
     const shares = await sql`
-      SELECT guest_name, guest_member_id, guest_id, amount
+      SELECT guest_name, guest_member_id, guest_id, home_club_name, amount
       FROM public.club_event_light_guest_shares
       WHERE settlement_id IS NOT NULL ORDER BY guest_name
     `;
     expect(shares).toHaveLength(2);
-    expect(shares.find((row) => row.guest_name === "Martin Banda")).toMatchObject({ guest_member_id: visitor, guest_id: null });
+    expect(shares.find((row) => row.guest_name === "Martin Banda")).toMatchObject({ guest_member_id: visitor, guest_id: null, home_club_name: "Pretoria Country Club" });
     expect(shares.find((row) => row.guest_name === "Martin Rolfe")).toMatchObject({ guest_member_id: outsidePlayer, guest_id: guest });
     expect(shares.map((row) => Number(row.amount))).toEqual([15.75, 15.75]);
 

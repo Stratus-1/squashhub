@@ -10417,6 +10417,7 @@ export type Database = {
           shelly_door_pulse_ms: number | null
           shelly_server_url: string | null
           smtp_host: string | null
+          smtp_hourly_limit: number | null
           smtp_pass: string | null
           smtp_port: number | null
           smtp_user: string | null
@@ -10477,6 +10478,7 @@ export type Database = {
           shelly_door_pulse_ms?: number | null
           shelly_server_url?: string | null
           smtp_host?: string | null
+          smtp_hourly_limit?: number | null
           smtp_pass?: string | null
           smtp_port?: number | null
           smtp_user?: string | null
@@ -10536,6 +10538,7 @@ export type Database = {
           shelly_door_pulse_ms?: number | null
           shelly_server_url?: string | null
           smtp_host?: string | null
+          smtp_hourly_limit?: number | null
           smtp_pass?: string | null
           smtp_port?: number | null
           smtp_user?: string | null

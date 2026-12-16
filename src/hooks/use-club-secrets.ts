@@ -11,6 +11,8 @@ export interface ClubSecrets {
   smtp_pass?: string;
   sender_email?: string;
   sender_name?: string;
+  /** Club mailbox emails per hour: null = automatic, 0 = no limit. */
+  smtp_hourly_limit?: number | null;
   payment_gateway_secret_key?: string;
   payment_gateway_credentials?: Record<string, string>;
   shelly_auth_key?: string;

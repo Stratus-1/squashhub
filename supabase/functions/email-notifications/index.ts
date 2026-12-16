@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.98.0";
+import { clubSmtpHourlyLimit } from "../_shared/club-smtp-pace.ts";
 import { checkDrawEmailPolicy } from '../_shared/draw-email-policy.ts'
 import { sendAppEmail } from '../_shared/send-app-email.ts'
 import { eventInvitationTarget, eventInvitationUrl } from '../_shared/event-invite.ts'
@@ -184,6 +185,8 @@ interface ClubMail {
   disclaimer: string;
   clubName: string;
   clubLogoUrl: string;
+  /** club_secrets.smtp_hourly_limit: null = automatic, 0 = no limit. */
+  hourlyLimit: number | null;
 }
 
 async function resolveClubMail(userId: string, explicitClubId?: string | null): Promise<ClubMail | null> {
@@ -204,7 +207,7 @@ async function resolveClubMail(userId: string, explicitClubId?: string | null): 
     const [{ data: secrets }, { data: club }] = await Promise.all([
       supabaseAdmin
         .from("club_secrets")
-        .select("smtp_host,smtp_port,smtp_user,smtp_pass,sender_name,sender_email")
+        .select("smtp_host,smtp_port,smtp_user,smtp_pass,sender_name,sender_email,smtp_hourly_limit")
         .eq("club_id", clubId)
         .maybeSingle(),
       supabaseAdmin
@@ -229,6 +232,7 @@ async function resolveClubMail(userId: string, explicitClubId?: string | null): 
       disclaimer: String(club?.email_disclaimer || "").trim(),
       clubName: String(club?.name || "").trim(),
       clubLogoUrl: String(club?.logo_url || "").trim(),
+      hourlyLimit: (secrets as any).smtp_hourly_limit ?? null,
     };
   } catch (err) {
     console.warn("[resolveClubMail] failed", err);
@@ -313,21 +317,10 @@ function htmlToPlainText(html: string): string {
     .trim();
 }
 
-/**
- * Safe hourly send allowance for a club's own mailbox. Consumer Gmail and
- * Google Workspace start returning "421 4.3.0 Temporary System Problem" long
- * before their daily cap when messages are sent in a burst, so we pace club
- * mailboxes and spill the overflow to the platform sender.
- */
-function clubSmtpHourlyLimit(host: string): number {
-  const h = String(host || "").toLowerCase();
-  if (h.includes("gmail") || h.includes("google")) return 20;
-  if (h.includes("outlook") || h.includes("office365") || h.includes("hotmail")) return 30;
-  return 100;
-}
-
 async function clubSmtpHourlyQuotaReached(cfg: ClubMail): Promise<boolean> {
   try {
+    const limit = clubSmtpHourlyLimit(cfg.smtpHost, cfg.hourlyLimit);
+    if (limit === null) return false; // club chose "No limit"
     const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
     const { count } = await supabaseAdmin
       .from("email_send_log")
@@ -335,7 +328,7 @@ async function clubSmtpHourlyQuotaReached(cfg: ClubMail): Promise<boolean> {
       .eq("club_id", cfg.clubId)
       .eq("template_name", "club-smtp")
       .gte("created_at", since);
-    return (count ?? 0) >= clubSmtpHourlyLimit(cfg.smtpHost);
+    return (count ?? 0) >= limit;
   } catch (e) {
     console.warn("[email-notifications] hourly quota check failed", e);
     return false;

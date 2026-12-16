@@ -42,6 +42,8 @@ export function SettingsTab({ club, clubId }: { club: Club; clubId: string }) {
     smtp_port: "" as string | number,
     smtp_user: "",
     smtp_pass: "",
+    email_pace: "auto" as "auto" | "none" | "custom",
+    email_pace_per_hour: "" as string | number,
     email_signature_html: (club as any).email_signature_html || "",
     email_disclaimer: (club as any).email_disclaimer || "This email and any attachments are confidential and intended solely for the addressee. If you are not the intended recipient, please notify the sender and delete this email.",
   });
@@ -57,6 +59,8 @@ export function SettingsTab({ club, clubId }: { club: Club; clubId: string }) {
         smtp_port: secrets.smtp_port ?? "",
         smtp_user: secrets.smtp_user || "",
         smtp_pass: secrets.smtp_pass || "",
+        email_pace: (secrets.smtp_hourly_limit == null ? "auto" : secrets.smtp_hourly_limit === 0 ? "none" : "custom") as "auto" | "none" | "custom",
+        email_pace_per_hour: (secrets.smtp_hourly_limit ? secrets.smtp_hourly_limit : "") as string | number,
       }));
     }
   }, [secrets]);
@@ -75,6 +79,8 @@ export function SettingsTab({ club, clubId }: { club: Club; clubId: string }) {
       smtp_port: (secrets?.smtp_port ?? "") as string | number,
       smtp_user: secrets?.smtp_user || "",
       smtp_pass: secrets?.smtp_pass || "",
+      email_pace: (secrets?.smtp_hourly_limit == null ? "auto" : secrets?.smtp_hourly_limit === 0 ? "none" : "custom") as "auto" | "none" | "custom",
+      email_pace_per_hour: (secrets?.smtp_hourly_limit ? secrets?.smtp_hourly_limit : "") as string | number,
       email_signature_html: (club as any).email_signature_html || "",
       email_disclaimer: (club as any).email_disclaimer || "This email and any attachments are confidential and intended solely for the addressee. If you are not the intended recipient, please notify the sender and delete this email.",
     });
@@ -136,6 +142,12 @@ export function SettingsTab({ club, clubId }: { club: Club; clubId: string }) {
         email_disclaimer: form.email_disclaimer || null,
       } as any);
 
+      // Email pace: blank = automatic, 0 = no limit, N = per hour.
+      const paceNumber = Math.floor(Number(form.email_pace_per_hour));
+      if (form.email_pace === "custom" && !(paceNumber >= 1)) {
+        toast.error("Enter how many emails per hour, or choose Automatic or No limit");
+        return;
+      }
       // Save sensitive SMTP settings to club_secrets table
       await updateSecrets.mutateAsync({
         club_id: clubId,
@@ -145,6 +157,7 @@ export function SettingsTab({ club, clubId }: { club: Club; clubId: string }) {
         smtp_port: form.smtp_port === "" || form.smtp_port === 0 ? null : (parseInt(String(form.smtp_port)) || null),
         smtp_user: form.smtp_user || null,
         smtp_pass: form.smtp_pass || null,
+        smtp_hourly_limit: form.email_pace === "none" ? 0 : form.email_pace === "custom" ? paceNumber : null,
       } as any);
 
       toast.success("Settings saved");
@@ -465,6 +478,41 @@ export function SettingsTab({ club, clubId }: { club: Club; clubId: string }) {
               <div className="space-y-1">
                 <Label>SMTP Password</Label>
                 <Input type="password" value={form.smtp_pass} onChange={set("smtp_pass")} placeholder="SMTP password" />
+              </div>
+              <div className="space-y-1 md:col-span-2">
+                <Label htmlFor="email-pace">Pace bulk emails</Label>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <select
+                    id="email-pace"
+                    className="h-10 rounded-md border border-input bg-background px-3 text-sm sm:w-72"
+                    value={form.email_pace}
+                    onChange={(e) => setForm(p => ({ ...p, email_pace: e.target.value as "auto" | "none" | "custom" }))}
+                  >
+                    <option value="auto">Automatic (recommended)</option>
+                    <option value="custom">Set a number per hour</option>
+                    <option value="none">No limit – send immediately</option>
+                  </select>
+                  {form.email_pace === "custom" && (
+                    <div className="flex items-center gap-2">
+                      <Input
+                        type="number"
+                        min={1}
+                        className="w-28"
+                        aria-label="Emails per hour"
+                        value={form.email_pace_per_hour}
+                        onChange={(e) => setForm(p => ({ ...p, email_pace_per_hour: e.target.value }))}
+                        placeholder="100"
+                      />
+                      <span className="text-sm text-muted-foreground">emails per hour</span>
+                    </div>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {form.email_pace === "auto" && "Your mailbox sends up to 20 an hour for Gmail/Google, 30 for Outlook/Microsoft 365 and 100 for other mail servers."}
+                  {form.email_pace === "custom" && "Your mailbox sends up to this many emails an hour."}
+                  {form.email_pace === "none" && "Every email goes out from your mailbox straight away. Choose this only if your mail provider allows bulk sending."}
+                  {form.email_pace !== "none" && " Anything over the limit is still sent at once, from the SquashHub address with your club name and signature."}
+                </p>
               </div>
             </div>
             </EditLock>

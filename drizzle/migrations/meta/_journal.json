@@ -5062,6 +5062,13 @@
       "when": 1797352498988,
       "tag": "0722_door_opening_feeds_attendance_trial",
       "breakpoints": true
+    },
+    {
+      "idx": 723,
+      "version": "7",
+      "when": 1797419997512,
+      "tag": "0723_club_email_pace_setting",
+      "breakpoints": true
     }
   ]
 }

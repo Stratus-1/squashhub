@@ -48,6 +48,7 @@ const Events = lazy(() => import("./pages/Events"));
 const Tournaments = lazy(() => import("./pages/Tournaments"));
 const EventDetail = lazy(() => import("./pages/EventDetail"));
 const EventInvite = lazy(() => import("./pages/EventInvite"));
+const EventPay = lazy(() => import("./pages/EventPay"));
 const Auth = lazy(() => import("./pages/Auth"));
 const AuthCallback = lazy(() => import("./pages/AuthCallback"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
@@ -552,6 +553,8 @@ function AppRoutes() {
         <Route path="/events/:id" element={<CapabilityRoute capability="events"><EventDetail /></CapabilityRoute>} />
         <Route path="/event-invite/:token" element={<EventInvite />} />
         <Route path="/c/:subdomain/event-invite/:token" element={<EventInvite />} />
+        <Route path="/event-pay/:token" element={<EventPay />} />
+        <Route path="/c/:subdomain/event-pay/:token" element={<EventPay />} />
         <Route path="/tournaments" element={<CapabilityRoute capability="tournaments"><Tournaments /></CapabilityRoute>} />
         <Route path="/terms" element={<Terms />} />
         <Route path="/privacy" element={<Privacy />} />

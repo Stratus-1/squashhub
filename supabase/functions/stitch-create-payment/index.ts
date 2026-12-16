@@ -18,6 +18,7 @@ const STITCH_API_BASE = "https://api.stitch.money/v2";
 const PUBLIC_APP_ORIGIN = "https://www.squashhub.co.za";
 
 import { resolveInvoicePay } from "../_shared/invoice-pay.ts";
+import { GUEST_PAY_MAX, GUEST_PAY_MIN, guestPayAmount } from "../_shared/event-guest-pay.ts";
 import { routeTournamentToHost } from "../_shared/tournament-host-billing.ts";
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -39,6 +40,9 @@ Deno.serve(async (req) => {
       invite_token = null, invite_verify = null,
       // Step-by-Step organiser-made doubles: "partner" = pay my partner's fee, "both" = mine + partner's.
       pay_scope = null,
+      // Visiting event player (no sign-in): the organiser's private link is the proof and
+      // names the organiser's member account that receives the money.
+      guest_pay_token = null,
     } = body || {};
     let { club_id, club_member_id, amount, purpose, champ_registration_id = null, fee_ids = [] } = body || {};
 
@@ -48,8 +52,26 @@ Deno.serve(async (req) => {
     let inviteContext: any = null;
     let hostRouted = false;
     let sessionMeta: Record<string, unknown> | null = null;
+    let guestPay: { name: string; returnPath: string } | null = null;
 
-    if (invoice_id) {
+    if (guest_pay_token) {
+      if (!/^[a-f0-9]{64}$/.test(String(guest_pay_token))) return json({ error: "This payment link is not valid." }, 200);
+      const { data: ctx, error: ctxErr } = await admin.rpc("event_guest_pay_context", { p_token: String(guest_pay_token) });
+      if (ctxErr) { console.error("visiting player pay context error", ctxErr); return json({ error: "Could not check this payment link" }, 200); }
+      if (!ctx?.ok) return json({ error: ctx?.error || "This payment link is not valid." }, 200);
+      const want = guestPayAmount(amount);
+      if (want === null) return json({ error: `Enter an amount between R${GUEST_PAY_MIN} and R${GUEST_PAY_MAX}.` }, 200);
+      // Receiver, club and purpose come from the link; only the amount is the payer's choice.
+      inviteContext = { description: ctx.description };
+      club_id = ctx.club_id; club_member_id = ctx.club_member_id; amount = want;
+      purpose = "topup"; fee_ids = []; champ_registration_id = null;
+      userId = ctx.user_id || null;
+      sessionMeta = { event_guest_pay: {
+        guest_member_id: ctx.guest_member_id, organiser_user_id: ctx.organiser_user_id,
+        guest_name: ctx.guest_name, home_club_name: ctx.home_club_name,
+      } };
+      guestPay = { name: String(ctx.guest_name || "Visiting player"), returnPath: `/event-pay/${guest_pay_token}` };
+    } else if (invoice_id) {
       // Member, club, amount and the fee settled all come from the saved invoice, never the browser.
       const inv = await resolveInvoicePay(admin, String(invoice_id), String(invoice_token || ""));
       if (!inv.ok) return json({ error: inv.error }, 200);
@@ -235,14 +257,20 @@ Deno.serve(async (req) => {
     const clubSubdomain = String((club as any).subdomain || "").trim();
     // Public invite paths are not Stitch return destinations. Guest tournament
     // payments always use the proven club-specific `/my-account` contract.
-    const requestedReturnUrl = inviteContext
+    // A visiting player has no login, so he returns to his own balance page on the club's address.
+    const requestedReturnUrl = guestPay
+      ? clubAccountReturnUrl(clubSubdomain).replace(/\/my-account$/, guestPay.returnPath)
+      : inviteContext
       ? clubAccountReturnUrl(clubSubdomain)
       : return_url;
     const safeReturnUrl = sanitizeReturnUrl(requestedReturnUrl, clubSubdomain);
 
     // 2. Prefer Stitch's documented Payment Request flow. Unlike Express
     // payment-links, this hosted URL honours `redirect_uri` after success.
-    const payerName = (member.name || "Member").slice(0, 40).padEnd(3, " ");
+    // Visiting player: his own name on the payment, never the organiser's contact details.
+    const payerName = (guestPay?.name || member.name || "Member").slice(0, 40).padEnd(3, " ");
+    const payerEmail = guestPay ? undefined : member.email || undefined;
+    const payerPhone = guestPay ? undefined : member.phone || undefined;
     const safeReturnWithSession = safeReturnUrl;
     try {
       const request = await createPaymentRequestV2({
@@ -252,8 +280,8 @@ Deno.serve(async (req) => {
         method,
         merchantReference,
         payerName,
-        payerEmail: member.email || undefined,
-        payerPhone: member.phone || undefined,
+        payerEmail,
+        payerPhone,
         payerId: member.id,
         redirectUri: safeReturnWithSession,
       });
@@ -295,8 +323,8 @@ Deno.serve(async (req) => {
       amount: amountCents,
       currency: "ZAR",
       payerName,
-      payerPhoneNumber: member.phone || undefined,
-      payerEmailAddress: member.email || undefined,
+      payerPhoneNumber: payerPhone,
+      payerEmailAddress: payerEmail,
       merchantReference,
       // Express accepts the return destination in the CREATE body. This is the
       // shape the platform test-payment function uses and it is what makes the

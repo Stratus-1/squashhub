@@ -46,3 +46,23 @@ export const GUEST_PAYMENT_METHODS: Array<{ value: "cash" | "eft" | "other"; lab
   { value: "eft", label: "EFT" },
   { value: "other", label: "Other" },
 ];
+
+/** How a saved payment line is described; "card" is an online payment into the organiser's account. */
+export function guestPaymentMethodLabel(method?: string | null): string {
+  if (method === "card") return "Online";
+  return GUEST_PAYMENT_METHODS.find((m) => m.value === method)?.label || "Other";
+}
+
+export { GUEST_PAY_MAX, GUEST_PAY_MIN, guestPayAmount } from "../../../supabase/functions/_shared/event-guest-pay";
+
+/** Amount offered on the visiting player's page: what he owes, never below the minimum payment. */
+export function suggestedGuestPayAmount(balance: number, min = 10): number {
+  const owed = cents(balance) < 0 ? Math.abs(cents(balance)) / 100 : 0;
+  return Math.max(owed, min);
+}
+
+export function guestPayUrl(subdomain: string | null | undefined, token: string): string {
+  if (!/^[a-f0-9]{64}$/.test(token)) throw new Error("Invalid payment link");
+  if (subdomain && !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(subdomain)) throw new Error("Invalid club website");
+  return `https://${subdomain ? `${subdomain}.` : ""}squashhub.co.za/event-pay/${token}`;
+}

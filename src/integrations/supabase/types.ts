@@ -7453,6 +7453,49 @@ export type Database = {
           },
         ]
       }
+      club_event_guest_pay_links: {
+        Row: {
+          club_id: string
+          created_at: string
+          guest_member_id: string
+          id: string
+          organiser_user_id: string
+          token: string
+        }
+        ComputedFields: never
+        Insert: {
+          club_id: string
+          created_at?: string
+          guest_member_id: string
+          id?: string
+          organiser_user_id: string
+          token?: string
+        }
+        Update: {
+          club_id?: string
+          created_at?: string
+          guest_member_id?: string
+          id?: string
+          organiser_user_id?: string
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_event_guest_pay_links_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_event_guest_pay_links_guest_member_id_fkey"
+            columns: ["guest_member_id"]
+            isOneToOne: false
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_event_guest_payments: {
         Row: {
           amount: number
@@ -7466,6 +7509,7 @@ export type Database = {
           note: string | null
           organiser_user_id: string
           paid_on: string
+          stitch_session_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -7480,6 +7524,7 @@ export type Database = {
           note?: string | null
           organiser_user_id: string
           paid_on?: string
+          stitch_session_id?: string | null
         }
         Update: {
           amount?: number
@@ -7493,6 +7538,7 @@ export type Database = {
           note?: string | null
           organiser_user_id?: string
           paid_on?: string
+          stitch_session_id?: string | null
         }
         Relationships: [
           {
@@ -26143,6 +26189,10 @@ export type Database = {
       }
       _early_payment_bonus_due: { Args: { _fee: string }; Returns: number }
       _event_guest_can_manage: { Args: { _event_id: string }; Returns: boolean }
+      _event_guest_pay_target: {
+        Args: { _club: string; _guest: string; _organiser: string }
+        Returns: string
+      }
       _event_instance_invitees: {
         Args: { _instance_id: string }
         Returns: {
@@ -29159,6 +29209,12 @@ export type Database = {
       }
       event_guest_invite_status: { Args: { _event_id: string }; Returns: Json }
       event_guest_ledger: { Args: { _event_id: string }; Returns: Json }
+      event_guest_pay_context: { Args: { p_token: string }; Returns: Json }
+      event_guest_pay_link: {
+        Args: { _event_id: string; _guest_member_id: string }
+        Returns: Json
+      }
+      event_guest_pay_view: { Args: { p_token: string }; Returns: Json }
       event_guest_payment_add: {
         Args: {
           _amount: number

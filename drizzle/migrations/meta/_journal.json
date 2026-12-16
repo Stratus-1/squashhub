@@ -5083,6 +5083,13 @@
       "when": 1797460447265,
       "tag": "0725_event_visiting_player_record_book_super_admin_view",
       "breakpoints": true
+    },
+    {
+      "idx": 726,
+      "version": "7",
+      "when": 1797461012866,
+      "tag": "0726_event_visiting_player_pay_link",
+      "breakpoints": true
     }
   ]
 }

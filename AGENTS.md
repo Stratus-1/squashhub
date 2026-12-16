@@ -64,7 +64,6 @@
 ## Done checklist
 Boundaries preserved; invariants tested; web/PWA/native impact stated; retries safe; migrations + types synced; `ARCHITECTURE.md` updated for boundary changes.
 
-- Visiting event players pay online only through the organiser's private link: the once-off payment function's `guest_pay_token` branch takes receiver, club and purpose (top-up on the organiser's member account) from service-only `event_guest_pay_context`, only the bounded amount from the payer, and a session trigger writes the completed payment into the record book once; why: a no-login link must never choose the account credited, and real money must not be editable in the organiser's record.
 - Menu prefs apply after permission filtering (never grant access).
 - Dense tournament views use the display-only `TournamentInteractiveViewer`, gated by per-club `club_beta_features` rows set from Super Admin, never migration-seeded; why: one zoom behaviour, safe pilots.
 - Clean RR tracks drag-scroll (mouse pointer capture, native touch), excluding controls; why: navigation must never mutate data or block standings actions.

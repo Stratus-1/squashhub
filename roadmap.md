@@ -683,3 +683,4 @@
 - [x] NSF0039 linked to Magalan Pather (Uitsig member 3914).
 - [x] NSA member refresh reads NSA's full member list (live, run 15 Dec 2026).
 - [ ] NSA refresh follow-ups awaiting Willem: automatic daily refresh; store SquashSA validity and sex; NSA administrator login for email/phone/validity date.
+- [x] Checked Uitsig email sending on 16 Dec: 45 renewal invoices sent (40 today, latest 13:22 SA), 168 pending (165 with email), zero failed; no queued/sending/failed paced outbox rows. Latest invoice run stopped on CPU time exceeded, not pacing; automatic send date remains 18 Dec. Read-only investigation, no emails sent or settings changed.

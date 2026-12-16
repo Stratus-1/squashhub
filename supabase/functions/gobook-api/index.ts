@@ -283,6 +283,7 @@ async function retryUnsynced(admin: any, internalSecret: string) {
         body: JSON.stringify({
           action: "book", club_id: b.club_id, club_member_id: b.club_member_id, booking_date: b.date,
           court_id: b.court_id, start_time: hh(b.start_time), end_time: hh(b.end_time),
+          retry_booking_id: b.id,
           notes: [booker?.name, opponent?.name || b.guest_name].filter(Boolean).join(" v ").slice(0, 200),
         }),
       });
@@ -1102,10 +1103,14 @@ Deno.serve(async (req) => {
         const { data: capMember } = await admin.from("club_members").select("id, user_id").eq("id", String(payload.club_member_id)).eq("club_id", clubId).maybeSingle();
         if (capMember) {
           const { data: capClub } = await admin.from("clubs").select("peak_weekday_start, peak_weekday_end, peak_weekend_start, peak_weekend_end, peak_day_overrides, max_bookings_per_day, max_peak_bookings_per_day, peak_limit_off_same_day, booking_limit_off_same_day").eq("id", clubId).maybeSingle();
-          const { data: mine } = await admin.from("bookings").select("start_time, end_time, source, external_id, external_booker_name")
+          const { data: mine } = await admin.from("bookings").select("id, start_time, end_time, source, external_id, external_booker_name")
             .eq("club_id", clubId).eq("date", bookingDate).eq("status", "active")
             .or(`club_member_id.eq.${capMember.id},opponent_member_id.eq.${capMember.id}`);
-          const existing = (mine ?? []).filter((b: any) => b.source !== "club_event"
+          // Only the trusted retry worker may exclude its own already-held row.
+          // Browser-supplied retry IDs never relax the member's booking limits.
+          const retryBookingId = serviceMode ? String(payload.retry_booking_id ?? "") : "";
+          const existing = (mine ?? []).filter((b: any) => b.id !== retryBookingId
+            && b.source !== "club_event"
             && !/^(champ|sbs):/.test(String(b.external_id ?? ""))
             && !/^club championship/i.test(String(b.external_booker_name ?? "").trim()));
           const perm = async (p: string) => capMember.user_id

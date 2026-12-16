@@ -137,6 +137,13 @@ export function useUnreadNotificationsCount() {
 
       const linkedMemberIds = Array.from(new Set(linkedMembers.map((member) => member.id).filter(Boolean)));
 
+      let userNotices = supabase.from("notifications")
+        .select("id", { count: "exact", head: true })
+        .eq("read", false).eq("user_id", user.id)
+        .or("data->>app_silent.is.null,data->>app_silent.eq.false");
+      // Count user-addressed away-club rows too, but never count a linked row twice.
+      if (linkedMemberIds.length) userNotices = userNotices.or(`club_member_id.is.null,club_member_id.not.in.(${linkedMemberIds.join(",")})`);
+
       const [memberResult, legacyResult] = await Promise.all([
         linkedMemberIds.length > 0
           ? supabase
@@ -146,13 +153,7 @@ export function useUnreadNotificationsCount() {
               .in("club_member_id", linkedMemberIds)
               .or("data->>app_silent.is.null,data->>app_silent.eq.false")
           : Promise.resolve({ count: 0, error: null }),
-        supabase
-          .from("notifications")
-          .select("id", { count: "exact", head: true })
-          .eq("read", false)
-          .eq("user_id", user.id)
-          .is("club_member_id", null)
-          .or("data->>app_silent.is.null,data->>app_silent.eq.false"),
+        userNotices,
       ]);
 
       if (memberResult.error) throw memberResult.error;

@@ -1,6 +1,7 @@
 import { PageHeader } from "@/components/PageHeader";
 import { EventVisitingPlayers } from "@/components/EventGuests";
 import { EventGuestRecordBook } from "@/components/EventGuestRecordBook";
+import { PlayerEventInvitations } from "@/components/PlayerEventInvitations";
 import { CreateClubEvent } from "@/components/CreateClubEvent";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -9,12 +10,10 @@ import { SEO } from "@/components/SEO";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMemberContext } from "@/contexts/MemberContext";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { Loader2, Check, X } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { toast } from "sonner";
-import { useMemo } from "react";
 import { eventInvitationScope } from "@/lib/events/invitation-scope";
 import { fromExt } from "@/lib/supabase-ext";
 
@@ -31,13 +30,6 @@ type ClubEventRow = {
   status: string;
 };
 
-type RsvpRow = {
-  id: string;
-  event_id: string;
-  club_member_id: string;
-  status: string;
-};
-
 function localDate(date: string, time: string | null) {
   if (!date) return null;
   const d = new Date(`${date}T${(time || "00:00").slice(0, 5)}:00`);
@@ -49,14 +41,9 @@ export default function EventDetail() {
   const [searchParams] = useSearchParams();
   const addressedInstanceId = searchParams.get("instance");
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { user } = useAuth();
-  const { linkedMembers } = useMemberContext();
-
-  const memberIds = useMemo(
-    () => Array.from(new Set((linkedMembers || []).map((m: any) => m?.id).filter(Boolean))) as string[],
-    [linkedMembers]
-  );
+  const { activeMember } = useMemberContext();
+  const invitationMemberId = searchParams.get("member") || activeMember?.id;
 
   const { data: event, isLoading, error } = useQuery({
     queryKey: ["club-event", id],
@@ -94,21 +81,6 @@ export default function EventDetail() {
     enabled: !!id && !!event,
   });
 
-  const { data: rsvps = [] } = useQuery({
-    queryKey: ["club-event-rsvps-data", id, nextInstance?.id, memberIds.join(",")],
-    queryFn: async () => {
-      if (!id || memberIds.length === 0) return [] as RsvpRow[];
-      const scope = eventInvitationScope(nextInstance?.id);
-      const { data, error } = await fromExt(scope.table)
-        .select("id,club_member_id,status")
-        .eq(scope.column, scope.id || id)
-        .in("club_member_id", memberIds);
-      if (error) throw error;
-      return (data || []) as unknown as RsvpRow[];
-    },
-    enabled: !!id && !!event && memberIds.length > 0 && instanceLoaded && (event.recurrence === "once" || !!nextInstance),
-  });
-
   const { data: counts } = useQuery({
     queryKey: ["club-event-rsvp-counts", id, nextInstance?.id],
     queryFn: async () => {
@@ -126,22 +98,6 @@ export default function EventDetail() {
       };
     },
     enabled: !!id && !!event && instanceLoaded && (event.recurrence === "once" || !!nextInstance),
-  });
-
-  const respond = useMutation({
-    mutationFn: async ({ rsvpId, status }: { rsvpId: string; status: string }) => {
-      const { error } = await fromExt(eventInvitationScope(nextInstance?.id).table)
-        .update({ status, updated_at: new Date().toISOString() })
-        .eq("id", rsvpId);
-      if (error) throw error;
-    },
-    onSuccess: async (_d, vars) => {
-      await queryClient.invalidateQueries({ queryKey: ["club-event-rsvps-data"] });
-      await queryClient.invalidateQueries({ queryKey: ["club-event-rsvp-counts", id] });
-      await queryClient.invalidateQueries({ queryKey: ["club-event-my-rsvps"] });
-      toast.success(vars.status === "confirmed" ? "You're confirmed — see you there!" : "RSVP declined");
-    },
-    onError: (e: any) => toast.error(e?.message || "Failed to update your RSVP"),
   });
 
   if (isLoading) {
@@ -163,6 +119,7 @@ export default function EventDetail() {
         <SEO title="Event" path={id ? `/events/${id}` : "/events"} noIndex />
         <PageHeader title="Event" />
         <div className="px-4 mt-3 space-y-3">
+          {user && <PlayerEventInvitations memberId={invitationMemberId} eventId={id} instanceId={addressedInstanceId} />}
           <Card className="p-4 text-sm text-muted-foreground space-y-2">
             {!user ? (
               <>
@@ -180,11 +137,11 @@ export default function EventDetail() {
               </>
             ) : (
               <>
-                <p className="font-medium text-foreground">Event not found or not accessible</p>
+                <p className="font-medium text-foreground">Visiting another club?</p>
                 <p>
-                  This event belongs to a club your account isn't linked to. If you have
-                  memberships at more than one club, switch to the club that sent you the
-                  invite and open the link again.
+                  Your invitation above lets you reply without switching clubs.
+                  Other event details are available only to the host club. If no invitation
+                  appears, ask the organiser to check that you are on the invitation list.
                 </p>
               </>
             )}
@@ -239,58 +196,7 @@ export default function EventDetail() {
 
         <CreateClubEvent editEvent={event} />
 
-        <Card className="p-4">
-          <p className="text-sm font-semibold font-heading">Your reply</p>
-
-          {!user ? (
-            <div className="mt-2 text-sm text-muted-foreground">
-              <Link to="/auth" className="text-primary underline">Log in</Link> to reply.
-            </div>
-          ) : cancelled ? (
-            <p className="mt-2 text-xs text-muted-foreground">This event has been cancelled.</p>
-          ) : rsvps.length === 0 ? (
-            <p className="mt-2 text-xs text-muted-foreground">
-              You haven't been invited to this event.
-            </p>
-          ) : (
-            <div className="mt-3 space-y-2">
-              {rsvps.map((r) => {
-                const member = (linkedMembers || []).find((m: any) => m.id === r.club_member_id) as any;
-                const status = String(r.status || "").toLowerCase();
-                return (
-                  <div key={r.id} className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="text-xs font-medium">
-                      {member?.name || "You"}
-                      {status === "confirmed" || status === "declined" ? (
-                        <span className="ml-1.5 text-muted-foreground font-normal">
-                          · {status === "confirmed" ? "Confirmed" : "Declined"}
-                        </span>
-                      ) : null}
-                    </span>
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        variant={status === "confirmed" ? "default" : "outline"}
-                        disabled={respond.isPending}
-                        onClick={() => respond.mutate({ rsvpId: r.id, status: "confirmed" })}
-                      >
-                        <Check className="w-3.5 h-3.5 mr-1" /> Confirm
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant={status === "declined" ? "destructive" : "outline"}
-                        disabled={respond.isPending}
-                        onClick={() => respond.mutate({ rsvpId: r.id, status: "declined" })}
-                      >
-                        <X className="w-3.5 h-3.5 mr-1" /> {status === "confirmed" ? "Withdraw" : "Decline"}
-                      </Button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </Card>
+        <PlayerEventInvitations memberId={invitationMemberId} eventId={id} instanceId={addressedInstanceId} />
 
         <EventVisitingPlayers eventId={id} />
         <EventGuestRecordBook eventId={id} />

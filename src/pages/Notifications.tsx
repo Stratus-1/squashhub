@@ -101,7 +101,6 @@ export default function Notifications() {
           .from("notifications")
           .select("*")
           .eq("user_id", user.id)
-          .is("club_member_id", null)
           .or("data->>app_silent.is.null,data->>app_silent.eq.false")
           .order("created_at", { ascending: false })
           .limit(50),

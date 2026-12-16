@@ -5111,6 +5111,13 @@
       "when": 1797463190706,
       "tag": "0729_event_visitor_home_club_labels",
       "breakpoints": true
+    },
+    {
+      "idx": 730,
+      "version": "7",
+      "when": 1797465179461,
+      "tag": "0730_visiting_player_in_app_event_invitations",
+      "breakpoints": true
     }
   ]
 }

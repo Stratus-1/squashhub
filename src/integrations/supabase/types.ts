@@ -31184,6 +31184,33 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string[]
       }
+      my_event_invitation_reply: {
+        Args: {
+          _event_id: string
+          _instance_id: string
+          _member_id: string
+          _status: string
+        }
+        Returns: Json
+      }
+      my_event_invitations: {
+        Args: { _event_id?: string; _instance_id?: string; _member_id: string }
+        Returns: {
+          can_reply: boolean
+          club_id: string
+          club_name: string
+          description: string
+          end_time: string
+          event_date: string
+          event_id: string
+          guest_id: string
+          instance_id: string
+          invitation_member_id: string
+          start_time: string
+          status: string
+          title: string
+        }[]
+      }
       my_family_fees: { Args: { _club_member_id: string }; Returns: Json }
       my_observation_bookings: {
         Args: Record<PropertyKey, never>

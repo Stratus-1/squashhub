@@ -33,6 +33,7 @@ import { cn } from "@/lib/utils";
 import { format, addDays, addWeeks, addMonths, addYears } from "date-fns";
 import { Calendar as CalendarPicker } from "@/components/ui/calendar";
 import { Link } from "react-router-dom";
+import { PlayerEventInvitations } from "@/components/PlayerEventInvitations";
 
 const fromExt = (table: string) => (supabase as any).from(table);
 
@@ -1874,6 +1875,7 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
         </Button>
       )}
       {!editEvent && <>
+      {!onClose && <PlayerEventInvitations memberId={dashboardMember?.memberId} awayOnly />}
       {!onClose && <EventLightsAttendancePrompt clubId={clubId} />}
       {!onClose && (
         <div className="flex items-center justify-between">

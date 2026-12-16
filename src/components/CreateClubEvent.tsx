@@ -297,9 +297,9 @@ export function CreateClubEvent({ onClose, dashboardMember }: { onClose?: () => 
   const { data: members } = useQuery({
     queryKey: ["club-members-list", clubId],
     queryFn: async () => {
-      const { data, error } = await supabase.from("club_members").select("id, name, user_id").eq("club_id", clubId!).order("name");
+      const { data, error } = await supabase.from("club_members").select("id, name, user_id, role, home_club_name").eq("club_id", clubId!).order("name");
       if (error) throw error;
-      return (data || []) as { id: string; name: string | null; user_id: string | null }[];
+      return (data || []) as { id: string; name: string | null; user_id: string | null; role: string; home_club_name: string | null }[];
     },
     enabled: !!clubId,
   });
@@ -1859,6 +1859,9 @@ export function CreateClubEvent({ onClose, dashboardMember }: { onClose?: () => 
     !!form.title.trim() &&
     form.reserve_courts !== "" &&
     (form.reserve_courts === "no" || (form.court_ids.length > 0 && bookingLimit.ok));
+  const invitedVisitorMembers: EventGuestPlayer[] = (members || [])
+    .filter((m) => m.role === "visitor" && form.selected_member_ids.includes(m.id))
+    .map((m) => ({ memberId: m.id, name: m.name || "Visitor", clubName: m.home_club_name || "Visitor" }));
 
   return (
     <div className="space-y-3">
@@ -2629,7 +2632,13 @@ export function CreateClubEvent({ onClose, dashboardMember }: { onClose?: () => 
                 </div>
               )}
 
-              <EventGuestPicker clubId={clubId} guests={guestPlayers} onChange={setGuestPlayers} />
+              <EventGuestPicker
+                clubId={clubId}
+                guests={guestPlayers}
+                invitedMemberGuests={invitedVisitorMembers}
+                onChange={setGuestPlayers}
+                onRemoveInvitedMember={toggleSelectedMember}
+              />
 
               {/* Court Availability Warning */}
               {courtConflicts && courtConflicts.length > 0 && (

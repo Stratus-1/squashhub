@@ -44,16 +44,19 @@ export async function syncEventGuests(eventId: string, wanted: EventGuestPlayer[
 }
 
 /** Create/Edit Event: switch plus name search over players registered at other clubs. */
-export function EventGuestPicker({ clubId, guests, onChange }: {
+export function EventGuestPicker({ clubId, guests, invitedMemberGuests = [], onChange, onRemoveInvitedMember }: {
   clubId: string | null;
   guests: EventGuestPlayer[];
+  /** Visitor-type members already invited through the host club's ordinary member list. */
+  invitedMemberGuests?: EventGuestPlayer[];
   onChange: (next: EventGuestPlayer[]) => void;
+  onRemoveInvitedMember?: (memberId: string) => void;
 }) {
-  const [enabled, setEnabled] = useState(guests.length > 0);
+  const [enabled, setEnabled] = useState(guests.length > 0 || invitedMemberGuests.length > 0);
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
 
-  useEffect(() => { if (guests.length > 0) setEnabled(true); }, [guests.length]);
+  useEffect(() => { if (guests.length > 0 || invitedMemberGuests.length > 0) setEnabled(true); }, [guests.length, invitedMemberGuests.length]);
   useEffect(() => {
     const t = setTimeout(() => setQuery(text.trim()), 300);
     return () => clearTimeout(t);
@@ -71,6 +74,7 @@ export function EventGuestPicker({ clubId, guests, onChange }: {
 
   const chosen = useMemo(() => new Set(guests.map((g) => g.memberId)), [guests]);
   const open = results.filter((r) => !chosen.has(r.member_id));
+  const selectedVisitors = [...guests, ...invitedMemberGuests.filter((m) => !chosen.has(m.memberId))];
 
   return (
     <div className="rounded-lg border border-border p-3 space-y-2" data-testid="event-guest-picker">
@@ -84,7 +88,7 @@ export function EventGuestPicker({ clubId, guests, onChange }: {
         <Switch
           id="event-guests-switch"
           checked={enabled}
-          onCheckedChange={(v) => { setEnabled(v); if (!v) { onChange([]); setText(""); } }}
+          onCheckedChange={(v) => { setEnabled(v); if (!v) setText(""); }}
         />
       </div>
 
@@ -122,28 +126,31 @@ export function EventGuestPicker({ clubId, guests, onChange }: {
               )}
             </div>
           )}
-          {guests.length > 0 && (
-            <div className="space-y-1">
-              <p className="text-[11px] text-muted-foreground">Visiting players ({guests.length})</p>
-              {guests.map((g) => (
-                <div key={g.memberId} className="flex items-center justify-between gap-2 rounded-md bg-accent/50 px-2 py-1 text-xs">
-                  <span className="min-w-0 break-words">
-                    <span className="font-medium">{g.name}</span>
-                    <span className="text-muted-foreground"> – {g.clubName}</span>
-                  </span>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${g.name}`}
-                    className="shrink-0 rounded p-0.5 hover:bg-background"
-                    onClick={() => onChange(guests.filter((x) => x.memberId !== g.memberId))}
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
         </>
+      )}
+      {selectedVisitors.length > 0 && (
+        <div className="space-y-1" data-testid="event-guest-selected-list">
+          <p className="text-[11px] text-muted-foreground">Visiting players ({selectedVisitors.length})</p>
+          {selectedVisitors.map((g) => (
+            <div key={g.memberId} className="flex items-center justify-between gap-2 rounded-md bg-accent/50 px-2 py-1 text-xs">
+              <span className="min-w-0 break-words">
+                <span className="font-medium">{g.name}</span>
+                <span className="text-muted-foreground"> – {g.clubName}</span>
+              </span>
+              <button
+                type="button"
+                aria-label={`Remove ${g.name}`}
+                className="shrink-0 rounded p-0.5 hover:bg-background"
+                onClick={() => chosen.has(g.memberId)
+                  ? onChange(guests.filter((x) => x.memberId !== g.memberId))
+                  : onRemoveInvitedMember?.(g.memberId)}
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+          {!enabled && <p className="text-[11px] text-muted-foreground">Search is off. These players stay selected unless you remove them.</p>}
+        </div>
       )}
     </div>
   );

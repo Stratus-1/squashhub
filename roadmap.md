@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Home event titles open their event page; signed-in Misfits phone test opened MisFits Doubles and Martin's R15.75 record book without changing RSVP/organiser actions or event data.
 - [x] Direct member-booking grid names increased from 10px to 11px only; full-name wrapping and event/other labels unchanged. Signed-in Uitsig grid verified with computed 11px member labels and zero page errors; screen needs publishing, Android Player unchanged.
 - [x] Android finance invoice issue date: migration 0721 adds nullable `invoiceIssuedAt` to existing `fees` and `payerFees` only. Five isolated SQL tests cover timestamps/nulls, old fields/calculations, metadata and authorization. No UI, API, payment or fee-row changes; Android/Firebase consumption remains untested.
 - [x] Android persistent GoBook sync payloads: migration 0716 adds only status/error to both existing builders. Eight isolated SQL tests pass (both payloads, nulls, all old values/definitions, grants and authorization/filters); live readback confirms both fields and no retry counts/timestamps. No UI/new API or Android app changes; physical Android untested.

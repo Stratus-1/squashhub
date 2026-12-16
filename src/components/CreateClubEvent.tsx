@@ -27,11 +27,12 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { EventLightsAttendancePrompt } from "@/components/EventLightsAttendance";
 import { eventAlreadyHoldsSlot } from "@/lib/events/event-court-rebooking";
-import { dashboardEventVisible } from "@/lib/events/dashboard-visibility";
+import { dashboardEventDetailPath, dashboardEventVisible } from "@/lib/events/dashboard-visibility";
 import { EventGuestPicker, loadEventGuests, syncEventGuests, type EventGuestPlayer } from "@/components/EventGuests";
 import { cn } from "@/lib/utils";
 import { format, addDays, addWeeks, addMonths, addYears } from "date-fns";
 import { Calendar as CalendarPicker } from "@/components/ui/calendar";
+import { Link } from "react-router-dom";
 
 const fromExt = (table: string) => (supabase as any).from(table);
 
@@ -1919,8 +1920,15 @@ export function CreateClubEvent({ onClose, dashboardMember }: { onClose?: () => 
               <Card key={e.id}>
                 <CardContent className="p-3 space-y-2">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium truncate">{e.title}</p>
+                    <Link
+                      to={dashboardEventDetailPath(e.id)}
+                      aria-label={`Open ${e.title}`}
+                      className="min-w-0 flex-1 rounded-sm outline-none transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <div className="flex items-center gap-1">
+                        <p className="text-sm font-medium truncate">{e.title}</p>
+                        <ChevronRight className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
+                      </div>
                       <p className="text-xs text-muted-foreground">
                         {(() => {
                           const d = (recLabel && nextDates?.[e.id]) || e.start_date;
@@ -1931,7 +1939,7 @@ export function CreateClubEvent({ onClose, dashboardMember }: { onClose?: () => 
                         {" · "}{String(e.start_time).slice(0, 5)}–{String(e.end_time).slice(0, 5)}
                       </p>
                       {courtNames && <p className="text-[11px] text-muted-foreground">{courtNames}</p>}
-                    </div>
+                    </Link>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <Badge variant="secondary" className="text-[9px] capitalize">{e.event_type}</Badge>
                       {e.is_club_booking && <Badge variant="outline" className="text-[9px]">Club</Badge>}

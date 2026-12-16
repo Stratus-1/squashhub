@@ -1,3 +1,8 @@
+/** A dashboard event title always opens that event's own detail page. */
+export function dashboardEventDetailPath(eventId: string): string {
+  return `/events/${eventId}`;
+}
+
 /** Presentation only: event management and server permissions stay separate. */
 export function dashboardEventVisible(
   event: { id: string; allow_self_join?: boolean; created_by?: string },

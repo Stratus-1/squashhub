@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { dashboardEventVisible } from "@/lib/events/dashboard-visibility";
+import { dashboardEventDetailPath, dashboardEventVisible } from "@/lib/events/dashboard-visibility";
 
 const privateEvent = { id: "social", created_by: "organiser", allow_self_join: false };
 describe("member dashboard events", () => {
+  it("opens the tapped event's own detail page", () => {
+    expect(dashboardEventDetailPath("307d11f7-d778-4051-95f1-9599cc631ec6")).toBe("/events/307d11f7-d778-4051-95f1-9599cc631ec6");
+  });
   it("shows an open event to an uninvited member", () => {
     expect(dashboardEventVisible({ ...privateEvent, allow_self_join: true }, "member", "user", [])).toBe(true);
   });

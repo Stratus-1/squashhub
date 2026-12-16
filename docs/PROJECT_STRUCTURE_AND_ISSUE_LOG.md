@@ -1414,6 +1414,12 @@ using validated callback parameters. Never create or require one whitelist entry
 
 ## 4. Issue log
 
+### 16 Dec 2026 — Renewal generation count labels
+- Symptom: “Generate invoices (5)” looked like five invoices when five fee categories were selected.
+- Finding: the button displayed the selected fee-item count, not the estimated invoice count.
+- Fix: remove the ambiguous button count; show estimated invoices and separate selected category, league and national-body-fee counts, with a reminder that sent/paid invoices are skipped.
+- Guard: presentation only; selection, generation, invoice safeguards and sending remain unchanged.
+
 ### 2026-12-15 — Manual court lights incorrectly refused active administrators
 - **Symptom:** Manual switch-on returned “You need an active member account” for an administrator with an account.
 - **Finding:** The payer query ordered `club_members` by nonexistent `created_at` and discarded the read error; live schema has `joined_at` instead.

@@ -200,9 +200,20 @@ export function GenerateInvoicesDialog({ open, clubId, onClose, onConfirm, isPen
           </button>
           <span className="text-muted-foreground">
             <Info className="w-3 h-3 inline mr-1" />
-            <strong>{selected.size}</strong> fee{selected.size === 1 ? "" : "s"} · approx <strong>{totalLines}</strong> invoice line{totalLines === 1 ? "" : "s"}
+            Approx. <strong>{totalLines}</strong> invoice{totalLines === 1 ? "" : "s"}
+            {(["category", "league", "national"] as const).map(kind => {
+              const count = selectedItems.filter(item => item.kind === kind).length;
+              if (!count) return null;
+              const label = kind === "category" ? (count === 1 ? "category" : "categories")
+                : kind === "league" ? (count === 1 ? "league" : "leagues")
+                : (count === 1 ? "national body fee" : "national body fees");
+              return <span key={kind}> · <strong>{count}</strong> {label}</span>;
+            })}
           </span>
         </div>
+        <p className="text-[11px] text-muted-foreground">
+          Invoice count is an estimate. Already sent or paid invoices will be skipped.
+        </p>
 
         <div className="max-h-80 overflow-y-auto border rounded-md">
           {isLoading ? (
@@ -276,7 +287,7 @@ export function GenerateInvoicesDialog({ open, clubId, onClose, onConfirm, isPen
           <Button variant="outline" onClick={onClose} disabled={isPending}>Cancel</Button>
           <Button onClick={handleConfirm} disabled={isPending || selected.size === 0}>
             {isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-            Generate invoices ({selected.size})
+            Generate invoices
           </Button>
         </DialogFooter>
       </DialogContent>

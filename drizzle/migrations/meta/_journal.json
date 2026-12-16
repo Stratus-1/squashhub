@@ -5069,6 +5069,20 @@
       "when": 1797419997512,
       "tag": "0723_club_email_pace_setting",
       "breakpoints": true
+    },
+    {
+      "idx": 724,
+      "version": "7",
+      "when": 1797460408679,
+      "tag": "0724_event_visiting_player_record_book",
+      "breakpoints": true
+    },
+    {
+      "idx": 725,
+      "version": "7",
+      "when": 1797460447265,
+      "tag": "0725_event_visiting_player_record_book_super_admin_view",
+      "breakpoints": true
     }
   ]
 }

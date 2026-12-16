@@ -7453,6 +7453,64 @@ export type Database = {
           },
         ]
       }
+      club_event_guest_payments: {
+        Row: {
+          amount: number
+          club_id: string
+          created_at: string
+          guest_member_id: string
+          guest_name: string
+          home_club_name: string
+          id: string
+          method: string
+          note: string | null
+          organiser_user_id: string
+          paid_on: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          club_id: string
+          created_at?: string
+          guest_member_id: string
+          guest_name: string
+          home_club_name?: string
+          id?: string
+          method?: string
+          note?: string | null
+          organiser_user_id: string
+          paid_on?: string
+        }
+        Update: {
+          amount?: number
+          club_id?: string
+          created_at?: string
+          guest_member_id?: string
+          guest_name?: string
+          home_club_name?: string
+          id?: string
+          method?: string
+          note?: string | null
+          organiser_user_id?: string
+          paid_on?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_event_guest_payments_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_event_guest_payments_guest_member_id_fkey"
+            columns: ["guest_member_id"]
+            isOneToOne: false
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_event_guest_rsvps: {
         Row: {
           created_at: string
@@ -7645,6 +7703,7 @@ export type Database = {
           created_at: string
           event_id: string
           guest_id: string | null
+          guest_member_id: string | null
           guest_name: string
           home_club_name: string
           id: string
@@ -7660,6 +7719,7 @@ export type Database = {
           created_at?: string
           event_id: string
           guest_id?: string | null
+          guest_member_id?: string | null
           guest_name: string
           home_club_name: string
           id?: string
@@ -7674,6 +7734,7 @@ export type Database = {
           created_at?: string
           event_id?: string
           guest_id?: string | null
+          guest_member_id?: string | null
           guest_name?: string
           home_club_name?: string
           id?: string
@@ -29097,6 +29158,22 @@ export type Database = {
         Returns: Json
       }
       event_guest_invite_status: { Args: { _event_id: string }; Returns: Json }
+      event_guest_ledger: { Args: { _event_id: string }; Returns: Json }
+      event_guest_payment_add: {
+        Args: {
+          _amount: number
+          _event_id: string
+          _guest_member_id: string
+          _method?: string
+          _note?: string
+          _paid_on?: string
+        }
+        Returns: string
+      }
+      event_guest_payment_remove: {
+        Args: { _payment_id: string }
+        Returns: boolean
+      }
       event_guest_remove: { Args: { _guest_id: string }; Returns: undefined }
       event_guest_search: {
         Args: { _club_id: string; _q: string }

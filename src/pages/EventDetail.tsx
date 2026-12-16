@@ -1,5 +1,6 @@
 import { PageHeader } from "@/components/PageHeader";
 import { EventVisitingPlayers } from "@/components/EventGuests";
+import { EventGuestRecordBook } from "@/components/EventGuestRecordBook";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -289,6 +290,7 @@ export default function EventDetail() {
         </Card>
 
         <EventVisitingPlayers eventId={id} />
+        <EventGuestRecordBook eventId={id} />
 
         <Button variant="outline" onClick={() => navigate("/events")}>
           Back to events

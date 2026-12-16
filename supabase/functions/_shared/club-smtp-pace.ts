@@ -48,3 +48,15 @@ export async function clubSmtpSentLastHour(db: any, clubId: string, now = Date.n
   ]);
   return (a.count ?? 0) + (b.count ?? 0);
 }
+
+/**
+ * Emails carrying a PDF go out one at a time with a steady gap between their starts, so a
+ * club's mail server never sees a burst of large messages (it answers a burst with 421).
+ */
+export const ATTACHMENT_EMAIL_GAP_MS = 4000
+
+/** How long to wait before starting the next email with an attachment. */
+export function attachmentGapWaitMs(lastStartedAt: number | null, now: number, gapMs = ATTACHMENT_EMAIL_GAP_MS): number {
+  if (lastStartedAt == null) return 0
+  return Math.max(0, gapMs - (now - lastStartedAt))
+}

@@ -8,6 +8,7 @@ import { sendAppEmail } from '../_shared/send-app-email.ts'
 import { earlyBonusNote, recurringOffer } from './renewal-notes.ts'
 import { financialCaller, assertFinanceAdministrator } from '../_shared/chairman-finance.ts'
 import { authenticateCronRequest } from '../_shared/cron-auth.ts'
+import { attachmentGapWaitMs } from '../_shared/club-smtp-pace.ts'
 
 const RUN_BUDGET_MS = 35_000
 const MAX_CONTINUATIONS = 60
@@ -113,6 +114,8 @@ Deno.serve(async (req) => {
   // Clubs whose mailbox has used this hour's allowance: their invoices stay unsent for a later hour.
   const fullClubs = new Set<string>()
   const waitingIds: string[] = []
+  // Start of the previous email that carried a PDF, to keep a steady gap between them.
+  let lastAttachmentSendAt: number | null = null
   for (const [index, r] of (rows ?? []).entries()) {
     if (Date.now() - startedAt > RUN_BUDGET_MS) { remaining = (rows ?? []).length - index; break }
     const cm: any = r.club_members
@@ -197,6 +200,11 @@ Deno.serve(async (req) => {
         })
         attachments = [{ filename: `Invoice-${r.invoice_number || r.id}.pdf`, content: pdfBytes }]
       } catch (e) { console.error('invoice pdf failed', r.id, (e as Error).message) }
+      if (attachments) {
+        const wait = attachmentGapWaitMs(lastAttachmentSendAt, Date.now())
+        if (wait > 0) await new Promise((res) => setTimeout(res, wait))
+        lastAttachmentSendAt = Date.now()
+      }
       const sendResult = await sendAppEmail({
         attachments,
         templateName: 'membership-renewal-invoice',

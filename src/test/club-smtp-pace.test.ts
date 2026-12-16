@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clubSmtpHourlyLimit } from "../../supabase/functions/_shared/club-smtp-pace";
+import { attachmentGapWaitMs, clubSmtpHourlyLimit } from "../../supabase/functions/_shared/club-smtp-pace";
 
 describe("club mailbox email pace", () => {
   it("keeps the automatic allowance when the club has chosen nothing", () => {
@@ -49,5 +49,11 @@ describe("one hourly allowance for all club emails", () => {
       return q;
     } };
     expect(await clubSmtpSentLastHour(db, "club-1")).toBe(3);
+  });
+  it("starts emails with a PDF four seconds apart", () => {
+    expect(attachmentGapWaitMs(null, 10_000)).toBe(0);
+    expect(attachmentGapWaitMs(10_000, 11_000)).toBe(3000);
+    expect(attachmentGapWaitMs(10_000, 13_000)).toBe(1000);
+    expect(attachmentGapWaitMs(10_000, 15_000)).toBe(0);
   });
 });

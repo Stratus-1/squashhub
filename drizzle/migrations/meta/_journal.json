@@ -5167,6 +5167,20 @@
       "when": 1797518917920,
       "tag": "0737_mobile_booking_gate_uses_member_account_gate",
       "breakpoints": true
+    },
+    {
+      "idx": 738,
+      "version": "7",
+      "when": 1797519499156,
+      "tag": "0738_mobile_booking_started_slot_bookable",
+      "breakpoints": true
+    },
+    {
+      "idx": 739,
+      "version": "7",
+      "when": 1797519519955,
+      "tag": "0739_mobile_booking_started_slot_compare_fix",
+      "breakpoints": true
     }
   ]
 }

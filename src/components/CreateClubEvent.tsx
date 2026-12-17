@@ -1888,10 +1888,10 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
                   <Info className="w-3.5 h-3.5" />
                 </button>
               </PopoverTrigger>
-              <PopoverContent align="start" className="w-72 text-xs space-y-2">
+              <PopoverContent align="start" className="w-72 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto text-xs space-y-2">
                 <p className="font-semibold text-sm font-heading">What belongs here?</p>
                 <p className="text-muted-foreground">
-                  Club events are activities that need <strong>court bookings</strong> and an <strong>open invite</strong> to members. Typical examples:
+                  Create one-off or recurring activities with court bookings. Open them to club members or invite selected players. Typical examples:
                 </p>
                 <ul className="list-disc pl-4 space-y-1 text-muted-foreground">
                   <li>Weekly coaching or junior clinics</li>
@@ -1900,6 +1900,23 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
                   <li>Fitness or training sessions</li>
                   <li>Braai, prize-giving or AGM</li>
                 </ul>
+                <p className="font-semibold">Invite players from other clubs</p>
+                <p className="text-muted-foreground">
+                  In Edit event, turn on <strong>Include players from other clubs</strong>, search by name and add players. Keep searching to add more. Selected players stay listed even when you turn the search off; remove them individually if needed.
+                </p>
+                <p className="text-muted-foreground">
+                  Send invitations using the event's invitation controls. Visiting players can confirm or decline each event day from their own club login and in-app invitation, or through their private invitation link.
+                </p>
+                <p className="font-semibold">Visiting players' balances and payments</p>
+                <p className="text-muted-foreground">
+                  Tap <strong>Open</strong> on the event, then open the <strong>Visiting players' record book</strong>. The organiser records cash, EFT or other payments received and sees each player's light-fee shares and running balance across their events at this club. Super Admin can view it for checking; club admins and the Treasurer do not get access just because of their role.
+                </p>
+                <p className="text-muted-foreground">
+                  The record book alone does not change member accounts or the club's books. Visiting players' light-fee shares are charged to the organiser's member account for collection, not to the visiting player's own club account.
+                </p>
+                <p className="text-muted-foreground">
+                  The organiser can <strong>Send payment link by WhatsApp</strong> or <strong>Copy payment link</strong>. The player can view their balance and pay by card without signing in. Online payments go to the host club, credit the organiser's member account like a normal top-up, and appear automatically in the record book. Card fees follow the normal member top-up rules.
+                </p>
                 <p className="text-muted-foreground">
                   Club tournaments are <strong>not</strong> created here — set those up under Tournaments.
                 </p>

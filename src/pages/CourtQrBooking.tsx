@@ -8,6 +8,7 @@ import { rpcExt } from "@/lib/supabase-ext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { closedDayReason, counterBookingDates, openCourtSlots, type CounterDay } from "@/lib/bookings/counter-bookings";
 
 type Session = { token: string; name: string; hasLogin: boolean; daysAhead: number; today: string };
@@ -228,7 +229,6 @@ export default function CourtQrBooking() {
   const courtId = Number(params.get("court"));
   const time = params.get("time") || "";
   const picked: Picked | null = Number.isInteger(courtId) && courtId > 0 && /^\d{2}:\d{2}$/.test(time) ? { courtId, time } : null;
-  useEffect(() => { document.documentElement.classList.add("dark"); }, []);
   const { data: state, isLoading } = useQuery({
     queryKey: ["court-qr-booking-state", token],
     queryFn: async () => { const { data, error } = await rpcExt("court_qr_booking_state", { _display_token: token }); if (error) throw error; return data as { enabled: boolean }; },
@@ -244,7 +244,10 @@ export default function CourtQrBooking() {
       <div className="mx-auto max-w-xl space-y-4 p-4">
         <div className="flex items-center justify-between gap-2">
           <h1 className="flex items-center gap-2 text-xl font-extrabold"><CalendarDays className="h-5 w-5 text-accent" /> Make a booking</h1>
-          <Button asChild size="sm" variant="ghost" className="gap-1.5"><Link to={`/courts-display/${token}`}><ArrowLeft className="h-4 w-4" /> Court schedule</Link></Button>
+          <div className="flex items-center gap-1">
+            <ThemeToggle />
+            <Button asChild size="sm" variant="ghost" className="gap-1.5"><Link to={`/courts-display/${token}`}><ArrowLeft className="h-4 w-4" /> Court schedule</Link></Button>
+          </div>
         </div>
         {isLoading ? null : !state?.enabled ? (
           <p className="rounded-xl border border-border bg-card p-4 text-sm">Bookings from this page are not available. Please book in the SquashHub app.</p>

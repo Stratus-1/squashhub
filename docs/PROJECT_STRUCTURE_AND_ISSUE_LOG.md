@@ -6418,3 +6418,5 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - 17 Dec 2026: court display labels now show full player names (migration 0734, `court_display_board`); live CSIR board returns multi-word names. Display only.
 
 - 17 Dec 2026: court display page shows "Urgent queries: contact <name>, <phone>" from `clubs.court_display_contact_member_id` (migration 0735, returned by `court_display_board` as name + phone only; CSIR = Willem Pretorius, Uitsig = Gerhard Fourie); chooser on `CourtDisplayCard`; `FeedbackFab` hidden on `/courts-display/*`. Verified on both clubs' pages in preview; signed-in bubble hiding and the chooser save not exercised. Android Player: no impact.
+
+- 17 Dec 2026: court display and its booking page no longer force dark; they show the shared `ThemeToggle` (dark default, choice kept in `localStorage.theme`). Verified on the CSIR display: default dark, switch to light, kept after reload, back to dark.

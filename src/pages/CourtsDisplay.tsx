@@ -5,6 +5,7 @@ import { CalendarDays, Maximize } from "lucide-react";
 import { rpcExt } from "@/lib/supabase-ext";
 import { isPeakSlot, type PeakOverrides } from "@/lib/peak-hours";
 import { PeakTimeIndicator } from "@/components/PeakTimeIndicator";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 type Board = {
   club: {
@@ -80,7 +81,7 @@ function ClubMark({ logoUrl, name }: { logoUrl: string | null; name: string }) {
 export default function CourtsDisplay() {
   const { token = "" } = useParams();
   const [now, setNow] = useState(nowSast());
-  useEffect(() => { document.documentElement.classList.add("dark"); const prevOverflow = document.body.style.overflow; document.body.style.overflow = "hidden"; const i = setInterval(() => setNow(nowSast()), 30000); return () => { clearInterval(i); document.body.style.overflow = prevOverflow; }; }, []);
+  useEffect(() => { const prevOverflow = document.body.style.overflow; document.body.style.overflow = "hidden"; const i = setInterval(() => setNow(nowSast()), 30000); return () => { clearInterval(i); document.body.style.overflow = prevOverflow; }; }, []);
   const gridRef = useRef<HTMLDivElement>(null);
   const [gridH, setGridH] = useState(0);
   useEffect(() => {
@@ -128,6 +129,8 @@ export default function CourtsDisplay() {
             <div className="text-2xl sm:text-5xl font-extrabold tabular-nums text-accent md:text-6xl">{hhmm(now)}</div>
             <div className="text-xs uppercase tracking-widest text-muted-foreground">SAST</div>
           </div>
+          {/* Dark by default; anyone may switch, remembered on this device. */}
+          <ThemeToggle />
           <button aria-label="Full screen" className="shrink-0 p-2 text-muted-foreground hover:text-foreground" onClick={() => document.documentElement.requestFullscreen?.()}>
             <Maximize className="w-6 h-6" />
           </button>

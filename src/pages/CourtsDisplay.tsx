@@ -116,16 +116,16 @@ export default function CourtsDisplay() {
   const dateLabel = boardDate.toLocaleDateString("en-ZA", { weekday: "long", day: "numeric", month: "long" });
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-background text-foreground flex flex-col p-4 gap-3 select-none">
+    <div className="fixed inset-0 z-50 overflow-hidden bg-background text-foreground flex flex-col p-2 gap-2 sm:p-4 sm:gap-3 select-none">
       <header className="relative flex flex-col gap-1.5 overflow-hidden rounded-xl border border-border bg-card/60 px-3 py-2.5 sm:px-5 sm:py-3">
         <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-accent" />
-        <div className="flex items-center gap-3 sm:gap-4">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:flex-nowrap sm:gap-4">
           <ClubMark logoUrl={data.club.logo_url} name={data.club.name} />
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-xl sm:text-3xl font-extrabold tracking-tight md:text-4xl">{data.club.name}</h1>
-            <p className="truncate text-base text-muted-foreground md:text-lg">Court bookings · {dateLabel}</p>
+          <div className="min-w-0 flex-1 basis-[calc(100%-4rem)] sm:basis-0">
+            <h1 className="text-lg leading-tight sm:truncate sm:text-3xl font-extrabold tracking-tight md:text-4xl">{data.club.name}</h1>
+            <p className="text-xs text-muted-foreground sm:truncate sm:text-base md:text-lg">Court bookings · {dateLabel}</p>
           </div>
-          <div className="shrink-0 text-right">
+          <div className="ml-auto flex items-baseline gap-1.5 shrink-0 text-right sm:ml-0 sm:block">
             <div className="text-2xl sm:text-5xl font-extrabold tabular-nums text-accent md:text-6xl">{hhmm(now)}</div>
             <div className="text-xs uppercase tracking-widest text-muted-foreground">SAST</div>
           </div>
@@ -143,7 +143,7 @@ export default function CourtsDisplay() {
         )}
         {bookingState?.enabled ? (
           <div className="flex flex-col items-center gap-1.5">
-            <Link to={`/courts-display/${token}/book`} className="inline-flex items-center gap-2 rounded-lg bg-accent px-5 py-2 text-sm font-bold text-accent-foreground sm:text-base">
+            <Link to={`/courts-display/${token}/book`} className="inline-flex min-h-11 w-full justify-center items-center gap-2 rounded-lg bg-accent px-5 py-2 text-sm font-bold text-accent-foreground sm:w-auto sm:text-base">
               <CalendarDays className="h-5 w-5" /> Make a booking
             </Link>
             <p className="flex items-center justify-center gap-2 text-center text-xs font-semibold text-success-foreground sm:text-sm">
@@ -158,11 +158,12 @@ export default function CourtsDisplay() {
         )}
       </header>
 
-      <div ref={gridRef} className="flex-1 min-h-0 rounded-xl border border-border overflow-y-auto overflow-x-hidden">
-      <div className="flex h-full" style={{ minHeight: `calc(2.75rem + ${slots.length * MIN_ROW_PX}px)` }}>
-        <div className="w-16 shrink-0 flex flex-col border-r border-border">
+      <p className="text-center text-xs text-muted-foreground sm:hidden">Swipe across for more courts · scroll down for later slots</p>
+      <div ref={gridRef} role="region" aria-label="Court schedule grid" tabIndex={0} className="flex-1 min-h-0 rounded-xl border border-border overflow-auto">
+      <div className="flex h-full min-w-max sm:min-w-0 min-h-[var(--phone-grid-height)] sm:min-h-[var(--desktop-grid-height)]" style={{ "--phone-grid-height": `calc(2.75rem + ${slots.length * 44}px)`, "--desktop-grid-height": `calc(2.75rem + ${slots.length * MIN_ROW_PX}px)` } as React.CSSProperties}>
+        <div className="sticky left-0 z-30 w-12 sm:w-16 shrink-0 flex flex-col border-r border-border bg-background">
           {/* Spacer matching the court header row so hour labels line up with the booking grid. */}
-          <div aria-hidden className="sticky top-0 z-20 text-xl py-2 border-b border-border bg-muted/40 invisible">&nbsp;</div>
+          <div aria-hidden className="sticky top-0 z-20 h-11 border-b border-border bg-card">&nbsp;</div>
           <div className="flex-1 relative">
             {slots.map((h) => <div key={h} className="absolute left-0 right-0 text-sm leading-none text-muted-foreground px-1 pt-1" style={{ top: pct(h) }}>{hhmm(h)}</div>)}
             {/* End of the final slot, kept inside the frame so it's never clipped. */}
@@ -170,15 +171,15 @@ export default function CourtsDisplay() {
           </div>
         </div>
         {data.courts.map((c) => (
-          <div key={c.id} className="flex-1 flex flex-col min-w-0 border-r border-border last:border-r-0">
-            <div className="sticky top-0 z-20 text-center font-semibold text-xl py-2 border-b border-border bg-card truncate px-2">{c.name}</div>
+          <div key={c.id} className="w-36 min-w-36 shrink-0 sm:w-auto sm:shrink flex-1 flex flex-col sm:min-w-0 border-r border-border last:border-r-0">
+            <div className="sticky top-0 z-20 flex h-11 items-center justify-center text-center font-semibold text-sm sm:text-xl border-b border-border bg-card truncate px-2" title={c.name}>{c.name}</div>
             <div className="flex-1 relative">
               {data.bookings.filter((b) => b.court_id === c.id).map((b, i) => {
                 const s = toMin(b.start), e = toMin(b.end), live = now >= s && now < e, past = now >= e;
                 return (
-                  <div key={i} className={`absolute left-1 right-1 rounded-md px-2 py-1 overflow-hidden border flex items-center ${live ? "bg-primary text-primary-foreground border-primary" : past ? "bg-muted text-muted-foreground border-border opacity-60" : "bg-accent text-accent-foreground border-border"}`}
+                  <div key={i} title={b.label || "Booked"} className={`absolute left-1 right-1 rounded-md px-2 py-1 overflow-hidden border flex items-center ${live ? "bg-primary text-primary-foreground border-primary" : past ? "bg-muted text-muted-foreground border-border opacity-60" : "bg-accent text-accent-foreground border-border"}`}
                     style={{ top: pct(s), height: `calc(${((e - s) / span) * 100}% - 2px)` }}>
-                    <div className="text-base font-medium truncate">{b.label || "Booked"}</div>
+                    <div className="text-xs leading-tight font-medium line-clamp-2 sm:line-clamp-none sm:text-base sm:truncate">{b.label || "Booked"}</div>
                   </div>
                 );
               })}
@@ -192,7 +193,7 @@ export default function CourtsDisplay() {
                     title={`Open slot — click to book ${c.name} at ${hhmm(h)}`}
                     className={`${cls} group cursor-pointer border-success/40 bg-success/15 text-success-foreground transition-colors hover:bg-success/25 focus-visible:bg-success/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-success`} style={style}>
                     {peak}
-                    <span className="absolute inset-0 flex items-center justify-center gap-1 overflow-hidden px-1 text-[10px] font-semibold text-foreground sm:text-xs">
+                    <span className="absolute inset-0 flex items-center justify-center gap-1 overflow-hidden px-1 text-xs font-semibold text-foreground">
                       <CalendarDays aria-hidden className="hidden h-3 w-3 shrink-0 sm:block" /> Open
                     </span>
                   </Link>

@@ -699,4 +699,3 @@
 - [x] Visiting event players pay online into the organiser's member account (Willem 17 Dec 2026): organiser sends a private no-login link from the record book (WhatsApp / copy); the player sees his balance and pays by card (R10–R2,000) as a normal top-up on the organiser's account, card fee as for any member top-up; completed payments write themselves into the record book once and cannot be removed. Open: a real paid payment end to end, signed-in check of the record book buttons, publishing.
 
 - [ ] Member message "do not use the Play Store Android app yet" (Willem, 17 Dec 2026): draft given in chat; waiting for his OK and which clubs before sending.
-- [ ] Top-ups used up by 2027 invoices not yet due (17 Dec 2026): Alexis Rust repaired; Arnu van Reeuwyk R730, Andre de Beer R280, Wynand van den Heever R144, Danie Naude R30 wait for Willem's decision.

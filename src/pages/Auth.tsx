@@ -1,4 +1,7 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { listPublicClubs, type PublicClub } from "@/lib/public-clubs";
+import { clubSignInUrl } from "@/lib/session-handoff";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,8 +10,8 @@ import { Card } from "@/components/ui/card";
 import { SEO } from "@/components/SEO";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
-import { Eye, EyeOff, Building2 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Eye, EyeOff, Building2, Search } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { HCaptcha, verifyCaptchaToken, type HCaptchaHandle } from "@/components/HCaptcha";
 import shLogo from "@/assets/sh-logo.png";
@@ -19,6 +22,21 @@ export default function Auth() {
   const [showReset, setShowReset] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const captchaRef = useRef<HCaptchaHandle>(null);
+  // Members sign in at their own club. The form below is only for platform and
+  // association administrators, or when another page sent the user here to sign in.
+  const [params] = useSearchParams();
+  const [adminForm, setAdminForm] = useState(() => !!(params.get("redirectTo") || "").trim());
+  const [clubSearch, setClubSearch] = useState("");
+  const { data: clubs = [], isLoading: clubsLoading } = useQuery({ queryKey: ["public-clubs-sign-in"], queryFn: listPublicClubs });
+  const clubMatches = useMemo(() => {
+    const words = clubSearch.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const list = (clubs as PublicClub[]).filter((c) => !!c.subdomain);
+    if (!words.length) return list.slice(0, 40);
+    return list.filter((c) => {
+      const v = `${c.name || ""} ${c.subdomain || ""} ${c.address || ""}`.toLowerCase();
+      return words.every((w) => v.includes(w));
+    });
+  }, [clubs, clubSearch]);
 
   // Login form
   const [loginEmail, setLoginEmail] = useState("");
@@ -111,9 +129,11 @@ export default function Auth() {
           <p className="text-sm text-muted-foreground mt-1">Manage your club, leagues & players</p>
         </div>
 
+        {adminForm ? (
+          <>
         <Card className="p-6">
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Signing up or using Google? Find your club first via <Link to="/register-club" className="text-primary underline">Register</Link> so your account is linked to the right club.
+            For SquashHub and association administrators. Club members sign in at their own club.
           </p>
           <form onSubmit={handleLogin} className="space-y-4 mt-4">
             <div>
@@ -146,8 +166,50 @@ export default function Auth() {
             <Button type="button" variant="link" className="w-full text-sm" onClick={() => setShowReset(true)}>
               Forgot password?
             </Button>
+            <Button type="button" variant="ghost" className="w-full text-sm" onClick={() => setAdminForm(false)}>
+              Back to choose your club
+            </Button>
           </form>
         </Card>
+          </>
+        ) : (
+          <>
+        <Card className="p-4 space-y-3" data-testid="club-sign-in-chooser">
+          <div>
+            <p className="text-sm font-medium">Sign in at your club</p>
+            <p className="text-xs text-muted-foreground">Choose your club and you will sign in on its own page, with your email or Google as usual.</p>
+          </div>
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input aria-label="Search for your club" placeholder="Search club name or town..." value={clubSearch} onChange={(e) => setClubSearch(e.target.value)} className="pl-9" />
+          </div>
+          <div className="space-y-2 max-h-[45vh] overflow-y-auto overscroll-contain">
+            {clubsLoading && <p className="text-sm text-muted-foreground py-4 text-center">Loading clubs...</p>}
+            {!clubsLoading && clubMatches.length === 0 && (
+              <p className="text-sm text-muted-foreground py-4 text-center">No club matches that search. Try part of the name.</p>
+            )}
+            {clubMatches.map((c) => {
+              const url = clubSignInUrl(window.location.protocol, window.location.hostname, c.subdomain as string);
+              if (!url) return null;
+              return (
+                <a key={c.id} href={url} className="flex items-center gap-3 rounded-md border border-border p-2.5 hover:bg-muted/50">
+                  {c.logo_url ? (
+                    <img src={c.logo_url} alt="" className="h-8 w-8 rounded object-contain" />
+                  ) : (
+                    <div className="h-8 w-8 rounded bg-muted flex items-center justify-center"><Building2 className="h-4 w-4 text-muted-foreground" /></div>
+                  )}
+                  <span className="min-w-0 flex-1 text-sm font-medium truncate">{c.name}</span>
+                  <span className="text-xs text-primary shrink-0">Sign in</span>
+                </a>
+              );
+            })}
+          </div>
+          <Button type="button" variant="link" className="w-full text-xs" onClick={() => setAdminForm(true)}>
+            SquashHub or association administrator? Sign in here
+          </Button>
+        </Card>
+          </>
+        )}
 
         <Card className="mt-4 p-4 flex items-center justify-between gap-3">
           <div className="min-w-0">

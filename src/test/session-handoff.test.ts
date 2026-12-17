@@ -19,3 +19,15 @@ describe("root sign-in hands member to their club", () => {
     expect(isSafeSubdomain("evil.com/x")).toBe(false);
   });
 });
+
+import { clubSignInUrl } from "@/lib/session-handoff";
+describe("club sign-in address from the main page", () => {
+  it("sends a member to his club's own sign-in page on the live site", () => {
+    expect(clubSignInUrl("https:", "squashhub.co.za", "uit")).toBe("https://uit.squashhub.co.za/auth");
+    expect(clubSignInUrl("https:", "www.squashhub.co.za", "csir")).toBe("https://csir.squashhub.co.za/auth");
+  });
+  it("stays on the same address in preview and refuses unsafe club names", () => {
+    expect(clubSignInUrl("https:", "squashhub.lovable.app", "uit")).toBe("/auth?club=uit");
+    expect(clubSignInUrl("https:", "squashhub.co.za", "evil.example.com/x")).toBeNull();
+  });
+});

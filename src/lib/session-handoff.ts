@@ -44,3 +44,10 @@ export async function consumeSessionHandoff(): Promise<void> {
     // Fall back to the normal club sign-in page.
   }
 }
+
+/** Address of a club's own sign-in page, reached from the main SquashHub page. */
+export function clubSignInUrl(protocol: string, hostname: string, subdomain: string): string | null {
+  if (!isSafeSubdomain(subdomain)) return null;
+  const root = productionRootHost(hostname);
+  return root ? `${protocol}//${subdomain}.${root}/auth` : `/auth?club=${subdomain}`;
+}

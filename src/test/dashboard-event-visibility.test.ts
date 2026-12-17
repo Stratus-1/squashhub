@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dashboardEventDetailPath, dashboardEventVisible, eventInspectionInvitationOnly } from "@/lib/events/dashboard-visibility";
+import { dashboardEventDetailPath, dashboardEventVisible, eventInspectionInvitationOnly, ownEventInvitations } from "@/lib/events/dashboard-visibility";
 
 const privateEvent = { id: "social", created_by: "organiser", allow_self_join: false };
 describe("member dashboard events", () => {
@@ -41,5 +41,17 @@ describe("member dashboard events", () => {
   });
   it("waits for a selected club member before showing events", () => {
     expect(dashboardEventVisible({ ...privateEvent, allow_self_join: true }, null, "user", [])).toBe(false);
+  });
+  it("shows the selected profile's invitation once when another profile of the same person is also invited", () => {
+    const rows = [
+      { event_id: "doubles", instance_id: "fri", invitation_member_id: "adele", status: "invited" },
+      { event_id: "doubles", instance_id: "fri", invitation_member_id: "misfits", status: "declined" },
+    ];
+    expect(ownEventInvitations(rows, "misfits")).toEqual([rows[1]]);
+    expect(ownEventInvitations(rows, "adele")).toEqual([rows[0]]);
+  });
+  it("keeps an away invitation saved under the player's other club record", () => {
+    const rows = [{ event_id: "doubles", instance_id: "fri", invitation_member_id: "uitsig-visitor", status: "invited" }];
+    expect(ownEventInvitations(rows, "pcc-member")).toEqual(rows);
   });
 });

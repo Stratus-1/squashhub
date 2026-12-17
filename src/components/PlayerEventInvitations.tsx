@@ -8,6 +8,7 @@ import { useMemberContext } from "@/contexts/MemberContext";
 import { useClubContext } from "@/contexts/ClubContext";
 import { toast } from "sonner";
 import { format } from "date-fns";
+import { ownEventInvitations } from "@/lib/events/dashboard-visibility";
 import { useEffect, useRef } from "react";
 
 export function PlayerEventInvitations({ memberId, eventId, instanceId, awayOnly = false, onResolved }: {
@@ -52,7 +53,8 @@ export function PlayerEventInvitations({ memberId, eventId, instanceId, awayOnly
       onResolved();
     }
   }, [data, onResolved]);
-  const invitations = awayOnly ? data.filter(i => i.club_id !== club?.id) : data;
+  const scoped = ownEventInvitations(data, selectedId);
+  const invitations = awayOnly ? scoped.filter(i => i.club_id !== club?.id) : scoped;
   if (!selectedId) return null;
   if (error) return <p className="text-xs text-destructive">Could not load your event invitations. Please try again.</p>;
   if (isLoading) return eventId ? <p className="text-xs text-muted-foreground">Loading your invitation…</p> : null;

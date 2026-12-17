@@ -7,6 +7,8 @@
 // otherwise keeps nudging them (e.g. the recurring-payment prompt) even though
 // money is sitting in their wallet.
 //
+import { todayJohannesburg } from "./invoice-date.ts";
+
 // Idempotent by construction: it only touches fees that are still unpaid at
 // call time, and settlement is driven by the payment provider's once-off
 // finalisation which itself is guarded against double-processing.
@@ -34,6 +36,16 @@ export async function earmarkedLightsAmount(admin: any, clubMemberId: string): P
     if (pending || justSent) total += Number(r.amount) || 0;
   }
   return total;
+}
+
+/** True for a fee a top-up must not pay ahead on: invoice not yet due, or renewal period not started. */
+export function feeNotOwedYet(
+  fee: { invoice_issued_at?: string | null; invoice_due_date?: string | null; invoice_renewal_date?: string | null },
+  today: string,
+): boolean {
+  const day = (v?: string | null) => (v ? String(v).slice(0, 10) : "");
+  if (fee.invoice_issued_at && day(fee.invoice_due_date) > today) return true;
+  return day(fee.invoice_renewal_date) > today;
 }
 
 export async function autoSettleFeesFromTopup(
@@ -83,7 +95,7 @@ export async function autoSettleFeesFromTopup(
 
   const { data: unpaid, error } = await admin
     .from("club_member_fee_payments")
-    .select("id, fee_label, amount, fee_type")
+    .select("id, fee_label, amount, fee_type, invoice_issued_at, invoice_due_date, invoice_renewal_date")
     .eq("club_member_id", clubMemberId)
     .eq("paid", false)
     .order("created_at", { ascending: true });
@@ -109,7 +121,13 @@ export async function autoSettleFeesFromTopup(
     console.error("auto-settle: mandate lookup failed:", e);
   }
 
-  const fees = (unpaid || []).filter((f: any) => Number(f.amount) > 0);
+  // A top-up is spending money (courts, lights, bar). It never pays ahead on
+  // a fee that is not owed yet: an issued invoice before its due date, or a
+  // renewal for a period that has not started. Those fees stay whole, so the
+  // member's spending allowance (member_account_gate) keeps covering them and
+  // the top-up remains available to spend.
+  const today = todayJohannesburg();
+  const fees = (unpaid || []).filter((f: any) => Number(f.amount) > 0 && !feeNotOwedYet(f, today));
   if (!fees.length) return;
 
   const settledLabels: string[] = [];

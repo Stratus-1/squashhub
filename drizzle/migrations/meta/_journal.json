@@ -5195,6 +5195,20 @@
       "when": 1797541335847,
       "tag": "0741_event_typed_visitors_and_chosen_payer",
       "breakpoints": true
+    },
+    {
+      "idx": 742,
+      "version": "7",
+      "when": 1797541788831,
+      "tag": "0742_event_visitors_get_no_member_number",
+      "breakpoints": true
+    },
+    {
+      "idx": 743,
+      "version": "7",
+      "when": 1797541927102,
+      "tag": "0743_event_only_visitors_not_club_records",
+      "breakpoints": true
     }
   ]
 }

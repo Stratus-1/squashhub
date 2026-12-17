@@ -194,7 +194,7 @@ export function EventGuestPicker({ clubId, guests, invitedMemberGuests = [], pay
                 <Button type="button" size="sm" className="h-7 text-xs" onClick={addNewVisitor}>Add visitor</Button>
                 <Button type="button" size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { setAdding(false); setNewError(""); }}>Cancel</Button>
               </div>
-              <p className="text-[11px] text-muted-foreground">He shares in the light fees like any other player and can pay from a payment link. He gets no login and cannot book courts.</p>
+              <p className="text-[11px] text-muted-foreground">He shares in the light fees like any other player and can pay from a payment link. He is on this event only: not a club member or visitor, no member number, no login.</p>
             </div>
           ) : (
             <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => setAdding(true)}>

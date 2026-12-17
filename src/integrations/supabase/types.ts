@@ -7460,6 +7460,7 @@ export type Database = {
           created_at: string
           email: string | null
           guest_member_id: string
+          name: string | null
           phone: string | null
         }
         ComputedFields: never
@@ -7468,7 +7469,8 @@ export type Database = {
           club_id: string
           created_at?: string
           email?: string | null
-          guest_member_id: string
+          guest_member_id?: string
+          name?: string | null
           phone?: string | null
         }
         Update: {
@@ -7477,6 +7479,7 @@ export type Database = {
           created_at?: string
           email?: string | null
           guest_member_id?: string
+          name?: string | null
           phone?: string | null
         }
         Relationships: [
@@ -7485,13 +7488,6 @@ export type Database = {
             columns: ["club_id"]
             isOneToOne: false
             referencedRelation: "clubs"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "club_event_guest_contacts_guest_member_id_fkey"
-            columns: ["guest_member_id"]
-            isOneToOne: true
-            referencedRelation: "club_members"
             referencedColumns: ["id"]
           },
         ]
@@ -7528,13 +7524,6 @@ export type Database = {
             columns: ["club_id"]
             isOneToOne: false
             referencedRelation: "clubs"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "club_event_guest_pay_links_guest_member_id_fkey"
-            columns: ["guest_member_id"]
-            isOneToOne: false
-            referencedRelation: "club_members"
             referencedColumns: ["id"]
           },
         ]
@@ -7589,13 +7578,6 @@ export type Database = {
             columns: ["club_id"]
             isOneToOne: false
             referencedRelation: "clubs"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "club_event_guest_payments_guest_member_id_fkey"
-            columns: ["guest_member_id"]
-            isOneToOne: false
-            referencedRelation: "club_members"
             referencedColumns: ["id"]
           },
         ]
@@ -7697,20 +7679,6 @@ export type Database = {
             columns: ["event_id"]
             isOneToOne: false
             referencedRelation: "club_events"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "club_event_guests_guest_member_id_fkey"
-            columns: ["guest_member_id"]
-            isOneToOne: false
-            referencedRelation: "club_members"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "club_event_guests_paid_by_member_id_fkey"
-            columns: ["paid_by_member_id"]
-            isOneToOne: false
-            referencedRelation: "club_members"
             referencedColumns: ["id"]
           },
         ]

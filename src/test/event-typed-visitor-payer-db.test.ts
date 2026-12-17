@@ -4,7 +4,11 @@ import { readFileSync } from "node:fs";
 
 // Rules (Willem, 17 Dec 2026): an organiser may add a visitor by name, cell number and email;
 // he shares in the light fees; one of the event's invitees may be chosen to pay for him.
-const migration = readFileSync("drizzle/migrations/0741_event_typed_visitors_and_chosen_payer.sql", "utf8");
+// He is on the event only: never a club member or club visitor, and he gets no member number.
+const migrations = [
+  "drizzle/migrations/0741_event_typed_visitors_and_chosen_payer.sql",
+  "drizzle/migrations/0743_event_only_visitors_not_club_records.sql",
+].map((file) => readFileSync(file, "utf8"));
 const port = process.env.EVENT_TYPED_VISITOR_TEST_PORT;
 const suite = port ? describe : describe.skip;
 
@@ -106,22 +110,22 @@ suite("typed-in event visitors and a chosen payer (disposable PostgreSQL)", () =
       INSERT INTO public.club_event_guests(id, club_id, event_id, guest_member_id, guest_name, home_club_name)
         VALUES ('${rolfeGuest}', '${club}', '${event}', '${rolfe}', 'Martin Rolfe', 'Glenwood');
     `);
-    await sql.unsafe(migration);
+    for (const migration of migrations) await sql.unsafe(migration);
   });
 
   afterAll(async () => { await sql.end(); });
 
-  it("lets only the organiser add a visitor by name, cell number and email, as a visitor record with no login", async () => {
+  it("lets only the organiser add a visitor by name, cell number and email, without making him a club member or visitor", async () => {
     await as(strangerUser);
     await expect(sql`SELECT public.event_guest_add_new(${event}, 'Anna Botha', '082 555 1234', 'anna@example.com')`).rejects.toThrow(/Only the organiser/);
     await as(organiserUser);
     await expect(sql`SELECT public.event_guest_add_new(${event}, 'Anna Botha', '', '')`).rejects.toThrow(/cell number or an email/);
     const [{ r }] = await sql`SELECT public.event_guest_add_new(${event}, 'Anna Botha', '082 555 1234', 'Anna@Example.com') AS r`;
     expect(r.club_name).toBe("Visitor");
-    const [m] = await sql`SELECT role, status, user_id, email, billing_exempt FROM public.club_members WHERE id = ${r.member_id}`;
-    expect(m).toMatchObject({ role: "visitor", status: "active", user_id: null, email: null, billing_exempt: true });
-    const [c] = await sql`SELECT phone, email FROM public.club_event_guest_contacts WHERE guest_member_id = ${r.member_id}`;
-    expect(c).toMatchObject({ phone: "0825551234", email: "anna@example.com" });
+    expect(await sql`SELECT 1 FROM public.club_members WHERE club_id = ${club}`).toHaveLength(3);
+    expect(await sql`SELECT 1 FROM public.club_members WHERE id = ${r.member_id}`).toHaveLength(0);
+    const [c] = await sql`SELECT name, phone, email FROM public.club_event_guest_contacts WHERE guest_member_id = ${r.member_id}`;
+    expect(c).toMatchObject({ name: "Anna Botha", phone: "0825551234", email: "anna@example.com" });
     // The same person on the organiser's other event keeps one record, so one balance.
     const [{ again }] = await sql`SELECT public.event_guest_add_new(${event2}, 'anna botha', '', 'anna@example.com') AS again`;
     expect(again.member_id).toBe(r.member_id);
@@ -133,6 +137,8 @@ suite("typed-in event visitors and a chosen payer (disposable PostgreSQL)", () =
     const [{ r: kid }] = await sql`SELECT public.event_guest_add_new(${event}, 'Tom Rolfe', '0831112222', '') AS r`;
     await expect(sql`SELECT public.event_guest_set_payer(${anna.id}, ${anna.guest_member_id})`).rejects.toThrow(/Choose one of the players/);
     await sql`SELECT public.event_guest_set_payer(${anna.id}, ${husband})`;
+    // Another event-only visitor on the same event may be chosen too.
+    await sql`SELECT public.event_guest_set_payer(${kid.guest_id}, ${anna.guest_member_id})`;
     await sql`SELECT public.event_guest_set_payer(${kid.guest_id}, ${rolfe})`;
 
     const [{ s }] = await sql`SELECT public.event_lights_settle(${instance}, ARRAY[${husband}]::uuid[], ARRAY[${anna.id}, ${kid.guest_id}, ${rolfeGuest}]::uuid[]) AS s`;

@@ -700,4 +700,3 @@
 
 - [ ] Member message "do not use the Play Store Android app yet" (Willem, 17 Dec 2026): draft given in chat; waiting for his OK and which clubs before sending.
 - [x] (built 17 Dec; open: publishing, not exercised with a real visitor) Event visitors typed in by the organiser (Willem 17 Dec 2026): must not be a club member or club visitor at all and get no member number; keep them on the event only, with fee share, chosen payer, invitation and payment link still working.
-- AI assistant for all clubs: waiting on Willem's answer on who should get it (today the Help & support bubble shows at every club, the assistant with actions only for Super Admin and clubs switched on from Super Admin).

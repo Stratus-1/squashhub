@@ -5139,6 +5139,13 @@
       "when": 1797503453924,
       "tag": "0733_court_qr_member_number_bookings",
       "breakpoints": true
+    },
+    {
+      "idx": 734,
+      "version": "7",
+      "when": 1797503728793,
+      "tag": "0734_court_display_full_names",
+      "breakpoints": true
     }
   ]
 }

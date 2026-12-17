@@ -142,10 +142,14 @@ export default function CourtsDisplay() {
           </p>
         )}
         {bookingState?.enabled ? (
-          <div className="flex justify-center">
+          <div className="flex flex-col items-center gap-1.5">
             <Link to={`/courts-display/${token}/book`} className="inline-flex items-center gap-2 rounded-lg bg-accent px-5 py-2 text-sm font-bold text-accent-foreground sm:text-base">
               <CalendarDays className="h-5 w-5" /> Make a booking
             </Link>
+            <p className="flex items-center justify-center gap-2 text-center text-xs font-semibold text-success-foreground sm:text-sm">
+              <span aria-hidden className="h-3 w-3 shrink-0 rounded-sm border border-success/60 bg-success/20" />
+              Tap a green open slot to make a booking.
+            </p>
           </div>
         ) : (
           <p className="text-center text-xs font-medium leading-snug text-accent sm:text-sm">
@@ -185,7 +189,13 @@ export default function CourtsDisplay() {
                 // With bookings switched on, an open slot that has not ended opens the member login for that court and time.
                 return bookingState?.enabled && isOpenSlot(data.bookings, c.id, h, slot, now) ? (
                   <Link key={h} to={`/courts-display/${token}/book?court=${c.id}&time=${hhmm(h)}`} aria-label={`Book ${c.name} at ${hhmm(h)}`}
-                    className={`${cls} hover:bg-accent/15 focus-visible:bg-accent/20 focus-visible:outline-none`} style={style}>{peak}</Link>
+                    title={`Open slot — click to book ${c.name} at ${hhmm(h)}`}
+                    className={`${cls} group cursor-pointer border-success/40 bg-success/15 text-success-foreground transition-colors hover:bg-success/25 focus-visible:bg-success/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-success`} style={style}>
+                    {peak}
+                    <span className="absolute inset-0 flex items-center justify-center gap-1 overflow-hidden px-1 text-[10px] font-semibold text-foreground sm:text-xs">
+                      <CalendarDays aria-hidden className="hidden h-3 w-3 shrink-0 sm:block" /> Open
+                    </span>
+                  </Link>
                 ) : (
                   <div key={h} className={`${cls} pointer-events-none`} style={style}>{peak}</div>
                 );

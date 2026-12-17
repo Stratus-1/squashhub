@@ -19,13 +19,13 @@ import shLogo from "@/assets/sh-logo.png";
 export default function Auth() {
   const { signIn, resetPassword } = useAuth();
   const [loading, setLoading] = useState(false);
-  const [showReset, setShowReset] = useState(false);
+  const [showReset, setShowReset] = useState(() => new URLSearchParams(window.location.search).get("reset") === "1");
   const [showPassword, setShowPassword] = useState(false);
   const captchaRef = useRef<HCaptchaHandle>(null);
   // Members sign in at their own club. The form below is only for platform and
   // association administrators, or when another page sent the user here to sign in.
   const [params] = useSearchParams();
-  const [adminForm, setAdminForm] = useState(() => !!(params.get("redirectTo") || "").trim());
+  const [adminForm, setAdminForm] = useState(() => !!(params.get("redirectTo") || "").trim() || params.get("reset") === "1");
   const [clubSearch, setClubSearch] = useState("");
   const { data: clubs = [], isLoading: clubsLoading } = useQuery({ queryKey: ["public-clubs-sign-in"], queryFn: listPublicClubs });
   const clubMatches = useMemo(() => {

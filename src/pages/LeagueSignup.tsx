@@ -344,7 +344,7 @@ export default function LeagueSignup() {
                     <Label htmlFor="ex-password">Your SquashHub password <span className="text-destructive">*</span></Label>
                     <Input id="ex-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} />
                     <p className="text-[11px] text-muted-foreground">
-                      Forgot it? <Link to="/auth" className="underline">Reset your password</Link> and come back.
+                      Forgot it? <Link to="/auth?reset=1" className="underline">Reset your password</Link> and come back.
                     </p>
                   </div>
 

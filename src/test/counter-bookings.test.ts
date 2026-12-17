@@ -26,3 +26,16 @@ describe("court bookings at the counter", () => {
     expect(closedDayReason(limit)).toBe("Daily limit reached");
   });
 });
+
+import { isOpenSlot } from "@/pages/CourtsDisplay";
+
+describe("court schedule slots a member can tap to book", () => {
+  const bookings = [{ court_id: 1, start: "18:00", end: "19:00", type: null, label: "A v B" }];
+  it("offers only slots with no booking on that court that have not ended", () => {
+    expect(isOpenSlot(bookings, 1, 18 * 60, 60, 17 * 60)).toBe(false);
+    expect(isOpenSlot(bookings, 2, 18 * 60, 60, 17 * 60)).toBe(true);
+    expect(isOpenSlot(bookings, 1, 19 * 60, 60, 17 * 60)).toBe(true);
+    expect(isOpenSlot(bookings, 1, 17 * 60, 60, 17 * 60 + 30)).toBe(true);
+    expect(isOpenSlot(bookings, 1, 16 * 60, 60, 17 * 60)).toBe(false);
+  });
+});

@@ -1,0 +1,262 @@
+import { useEffect, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { format, parseISO } from "date-fns";
+import { ArrowLeft, CalendarDays, Loader2, LogOut, X } from "lucide-react";
+import { toast } from "sonner";
+import { rpcExt } from "@/lib/supabase-ext";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { closedDayReason, counterBookingDates, openCourtSlots, type CounterDay } from "@/lib/bookings/counter-bookings";
+
+type Session = { token: string; name: string; hasLogin: boolean; daysAhead: number; today: string };
+type Partner = { id: string; display_name: string };
+type Upcoming = { id: string; date: string; start_time: string; end_time: string; court: string; with: string | null; late_fee: number; locked: boolean };
+
+const dayLabel = (iso: string) => format(parseISO(iso), "EEE d MMM");
+
+function PartnerSearch({ token, onPick }: { token: string; onPick: (m: Partner) => void }) {
+  const [q, setQ] = useState("");
+  const term = q.trim();
+  const { data: found = [], isFetching } = useQuery({
+    queryKey: ["court-qr-partner-search", token, term],
+    queryFn: async () => {
+      const { data, error } = await rpcExt("court_qr_booking_search", { _token: token, _query: term });
+      if (error) throw error;
+      return (data ?? []) as Partner[];
+    },
+    enabled: term.length >= 2,
+    staleTime: 30_000,
+  });
+  return (
+    <div className="space-y-1">
+      <Input aria-label="Partner (optional)" placeholder="Partner (optional): type a name" value={q} onChange={(e) => setQ(e.target.value)} />
+      {term.length >= 2 && (
+        <div className="max-h-40 overflow-y-auto rounded-md border">
+          {isFetching && !found.length && <p className="p-2 text-xs text-muted-foreground">Searching…</p>}
+          {!isFetching && !found.length && <p className="p-2 text-xs text-muted-foreground">No member found.</p>}
+          {found.map((m) => (
+            <button key={m.id} type="button" className="block w-full px-2 py-2 text-left text-sm hover:bg-muted" onClick={() => { onPick(m); setQ(""); }}>{m.display_name}</button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SignIn({ displayToken, onDone }: { displayToken: string; onDone: (s: Session) => void }) {
+  const [number, setNumber] = useState("");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true); setError(null);
+    try {
+      const { data, error: err } = await rpcExt("court_qr_booking_sign_in", { _display_token: displayToken, _member_number: number.trim(), _code: code });
+      if (err) throw err;
+      if (!data?.ok) { setError(data?.error || "Member number or password is not correct"); setCode(""); return; }
+      onDone({ token: data.token, name: data.name, hasLogin: !!data.hasLogin, daysAhead: Number(data.daysAhead ?? 7), today: String(data.today) });
+    } catch (e2: any) {
+      setError(e2?.message || "Could not sign in");
+    } finally { setBusy(false); }
+  }
+  return (
+    <form onSubmit={submit} className="space-y-4 rounded-xl border border-border bg-card p-4">
+      <div className="space-y-1.5">
+        <Label htmlFor="court-qr-number">Member number</Label>
+        <Input id="court-qr-number" autoComplete="off" inputMode="text" value={number} onChange={(e) => setNumber(e.target.value)} />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="court-qr-code">Password</Label>
+        <Input id="court-qr-code" type="password" autoComplete="off" inputMode="numeric" maxLength={4} value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))} />
+        <p className="text-xs text-muted-foreground">The last four digits of your cell number.</p>
+      </div>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <Button type="submit" className="w-full" disabled={busy || !number.trim() || code.length !== 4}>
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Log in"}
+      </Button>
+      <p className="text-xs text-muted-foreground">This login is for court bookings only. Your account and payments are in the SquashHub app.</p>
+    </form>
+  );
+}
+
+type Picked = { courtId: number; time: string };
+
+function BookingPanel({ session, picked, onSignOut }: { session: Session; picked: Picked | null; onSignOut: () => void }) {
+  const qc = useQueryClient();
+  const token = session.token;
+  const dates = counterBookingDates(session.today, session.daysAhead);
+  const [date, setDate] = useState(dates[0] || "");
+  const [partner, setPartner] = useState<Partner | null>(null);
+  const [busy, setBusy] = useState(false);
+  const expired = (e: any) => { if (/sign in again/i.test(e?.message || "")) { toast.error("Please log in again"); onSignOut(); return true; } return false; };
+
+  const upcoming = useQuery({
+    queryKey: ["court-qr-mine", token],
+    queryFn: async () => { const { data, error } = await rpcExt("court_qr_booking_mine", { _token: token }); if (error) throw error; return (data ?? []) as Upcoming[]; },
+  });
+  const day = useQuery({
+    queryKey: ["court-qr-day", token, date],
+    queryFn: async () => { const { data, error } = await rpcExt("court_qr_booking_day", { _token: token, _date: date }); if (error) throw error; return data as CounterDay; },
+    enabled: !!date,
+  });
+  const refresh = () => Promise.all([
+    qc.invalidateQueries({ queryKey: ["court-qr-mine"] }),
+    qc.invalidateQueries({ queryKey: ["court-qr-day"] }),
+    qc.invalidateQueries({ queryKey: ["courts-display"] }),
+  ]);
+
+  async function book(courtId: number, courtName: string, time: string) {
+    if (busy) return;
+    const who = partner ? ` with ${partner.display_name}` : "";
+    if (!window.confirm(`Book ${courtName} on ${dayLabel(date)} at ${time}${who}?\n\nThe booking is in your name and on your account.`)) return;
+    setBusy(true);
+    try {
+      const { error } = await rpcExt("court_qr_booking_book", { _token: token, _court_id: courtId, _date: date, _start_time: time, _opponent_member_id: partner?.id ?? null });
+      if (error) throw error;
+      toast.success(`Booked ${courtName}, ${dayLabel(date)} ${time}`);
+      await refresh();
+    } catch (e: any) { if (!expired(e)) toast.error(e?.message || "Could not make the booking"); }
+    finally { setBusy(false); }
+  }
+
+  async function cancel(b: Upcoming) {
+    if (busy) return;
+    const fee = Number(b.late_fee || 0);
+    const note = fee > 0 ? `\n\nThis is a late cancellation: a fee of ${fee} goes on the account of the member who made the booking.` : "";
+    if (!window.confirm(`Cancel ${b.court} on ${dayLabel(b.date)} at ${b.start_time}?${note}`)) return;
+    setBusy(true);
+    try {
+      const { error } = await rpcExt("court_qr_booking_cancel", { _token: token, _booking_id: b.id });
+      if (error) throw error;
+      toast.success("Booking cancelled");
+      await refresh();
+    } catch (e: any) { if (!expired(e)) toast.error(e?.message || "Could not cancel the booking"); }
+    finally { setBusy(false); }
+  }
+
+  const open = openCourtSlots(day.data);
+  const closedWhy = closedDayReason(day.data);
+  // The slot tapped on the court schedule (today only), offered first when the member may book it.
+  const pickedCourt = picked && date === session.today ? open.find((c) => c.courtId === picked.courtId) : undefined;
+  const pickedOpen = !!pickedCourt && pickedCourt.times.includes(picked!.time);
+  const sessionGone = [upcoming.error, day.error].some((e: any) => /sign in again/i.test(e?.message || ""));
+  useEffect(() => { if (sessionGone) onSignOut(); }, [sessionGone, onSignOut]);
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card p-3">
+        <span className="min-w-0 truncate text-sm font-semibold">{session.name}</span>
+        <Button size="sm" variant="outline" className="shrink-0 gap-1.5" disabled={busy} onClick={onSignOut}><LogOut className="h-4 w-4" /> Log out</Button>
+      </div>
+
+      {!session.hasLogin && (
+        <p role="status" className="rounded-md border border-accent/50 bg-accent/10 p-3 text-sm">
+          Your SquashHub login is not activated yet, so a court cannot be booked in your name here. Please activate it from your invitation email or ask the club for help.
+        </p>
+      )}
+
+      <section className="space-y-2">
+        <h2 className="text-sm font-semibold">Your upcoming bookings</h2>
+        {upcoming.isLoading && <p className="text-xs text-muted-foreground">Loading…</p>}
+        {upcoming.error && !sessionGone && <p className="text-xs text-destructive">{(upcoming.error as any)?.message}</p>}
+        {upcoming.data && !upcoming.data.length && <p className="text-xs text-muted-foreground">No upcoming court bookings.</p>}
+        {(upcoming.data ?? []).map((b) => (
+          <div key={b.id} className="flex items-center justify-between gap-2 border-b border-border py-2">
+            <span className="min-w-0 text-sm">
+              {dayLabel(b.date)} · {b.start_time}–{b.end_time} · {b.court}
+              {b.with ? <span className="text-muted-foreground"> · with {b.with}</span> : null}
+            </span>
+            {b.locked
+              ? <span className="shrink-0 text-[11px] text-muted-foreground">Too late to cancel</span>
+              : <Button size="sm" variant="destructive" className="shrink-0" disabled={busy} onClick={() => cancel(b)}>Cancel</Button>}
+          </div>
+        ))}
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold">Book a court</h2>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Day">
+          {dates.map((d) => (
+            <Button key={d} size="sm" variant={d === date ? "default" : "outline"} aria-pressed={d === date} onClick={() => setDate(d)}>{dayLabel(d)}</Button>
+          ))}
+        </div>
+        {partner ? (
+          <div className="flex items-center justify-between gap-2 rounded-md border border-border p-2">
+            <span className="text-sm">Partner: <span className="font-medium">{partner.display_name}</span></span>
+            <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Remove partner" onClick={() => setPartner(null)}><X className="h-4 w-4" /></Button>
+          </div>
+        ) : <PartnerSearch token={token} onPick={setPartner} />}
+        {picked && date === session.today && day.data && (
+          pickedOpen ? (
+            <div className="space-y-2 rounded-md border border-accent/60 bg-accent/10 p-3">
+              <p className="text-sm">You chose <span className="font-semibold">{pickedCourt!.name} at {picked.time}</span> today.</p>
+              <Button className="w-full" disabled={busy || !session.hasLogin} onClick={() => book(pickedCourt!.courtId, pickedCourt!.name, picked.time)}>Book {pickedCourt!.name} at {picked.time}</Button>
+            </div>
+          ) : (
+            <p role="status" className="rounded-md border border-border p-3 text-sm">The slot you chose ({picked.time}) cannot be booked{closedWhy ? `: ${closedWhy}` : ""}. Choose another slot below.</p>
+          )
+        )}
+        {day.isLoading && <p className="text-xs text-muted-foreground">Loading open slots…</p>}
+        {day.error && !sessionGone && <p className="text-xs text-destructive">{(day.error as any)?.message}</p>}
+        {day.data && !open.length && <p className="text-xs text-muted-foreground">{closedWhy ? `Nothing to book on this day: ${closedWhy}.` : "No open slots on this day."}</p>}
+        {open.map((c) => (
+          <div key={c.courtId} className="space-y-1.5">
+            <p className="text-xs font-medium">{c.name}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {c.times.map((t) => (
+                <Button key={t} size="sm" variant="outline" className="h-9 px-3 tabular-nums" disabled={busy || !session.hasLogin} onClick={() => book(c.courtId, c.name, t)}>{t}</Button>
+              ))}
+            </div>
+          </div>
+        ))}
+        {busy && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> Working…</p>}
+      </section>
+    </div>
+  );
+}
+
+/** Court display QR page → "Make a booking": member number + last four cell digits, court bookings only. */
+export default function CourtQrBooking() {
+  const { token = "" } = useParams();
+  const [session, setSession] = useState<Session | null>(null);
+  const [params] = useSearchParams();
+  const courtId = Number(params.get("court"));
+  const time = params.get("time") || "";
+  const picked: Picked | null = Number.isInteger(courtId) && courtId > 0 && /^\d{2}:\d{2}$/.test(time) ? { courtId, time } : null;
+  useEffect(() => { document.documentElement.classList.add("dark"); }, []);
+  const { data: state, isLoading } = useQuery({
+    queryKey: ["court-qr-booking-state", token],
+    queryFn: async () => { const { data, error } = await rpcExt("court_qr_booking_state", { _display_token: token }); if (error) throw error; return data as { enabled: boolean }; },
+    enabled: !!token,
+  });
+  const signOut = () => {
+    if (session) void rpcExt("court_qr_booking_sign_out", { _token: session.token });
+    setSession(null);
+  };
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <div className="mx-auto max-w-xl space-y-4 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="flex items-center gap-2 text-xl font-extrabold"><CalendarDays className="h-5 w-5 text-accent" /> Make a booking</h1>
+          <Button asChild size="sm" variant="ghost" className="gap-1.5"><Link to={`/courts-display/${token}`}><ArrowLeft className="h-4 w-4" /> Court schedule</Link></Button>
+        </div>
+        {isLoading ? null : !state?.enabled ? (
+          <p className="rounded-xl border border-border bg-card p-4 text-sm">Bookings from this page are not available. Please book in the SquashHub app.</p>
+        ) : session ? (
+          <BookingPanel key={session.token} session={session} picked={picked} onSignOut={signOut} />
+        ) : (
+          <>
+            {picked && <p className="text-sm text-muted-foreground">Log in to book the slot you chose at <span className="font-semibold text-foreground">{picked.time}</span>.</p>}
+            <SignIn displayToken={token} onDone={setSession} />
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

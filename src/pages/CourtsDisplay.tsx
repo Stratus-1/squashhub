@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Maximize } from "lucide-react";
+import { CalendarDays, Maximize } from "lucide-react";
 import { rpcExt } from "@/lib/supabase-ext";
 import { isPeakSlot, type PeakOverrides } from "@/lib/peak-hours";
 import { PeakTimeIndicator } from "@/components/PeakTimeIndicator";
@@ -45,6 +45,12 @@ export function displayGrid(data: Pick<Board, "club" | "bookings">) {
   return { slot, start, end, slots };
 }
 
+/** A slot a member could still book from the board: nothing overlaps it and it has not ended. */
+export function isOpenSlot(bookings: Board["bookings"], courtId: number, startMin: number, slot: number, nowMin: number) {
+  if (startMin + slot <= nowMin) return false;
+  return !bookings.some((b) => b.court_id === courtId && toMin(b.start) < startMin + slot && toMin(b.end) > startMin);
+}
+
 const GENERIC_WORDS = /^(squash|squashing|club|tc|tennis|racket|sports|association|federation|academy)$/i;
 
 /** Short club monogram used when the club has no logo on file. */
@@ -69,7 +75,7 @@ function ClubMark({ logoUrl, name }: { logoUrl: string | null; name: string }) {
   </div>;
 }
 
-/** Public, view-only full-screen court schedule for today. No booking actions. */
+/** Public full-screen court schedule for today; booking only through the opt-in "Make a booking" sign-in page. */
 export default function CourtsDisplay() {
   const { token = "" } = useParams();
   const [now, setNow] = useState(nowSast());
@@ -85,6 +91,13 @@ export default function CourtsDisplay() {
     queryKey: ["courts-display", token],
     queryFn: async () => { const { data, error } = await rpcExt("court_display_board", { _token: token }); if (error) throw error; return data as Board | null; },
     refetchInterval: 60000,
+  });
+  // Club opt-in: members may book from this page after signing in with their member number.
+  const { data: bookingState } = useQuery({
+    queryKey: ["court-qr-booking-state", token],
+    queryFn: async () => { const { data, error } = await rpcExt("court_qr_booking_state", { _display_token: token }); if (error) return { enabled: false }; return (data ?? { enabled: false }) as { enabled: boolean }; },
+    enabled: !!token,
+    staleTime: 60000,
   });
 
   if (isLoading) return <div className="min-h-screen bg-background" />;
@@ -118,9 +131,17 @@ export default function CourtsDisplay() {
             <Maximize className="w-6 h-6" />
           </button>
         </div>
-        <p className="text-center text-xs font-medium leading-snug text-accent sm:text-sm">
-          <span className="font-semibold">View only</span> — To make changes to your booking, please log in to the SquashHub app.
-        </p>
+        {bookingState?.enabled ? (
+          <div className="flex justify-center">
+            <Link to={`/courts-display/${token}/book`} className="inline-flex items-center gap-2 rounded-lg bg-accent px-5 py-2 text-sm font-bold text-accent-foreground sm:text-base">
+              <CalendarDays className="h-5 w-5" /> Make a booking
+            </Link>
+          </div>
+        ) : (
+          <p className="text-center text-xs font-medium leading-snug text-accent sm:text-sm">
+            <span className="font-semibold">View only</span> — To make changes to your booking, please log in to the SquashHub app.
+          </p>
+        )}
       </header>
 
       <div ref={gridRef} className="flex-1 min-h-0 rounded-xl border border-border overflow-y-auto overflow-x-hidden">
@@ -147,12 +168,18 @@ export default function CourtsDisplay() {
                   </div>
                 );
               })}
-              {slots.map((h) => (
-                <div key={h} className={`absolute left-0 right-0 pointer-events-none border-t ${h % 60 === 0 ? "border-border" : "border-border/40"}`}
-                  style={{ top: pct(h), height: `${(slot / span) * 100}%` }}>
-                  {isPeakSlot(boardDate, hhmm(h), data.club) && <PeakTimeIndicator />}
-                </div>
-              ))}
+              {slots.map((h) => {
+                const cls = `absolute left-0 right-0 border-t ${h % 60 === 0 ? "border-border" : "border-border/40"}`;
+                const style = { top: pct(h), height: `${(slot / span) * 100}%` };
+                const peak = isPeakSlot(boardDate, hhmm(h), data.club) && <PeakTimeIndicator />;
+                // With bookings switched on, an open slot that has not ended opens the member login for that court and time.
+                return bookingState?.enabled && isOpenSlot(data.bookings, c.id, h, slot, now) ? (
+                  <Link key={h} to={`/courts-display/${token}/book?court=${c.id}&time=${hhmm(h)}`} aria-label={`Book ${c.name} at ${hhmm(h)}`}
+                    className={`${cls} hover:bg-accent/15 focus-visible:bg-accent/20 focus-visible:outline-none`} style={style}>{peak}</Link>
+                ) : (
+                  <div key={h} className={`${cls} pointer-events-none`} style={style}>{peak}</div>
+                );
+              })}
               {now >= start && now <= end && <div className="absolute left-0 right-0 h-0.5 bg-destructive z-10" style={{ top: pct(now) }} />}
             </div>
           </div>

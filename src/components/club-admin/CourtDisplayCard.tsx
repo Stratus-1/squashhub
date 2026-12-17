@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { Copy, ExternalLink, FileImage, Monitor, RefreshCw } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import { fromExt } from "@/lib/supabase-ext";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -22,6 +24,26 @@ export function CourtDisplayCard({ clubId, clubName }: { clubId: string; clubNam
       return data as { id: string; token: string } | null;
     },
   });
+
+  const bookKey = ["court-qr-booking-setting", clubId];
+  const { data: bookSetting } = useQuery({
+    queryKey: bookKey,
+    queryFn: async () => {
+      const { data, error } = await fromExt("clubs").select("court_qr_booking_enabled, uses_gobook, external_booking_provider").eq("id", clubId).maybeSingle();
+      if (error) throw error;
+      return data as { court_qr_booking_enabled: boolean; uses_gobook: boolean | null; external_booking_provider: string | null } | null;
+    },
+  });
+  const booksElsewhere = !!bookSetting && (!!bookSetting.uses_gobook || (!!bookSetting.external_booking_provider && bookSetting.external_booking_provider !== "none"));
+  const setBooking = async (on: boolean) => {
+    try {
+      const { data, error } = await fromExt("clubs").update({ court_qr_booking_enabled: on }).eq("id", clubId).select("id");
+      if (error) throw error;
+      if (!data?.length) throw new Error("You do not have permission to change this setting");
+      await qc.invalidateQueries({ queryKey: bookKey });
+      toast.success(on ? "Members can now book from the court display page" : "Booking from the court display page switched off");
+    } catch (e: any) { toast.error(e.message || "Could not save"); }
+  };
 
   const create = async (replace: boolean) => {
     try {
@@ -51,7 +73,15 @@ export function CourtDisplayCard({ clubId, clubName }: { clubId: string; clubNam
     <Card className="p-4 space-y-3">
       <div>
         <h3 className="font-semibold text-sm flex items-center gap-2"><Monitor className="w-4 h-4" /> Court display screen</h3>
-        <p className="text-xs text-muted-foreground">A view-only, full-screen schedule of today's court bookings for a TV or screen at the club. No bookings can be made from it. It refreshes automatically.</p>
+        <p className="text-xs text-muted-foreground">A full-screen schedule of today's court bookings for a TV or screen at the club. It refreshes automatically and is view-only unless you switch on bookings below.</p>
+      </div>
+      <div className="flex items-start gap-3 rounded-md border p-3">
+        <Switch id="court-qr-booking-switch" checked={!!bookSetting?.court_qr_booking_enabled} disabled={!bookSetting} onCheckedChange={setBooking} />
+        <div className="min-w-0 space-y-1">
+          <Label htmlFor="court-qr-booking-switch" className="text-sm font-medium">Members can make a booking from this page</Label>
+          <p className="text-xs text-muted-foreground">Adds a "Make a booking" button. A member logs in with his member number and the last four digits of his cell number as the password, then books or cancels his own courts. That login opens court bookings only, and his normal booking rules and account apply.</p>
+          {booksElsewhere && <p className="text-xs text-destructive">This club still books its courts through another booking system, so the button stays hidden until bookings move to SquashHub.</p>}
+        </div>
       </div>
       {isLoading ? null : !token ? (
         <Button size="sm" onClick={() => create(false)}>Create display link & QR code</Button>

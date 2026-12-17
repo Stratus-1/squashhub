@@ -11159,6 +11159,7 @@ export type Database = {
           club_captain_member_id: string | null
           club_manager_member_id: string | null
           contact_person_name: string | null
+          court_qr_booking_enabled: boolean
           created_at: string
           created_by: string | null
           cross_gender_league_play_allowed: boolean | null
@@ -11355,6 +11356,7 @@ export type Database = {
           club_captain_member_id?: string | null
           club_manager_member_id?: string | null
           contact_person_name?: string | null
+          court_qr_booking_enabled?: boolean
           created_at?: string
           created_by?: string | null
           cross_gender_league_play_allowed?: boolean | null
@@ -11550,6 +11552,7 @@ export type Database = {
           club_captain_member_id?: string | null
           club_manager_member_id?: string | null
           contact_person_name?: string | null
+          court_qr_booking_enabled?: boolean
           created_at?: string
           created_by?: string | null
           cross_gender_league_play_allowed?: boolean | null
@@ -12082,6 +12085,82 @@ export type Database = {
             columns: ["club_id"]
             isOneToOne: false
             referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      court_qr_booking_attempts: {
+        Row: {
+          club_id: string
+          failed_count: number
+          last_failed_at: string | null
+          locked_until: string | null
+          member_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          club_id: string
+          failed_count?: number
+          last_failed_at?: string | null
+          locked_until?: string | null
+          member_key: string
+        }
+        Update: {
+          club_id?: string
+          failed_count?: number
+          last_failed_at?: string | null
+          locked_until?: string | null
+          member_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "court_qr_booking_attempts_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      court_qr_booking_sessions: {
+        Row: {
+          club_id: string
+          created_at: string
+          expires_at: string
+          member_id: string
+          revoked_at: string | null
+          token: string
+        }
+        ComputedFields: never
+        Insert: {
+          club_id: string
+          created_at?: string
+          expires_at?: string
+          member_id: string
+          revoked_at?: string | null
+          token?: string
+        }
+        Update: {
+          club_id?: string
+          created_at?: string
+          expires_at?: string
+          member_id?: string
+          revoked_at?: string | null
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "court_qr_booking_sessions_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "court_qr_booking_sessions_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "club_members"
             referencedColumns: ["id"]
           },
         ]
@@ -25981,6 +26060,7 @@ export type Database = {
           club_captain_member_id: string | null
           club_manager_member_id: string | null
           contact_person_name: string | null
+          court_qr_booking_enabled: boolean
           created_at: string
           created_by: string | null
           cross_gender_league_play_allowed: boolean | null
@@ -26186,6 +26266,14 @@ export type Database = {
           is_guardian: boolean
           phone: string
         }[]
+      }
+      _court_qr_booking_club: {
+        Args: { _display_token: string }
+        Returns: string
+      }
+      _court_qr_booking_ctx: {
+        Args: { _token: string }
+        Returns: Record<string, unknown>
       }
       _early_payment_bonus_due: { Args: { _fee: string }; Returns: number }
       _event_guest_can_manage: { Args: { _event_id: string }; Returns: boolean }
@@ -29074,6 +29162,41 @@ export type Database = {
         Returns: number
       }
       court_display_board: { Args: { _token: string }; Returns: Json }
+      court_qr_booking_book: {
+        Args: {
+          _court_id: number
+          _date: string
+          _opponent_member_id?: string
+          _start_time: string
+          _token: string
+        }
+        Returns: Json
+      }
+      court_qr_booking_cancel: {
+        Args: { _booking_id: string; _token: string }
+        Returns: Json
+      }
+      court_qr_booking_day: {
+        Args: { _date: string; _token: string }
+        Returns: Json
+      }
+      court_qr_booking_mine: { Args: { _token: string }; Returns: Json }
+      court_qr_booking_search: {
+        Args: { _query: string; _token: string }
+        Returns: Json
+      }
+      court_qr_booking_sign_in: {
+        Args: { _code: string; _display_token: string; _member_number: string }
+        Returns: Json
+      }
+      court_qr_booking_sign_out: {
+        Args: { _token: string }
+        Returns: undefined
+      }
+      court_qr_booking_state: {
+        Args: { _display_token: string }
+        Returns: Json
+      }
       create_decided_swiss_game:
         | {
             Args: {

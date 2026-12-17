@@ -36,6 +36,7 @@ suite("in-app event invitations across clubs (isolated PostgreSQL)", () => {
       await sql.unsafe(readFileSync(`drizzle/migrations/${name}.sql`, "utf8"));
     }
     await sql.unsafe(readFileSync("drizzle/migrations/0732_one_off_event_reminder_replies.sql", "utf8"));
+    await sql.unsafe(readFileSync("drizzle/migrations/0744_event_reply_prefers_selected_profile.sql", "utf8"));
   });
   beforeEach(async () => {
     await sql.unsafe(`TRUNCATE club_members,clubs,club_events,club_event_instances,club_event_rsvps,club_event_instance_rsvps,club_event_guests,club_event_guest_rsvps,notifications;
@@ -89,6 +90,13 @@ suite("in-app event invitations across clubs (isolated PostgreSQL)", () => {
     expect(await sql`select guest_id,instance_id,status from club_event_guest_rsvps`).toEqual([{ guest_id: guest, instance_id: next, status: "declined" }]);
     expect(await sql`select * from club_event_instance_rsvps`).toHaveLength(0);
     expect(await sql`select * from notifications`).toHaveLength(0);
+  });
+  it("saves the reply for the selected profile when another profile of the same person is also invited", async () => {
+    await sql`insert into club_event_rsvps values(${event},${home},'invited',now())`;
+    await reply(home, next, "declined");
+    expect(await sql`select club_member_id,status from club_event_instance_rsvps`).toEqual([{ club_member_id: home, status: "declined" }]);
+    await reply(host, next, "confirmed");
+    expect(await sql`select club_member_id,status from club_event_instance_rsvps order by status`).toEqual([{ club_member_id: host, status: "confirmed" }, { club_member_id: home, status: "declined" }]);
   });
   it("lets a member answer a one-off event from its reminder, in that day's own row", async () => {
     await sql`update club_events set recurrence='once'`;

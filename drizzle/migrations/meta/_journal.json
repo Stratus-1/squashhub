@@ -5209,6 +5209,13 @@
       "when": 1797541927102,
       "tag": "0743_event_only_visitors_not_club_records",
       "breakpoints": true
+    },
+    {
+      "idx": 744,
+      "version": "7",
+      "when": 1797542852935,
+      "tag": "0744_event_reply_prefers_selected_profile",
+      "breakpoints": true
     }
   ]
 }

@@ -6440,3 +6440,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 17 Dec 2026 — Court QR open slots: clear tap-to-book guidance
 - Added a permanent “Tap a green open slot to make a booking” hint when QR bookings are enabled, green-tinted selectable cells with Open labels, desktop tooltips and keyboard focus feedback. Booked and ended slots remain non-interactive; club opt-in and all booking rules are unchanged.
 - Checked in the running browser with stubbed court responses: selectable slot opens member-number login with court/time preserved; booked and ended cells have no booking link; dark/light appearance checked. Eight existing court display tests pass. No real booking made. Web QR presentation only; Android Player unchanged.
+
+### 17 Dec 2026 — Prominent partner selection on court QR bookings
+- Replaced misleading “Partner (optional)” placeholder with a highlighted “Who are you playing with?” section above day/slot selection, explicit club-rules guidance, labelled search and a clear Change action. Selected member still passes through the existing QR booking writer unchanged.
+- Live function review confirms `court_qr_booking_book` calls `mobile_booking_create` → `mobile_booking_assert_ready`, which rejects no-partner bookings when effective club/member rules forbid solo booking. QR currently supports selecting club members, not free-text visitor names; no rule or server contract changed.
+- Phone-sized browser check with stubbed responses verified partner search/selection, partner ID in booking request, and Change; no real booking submitted. Web QR presentation only, Android Player unchanged.

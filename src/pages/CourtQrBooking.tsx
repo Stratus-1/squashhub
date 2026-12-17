@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
-import { ArrowLeft, CalendarDays, Loader2, LogOut, X } from "lucide-react";
+import { ArrowLeft, CalendarDays, Loader2, LogOut, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { rpcExt } from "@/lib/supabase-ext";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,7 @@ function PartnerSearch({ token, onPick }: { token: string; onPick: (m: Partner) 
   });
   return (
     <div className="space-y-1">
-      <Input aria-label="Partner (optional)" placeholder="Partner (optional): type a name" value={q} onChange={(e) => setQ(e.target.value)} />
+      <Input id="court-qr-partner" aria-describedby="court-qr-partner-help" placeholder="Search for your partner" className="h-11 border-accent/60 bg-background text-base" value={q} onChange={(e) => setQ(e.target.value)} />
       {term.length >= 2 && (
         <div className="max-h-40 overflow-y-auto rounded-md border">
           {isFetching && !found.length && <p className="p-2 text-xs text-muted-foreground">Searching…</p>}
@@ -181,17 +181,25 @@ function BookingPanel({ session, picked, onSignOut }: { session: Session; picked
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold">Book a court</h2>
+        <div className="space-y-2 rounded-xl border-2 border-accent/60 bg-accent/10 p-3">
+          <Label htmlFor={partner ? undefined : "court-qr-partner"} className="flex items-center gap-2 text-base font-bold">
+            <Users aria-hidden className="h-5 w-5 text-accent" /> Who are you playing with?
+          </Label>
+          <p id="court-qr-partner-help" className="text-sm text-foreground">
+            Select your partner before booking a slot. Booking alone is allowed only if your club’s rules permit it.
+          </p>
+          {partner ? (
+            <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-background p-2">
+              <span className="text-sm">Selected partner: <span className="font-semibold">{partner.display_name}</span></span>
+              <Button size="sm" variant="outline" className="shrink-0 gap-1" aria-label="Remove partner" onClick={() => setPartner(null)}><X className="h-4 w-4" /> Change</Button>
+            </div>
+          ) : <PartnerSearch token={token} onPick={setPartner} />}
+        </div>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Day">
           {dates.map((d) => (
             <Button key={d} size="sm" variant={d === date ? "default" : "outline"} aria-pressed={d === date} onClick={() => setDate(d)}>{dayLabel(d)}</Button>
           ))}
         </div>
-        {partner ? (
-          <div className="flex items-center justify-between gap-2 rounded-md border border-border p-2">
-            <span className="text-sm">Partner: <span className="font-medium">{partner.display_name}</span></span>
-            <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Remove partner" onClick={() => setPartner(null)}><X className="h-4 w-4" /></Button>
-          </div>
-        ) : <PartnerSearch token={token} onPick={setPartner} />}
         {picked && date === session.today && day.data && (
           pickedOpen ? (
             <div className="space-y-2 rounded-md border border-accent/60 bg-accent/10 p-3">

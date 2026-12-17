@@ -5181,6 +5181,13 @@
       "when": 1797519519955,
       "tag": "0739_mobile_booking_started_slot_compare_fix",
       "breakpoints": true
+    },
+    {
+      "idx": 740,
+      "version": "7",
+      "when": 1797523417029,
+      "tag": "0740_renewal_settlement_waits_for_due_date",
+      "breakpoints": true
     }
   ]
 }

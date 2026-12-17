@@ -6449,3 +6449,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 17 Dec 2026 — Readable mobile court QR schedule
 - Phone header separates full club name/date from clock/theme/full-screen controls; booking button is full-width. Court columns have readable minimum widths, 44px minimum slot rows and horizontal/vertical scrolling with pinned time labels and court headings. Booking names can wrap to two lines on phones. Desktop keeps its compact full-board sizing; all booking rules and link targets unchanged.
 - Running-browser check at 384px with stubbed four-court board/urgent contact verified full club name, 44px tappable slots, Court 4 reachable through grid scrolling, no page-width overflow and selected-slot navigation to booking login; desktop dark/light checked. No real booking made. QR web only, no Android Player contract changes.
+
+### 17 Dec 2026 — Compact court QR overview, portrait and landscape
+- Owner corrected the enlarged phone layout: wants a smaller global view. Four court columns now fit together without sideways scrolling; compact header, names and 22px minimum rows show more of the day. Large desktop typography begins at 1024px rather than applying to phone landscape.
+- Browser checked with a synthetic four-court board at 384×749, 749×384 and 1280×1800: portrait shows the complete configured day, landscape keeps all courts visible with vertical scrolling, selected open slot reaches booking login. No real booking made; web display only, native Player unchanged.

@@ -61,6 +61,7 @@ import {
 import { useClubSecrets, useUpdateClubSecrets } from "@/hooks/use-club-secrets";
 import { triggerShellyDoor } from "@/lib/shelly-door";
 import { sharedShellyServer, shellyClubSettings } from "@/lib/shelly-club-settings";
+import { bleMacForDeviceIdChange, resolveBleMac } from "@/lib/shelly-ble-mac";
 
 type DeviceSource = "registry" | "court" | "main-access";
 
@@ -177,7 +178,7 @@ const toForm = (d: IoTDevice): DeviceForm => ({
   shelly_device_id: d.shelly_device_id || "",
   shelly_channel: String(d.shelly_channel ?? 0),
   pulse_ms: String((d.pulse_ms ?? 3000) / 1000),
-  ble_mac: d.ble_mac || "",
+  ble_mac: resolveBleMac(d.ble_mac, d.provider === "shelly" ? d.shelly_device_id : null) || "",
   auto_off_minutes: d.auto_off_minutes == null ? "" : String(d.auto_off_minutes),
   schedule_enabled: !!d.schedule_enabled,
   schedule_timezone: d.schedule_timezone || "Africa/Johannesburg",
@@ -392,7 +393,12 @@ export function DevicesTab({ clubId }: { clubId: string }) {
   }, [allDevices]);
 
   const set = <K extends keyof DeviceForm>(key: K, value: DeviceForm[K]) =>
-    setForm((p) => (p ? { ...p, [key]: value } : p));
+    setForm((p) => (p ? {
+      ...p, [key]: value,
+      ...(key === "shelly_device_id" && p.provider === "shelly"
+        ? { ble_mac: bleMacForDeviceIdChange(p.ble_mac, p.shelly_device_id, String(value)) }
+        : {}),
+    } : p));
 
   const toggleScheduleDay = (day: number) => {
     setForm((p) => {
@@ -505,7 +511,7 @@ export function DevicesTab({ clubId }: { clubId: string }) {
           .update({
             relay_device_id: form.shelly_device_id.trim(),
             relay_channel: Number(form.shelly_channel) || 0,
-            relay_ble_mac: form.ble_mac.trim().toUpperCase() || null,
+            relay_ble_mac: resolveBleMac(form.ble_mac, form.shelly_device_id),
             relay_server: form.server_url.trim() || null,
           })
           .eq("id", form.court_id)
@@ -555,7 +561,7 @@ export function DevicesTab({ clubId }: { clubId: string }) {
           shelly_door_channel: Number(form.shelly_channel) || 0,
           shelly_door_pulse_ms: Number.isFinite(pulseMs) ? pulseMs : 3000,
           shelly_door_inverted: form.output_inverted,
-          shelly_door_ble_mac: form.ble_mac.trim().toUpperCase() || undefined,
+          shelly_door_ble_mac: resolveBleMac(form.ble_mac, form.shelly_device_id),
         });
         toast.success("Main entrance setup saved");
         setForm(null);
@@ -595,7 +601,9 @@ export function DevicesTab({ clubId }: { clubId: string }) {
                   : null,
             }
           : {}),
-        ble_mac: form.ble_mac.trim() || null,
+        ble_mac: form.provider === "shelly"
+          ? resolveBleMac(form.ble_mac, form.shelly_device_id)
+          : form.ble_mac.trim() || null,
         auto_off_minutes: form.control_mode === "pulse" ? null : autoOff,
         ...(hasGeofenceSettings
           ? {
@@ -1232,8 +1240,9 @@ export function DevicesTab({ clubId }: { clubId: string }) {
                       />
                     </div>
                     <div className="space-y-1.5 sm:col-span-2">
-                      <Label>Shelly device ID</Label>
+                      <Label htmlFor="iot-shelly-device-id">Shelly device ID</Label>
                       <Input
+                        id="iot-shelly-device-id"
                         value={form.shelly_device_id}
                         placeholder="e8db84xxxxxx"
                         className="font-mono text-xs"
@@ -1263,13 +1272,17 @@ export function DevicesTab({ clubId }: { clubId: string }) {
                       />
                     </div>
                     <div className="space-y-1.5 sm:col-span-3">
-                      <Label>BLE MAC (optional)</Label>
+                      <Label htmlFor="iot-ble-mac">BLE MAC (optional)</Label>
                       <Input
+                        id="iot-ble-mac"
                         value={form.ble_mac}
                         placeholder="AA:BB:CC:DD:EE:FF"
                         className="font-mono text-xs"
                         onChange={(e) => set("ble_mac", e.target.value)}
                       />
+                      <p className="text-[11px] text-muted-foreground">
+                        Filled automatically from a full Shelly device ID and saved with this device. Change it only if the device uses a different Bluetooth address.
+                      </p>
                     </div>
                   </div>
                 ) : (

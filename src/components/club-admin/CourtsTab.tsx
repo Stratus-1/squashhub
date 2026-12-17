@@ -7,6 +7,7 @@ import { Club, useUpdateClub } from "@/hooks/use-club";
 import { useClubSecrets, useUpdateClubSecrets } from "@/hooks/use-club-secrets";
 import { pulseShellyBleAuto, isBleFallbackAvailable } from "@/lib/shelly-ble-auto";
 import { Bluetooth } from "lucide-react";
+import { bleMacForDeviceIdChange, resolveBleMac } from "@/lib/shelly-ble-mac";
 import { fromExt } from "@/lib/supabase-ext";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -592,7 +593,12 @@ export function CourtsSection({ clubId, relayDeviceType, mode }: { clubId: strin
 
   const handleSaveRelay = async (courtId: number, valueOverride?: string) => {
     const deviceId = (valueOverride ?? editingRelay[courtId] ?? "").trim();
-    const { error } = await fromExt("courts").update({ relay_device_id: deviceId || null }).eq("id", courtId);
+    const court = courts?.find(c => c.id === courtId);
+    const mac = bleMacForDeviceIdChange((court as any)?.relay_ble_mac, court?.relay_device_id, deviceId);
+    const { error } = await fromExt("courts").update({
+      relay_device_id: deviceId || null,
+      relay_ble_mac: resolveBleMac(mac, deviceId),
+    }).eq("id", courtId).eq("club_id", clubId);
     if (error) toast.error(error.message);
     else {
       toast.success(deviceId ? `Relay saved: ${deviceId}` : "Relay cleared");
@@ -708,9 +714,10 @@ export function CourtsSection({ clubId, relayDeviceType, mode }: { clubId: strin
               )}
               {showRelays && (
                 <Input
-                  defaultValue={(c as any).relay_ble_mac ?? ""}
+                  key={`${c.relay_device_id}-${(c as any).relay_ble_mac}`}
+                  defaultValue={resolveBleMac((c as any).relay_ble_mac, c.relay_device_id) ?? ""}
                   onBlur={async (e) => {
-                    const v = e.target.value.trim().toUpperCase() || null;
+                    const v = resolveBleMac(e.target.value, c.relay_device_id);
                     if (v === ((c as any).relay_ble_mac ?? null)) return;
                     const { error } = await fromExt("courts").update({ relay_ble_mac: v }).eq("id", courtId);
                     if (error) toast.error(error.message);

@@ -39,3 +39,18 @@ export function resolveBleMac(
 ): string | null {
   return normalizeBleMac(mac) ?? normalizeBleMac(shellyDeviceId);
 }
+
+/** Follow an edited device ID only while the address is blank or auto-derived.
+ * A deliberately different address belongs to the admin and is never replaced.
+ */
+export function bleMacForDeviceIdChange(
+  mac: string | null | undefined,
+  previousDeviceId: string | null | undefined,
+  nextDeviceId: string,
+): string {
+  const current = normalizeBleMac(mac);
+  if (!String(mac ?? "").trim() || (current && current === normalizeBleMac(previousDeviceId))) {
+    return normalizeBleMac(nextDeviceId) ?? "";
+  }
+  return mac ?? "";
+}

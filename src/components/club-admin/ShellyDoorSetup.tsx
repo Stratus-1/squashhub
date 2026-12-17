@@ -10,6 +10,7 @@ import { useClubSecrets, useUpdateClubSecrets } from "@/hooks/use-club-secrets";
 import { triggerShellyDoor } from "@/lib/shelly-door";
 import { isBleFallbackAvailable, pulseShellyBleAuto } from "@/lib/shelly-ble-auto";
 import { isInBlockedIframe, describeBleError } from "@/lib/shelly-ble";
+import { bleMacForDeviceIdChange, resolveBleMac } from "@/lib/shelly-ble-mac";
 
 type ShellyDoorForm = {
   shelly_auth_key: string;
@@ -49,7 +50,7 @@ export function ShellyDoorSetup({ clubId }: { clubId: string }) {
       shelly_door_channel: String(s.shelly_door_channel ?? 0),
       shelly_door_pulse_ms: String(s.shelly_door_pulse_ms ?? 3000),
       ble_fallback_enabled: !!s.ble_fallback_enabled,
-      shelly_door_ble_mac: s.shelly_door_ble_mac || "",
+      shelly_door_ble_mac: resolveBleMac(s.shelly_door_ble_mac, s.shelly_door_device_id) || "",
       shelly_ble_control_password: s.shelly_ble_control_password || "",
     });
   }, [secrets]);
@@ -65,7 +66,7 @@ export function ShellyDoorSetup({ clubId }: { clubId: string }) {
         shelly_door_channel: form.shelly_door_channel ? Number(form.shelly_door_channel) : 0,
         shelly_door_pulse_ms: form.shelly_door_pulse_ms ? Number(form.shelly_door_pulse_ms) : 3000,
         ble_fallback_enabled: form.ble_fallback_enabled,
-        shelly_door_ble_mac: form.shelly_door_ble_mac || null,
+        shelly_door_ble_mac: resolveBleMac(form.shelly_door_ble_mac, form.shelly_door_device_id),
         shelly_ble_control_password: form.shelly_ble_control_password || null,
       } as any);
       toast.success("Shelly door setup saved");
@@ -151,7 +152,10 @@ export function ShellyDoorSetup({ clubId }: { clubId: string }) {
             <Label>Door Device ID</Label>
             <Input
               value={form.shelly_door_device_id}
-              onChange={(e) => setForm((p) => ({ ...p, shelly_door_device_id: e.target.value }))}
+              onChange={(e) => setForm((p) => ({
+                ...p, shelly_door_device_id: e.target.value,
+                shelly_door_ble_mac: bleMacForDeviceIdChange(p.shelly_door_ble_mac, p.shelly_door_device_id, e.target.value),
+              }))}
               placeholder="e.g. 84fce612abcd"
             />
           </div>

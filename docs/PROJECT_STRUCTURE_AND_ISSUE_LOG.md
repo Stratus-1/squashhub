@@ -1,3 +1,10 @@
+## 2026-12-17 — Shelly device ID fills and saves Bluetooth address
+- Symptom: the IoT editor left BLE MAC blank after a full Shelly ID was entered for a court light; doors and gadgets used inconsistent save paths.
+- Finding: runtime `resolveBleMac` already supported ID fallback, but setup hydration, ID editing and saves did not apply it consistently.
+- Fix: the IoT court/main-access/registry editors now fill the formatted address from the full ID and save it; the retained door and court editors use the same helpers. Replacing an auto-derived ID replaces its address, while a deliberately different valid MAC remains unchanged. No club settings were backfilled, fallback switches enabled, or hardware operated.
+- Guard: 32 focused tests pass. Signed-in Riverside browser checks prove court, main-door and geyser autofill, ID replacement, explicit override and actual submitted save payloads; all test writes intercepted, zero page errors. Preview only; physical BLE and Android Player untested.
+- Daniel Android handover (prepared, not sent): keep saved admin values authoritative; consume each court `relay_ble_mac`, main door `shelly_door_ble_mac`, registry `ble_mac` and corresponding device ID, preserving explicit addresses and using full-ID fallback only if missing. Do not copy addresses between devices, enable Bluetooth or change location/permission/charging/schedule guards. Verify discovery against the actual door, court relay and geyser; short/non-MAC IDs must not select another relay. No Android UI/API changes or physical-device test performed in this request; web publication not confirmed.
+
 ## 2026-12-15 — Direct member-booking grid label readability
 - Willem asked for slightly larger names on direct bookings made by members, without changing event or other booking labels.
 - Presentation only: ordinary member-booking names increased from 10px to 11px in the court grid; full-name wrapping remains enabled and event/other booking labels retain their existing styling. No booking data, rules or Android Player payload changed.

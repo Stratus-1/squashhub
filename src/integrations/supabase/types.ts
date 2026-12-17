@@ -11159,6 +11159,7 @@ export type Database = {
           club_captain_member_id: string | null
           club_manager_member_id: string | null
           contact_person_name: string | null
+          court_display_contact_member_id: string | null
           court_qr_booking_enabled: boolean
           created_at: string
           created_by: string | null
@@ -11356,6 +11357,7 @@ export type Database = {
           club_captain_member_id?: string | null
           club_manager_member_id?: string | null
           contact_person_name?: string | null
+          court_display_contact_member_id?: string | null
           court_qr_booking_enabled?: boolean
           created_at?: string
           created_by?: string | null
@@ -11552,6 +11554,7 @@ export type Database = {
           club_captain_member_id?: string | null
           club_manager_member_id?: string | null
           contact_person_name?: string | null
+          court_display_contact_member_id?: string | null
           court_qr_booking_enabled?: boolean
           created_at?: string
           created_by?: string | null
@@ -11719,6 +11722,13 @@ export type Database = {
           {
             foreignKeyName: "clubs_club_manager_member_id_fkey"
             columns: ["club_manager_member_id"]
+            isOneToOne: false
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clubs_court_display_contact_member_id_fkey"
+            columns: ["court_display_contact_member_id"]
             isOneToOne: false
             referencedRelation: "club_members"
             referencedColumns: ["id"]
@@ -26060,6 +26070,7 @@ export type Database = {
           club_captain_member_id: string | null
           club_manager_member_id: string | null
           contact_person_name: string | null
+          court_display_contact_member_id: string | null
           court_qr_booking_enabled: boolean
           created_at: string
           created_by: string | null

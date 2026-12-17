@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -7,8 +7,72 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 import { fromExt } from "@/lib/supabase-ext";
 import { supabase } from "@/integrations/supabase/client";
+
+/** Club setup: the member shown under "Urgent queries" on the court display page. */
+function UrgentContact({ clubId }: { clubId: string }) {
+  const qc = useQueryClient();
+  const [q, setQ] = useState("");
+  const term = q.trim();
+  const key = ["court-display-contact", clubId];
+  const { data: contact } = useQuery({
+    queryKey: key,
+    queryFn: async () => {
+      const { data: club, error } = await fromExt("clubs").select("court_display_contact_member_id").eq("id", clubId).maybeSingle();
+      if (error) throw error;
+      const id = club?.court_display_contact_member_id as string | null;
+      if (!id) return null;
+      const { data: m, error: e2 } = await fromExt("club_members").select("id, name, phone").eq("id", id).maybeSingle();
+      if (e2) throw e2;
+      return m as { id: string; name: string; phone: string | null } | null;
+    },
+  });
+  const { data: found = [], isFetching } = useQuery({
+    queryKey: ["court-display-contact-search", clubId, term],
+    queryFn: async () => {
+      const { data, error } = await fromExt("club_members").select("id, name, phone").eq("club_id", clubId).eq("status", "active").ilike("name", `%${term}%`).order("name").limit(8);
+      if (error) throw error;
+      return (data ?? []) as { id: string; name: string; phone: string | null }[];
+    },
+    enabled: term.length >= 2,
+  });
+  const save = async (memberId: string | null) => {
+    try {
+      const { data, error } = await fromExt("clubs").update({ court_display_contact_member_id: memberId }).eq("id", clubId).select("id");
+      if (error) throw error;
+      if (!data?.length) throw new Error("You do not have permission to change this setting");
+      setQ("");
+      await qc.invalidateQueries({ queryKey: key });
+      toast.success(memberId ? "Urgent contact saved" : "Urgent contact removed");
+    } catch (e: any) { toast.error(e.message || "Could not save"); }
+  };
+  return (
+    <div className="space-y-2 rounded-md border p-3">
+      <Label htmlFor="court-display-contact" className="text-sm font-medium">Urgent queries contact</Label>
+      <p className="text-xs text-muted-foreground">The member whose name and telephone number show at the top of the page as "Urgent queries: contact …". Anyone with the link can see them. Leave empty to show nothing.</p>
+      {contact ? (
+        <div className="flex items-center justify-between gap-2">
+          <span className="min-w-0 text-sm">{contact.name}{contact.phone ? <span className="text-muted-foreground"> · {contact.phone}</span> : <span className="text-destructive"> · no telephone number saved, so nothing shows</span>}</span>
+          <Button size="sm" variant="outline" className="shrink-0" onClick={() => save(null)}>Remove</Button>
+        </div>
+      ) : <p className="text-xs text-muted-foreground">No contact chosen.</p>}
+      <Input id="court-display-contact" placeholder={contact ? "Change: type a member's name" : "Type a member's name"} value={q} onChange={(e) => setQ(e.target.value)} />
+      {term.length >= 2 && (
+        <div className="max-h-40 overflow-y-auto rounded-md border">
+          {isFetching && !found.length && <p className="p-2 text-xs text-muted-foreground">Searching…</p>}
+          {!isFetching && !found.length && <p className="p-2 text-xs text-muted-foreground">No member found.</p>}
+          {found.map((m) => (
+            <button key={m.id} type="button" className="block w-full px-2 py-1.5 text-left text-sm hover:bg-muted" onClick={() => save(m.id)}>
+              {m.name}{m.phone ? <span className="text-muted-foreground"> · {m.phone}</span> : <span className="text-muted-foreground"> · no telephone number</span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** Admin card: create a view-only, full-screen "today's court schedule" link + QR for a club screen. */
 export function CourtDisplayCard({ clubId, clubName }: { clubId: string; clubName: string; logoUrl?: string | null }) {
@@ -83,6 +147,7 @@ export function CourtDisplayCard({ clubId, clubName }: { clubId: string; clubNam
           {booksElsewhere && <p className="text-xs text-destructive">This club still books its courts through another booking system, so the button stays hidden until bookings move to SquashHub.</p>}
         </div>
       </div>
+      <UrgentContact clubId={clubId} />
       {isLoading ? null : !token ? (
         <Button size="sm" onClick={() => create(false)}>Create display link & QR code</Button>
       ) : (

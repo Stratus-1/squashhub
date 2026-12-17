@@ -13,6 +13,7 @@ type Board = {
     peak_weekend_start?: string | null; peak_weekend_end?: string | null;
     peak_day_overrides?: PeakOverrides | null;
   };
+  contact?: { name: string; phone: string } | null;
   date: string;
   courts: { id: number; name: string }[];
   bookings: { court_id: number; start: string; end: string; type: string | null; label: string }[];
@@ -131,6 +132,12 @@ export default function CourtsDisplay() {
             <Maximize className="w-6 h-6" />
           </button>
         </div>
+        {data.contact?.name && data.contact.phone && (
+          <p className="text-center text-sm font-semibold leading-snug sm:text-base">
+            <span className="text-destructive">Urgent queries:</span> contact {data.contact.name},{" "}
+            <a href={`tel:${data.contact.phone.replace(/[^\d+]/g, "")}`} className="underline tabular-nums select-text">{data.contact.phone}</a>
+          </p>
+        )}
         {bookingState?.enabled ? (
           <div className="flex justify-center">
             <Link to={`/courts-display/${token}/book`} className="inline-flex items-center gap-2 rounded-lg bg-accent px-5 py-2 text-sm font-bold text-accent-foreground sm:text-base">

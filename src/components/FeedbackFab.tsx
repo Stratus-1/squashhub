@@ -30,6 +30,8 @@ export function FeedbackFab() {
   if (!user?.id) return null;
   // Hide on the scan-to-pay page: its full-width cart bar owns the bottom-right corner.
   if (/(^|\/)s\/[^/]+$/.test(pathname)) return null;
+  // Hide on the public court display and its booking page: they show the club's own urgent-queries contact instead.
+  if (/(^|\/)courts-display\//.test(pathname)) return null;
 
   const betaOn = beta.enabled && !!beta.clubId;
   const aiOn = betaOn || ai.allowed;

@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.98.0";
 import { clubSmtpHasRoom, clubSmtpSentLastHour } from "../_shared/club-smtp-pace.ts";
 import { checkDrawEmailPolicy } from '../_shared/draw-email-policy.ts'
 import { sendAppEmail } from '../_shared/send-app-email.ts'
-import { eventInvitationTarget, eventInvitationUrl } from '../_shared/event-invite.ts'
+import { eventInvitationEmailLink, eventInvitationTarget } from '../_shared/event-invite.ts'
 import { DRAW_CTA_LABEL, champIdFromUrl, drawCtaCopy, tournamentDestinationUrl, tournamentFallbackUrl } from '../_shared/match-day-cta.ts'
 
 /**
@@ -868,6 +868,7 @@ Deno.serve(async (req) => {
     const siteUrl = (Deno.env.get("SITE_URL") || "https://www.squashhub.co.za").trim();
     let link = absoluteUrl(siteUrl, notifUrl);
     const eventTarget = eventInvitationTarget(type, notifUrl, data);
+    let personalEventLink = false;
     if (eventTarget) {
       // Resolve the exact invited member rather than a shared login's first club.
       let memberId = String(data?.club_member_id || "");
@@ -890,8 +891,10 @@ Deno.serve(async (req) => {
         p_event_id: eventTarget.eventId, p_instance_id: eventTarget.instanceId,
         p_club_member_id: memberId, p_club_id: eventClubId,
       });
-      if (invitationError || !invitation?.token) throw new Error("Event invitation unavailable");
-      link = eventInvitationUrl(invitation.subdomain, invitation.token);
+      const resolved = eventInvitationEmailLink(invitationError ? null : invitation, link);
+      if (!resolved.personal) console.warn("[email-notifications] personal event reply link unavailable; sending the ordinary event link", invitationError?.message || "no token");
+      link = resolved.link;
+      personalEventLink = resolved.personal;
     }
 
     // Round-draw emails: the button opens the SAME permanent destination the
@@ -958,7 +961,7 @@ Deno.serve(async (req) => {
         ? DRAW_CTA_LABEL
         : type === "tournament_invite" || type === "tournament_partner_invite"
           ? "Accept / Register"
-          : eventTarget ? "Accept / Decline" : "Open in SquashHub";
+          : personalEventLink ? "Accept / Decline" : "Open in SquashHub";
 
       const clubLogoUrl = clubBrand.logoUrl;
       const clubNameForHeader = clubBrand.name || "Club logo";
@@ -1022,7 +1025,7 @@ Deno.serve(async (req) => {
       subject,
       text: body,
       url: link,
-      ctaLabel: drawCta ? DRAW_CTA_LABEL : type === "tournament_invite" || type === "tournament_partner_invite" ? "Accept / Register" : eventTarget ? "Accept / Decline" : "Open in SquashHub",
+      ctaLabel: drawCta ? DRAW_CTA_LABEL : type === "tournament_invite" || type === "tournament_partner_invite" ? "Accept / Register" : personalEventLink ? "Accept / Decline" : "Open in SquashHub",
       secondaryUrl: entryTournamentCta || undefined,
       secondaryLabel: "View tournament & score match",
       recipientName: String(payloadName || (profile as any)?.name || "").trim(),

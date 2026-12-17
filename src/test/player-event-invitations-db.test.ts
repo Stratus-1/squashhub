@@ -35,6 +35,7 @@ suite("in-app event invitations across clubs (isolated PostgreSQL)", () => {
     for (const name of ["0730_visiting_player_in_app_event_invitations", "0731_event_invitation_owner_null_guard"]) {
       await sql.unsafe(readFileSync(`drizzle/migrations/${name}.sql`, "utf8"));
     }
+    await sql.unsafe(readFileSync("drizzle/migrations/0732_one_off_event_reminder_replies.sql", "utf8"));
   });
   beforeEach(async () => {
     await sql.unsafe(`TRUNCATE club_members,clubs,club_events,club_event_instances,club_event_rsvps,club_event_instance_rsvps,club_event_guests,club_event_guest_rsvps,notifications;
@@ -88,6 +89,24 @@ suite("in-app event invitations across clubs (isolated PostgreSQL)", () => {
     expect(await sql`select guest_id,instance_id,status from club_event_guest_rsvps`).toEqual([{ guest_id: guest, instance_id: next, status: "declined" }]);
     expect(await sql`select * from club_event_instance_rsvps`).toHaveLength(0);
     expect(await sql`select * from notifications`).toHaveLength(0);
+  });
+  it("lets a member answer a one-off event from its reminder, in that day's own row", async () => {
+    await sql`update club_events set recurrence='once'`;
+    await sql`delete from club_event_instances where id=${later}`;
+    expect(await sql`select instance_id,status from my_event_invitations(${home},${event},${next})`).toEqual([{ instance_id: next, status: "invited" }]);
+    expect(await sql`select instance_id from my_event_invitations(${home})`).toEqual([{ instance_id: next }]);
+    await reply(home, next, "declined");
+    expect(await sql`select instance_id,club_member_id,status from club_event_instance_rsvps`).toEqual([{ instance_id: next, club_member_id: host, status: "declined" }]);
+    expect(await sql`select status from my_event_invitations(${home},${event},${next})`).toEqual([{ status: "declined" }]);
+  });
+  it("keeps an older one-off event without a day row answerable, and hides a cancelled day", async () => {
+    await sql`update club_events set recurrence='once'`;
+    await sql`update club_event_instances set status='cancelled'`;
+    expect(await list()).toHaveLength(0);
+    await sql`delete from club_event_instances`;
+    expect(await list()).toMatchObject([{ instance_id: null, status: "invited" }]);
+    await sql`select my_event_invitation_reply(${home},${event},${null},'confirmed')`;
+    expect(await sql`select status from club_event_rsvps`).toEqual([{ status: "confirmed" }]);
   });
   it("sends one user-addressed in-app guest notice on invitation sending, not selection or reply", async () => {
     await sql`insert into club_event_guests values(${guest},${event},${home})`;

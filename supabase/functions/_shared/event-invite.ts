@@ -14,3 +14,18 @@ export function eventInvitationUrl(subdomain: string | null, token: string) {
   if (subdomain && !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(subdomain)) throw new Error("Invalid club website");
   return `https://${subdomain ? `${subdomain}.` : ""}squashhub.co.za/event-invite/${token}`;
 }
+
+/**
+ * A personal reply link is a convenience: when one cannot be issued (no reply
+ * row for that day yet, day already started, event closed) the email still goes
+ * out with the ordinary signed-in event link.
+ */
+export function eventInvitationEmailLink(
+  invitation: { token?: string | null; subdomain?: string | null } | null | undefined,
+  fallbackLink: string,
+) {
+  try {
+    if (invitation?.token) return { link: eventInvitationUrl(invitation.subdomain ?? null, invitation.token), personal: true };
+  } catch { /* fall through to the ordinary link */ }
+  return { link: fallbackLink, personal: false };
+}

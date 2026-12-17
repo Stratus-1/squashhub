@@ -3,6 +3,11 @@ export function dashboardEventDetailPath(eventId: string): string {
   return `/events/${eventId}`;
 }
 
+/** Inspection must show the selected invitee, not the inspector's admin tools. */
+export function eventInspectionInvitationOnly(isViewingAs: boolean, selectedUserId: string | null | undefined, organiserId: string | null | undefined): boolean {
+  return isViewingAs && !(selectedUserId && organiserId && selectedUserId === organiserId);
+}
+
 /** Presentation only: event management and server permissions stay separate. */
 export function dashboardEventVisible(
   event: { id: string; allow_self_join?: boolean; created_by?: string },

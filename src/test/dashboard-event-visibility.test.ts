@@ -1,8 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { dashboardEventDetailPath, dashboardEventVisible } from "@/lib/events/dashboard-visibility";
+import { dashboardEventDetailPath, dashboardEventVisible, eventInspectionInvitationOnly } from "@/lib/events/dashboard-visibility";
 
 const privateEvent = { id: "social", created_by: "organiser", allow_self_join: false };
 describe("member dashboard events", () => {
+  it("shows only an invitation when Super Admin inspects a visiting player", () => {
+    expect(eventInspectionInvitationOnly(true, "martin", "misfits")).toBe(true);
+  });
+  it("retains the organiser view when inspecting Misfits", () => {
+    expect(eventInspectionInvitationOnly(true, "misfits", "misfits")).toBe(false);
+  });
+  it("does not give an unclaimed inspected member organiser tools", () => {
+    expect(eventInspectionInvitationOnly(true, null, null)).toBe(true);
+  });
+  it("retains normal authorised views outside inspection", () => {
+    expect(eventInspectionInvitationOnly(false, "super-admin", "misfits")).toBe(false);
+  });
   it("opens the tapped event's own detail page", () => {
     expect(dashboardEventDetailPath("307d11f7-d778-4051-95f1-9599cc631ec6")).toBe("/events/307d11f7-d778-4051-95f1-9599cc631ec6");
   });

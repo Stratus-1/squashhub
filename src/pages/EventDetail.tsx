@@ -16,6 +16,7 @@ import { Loader2 } from "lucide-react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { eventInvitationScope } from "@/lib/events/invitation-scope";
 import { fromExt } from "@/lib/supabase-ext";
+import { eventInspectionInvitationOnly } from "@/lib/events/dashboard-visibility";
 
 type ClubEventRow = {
   id: string;
@@ -28,6 +29,7 @@ type ClubEventRow = {
   recurrence: string;
   event_type: string;
   status: string;
+  created_by: string;
 };
 
 function localDate(date: string, time: string | null) {
@@ -42,7 +44,7 @@ export default function EventDetail() {
   const addressedInstanceId = searchParams.get("instance");
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { activeMember } = useMemberContext();
+  const { activeMember, isViewingAs, effectiveUserId } = useMemberContext();
   const invitationMemberId = searchParams.get("member") || activeMember?.id;
 
   const { data: event, isLoading, error } = useQuery({
@@ -105,6 +107,19 @@ export default function EventDetail() {
       <div className="min-h-screen flex items-center justify-center">
         <SEO title="Event" path={id ? `/events/${id}` : "/events"} noIndex />
         <Loader2 className="w-6 h-6 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (event && eventInspectionInvitationOnly(isViewingAs, effectiveUserId, event.created_by)) {
+    return (
+      <div className="bottom-nav-safe">
+        <SEO title="Event invitation" path={`/events/${event.id}`} noIndex />
+        <PageHeader title="Event" subtitle={event.title} />
+        <div className="px-4 mt-3 space-y-3 mb-20">
+          <PlayerEventInvitations memberId={invitationMemberId} eventId={id} instanceId={addressedInstanceId} />
+          <Button variant="outline" onClick={() => navigate("/")}>Back to home</Button>
+        </div>
       </div>
     );
   }

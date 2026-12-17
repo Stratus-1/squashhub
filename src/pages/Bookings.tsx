@@ -391,7 +391,9 @@ export default function Bookings() {
   const navigate = useNavigate();
   const [bulkLeagueOpen, setBulkLeagueOpen] = useState(false);
   const { user } = useAuth();
-  const { activeMember, isAdmin: isRoleAdmin } = useMemberContext();
+  const { activeMember, isAdmin: isRoleAdmin, isViewingAs } = useMemberContext();
+  // While viewing as a player, "Myself" is that player: name him, and let a search for his name find him.
+  const bookForSelfLabel = isViewingAs && activeMember?.name ? `${activeMember.name} (the player you are viewing as)` : "Myself";
   // Chairman / vice chairman / other office bearers with full club admin may
   // manage court bookings (finance is the only chairman restriction).
   const { isFullAdmin: isOfficerFullAdmin } = useMyPermissionsStatus();
@@ -3522,7 +3524,7 @@ export default function Bookings() {
                   <Popover open={bookForOpen} onOpenChange={setBookForOpen}>
                     <PopoverTrigger asChild>
                       <Button variant="outline" role="combobox" aria-label="Choose member to book for" aria-expanded={bookForOpen} className="w-full justify-between rounded-xl font-normal">
-                        {bookFor ? bookFor.name : "Myself"}
+                        {bookFor ? bookFor.name : bookForSelfLabel}
                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                       </Button>
                     </PopoverTrigger>
@@ -3541,14 +3543,14 @@ export default function Bookings() {
                           <CommandEmpty>No members found.</CommandEmpty>
                           <CommandGroup>
                             <CommandItem
-                              value="Myself"
+                              value={`Myself ${activeMember?.name || ""}`}
                               onSelect={() => {
                                 setBookingDialog((s) => (s ? { ...s, bookForId: "" } : s));
                                 setBookForOpen(false);
                               }}
                             >
                               <Check className={cn("mr-2 h-4 w-4", !bookFor ? "opacity-100" : "opacity-0")} />
-                              Myself
+                              {bookForSelfLabel}
                             </CommandItem>
                             {bookForOptions.map((p: any) => (
                               <CommandItem

@@ -14,7 +14,7 @@ import { splitEventLightFees } from "@/lib/events/light-fee-split";
 
 interface PendingDay { instance_id: string; event_id: string; title: string; date: string; total: number; lights_on: boolean }
 interface AttendanceMember { member_id: string; name: string; status: string; visitor?: boolean }
-interface AttendanceGuest { guest_id: string; name: string; club_name: string; status?: string }
+interface AttendanceGuest { guest_id: string; name: string; club_name: string; status?: string; paid_by_name?: string | null }
 interface Attendance {
   instance_id: string; title: string; date: string; total: number; lights_on: boolean; settled: boolean;
   organiser_member_id: string | null; organiser_name: string | null; creator_shares?: boolean; members: AttendanceMember[]; guests?: AttendanceGuest[];
@@ -194,7 +194,7 @@ export function EventLightsAttendancePrompt({ clubId }: { clubId: string | null 
                       })}
                     />
                     <span className="text-sm flex-1 min-w-0 break-words">
-                      {g.name} <span className="text-xs text-muted-foreground">– {g.club_name}</span>
+                      {g.name} <span className="text-xs text-muted-foreground">– {g.club_name}{g.paid_by_name ? ` · paid by ${g.paid_by_name}` : ""}</span>
                     </span>
                     <span className="text-[11px] text-amber-600 dark:text-amber-400 shrink-0">Visiting player{g.status === "confirmed" ? " · Confirmed" : g.status === "declined" ? " · Declined" : ""}</span>
                   </label>

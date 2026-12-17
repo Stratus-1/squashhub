@@ -92,3 +92,29 @@ describe("EventGuestPicker", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 });
+
+describe("EventGuestPicker: visitors not on SquashHub and who pays", () => {
+  it("adds a typed-in visitor only once a name and a cell number or email are given", () => {
+    const onChange = vi.fn();
+    render(<EventGuestPicker clubId="host-club" guests={[martinRolfe]} onChange={onChange} />);
+    fireEvent.click(screen.getByRole("button", { name: "Add a visitor who is not on SquashHub" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Visitor's name" }), { target: { value: "Anna Botha" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add visitor" }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByText("Please give a cell number or an email address")).toBeTruthy();
+    fireEvent.change(screen.getByRole("textbox", { name: "Visitor's cell number" }), { target: { value: "082 555 1234" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add visitor" }));
+    const next = onChange.mock.calls[0][0] as EventGuestPlayer[];
+    expect(next).toHaveLength(2);
+    expect(next[1]).toMatchObject({ name: "Anna Botha", clubName: "Visitor", contact: { phone: "082 555 1234", email: "" } });
+  });
+
+  it("lets the organiser choose an invited player to pay a visiting player's light fees", () => {
+    const onChange = vi.fn();
+    render(<EventGuestPicker clubId="host-club" guests={[martinRolfe]} payerOptions={[{ memberId: "piet", name: "Piet Botha" }]} onChange={onChange} />);
+    const select = screen.getByRole("combobox", { name: "Who pays the light fees for Martin Rolfe" }) as HTMLSelectElement;
+    expect(select.value).toBe("");
+    fireEvent.change(select, { target: { value: "piet" } });
+    expect(onChange.mock.calls[0][0][0]).toMatchObject({ memberId: "martin-rolfe", paidByMemberId: "piet", paidByName: "Piet Botha" });
+  });
+});

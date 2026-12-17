@@ -13,7 +13,7 @@ import { GUEST_PAYMENT_METHODS, guestBalanceLabel, guestBookRunning, guestBookSu
 
 const rpc = (name: string, args: Record<string, unknown>) => (supabase.rpc as any)(name, args);
 
-interface BookPlayer { guest_member_id: string; name: string; club_name: string; lines: GuestBookLine[] }
+interface BookPlayer { guest_member_id: string; name: string; club_name: string; paid_by_name?: string | null; lines: GuestBookLine[] }
 interface Book { organiser: boolean; can_edit: boolean; players: BookPlayer[] }
 
 const day = (d: string) => format(new Date(`${d}T12:00:00`), "EEE d MMM yyyy");
@@ -105,7 +105,7 @@ export function EventGuestRecordBook({ eventId }: { eventId: string | undefined 
               <button type="button" className="w-full flex items-center justify-between gap-2 text-left text-xs" onClick={() => toggle(p.guest_member_id)} aria-expanded={isOpen}>
                 <span className="min-w-0 break-words flex items-center gap-1">
                   {isOpen ? <ChevronDown className="w-3.5 h-3.5 shrink-0" /> : <ChevronRight className="w-3.5 h-3.5 shrink-0" />}
-                  <span>{p.name} <span className="text-muted-foreground">– {p.club_name}</span></span>
+                  <span>{p.name} <span className="text-muted-foreground">– {p.club_name}{p.paid_by_name ? ` · light fees paid by ${p.paid_by_name}` : ""}</span></span>
                 </span>
                 <span className={`shrink-0 font-medium ${sum.balance < 0 ? "text-destructive" : ""}`} data-testid="guest-book-balance">{guestBalanceLabel(sum.balance, money)}</span>
               </button>

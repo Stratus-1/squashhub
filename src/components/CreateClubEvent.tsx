@@ -1902,7 +1902,7 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
                 </ul>
                 <p className="font-semibold">Invite players from other clubs</p>
                 <p className="text-muted-foreground">
-                  In Edit event, turn on <strong>Include players from other clubs</strong>, search by name and add players. Keep searching to add more. Selected players stay listed even when you turn the search off; remove them individually if needed.
+                  In Edit event, turn on <strong>Include players from other clubs</strong>, search by name and add players. Keep searching to add more. Selected players stay listed even when you turn the search off; remove them individually if needed. A visitor who is not on SquashHub is added there too, with a name, cell number and email address. Under each visiting player you can choose which invited player pays his light fees; otherwise the organiser does.
                 </p>
                 <p className="text-muted-foreground">
                   Send invitations using the event's invitation controls. Visiting players can confirm or decline each event day from their own club login and in-app invitation, or through their private invitation link.
@@ -2629,6 +2629,8 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
                   <div className="max-h-48 overflow-y-auto rounded-md border border-border p-2 space-y-1">
                     {(members || [])
                       .filter((m) => (m.name || "").toLowerCase().includes(memberSearch.trim().toLowerCase()))
+                      // A visitor already on the visiting-player list must not be invited a second time here.
+                      .filter((m) => !guestPlayers.some((g) => g.memberId === m.id))
                       .map((m) => (
                       <label
                         key={m.id}
@@ -2655,6 +2657,7 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
                 clubId={clubId}
                 guests={guestPlayers}
                 invitedMemberGuests={invitedVisitorMembers}
+                payerOptions={(members || []).filter((m) => form.selected_member_ids.includes(m.id)).map((m) => ({ memberId: m.id, name: m.name || "Unnamed" }))}
                 onChange={setGuestPlayers}
                 onRemoveInvitedMember={toggleSelectedMember}
               />

@@ -5188,6 +5188,13 @@
       "when": 1797523417029,
       "tag": "0740_renewal_settlement_waits_for_due_date",
       "breakpoints": true
+    },
+    {
+      "idx": 741,
+      "version": "7",
+      "when": 1797541335847,
+      "tag": "0741_event_typed_visitors_and_chosen_payer",
+      "breakpoints": true
     }
   ]
 }

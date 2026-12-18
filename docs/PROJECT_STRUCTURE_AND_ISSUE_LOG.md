@@ -1,3 +1,7 @@
+## 2026-12-18 — Replaced Shelly relays no longer show as offline
+- CSIR Courts 3 and 4 showed "not connected (offline since 13:26)" after their shared Shelly 2PM (`48f6ee90cd70`) was replaced by one relay per court. The connection watcher only updated devices still installed, so the old relay's last "offline" state stayed in `club_iot_device_health` forever and `club_offline_devices` kept reporting it.
+- `iot-connectivity-monitor` now deletes saved states for devices that are no longer a court relay, registry device or door controller (`stale.ts`, tested). The stale CSIR row was removed. No relay command, alert setting or device setup changed.
+
 ## 2026-12-18 — CSIR GoBook court-light credits transferred
 - Willem approved the uploaded CSIR GoBook balance list after confirming that a negative GoBook Lights balance is positive member credit. Only the 61 confirmed credits were transferred, totalling R13,797.28; Mwansa Chileshe's R26.80 and Renier Becker's R11.57 owed amounts plus all 46 unreadable balances were left unchanged.
 - Posted one duplicate-protected balanced journal (`41989822-76ff-588a-8668-94419c9bf636`): 61 member-linked Debtors credit lines against Opening Balance Equity. Descriptions identify GoBook court-light opening credit and the external client ID; one audit event records the approved source, totals and exclusions. No fee invoice, payment request, bank, income, member link or GoBook record was changed.

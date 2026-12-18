@@ -51,6 +51,8 @@ async function onlineMap(server: string, authKey: string, ids: string[]): Promis
   return out;
 }
 
+import { staleDeviceIds } from "./stale.ts";
+
 type Target = { id: string; server: string; labels: string[] };
 
 async function targetsFor(admin: any, clubId: string, secrets: any): Promise<Target[]> {
@@ -151,6 +153,10 @@ async function checkClub(admin: any, clubId: string, cfg: any) {
   const { data: secrets } = await admin.from("club_secrets").select("shelly_auth_key, shelly_server_url, shelly_door_device_id").eq("club_id", clubId).maybeSingle();
   if (!secrets?.shelly_auth_key) return { clubId, skipped: "no Shelly key" };
   const targets = await targetsFor(admin, clubId, secrets);
+  // A replaced or removed device is no longer checked, so its last saved state must not linger as "offline".
+  const { data: known } = await admin.from("club_iot_device_health").select("device_id").eq("club_id", clubId);
+  const stale = staleDeviceIds((known ?? []).map((r: any) => r.device_id), targets.map((t) => t.id));
+  if (stale.length) await admin.from("club_iot_device_health").delete().eq("club_id", clubId).in("device_id", stale);
   if (!targets.length) return { clubId, skipped: "no devices" };
   const { data: club } = await admin.from("clubs").select("name").eq("id", clubId).maybeSingle();
   const tz = "Africa/Johannesburg";

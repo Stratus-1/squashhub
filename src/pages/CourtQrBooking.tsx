@@ -49,6 +49,8 @@ function PartnerSearch({ token, onPick }: { token: string; onPick: (m: Partner) 
 function SignIn({ displayToken, onDone }: { displayToken: string; onDone: (s: Session) => void }) {
   const [number, setNumber] = useState("");
   const [code, setCode] = useState("");
+  const [showKeypad, setShowKeypad] = useState(false);
+  const [keypadField, setKeypadField] = useState<"number" | "code">("number");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function submit(e: React.FormEvent) {
@@ -68,13 +70,39 @@ function SignIn({ displayToken, onDone }: { displayToken: string; onDone: (s: Se
     <form onSubmit={submit} className="space-y-4 rounded-xl border border-border bg-card p-4">
       <div className="space-y-1.5">
         <Label htmlFor="court-qr-number">Member number</Label>
-        <Input id="court-qr-number" autoComplete="off" inputMode="text" value={number} onChange={(e) => setNumber(e.target.value)} />
+        <Input id="court-qr-number" autoComplete="off" inputMode="text" value={number} onFocus={() => setKeypadField("number")} onChange={(e) => setNumber(e.target.value)} />
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="court-qr-code">Password</Label>
-        <Input id="court-qr-code" type="password" autoComplete="off" inputMode="numeric" maxLength={4} value={code}
+        <Input id="court-qr-code" type="password" autoComplete="off" inputMode="numeric" maxLength={4} value={code} onFocus={() => setKeypadField("code")}
           onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))} />
         <p className="text-xs text-muted-foreground">The last four digits of your cell number.</p>
+      </div>
+      <div className="hidden lg:block [@media(pointer:coarse)]:hidden">
+        <Button type="button" variant="outline" className="w-full" aria-expanded={showKeypad} aria-controls="court-qr-keypad" onClick={() => setShowKeypad((shown) => !shown)}>
+          {showKeypad ? "Hide number keypad" : "Show number keypad"}
+        </Button>
+        {showKeypad && (
+          <div id="court-qr-keypad" role="group" aria-label="Number keypad" className="mt-3 space-y-3 rounded-lg border bg-muted/30 p-3">
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" variant={keypadField === "number" ? "default" : "outline"} aria-pressed={keypadField === "number"} onClick={() => setKeypadField("number")}>Enter member number</Button>
+              <Button type="button" variant={keypadField === "code" ? "default" : "outline"} aria-pressed={keypadField === "code"} onClick={() => setKeypadField("code")}>Enter password</Button>
+            </div>
+            <p className="text-xs text-muted-foreground">Entering {keypadField === "number" ? "member number" : "password"}. Click the numbers below.</p>
+            <div className="grid grid-cols-3 gap-2">
+              {["1", "2", "3", "4", "5", "6", "7", "8", "9", "clear", "0", "delete"].map((key) => (
+                <Button key={key} type="button" variant="outline" className="h-12 bg-background text-lg" disabled={busy} aria-label={key === "clear" ? "Clear entry" : key === "delete" ? "Delete last digit" : key}
+                  onClick={() => {
+                    const update = (value: string) => key === "clear" ? "" : key === "delete" ? value.slice(0, -1) : value + key;
+                    if (keypadField === "number") setNumber(update);
+                    else setCode((value) => update(value).slice(0, 4));
+                  }}>
+                  {key === "clear" ? "Clear" : key === "delete" ? "⌫" : key}
+                </Button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <Button type="submit" className="w-full" disabled={busy || !number.trim() || code.length !== 4}>

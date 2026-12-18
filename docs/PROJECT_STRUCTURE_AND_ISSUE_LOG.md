@@ -6477,3 +6477,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Fix (screen): `ownEventInvitations` in `src/lib/events/dashboard-visibility.ts`, used by `PlayerEventInvitations` (home, event page, notification reply): when the selected profile has its own invitation for an event day, other profiles of the same person are not repeated. An away invitation saved under the player's other club record still shows.
 - Fix (server, migration 0744): `my_event_invitation_reply` picks the selected profile's own invitation first, so a reply is never saved under the other profile.
 - Tests: `dashboard-event-visibility.test.ts`, `player-event-invitations-db.test.ts`.
+
+### 18 Dec 2026 — Mouse-only court QR sign-in keypad
+- Added an optional Show number keypad control on desktop, fine-pointer court QR booking sign-in screens. Users choose Member number or Password and click digits, Clear or Delete; passwords remain masked and limited to four digits. Mobile and coarse-pointer screens keep their existing fields without the keypad.
+- No sign-in authority, club setting, booking rule or Android Player contract changed.

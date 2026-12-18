@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Loader2, Link2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { goBookLightsCsv, goBookLightsTotals, type GoBookLightsRow } from "@/lib/gobook/lights-balance-list";
+import { downloadStockCsv } from "@/lib/bar/stock-movement-report";
 import { goBookMembershipNumber, goBookSearchTerms, rankCandidates, type GoBookCandidate } from "@/lib/gobook/client-search";
 
 type Member = {
@@ -21,10 +23,12 @@ type Member = {
  * Maps SquashHub members to GoBook client ids. Bookings through the official
  * GoBook API always need a clientId, so every booking member needs one link.
  */
-export function GoBookMemberLinkPanel({ clubId }: { clubId: string }) {
+export function GoBookMemberLinkPanel({ clubId, balancesOnly = false }: { clubId: string; balancesOnly?: boolean }) {
   const qc = useQueryClient();
   const [matching, setMatching] = useState(false);
   const [search, setSearch] = useState("");
+  const [balances, setBalances] = useState<GoBookLightsRow[] | null>(null);
+  const [loadingBalances, setLoadingBalances] = useState(false);
 
   const membersQ = useQuery({
     queryKey: ["gobook-link-members", clubId],
@@ -69,9 +73,28 @@ export function GoBookMemberLinkPanel({ clubId }: { clubId: string }) {
     }
   };
 
+  // Read-only: nothing is transferred or changed by listing the balances.
+  const listBalances = async () => {
+    setLoadingBalances(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("gobook-api", {
+        body: { action: "lights_balance_list", club_id: clubId },
+      });
+      if (error) throw error;
+      if ((data as any)?.error) throw new Error((data as any).error);
+      setBalances(((data as any)?.rows ?? []) as GoBookLightsRow[]);
+    } catch (e: any) {
+      toast.error(e?.message || "Could not read the GoBook balances");
+    } finally {
+      setLoadingBalances(false);
+    }
+  };
+  const totals = balances ? goBookLightsTotals(balances) : null;
+  const rand = (n: number) => `R ${n.toFixed(2)}`;
+
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
+      {!balancesOnly && <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-semibold flex items-center gap-1.5">
           <Link2 className="w-3.5 h-3.5 text-primary" />
           GoBook member links
@@ -83,9 +106,9 @@ export function GoBookMemberLinkPanel({ clubId }: { clubId: string }) {
           {matching && <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" />}
           Auto-match members
         </Button>
-      </div>
+      </div>}
 
-      {!!unlinked.length && (
+      {!balancesOnly && !!unlinked.length && (
         <>
           <div className="relative">
             <Search className="w-3.5 h-3.5 absolute left-2 top-2 text-muted-foreground" />
@@ -100,6 +123,57 @@ export function GoBookMemberLinkPanel({ clubId }: { clubId: string }) {
             {shown.slice(0, 100).map((m) => (
               <MemberRow key={m.id} clubId={clubId} member={m} />
             ))}
+          </div>
+        </>
+      )}
+
+      <div className={`flex flex-wrap items-center justify-between gap-2 ${balancesOnly ? "" : "border-t pt-2"}`}>
+        <p className="text-xs font-semibold">GoBook court-light balances</p>
+        <div className="flex gap-2">
+          {!!balances && (
+            <Button size="sm" variant="outline" onClick={() => downloadStockCsv(
+              goBookLightsCsv(balances, unlinked.map((m) => ({ name: m.name, memberNumber: m.club_member_number }))),
+              "gobook-court-light-balances.csv")}>
+              Download list
+            </Button>
+          )}
+          <Button size="sm" variant="outline" onClick={listBalances} disabled={loadingBalances}>
+            {loadingBalances && <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" />}
+            {balances ? "Refresh balances" : "List balances"}
+          </Button>
+        </div>
+      </div>
+      {!!balances && totals && (
+        <>
+          <p className="text-[11px] text-muted-foreground">
+            Credit {rand(totals.credit)} · Owed {rand(totals.owed)}
+            {totals.unknown ? ` · ${totals.unknown} without a readable balance` : ""}
+            {unlinked.length ? ` · ${unlinked.length} members not linked to GoBook` : ""}. Nothing is transferred from this list.
+          </p>
+          <div className="max-h-96 overflow-y-auto rounded-lg border">
+            <table className="w-full text-xs">
+              <thead className="sticky top-0 bg-muted text-left">
+                <tr>
+                  <th className="px-2 py-1">No.</th>
+                  <th className="px-2 py-1">Member</th>
+                  <th className="px-2 py-1">GoBook name</th>
+                  <th className="px-2 py-1 text-right">Lights balance</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {balances.map((r) => (
+                  <tr key={r.memberId}>
+                    <td className="px-2 py-1">{r.memberNumber ?? ""}</td>
+                    <td className="px-2 py-1">{r.name}{r.status !== "active" ? ` (${r.status})` : ""}</td>
+                    <td className="px-2 py-1 text-muted-foreground">{r.clientName}</td>
+                    <td className="px-2 py-1 text-right tabular-nums">
+                      {r.state === "available" && r.balance !== null ? rand(r.balance)
+                        : r.state === "failed" ? "GoBook did not answer" : "No Lights account"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </>
       )}

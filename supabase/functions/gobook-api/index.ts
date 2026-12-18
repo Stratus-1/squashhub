@@ -739,6 +739,48 @@ Deno.serve(async (req) => {
       return json({ success: true, clientId, accounts: goBookBalances(value, clientId, Number(balanceClub?.gobook_provider_id)) });
     }
 
+    // Admin-only, read-only Lights balances for every member linked to a GoBook client,
+    // for checking before a club leaves GoBook. Never writes or links anything.
+    if (action === "lights_balance_list") {
+      if (!isAdmin && !isSuper) return json({ error: "Admin access required" }, 403);
+      const { data: balanceClub } = await admin.from("clubs")
+        .select("gobook_provider_id").eq("id", clubId).maybeSingle();
+      const providerId = Number(balanceClub?.gobook_provider_id);
+      const { data: linkedMembers, error: linkedError } = await admin.from("club_members")
+        .select("id, name, club_member_number, status, gobook_client_id, gobook_client_name")
+        .eq("club_id", clubId).not("gobook_client_id", "is", null).order("name").order("id");
+      if (linkedError) return json({ error: "Could not read the member list" }, 500);
+      const list = linkedMembers ?? [];
+      const out: any[] = new Array(list.length);
+      let next = 0;
+      const worker = async () => {
+        while (next < list.length) {
+          const index = next++;
+          const m: any = list[index];
+          const clientId = Number(m.gobook_client_id);
+          const base = { memberId: m.id, name: m.name, memberNumber: m.club_member_number, status: m.status,
+            clientId, clientName: m.gobook_client_name };
+          try {
+            const response = await fetch(`${API_BASE}/Financials/Balances?clientId=${clientId}`, {
+              headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000),
+            });
+            if (!response.ok) { out[index] = { ...base, state: "failed", balance: null, asAt: null }; continue; }
+            const value = response.status === 204 ? null : await response.json();
+            const accounts = goBookBalances(value, clientId, providerId);
+            // An absent Lights account is reported as unknown, never as zero.
+            out[index] = accounts.length
+              ? { ...base, state: "available", asAt: accounts[0].asAt,
+                balance: Math.round(accounts.reduce((sum, a) => sum + a.balance, 0) * 100) / 100 }
+              : { ...base, state: "unavailable", balance: null, asAt: null };
+          } catch (_) {
+            out[index] = { ...base, state: "failed", balance: null, asAt: null };
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(6, list.length) }, worker));
+      return json({ success: true, rows: out });
+    }
+
     if (action === "my_client") {
       const r = await resolveMyClient();
       if (r.forbidden) return json({ error: "You may only use your own GoBook member profile" }, 403);

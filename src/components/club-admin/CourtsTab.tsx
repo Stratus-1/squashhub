@@ -31,6 +31,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { GoBookApiCard } from "./GoBookApiCard";
+import { GoBookMemberLinkPanel } from "./GoBookMemberLinkPanel";
 import { SetupSteps, SetupStepNav, type SetupStep } from "./setup/SetupSteps";
 import { EditLock, useEditLock } from "./setup/EditLock";
 import { PeakNoShowPanel } from "./PeakNoShowPanel";
@@ -1082,6 +1083,13 @@ function ExternalBookingSection({ club, clubId }: { club: Club; clubId: string }
             onChange={(e) => setForm((p) => ({ ...p, label: e.target.value }))}
             placeholder="e.g. CourtSide Bookings"
           />
+        </div>
+      )}
+
+      {/* A club that has left GoBook can still list its members' old court-light balances. */}
+      {form.provider !== "gobook" && (club as any).gobook_api_enabled && (
+        <div className="rounded-lg border p-3">
+          <GoBookMemberLinkPanel clubId={clubId} balancesOnly />
         </div>
       )}
 

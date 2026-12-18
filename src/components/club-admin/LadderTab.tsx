@@ -216,7 +216,7 @@ function DraggablePlayerRow({
     <div ref={setNodeRef} style={style}>
       <Card
         className={cn(
-          "p-2 flex items-center gap-2 transition-colors",
+          "p-2 flex flex-wrap items-center gap-2 transition-colors sm:flex-nowrap",
           isDragging && "shadow-lg ring-2 ring-primary/30 bg-muted"
         )}
       >
@@ -281,6 +281,7 @@ function DraggablePlayerRow({
           )}
         </div>
 
+        <div className="flex w-full items-center justify-end gap-1 sm:w-auto sm:gap-2">
         {leagues.length > 0 && (
           <Popover open={leaguePopoverOpen} onOpenChange={setLeaguePopoverOpen}>
             <PopoverTrigger asChild>
@@ -366,6 +367,7 @@ function DraggablePlayerRow({
             Unrank
           </Button>
         )}
+        </div>
       </Card>
       <AlertDialog open={confirmUnrank} onOpenChange={setConfirmUnrank}>
         <AlertDialogContent>

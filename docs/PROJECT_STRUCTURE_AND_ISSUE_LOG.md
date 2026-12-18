@@ -1,3 +1,8 @@
+## 2026-12-18 — Mobile Club Admin ladder names squeezed out
+- Willem reported that player names could not be seen in Club Admin → Club Rankings → Ladder on a phone. The signed-in 390px Nelspruit check reproduced the first name at only 8px wide: Leagues, Move and Unrank consumed the same unwrapped row.
+- Presentation only: ladder cards may wrap below the `sm` breakpoint, with the three actions grouped right-aligned on their own full-width mobile row. Desktop remains one inline row; names, positions, ratings, affiliations, drag ordering and all save/unrank behaviour are unchanged.
+- Verified signed in as Willem on the real Nelspruit ladder: mobile light mode gives the name area 252px, both Quintin Taljard and the longer Eduard van Niekerk display fully, all actions remain visible, and desktop keeps a 552.6px name area with inline actions. All 37 focused ladder/rating tests pass and the preview build is clean. No member data changed; website preview only, Android Player unaffected.
+
 ## 2026-12-18 — Replaced Shelly relays no longer show as offline
 - CSIR Courts 3 and 4 showed "not connected (offline since 13:26)" after their shared Shelly 2PM (`48f6ee90cd70`) was replaced by one relay per court. The connection watcher only updated devices still installed, so the old relay's last "offline" state stayed in `club_iot_device_health` forever and `club_offline_devices` kept reporting it.
 - `iot-connectivity-monitor` now deletes saved states for devices that are no longer a court relay, registry device or door controller (`stale.ts`, tested). The stale CSIR row was removed. No relay command, alert setting or device setup changed.

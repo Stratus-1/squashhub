@@ -5258,6 +5258,20 @@
       "when": 1797625766356,
       "tag": "0750_retire_peak_young_pair_rule",
       "breakpoints": true
+    },
+    {
+      "idx": 751,
+      "version": "7",
+      "when": 1797628473285,
+      "tag": "0751_annual_league_interest_confirmation",
+      "breakpoints": true
+    },
+    {
+      "idx": 752,
+      "version": "7",
+      "when": 1797628615965,
+      "tag": "0752_annual_league_interest_unanswered_fix",
+      "breakpoints": true
     }
   ]
 }

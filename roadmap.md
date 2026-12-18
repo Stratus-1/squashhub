@@ -721,3 +721,5 @@
 - [ ] Android mandatory-DOB screen: handover sent to Daniel via Slack 18 Dec; native implementation/release and real-device checks pending.
 
 - [x] Solo/visitor booking light-fee display correction (18 Dec): Share light fees only with selected member partner; 18 tests and signed-in CSIR no-save check passed, preview only. Android handover prepared in issue log; native checks pending Daniel.
+- [x] Annual league-interest confirmation (Willem, 18 Dec 2026): from 1 January ask each active playing member Yes/No for the season; use the existing Profile “I would like to play league” toggle and the same team-selection interest list. Database live, web preview verified, 30 focused tests passed; Daniel received the Android handover via Slack.
+- [ ] Android annual league-interest confirmation: native implementation, release and real-device checks pending Daniel; website remains unpublished.

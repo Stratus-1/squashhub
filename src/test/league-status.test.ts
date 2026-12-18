@@ -10,7 +10,7 @@ import {
   type LeagueStatus,
 } from "@/lib/leagues/league-status";
 
-const base: LeagueStatus = { active: false, season: null, teams: [], interest_season: 2027, interested: false };
+const base: LeagueStatus = { active: false, season: null, teams: [], interest_season: 2027, interested: false, interest_response_season: null, interest_confirmation_due: false };
 const team = (over = {}) => ({
   league_id: "l1", team: "Men's 3rd League 2027", reserve: false, association: "NSA", number: "NSF0001", number_needed: true, ...over,
 });

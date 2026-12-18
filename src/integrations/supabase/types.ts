@@ -9326,6 +9326,7 @@ export type Database = {
           joined_via_tournament_id: string | null
           ladder_admin_status: string | null
           ladder_position: number | null
+          league_interest_response_season: number | null
           league_interest_season: number | null
           name: string | null
           occupation: string | null
@@ -9394,6 +9395,7 @@ export type Database = {
           joined_via_tournament_id?: string | null
           ladder_admin_status?: string | null
           ladder_position?: number | null
+          league_interest_response_season?: number | null
           league_interest_season?: number | null
           name?: string | null
           occupation?: string | null
@@ -9461,6 +9463,7 @@ export type Database = {
           joined_via_tournament_id?: string | null
           ladder_admin_status?: string | null
           ladder_position?: number | null
+          league_interest_response_season?: number | null
           league_interest_season?: number | null
           name?: string | null
           occupation?: string | null

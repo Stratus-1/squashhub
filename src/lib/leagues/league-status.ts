@@ -18,6 +18,8 @@ export interface LeagueStatus {
   teams: LeagueStatusTeam[];
   interest_season: number;
   interested: boolean;
+  interest_response_season: number | null;
+  interest_confirmation_due: boolean;
 }
 
 export type LeagueDifferenceIssue = "ticked_no_team" | "team_not_ticked" | "team_no_number";

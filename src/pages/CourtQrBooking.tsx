@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
-import { ArrowLeft, CalendarDays, Loader2, LogOut, Users, X } from "lucide-react";
+import { ArrowLeft, CalendarDays, CheckCircle2, Loader2, LogOut, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { rpcExt } from "@/lib/supabase-ext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { closedDayReason, counterBookingDates, openCourtSlots, type CounterDay } from "@/lib/bookings/counter-bookings";
 
@@ -117,13 +118,27 @@ function SignIn({ displayToken, onDone }: { displayToken: string; onDone: (s: Se
 
 type Picked = { courtId: number; time: string };
 
-function BookingPanel({ session, picked, onSignOut }: { session: Session; picked: Picked | null; onSignOut: () => void }) {
+type Ask = { title: string; body: string; confirm: string; run: () => Promise<void> };
+const RETURN_SECONDS = 5;
+
+function BookingPanel({ session, picked, onSignOut, onBooked }: { session: Session; picked: Picked | null; onSignOut: () => void; onBooked: () => void }) {
   const qc = useQueryClient();
   const token = session.token;
   const dates = counterBookingDates(session.today, session.daysAhead);
   const [date, setDate] = useState(dates[0] || "");
   const [partner, setPartner] = useState<Partner | null>(null);
   const [busy, setBusy] = useState(false);
+  // On-page confirmation: a browser pop-up can be blocked silently, leaving the member thinking he booked.
+  const [ask, setAsk] = useState<Ask | null>(null);
+  // After a booking: confirm it, then log out and return to the schedule by itself.
+  const [done, setDone] = useState<string | null>(null);
+  const [left, setLeft] = useState(RETURN_SECONDS);
+  useEffect(() => {
+    if (!done) return;
+    if (left <= 0) { onBooked(); return; }
+    const t = setTimeout(() => setLeft((n) => n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [done, left, onBooked]);
   const expired = (e: any) => { if (/sign in again/i.test(e?.message || "")) { toast.error("Please log in again"); onSignOut(); return true; } return false; };
 
   const upcoming = useQuery({
@@ -141,33 +156,47 @@ function BookingPanel({ session, picked, onSignOut }: { session: Session; picked
     qc.invalidateQueries({ queryKey: ["courts-display"] }),
   ]);
 
-  async function book(courtId: number, courtName: string, time: string) {
+  function book(courtId: number, courtName: string, time: string) {
     if (busy) return;
     const who = partner ? ` with ${partner.display_name}` : "";
-    if (!window.confirm(`Book ${courtName} on ${dayLabel(date)} at ${time}${who}?\n\nThe booking is in your name and on your account.`)) return;
-    setBusy(true);
-    try {
-      const { error } = await rpcExt("court_qr_booking_book", { _token: token, _court_id: courtId, _date: date, _start_time: time, _opponent_member_id: partner?.id ?? null });
-      if (error) throw error;
-      toast.success(`Booked ${courtName}, ${dayLabel(date)} ${time}`);
-      await refresh();
-    } catch (e: any) { if (!expired(e)) toast.error(e?.message || "Could not make the booking"); }
-    finally { setBusy(false); }
+    const bookDate = date, opponentId = partner?.id ?? null;
+    setAsk({
+      title: `Book ${courtName} on ${dayLabel(bookDate)} at ${time}${who}?`,
+      body: "The booking is in your name and on your account.",
+      confirm: "Confirm booking",
+      run: async () => {
+        setBusy(true);
+        try {
+          const { data, error } = await rpcExt("court_qr_booking_book", { _token: token, _court_id: courtId, _date: bookDate, _start_time: time, _opponent_member_id: opponentId });
+          if (error) throw error;
+          if (!data?.bookingId) throw new Error("The booking was not saved. Please try again.");
+          await refresh();
+          setLeft(RETURN_SECONDS);
+          setDone(`${courtName}, ${dayLabel(bookDate)} at ${time}${who}`);
+        } catch (e: any) { if (!expired(e)) toast.error(e?.message || "Could not make the booking"); }
+        finally { setBusy(false); }
+      },
+    });
   }
 
-  async function cancel(b: Upcoming) {
+  function cancel(b: Upcoming) {
     if (busy) return;
     const fee = Number(b.late_fee || 0);
-    const note = fee > 0 ? `\n\nThis is a late cancellation: a fee of ${fee} goes on the account of the member who made the booking.` : "";
-    if (!window.confirm(`Cancel ${b.court} on ${dayLabel(b.date)} at ${b.start_time}?${note}`)) return;
-    setBusy(true);
-    try {
-      const { error } = await rpcExt("court_qr_booking_cancel", { _token: token, _booking_id: b.id });
-      if (error) throw error;
-      toast.success("Booking cancelled");
-      await refresh();
-    } catch (e: any) { if (!expired(e)) toast.error(e?.message || "Could not cancel the booking"); }
-    finally { setBusy(false); }
+    setAsk({
+      title: `Cancel ${b.court} on ${dayLabel(b.date)} at ${b.start_time}?`,
+      body: fee > 0 ? `This is a late cancellation: a fee of ${fee} goes on the account of the member who made the booking.` : "The slot opens up for other members.",
+      confirm: "Cancel booking",
+      run: async () => {
+        setBusy(true);
+        try {
+          const { error } = await rpcExt("court_qr_booking_cancel", { _token: token, _booking_id: b.id });
+          if (error) throw error;
+          toast.success("Booking cancelled");
+          await refresh();
+        } catch (e: any) { if (!expired(e)) toast.error(e?.message || "Could not cancel the booking"); }
+        finally { setBusy(false); }
+      },
+    });
   }
 
   const open = openCourtSlots(day.data);
@@ -178,8 +207,33 @@ function BookingPanel({ session, picked, onSignOut }: { session: Session; picked
   const sessionGone = [upcoming.error, day.error].some((e: any) => /sign in again/i.test(e?.message || ""));
   useEffect(() => { if (sessionGone) onSignOut(); }, [sessionGone, onSignOut]);
 
+  if (done) return (
+    <div role="status" className="space-y-3 rounded-xl border-2 border-success/60 bg-success/10 p-4 text-center">
+      <CheckCircle2 aria-hidden className="mx-auto h-10 w-10 text-success" />
+      <p className="text-lg font-extrabold">Booking made</p>
+      <p className="text-sm font-semibold">{done}</p>
+      <p className="text-sm text-muted-foreground">Logging you out and returning to the court schedule in {left} {left === 1 ? "second" : "seconds"}…</p>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button onClick={onBooked}>Back to court schedule now</Button>
+        <Button variant="outline" onClick={() => setDone(null)}>Make another booking</Button>
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-5">
+      <AlertDialog open={!!ask} onOpenChange={(o) => { if (!o) setAsk(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{ask?.title}</AlertDialogTitle>
+            <AlertDialogDescription>{ask?.body}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Not now</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { const a = ask; setAsk(null); void a?.run(); }}>{ask?.confirm}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card p-3">
         <span className="min-w-0 truncate text-sm font-semibold">{session.name}</span>
         <Button size="sm" variant="outline" className="shrink-0 gap-1.5" disabled={busy} onClick={onSignOut}><LogOut className="h-4 w-4" /> Log out</Button>
@@ -233,7 +287,7 @@ function BookingPanel({ session, picked, onSignOut }: { session: Session; picked
         {picked && date === session.today && day.data && (
           pickedOpen ? (
             <div className="space-y-2 rounded-md border border-accent/60 bg-accent/10 p-3">
-              <p className="text-sm">You chose <span className="font-semibold">{pickedCourt!.name} at {picked.time}</span> today.</p>
+              <p className="text-sm">You chose <span className="font-semibold">{pickedCourt!.name} at {picked.time}</span> today. <span className="font-semibold">It is not booked yet</span> — press the button below to book it.</p>
               <Button className="w-full" disabled={busy || !session.hasLogin} onClick={() => book(pickedCourt!.courtId, pickedCourt!.name, picked.time)}>Book {pickedCourt!.name} at {picked.time}</Button>
             </div>
           ) : (
@@ -272,10 +326,13 @@ export default function CourtQrBooking() {
     queryFn: async () => { const { data, error } = await rpcExt("court_qr_booking_state", { _display_token: token }); if (error) throw error; return data as { enabled: boolean }; },
     enabled: !!token,
   });
+  const navigate = useNavigate();
   const signOut = () => {
-    if (session) void rpcExt("court_qr_booking_sign_out", { _token: session.token });
+    // A request is only sent once it is awaited, so the log-out is awaited here to really end the session.
+    if (session) void Promise.resolve(rpcExt("court_qr_booking_sign_out", { _token: session.token })).catch(() => undefined);
     setSession(null);
   };
+  const backToSchedule = () => { signOut(); navigate(`/courts-display/${token}`); };
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -290,7 +347,7 @@ export default function CourtQrBooking() {
         {isLoading ? null : !state?.enabled ? (
           <p className="rounded-xl border border-border bg-card p-4 text-sm">Bookings from this page are not available. Please book in the SquashHub app.</p>
         ) : session ? (
-          <BookingPanel key={session.token} session={session} picked={picked} onSignOut={signOut} />
+          <BookingPanel key={session.token} session={session} picked={picked} onSignOut={signOut} onBooked={backToSchedule} />
         ) : (
           <>
             {picked && <p className="text-sm text-muted-foreground">Log in to book the slot you chose at <span className="font-semibold text-foreground">{picked.time}</span>.</p>}

@@ -6484,3 +6484,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 
 ### 18 Dec 2026 — Compact court QR desktop sign-in
 - Member number and Password labels sit to the left of their entry boxes on desktop, in a compact sign-in block. The smaller number keypad is a separate block underneath, visible by default with Hide/Show preserved. Phone fields and sign-in/booking authority are unchanged.
+
+### 18 Dec 2026 — Court QR booking: on-page confirmation, automatic log-out
+- Report (Willem, CSIR): "made a booking" from the QR page but his name was not on the schedule. Database check: sign-in session at 09:43 UTC, no booking row, no `court_qr_booking_made` audit event and no database error — the booking request never reached the server. The confirmation was a browser pop-up (`window.confirm`), which a browser can suppress silently, and the "You chose …" panel after login could read as already booked.
+- Booking and cancelling now confirm in an on-page dialog (Confirm booking / Not now). The chosen-slot panel says it is not booked yet. A saved booking shows "Booking made", then logs out and returns to the court schedule after five seconds (or at once; "Make another booking" stays). A reply without a booking id is treated as not saved.
+- Log out never reached the server (the request was built but not awaited); it now really ends the booking session. Sessions still expire after 15 minutes.
+- Checked with stubbed requests: Not now books nothing; Confirm books once, logs out and shows the name on the schedule after about five seconds. No real booking made. No booking rule, sign-in authority or Android Player contract changed.

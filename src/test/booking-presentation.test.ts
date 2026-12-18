@@ -26,6 +26,16 @@ describe("new booking partner and lights defaults", () => {
   it("does not share a solo charge without a member partner", () => {
     expect(bookingLightSplitForPartner("member", "", "shared")).toBe("booker");
   });
+  it("corrects solo mode even if a stale partner is present", () => {
+    expect(bookingLightSplitForPartner("none", "old-partner", "shared")).toBe("booker");
+  });
+  it("corrects visitor mode even if a stale partner is present", () => {
+    expect(bookingLightSplitForPartner("visitor", "old-partner", "shared")).toBe("booker");
+  });
+  it("stops sharing when a selected member partner is removed", () => {
+    expect(bookingLightSplitForPartner("member", "partner", "shared")).toBe("shared");
+    expect(bookingLightSplitForPartner("member", "", "shared")).toBe("booker");
+  });
 });
 
 const eventBooking = {

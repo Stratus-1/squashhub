@@ -6536,3 +6536,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 18 Dec 2026 — Booking SMS names the club
 - Willem's screenshot showed “Your court booking is confirmed: Court 3 …” without identifying the club. The SMS/WhatsApp confirmation made after a normal court booking now reads “Your court booking at <club name> is confirmed: …”.
 - Only the confirmation wording changed; booking rules, recipients, channels, sending and charges are unchanged. No test SMS was sent and no booking was made. Build OK; website preview only.
+
+### 18 Dec 2026 — Solo booking light-fee choice matches the saved payer
+- Willem approved “Share light fees” instead of “Split 50/50”. The booking dialog uses the existing save-time partner resolver for its visible selected payer. Without a selected member partner (including solo and visitor bookings), “I'll pay” is selected and sharing is disabled; selecting a member partner retains the integrated-club shared default and explicit payer opt-out.
+- The payment choices remain visible for visitor bookings, with full-payer explanation. Shared wording explains each player's own membership rate. Charging, eligibility, saved bookings and server behaviour are unchanged.
+- Verified 18 presentation tests and signed-in CSIR open-slot check: no partner and Visitor both show full payer with sharing disabled; no booking saved. Build OK. Website preview only.
+- Daniel Slack-ready Android handover: mirror the visible payer from the effective partner-aware split; allow Share light fees only with a selected member partner, solo/visitor show I'll pay; preserve shared defaults and explicit opt-out, own category rates and all booking rules. Check select/remove/change partner and visitor, plus solo submission on device. No server contract change; native device paths untested, website unpublished; handover not sent this turn.

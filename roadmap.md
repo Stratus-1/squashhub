@@ -719,3 +719,5 @@
 
 - [x] Mandatory missing DOB after member sign-in (18 Dec 2026): home/protected pages require private saved date; rand clubs allow six-digit SA ID prefix; 11 tests pass, preview only.
 - [ ] Android mandatory-DOB screen: handover sent to Daniel via Slack 18 Dec; native implementation/release and real-device checks pending.
+
+- [x] Solo/visitor booking light-fee display correction (18 Dec): Share light fees only with selected member partner; 18 tests and signed-in CSIR no-save check passed, preview only. Android handover prepared in issue log; native checks pending Daniel.

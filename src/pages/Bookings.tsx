@@ -532,6 +532,9 @@ export default function Bookings() {
   // functions, so this rule applies to every court booking without exception.
   const soloBookingsAllowed = (myClub as any)?.allow_solo_bookings ?? true;
   const secondPlayerRequired = requireVisitorNamed || !soloBookingsAllowed;
+  const displayedLightFeeSplit = bookingDialog
+    ? bookingLightSplitForPartner(bookingDialog.playerMode, bookingDialog.opponentId, bookingDialog.lightFeeSplit)
+    : "booker";
   const rawSlot = Number((myClub as any)?.booking_slot_minutes);
   const slotMinutes: 30 | 40 | 45 | 60 = (rawSlot === 60 ? 60 : rawSlot === 40 ? 40 : rawSlot === 45 ? 45 : 30);
   const maxPeakPerDay = Math.max(1, Number((myClub as any)?.max_peak_bookings_per_day ?? 1));
@@ -3729,14 +3732,14 @@ export default function Bookings() {
                 )}
               </div>
 
-              {bookingDialog.lightsOn && lightFeePerHour > 0 && bookingDialog.playerMode === "member" && (
+              {bookingDialog.lightsOn && lightFeePerHour > 0 && (
                 <div className="space-y-2">
                   <Label className="text-xs font-semibold">Who pays for lights?</Label>
                   <div className="flex gap-1.5">
                     <Button
                       size="sm"
-                      variant={bookingDialog.lightFeeSplit === "booker" ? "default" : "outline"}
-                      aria-pressed={bookingDialog.lightFeeSplit === "booker"}
+                      variant={displayedLightFeeSplit === "booker" ? "default" : "outline"}
+                      aria-pressed={displayedLightFeeSplit === "booker"}
                       className="flex-1 text-xs rounded-lg"
                       onClick={() => setBookingDialog((s) => s ? { ...s, lightFeeSplit: "booker" } : s)}
                     >
@@ -3744,19 +3747,20 @@ export default function Bookings() {
                     </Button>
                     <Button
                       size="sm"
-                      variant={bookingDialog.lightFeeSplit === "shared" ? "default" : "outline"}
-                      aria-pressed={bookingDialog.lightFeeSplit === "shared"}
+                      variant={displayedLightFeeSplit === "shared" ? "default" : "outline"}
+                      aria-pressed={displayedLightFeeSplit === "shared"}
+                      disabled={bookingDialog.playerMode !== "member" || !bookingDialog.opponentId}
                       className="flex-1 text-xs rounded-lg"
                       onClick={() => setBookingDialog((s) => s ? { ...s, lightFeeSplit: "shared" } : s)}
                     >
-                      Split 50/50
+                      Share light fees
                     </Button>
                   </div>
                   <p className="text-[10px] text-muted-foreground">
-                    {bookingDialog.lightFeeSplit === "shared"
-                      ? bookingDialog.opponentId
-                        ? "Each player pays for half the time at his own membership type's light rate"
-                        : "Choose your member partner above to share lights. Each player pays for half the time at his own rate."
+                    {displayedLightFeeSplit === "shared"
+                      ? "Each player pays half at their own membership rate."
+                      : bookingDialog.playerMode !== "member" || !bookingDialog.opponentId
+                        ? "You pay the full light fee. Select a member partner to share light fees."
                       : "Full light fee will be deducted from your account at your membership type's rate"}
                   </p>
                 </div>

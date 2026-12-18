@@ -30643,6 +30643,10 @@ export type Database = {
         Args: { p_affects: boolean; p_league_id: string; p_timing: string }
         Returns: undefined
       }
+      league_tick_new_year_refresh: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       leave_club_event: {
         Args: {
           _club_member_id: string

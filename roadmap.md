@@ -712,8 +712,8 @@
   - [x] Members list shows "In team: …"; Edit member shows the team line and the ticks are explained as league numbers only; onboarding asks "I would like to play league" and saves the interest. Open: the league-number ticks on Edit member and Profile are still there (they keep league numbers), not signed-in checked.
   - [x] Fees: players in teams vs invoiced (and not yet sent) on the league fee line; member import no longer adds league fees from the old tick.
   - [x] Regional league: "League players <season>" list under Leagues, read from club teams, "Number awaited" first, with download.
-  - [ ] After New Year: last season's players keep the mark until the club creates new teams or archives the old season, while the home page line already follows the calendar year — decide with Willem whether the mark should also drop on 1 January.
-  - [ ] Android handover to Daniel once the above is published.
+  - [x] New Year rollover approved 18 Dec: annual midnight-Johannesburg refresh clears last-season-only marks; preserves new/future-season placements and history. Migration 0749 live; 17 tests passed.
+  - [x] Daniel sent the league/year-rollover handover via Willem’s Slack on 18 Dec, with preview/live status and untested native paths.
 
 - [x] Mandatory missing DOB after member sign-in (18 Dec 2026): home/protected pages require private saved date; rand clubs allow six-digit SA ID prefix; 11 tests pass, preview only.
-- [ ] Android mandatory-DOB screen: Daniel handover prepared in `docs/ANDROID_BIRTH_DATE_COMPLETION_HANDOVER.md`; native implementation/release and real-device checks pending.
+- [ ] Android mandatory-DOB screen: handover sent to Daniel via Slack 18 Dec; native implementation/release and real-device checks pending.

@@ -11,3 +11,5 @@ Willem requested 18 December 2026: members with no saved DOB must complete it af
 
 ## Status and checks
 Web preview implemented; not published. Existing read/save RPCs unchanged; no migration or new API deployed. Eleven focused web tests passed. No real member login/save or Android device test was performed. Test member switching/shared family identities, missing and existing DOB, invalid prefix, date-only non-rand clubs, offline/read/save failure, sign-out, returning to the requested page, and no duplicate person creation.
+
+Sent to Daniel via Willem’s Slack on 18 December 2026, alongside league/year-rollover and court-light spending wording. Native implementation and release remain pending.

@@ -16,7 +16,7 @@ const schema = `
   CREATE TABLE leagues(id uuid PRIMARY KEY, club_id uuid, season_year int, archived_at timestamptz);
   CREATE TABLE member_league_registrations(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), club_member_id uuid, league_id uuid REFERENCES leagues(id) ON DELETE CASCADE);
   CREATE TABLE list_writes(what text);
-  CREATE FUNCTION public.league_current_season() RETURNS integer LANGUAGE sql STABLE AS $$ SELECT 2026 $$;
+  CREATE FUNCTION public.league_current_season() RETURNS integer LANGUAGE sql STABLE AS $$ SELECT coalesce(nullif(current_setting('test.season', true), ''), '2026')::integer $$;
   CREATE FUNCTION public.sync_member_to_platform_leagues() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
   IF (TG_OP = 'UPDATE' AND OLD.plays_league = true AND NEW.plays_league = false) THEN
@@ -86,5 +86,22 @@ describe.skipIf(!socket)("plays league mark follows the teams", () => {
       return [archived, await mark(tx, placed)];
     });
     expect(r).toEqual([false, true]);
+  });
+
+  it("drops last season on 1 January, retains new-season reserves, and preserves history and league lists", async () => {
+    const r = await run(async (tx) => {
+      await tx`insert into leagues values (${fresh}, ${club}, 2027, null)`;
+      await tx`insert into member_league_registrations(club_member_id, league_id) values (${ticked}, ${fresh})`;
+      await tx`select set_config('test.season', '2027', true)`;
+      const rollover = readFileSync("drizzle/migrations/0749_league_player_new_year_rollover.sql", "utf8");
+      await tx.unsafe(rollover.slice(0, rollover.indexOf("SELECT cron.schedule")));
+      const first = (await tx`select league_tick_new_year_refresh() n`)[0].n;
+      const second = (await tx`select league_tick_new_year_refresh() n`)[0].n;
+      return { first, second, old: await mark(tx, placed), next: await mark(tx, ticked),
+        teams: (await tx`select count(*)::int n from leagues`)[0].n,
+        registrations: (await tx`select count(*)::int n from member_league_registrations`)[0].n,
+        listWrites: (await tx`select count(*)::int n from list_writes`)[0].n };
+    });
+    expect(r).toEqual({ first: 1, second: 0, old: false, next: true, teams: 3, registrations: 4, listWrites: 0 });
   });
 });

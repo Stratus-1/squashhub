@@ -5244,6 +5244,13 @@
       "when": 1797624405731,
       "tag": "0748_league_tick_follows_teams",
       "breakpoints": true
+    },
+    {
+      "idx": 749,
+      "version": "7",
+      "when": 1797624801233,
+      "tag": "0749_league_player_new_year_rollover",
+      "breakpoints": true
     }
   ]
 }

@@ -51,7 +51,7 @@ describe("Rules per membership type table", () => {
     expect((normal.getByLabelText("Club standard: normal hours: no limit same day") as HTMLSelectElement).value).toBe("n");
     expect((normal.getByLabelText("Scholar: normal hours: no limit same day") as HTMLSelectElement).value).toBe("");
     expect((normal.getByLabelText("Club standard: days ahead") as HTMLInputElement).value).toBe("7");
-    expect((normal.getByLabelText("Club standard: minimum balance amount") as HTMLInputElement).value).toBe("20");
+    expect((within(screen.getByTestId("same-time-court-rule")).getByLabelText("Club standard: minimum balance amount") as HTMLInputElement).value).toBe("20");
     expect((normal.getByLabelText("Club standard: solo bookings allowed") as HTMLSelectElement).value).toBe("n");
     expect((normal.getByLabelText("Scholar: minimum balance choice") as HTMLSelectElement).value).toBe("");
     expect((normal.getByLabelText("Scholar: solo bookings allowed") as HTMLSelectElement).value).toBe("");
@@ -121,6 +121,18 @@ describe("Rules per membership type table", () => {
     await waitFor(() => expect(updateClub).toHaveBeenCalledWith(expect.objectContaining({
       allow_simultaneous_court_bookings: true,
     })));
+  });
+
+  it("saves the shared minimum above the tables without replacing membership overrides", async () => {
+    saved.push({ fee_category_id: "scholar", min_booking_balance: 10 });
+    render(<BookingCategoryRulesMatrix club={club} />);
+    const shared = within(screen.getByTestId("same-time-court-rule"));
+    expect(shared.getByLabelText("Club standard: minimum balance amount")).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: /^Edit$/ }));
+    fireEvent.change(shared.getByLabelText("Club standard: minimum balance amount"), { target: { value: "30" } });
+    expect((screen.getByLabelText("Scholar: minimum balance amount") as HTMLInputElement).value).toBe("10");
+    fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
+    await waitFor(() => expect(updateClub).toHaveBeenCalledWith(expect.objectContaining({ min_booking_balance: 30 })));
   });
 
   it("does not turn on charging when only a standard amount changes", async () => {

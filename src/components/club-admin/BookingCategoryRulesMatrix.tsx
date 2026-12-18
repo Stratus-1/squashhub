@@ -236,7 +236,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
           </p>
         </div>
 
-        <div className="rounded-lg border bg-muted/30 p-3" data-testid="same-time-court-rule">
+        <div className="space-y-3 rounded-lg border bg-muted/30 p-3" data-testid="same-time-court-rule">
           <label className="flex items-start gap-2 text-xs">
             <input
               type="checkbox"
@@ -253,6 +253,15 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
               </span>
             </span>
           </label>
+          <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+            <div className="min-w-0 flex-1">
+              <h4 className="text-xs font-semibold">Minimum balance to book — peak and normal hours</h4>
+              <p className="text-[11px] text-muted-foreground">
+                Club standard for all bookings. Membership-type overrides below still apply.
+              </p>
+            </div>
+            {stdMinBalance()}
+          </div>
         </div>
 
         {gobook && (
@@ -355,7 +364,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
                   <Th>Days ahead he can see and book</Th>
                   <Th>No back-to-back slots</Th>
                   {lighting && <Th>Light fee / slot</Th>}
-                  <Th>Minimum balance to book</Th>
+                  <Th>Minimum balance override (peak &amp; normal)</Th>
                 </tr>
               </thead>
               <tbody>
@@ -368,7 +377,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
                   <Td>{stdNum("advance_days", "days ahead", 1, 60)}</Td>
                   <Td>{stdBool("back_to_back_blocked", "no back-to-back slots")}</Td>
                   {lighting && <Td>{stdMoney("normal light fee per slot")}</Td>}
-                  <Td>{stdMinBalance()}</Td>
+                  <Td>{fixed(std.min_booking_balance === null ? "No minimum" : `${symbol}${std.min_booking_balance}`)}</Td>
                 </tr>
                 {typeRows.map((t) => {
                   const r = row(t.id);

@@ -4,12 +4,12 @@ export type GoBookLightsRow = {
   balance: number | null; asAt: string | null;
 };
 
-/** Credit is money the member still has in GoBook; a negative amount is owed to GoBook. */
+/** GoBook uses negative balances for member credit; positive balances are owed. */
 export function goBookLightsTotals(rows: GoBookLightsRow[]) {
   const known = rows.filter(r => r.state === "available" && typeof r.balance === "number");
   const cents = (pick: (b: number) => boolean) =>
     known.reduce((sum, r) => sum + (pick(r.balance!) ? Math.round(r.balance! * 100) : 0), 0) / 100;
-  return { credit: cents(b => b > 0), owed: cents(b => b < 0), unknown: rows.length - known.length };
+  return { credit: -cents(b => b < 0) || 0, owed: cents(b => b > 0), unknown: rows.length - known.length };
 }
 
 function cell(value: unknown) {

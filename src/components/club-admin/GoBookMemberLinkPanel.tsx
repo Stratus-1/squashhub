@@ -148,7 +148,7 @@ export function GoBookMemberLinkPanel({ clubId, balancesOnly = false }: { clubId
           <p className="text-[11px] text-muted-foreground">
             Credit {rand(totals.credit)} · Owed {rand(totals.owed)}
             {totals.unknown ? ` · ${totals.unknown} without a readable balance` : ""}
-            {unlinked.length ? ` · ${unlinked.length} members not linked to GoBook` : ""}. Nothing is transferred from this list.
+            {unlinked.length ? ` · ${unlinked.length} members not linked to GoBook` : ""}. Minus balances are member credit; positive balances are owed. Nothing is transferred from this list.
           </p>
           <div className="max-h-96 overflow-y-auto rounded-lg border">
             <table className="w-full text-xs">

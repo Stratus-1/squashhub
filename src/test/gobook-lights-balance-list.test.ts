@@ -11,7 +11,11 @@ describe("GoBook lights balance list", () => {
     expect(goBookLightsTotals([
       row({ balance: 120.1 }), row({ balance: 30.2 }), row({ balance: -25.6 }),
       row({ state: "unavailable", balance: null }), row({ state: "failed", balance: null }),
-    ])).toEqual({ credit: 150.3, owed: -25.6, unknown: 2 });
+    ])).toEqual({ credit: 25.6, owed: 150.3, unknown: 2 });
+  });
+
+  it("treats a GoBook minus amount as positive member credit", () => {
+    expect(goBookLightsTotals([row({ balance: -83.56 })])).toEqual({ credit: 83.56, owed: 0, unknown: 0 });
   });
 
   it("lists unknown and unlinked members with a note and an empty amount", () => {

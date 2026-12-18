@@ -6492,3 +6492,4 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Checked with stubbed requests: Not now books nothing; Confirm books once, logs out and shows the name on the schedule after about five seconds. No real booking made. No booking rule, sign-in authority or Android Player contract changed.
 
 - 18 Dec 2026 — GoBook court-light balance list: `gobook-api` action `lights_balance_list` (club admin / Super Admin, read-only) returns the Lights balance of every member linked to a GoBook client; shown with a download in Courts → booking system (also for a club that has left GoBook but still has its API connection). Unknown balances are never shown as zero. Nothing is transferred by the list.
+- 18 Dec 2026 — Corrected GoBook list totals after Willem confirmed minus means member credit: credit and owed totals are positive magnitudes, raw list/download balances unchanged. No account transfers performed.

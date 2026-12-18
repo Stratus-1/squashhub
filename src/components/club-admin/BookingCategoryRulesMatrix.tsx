@@ -26,10 +26,10 @@ const cancelTone = (mode: LateCancelMode) => mode === "allowed"
   ? boolTone(true) : mode === "not_allowed" ? boolTone(false) : "!border-warning/50 !bg-warning/10";
 const differs = (value: number | null, standard: number) => value !== null && value !== standard;
 
-type Std = { max_per_day: number; max_peak_per_day: number; peak_limit_off_same_day: boolean; booking_limit_off_same_day: boolean; advance_days: number; back_to_back_blocked: boolean; light_fee_per_hour: number; min_booking_balance: number | null; solo_allowed: boolean; peak_cancel_restrict_enabled: boolean; peak_penalties_enabled: boolean; peak_late_cancel_allowed: boolean; peak_late_cancel_fee: number; peak_no_show_fee: number };
+type Std = { max_per_day: number; max_peak_per_day: number; peak_limit_off_same_day: boolean; booking_limit_off_same_day: boolean; advance_days: number; back_to_back_blocked: boolean; allow_simultaneous_court_bookings: boolean; light_fee_per_hour: number; min_booking_balance: number | null; solo_allowed: boolean; peak_cancel_restrict_enabled: boolean; peak_penalties_enabled: boolean; peak_late_cancel_allowed: boolean; peak_late_cancel_fee: number; peak_no_show_fee: number };
 const stdOf = (club: Club): Std => {
   const s = standardRules(club);
-  return { max_per_day: s.max_per_day, max_peak_per_day: s.max_peak_per_day, peak_limit_off_same_day: s.peak_limit_off_same_day, booking_limit_off_same_day: s.booking_limit_off_same_day, advance_days: s.advance_days, back_to_back_blocked: s.back_to_back_blocked, light_fee_per_hour: s.peak_light_fee_per_hour, min_booking_balance: s.min_booking_balance, solo_allowed: s.solo_allowed, peak_cancel_restrict_enabled: !!(club as any).peak_cancel_restrict_enabled, peak_penalties_enabled: !!(club as any).peak_penalties_enabled, peak_late_cancel_allowed: !!(club as any).peak_late_cancel_allowed, peak_late_cancel_fee: s.late_cancel_penalty, peak_no_show_fee: s.no_show_penalty };
+  return { max_per_day: s.max_per_day, max_peak_per_day: s.max_peak_per_day, peak_limit_off_same_day: s.peak_limit_off_same_day, booking_limit_off_same_day: s.booking_limit_off_same_day, advance_days: s.advance_days, back_to_back_blocked: s.back_to_back_blocked, allow_simultaneous_court_bookings: !!(club as any).allow_simultaneous_court_bookings, light_fee_per_hour: s.peak_light_fee_per_hour, min_booking_balance: s.min_booking_balance, solo_allowed: s.solo_allowed, peak_cancel_restrict_enabled: !!(club as any).peak_cancel_restrict_enabled, peak_penalties_enabled: !!(club as any).peak_penalties_enabled, peak_late_cancel_allowed: !!(club as any).peak_late_cancel_allowed, peak_late_cancel_fee: s.late_cancel_penalty, peak_no_show_fee: s.no_show_penalty };
 };
 
 /** Yes / No choice for a membership type; blank follows the club standard. */
@@ -150,6 +150,7 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
           booking_limit_off_same_day: std.booking_limit_off_same_day,
           booking_days_ahead: std.advance_days,
           block_back_to_back_bookings: std.back_to_back_blocked,
+          allow_simultaneous_court_bookings: std.allow_simultaneous_court_bookings,
           light_fee_per_hour: std.light_fee_per_hour,
           min_booking_balance: std.min_booking_balance,
           allow_solo_bookings: std.solo_allowed,
@@ -233,6 +234,25 @@ export function BookingCategoryRulesMatrix({ club, children }: { club: Club; chi
             (shown with “=”) follows the standard. Green = Yes; red = No. Amber amounts differ from the standard; cancellation choices use green for Allowed, amber for With penalty and red for Not allowed. The membership type of the member who makes
             the booking decides; the opponent's type never blocks a booking. When light fees are split, each player pays for half the time at his own rate.
           </p>
+        </div>
+
+        <div className="rounded-lg border bg-muted/30 p-3" data-testid="same-time-court-rule">
+          <label className="flex items-start gap-2 text-xs">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              aria-label="Allow same-time bookings on different courts"
+              checked={std.allow_simultaneous_court_bookings}
+              onChange={(e) => setStd((p) => ({ ...p, allow_simultaneous_court_bookings: e.target.checked }))}
+            />
+            <span>
+              <b>Allow same-time bookings on different courts</b>
+              <span className="block text-[11px] text-muted-foreground">
+                A member can book one court for himself and another for his children at the same time. Each court must be free.
+                Daily and peak limits, account checks and normal fees still apply. This changes SquashHub bookings only, not GoBook's rules.
+              </span>
+            </span>
+          </label>
         </div>
 
         {gobook && (

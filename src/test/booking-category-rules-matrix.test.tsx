@@ -25,6 +25,7 @@ const club: any = {
   block_back_to_back_bookings: false, peak_cancel_restrict_enabled: true, peak_penalties_enabled: true, peak_late_cancel_allowed: true,
   peak_late_cancel_fee: 50, peak_no_show_fee: 50, lights_integration_enabled: true, light_fee_per_hour: 42, booking_slot_minutes: 45, uses_gobook: false,
   min_booking_balance: 20, allow_solo_bookings: false, require_visitor_for_member_booking: false,
+  allow_simultaneous_court_bookings: false,
 };
 afterEach(() => { cleanup(); saved.length = 0; updateClub.mockClear(); });
 
@@ -105,6 +106,20 @@ describe("Rules per membership type table", () => {
     await waitFor(() => expect(updateClub).toHaveBeenCalledWith(expect.objectContaining({
       peak_cancel_restrict_enabled: true, peak_penalties_enabled: true, peak_late_cancel_allowed: false,
       peak_late_cancel_fee: 50, peak_no_show_fee: 75, booking_limit_off_same_day: false,
+    })));
+  });
+
+  it("keeps same-time court bookings with the booking rules and saves the club switch", async () => {
+    render(<BookingCategoryRulesMatrix club={club} />);
+    const choice = screen.getByLabelText("Allow same-time bookings on different courts");
+    expect(choice).toBeDisabled();
+    expect(choice).not.toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: /^Edit$/ }));
+    expect(choice).toBeEnabled();
+    fireEvent.click(choice);
+    fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
+    await waitFor(() => expect(updateClub).toHaveBeenCalledWith(expect.objectContaining({
+      allow_simultaneous_court_bookings: true,
     })));
   });
 

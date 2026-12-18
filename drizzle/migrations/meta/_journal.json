@@ -5251,6 +5251,13 @@
       "when": 1797624801233,
       "tag": "0749_league_player_new_year_rollover",
       "breakpoints": true
+    },
+    {
+      "idx": 750,
+      "version": "7",
+      "when": 1797625766356,
+      "tag": "0750_retire_peak_young_pair_rule",
+      "breakpoints": true
     }
   ]
 }

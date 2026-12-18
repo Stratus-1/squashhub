@@ -111,7 +111,7 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
   });
   // Booking rules are split into sections; the left-hand menu shows one at a time.
   const ruleSections = [
-    { id: "hours", label: "Hours & events", hint: "Slot length, opening hours, same-time bookings, events" },
+    { id: "hours", label: "Hours & events", hint: "Slot length, opening hours and member events" },
     { id: "peak", label: "Peak hours", hint: "Busy times for each day" },
     { id: "penalties", label: "Attendance review", hint: "Possible peak no-shows and penalties charged" },
     ...((club as any).lights_integration_enabled ? [{ id: "lights", label: "Lights & arrival check", hint: "Automatic lights and arrival check per court" }] : []),
@@ -139,8 +139,6 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
     max_bookings_per_day: (club as any).max_bookings_per_day ?? 4,
     block_back_to_back_bookings: !!(club as any).block_back_to_back_bookings,
     peak_limit_off_same_day: !!(club as any).peak_limit_off_same_day,
-    peak_blocked_pair_under_age: (club as any).peak_blocked_pair_under_age != null ? String((club as any).peak_blocked_pair_under_age) : "",
-    allow_simultaneous_court_bookings: !!(club as any).allow_simultaneous_court_bookings,
     max_member_events_per_month: memberEventsPerMonth(club as any),
     max_member_event_occurrences: memberEventOccurrences(club as any),
       booking_days_ahead: bookingDaysAhead(club as any),
@@ -160,22 +158,15 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
       max_bookings_per_day: (club as any).max_bookings_per_day ?? 4,
     block_back_to_back_bookings: !!(club as any).block_back_to_back_bookings,
     peak_limit_off_same_day: !!(club as any).peak_limit_off_same_day,
-    peak_blocked_pair_under_age: (club as any).peak_blocked_pair_under_age != null ? String((club as any).peak_blocked_pair_under_age) : "",
-    allow_simultaneous_court_bookings: !!(club as any).allow_simultaneous_court_bookings,
       max_member_events_per_month: memberEventsPerMonth(club as any),
       max_member_event_occurrences: memberEventOccurrences(club as any),
       booking_days_ahead: bookingDaysAhead(club as any),
     });
-  }, [club.id, (club as any).peak_blocked_pair_under_age, (club as any).peak_limit_off_same_day, club.booking_slot_minutes, (club as any).booking_open_time, (club as any).booking_last_slot_time, club.peak_weekday_start, club.peak_weekday_end, club.peak_weekend_start, club.peak_weekend_end, club.max_peak_bookings_per_day, JSON.stringify((club as any).peak_day_overrides ?? {}), (club as any).max_bookings_per_day, (club as any).max_member_events_per_month, (club as any).booking_days_ahead, (club as any).allow_simultaneous_court_bookings]);
+  }, [club.id, (club as any).peak_limit_off_same_day, club.booking_slot_minutes, (club as any).booking_open_time, (club as any).booking_last_slot_time, club.peak_weekday_start, club.peak_weekday_end, club.peak_weekend_start, club.peak_weekend_end, club.max_peak_bookings_per_day, JSON.stringify((club as any).peak_day_overrides ?? {}), (club as any).max_bookings_per_day, (club as any).max_member_events_per_month, (club as any).booking_days_ahead]);
 
   const handleSaveRules = async (onDone?: () => void) => {
     if (rulesForm.booking_last_slot_time <= rulesForm.booking_open_time) {
       toast.error("Last booking time must be after the opening time");
-      return;
-    }
-    const youngAge = rulesForm.peak_blocked_pair_under_age.trim() === "" ? null : Math.round(Number(rulesForm.peak_blocked_pair_under_age));
-    if (youngAge !== null && (!Number.isFinite(youngAge) || youngAge < 1 || youngAge > 119)) {
-      toast.error("Peak-time age: enter an age between 1 and 119, or leave it blank");
       return;
     }
     try {
@@ -184,8 +175,6 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
         booking_slot_minutes: rulesForm.booking_slot_minutes,
         booking_open_time: rulesForm.booking_open_time,
         booking_last_slot_time: rulesForm.booking_last_slot_time,
-        peak_blocked_pair_under_age: youngAge,
-        allow_simultaneous_court_bookings: rulesForm.allow_simultaneous_court_bookings,
         max_member_events_per_month: rulesForm.max_member_events_per_month,
         max_member_event_occurrences: rulesForm.max_member_event_occurrences,
       } as any);
@@ -209,8 +198,6 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
       max_bookings_per_day: (club as any).max_bookings_per_day ?? 4,
     block_back_to_back_bookings: !!(club as any).block_back_to_back_bookings,
     peak_limit_off_same_day: !!(club as any).peak_limit_off_same_day,
-    peak_blocked_pair_under_age: (club as any).peak_blocked_pair_under_age != null ? String((club as any).peak_blocked_pair_under_age) : "",
-    allow_simultaneous_court_bookings: !!(club as any).allow_simultaneous_court_bookings,
       max_member_events_per_month: memberEventsPerMonth(club as any),
       max_member_event_occurrences: memberEventOccurrences(club as any),
       booking_days_ahead: bookingDaysAhead(club as any),
@@ -221,7 +208,7 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
   const steps: SetupStep[] = [
     { id: "courts", label: "List courts", description: "Step one — name the courts your club plays on and choose which booking system those courts use.", complete: false },
     { id: "club", label: "Club setup", description: "Set slot length, opening hours, peak times, arrival checks and booking messages.", complete: true },
-    { id: "rules", label: "Booking rules", description: "Set peak and normal booking rules, light fees and minimum balances per membership type.", complete: true },
+    { id: "rules", label: "Booking rules", description: "Set same-time court bookings and peak/normal rules, light fees and minimum balances per membership type.", complete: true },
     { id: "venues", label: "Other venues", description: "External tournament venues at other clubs.", complete: true },
 
   ];
@@ -284,7 +271,7 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
 
           <div>
             <h3 className="font-semibold text-sm">Booking Rules</h3>
-            <p className="text-xs text-muted-foreground">Control slot length, peak hours, and how many courts each member can book per day.</p>
+            <p className="text-xs text-muted-foreground">Set slot length, court booking hours and member-created event limits.</p>
           </div>
 
           <div className="space-y-1">
@@ -354,52 +341,9 @@ export function CourtsTab({ club, clubId }: { club: Club; clubId: string }) {
           </div>
 
 
-          {/* 2. Daily caps */}
-          <div className="space-y-2 rounded-lg border p-3 bg-muted/30">
-            <Label className="text-xs font-semibold">2. Same-time bookings and young players</Label>
-            <p className="text-[10px] text-muted-foreground">Bookings per day, peak limits, back-to-back slots and days ahead are now under “Rules per membership type”.</p>
-
-            <label className="flex items-start gap-2 pt-1 cursor-pointer">
-              <input
-                type="checkbox"
-                className="mt-0.5"
-                checked={rulesForm.allow_simultaneous_court_bookings}
-                onChange={e => setRulesForm(p => ({ ...p, allow_simultaneous_court_bookings: e.target.checked }))}
-              />
-              <span className="text-[11px] leading-tight">
-                Allow same-time bookings on different courts
-                <span className="block text-[10px] text-muted-foreground">
-                  A member can book one court for himself and another for his children at the same time.
-                  Each court must be free. Daily and peak limits, account checks and normal fees still apply.
-                  This changes SquashHub bookings only, not GoBook's rules.
-                </span>
-              </span>
-            </label>
-
-            <label className="flex items-start justify-between gap-2 border-t pt-2" data-testid="peak-young-pair-rule">
-              <span className="text-[11px] leading-tight">
-                Peak time not for two young players together
-                <span className="block text-[10px] text-muted-foreground">
-                  Two players who are both younger than the age may not book a peak-hour slot together, on any
-                  court. Blank = no rule. A younger player with an older partner can still book, whoever makes
-                  the booking.
-                </span>
-              </span>
-              <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
-                younger than
-                <input type="number" min={1} max={119} inputMode="numeric" placeholder="–"
-                  aria-label="Peak time: two players both younger than this age may not book together"
-                  value={rulesForm.peak_blocked_pair_under_age}
-                  onChange={e => setRulesForm(p => ({ ...p, peak_blocked_pair_under_age: e.target.value }))}
-                  className="h-6 w-12 rounded-md border border-input bg-background px-1 text-xs text-foreground" />
-              </span>
-            </label>
-
-          </div>
-
-          {/* 3. Member-created events */}
+          {/* 2. Member-created events */}
           <div className="space-y-1 rounded-lg border p-3 bg-muted/30">
-            <Label className="text-xs font-semibold">3. Member-created events / sessions</Label>
+            <Label className="text-xs font-semibold">2. Member-created events / sessions</Label>
             <div className="flex items-center gap-2">
               <Input
                 type="number" min={0} max={50} step={1}

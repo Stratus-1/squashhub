@@ -67,31 +67,38 @@ function SignIn({ displayToken, onDone }: { displayToken: string; onDone: (s: Se
     } finally { setBusy(false); }
   }
   return (
-    <form onSubmit={submit} className="space-y-4 rounded-xl border border-border bg-card p-4">
-      <div className="space-y-1.5">
-        <Label htmlFor="court-qr-number">Member number</Label>
-        <Input id="court-qr-number" autoComplete="off" inputMode="text" value={number} onFocus={() => setKeypadField("number")} onChange={(e) => setNumber(e.target.value)} />
+    <form onSubmit={submit} className="space-y-3 lg:mx-auto lg:max-w-sm">
+      <div role="group" aria-label="Sign-in details" className="space-y-4 rounded-xl border border-border bg-card p-4 lg:space-y-2 lg:p-3">
+        <div className="space-y-1.5 lg:grid lg:grid-cols-[112px_1fr] lg:items-center lg:gap-2 lg:space-y-0">
+          <Label htmlFor="court-qr-number" className="lg:whitespace-nowrap">Member number</Label>
+          <Input id="court-qr-number" className="lg:h-8" autoComplete="off" inputMode="text" value={number} onFocus={() => setKeypadField("number")} onChange={(e) => setNumber(e.target.value)} />
+        </div>
+        <div className="space-y-1.5 lg:grid lg:grid-cols-[112px_1fr] lg:items-center lg:gap-2 lg:space-y-0">
+          <Label htmlFor="court-qr-code">Password</Label>
+          <Input id="court-qr-code" className="lg:h-8" type="password" autoComplete="off" inputMode="numeric" maxLength={4} value={code} onFocus={() => setKeypadField("code")}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))} />
+          <p className="text-xs text-muted-foreground lg:col-start-2">The last four digits of your cell number.</p>
+        </div>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        <Button type="submit" className="w-full lg:h-8" disabled={busy || !number.trim() || code.length !== 4}>
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Log in"}
+        </Button>
+        <p className="text-xs text-muted-foreground">This login is for court bookings only. Your account and payments are in the SquashHub app.</p>
       </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="court-qr-code">Password</Label>
-        <Input id="court-qr-code" type="password" autoComplete="off" inputMode="numeric" maxLength={4} value={code} onFocus={() => setKeypadField("code")}
-          onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))} />
-        <p className="text-xs text-muted-foreground">The last four digits of your cell number.</p>
-      </div>
-      <div className="hidden lg:block [@media(pointer:coarse)]:hidden">
-        <Button type="button" variant="outline" className="w-full" aria-expanded={showKeypad} aria-controls="court-qr-keypad" onClick={() => setShowKeypad((shown) => !shown)}>
+      <div className="hidden rounded-xl border border-border bg-card p-2 lg:block [@media(pointer:coarse)]:hidden">
+        <Button type="button" variant="outline" className="h-7 w-full text-xs" aria-expanded={showKeypad} aria-controls="court-qr-keypad" onClick={() => setShowKeypad((shown) => !shown)}>
           {showKeypad ? "Hide number keypad" : "Show number keypad"}
         </Button>
         {showKeypad && (
-          <div id="court-qr-keypad" role="group" aria-label="Number keypad" className="mt-3 space-y-3 rounded-lg border bg-muted/30 p-3">
-            <div className="grid grid-cols-2 gap-2">
-              <Button type="button" variant={keypadField === "number" ? "default" : "outline"} aria-pressed={keypadField === "number"} onClick={() => setKeypadField("number")}>Enter member number</Button>
-              <Button type="button" variant={keypadField === "code" ? "default" : "outline"} aria-pressed={keypadField === "code"} onClick={() => setKeypadField("code")}>Enter password</Button>
+          <div id="court-qr-keypad" role="group" aria-label="Number keypad" className="mt-2 space-y-2">
+            <div className="grid grid-cols-2 gap-1.5">
+              <Button type="button" variant={keypadField === "number" ? "default" : "outline"} className="h-8 px-2 text-xs" aria-pressed={keypadField === "number"} onClick={() => setKeypadField("number")}>Enter member number</Button>
+              <Button type="button" variant={keypadField === "code" ? "default" : "outline"} className="h-8 px-2 text-xs" aria-pressed={keypadField === "code"} onClick={() => setKeypadField("code")}>Enter password</Button>
             </div>
             <p className="text-xs text-muted-foreground">Entering {keypadField === "number" ? "member number" : "password"}. Click the numbers below.</p>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-1.5">
               {["1", "2", "3", "4", "5", "6", "7", "8", "9", "clear", "0", "delete"].map((key) => (
-                <Button key={key} type="button" variant="outline" className="h-12 bg-background text-lg" disabled={busy} aria-label={key === "clear" ? "Clear entry" : key === "delete" ? "Delete last digit" : key}
+                <Button key={key} type="button" variant="outline" className="h-9 bg-background text-base" disabled={busy} aria-label={key === "clear" ? "Clear entry" : key === "delete" ? "Delete last digit" : key}
                   onClick={() => {
                     const update = (value: string) => key === "clear" ? "" : key === "delete" ? value.slice(0, -1) : value + key;
                     if (keypadField === "number") setNumber(update);
@@ -104,11 +111,6 @@ function SignIn({ displayToken, onDone }: { displayToken: string; onDone: (s: Se
           </div>
         )}
       </div>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <Button type="submit" className="w-full" disabled={busy || !number.trim() || code.length !== 4}>
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Log in"}
-      </Button>
-      <p className="text-xs text-muted-foreground">This login is for court bookings only. Your account and payments are in the SquashHub app.</p>
     </form>
   );
 }

@@ -6481,3 +6481,6 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 18 Dec 2026 — Mouse-only court QR sign-in keypad
 - Added an on-screen number keypad, visible by default on desktop, fine-pointer court QR booking sign-in screens, with a Hide number keypad control. Users choose Member number or Password and click digits, Clear or Delete; passwords remain masked and limited to four digits. Mobile and coarse-pointer screens keep their existing fields without the keypad.
 - No sign-in authority, club setting, booking rule or Android Player contract changed.
+
+### 18 Dec 2026 — Compact court QR desktop sign-in
+- Member number and Password labels sit to the left of their entry boxes on desktop, in a compact sign-in block. The smaller number keypad is a separate block underneath, visible by default with Hide/Show preserved. Phone fields and sign-in/booking authority are unchanged.

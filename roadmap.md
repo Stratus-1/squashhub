@@ -714,3 +714,6 @@
   - [x] Regional league: "League players <season>" list under Leagues, read from club teams, "Number awaited" first, with download.
   - [ ] After New Year: last season's players keep the mark until the club creates new teams or archives the old season, while the home page line already follows the calendar year — decide with Willem whether the mark should also drop on 1 January.
   - [ ] Android handover to Daniel once the above is published.
+
+- [x] Mandatory missing DOB after member sign-in (18 Dec 2026): home/protected pages require private saved date; rand clubs allow six-digit SA ID prefix; 11 tests pass, preview only.
+- [ ] Android mandatory-DOB screen: Daniel handover prepared in `docs/ANDROID_BIRTH_DATE_COMPLETION_HANDOVER.md`; native implementation/release and real-device checks pending.

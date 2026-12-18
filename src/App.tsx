@@ -11,6 +11,7 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { ClubProvider, useClubContext } from "@/contexts/ClubContext";
 import { MemberProvider } from "@/contexts/MemberContext";
 import { SuspendedMemberGate } from "@/components/SuspendedMemberGate";
+import { MemberBirthDateGate } from "@/components/MemberBirthDateGate";
 import { BottomNav } from "@/components/BottomNav";
 import { DesktopShell } from "@/components/DesktopShell";
 // MenuEditAnnouncement removed: blocking popups are banned (mem://style/interstitial-elements).
@@ -192,7 +193,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
     }
     return <Navigate to={`/auth?redirectTo=${encodeURIComponent(redirectTo)}`} replace />;
   }
-  return <>{children}</>;
+  return <MemberBirthDateGate>{children}</MemberBirthDateGate>;
 }
 
 function AuthGate() {
@@ -541,7 +542,7 @@ function AppRoutes() {
           isClubSubdomain && !user
             ? <ClubLanding hostClub={clubFromHost} hostSubdomain={clubSubdomain} />
             : user
-              ? <RootClubGate><SubdomainMembershipGate><Dashboard /></SubdomainMembershipGate></RootClubGate>
+              ? <RootClubGate><SubdomainMembershipGate><MemberBirthDateGate><Dashboard /></MemberBirthDateGate></SubdomainMembershipGate></RootClubGate>
               : <Home />
         } />
         <Route path="/find-club" element={<FindClub />} />

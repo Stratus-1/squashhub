@@ -6515,3 +6515,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 18 Dec 2026 — Available to spend includes paid court lights
 - Home spending card explicitly says "including court lights" and explains that court-light fees are paid from the member account only where SquashHub manages paid lighting and no external booking provider is active. Both home layouts use the selected club settings.
 - Balance calculations, GoBook exclusions and separate free-light allowance are unchanged. Focused applicability and spending tests passed; Android should mirror the conditional wording, with no new settings or financial logic. Preview only.
+
+### 18 Dec 2026 — Mandatory birth date after member sign-in
+- Owner request: missing birth dates must be completed after login; South African rand clubs also accept the first six SA ID digits.
+- `MemberBirthDateGate` replaces home and protected member pages until `member_birth_date_get` reports a saved date; even an age derived from an ID does not substitute for a stored date. No Later/dismiss option. Uses existing authorized `member_birth_date_set`, saving the converted private date only, with `p_replace=false`. Existing dates, non-storable visitor records, and admin view-as are not blocked; public invitation/payment/QR pages remain unchanged. Read/save errors keep completion closed with retry/sign-out.
+- Eleven focused tests passed: required gate, ID-prefix/date save, non-rand date-only, existing DOB, inspection/visitor exemption, failed save, existing date-input/parser tests. Build OK. Real login and native Android paths not exercised; website not published.
+- Android handover: `docs/ANDROID_BIRTH_DATE_COMPLETION_HANDOVER.md`.

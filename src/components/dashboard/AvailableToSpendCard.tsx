@@ -4,14 +4,20 @@ import { Wallet, AlertTriangle, Lightbulb } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useSpendSummary } from "@/hooks/use-spend-summary";
-import { useFreeLightsMember } from "@/hooks/use-free-lights";
+import { clubChargesLightFees, useFreeLightsMember } from "@/hooks/use-free-lights";
 import { useClubCurrency } from "@/hooks/use-currency";
 import { useGoBookMemberBalance } from "@/components/GoBookBalance";
 import { memberGoBookBalance } from "@/lib/gobook-member-balance";
 
 const R = (n: number) => `R${Math.abs(n).toFixed(2)}`;
 
-export function AvailableToSpendCard({ clubId, memberId }: { clubId?: string | null; memberId?: string | null }) {
+type SpendingClub = { lights_integration_enabled?: boolean | null; light_fee_per_hour?: number | null; uses_gobook?: boolean | null; external_booking_provider?: string | null };
+
+export function spendIncludesCourtLights(club?: SpendingClub | null) {
+  return clubChargesLightFees(club) && !club?.uses_gobook && !club?.external_booking_provider;
+}
+
+export function AvailableToSpendCard({ clubId, memberId, club }: { clubId?: string | null; memberId?: string | null; club?: SpendingClub | null }) {
   const { data, isLoading, error } = useSpendSummary(clubId, memberId);
   const freeLights = <FreeLightsAvailable memberId={memberId} />;
   const [open, setOpen] = useState(false);
@@ -24,13 +30,17 @@ export function AvailableToSpendCard({ clubId, memberId }: { clubId?: string | n
   const nav = useNavigate();
   if (isLoading || error || !data) return freeLights;
   const ok = data.available > 0;
+  const includesCourtLights = spendIncludesCourtLights(club);
   return (
     <div className="space-y-2">
     <Card className={`p-3 text-[13px] border ${ok ? "border-primary/40" : "border-destructive/40 bg-destructive/5"}`} data-testid="available-to-spend">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 font-medium">
           {ok ? <Wallet className="h-4 w-4 text-primary" /> : <AlertTriangle className="h-4 w-4 text-destructive" />}
-          {ok ? "Available to spend" : "Nothing available to spend"}
+          <div>
+            {ok ? "Available to spend" : "Nothing available to spend"}
+            {includesCourtLights && <div className="text-xs font-normal text-muted-foreground">including court lights</div>}
+          </div>
         </div>
         <div className={`text-lg font-bold ${ok ? "text-primary" : "text-destructive"}`}>{ok ? R(data.available) : "R0.00"}</div>
       </div>
@@ -38,6 +48,9 @@ export function AvailableToSpendCard({ clubId, memberId }: { clubId?: string | n
         Balance: {data.owing > 0 ? `${R(data.owing)} owing` : data.owing < 0 ? `${R(data.owing)} in credit` : "R0.00"}
         {data.allowance > 0 && <> · Allowed to owe: {R(data.allowance)}</>}
       </div>
+      {includesCourtLights && (
+        <p className="mt-1 text-muted-foreground">Your court-light fees are paid from this member account.</p>
+      )}
       {data.bookingMin != null && (
         <div className={data.bookingShortfall > 0 ? "mt-1 text-destructive" : "mt-1 text-muted-foreground"}>
           {data.bookingShortfall > 0

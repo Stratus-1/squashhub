@@ -818,7 +818,7 @@ export default function Dashboard() {
           statsSlot={
             isPendingApplicant ? null : (
               <div className="space-y-3">
-                <AvailableToSpendCard clubId={clubId} memberId={myMemberId} />
+                <AvailableToSpendCard clubId={clubId} memberId={myMemberId} club={effectiveClub} />
                 <MyStatsCard memberId={myMemberId} />
                 <MyRankingsCard clubId={clubId} memberId={myMemberId} />
               </div>
@@ -992,7 +992,7 @@ export default function Dashboard() {
       <div className="flex flex-col">
       {sec("my-stats", !isPendingApplicant && (
         <div className="px-4 mt-1 space-y-3">
-          <AvailableToSpendCard clubId={clubId} memberId={myMemberId} />
+          <AvailableToSpendCard clubId={clubId} memberId={myMemberId} club={effectiveClub} />
                 <MyStatsCard memberId={myMemberId} />
         </div>
       ))}

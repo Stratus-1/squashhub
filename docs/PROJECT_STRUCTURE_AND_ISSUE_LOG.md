@@ -6511,3 +6511,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Screens: grouped player pool in Allocate players, "Start from last season's teams" label, "In team" badge and team line in Members, league fee line counts in Fees, "League players <season>" on the regional Leagues page, onboarding interest wording. Member import no longer seeds league fees from the tick.
 - Tests: `src/test/league-status.test.ts` (12), `src/test/league-tick-follows-teams-db.test.ts` (4, disposable PostgreSQL, `LEAGUE_TICK_TEST_SOCKET`). Not checked signed in; not published; Android handover pending publication.
 - Open: on 1 January the mark does not drop by itself (no scheduled job); the member status line does follow the calendar year.
+
+### 18 Dec 2026 — Available to spend includes paid court lights
+- Home spending card explicitly says "including court lights" and explains that court-light fees are paid from the member account only where SquashHub manages paid lighting and no external booking provider is active. Both home layouts use the selected club settings.
+- Balance calculations, GoBook exclusions and separate free-light allowance are unchanged. Focused applicability and spending tests passed; Android should mirror the conditional wording, with no new settings or financial logic. Preview only.

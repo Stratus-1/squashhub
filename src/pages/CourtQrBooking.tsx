@@ -49,7 +49,7 @@ function PartnerSearch({ token, onPick }: { token: string; onPick: (m: Partner) 
 function SignIn({ displayToken, onDone }: { displayToken: string; onDone: (s: Session) => void }) {
   const [number, setNumber] = useState("");
   const [code, setCode] = useState("");
-  const [showKeypad, setShowKeypad] = useState(false);
+  const [showKeypad, setShowKeypad] = useState(true);
   const [keypadField, setKeypadField] = useState<"number" | "code">("number");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

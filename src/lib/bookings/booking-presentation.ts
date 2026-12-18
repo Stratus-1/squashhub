@@ -1,5 +1,22 @@
 export type BookingActivityKind = "event" | "tournament" | "league" | "friendly" | "ladder" | "other";
 
+/** New ordinary bookings only; never hydrate existing bookings from these defaults. */
+export function newBookingPartnerDefaults(lightsIntegrationEnabled: boolean) {
+  return {
+    playerMode: lightsIntegrationEnabled ? "member" as const : "none" as const,
+    lightFeeSplit: lightsIntegrationEnabled ? "shared" as const : "booker" as const,
+  };
+}
+
+/** A visitor or solo booking has no second member account to share the charge. */
+export function bookingLightSplitForPartner(
+  playerMode: string,
+  opponentId: string,
+  chosenSplit: "booker" | "shared",
+): "booker" | "shared" {
+  return playerMode === "member" && !!opponentId ? chosenSplit : "booker";
+}
+
 export type BookingEventSettings = {
   id: string;
   title?: string | null;

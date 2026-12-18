@@ -39,7 +39,7 @@ import { clubForMember, dailyBookingLimitApplies, memberLightFeePerHour, members
 import { lightFeePerSlot as lightFeeAmountPerSlot } from "@/lib/bookings/light-fee-display";
 import { useMemberBookingRules } from "@/hooks/use-booking-category-rules";
 import { canWatchSlot, dayFromSearch, watchForBooking, type SlotWatch } from "@/lib/bookings/slot-watch";
-import { bookingActivityKind, bookingLightFeePayer, eventSettingsForBooking } from "@/lib/bookings/booking-presentation";
+import { bookingActivityKind, bookingLightFeePayer, eventSettingsForBooking, newBookingPartnerDefaults, bookingLightSplitForPartner } from "@/lib/bookings/booking-presentation";
 import { motion, AnimatePresence } from "framer-motion";
 import { format, addDays, subDays, getISODay, isToday, isTomorrow, isPast, parseISO } from "date-fns";
 import { GOBOOK_NOT_SYNCED_LABEL, gobookChangeDecision, gobookSendOutcome, gobookSubmitMode } from "@/lib/bookings/gobook-change";
@@ -1750,7 +1750,7 @@ export default function Bookings() {
           await fromExt("bookings")
             .update({
               lights_requested: true,
-              light_fee_split: bookingDialog.lightFeeSplit || "booker",
+              light_fee_split: bookingLightSplitForPartner(bookingDialog.playerMode, bookingDialog.opponentId, bookingDialog.lightFeeSplit),
             })
             .eq("id", (created as any)?.id || bookingId);
         } catch (e: any) {
@@ -2753,9 +2753,9 @@ export default function Bookings() {
                               }
                             }
                             setBookingDialog({
-                              courtId, time, opponentId: "", guestName: "", playerMode: "none",
+                              courtId, time, opponentId: "", guestName: "", ...newBookingPartnerDefaults(lightsIntegrationEnabled),
                               isFriendly: true, duration: prefillDuration,
-                              lightsOn: lightsIntegrationEnabled, lightFeeSplit: "booker",
+                              lightsOn: lightsIntegrationEnabled,
                             });
                           }}
                         >
@@ -3594,6 +3594,7 @@ export default function Bookings() {
                       key={mode}
                       size="sm"
                       variant={bookingDialog.playerMode === mode ? "default" : "outline"}
+                      aria-pressed={bookingDialog.playerMode === mode}
                       className="flex-1 text-xs rounded-lg min-w-[60px]"
                       onClick={() => setBookingDialog((s) => s ? { ...s, playerMode: mode, opponentId: "", guestName: "" } : s)}
                     >
@@ -3728,21 +3729,23 @@ export default function Bookings() {
                 )}
               </div>
 
-              {bookingDialog.lightsOn && lightFeePerHour > 0 && bookingDialog.playerMode === "member" && bookingDialog.opponentId && (
+              {bookingDialog.lightsOn && lightFeePerHour > 0 && bookingDialog.playerMode === "member" && (
                 <div className="space-y-2">
                   <Label className="text-xs font-semibold">Who pays for lights?</Label>
                   <div className="flex gap-1.5">
                     <Button
                       size="sm"
                       variant={bookingDialog.lightFeeSplit === "booker" ? "default" : "outline"}
+                      aria-pressed={bookingDialog.lightFeeSplit === "booker"}
                       className="flex-1 text-xs rounded-lg"
                       onClick={() => setBookingDialog((s) => s ? { ...s, lightFeeSplit: "booker" } : s)}
                     >
-                      I'll pay
+                      I'll pay (not sharing)
                     </Button>
                     <Button
                       size="sm"
                       variant={bookingDialog.lightFeeSplit === "shared" ? "default" : "outline"}
+                      aria-pressed={bookingDialog.lightFeeSplit === "shared"}
                       className="flex-1 text-xs rounded-lg"
                       onClick={() => setBookingDialog((s) => s ? { ...s, lightFeeSplit: "shared" } : s)}
                     >
@@ -3751,7 +3754,9 @@ export default function Bookings() {
                   </div>
                   <p className="text-[10px] text-muted-foreground">
                     {bookingDialog.lightFeeSplit === "shared"
-                      ? "Each player pays for half the time at his own membership type's light rate"
+                      ? bookingDialog.opponentId
+                        ? "Each player pays for half the time at his own membership type's light rate"
+                        : "Choose your member partner above to share lights. Each player pays for half the time at his own rate."
                       : "Full light fee will be deducted from your account at your membership type's rate"}
                   </p>
                 </div>

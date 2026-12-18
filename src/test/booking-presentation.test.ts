@@ -3,7 +3,30 @@ import {
   bookingActivityKind,
   bookingLightFeePayer,
   eventSettingsForBooking,
+  newBookingPartnerDefaults,
+  bookingLightSplitForPartner,
 } from "@/lib/bookings/booking-presentation";
+
+describe("new booking partner and lights defaults", () => {
+  it("starts with Member and shared lights at an integrated club", () => {
+    expect(newBookingPartnerDefaults(true)).toEqual({ playerMode: "member", lightFeeSplit: "shared" });
+  });
+  it("keeps non-integrated clubs unchanged", () => {
+    expect(newBookingPartnerDefaults(false)).toEqual({ playerMode: "none", lightFeeSplit: "booker" });
+  });
+  it("shares by default once the member partner is chosen", () => {
+    expect(bookingLightSplitForPartner("member", "partner", newBookingPartnerDefaults(true).lightFeeSplit)).toBe("shared");
+  });
+  it("respects an explicit choice not to share", () => {
+    expect(bookingLightSplitForPartner("member", "partner", "booker")).toBe("booker");
+  });
+  it("does not share a visitor charge with a member account", () => {
+    expect(bookingLightSplitForPartner("visitor", "", "shared")).toBe("booker");
+  });
+  it("does not share a solo charge without a member partner", () => {
+    expect(bookingLightSplitForPartner("member", "", "shared")).toBe("booker");
+  });
+});
 
 const eventBooking = {
   event_id: "307d11f7-d778-4051-95f1-9599cc631ec6",

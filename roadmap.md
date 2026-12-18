@@ -703,3 +703,13 @@
 
 - [ ] Member message "do not use the Play Store Android app yet" (Willem, 17 Dec 2026): draft given in chat; waiting for his OK and which clubs before sending.
 - [x] (built 17 Dec; open: publishing, not exercised with a real visitor) Event visitors typed in by the organiser (Willem 17 Dec 2026): must not be a club member or club visitor at all and get no member number; keep them on the event only, with fee share, chosen payer, invitation and payment link still working.
+
+- League players, one rule from club to regional league (Willem approved the plan 18 Dec 2026; all clubs; interest tick kept, no number needed, reserves active, club invoices from its own Fees setup):
+  - [x] Old "Joined league associations / pay the league fee to become active" block removed from My Account.
+  - [x] League player check (differences list, read-only, with download) on Club Admin → Leagues per league; status lookup, home page league line and Profile interest tick built.
+  - [ ] Old "plays league" tick follows the teams automatically — waits for Willem to look at the differences lists first (it changes who counts as a league player, e.g. Irene 132 ticked vs 74 in teams).
+  - [ ] Team screen: player pool (Would like to play / Played last season / All other members) and "Start from last season's teams".
+  - [ ] Members list and Edit member: read-only team line instead of ticks; sign-up/onboarding ask interest only.
+  - [ ] Fees: players in teams vs invoiced count on the league fee line; member import stops adding league fees from the old tick.
+  - [ ] Regional league pages: season player list from club teams with "Number awaited" queue.
+  - [ ] Android handover to Daniel once the above is published.

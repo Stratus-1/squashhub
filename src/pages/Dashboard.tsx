@@ -18,7 +18,7 @@ import { MyChampionships } from "@/components/MyChampionships";
 
 
 import { WelcomeBanner } from "@/components/WelcomeBanner";
-import { JoinLeagueAssociationCard } from "@/components/JoinLeagueAssociationCard";
+import { LeagueStatusLine } from "@/components/LeagueStatusLine";
 import { CaptainInviteTeamCard } from "@/components/CaptainInviteTeamCard";
 import { SubscriptionDuePrompt } from "@/components/club-admin/SubscriptionDuePrompt";
 import { SlaOutstandingPrompt } from "@/components/club-admin/SlaOutstandingPrompt";
@@ -770,6 +770,7 @@ export default function Dashboard() {
 
           <DashboardTournamentInvitesCard />
           <div className="mt-3"><DebitOrderPromptCard clubMemberId={myMemberId} /></div>
+          {myClubMember?.id && <LeagueStatusLine clubMemberId={myClubMember.id} className="mt-3" />}
           {myPrimaryLeagueReg?.is_captain && myClubMember?.id && (
             <div className="mt-3">
               <CaptainInviteTeamCard clubMemberId={myClubMember.id} />
@@ -1308,6 +1309,7 @@ export default function Dashboard() {
         </motion.div>
       )}
 
+      {myClubMember?.id && <LeagueStatusLine clubMemberId={myClubMember.id} className="px-4 mt-3" />}
       {myPrimaryLeagueReg?.is_captain && myClubMember?.id && (
         <motion.div
           className="px-4 mt-3"

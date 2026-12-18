@@ -27,8 +27,6 @@ import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { JoinLeagueAssociationCard } from "@/components/JoinLeagueAssociationCard";
-import { JoinedAssociationsCard } from "@/components/JoinedAssociationsCard";
 import { VisitorPassCard } from "@/components/VisitorPassCard";
 
 
@@ -861,14 +859,6 @@ export default function MyAccount() {
               </p>
             )}
           </Card>
-        </div>
-      )}
-
-      {/* Join an affiliated league association — self only */}
-      {!isPayingForOther && clubId && (club as any)?.tenant_type !== "association" && (
-        <div className="px-4 mt-3 space-y-3">
-          <JoinLeagueAssociationCard clubId={clubId} variant="card" />
-          <JoinedAssociationsCard clubId={clubId} />
         </div>
       )}
 

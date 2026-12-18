@@ -9326,6 +9326,7 @@ export type Database = {
           joined_via_tournament_id: string | null
           ladder_admin_status: string | null
           ladder_position: number | null
+          league_interest_season: number | null
           name: string | null
           occupation: string | null
           pending_captain_claim: boolean
@@ -9392,6 +9393,7 @@ export type Database = {
           joined_via_tournament_id?: string | null
           ladder_admin_status?: string | null
           ladder_position?: number | null
+          league_interest_season?: number | null
           name?: string | null
           occupation?: string | null
           pending_captain_claim?: boolean
@@ -9457,6 +9459,7 @@ export type Database = {
           joined_via_tournament_id?: string | null
           ladder_admin_status?: string | null
           ladder_position?: number | null
+          league_interest_season?: number | null
           name?: string | null
           occupation?: string | null
           pending_captain_claim?: boolean
@@ -26562,6 +26565,7 @@ export type Database = {
         Args: { _club_id: string; _member_id: string; _source: string }
         Returns: undefined
       }
+      _league_can_manage: { Args: { _club_id: string }; Returns: boolean }
       _league_fee_next_due: {
         Args: { _day: number; _month: number }
         Returns: string
@@ -29027,6 +29031,17 @@ export type Database = {
       }
       club_has_chairman: { Args: { _club_id: string }; Returns: boolean }
       club_has_no_admin: { Args: { _club_id: string }; Returns: boolean }
+      club_league_differences: {
+        Args: { _association_id?: string; _club_id: string; _season?: number }
+        Returns: {
+          club_member_id: string
+          issue: string
+          league_number: string
+          member_name: string
+          member_number: string
+          teams: string
+        }[]
+      }
       club_ledger_audit_trail: {
         Args: { p_club_id: string }
         Returns: {
@@ -30556,6 +30571,14 @@ export type Database = {
         }
         Returns: string
       }
+      league_current_season: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      league_interest_target_season: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       league_penalty_rule_save: {
         Args: {
           _association_id: string
@@ -31014,6 +31037,7 @@ export type Database = {
         Args: { p_grantor: string; p_user: string }
         Returns: boolean
       }
+      member_league_status: { Args: { _club_member_id: string }; Returns: Json }
       member_outstanding_breakdown: {
         Args: { p_club_member_id: string }
         Returns: Json
@@ -32276,6 +32300,10 @@ export type Database = {
       set_junior_player: {
         Args: { _member_id: string; _on: boolean; _org_id?: string }
         Returns: undefined
+      }
+      set_league_interest: {
+        Args: { _club_member_id: string; _interested: boolean }
+        Returns: number
       }
       set_member_credit_allowed: {
         Args: { _amount: number; _club_id: string; _club_member_id?: string }

@@ -80,6 +80,7 @@ interface LeaguePlayer {
 }
 
 import { SeasonArchiveCard } from "./SeasonArchiveCard";
+import { LeaguePlayerCheckCard } from "./LeaguePlayerCheckCard";
 
 interface LeagueWithPlayers extends League {
   players: LeaguePlayer[];
@@ -507,6 +508,7 @@ export function LeaguesTab({ clubId }: { clubId: string }) {
             )}
 
             {/* Season history & archive — scoped to THIS league tab only */}
+            <LeaguePlayerCheckCard clubId={clubId} associationId={a.id} seasons={scoped.map((l: any) => l.season_year)} />
             <SeasonArchiveCard clubId={clubId} associationId={a.id} />
           </div>
         );

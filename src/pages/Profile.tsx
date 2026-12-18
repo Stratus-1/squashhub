@@ -26,6 +26,7 @@ import { skillLabel as skillTagLabel, normaliseSkills, parseOtherSkills } from "
 
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { LeagueInterestSwitch } from "@/components/LeagueInterestSwitch";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { useMemberContext } from "@/contexts/MemberContext";
@@ -847,7 +848,7 @@ function ViewMode({
             {feeCategory && <p className="text-xs text-muted-foreground">Fee: {feeCategory.name} ({fmtMoney(feeCategory.annual_fee)}/yr)</p>}
             {clubMember.address && <p className="text-xs text-muted-foreground">Address: {clubMember.address}</p>}
             {clubMember.id_number && <p className="text-xs text-muted-foreground">ID: •••••{clubMember.id_number.slice(-4)}</p>}
-            <p className="text-xs text-muted-foreground">Plays league: {clubMember.plays_league ? "Yes" : "No"}</p>
+            <div className="pt-2"><LeagueInterestSwitch clubMemberId={clubMember.id} /></div>
           </CardContent>
         </Card>
       )}

@@ -1781,7 +1781,7 @@ export default function Bookings() {
       if (clubConfirmOn && clubConfirmPhoneChannels.length && bookingClubId) {
         const courtName = courtsData?.find((c: any) => c.id === bookingDialog.courtId)?.name
           || "your court";
-        const text = `Your court booking is confirmed: ${courtName} on ${dateStr} at ${bookingDialog.time}–${endTime}.`;
+        const text = `Your court booking at ${myClub?.name || "your club"} is confirmed: ${courtName} on ${dateStr} at ${bookingDialog.time}–${endTime}.`;
         try {
           await sendBookingMessage({
             clubId: bookingClubId,

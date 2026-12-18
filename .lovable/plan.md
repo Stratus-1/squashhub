@@ -2,8 +2,9 @@
 
 ## What I found
 
-- The block on My Account ("Joined league associations – Inactive – Fees pending allocation – Pay the league fee to become active") decides "Active" from a league fee charged to the member at the association. Members are no longer charged that fee (the club is invoiced per team), so this block can never turn Active. It is asking for something that does not exist.
-- "Is this person a league player?" is answered today in three different places that do not agree:
+- The block on My Account ("Joined league associations – Inactive – Fees pending allocation – Pay the league fee to become active") looks for a fee on the association's own books, not at the club's league fee. Clubs charge their league players from their own Fees setup, so this block reads the wrong place and can stay "Inactive" for a member who is in a team and up to date.
+- The club's league fee already has one home: Fees, the league fee line per association (amount, separate ladies amount, and when to invoice: when a player is placed in a team, or at the end of the season). Placing a player in a team already creates one unsent invoice per season in Annual Renewals where the club chose that timing.
+- "Is this person a league player?" is answered today in three places that do not agree:
   1. a "plays league" tick on the member (set from sign-up, onboarding, Profile, Edit member, the ladder page, imports),
   2. the member's league number with the association (NSA / NSF number),
   3. being placed in a league team for the season.
@@ -19,7 +20,9 @@ Three separate things, each with one home:
 | "Would like to play league" | Interest only, for the coming season | The member (optional) | Profile and sign-up |
 | Active league player | In a team or reserve list for that season | Follows automatically from the team | Club Admin, Leagues, Create League Teams |
 
-Nobody ticks "active". A member is an active league player for a season exactly when the club has put him in a team (or reserves) for that season. Take him out of every team and he is no longer active; his league number stays.
+Nobody ticks "active". A member is an active league player for a season exactly when the club has put him in a team (or reserves) for that season. Take him out of every team and he is no longer active; his league number stays. Reserves are active league players. A player may be placed and play without a league number.
+
+League fees are separate from being active: each club charges its league players from its own Fees setup, at its own amount and time. Paying or not paying never switches "active" on or off.
 
 ## What is needed where
 
@@ -39,15 +42,21 @@ Nobody ticks "active". A member is an active league player for a season exactly 
 - Sign-up and onboarding ask only that same interest question, plus an existing league number if he has one. No fee, no "active".
 
 ### Member: My Account
-- Remove "Joined league associations" and the "join a league association" card from this page. My Account is money only; league fees are not charged to the member.
+- Remove "Joined league associations" and the "join a league association" card from this page.
+- The club's league fee shows like any other invoice on the member's account, when the club has invoiced it. No "pay to become active" wording anywhere.
+
+### Club Admin, Fees (unchanged, one small addition)
+- The league fee line per association stays exactly as each club set it up: amount, ladies amount, and invoice timing.
+- The line shows how many players are in teams this season and how many of them have been invoiced, with a link to the unsent invoices in Annual Renewals.
+- Importing members no longer adds league fees from the old tick; league fees come only from the Fees setup and team placement.
 
 ### Member: home page
 - One small line for league players: "League: Men's 3rd League 2027 · NSF0001". Members with interest but no team see "Waiting for your club to place you in a team".
 
 ### Regional league (association) pages
 - Player list for the season is read from the clubs' teams: club, team, player, league number, with "Number awaited" at the top for the association to issue numbers.
-- Team count per club comes from the same teams and feeds the existing per-team invoice to the club (once per season, reserves included, never withdrawn).
-- Nothing here depends on a member paying anything.
+- Team count per club comes from the same teams and feeds the association's existing team charge to the club.
+- Nothing here depends on what a member has paid his club.
 
 ### Things that stay as they are
 - League numbers and their history.
@@ -56,7 +65,7 @@ Nobody ticks "active". A member is an active league player for a season exactly 
 
 ## Order of work
 
-1. Confirm on live data that no member is charged an association league fee any more, then remove the misleading My Account block (small, safe, all clubs).
+1. Remove the misleading My Account block (small, safe).
 2. Give each club a "differences" list before anything changes: ticked but not in a team, in a team but not ticked, in a team without a number. Nothing is changed automatically; you or the club decide per list.
 3. Make "active" follow the team for the current season, with the old tick kept in step behind the scenes so ladder, statistics, availability and fees keep working.
 4. Player pool with drag-in and "Start from last season's teams" on the team screen.
@@ -64,19 +73,20 @@ Nobody ticks "active". A member is an active league player for a season exactly 
 6. Regional league player list and "Number awaited" queue.
 7. Handover to Daniel for the Android Player app (where league status and the profile tick are shown).
 
-Pilot at CSIR first (NSA, numbers mostly loaded), then I remind you to roll out to all clubs.
+Applies to all clubs at once. Step 2 gives every club its differences list first, so no member loses or gains league status unseen.
 
-## Points for you to confirm
+## Confirmed by you
 
-- Interest tick: keep "I would like to play league" for members, or leave it out so only the club decides?
-- A player in a team with no league number yet: allowed to play while the number is awaited, or blocked from the scorecard until it is issued?
-- Reserves: count as active league players (my assumption: yes).
-- Pilot club: CSIR (my assumption).
+- Keep the "I would like to play league" tick for members.
+- A player may be placed in a team and play with no league number yet.
+- Reserves are active league players.
+- All clubs.
+- Each club invoices its league players from its own Fees setup, in its own way and time.
 
 ## Technical details
 
 - Source of truth for "active": `member_league_registrations` joined to `leagues` (`season_year`, `association_id`, `archived_at is null`). One SQL function, e.g. `member_league_status(member, season)`, read by web, association pages and `mobile_player_club_context`.
-- `club_members.plays_league` and `enable_league_association_id` stay as a mirror maintained only by a trigger on `member_league_registrations`; all client and function writers are removed (Profile, MembersTab, LadderTab, ClubAuth, MemberOnboardingWizard, LeagueParticipationPicker, `provision-association-member`, `admin-allocate-member-leagues`, `bulk-register-visitors`, `nsa-seed-club-roster`). Review `MembersTab` fee seeding (reads `plays_league`) before the switch.
+- `club_members.plays_league` and `enable_league_association_id` stay as a mirror maintained only by a trigger on `member_league_registrations`; all client and function writers are removed (Profile, MembersTab, LadderTab, ClubAuth, MemberOnboardingWizard, LeagueParticipationPicker, `provision-association-member`, `admin-allocate-member-leagues`, `bulk-register-visitors`, `nsa-seed-club-roster`). `MembersTab` import fee seeding stops reading `plays_league` for league fees. Club league fee = `league_associations.fee_annual` / `fee_annual_ladies` / `fee_invoice_timing`, unchanged; team-placement invoicing unchanged.
 - Interest: new nullable `club_members.league_interest_season int` (same row, same access rules).
 - `member_association_affiliations` unchanged; `active` there stops meaning "plays this season" and is no longer toggled from the UI.
 - `JoinedAssociationsCard` and the My Account use of `JoinLeagueAssociationCard` removed; Dashboard use replaced by the status line.

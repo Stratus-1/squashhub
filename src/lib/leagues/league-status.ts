@@ -90,3 +90,70 @@ export function leagueDifferencesCsv(rows: LeagueDifferenceRow[]): string {
   }
   return lines.join("\n");
 }
+
+export type LeaguePoolGroupKey = "interested" | "last_season" | "others";
+
+export interface LeaguePoolFlags {
+  club_member_id: string;
+  interested: boolean;
+  played_last_season: boolean;
+}
+
+export const LEAGUE_POOL_TITLES: Record<LeaguePoolGroupKey, string> = {
+  interested: "Would like to play",
+  last_season: "Played last season",
+  others: "All other members",
+};
+
+/**
+ * Team screen player pool: three groups in a fixed order, keeping the order
+ * the members arrive in (club ladder). Interest wins over last season.
+ */
+export function groupLeaguePool<T extends { id: string }>(members: T[], flags: LeaguePoolFlags[]) {
+  const byId = new Map(flags.map((f) => [f.club_member_id, f]));
+  const out: Record<LeaguePoolGroupKey, T[]> = { interested: [], last_season: [], others: [] };
+  for (const m of members) {
+    const f = byId.get(m.id);
+    out[f?.interested ? "interested" : f?.played_last_season ? "last_season" : "others"].push(m);
+  }
+  return (["interested", "last_season", "others"] as LeaguePoolGroupKey[])
+    .map((key) => ({ key, title: LEAGUE_POOL_TITLES[key], members: out[key] }))
+    .filter((g) => g.members.length > 0);
+}
+
+export interface AssociationSeasonPlayer {
+  club_id: string;
+  club_name: string;
+  team_id: string;
+  team_name: string;
+  level: number | null;
+  member_id: string;
+  player_name: string;
+  league_number: string | null;
+  is_reserve: boolean;
+}
+
+/** One line per player; players without a league number first ("Number awaited"). */
+export function associationSeasonPlayerList(rows: AssociationSeasonPlayer[]) {
+  const byMember = new Map<string, { member_id: string; player_name: string; club_name: string; teams: string[]; league_number: string | null }>();
+  for (const r of rows) {
+    const cur = byMember.get(r.member_id) ?? { member_id: r.member_id, player_name: r.player_name, club_name: r.club_name, teams: [], league_number: null };
+    const team = r.is_reserve ? `${r.team_name} (reserve)` : r.team_name;
+    if (!cur.teams.includes(team)) cur.teams.push(team);
+    cur.league_number = cur.league_number || r.league_number || null;
+    byMember.set(r.member_id, cur);
+  }
+  const all = Array.from(byMember.values()).sort(
+    (a, b) => a.club_name.localeCompare(b.club_name) || a.player_name.localeCompare(b.player_name),
+  );
+  return { awaited: all.filter((p) => !p.league_number), numbered: all.filter((p) => !!p.league_number) };
+}
+
+export function associationSeasonPlayersCsv(rows: AssociationSeasonPlayer[]): string {
+  const { awaited, numbered } = associationSeasonPlayerList(rows);
+  const lines = [["Club", "Player", "Team", "League number"].join(",")];
+  for (const p of [...awaited, ...numbered]) {
+    lines.push([p.club_name, p.player_name, p.teams.join("; "), p.league_number || "Number awaited"].map(csvCell).join(","));
+  }
+  return lines.join("\n");
+}

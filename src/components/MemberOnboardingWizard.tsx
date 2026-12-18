@@ -978,6 +978,12 @@ export function MemberOnboardingWizard({
         }
       }
 
+      if (playsLeague && cmId) {
+        // Interest only; the club decides the teams.
+        try { await (supabase as any).rpc("set_league_interest", { _club_member_id: cmId, _interested: true }); }
+        catch (e) { console.warn("[MemberOnboardingWizard] league interest not saved", e); }
+      }
+
       if (playsLeague && cmId && Object.keys(leagueSelections).length > 0) {
         try {
           await applyLeagueSelections({
@@ -1435,8 +1441,8 @@ export function MemberOnboardingWizard({
 
                   <div className="flex items-center justify-between">
                     <div>
-                      <Label className="text-sm">League Player</Label>
-                      <p className="text-[10px] text-muted-foreground">Are you playing league?</p>
+                      <Label className="text-sm">I would like to play league</Label>
+                      <p className="text-[10px] text-muted-foreground">Your club sees this when it puts its teams together. You are a league player once the club places you in a team.</p>
                     </div>
                     <Switch checked={playsLeague} onCheckedChange={(v) => {
                       setPlaysLeague(v);

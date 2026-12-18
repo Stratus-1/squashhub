@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  associationSeasonPlayerList,
+  associationSeasonPlayersCsv,
   groupLeagueDifferences,
+  groupLeaguePool,
   isActiveLeaguePlayer,
   leagueDifferencesCsv,
   leagueStatusLine,
@@ -54,5 +57,44 @@ describe("league differences list", () => {
   });
   it("escapes download cells", () => {
     expect(leagueDifferencesCsv(rows)).toContain("'=Bob");
+  });
+});
+
+describe("team screen player pool", () => {
+  const members = [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }];
+  const flags = [
+    { club_member_id: "a", interested: false, played_last_season: true },
+    { club_member_id: "b", interested: true, played_last_season: true },
+    { club_member_id: "d", interested: true, played_last_season: false },
+  ];
+  it("groups as Would like to play, Played last season, All other members", () => {
+    const g = groupLeaguePool(members, flags);
+    expect(g.map((x) => x.title)).toEqual(["Would like to play", "Played last season", "All other members"]);
+    expect(g.map((x) => x.members.map((m) => m.id))).toEqual([["b", "d"], ["a"], ["c"]]);
+  });
+  it("keeps every member available when nothing is known", () => {
+    const g = groupLeaguePool(members, []);
+    expect(g).toHaveLength(1);
+    expect(g[0].members).toHaveLength(4);
+  });
+});
+
+describe("regional league season player list", () => {
+  const row = (over = {}) => ({
+    club_id: "c1", club_name: "CSIR", team_id: "t1", team_name: "Men's 7th", level: 7,
+    member_id: "m1", player_name: "Ann", league_number: "NSF1", is_reserve: false, ...over,
+  });
+  it("puts players without a number first and never drops them", () => {
+    const list = associationSeasonPlayerList([row(), row({ member_id: "m2", player_name: "Ben", league_number: null })]);
+    expect(list.awaited.map((p) => p.player_name)).toEqual(["Ben"]);
+    expect(list.numbered.map((p) => p.player_name)).toEqual(["Ann"]);
+  });
+  it("lists a player once with all his teams, reserves marked", () => {
+    const list = associationSeasonPlayerList([row(), row({ team_id: "t2", team_name: "Men's 6th", is_reserve: true })]);
+    expect(list.numbered).toHaveLength(1);
+    expect(list.numbered[0].teams).toEqual(["Men's 7th", "Men's 6th (reserve)"]);
+  });
+  it("downloads Number awaited for a missing number", () => {
+    expect(associationSeasonPlayersCsv([row({ league_number: null })])).toContain("Number awaited");
   });
 });

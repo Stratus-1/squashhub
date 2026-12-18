@@ -707,9 +707,10 @@
 - League players, one rule from club to regional league (Willem approved the plan 18 Dec 2026; all clubs; interest tick kept, no number needed, reserves active, club invoices from its own Fees setup):
   - [x] Old "Joined league associations / pay the league fee to become active" block removed from My Account.
   - [x] League player check (differences list, read-only, with download) on Club Admin → Leagues per league; status lookup, home page league line and Profile interest tick built.
-  - [ ] Old "plays league" tick follows the teams automatically — waits for Willem to look at the differences lists first (it changes who counts as a league player, e.g. Irene 132 ticked vs 74 in teams).
-  - [ ] Team screen: player pool (Would like to play / Played last season / All other members) and "Start from last season's teams".
-  - [ ] Members list and Edit member: read-only team line instead of ticks; sign-up/onboarding ask interest only.
-  - [ ] Fees: players in teams vs invoiced count on the league fee line; member import stops adding league fees from the old tick.
-  - [ ] Regional league pages: season player list from club teams with "Number awaited" queue.
+  - [x] Old "plays league" tick follows the teams at every club (Willem approved 18 Dec 2026): aligned once (95 lost the mark, 80 gained it; earlier mark kept per member), hand changes are replaced by the teams; league's own member list, numbers, fees untouched; staff and league workspaces left alone.
+  - [x] Team screen: player pool grouped Would like to play / Played last season / All other members; "Start from last season's teams" (the existing copy option, renamed).
+  - [x] Members list shows "In team: …"; Edit member shows the team line and the ticks are explained as league numbers only; onboarding asks "I would like to play league" and saves the interest. Open: the league-number ticks on Edit member and Profile are still there (they keep league numbers), not signed-in checked.
+  - [x] Fees: players in teams vs invoiced (and not yet sent) on the league fee line; member import no longer adds league fees from the old tick.
+  - [x] Regional league: "League players <season>" list under Leagues, read from club teams, "Number awaited" first, with download.
+  - [ ] After New Year: last season's players keep the mark until the club creates new teams or archives the old season, while the home page line already follows the calendar year — decide with Willem whether the mark should also drop on 1 January.
   - [ ] Android handover to Daniel once the above is published.

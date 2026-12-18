@@ -25,6 +25,7 @@ import { usePlatformAssociation } from "@/hooks/use-platform-association";
 import { AssociationFixturesPanel } from "@/components/association-admin/AssociationFixturesPanel";
 import { AssociationSeasonDialog } from "@/components/association-admin/AssociationSeasonDialog";
 import { useAssociationSeasons } from "@/hooks/use-association-seasons";
+import { AssociationSeasonPlayersCard } from "./AssociationSeasonPlayersCard";
 import AssociationRulesTab from "@/components/super-admin/league/AssociationRulesTab";
 import { toast } from "sonner";
 
@@ -300,6 +301,7 @@ export function AssociationLeaguesTab({ clubId }: { clubId: string }) {
           )}
         </CardContent>
       </Card>
+      <AssociationSeasonPlayersCard tenantId={clubId} season={season === ALL ? currentYear : Number(season)} />
         </TabsContent>
       </Tabs>
 

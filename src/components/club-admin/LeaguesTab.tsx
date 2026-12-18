@@ -2,7 +2,8 @@ import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useLeagueAssociations, useLeagues, useClubMembers, LeagueAssociation, League, ClubMember, SKILL_LEVELS, getSkillOrder, getSkillLabel } from "@/hooks/use-club";
 import { useLadder } from "@/hooks/use-data";
-import { fromExt } from "@/lib/supabase-ext";
+import { fromExt, rpcExt } from "@/lib/supabase-ext";
+import { groupLeaguePool, type LeaguePoolFlags } from "@/lib/leagues/league-status";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -1771,6 +1772,19 @@ function AllocatePlayersDialog({ gender, leagues, members, clubId, open, onOpenC
     });
   }, [genderMembers, poolSearch]);
 
+  // Pool groups for the season being put together: interest first, then last season's players.
+  const poolSeason = Number(leagues.find(l => (l as any).season_year)?.season_year) || new Date().getFullYear();
+  const { data: poolFlags = [] } = useQuery<LeaguePoolFlags[]>({
+    queryKey: ["club-league-pool", clubId, poolSeason],
+    queryFn: async () => {
+      const { data, error } = await rpcExt("club_league_pool", { _club_id: clubId, _season: poolSeason });
+      if (error) throw error;
+      return (data || []) as LeaguePoolFlags[];
+    },
+    enabled: open && !!clubId,
+  });
+  const poolGroups = useMemo(() => groupLeaguePool(poolMembers, poolFlags), [poolMembers, poolFlags]);
+
   // Helper to get league number for a member (from league name ordinal)
   const getMemberLeagueNo = (memberId: string): string | null => {
     for (const league of leagues) {
@@ -2359,7 +2373,12 @@ function AllocatePlayersDialog({ gender, leagues, members, clubId, open, onOpenC
                 <p className="text-[10px] text-muted-foreground">Sorted by club ladder</p>
               </div>
               <div className="flex-1 overflow-y-auto p-1 space-y-0.5">
-                {poolMembers.map(m => {
+                {poolGroups.map(g => (
+                  <div key={g.key}>
+                    <p className="sticky top-0 z-10 bg-background px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      {g.title} ({g.members.length})
+                    </p>
+                {g.members.map(m => {
                   const teamLid = findTeamLeagueOfMember(m.id);
                   const teamLeague = teamLid ? leagues.find(l => l.id === teamLid) : null;
                   return (
@@ -2390,6 +2409,8 @@ function AllocatePlayersDialog({ gender, leagues, members, clubId, open, onOpenC
                     </div>
                   );
                 })}
+                  </div>
+                ))}
                 {poolMembers.length === 0 && (
                   <p className="text-[10px] text-muted-foreground text-center py-4">
                     {poolSearch ? `No players match "${poolSearch}"` : "No eligible players"}
@@ -3376,7 +3397,7 @@ function LeagueDialog({ clubId, associations, open, onOpenChange, hideTrigger, l
           {!editMode && priorSeasons.length > 0 && (
             <div className="rounded-md border p-3 space-y-2">
               <div className="flex items-center gap-2">
-                <Label className="text-sm">Duplicate teams from a previous season</Label>
+                <Label className="text-sm">Start from last season&apos;s teams</Label>
                 <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger asChild><Info className="w-3.5 h-3.5 text-muted-foreground" /></TooltipTrigger>

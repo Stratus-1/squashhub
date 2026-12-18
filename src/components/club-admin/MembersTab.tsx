@@ -8,9 +8,10 @@ import { useHasPermission } from "@/hooks/use-club-permissions";
 import { useState, useRef, useEffect } from "react";
 import { MemberBirthDateField, type MemberBirthDateHandle } from "@/components/MemberBirthDateField";
 import { toTitleCase, formatPhoneNumber } from "@/lib/input-formatting";
+import { LeagueStatusLine } from "@/components/LeagueStatusLine";
 import { useClubMembers, useFeeCategories, useLeagueAssociations, useNationalBodyFees, useMyClub, ClubMember, MemberFeeCategory, SKILL_LEVELS, getSkillLabel } from "@/hooks/use-club";
 import { useMyRoles } from "@/hooks/use-data";
-import { fromExt } from "@/lib/supabase-ext";
+import { fromExt, rpcExt } from "@/lib/supabase-ext";
 import { postJournal } from "@/lib/post-journal";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -238,13 +239,14 @@ function useJuniorPlayerIds(clubId?: string) {
   return new Set<string>(((data || []) as any[]).filter((r) => r.junior_player).map((r) => r.member_id));
 }
 
-function MemberCard({ member: m, fees, payableFees, glBilled, glPaid, delegateTitle, affiliations, onEdit, onDelete, onToggleAdmin, onAssignNumber, numberLabel, onChangeStatus, onAffiliate, onCompetitionStatus, onResolveDuplicate, onOpenStatement, isSuperAdmin }: {
+function MemberCard({ member: m, fees, payableFees, glBilled, glPaid, delegateTitle, teamLine, affiliations, onEdit, onDelete, onToggleAdmin, onAssignNumber, numberLabel, onChangeStatus, onAffiliate, onCompetitionStatus, onResolveDuplicate, onOpenStatement, isSuperAdmin }: {
   member: ClubMember;
   fees: ExpectedFee[];
   payableFees: ExpectedFee[];
   glBilled?: number;
   glPaid?: number;
   delegateTitle?: string | null;
+  teamLine?: string | null;
   affiliations: AffiliationBadgeInfo[];
   onEdit: () => void;
   onDelete: () => void;
@@ -396,6 +398,11 @@ function MemberCard({ member: m, fees, payableFees, glBilled, glPaid, delegateTi
             </Badge>
           );
         })}
+        {teamLine && (
+          <Badge variant="outline" className="text-[9px] px-1 py-0 text-primary border-primary/50" title="Active league player: in a team or reserves this season">
+            In team: {teamLine}
+          </Badge>
+        )}
         {m.skill_level && <Badge variant="outline" className="text-[9px] px-1 py-0 text-blue-600 border-blue-400">{getSkillLabel(m.skill_level)}</Badge>}
         {onAffiliate && affiliations.filter((a) => a.active && !a.internal).length === 0 && (
           <Button
@@ -559,6 +566,16 @@ export function MembersTab({ clubId }: { clubId: string }) {
 
   // Aggregate debtors GL activity per member so the card totals match the
   // Member Statement exactly (billed = Dr on debtors, paid = Cr on debtors).
+  // Team this season per member: read-only, it follows the team screen under Leagues.
+  const { data: teamLines = new Map<string, string>() } = useQuery({
+    queryKey: ["club-league-team-lines", clubId],
+    enabled: !!clubId,
+    queryFn: async () => {
+      const { data, error } = await rpcExt("club_league_team_lines", { _club_id: clubId });
+      if (error) return new Map<string, string>();
+      return new Map<string, string>(((data || []) as any[]).map((r) => [r.club_member_id as string, r.teams as string]));
+    },
+  });
   const { data: glByMember = new Map<string, { billed: number; paid: number }>() } = useQuery({
     queryKey: ["club-member-debtors-gl", clubId, memberIds.join(",")],
     enabled: memberIds.length > 0,
@@ -974,16 +991,8 @@ export function MembersTab({ clubId }: { clubId: string }) {
           }
         }
         if (m.plays_league) {
-          for (const a of (assocs || [])) {
-            if (a.fee_annual && a.fee_annual > 0) {
-              feeRecords.push({
-                club_member_id: m.id, fee_type: "association",
-                fee_label: a.abbreviation || a.name, amount: a.fee_annual,
-                paid: true, paid_at: new Date().toISOString(),
-                season_year: new Date().getFullYear(),
-              });
-            }
-          }
+          // League fees are never seeded from the old tick: they come only from
+          // the club's Fees setup when a player is placed in a team.
           for (const n of (natFees || [])) {
             if (n.fee_annual && n.fee_annual > 0) {
               feeRecords.push({
@@ -1204,6 +1213,7 @@ export function MembersTab({ clubId }: { clubId: string }) {
                     payableFees={computeClubPayableFees(m, feePayments)}
                     glBilled={glByMember.get(m.id)?.billed}
                     glPaid={glByMember.get(m.id)?.paid}
+                    teamLine={teamLines.get(m.id)}
                     delegateTitle={getDelegateTitle(m.id)}
                     affiliations={affiliationsByMember.get(m.id) || []}
                     onEdit={() => setEditMember(m)}
@@ -2111,8 +2121,9 @@ function EditMemberDialog({ member, feeCategories, clubId, onClose }: { member: 
             <div className="border-t border-border pt-3 mt-3 space-y-3">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">League Participation</p>
               <p className="text-[10px] text-muted-foreground -mt-2">
-                Tick a league to play and pay its fees. Untick to pause — the number is kept on file and reactivates instantly when you re-tick.
+                A member is an active league player when he is placed in a team or reserves under Leagues. The ticks below only keep his league numbers; untick to pause a number, it stays on file.
               </p>
+              <LeagueStatusLine clubMemberId={member.id} />
               {leagueAssocs.map((a) => {
                 const ticked = !!tickedAssociations[a.associationId];
                 const isInternal = a.kind === "internal";

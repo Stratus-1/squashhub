@@ -5230,6 +5230,20 @@
       "when": 1797623085350,
       "tag": "0746_league_status_requires_login",
       "breakpoints": true
+    },
+    {
+      "idx": 747,
+      "version": "7",
+      "when": 1797624157769,
+      "tag": "0747_league_pool_fee_counts_and_regional_players",
+      "breakpoints": true
+    },
+    {
+      "idx": 748,
+      "version": "7",
+      "when": 1797624405731,
+      "tag": "0748_league_tick_follows_teams",
+      "breakpoints": true
     }
   ]
 }

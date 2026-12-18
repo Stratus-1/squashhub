@@ -144,6 +144,16 @@ export function FeesTab({ clubId, tenantType = "club" }: { clubId: string; tenan
   }, [clubId, isAssociation]);
 
   // Build unified fee list
+  // League fee line: players in teams vs invoiced, per season (read-only).
+  const { data: leagueFeeCounts = [] } = useQuery({
+    queryKey: ["club-league-fee-counts", clubId],
+    enabled: !!clubId && tenantType === "club",
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).rpc("club_league_fee_counts", { _club_id: clubId });
+      if (error) return [];
+      return (data || []) as { association_id: string; season: number; in_teams: number; invoiced: number; unsent: number }[];
+    },
+  });
   const fees = useMemo<UnifiedFee[]>(() => {
     const list: UnifiedFee[] = [];
     feeCategories.forEach(c => list.push({
@@ -414,7 +424,18 @@ export function FeesTab({ clubId, tenantType = "club" }: { clubId: string; tenan
               )}
               {fees.map(fee => (
                 <TableRow key={`${fee.source}-${fee.id}`} className={fee.active ? "" : "opacity-50"}>
-                  <TableCell className="font-medium">{fee.name}</TableCell>
+                  <TableCell className="font-medium">
+                    {fee.name}
+                    {fee.source === "league_associations" && leagueFeeCounts
+                      .filter((c) => c.association_id === fee.id)
+                      .sort((x, y) => x.season - y.season)
+                      .map((c) => (
+                        <div key={c.season} className="text-[10px] font-normal text-muted-foreground">
+                          {c.season}: {c.in_teams} player{c.in_teams === 1 ? "" : "s"} in teams · {c.invoiced} invoiced
+                          {c.unsent > 0 ? ` (${c.unsent} not yet sent — see Annual Renewals)` : ""}
+                        </div>
+                      ))}
+                  </TableCell>
                   <TableCell>
                     <Badge variant="outline" className="text-[10px]">{fee.typeLabel}</Badge>
                   </TableCell>

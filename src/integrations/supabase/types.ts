@@ -9333,6 +9333,7 @@ export type Database = {
           person_id: string | null
           phone: string | null
           plays_league: boolean
+          plays_league_before_teams: boolean | null
           ranking_points: number
           role: Database["public"]["Enums"]["club_member_role"]
           skill_level: string | null
@@ -9400,6 +9401,7 @@ export type Database = {
           person_id?: string | null
           phone?: string | null
           plays_league?: boolean
+          plays_league_before_teams?: boolean | null
           ranking_points?: number
           role?: Database["public"]["Enums"]["club_member_role"]
           skill_level?: string | null
@@ -9466,6 +9468,7 @@ export type Database = {
           person_id?: string | null
           phone?: string | null
           plays_league?: boolean
+          plays_league_before_teams?: boolean | null
           ranking_points?: number
           role?: Database["public"]["Enums"]["club_member_role"]
           skill_level?: string | null
@@ -26583,6 +26586,7 @@ export type Database = {
         Returns: string
       }
       _league_link_guard: { Args: { _club_id: string }; Returns: string[] }
+      _league_member_in_team: { Args: { _member_id: string }; Returns: boolean }
       _league_side_members: {
         Args: {
           _code1: string
@@ -26598,6 +26602,7 @@ export type Database = {
           p2: string
         }[]
       }
+      _league_tick_sync: { Args: { _member_id: string }; Returns: undefined }
       _ledger_actor_name: {
         Args: { p_club: string; p_user: string }
         Returns: string
@@ -27341,6 +27346,20 @@ export type Database = {
           _tenant_id: string
         }
         Returns: number
+      }
+      association_season_players: {
+        Args: { _season_year: number; _tenant_id: string }
+        Returns: {
+          club_id: string
+          club_name: string
+          is_reserve: boolean
+          league_number: string
+          level: number
+          member_id: string
+          player_name: string
+          team_id: string
+          team_name: string
+        }[]
       }
       association_structure_clubs: {
         Args: { _tenant_id: string }
@@ -29039,6 +29058,32 @@ export type Database = {
           league_number: string
           member_name: string
           member_number: string
+          teams: string
+        }[]
+      }
+      club_league_fee_counts: {
+        Args: { _club_id: string }
+        Returns: {
+          association_id: string
+          in_teams: number
+          invoiced: number
+          season: number
+          unsent: number
+        }[]
+      }
+      club_league_pool: {
+        Args: { _club_id: string; _season: number }
+        Returns: {
+          club_member_id: string
+          interested: boolean
+          played_last_season: boolean
+        }[]
+      }
+      club_league_team_lines: {
+        Args: { _club_id: string }
+        Returns: {
+          club_member_id: string
+          season: number
           teams: string
         }[]
       }

@@ -316,10 +316,10 @@ export default function Home() {
                 </Button>
               </div>
               <p className="text-xs text-amber-200/90 drop-shadow max-w-2xl">
-                Pretoria clubs affiliated with NSA don't need to register — just request SquashHub to activate your full administrative functionality. SquashHub is fully integrated with NSA via API.
+                South African clubs don't need to register — your club is already set up and ready to go. Just ask SquashHub to switch on your full administration, then try it free and load all your members for a trial run. Clubs outside South Africa: register your club to try it free.
               </p>
               <p className="text-xs text-amber-200/90 drop-shadow max-w-2xl">
-                NSA league games can be marked and results posted via API to NSA. Set up your teams from available players in your league.
+                SquashHub is fully integrated with NSA via API: NSA league games can be marked and results posted to NSA. Set up your teams from available players in your league.
               </p>
 
             </motion.div>

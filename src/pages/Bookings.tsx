@@ -3273,7 +3273,7 @@ export default function Bookings() {
                         <Mail className="w-3.5 h-3.5" /> Share
                       </Button>
                   )}
-                  {(canManageBooking || isGoBookBooking) && (() => {
+                  {(canManageBooking || isGoBookBooking) && !isPastBooking && (() => {
                     const bd: any = bookingDetails;
                     if (isGoBookBooking && !gobookRowPermission(bd).allowed) return null;
                     return (
@@ -3291,7 +3291,7 @@ export default function Bookings() {
                       </Button>
                     );
                   })()}
-                  {(canManageBooking || isGoBookBooking) && (
+                  {(canManageBooking || isGoBookBooking) && !isPastBooking && (
                     <>
                       {isGoBookBooking ? (() => {
                         const bd: any = bookingDetails;

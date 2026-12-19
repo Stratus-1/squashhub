@@ -5293,6 +5293,13 @@
       "when": 1797703671506,
       "tag": "0755_shelly_open_ended_attendance_trial",
       "breakpoints": true
+    },
+    {
+      "idx": 756,
+      "version": "7",
+      "when": 1797714661896,
+      "tag": "0756_no_cancel_after_booking_ends",
+      "breakpoints": true
     }
   ]
 }

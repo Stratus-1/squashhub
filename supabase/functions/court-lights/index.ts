@@ -5,6 +5,7 @@ import { endedBookingCloseAt, lightSessionHandover } from "./session-handover.ts
 import { readRelayState, relayConfirmAction, relayTimerNeedsExtending, relayTimerOffAt } from "./relay-confirm.ts";
 import { createCommandPacer, sendWhileBusy } from "./shelly-pace.ts";
 import { bookingLightRates, lightSessionCharges } from "./light-fees.ts";
+import { courtMoveOffConfirmed, courtMoveOrder, courtMovePending } from "./court-move.ts";
 
 // One pacer per run of this function: commands to the same Shelly account are spaced out.
 const paceShellyCommand = createCommandPacer();
@@ -310,6 +311,16 @@ Deno.serve(async (req) => {
       if (bErr || !booking || (!manual && booking.user_id !== userId)) {
         return new Response(JSON.stringify({ error: "Booking not found" }), {
           status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      // A QR court change is committed before the controller transfers its lights.
+      // A Player/web switch-on must not bypass the old-court shutdown in that gap.
+      const { data: oldCourtSessions, error: oldCourtError } = await supabase.from("light_sessions")
+        .select("court_id").eq("booking_id", bookingId).eq("status", "active").neq("court_id", booking.court_id).limit(1);
+      if (oldCourtError || oldCourtSessions?.length) {
+        return new Response(JSON.stringify({ error: oldCourtError ? "Could not check the previous court lights. Please try again." : "Please wait for the old court lights to switch off before switching on the new court." }), {
+          status: oldCourtError ? 500 : 409, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
 
@@ -801,7 +812,7 @@ Deno.serve(async (req) => {
 
     const results: any[] = [];
 
-    for (const court of courts) {
+    for (const court of courtMoveOrder(courts, activeSessions || [], bookings || [])) {
       const authKey = court.club_id ? secretsMap.get(court.club_id) : undefined;
       const feePerHour = Number((court as any).clubs?.light_fee_per_hour) || 0;
       const hasRelay = !!court.relay_device_id && !!authKey;
@@ -836,8 +847,14 @@ Deno.serve(async (req) => {
 
       const closeSession = async (session: any, closeAt: Date, switchOff: boolean) => {
         let shellyResult = "no-relay";
+        const moved = (bookings || []).some((b: any) => b.id === session.booking_id && b.court_id !== court.id);
+        if (moved && switchOff && deviceId && !authKey) throw new Error("The club light connection must be restored before transferring courts");
         if (hasRelay && switchOff) {
           shellyResult = await setShellyRelay({ server: court.relay_server, authKey: authKey!, deviceId: deviceId!, channel: (court as any).relay_channel, turn: "off" });
+          if (moved) {
+            const state = await readRelayState({ server: normalizeShellyServer(court.relay_server), authKey: authKey!, deviceId: deviceId!, channel: Number((court as any).relay_channel ?? 0) });
+            if (!courtMoveOffConfirmed(state)) throw new Error("Waiting for the old court lights to confirm off before changing courts");
+          }
           await clearShellyAutoOff({
             server: court.relay_server,
             authKey: authKey!,
@@ -864,12 +881,14 @@ Deno.serve(async (req) => {
         });
         const feeCharged = charges.total;
 
-        await supabase.from("light_sessions").update({
+        const { error: closeError } = await supabase.from("light_sessions").update({
           ended_at: closeAt.toISOString(),
           duration_minutes: durationMinutes,
           fee_charged: feeCharged,
           status: "completed",
         }).eq("id", session.id);
+        if (closeError) throw closeError;
+        activeSessionMap.delete(court.id);
 
         if (feeCharged > 0) {
           let isEventSplit = false;
@@ -974,6 +993,10 @@ Deno.serve(async (req) => {
         }
 
         if (autoOnWanted && !existingSession) {
+          if (activeBooking && courtMovePending(activeBooking.id, court.id, activeSessionMap.values())) {
+            results.push({ court: court.name, action: "on", status: "waiting_for_old_court" });
+            continue;
+          }
           const lightRates = activeBooking
             ? await bookingLightRates(supabase, activeBooking, feePerHour)
             : { booker: feePerHour, opponent: null };

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import { ArrowLeft, CalendarDays, CheckCircle2, Loader2, LogOut, Users, X } from "lucide-react";
 import { toast } from "sonner";
@@ -130,6 +130,23 @@ function BookingPanel({ session, picked, onSignOut, onBooked }: { session: Sessi
   const [busy, setBusy] = useState(false);
   // On-page confirmation: a browser pop-up can be blocked silently, leaving the member thinking he booked.
   const [ask, setAsk] = useState<Ask | null>(null);
+  const [changing, setChanging] = useState<Upcoming | null>(null);
+  const changes = useQuery({
+    queryKey: ["court-qr-change-options", token, changing?.id],
+    enabled: !!changing,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await rpcExt("court_qr_booking_change_options", { _token: token, _booking_id: changing!.id });
+      if (error) throw error;
+      return data as { courtId: number; courts: Array<{ id: number; name: string }> };
+    },
+  });
+  const courtChange = useMutation({
+    mutationFn: async (args: { bookingId: string; courtId: number; fromCourt: number }) => {
+      const { error } = await rpcExt("court_qr_booking_change_court", { _token: token, _booking_id: args.bookingId, _court_id: args.courtId, _from_court_id: args.fromCourt });
+      if (error) throw error;
+    },
+  });
   // After a booking: confirm it, then log out and return to the schedule by itself.
   const [done, setDone] = useState<string | null>(null);
   const [left, setLeft] = useState(RETURN_SECONDS);
@@ -154,7 +171,30 @@ function BookingPanel({ session, picked, onSignOut, onBooked }: { session: Sessi
     qc.invalidateQueries({ queryKey: ["court-qr-mine"] }),
     qc.invalidateQueries({ queryKey: ["court-qr-day"] }),
     qc.invalidateQueries({ queryKey: ["courts-display"] }),
+    qc.invalidateQueries({ queryKey: ["court-qr-change-options"] }),
   ]);
+
+  function changeCourt(b: Upcoming, court: { id: number; name: string }) {
+    if (busy || !changes.data) return;
+    const fromCourt = changes.data.courtId;
+    setAsk({
+      title: `Change ${b.court} to ${court.name}?`,
+      body: `${dayLabel(b.date)} · ${b.start_time}–${b.end_time}. Players and time stay unchanged. If the lights are on, the automatic controller will switch off the old court and switch on the new court. This can take about a minute and requires a working light connection.`,
+      confirm: "Confirm court change",
+      run: async () => {
+        setBusy(true);
+        try {
+          await courtChange.mutateAsync({ bookingId: b.id, courtId: court.id, fromCourt });
+          setChanging(null);
+          toast.success(`Booking changed to ${court.name}. Time unchanged.`);
+          await refresh();
+        } catch (e: any) {
+          if (!expired(e)) toast.error(e?.message || "Court change failed. Your original booking is unchanged.");
+          await refresh();
+        } finally { setBusy(false); }
+      },
+    });
+  }
 
   function book(courtId: number, courtName: string, time: string) {
     if (busy) return;
@@ -204,7 +244,7 @@ function BookingPanel({ session, picked, onSignOut, onBooked }: { session: Sessi
   // The slot tapped on the court schedule (today only), offered first when the member may book it.
   const pickedCourt = picked && date === session.today ? open.find((c) => c.courtId === picked.courtId) : undefined;
   const pickedOpen = !!pickedCourt && pickedCourt.times.includes(picked!.time);
-  const sessionGone = [upcoming.error, day.error].some((e: any) => /sign in again/i.test(e?.message || ""));
+  const sessionGone = [upcoming.error, day.error, changes.error].some((e: any) => /sign in again/i.test(e?.message || ""));
   useEffect(() => { if (sessionGone) onSignOut(); }, [sessionGone, onSignOut]);
 
   if (done) return (
@@ -251,16 +291,32 @@ function BookingPanel({ session, picked, onSignOut, onBooked }: { session: Sessi
         {upcoming.error && !sessionGone && <p className="text-xs text-destructive">{(upcoming.error as any)?.message}</p>}
         {upcoming.data && !upcoming.data.length && <p className="text-xs text-muted-foreground">No upcoming court bookings.</p>}
         {(upcoming.data ?? []).map((b) => (
-          <div key={b.id} className="flex items-center justify-between gap-2 border-b border-border py-2">
+          <div key={b.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-2">
             <span className="min-w-0 text-sm">
               {dayLabel(b.date)} · {b.start_time}–{b.end_time} · {b.court}
               {b.with ? <span className="text-muted-foreground"> · with {b.with}</span> : null}
             </span>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => setChanging(b)}>Change court</Button>
             {b.locked
               ? <span className="shrink-0 text-[11px] text-muted-foreground">Too late to cancel</span>
               : <Button size="sm" variant="destructive" className="shrink-0" disabled={busy} onClick={() => cancel(b)}>Cancel</Button>}
+            </div>
           </div>
         ))}
+        {changing && (
+          <div className="space-y-2 rounded-lg border border-accent/60 bg-accent/10 p-3" role="region" aria-label="Change court">
+            <p className="text-sm font-semibold">Change {changing.court} · {dayLabel(changing.date)} · {changing.start_time}–{changing.end_time}</p>
+            <p className="text-xs text-muted-foreground">Choose another available court. Your time and players stay unchanged.</p>
+            {changes.isFetching && <p className="text-sm">Checking available courts…</p>}
+            {changes.error && <p role="alert" className="text-sm text-destructive">{(changes.error as any)?.message}</p>}
+            {!changes.isFetching && changes.data?.courts.length === 0 && <p className="text-sm">No other court is available for this booking under the club’s rules.</p>}
+            <div className="flex flex-wrap gap-2">
+              {(changes.data?.courts ?? []).map((c) => <Button key={c.id} size="sm" disabled={busy || changes.isFetching} onClick={() => changeCourt(changing, c)}>Move to {c.name}</Button>)}
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => setChanging(null)}>Keep current court</Button>
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="space-y-3">

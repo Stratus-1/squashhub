@@ -251,3 +251,7 @@ Simultaneous personal court bookings are a club opt-in (`clubs.allow_simultaneou
 
 ### Non-playing staff boundary
 Staff/service providers retain a club-scoped identity in club_members with role staff, no membership fee category or member number, and a derived is_non_playing flag. Registration uses the existing email-auth lifecycle with staff intent; new records await explicit review_staff_application. Approved active staff gain maintenance/cleaning ops_booking and existing work-light requests, while personal bookings and competition-entry triggers refuse them as players. StaffTab is separate from Members/Visitors; additional duties use existing club_member_permissions. Door distance and physical device authority remain unchanged.
+
+
+### QR court-only booking boundary
+Court QR session actions expose only same-club, participant-owned ordinary booking replacement courts and an audited atomic court_id update. They reuse `mobile_booking_assert_ready`, ignoring the original booking but retaining occupancy, category, balance and player restrictions; all times, identities and payer choices remain unchanged. The existing booking-update hook and minute court-lights controller own light movement: moved-from sessions close first, old OFF is verified, then target lights/session start with the original end timer. The QR session gains no account, financial, device-credential or general member access. Native clients continue to use their authenticated booking authority, not the QR session or a new cancellation/rebooking path.

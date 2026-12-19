@@ -26322,6 +26322,69 @@ export type Database = {
         Args: { _token: string }
         Returns: Record<string, unknown>
       }
+      _court_qr_change_booking: {
+        Args: { _booking_id: string; _token: string }
+        Returns: {
+          booked_by_member_id: string | null
+          booking_type: string
+          challenge_id: string | null
+          club_id: string | null
+          club_member_id: string | null
+          confirm_sent_at: string | null
+          court_id: number
+          created_at: string
+          date: string
+          end_time: string
+          event_id: string | null
+          external_booker_name: string | null
+          external_id: string | null
+          gobook_sync_attempts: number
+          gobook_sync_error: string | null
+          gobook_sync_next_at: string | null
+          gobook_sync_status: string | null
+          guest_name: string | null
+          id: string
+          is_friendly: boolean
+          light_fee_split: string
+          lights_requested: boolean
+          no_show_at: string | null
+          no_show_grace_minutes: number | null
+          no_show_lights_off_at: string | null
+          notify_channels: string[] | null
+          opponent_id: string | null
+          opponent_member_id: string | null
+          ops_note: string | null
+          ops_photo_url: string | null
+          ops_purpose: string | null
+          released_at: string | null
+          released_reason: string | null
+          reminder_hours: number | null
+          reminder_sent_at: string | null
+          shelly_schedule_off_id: string | null
+          shelly_schedule_on_id: string | null
+          source: string
+          start_time: string
+          status: string
+          user_id: string | null
+          visitor_fee_charged_at: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "bookings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      _court_qr_check_target: {
+        Args: {
+          _court_id: number
+          b: Omit<
+            Database["public"]["Tables"]["bookings"]["Row"],
+            Database["public"]["Tables"]["bookings"]["ComputedFields"]
+          >
+        }
+        Returns: undefined
+      }
       _early_payment_bonus_due: { Args: { _fee: string }; Returns: number }
       _event_guest_can_manage: { Args: { _event_id: string }; Returns: boolean }
       _event_guest_pay_target: {
@@ -29274,6 +29337,19 @@ export type Database = {
         Returns: Json
       }
       court_qr_booking_cancel: {
+        Args: { _booking_id: string; _token: string }
+        Returns: Json
+      }
+      court_qr_booking_change_court: {
+        Args: {
+          _booking_id: string
+          _court_id: number
+          _from_court_id: number
+          _token: string
+        }
+        Returns: Json
+      }
+      court_qr_booking_change_options: {
         Args: { _booking_id: string; _token: string }
         Returns: Json
       }

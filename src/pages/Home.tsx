@@ -221,7 +221,7 @@ export default function Home() {
             {/* Desktop actions */}
             <div className="hidden md:flex items-center gap-2">
               <Button size="sm" onClick={() => navigate("/register-club")} className="rounded-full bg-[hsl(220_45%_8%/0.85)] backdrop-blur-md border border-white/10 text-white hover:bg-[hsl(220_45%_12%/0.9)] shadow-[0_8px_32px_-12px_rgba(0,0,0,0.5)]">
-                Find your club
+                South African Club? Find it here
               </Button>
             </div>
 
@@ -260,7 +260,7 @@ export default function Home() {
                       <Trophy className="w-4 h-4 mr-1" /> NSA Player? Register Here
                     </Button>
                     <Button className="rounded-full w-full" onClick={() => handleMobileNav(() => navigate("/register-club"))}>
-                      Find your club
+                      South African Club? Find it here
                     </Button>
                     <Button variant="outline" className="rounded-full w-full" onClick={() => handleMobileNav(() => navigate("/register-international-club"))}>
                       International club? Register
@@ -312,7 +312,7 @@ export default function Home() {
             >
               <div className="flex flex-col sm:flex-row gap-3">
                 <Button size="lg" onClick={() => navigate("/register-club")} className="rounded-full bg-[hsl(220_45%_8%/0.85)] backdrop-blur-md border border-white/10 text-white hover:bg-[hsl(220_45%_12%/0.9)] shadow-[0_8px_32px_-12px_rgba(0,0,0,0.5)]">
-                  Find your club
+                  South African Club? Find it here
                 </Button>
                 <Button size="lg" variant="outline" onClick={() => navigate("/register-international-club")} className="rounded-full">
                   International club? Register
@@ -475,7 +475,7 @@ export default function Home() {
                   <Zap className="w-4 h-4 mr-1.5" /> Explore Lights & Access
                 </Button>
                 <Button size="lg" onClick={() => navigate("/register-club")} variant="outline" className="rounded-full border-slate-900/25 text-slate-900 hover:bg-slate-900/5 hover:text-slate-900 dark:border-white/30 dark:text-white dark:hover:bg-white/10 dark:hover:text-white">
-                  Find your club
+                  South African Club? Find it here
                 </Button>
               </div>
             </div>
@@ -588,7 +588,7 @@ export default function Home() {
               <div className="space-y-2 pt-4">
                 <div className="flex flex-col sm:flex-row gap-3">
                   <Button size="lg" onClick={() => navigate("/register-club")} className="rounded-full bg-[hsl(220_45%_8%/0.85)] backdrop-blur-md border border-white/10 text-white hover:bg-[hsl(220_45%_12%/0.9)] shadow-[0_8px_32px_-12px_rgba(0,0,0,0.5)]">
-                    Find your club
+                    South African Club? Find it here
                   </Button>
                 </div>
                 <p className="text-xs text-white/80 drop-shadow">
@@ -804,7 +804,7 @@ export default function Home() {
           </p>
           <div className="space-y-2 pt-2 flex flex-col items-center">
             <Button size="lg" onClick={() => navigate("/register-club")} className="rounded-full bg-[hsl(220_45%_8%/0.85)] backdrop-blur-md border border-white/10 text-white hover:bg-[hsl(220_45%_12%/0.9)] shadow-[0_8px_32px_-12px_rgba(0,0,0,0.5)]">
-              Find your club
+              South African Club? Find it here
             </Button>
             <p className="text-xs text-muted-foreground">
               3-month free trial for new clubs · No credit card required

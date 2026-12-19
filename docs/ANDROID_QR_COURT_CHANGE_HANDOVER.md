@@ -18,4 +18,4 @@ Sent to Daniel via Willem’s Slack on 19 December 2026; Slack confirmed deliver
 
 ## CSIR follow-up — 19 December 2026
 - A real Court 1→3 QR move was blocked on old-OFF confirmation while Shelly reported both devices online/OFF. Status reads now share the controller's per-account command spacing and retry HTTP 429; the strict old-OFF guard remains.
-- Controller deployed; 18 focused tests passed. No Android API or setting change; keep the existing 409 wait/retry behavior. Physical production transfer confirmation is pending; Android/iOS remain untested.
+- Controller deployed; 18 focused tests passed. Real Court 3 session started 16:14 Johannesburg and relay confirmed ON at 16:15 after old-session closure. No Android API or setting change; keep the existing 409 wait/retry behavior. Android/iOS remain untested.

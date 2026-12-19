@@ -89,7 +89,7 @@ const BENEFITS = [
 
 const FAQS = [
   { q: "What is SquashHub?", a: "A squash club management platform for bookings, leagues, members, and payments." },
-  { q: "Who is it for?", a: "Clubs and associations across South Africa." },
+  { q: "Who is it for?", a: "Squash clubs and associations worldwide — in South Africa and internationally." },
   { q: "Is it free?", a: "Every new club gets a 3-month free trial from the day it registers — time to load members, sort out your data and set the club up exactly how you want it. No credit card is needed, and billing only starts the day after the trial ends. After that, pricing is on a sliding scale — each band of active members is charged at its own rate, so the bigger your club, the lower your average cost per member. The current bands and minimum monthly charge are shown in the Pricing section above. Paying upfront earns a discount off the monthly scale — 5% for six months in advance, 10% for a full year — and international clubs are billed proportionally in USD or EUR." },
   { q: "How long does setup take?", a: "Setting up your club on the platform is quick and easy — usually under 2 minutes. Onboarding your existing members is the more involved part, but our team will assist you to migrate them across seamlessly. Depending on the size of your club, this may take a bit of time." },
   { q: "Do members need accounts?", a: "Members don't sign up to SquashHub directly — the club creates its own platform on SquashHub, and its members join under the club. Every member has an account with their club, where bookings, participation, and any outstanding fees or payments are reflected." },
@@ -221,7 +221,7 @@ export default function Home() {
             {/* Desktop actions */}
             <div className="hidden md:flex items-center gap-2">
               <Button size="sm" onClick={() => navigate("/register-club")} className="rounded-full bg-[hsl(220_45%_8%/0.85)] backdrop-blur-md border border-white/10 text-white hover:bg-[hsl(220_45%_12%/0.9)] shadow-[0_8px_32px_-12px_rgba(0,0,0,0.5)]">
-                Log in / Register
+                Find your club
               </Button>
             </div>
 
@@ -260,7 +260,7 @@ export default function Home() {
                       <Trophy className="w-4 h-4 mr-1" /> NSA Player? Register Here
                     </Button>
                     <Button className="rounded-full w-full" onClick={() => handleMobileNav(() => navigate("/register-club"))}>
-                      Log in / Register
+                      Find your club
                     </Button>
                   </nav>
                 </SheetContent>
@@ -309,7 +309,7 @@ export default function Home() {
             >
               <div className="flex flex-col sm:flex-row gap-3">
                 <Button size="lg" onClick={() => navigate("/register-club")} className="rounded-full bg-[hsl(220_45%_8%/0.85)] backdrop-blur-md border border-white/10 text-white hover:bg-[hsl(220_45%_12%/0.9)] shadow-[0_8px_32px_-12px_rgba(0,0,0,0.5)]">
-                  Register
+                  Find your club
                 </Button>
                 <Button size="lg" onClick={() => navigate("/league")} className="rounded-full bg-amber-500 text-amber-950 hover:bg-amber-400 border border-amber-300/40 shadow-[0_8px_32px_-12px_rgba(0,0,0,0.5)] font-semibold">
                   <Trophy className="w-4 h-4 mr-1.5" /> NSA Player? Register Here
@@ -469,7 +469,7 @@ export default function Home() {
                   <Zap className="w-4 h-4 mr-1.5" /> Explore Lights & Access
                 </Button>
                 <Button size="lg" onClick={() => navigate("/register-club")} variant="outline" className="rounded-full border-slate-900/25 text-slate-900 hover:bg-slate-900/5 hover:text-slate-900 dark:border-white/30 dark:text-white dark:hover:bg-white/10 dark:hover:text-white">
-                  Register
+                  Find your club
                 </Button>
               </div>
             </div>
@@ -582,7 +582,7 @@ export default function Home() {
               <div className="space-y-2 pt-4">
                 <div className="flex flex-col sm:flex-row gap-3">
                   <Button size="lg" onClick={() => navigate("/register-club")} className="rounded-full bg-[hsl(220_45%_8%/0.85)] backdrop-blur-md border border-white/10 text-white hover:bg-[hsl(220_45%_12%/0.9)] shadow-[0_8px_32px_-12px_rgba(0,0,0,0.5)]">
-                    Register
+                    Find your club
                   </Button>
                 </div>
                 <p className="text-xs text-white/80 drop-shadow">
@@ -798,7 +798,7 @@ export default function Home() {
           </p>
           <div className="space-y-2 pt-2 flex flex-col items-center">
             <Button size="lg" onClick={() => navigate("/register-club")} className="rounded-full bg-[hsl(220_45%_8%/0.85)] backdrop-blur-md border border-white/10 text-white hover:bg-[hsl(220_45%_12%/0.9)] shadow-[0_8px_32px_-12px_rgba(0,0,0,0.5)]">
-              Register
+              Find your club
             </Button>
             <p className="text-xs text-muted-foreground">
               3-month free trial for new clubs · No credit card required

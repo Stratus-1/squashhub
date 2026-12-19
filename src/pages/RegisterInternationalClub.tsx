@@ -9,8 +9,10 @@ import { Card } from "@/components/ui/card";
 import { HCaptcha, verifyCaptchaToken, type HCaptchaHandle } from "@/components/HCaptcha";
 import { useDuplicateGuard } from "@/components/auth/DuplicateAccountGuard";
 import { getTenantAwareAuthRedirect } from "@/lib/site";
-import { COUNTRY_CODES, internationalClubSchema, internationalSignupSchema } from "../../supabase/functions/create-club/registration";
+import { CURRENCY_CODES, COUNTRY_CODES, internationalClubSchema, internationalSignupSchema } from "../../supabase/functions/create-club/registration";
 
+const currencyNames = new Intl.DisplayNames(["en"], { type: "currency" });
+const currencies = CURRENCY_CODES.map(code => ({ code, name: currencyNames.of(code) || code }));
 const regions = new Intl.DisplayNames(["en"], { type: "region" });
 const countries = COUNTRY_CODES.filter(c => c !== "ZA").map(code => ({ code, name: regions.of(code) || code })).sort((a,b) => a.name.localeCompare(b.name));
 
@@ -87,7 +89,7 @@ export default function RegisterInternationalClub() {
           <div><Label htmlFor="international-name">Club name</Label><Input id="international-name" maxLength={120} value={values.clubName} onChange={e => change("clubName",e.target.value)} required /></div>
           <div><Label htmlFor="international-address">Club address</Label><Input id="international-address" maxLength={40} value={values.subdomain} onChange={e => change("subdomain",e.target.value.toLowerCase())} placeholder="your-club" required /><p className="text-xs text-muted-foreground mt-1">{values.subdomain || "your-club"}.squashhub.co.za</p></div>
           <div><Label htmlFor="international-country">Country</Label><select id="international-country" className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm" value={values.country} onChange={e => change("country",e.target.value)} required><option value="">Choose your country</option>{countries.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}</select></div>
-          <div><Label htmlFor="international-currency">Club currency</Label><select id="international-currency" className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm" value={values.currency} onChange={e => change("currency",e.target.value)}><option value="USD">USD — US dollar</option><option value="EUR">EUR — Euro</option><option value="GBP">GBP — Pound sterling</option><option value="ZAR">ZAR — South African rand</option></select></div>
+          <div><Label htmlFor="international-currency">Club currency</Label><select id="international-currency" className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm" value={values.currency} onChange={e => change("currency",e.target.value)}>{currencies.map(c => <option key={c.code} value={c.code}>{c.code} — {c.name}</option>)}</select><p className="text-xs text-muted-foreground mt-1">We’ll work out rates in your chosen currency when you register. Your 3-month trial is free.</p></div>
           <div><Label htmlFor="international-owner">Your name</Label><Input id="international-owner" maxLength={100} value={values.userName} onChange={e => change("userName",e.target.value)} required /></div>
           {!user && <><div><Label htmlFor="international-email">Email</Label><Input id="international-email" type="email" autoComplete="email" maxLength={255} value={values.email} onChange={e => change("email",e.target.value)} required /></div><div><Label htmlFor="international-password">Password</Label><Input id="international-password" type="password" autoComplete="new-password" minLength={8} maxLength={128} value={values.password} onChange={e => change("password",e.target.value)} required /></div><HCaptcha ref={captcha} /></>}
           <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={values.consent} onChange={e => change("consent",e.target.checked)} /><span>I accept the <Link to="/terms" className="underline">Terms</Link> and <Link to="/privacy" className="underline">Privacy Policy</Link> and am authorised to set up this club.</span></label>

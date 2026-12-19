@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { internationalClubSchema, internationalSignupSchema } from "../../supabase/functions/create-club/registration";
+import { CURRENCY_CODES, internationalClubSchema, internationalSignupSchema } from "../../supabase/functions/create-club/registration";
 const valid = { clubName: "Example Squash Club", subdomain: "example-squash", country: "GB", currency: "GBP", userName: "Example Owner", consent: true };
 describe("international club self-registration", () => {
+  it.each(CURRENCY_CODES)("accepts worldwide currency %s", currency => {
+    expect(internationalClubSchema.parse({ ...valid, currency }).currency).toBe(currency);
+  });
+  it.each(["XXX", "ZZZ", "usd", "US", "USD<script>", ""])("rejects invalid currency %s", currency => {
+    expect(internationalClubSchema.safeParse({ ...valid, currency }).success).toBe(false);
+  });
   it("accepts international club details", () => expect(internationalClubSchema.parse(valid).country).toBe("GB"));
   it("directs South African clubs to their existing listing", () => expect(internationalClubSchema.safeParse({ ...valid, country: "ZA" }).success).toBe(false));
   it("rejects invalid countries", () => expect(internationalClubSchema.safeParse({ ...valid, country: "XX" }).success).toBe(false));

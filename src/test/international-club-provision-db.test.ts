@@ -16,6 +16,7 @@ suite("international club atomic provisioning (isolated)", () => {
       CREATE TABLE public.club_subscriptions(club_id uuid unique,plan_id uuid,status text,trial_ends_at timestamptz,current_period_start timestamptz,current_period_end timestamptz,member_count int,amount_due numeric);
       CREATE TABLE public.national_body_fees(club_id uuid,abbreviation text,active boolean);`);
     await sql.unsafe(readFileSync("drizzle/migrations/0757_international_club_registration.sql", "utf8"));
+    await sql.unsafe(readFileSync("drizzle/migrations/0758_international_club_currencies.sql", "utf8"));
   });
   beforeEach(async () => {
     await sql.unsafe("TRUNCATE clubs,club_members,club_subscriptions,subscription_plans,auth.users,national_body_fees");
@@ -29,6 +30,15 @@ suite("international club atomic provisioning (isolated)", () => {
     expect((await sql`SELECT country_code,currency_code FROM clubs`)[0]).toMatchObject({ country_code: "GB", currency_code: "GBP" });
     expect((await sql`SELECT role,is_pending_approval,email FROM club_members`)[0]).toMatchObject({ role: "admin", is_pending_approval: false, email: "owner@example.invalid" });
     expect((await sql`SELECT status,amount_due,extract(day FROM trial_ends_at-current_period_start)::int days FROM club_subscriptions`)[0]).toMatchObject({ status: "trial", amount_due: "0", days: 90 });
+  });
+  it.each(["JPY", "BWP", "AED", "INR", "ZWG", "XCG"])("saves %s without inventing dollar symbols or charges", async currency => {
+    await sql`SELECT public.provision_international_club(${uid}::uuid,'Example Club','example-club','GB',${currency},'Example Owner')`;
+    expect((await sql`SELECT currency_code,currency_symbol FROM clubs`)[0]).toEqual({ currency_code: currency, currency_symbol: currency });
+    expect((await sql`SELECT amount_due,status FROM club_subscriptions`)[0]).toEqual({ amount_due: "0", status: "trial" });
+  });
+  it.each(["ZZZ", "usd", "USD<script>"])("refuses invalid saved currency %s", async currency => {
+    await expect(sql`SELECT public.provision_international_club(${uid}::uuid,'Example Club','example-club','GB',${currency},'Example Owner')`).rejects.toThrow("supported club currency");
+    expect((await sql`SELECT count(*)::int n FROM clubs`)[0].n).toBe(0);
   });
   it("retries without duplicating a club or restarting the trial", async () => {
     const first = (await create())[0].result;

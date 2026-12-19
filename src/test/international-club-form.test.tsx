@@ -23,11 +23,12 @@ describe("international club signup and explicit creation", () => {
   it("sends confirmation metadata but does not create a club before confirmation", async () => {
     state.signUp.mockResolvedValue({ data: { user: { id: "synthetic", identities: [{}] }, session: null }, error: null });
     mount(); fill();
+    fireEvent.change(screen.getByLabelText("Club currency"), { target: { value: "JPY" } });
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "owner@example.invalid" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "ExamplePassword123" } });
     fireEvent.click(screen.getByRole("button", { name: "Register and confirm email" }));
     await screen.findByText("Check your email");
-    expect(state.signUp).toHaveBeenCalledWith(expect.objectContaining({ options: expect.objectContaining({ data: expect.objectContaining({ international_club: true, club_registration_type: "club_owner", club_country: "GB" }) }) }));
+    expect(state.signUp).toHaveBeenCalledWith(expect.objectContaining({ options: expect.objectContaining({ data: expect.objectContaining({ international_club: true, club_registration_type: "club_owner", club_country: "GB", club_currency: "JPY" }) }) }));
     expect(state.invoke).not.toHaveBeenCalled();
   });
   it("restores confirmed signup details and creates only after pressing Create", async () => {

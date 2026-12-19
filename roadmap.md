@@ -732,3 +732,5 @@
 
 - [x] International self-service club registration (19 Dec): separate form, verified-email creation, atomic club/admin/free-trial setup and international link. 18 focused checks, desktop/phone form checks and live invalid-consent refusal passed. No real registration/email-confirmation round trip; web publication pending.
 - [x] Club usage/SLA check (19 Dec), read-only: recent operational records without SLA at CSIR, Durbanville, Meyerton and St John’s; September match records also at Harlequins Defence and Pretoria Country Club (not proof of current use). Nelspruit/Riverside/Uitsig signed. No original creator on these legacy rows is not proof of non-registration; findings delivered in chat.
+
+- [x] International currency selection (20 Dec): worldwide options and matching browser/server/writer validation; rates agreed on registration, no rate conversion. 195 tests and desktop/phone checks passed; writer and create-club live. Website publication and real signup/native checks not performed.

@@ -5307,6 +5307,13 @@
       "when": 1797717524634,
       "tag": "0757_international_club_registration",
       "breakpoints": true
+    },
+    {
+      "idx": 758,
+      "version": "7",
+      "when": 1797718472520,
+      "tag": "0758_international_club_currencies",
+      "breakpoints": true
     }
   ]
 }

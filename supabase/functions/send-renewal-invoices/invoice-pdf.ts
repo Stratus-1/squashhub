@@ -29,27 +29,57 @@ const grey = rgb(0.35, 0.38, 0.42)
 const safe = (s: unknown) => String(s ?? '').replace(/[^\x20-\x7E\u00A0-\u00FF]/g, '')
 const money = (n: number) => 'R ' + Number(n || 0).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/\u00A0/g, ' ')
 
-export async function buildInvoicePdf(d: InvoicePdfData): Promise<Uint8Array> {
+interface InvoiceTemplate {
+  bytes: Uint8Array
+  logoWidth: number
+}
+
+/** Request-local, logo-only templates: no member details are cached or shared. */
+export function createInvoicePdfBuilder() {
+  const templates = new Map<string, Promise<InvoiceTemplate>>()
+  return (d: InvoicePdfData): Promise<Uint8Array> => buildInvoicePdf(d, templates)
+}
+
+async function invoiceTemplate(logoUrl?: string | null): Promise<InvoiceTemplate> {
   const pdf = await PDFDocument.create()
   const page = pdf.addPage([595, 842])
-  const font = await pdf.embedFont(StandardFonts.Helvetica)
-  const bold = await pdf.embedFont(StandardFonts.HelveticaBold)
-  const L = 50, R = 545
-  let y = 790
-
-  let logoW = 0
-  if (d.logoUrl) {
+  let logoWidth = 0
+  if (logoUrl) {
     try {
-      const res = await fetch(d.logoUrl, { signal: AbortSignal.timeout(5000) })
+      const res = await fetch(logoUrl, { signal: AbortSignal.timeout(5000) })
       if (res.ok) {
         const bytes = new Uint8Array(await res.arrayBuffer())
         const img = bytes[0] === 0x89 ? await pdf.embedPng(bytes) : await pdf.embedJpg(bytes)
         const s = img.scaleToFit(70, 60)
-        page.drawImage(img, { x: L, y: y - s.height + 10, width: s.width, height: s.height })
-        logoW = s.width + 12
+        page.drawImage(img, { x: 50, y: 800 - s.height, width: s.width, height: s.height })
+        logoWidth = s.width + 12
+      } else {
+        await res.body?.cancel()
       }
     } catch (_) { /* logo optional */ }
   }
+  return { bytes: await pdf.save(), logoWidth }
+}
+
+export async function buildInvoicePdf(
+  d: InvoicePdfData,
+  templates = new Map<string, Promise<InvoiceTemplate>>(),
+): Promise<Uint8Array> {
+  const key = d.logoUrl || ''
+  let template = templates.get(key)
+  if (!template) {
+    template = invoiceTemplate(d.logoUrl)
+    templates.set(key, template)
+  }
+  const base = await template
+  // Loading the PDF reuses the already-encoded image, rather than decoding its PNG again.
+  const pdf = await PDFDocument.load(base.bytes)
+  const page = pdf.getPages()[0]
+  const font = await pdf.embedFont(StandardFonts.Helvetica)
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold)
+  const L = 50, R = 545
+  let y = 790
+  const logoW = base.logoWidth
   page.drawText(safe(d.clubName), { x: L + logoW, y, size: 16, font: bold, color: navy })
   const contact = [d.clubEmail, d.clubPhone].filter(Boolean).map(safe).join('  |  ')
   if (contact) page.drawText(contact, { x: L + logoW, y: y - 16, size: 9, font, color: grey })

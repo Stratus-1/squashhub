@@ -3,13 +3,15 @@ import { invoicePayUrl, invoiceRecurringUrl } from '../_shared/invoice-pay-token
 import { payNowGateway } from '../_shared/invoice-pay.ts'
 import { longDate, renewalInvoiceDate } from '../_shared/invoice-date.ts'
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
-import { buildInvoicePdf } from './invoice-pdf.ts'
+import { createInvoicePdfBuilder } from './invoice-pdf.ts'
 import { sendAppEmail } from '../_shared/send-app-email.ts'
 import { earlyBonusNote, recurringOffer } from './renewal-notes.ts'
 import { financialCaller, assertFinanceAdministrator } from '../_shared/chairman-finance.ts'
 import { authenticateCronRequest } from '../_shared/cron-auth.ts'
 import { attachmentGapWaitMs } from '../_shared/club-smtp-pace.ts'
 
+// Match the existing five-invoice Send all groups; wall time alone does not bound PDF CPU.
+const MAX_PDFS_PER_RUN = 5
 const RUN_BUDGET_MS = 35_000
 const MAX_CONTINUATIONS = 60
 
@@ -116,8 +118,10 @@ Deno.serve(async (req) => {
   const waitingIds: string[] = []
   // Start of the previous email that carried a PDF, to keep a steady gap between them.
   let lastAttachmentSendAt: number | null = null
+  let pdfAttempts = 0
+  const buildInvoicePdf = createInvoicePdfBuilder()
   for (const [index, r] of (rows ?? []).entries()) {
-    if (Date.now() - startedAt > RUN_BUDGET_MS) { remaining = (rows ?? []).length - index; break }
+    if (pdfAttempts >= MAX_PDFS_PER_RUN || Date.now() - startedAt > RUN_BUDGET_MS) { remaining = (rows ?? []).length - index; break }
     const cm: any = r.club_members
     const club: any = cm?.clubs
     if ((!cm?.email && !testEmail) || !club) {
@@ -190,6 +194,7 @@ Deno.serve(async (req) => {
       const recurringSetupUrl = recurringLabel && cm.user_id ? await invoiceRecurringUrl(r.id, club.subdomain) : undefined
       let attachments: { filename: string; content: Uint8Array }[] | undefined
       try {
+        pdfAttempts++
         const pdfBytes = await buildInvoicePdf({
           clubName: club.name, clubEmail: club.email, clubPhone: club.phone, logoUrl: club.logo_url,
           memberName: cm.name, invoiceNumber: r.invoice_number, issueDate: longDate(issueDate), dueDate: active ? null : longDate(r.invoice_due_date),

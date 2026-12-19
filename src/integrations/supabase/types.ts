@@ -11195,6 +11195,7 @@ export type Database = {
           club_captain_member_id: string | null
           club_manager_member_id: string | null
           contact_person_name: string | null
+          country_code: string | null
           court_display_contact_member_id: string | null
           court_qr_booking_enabled: boolean
           created_at: string
@@ -11393,6 +11394,7 @@ export type Database = {
           club_captain_member_id?: string | null
           club_manager_member_id?: string | null
           contact_person_name?: string | null
+          country_code?: string | null
           court_display_contact_member_id?: string | null
           court_qr_booking_enabled?: boolean
           created_at?: string
@@ -11590,6 +11592,7 @@ export type Database = {
           club_captain_member_id?: string | null
           club_manager_member_id?: string | null
           contact_person_name?: string | null
+          country_code?: string | null
           court_display_contact_member_id?: string | null
           court_qr_booking_enabled?: boolean
           created_at?: string
@@ -26106,6 +26109,7 @@ export type Database = {
           club_captain_member_id: string | null
           club_manager_member_id: string | null
           contact_person_name: string | null
+          country_code: string | null
           court_display_contact_member_id: string | null
           court_qr_booking_enabled: boolean
           created_at: string
@@ -31857,6 +31861,17 @@ export type Database = {
           p_phone?: string
           p_token?: string
           p_verify?: string
+        }
+        Returns: Json
+      }
+      provision_international_club: {
+        Args: {
+          _country: string
+          _currency: string
+          _name: string
+          _owner_name: string
+          _subdomain: string
+          _user_id: string
         }
         Returns: Json
       }

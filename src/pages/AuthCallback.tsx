@@ -80,6 +80,10 @@ export default function AuthCallback() {
           // Only do the sign-out + redirect flow for tenant OWNERS (not members)
           const isTenantOwner = registrationType === "club_owner" || registrationType === "association_owner";
           if (metadataClubSubdomain && isTenantOwner) {
+            if (meta.international_club === true) {
+              navigate("/register-international-club", { replace: true });
+              return;
+            }
             const clubName = (meta.club_name as string) || "";
             const tenantType = registrationType === "association_owner" ? "association" : "club";
 

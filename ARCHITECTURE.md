@@ -4,6 +4,8 @@ Last verified against the repository on 2026-08-25.
 
 ## System purpose
 
+International self-service registration uses the existing email-confirmation callback and `create-club` service. The service validates confirmed identity and shared registration input, then calls service-only `provision_international_club` to atomically create a new club, its own admin and the default-plan free trial. Retries preserve the original trial and existing clubs cannot be claimed. Country is saved on the club; new international clubs have the automatically seeded SSA fee disabled. No platform admin role is granted.
+
 Attendance-only observation uses dated club windows and separate participant-only `my_observation_bookings` / `record_booking_observation` RPCs. They store positive arrival evidence in `booking_arrivals` after server-side ownership/time/distance checks. They never broaden `_booking_arrival_checked`, call the no-show sweep, or control lights/booking release/charges. The web/PWA phone hook observes permitted GPS with the app open; the independent native Player client is unchanged.
 
 Free-light member allowances use existing sponsorship accounting: a nullable yearly limit on the member preserves unlimited entitlements; sponsorships record the allowance holder for shared-game charges. Server-side Johannesburg calendar-year totals drive member status, My Account, usage reports and web/mobile booking balance gates. Settlement locks holders and caps offsets; authorisation and other booking constraints remain unchanged.

@@ -81,6 +81,7 @@ const TournamentMatchLive = lazy(() => import("./pages/TournamentMatchLive"));
 const AddMatchResult = lazy(() => import("./pages/AddMatchResult"));
 const PlayerProfile = lazy(() => import("./pages/PlayerProfile"));
 const RegisterClub = lazy(() => import("./pages/RegisterClub"));
+const RegisterInternationalClub = lazy(() => import("./pages/RegisterInternationalClub"));
 const LeagueSignup = lazy(() => import("./pages/LeagueSignup"));
 const ClubAdmin = lazy(() => import("./pages/ClubAdmin"));
 const ClubChampsView = lazy(() => import("./pages/ClubChampsView"));
@@ -630,6 +631,7 @@ function AppRoutes() {
         <Route path="/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
         <Route path="/seasons" element={<ProtectedRoute><Seasons /></ProtectedRoute>} />
         <Route path="/register-club" element={<RegisterClub />} />
+        <Route path="/register-international-club" element={<RegisterInternationalClub />} />
         <Route path="/settings" element={
           <ProtectedRoute>
             {(clubFromHost as any)?.tenant_type === "association"

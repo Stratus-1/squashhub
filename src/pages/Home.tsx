@@ -262,6 +262,9 @@ export default function Home() {
                     <Button className="rounded-full w-full" onClick={() => handleMobileNav(() => navigate("/register-club"))}>
                       Find your club
                     </Button>
+                    <Button variant="outline" className="rounded-full w-full" onClick={() => handleMobileNav(() => navigate("/register-international-club"))}>
+                      International club? Register
+                    </Button>
                   </nav>
                 </SheetContent>
               </Sheet>
@@ -311,12 +314,15 @@ export default function Home() {
                 <Button size="lg" onClick={() => navigate("/register-club")} className="rounded-full bg-[hsl(220_45%_8%/0.85)] backdrop-blur-md border border-white/10 text-white hover:bg-[hsl(220_45%_12%/0.9)] shadow-[0_8px_32px_-12px_rgba(0,0,0,0.5)]">
                   Find your club
                 </Button>
+                <Button size="lg" variant="outline" onClick={() => navigate("/register-international-club")} className="rounded-full">
+                  International club? Register
+                </Button>
                 <Button size="lg" onClick={() => navigate("/league")} className="rounded-full bg-amber-500 text-amber-950 hover:bg-amber-400 border border-amber-300/40 shadow-[0_8px_32px_-12px_rgba(0,0,0,0.5)] font-semibold">
                   <Trophy className="w-4 h-4 mr-1.5" /> NSA Player? Register Here
                 </Button>
               </div>
               <p className="text-xs text-amber-200/90 drop-shadow max-w-2xl">
-                South African clubs don't need to register — your club is already set up and ready to go. Just ask SquashHub to switch on your full administration, then try it free and load all your members for a trial run. Clubs outside South Africa: register your club to try it free.
+                South African clubs don't need to register — your club is already set up and ready to go. Just ask SquashHub to switch on your full administration, then try it free and load all your members for a trial run. Clubs outside South Africa: use International club? Register to try it free.
               </p>
               <p className="text-xs text-amber-200/90 drop-shadow max-w-2xl">
                 SquashHub is fully integrated with NSA via API: NSA league games can be marked and results posted to NSA. Set up your teams from available players in your league.

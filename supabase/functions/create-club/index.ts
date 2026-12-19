@@ -1,10 +1,10 @@
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { internationalClubSchema } from "./registration.ts";
+import { z } from "npm:zod@3.25.76";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendAppEmail } from '../_shared/send-app-email.ts'
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -35,7 +35,25 @@ Deno.serve(async (req) => {
     }
     const authedUserId = userData.user.id;
 
-    const { clubName, subdomain, userName, userEmail, tenantType } = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!userData.user.email_confirmed_at) {
+      return new Response(JSON.stringify({ error: "Confirm your email before creating your club" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    if (body?.international === true) {
+      const parsed = internationalClubSchema.safeParse(body);
+      if (!parsed.success) return new Response(JSON.stringify({ error: parsed.error.issues[0].message }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const v = parsed.data;
+      const { data, error } = await supabaseAdmin.rpc("provision_international_club", {
+        _user_id: authedUserId, _name: v.clubName, _subdomain: v.subdomain,
+        _country: v.country, _currency: v.currency, _owner_name: v.userName,
+      });
+      if (error) return new Response(JSON.stringify({ error: error.message }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ club: data }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    const parsed = z.object({ clubName: z.string().trim().min(3).max(120), subdomain: z.string().trim().toLowerCase().min(4).max(40).regex(/^[a-z][a-z0-9-]{2,38}[a-z0-9]$/), userName: z.string().trim().max(100).optional(), tenantType: z.enum(["club", "association"]).optional() }).safeParse(body);
+    if (!parsed.success) return new Response(JSON.stringify({ error: "Enter valid club details" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    const { clubName, subdomain, userName, tenantType } = parsed.data;
+    const userEmail = userData.user.email;
     // Force userId from the verified token — ignore any client-supplied value.
     const userId = authedUserId;
     const normalizedSubdomain = String(subdomain || "").trim().toLowerCase();

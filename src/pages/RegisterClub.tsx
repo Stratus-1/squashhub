@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMyClub } from "@/hooks/use-club";
 import { supabase } from "@/integrations/supabase/client";
@@ -97,6 +97,7 @@ export default function RegisterClub() {
           </div>
         </div>
 
+        <p className="text-sm text-muted-foreground">Club outside South Africa? <Link className="text-primary underline" to="/register-international-club">Register your international club</Link> for a free trial.</p>
         <Card className="p-6 space-y-4">
           <div className="space-y-2">
             <Label htmlFor="club-search">Find your club</Label>

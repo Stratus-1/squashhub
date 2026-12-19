@@ -5300,6 +5300,13 @@
       "when": 1797714661896,
       "tag": "0756_no_cancel_after_booking_ends",
       "breakpoints": true
+    },
+    {
+      "idx": 757,
+      "version": "7",
+      "when": 1797717524634,
+      "tag": "0757_international_club_registration",
+      "breakpoints": true
     }
   ]
 }

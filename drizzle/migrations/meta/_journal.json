@@ -5286,6 +5286,13 @@
       "when": 1797671530766,
       "tag": "0754_court_qr_change_active_extended_booking",
       "breakpoints": true
+    },
+    {
+      "idx": 755,
+      "version": "7",
+      "when": 1797703671506,
+      "tag": "0755_shelly_open_ended_attendance_trial",
+      "breakpoints": true
     }
   ]
 }

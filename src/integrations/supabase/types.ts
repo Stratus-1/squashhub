@@ -26291,6 +26291,10 @@ export type Database = {
           results: number
         }[]
       }
+      _club_shelly_attendance_capable: {
+        Args: { _club_id: string }
+        Returns: boolean
+      }
       _committee_fee_set: {
         Args: { _club: string; _member: string; _reason: string; _to: string }
         Returns: boolean

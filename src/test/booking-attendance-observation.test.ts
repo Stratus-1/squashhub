@@ -6,6 +6,11 @@ const local = (time: string) => new Date(`2026-12-16T${time}`).getTime();
 const trial = ['2026-12-15T07:00:00Z','2026-12-17T07:00:00Z'] as const;
 const utc = (time: string) => Date.parse(`2026-12-16T${time}+02:00`);
 describe('attendance-only trial', () => {
+  it('continues until stopped when the trial has no end date', () => {
+    expect(needsAttendanceReview(b, false, utc('18:20:00'), trial[0], null)).toBe(true);
+    expect(needsAttendanceReview(b, true, utc('18:20:00'), trial[0], null)).toBe(false);
+    expect(needsAttendanceReview({...b,date:'2026-12-14'}, false, utc('18:20:00'), trial[0], null)).toBe(false);
+  });
   it('starts looking ten minutes into the slot, never before', () => {
     expect(arrivalPhase(b, local('18:09:59'))).toBe('early');
     expect(arrivalPhase(b, local('18:10:00'))).toBe('open');

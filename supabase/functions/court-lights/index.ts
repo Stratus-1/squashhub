@@ -852,7 +852,7 @@ Deno.serve(async (req) => {
         if (hasRelay && switchOff) {
           shellyResult = await setShellyRelay({ server: court.relay_server, authKey: authKey!, deviceId: deviceId!, channel: (court as any).relay_channel, turn: "off" });
           if (moved) {
-            const state = await readRelayState({ server: normalizeShellyServer(court.relay_server), authKey: authKey!, deviceId: deviceId!, channel: Number((court as any).relay_channel ?? 0) });
+            const state = await readRelayState({ server: normalizeShellyServer(court.relay_server), authKey: authKey!, deviceId: deviceId!, channel: Number((court as any).relay_channel ?? 0), pace: paceShellyCommand });
             if (!courtMoveOffConfirmed(state)) throw new Error("Waiting for the old court lights to confirm off before changing courts");
           }
           await clearShellyAutoOff({
@@ -1065,6 +1065,7 @@ Deno.serve(async (req) => {
               authKey: authKey!,
               deviceId: deviceId!,
               channel: Number((court as any).relay_channel ?? 0),
+              pace: paceShellyCommand,
             });
             const step = relayConfirmAction(state);
             if (step === "confirm") {

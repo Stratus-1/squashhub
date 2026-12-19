@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { parseRelayState, readRelayState, relayConfirmAction } from "../../supabase/functions/court-lights/relay-confirm";
 
 describe("court light switch-on confirmation", () => {
@@ -34,5 +34,26 @@ describe("court light switch-on confirmation", () => {
       fetchImpl: (async () => { throw new Error("network down"); }) as unknown as typeof fetch,
     });
     expect(state).toEqual({ online: null, output: null });
+  });
+
+  it("paces status reads with relay commands and retries a busy read before confirming off", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("AbortSignal", { timeout: () => undefined });
+    try {
+      const calls: string[] = [];
+      let attempts = 0;
+      const pending = readRelayState({
+        server: "https://example.invalid", authKey: "fictional", deviceId: "d", channel: 0,
+        pace: async (account) => { expect(account).toBe("https://example.invalid|fictional"); calls.push("pace"); },
+        fetchImpl: (async () => {
+          calls.push("read");
+          return ++attempts === 1 ? new Response("busy", { status: 429 })
+            : new Response(JSON.stringify([{ online: 1, status: { "switch:0": { output: false } } }]));
+        }) as typeof fetch,
+      });
+      await vi.runAllTimersAsync();
+      expect(await pending).toEqual({ online: true, output: false });
+      expect(calls).toEqual(["pace", "read", "pace", "read"]);
+    } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
   });
 });

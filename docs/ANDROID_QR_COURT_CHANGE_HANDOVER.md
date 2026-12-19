@@ -15,3 +15,7 @@
 - Untested: physical Shelly/Android/iOS, real QR move, concurrent production sweeps and published screen. CSIR requires working saved Shelly authorization; nothing here bypasses invalid keys. No real booking/charge/relay was changed for testing.
 
 Sent to Daniel via Willem’s Slack on 19 December 2026; Slack confirmed delivery.
+
+## CSIR follow-up — 19 December 2026
+- A real Court 1→3 QR move was blocked on old-OFF confirmation while Shelly reported both devices online/OFF. Status reads now share the controller's per-account command spacing and retry HTTP 429; the strict old-OFF guard remains.
+- Controller deployed; 18 focused tests passed. No Android API or setting change; keep the existing 409 wait/retry behavior. Physical production transfer confirmation is pending; Android/iOS remain untested.

@@ -1,3 +1,5 @@
+import { sendWhileBusy } from "./shelly-pace.ts";
+
 // Shelly Cloud acknowledges that a command was accepted, not that the relay
 // switched. After a switch-on the sweep reads the relay's real output and keeps
 // re-sending until the relay itself reports "on"; then it stops checking.
@@ -45,14 +47,18 @@ export async function readRelayState(params: {
   deviceId: string;
   channel: number;
   fetchImpl?: typeof fetch;
+  pace?: (account: string) => Promise<void>;
 }): Promise<RelayState> {
   const doFetch = params.fetchImpl ?? fetch;
   try {
-    const res = await doFetch(`${params.server}/v2/devices/api/get?auth_key=${encodeURIComponent(params.authKey)}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ids: [params.deviceId], select: ["status"] }),
-      signal: AbortSignal.timeout(8000),
+    const res = await sendWhileBusy(async () => {
+      await params.pace?.(`${params.server}|${params.authKey}`);
+      return doFetch(`${params.server}/v2/devices/api/get?auth_key=${encodeURIComponent(params.authKey)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: [params.deviceId], select: ["status"] }),
+        signal: AbortSignal.timeout(8000),
+      });
     });
     const raw = await res.text();
     if (!res.ok) return { online: null, output: null };

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { IotConnectivityAlerts } from "./IotConnectivityAlerts";
+import { ShellyCloudAccountCard } from "./ShellyCloudAccountCard";
 import { ClubLocationCard } from "./ClubLocationCard";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -708,6 +709,7 @@ export function DevicesTab({ clubId }: { clubId: string }) {
         </CardHeader>
       </Card>
 
+      <ShellyCloudAccountCard clubId={clubId} />
       <IotConnectivityAlerts clubId={clubId} />
 
       {(isLoading || secretsLoading || courtsLoading) && (
@@ -1229,7 +1231,7 @@ export function DevicesTab({ clubId }: { clubId: string }) {
 
                 {form.provider === "shelly" ? (
                   <div className="grid gap-3 rounded-xl border bg-muted/20 p-3 sm:grid-cols-3">
-                    <div className="space-y-1.5 sm:col-span-3">
+                    <div className={secrets?.shelly_auth_key ? "hidden" : "space-y-1.5 sm:col-span-3"}>
                       <Label>Shelly Cloud auth key</Label>
                       <Input
                         type="password"
@@ -1260,9 +1262,11 @@ export function DevicesTab({ clubId }: { clubId: string }) {
                       />
                     </div>
                     <p className="text-[11px] text-muted-foreground sm:col-span-3">
-                      Shared by every Shelly door, court light and gadget at this club. Saving the auth key or server URL here updates the club settings for all devices. Device ID, channel and BLE MAC stay specific to this device.
+                      {secrets?.shelly_auth_key
+                        ? "This device uses the club's Shelly Cloud account saved at the top of this page. Only the device ID, channel and BLE MAC are specific to this device."
+                        : "Shared by every Shelly door, court light and gadget at this club. Saving the auth key or server URL here updates the club settings for all devices. Device ID, channel and BLE MAC stay specific to this device."}
                     </p>
-                    <div className="space-y-1.5 sm:col-span-3">
+                    <div className={secrets?.shelly_auth_key ? "hidden" : "space-y-1.5 sm:col-span-3"}>
                       <Label>Server URL (optional)</Label>
                       <Input
                         value={form.server_url}

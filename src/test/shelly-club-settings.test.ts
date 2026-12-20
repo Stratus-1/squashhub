@@ -18,3 +18,15 @@ describe('one Shelly connection per club', () => {
     expect(shellyClubSettings('test-only-key', ' ').shelly_server_url).toBeUndefined();
   });
 });
+
+import { shellyKeyProblem } from '@/lib/shelly-club-settings';
+describe('club Shelly Cloud key entered once at the top', () => {
+  it('accepts a long key and trims around it', () => {
+    expect(shellyKeyProblem(`  ${'A'.repeat(96)}  `)).toBeNull();
+  });
+  it('refuses an empty, short or spaced value', () => {
+    expect(shellyKeyProblem(' ')).toMatch(/Paste/);
+    expect(shellyKeyProblem('wifi-password')).toMatch(/too short/);
+    expect(shellyKeyProblem(`${'A'.repeat(50)} ${'B'.repeat(50)}`)).toMatch(/spaces/);
+  });
+});

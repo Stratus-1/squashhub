@@ -10,3 +10,12 @@ export function shellyClubSettings(authKey: string, serverUrl: string) {
 export function sharedShellyServer(clubUrl?: string | null, legacyUrl?: string | null) {
   return clubUrl?.trim() || legacyUrl?.trim() || null;
 }
+
+/** A real Shelly Cloud key is one long token; short or spaced values are a mis-pasted password. */
+export function shellyKeyProblem(authKey: string): string | null {
+  const key = authKey.trim();
+  if (!key) return "Paste the Shelly Cloud key.";
+  if (/\s/.test(key)) return "The Shelly Cloud key must not contain spaces. Copy it again from the Shelly app.";
+  if (key.length < 40) return "That looks too short for a Shelly Cloud key. Copy the long key from the Shelly app (Settings → Authorization cloud key).";
+  return null;
+}

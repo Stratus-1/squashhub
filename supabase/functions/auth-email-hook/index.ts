@@ -18,7 +18,10 @@ const corsHeaders = {
 const SITE_NAME = "Squash Hub"
 const SENDER_DOMAIN = "reg.squashhub.co.za"
 const ROOT_DOMAIN = "squashhub.co.za"
-const FROM_DOMAIN = "squashhub.co.za"
+// The From address must use the exact sending subdomain: squashhub.co.za publishes a strict DMARC
+// policy (adkim=s; aspf=s; p=quarantine), so mail signed for reg.squashhub.co.za but shown as
+// @squashhub.co.za fails the check and lands in Spam.
+const FROM_DOMAIN = SENDER_DOMAIN
 const SITE_URL = `https://${ROOT_DOMAIN}`
 
 // Template mapping for preview mode

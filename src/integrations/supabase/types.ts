@@ -8445,6 +8445,8 @@ export type Database = {
           notify_sms: boolean
           notify_whatsapp: boolean
           recipient_member_ids: string[]
+          shelly_key_alert_sent_at: string | null
+          shelly_key_rejected_since: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -8456,6 +8458,8 @@ export type Database = {
           notify_sms?: boolean
           notify_whatsapp?: boolean
           recipient_member_ids?: string[]
+          shelly_key_alert_sent_at?: string | null
+          shelly_key_rejected_since?: string | null
           updated_at?: string
         }
         Update: {
@@ -8466,6 +8470,8 @@ export type Database = {
           notify_sms?: boolean
           notify_whatsapp?: boolean
           recipient_member_ids?: string[]
+          shelly_key_alert_sent_at?: string | null
+          shelly_key_rejected_since?: string | null
           updated_at?: string
         }
         Relationships: [

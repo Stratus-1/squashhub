@@ -18,6 +18,10 @@
 //   still offline after grace_minutes and no alert_sent_at → ONE offline email, alert_sent_at = now
 //   back online: if an alert was sent → ONE recovery email with downtime; state cleared
 //   unknown status (Shelly Cloud unreachable / no answer) → state untouched, never alerts
+//
+// Shelly Cloud refusing the club key (HTTP 401 invalid_token) is tracked per club on
+// club_iot_alert_settings.shelly_key_rejected_since / shelly_key_alert_sent_at (see key-state.ts):
+// one "key needs updating" notice after the grace period, one "works again" notice afterwards.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
@@ -33,8 +37,10 @@ function normalizeServer(value?: string | null) {
 }
 const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-async function onlineMap(server: string, authKey: string, ids: string[]): Promise<Map<string, boolean | null>> {
+type KeyCheck = "ok" | "rejected" | "unknown";
+async function onlineMap(server: string, authKey: string, ids: string[]): Promise<{ out: Map<string, boolean | null>; key: KeyCheck }> {
   const out = new Map<string, boolean | null>(ids.map((i) => [i, null]));
+  let key: KeyCheck = "unknown";
   try {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), 10_000);
@@ -43,15 +49,19 @@ async function onlineMap(server: string, authKey: string, ids: string[]): Promis
       body: JSON.stringify({ ids, select: ["status"] }), signal: ctl.signal,
     });
     clearTimeout(t);
-    if (!res.ok) return out;
-    const list = await res.json();
-    if (!Array.isArray(list)) return out;
+    const text = await res.text();
+    if (isKeyRejected(res.status, text)) return { out, key: "rejected" };
+    if (!res.ok) return { out, key };
+    const list = JSON.parse(text);
+    if (!Array.isArray(list)) return { out, key };
+    key = "ok";
     for (const d of list) if (d?.id && (d.online === 0 || d.online === 1)) out.set(d.id, d.online === 1);
   } catch { /* unknown → no change */ }
-  return out;
+  return { out, key };
 }
 
 import { staleDeviceIds } from "./stale.ts";
+import { combineKeyChecks, isKeyRejected, nextKeyState } from "./key-state.ts";
 
 type Target = { id: string; server: string; labels: string[] };
 
@@ -165,8 +175,11 @@ async function checkClub(admin: any, clubId: string, cfg: any) {
   const status = new Map<string, boolean | null>();
   const byServer = new Map<string, string[]>();
   for (const t of targets) { const s = normalizeServer(t.server); byServer.set(s, [...(byServer.get(s) ?? []), t.id]); }
+  const keyChecks: KeyCheck[] = [];
   for (const [server, ids] of byServer) {
-    (await onlineMap(server, secrets.shelly_auth_key, ids)).forEach((v, k) => status.set(k, v));
+    const res = await onlineMap(server, secrets.shelly_auth_key, ids);
+    res.out.forEach((v, k) => status.set(k, v));
+    keyChecks.push(res.key);
     await new Promise((r) => setTimeout(r, 1100)); // Shelly Cloud ~1 req/s
   }
 
@@ -200,6 +213,27 @@ async function checkClub(admin: any, clubId: string, cfg: any) {
 
   const recipients = await recipientsFor(admin, clubId, cfg.recipient_member_ids);
   const hasRecipient = recipients.emails.length > 0 || recipients.memberIds.length > 0;
+
+  // Shelly Cloud refusing the club's key (it changes when the Shelly app password is changed) is not a
+  // device outage: devices stay "unknown" above, and the same recipients get one separate notice.
+  const keyStep = nextKeyState({ rejectedSince: cfg.shelly_key_rejected_since ?? null, alertSentAt: cfg.shelly_key_alert_sent_at ?? null },
+    combineKeyChecks(keyChecks), nowIso, graceMs);
+  let keyMails = 0;
+  if (keyStep.action === "alert") {
+    keyMails = hasRecipient ? total(await notify(admin, clubId, clubName, cfg, recipients, `⚠ ${clubName}: Shelly Cloud key needs to be updated`,
+      `<p><b>${esc(clubName)}</b> — Shelly Cloud no longer accepts the Shelly Cloud auth key saved in SquashHub (refused since ${esc(fmt(keyStep.rejectedSince!, tz))}).</p><p>This usually happens after the password of the club's Shelly app was changed: Shelly then issues a new key. Until the new key is saved, SquashHub cannot switch the court lights, open the doors or control other Shelly devices.</p><p><b>What to do:</b> in the Shelly app open Settings → Authorization cloud key, copy the new key, and paste it in SquashHub under Club Admin → IoT / Shelly → Shelly Cloud auth key. It only needs to be entered once for all the club's devices.</p><p>You will receive one further message when the key works again.</p>`,
+      `SHELLY KEY NEEDS UPDATING at ${clubName}: Shelly Cloud no longer accepts the saved key (it changes when the Shelly app password is changed). Lights and doors cannot be controlled until the new key from the Shelly app (Settings > Authorization cloud key) is saved in Club Admin > IoT / Shelly.`)) : 0;
+    // Nothing went out: leave it unsent so the next check tries again.
+    if (keyMails === 0) keyStep.alertSentAt = null;
+  } else if (keyStep.action === "restored" && hasRecipient) {
+    keyMails = total(await notify(admin, clubId, clubName, cfg, recipients, `✅ ${clubName}: Shelly Cloud key works again`,
+      `<p><b>${esc(clubName)}</b> — Shelly Cloud accepts the saved key again. Court lights, doors and other Shelly devices can be controlled from SquashHub.</p>`,
+      `Shelly Cloud key works again at ${clubName}. Lights and doors can be controlled from SquashHub.`));
+  }
+  if ((cfg.shelly_key_rejected_since ?? null) !== keyStep.rejectedSince || (cfg.shelly_key_alert_sent_at ?? null) !== keyStep.alertSentAt) {
+    await admin.from("club_iot_alert_settings").update({ shelly_key_rejected_since: keyStep.rejectedSince, shelly_key_alert_sent_at: keyStep.alertSentAt }).eq("club_id", clubId);
+  }
+
   const names = (l: { t: Target }[]) => l.map(({ t }) => t.labels.join(", ")).join("; ");
   let mails = 0;
   if (hasRecipient && toAlert.length) {
@@ -221,7 +255,7 @@ async function checkClub(admin: any, clubId: string, cfg: any) {
       `Connection restored at ${clubName}: ${names(recovered)}. Down about ${dur(now.getTime() - new Date(recovered[0].since).getTime())}.`));
   }
   if (upserts.length) await admin.from("club_iot_device_health").upsert(upserts, { onConflict: "club_id,device_id" });
-  return { clubId, checked: targets.length, alerts: toAlert.length, recovered: recovered.length, mails };
+  return { clubId, checked: targets.length, alerts: toAlert.length, recovered: recovered.length, mails, keyRejected: !!keyStep.rejectedSince, keyAction: keyStep.action, keyMails };
 }
 
 Deno.serve(async (req) => {

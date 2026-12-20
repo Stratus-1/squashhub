@@ -74,7 +74,7 @@ export function IotConnectivityAlerts({ clubId }: { clubId: string }) {
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-sm"><BellRing className="h-4 w-4 text-primary" /> Connectivity alerts</CardTitle>
-        <p className="text-xs text-muted-foreground">Notify up to two members when an installed device loses its Wi-Fi/internet connection, and again when it is back. Choose how they are notified below. Not used for lights switching on or off.</p>
+        <p className="text-xs text-muted-foreground">Notify up to two members when an installed device loses its Wi-Fi/internet connection, and again when it is back. They are also told when Shelly Cloud stops accepting the club’s key, which happens after the Shelly app password is changed. Choose how they are notified below. Not used for lights switching on or off.</p>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <div className="flex items-center gap-2"><Switch id="iot-alerts" checked={enabled} onCheckedChange={setEnabled} /><Label htmlFor="iot-alerts">Notify when connection is lost</Label></div>
@@ -116,6 +116,11 @@ export function IotConnectivityAlerts({ clubId }: { clubId: string }) {
           <p className="text-xs text-muted-foreground">Email is sent from the club's email settings. SMS and WhatsApp go to the member's cell number and are charged to the club at its normal message rates.</p>
         </div>
         <div className="flex items-center gap-2"><Label htmlFor="iot-grace" className="text-xs">Confirm offline after</Label><Input id="iot-grace" type="number" min={2} max={60} value={grace} onChange={(e) => setGrace(e.target.value)} className="h-8 w-20" /><span className="text-xs text-muted-foreground">minutes</span></div>
+        {(cfg as any)?.shelly_key_rejected_since && (
+          <p className="text-xs text-destructive" data-testid="shelly-key-rejected">
+            Shelly Cloud no longer accepts the saved key (since {new Date((cfg as any).shelly_key_rejected_since).toLocaleString("en-ZA", { dateStyle: "medium", timeStyle: "short" })}). This happens when the Shelly app password is changed. Copy the new key from the Shelly app (Settings → Authorization cloud key) and save it under Shelly Cloud auth key above.
+          </p>
+        )}
         {offline.length > 0 && <p className="text-xs text-destructive">Currently offline: {offline.map((h: any) => h.label || h.device_id).join(", ")}</p>}
         <div className="flex gap-2">
           <Button size="sm" onClick={save} disabled={saving}>Save</Button>

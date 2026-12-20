@@ -5328,6 +5328,13 @@
       "when": 1797749864539,
       "tag": "0760_existing_member_signup_codes_private",
       "breakpoints": true
+    },
+    {
+      "idx": 761,
+      "version": "7",
+      "when": 1797762260421,
+      "tag": "0761_iot_shelly_key_rejected_state",
+      "breakpoints": true
     }
   ]
 }

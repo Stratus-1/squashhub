@@ -84,6 +84,9 @@ export default function ClubAuth() {
   const [chosenMemberId, setChosenMemberId] = useState<string>("");
   const [existingStatus, setExistingStatus] = useState<null | "already_linked" | "verification_mismatch" | "not_found">(null);
   const [unlistedName, setUnlistedName] = useState("");
+  // Existing member: one-time code sent to the cell number the club has on file
+  const [codeStep, setCodeStep] = useState<null | { memberId: string; sentTo: string; channel: string; number: string; phone: string }>(null);
+  const [signupCode, setSignupCode] = useState("");
 
   // League-number signup (CSIR & similar imported-member clubs)
   const [leagueNumber, setLeagueNumber] = useState("");
@@ -488,6 +491,87 @@ export default function ClubAuth() {
       }
     } catch { toast.error("Captcha verification failed"); setLoading(false); return; }
 
+    // Clubs: prove ownership with a code sent to the saved cell number. The server decides whether
+    // that is possible; when it is not (no saved number, shared email) the confirmation email is used.
+    if (!isAssociation) {
+      const sent = await requestSignupCode(matchedMemberId, matchedNumber, phone);
+      if (sent !== "email") { setLoading(false); return; }
+    }
+    await registerExistingByEmail(matchedNumber, phone);
+    setLoading(false);
+  };
+
+  const requestSignupCode = async (memberId: string, number: string, phone: string): Promise<"code" | "stop" | "email"> => {
+    try {
+      const { data, error } = await supabase.functions.invoke("existing-member-code", {
+        body: { action: "send", club_id: club?.id, email: existingEmail.trim(), number: number || null, phone: phone || null, member_id: memberId || null },
+      });
+      if (error) return "email";
+      if (data?.mode === "code") {
+        setSignupCode("");
+        setCodeStep({ memberId: data.member_id, sentTo: data.sent_to, channel: data.channel, number, phone });
+        return "code";
+      }
+      if (data?.mode === "too_many") {
+        toast.error("Too many codes were requested. Please wait an hour, or use the email confirmation link instead.");
+        return "stop";
+      }
+      return "email";
+    } catch {
+      return "email";
+    }
+  };
+
+  const handleVerifySignupCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!codeStep || !club?.id) return;
+    if (!/^[0-9]{6}$/.test(signupCode)) { toast.error("Enter the 6-digit code"); return; }
+    const email = existingEmail.trim();
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("existing-member-code", {
+        body: {
+          action: "verify", club_id: club.id, email, number: codeStep.number || null, phone: codeStep.phone || null,
+          member_id: codeStep.memberId, code: signupCode, password: existingPassword, accept_terms: true,
+        },
+      });
+      const mode = error ? "error" : data?.mode;
+      if (mode === "created") {
+        const { error: signInError } = await signIn(email, existingPassword);
+        if (signInError) {
+          setCodeStep(null);
+          setLoginEmail(email);
+          setActiveTab("login");
+          toast.success("You're registered. Please sign in with your email and password.");
+        } else {
+          toast.success("You're registered. Welcome!");
+        }
+      } else if (mode === "wrong") {
+        setSignupCode("");
+        toast.error(`That code is not correct. ${data.tries_left} ${data.tries_left === 1 ? "try" : "tries"} left.`);
+      } else if (mode === "expired" || mode === "locked") {
+        setSignupCode("");
+        toast.error(mode === "locked" ? "Too many wrong tries. Please send a new code." : "That code has expired. Please send a new code.");
+      } else if (mode === "exists") {
+        setCodeStep(null);
+        setExistingStatus("already_linked");
+      } else if (mode === "password") {
+        setCodeStep(null);
+        toast.error(data.error || "Please choose a different password.");
+      } else if (mode === "email") {
+        setCodeStep(null);
+        await registerExistingByEmail(codeStep.number, codeStep.phone);
+      } else {
+        toast.error("We couldn't finish your registration. Please try again.");
+      }
+    } catch {
+      toast.error("We couldn't finish your registration. Please try again.");
+    }
+    setLoading(false);
+  };
+
+  const registerExistingByEmail = async (matchedNumber: string, phone: string) => {
+    const email = existingEmail.trim();
     const nowIso = new Date().toISOString();
     const homeClub = pickerClubs?.find((c) => c.id === homeClubId);
     // Use whatever identifier the user supplied as the "name slug" passed to signUp
@@ -511,7 +595,6 @@ export default function ClubAuth() {
     } else {
       setSignupDone(true, email);
     }
-    setLoading(false);
   };
 
   // Clubs without an agreement/trial: an existing member who is not on the
@@ -1026,6 +1109,73 @@ export default function ClubAuth() {
                 Back to login
               </Button>
             </form>
+          </Card>
+          <PoweredBySquashHub />
+        </motion.div>
+      </div>
+    );
+  }
+
+  if (codeStep && !signupDone) {
+    return (
+      <div className="min-h-screen relative flex items-center justify-center px-4">
+        <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${heroBg})` }} />
+        <div className="absolute inset-0" style={{ backgroundColor: "rgba(11, 31, 80, 0.3)" }} />
+        <BackToHomeLink />
+        <SEO title={`Enter your code | ${clubName}`} description="Finish registering." path="/auth" noIndex />
+        <motion.div className="w-full max-w-sm relative z-10" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+          <Card className="p-6" data-testid="signup-code-panel">
+            <h1 className="text-lg font-semibold mb-1">Enter your code</h1>
+            <p className="text-[13px] text-muted-foreground mb-4">
+              We sent a 6-digit code by {codeStep.channel === "whatsapp" ? "WhatsApp" : "SMS"} to the cell number {clubName} has on file for you ({codeStep.sentTo}). No confirmation email is needed.
+            </p>
+            <form onSubmit={handleVerifySignupCode} className="space-y-3">
+              <div>
+                <Label htmlFor="signup-code">6-digit code</Label>
+                <Input
+                  id="signup-code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  autoFocus
+                  placeholder="123456"
+                  className="text-center text-lg tracking-[0.4em]"
+                  value={signupCode}
+                  onChange={(e) => setSignupCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                />
+              </div>
+              <Button type="submit" className="w-full" disabled={loading || signupCode.length !== 6}>
+                {loading ? "Checking..." : "Finish registration"}
+              </Button>
+            </form>
+            <div className="mt-4 space-y-2">
+              <Button
+                type="button" variant="outline" className="w-full" disabled={loading}
+                onClick={async () => {
+                  setLoading(true);
+                  const r = await requestSignupCode(codeStep.memberId, codeStep.number, codeStep.phone);
+                  if (r === "code") toast.success("A new code is on its way.");
+                  else if (r === "email") toast.error("We couldn't send a new code. You can use the email confirmation link instead.");
+                  setLoading(false);
+                }}
+              >
+                Send a new code
+              </Button>
+              <Button
+                type="button" variant="ghost" className="w-full h-auto whitespace-normal" disabled={loading}
+                onClick={async () => {
+                  setLoading(true);
+                  const step = codeStep;
+                  setCodeStep(null);
+                  await registerExistingByEmail(step.number, step.phone);
+                  setLoading(false);
+                }}
+              >
+                Email me a confirmation link instead
+              </Button>
+              <Button type="button" variant="ghost" className="w-full" disabled={loading} onClick={() => setCodeStep(null)}>
+                Back
+              </Button>
+            </div>
           </Card>
           <PoweredBySquashHub />
         </motion.div>

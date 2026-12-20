@@ -18099,6 +18099,48 @@ export type Database = {
           },
         ]
       }
+      member_signup_codes: {
+        Row: {
+          attempts: number
+          club_id: string
+          club_member_id: string
+          code_hash: string
+          consumed_at: string | null
+          created_at: string
+          expires_at: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          club_id: string
+          club_member_id: string
+          code_hash: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at: string
+          id?: string
+        }
+        Update: {
+          attempts?: number
+          club_id?: string
+          club_member_id?: string
+          code_hash?: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "member_signup_codes_club_member_id_fkey"
+            columns: ["club_member_id"]
+            isOneToOne: false
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       member_stats_cache: {
         Row: {
           category: string
@@ -26448,6 +26490,16 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      _existing_member_code_target: {
+        Args: {
+          _club_id: string
+          _email: string
+          _member_id: string
+          _number: string
+          _phone: string
+        }
+        Returns: Json
+      }
       _family_member_category: {
         Args: {
           p_group: string
@@ -29584,6 +29636,32 @@ export type Database = {
           _attended: string[]
           _attended_guests?: string[]
           _instance_id: string
+        }
+        Returns: Json
+      }
+      existing_member_code_check: {
+        Args: {
+          _club_id: string
+          _code: string
+          _email: string
+          _member_id: string
+          _number: string
+          _phone: string
+        }
+        Returns: Json
+      }
+      existing_member_code_finish: {
+        Args: { _code_id: string; _member_id: string; _user_id: string }
+        Returns: boolean
+      }
+      existing_member_code_issue: {
+        Args: {
+          _club_id: string
+          _code: string
+          _email: string
+          _member_id: string
+          _number: string
+          _phone: string
         }
         Returns: Json
       }

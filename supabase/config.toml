@@ -133,3 +133,6 @@ verify_jwt = true
 
 [functions.junior-family-login]
 verify_jwt = false
+
+[functions.existing-member-code]
+verify_jwt = false

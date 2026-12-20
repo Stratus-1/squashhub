@@ -5314,6 +5314,20 @@
       "when": 1797718472520,
       "tag": "0758_international_club_currencies",
       "breakpoints": true
+    },
+    {
+      "idx": 759,
+      "version": "7",
+      "when": 1797749663893,
+      "tag": "0759_existing_member_signup_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 760,
+      "version": "7",
+      "when": 1797749864539,
+      "tag": "0760_existing_member_signup_codes_private",
+      "breakpoints": true
     }
   ]
 }

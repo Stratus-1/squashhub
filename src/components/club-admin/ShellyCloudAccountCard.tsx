@@ -47,10 +47,20 @@ export function ShellyCloudAccountCard({ clubId }: { clubId: string }) {
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-sm"><Cloud className="h-4 w-4 text-primary" /> Club Shelly Cloud account</CardTitle>
         <p className="text-xs text-muted-foreground">
-          Entered once here and used by every door, court light and gadget at this club. If the Shelly app password is changed, Shelly issues a new key: copy it from the Shelly app (Settings → Authorization cloud key) and save it here.
+          Entered once here and used by every door, court light and gadget at this club. If the Shelly app password is changed, generate a new key in the Shelly app and save it here.
         </p>
       </CardHeader>
       <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
+        <details data-testid="shelly-app-help" className="rounded-md border bg-muted/30 px-3 py-2 text-xs sm:col-span-2">
+          <summary className="cursor-pointer select-none font-medium text-foreground">Where to find this in the Shelly app</summary>
+          <ol className="mt-2 list-decimal space-y-1 pl-4 text-muted-foreground">
+            <li>Open the Shelly app and tap the three dots on the left-hand side.</li>
+            <li>Choose <strong>Settings</strong>, then <strong>Home settings</strong>.</li>
+            <li>Scroll down until you find <strong>Cloud Key</strong>.</li>
+            <li>Generate a key, then copy the <strong>Cloud Key</strong> and <strong>server URL</strong> shown.</li>
+            <li>Paste both above and choose <strong>Save for all devices</strong>.</li>
+          </ol>
+        </details>
         <div className="space-y-1.5">
           <Label htmlFor="club-shelly-key">Shelly Cloud key</Label>
           <div className="flex gap-2">

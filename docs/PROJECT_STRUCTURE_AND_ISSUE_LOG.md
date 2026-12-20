@@ -6627,3 +6627,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Change: `ShellyCloudAccountCard` at the top of IoT / Shelly saves the existing shared `club_secrets` key/server (same writer and court mirror as before, key shape checked by `shellyKeyProblem`). Device forms hide their key/server fields once the club has a key; first-time setup still shows them. No server switching path changed.
 - Per-device override ("different Shelly account for this device") NOT built: asked Willem whether any club needs it now, because it changes every door/light switching path.
 - Verified: 8 focused tests (card prefill, save payload, refused short key; key rule). Not checked in a signed-in browser.
+
+### 20 Dec 2026 — Shelly app directions beside the club Cloud account
+- Request (Willem): show administrators where to find and generate the Shelly Cloud key and server URL in the Shelly app.
+- Change: the club-wide Cloud account card now has a collapsed "Where to find this in the Shelly app" guide: three dots on the left → Settings → Home settings → Cloud Key → generate and copy the key and server URL, then save for all devices. The old brief Settings → Authorization cloud key pointer was replaced by these steps.
+- Scope: Willem confirmed no club currently needs a per-device Shelly account override; every device keeps using the club key. No credential, device, switching or Android Player logic changed.
+- Verified: 15 focused Shelly card/settings/key-alert tests pass; signed-in Riverside admin check opened the guide at desktop and 384px phone width. No key, setting, device or hardware changed. Website preview only.

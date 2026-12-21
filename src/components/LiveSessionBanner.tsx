@@ -36,6 +36,7 @@ import { courtHasLightDevice } from "@/lib/devices";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { toast } from "sonner";
+import { functionErrorMessage } from "@/lib/function-error";
 import { motion, AnimatePresence } from "framer-motion";
 
 type ClubLightsConfig = {
@@ -214,6 +215,16 @@ export function LiveSessionBanner() {
       if (resp.error) throw resp.error;
       const result = resp.data;
 
+      // The lights were already switched off (e.g. the booking just reached its end).
+      if (result?.result === "already_ended") {
+        toast.success(`The lights were already switched off. R${(result?.fee_charged || 0).toFixed(2)} charged for ${result?.duration_minutes || 0} min`);
+        refetchSessions();
+        queryClient.invalidateQueries({ queryKey: ["my-active-light-sessions"] });
+        queryClient.invalidateQueries({ queryKey: ["credit-transactions"] });
+        setDismissedKey(`session:${sessionId}`);
+        return;
+      }
+
       // Also end the booking early so the "Turn On Lights" prompt stops reappearing.
       // We shorten end_time to "now" (rounded up to the next 5 minutes) without cancelling.
       if (currentBooking) {
@@ -246,7 +257,7 @@ export function LiveSessionBanner() {
       queryClient.invalidateQueries({ queryKey: ["credit-transactions"] });
       setDismissedKey(`session:${sessionId}`);
     } catch (e) {
-      toast.error(errorMessage(e, "Failed to end session"));
+      toast.error(await functionErrorMessage(e, "Could not end the session"));
     } finally {
       setActionLoading(false);
     }

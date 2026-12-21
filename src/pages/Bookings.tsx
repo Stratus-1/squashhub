@@ -2038,11 +2038,11 @@ export default function Bookings() {
       });
       if (resp.error) throw resp.error;
       const result = resp.data;
-      toast.success(`Lights off! R${(result?.fee_charged || 0).toFixed(2)} charged for ${result?.duration_minutes || 0} minutes`);
+      toast.success(`${result?.result === "already_ended" ? "The lights were already switched off." : "Lights off!"} R${(result?.fee_charged || 0).toFixed(2)} charged for ${result?.duration_minutes || 0} minutes`);
       refetchSessions();
       setBookingDetails(null);
     } catch (e: any) {
-      toast.error(e.message || "Failed to terminate session");
+      toast.error(await functionErrorMessage(e, "Could not end the session"));
     } finally {
       setTerminatingSession(false);
     }
@@ -2059,7 +2059,7 @@ export default function Bookings() {
       });
       if (resp.error) throw resp.error;
       if (turn === "on") toast.success("Lights switched on. Your own account is charged until they are switched off.");
-      else toast.success(`Lights switched off. ${money(resp.data?.fee_charged || 0)} charged for ${resp.data?.duration_minutes || 0} minutes.`);
+      else toast.success(`${resp.data?.result === "already_ended" ? "The lights were already switched off." : "Lights switched off."} ${money(resp.data?.fee_charged || 0)} charged for ${resp.data?.duration_minutes || 0} minutes.`);
       setConfirmManualLights(null);
       refetchBookingLightSession();
       refetchSessions();

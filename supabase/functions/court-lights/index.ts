@@ -493,6 +493,30 @@ Deno.serve(async (req) => {
       sessionAllowed = mayEndSession(session.user_id, userId, !!endAdmin, action);
     }
 
+    // Ending a session that already ended (e.g. the booking's own switch-off ran a
+    // moment earlier) is not an error: report what was charged, switch and charge nothing.
+    if (!sessErr && !session && action === "terminate") {
+      const { data: ended } = await supabase
+        .from("light_sessions")
+        .select("user_id, club_id, status, fee_charged, duration_minutes")
+        .eq("id", sessionId)
+        .maybeSingle();
+      if (ended && ended.status !== "active") {
+        let endedAllowed = ended.user_id === userId;
+        if (!endedAllowed) {
+          const { data: endedAdmin } = await supabase.rpc("is_club_admin", { _user_id: userId, _club_id: ended.club_id });
+          endedAllowed = !!endedAdmin;
+        }
+        if (endedAllowed) {
+          return new Response(JSON.stringify({
+            result: "already_ended",
+            fee_charged: Number(ended.fee_charged) || 0,
+            duration_minutes: ended.duration_minutes || 0,
+          }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        }
+      }
+    }
+
     if (sessErr || !session || !sessionAllowed) {
       return new Response(JSON.stringify({ error: "Session not found or not active" }), {
         status: 404,

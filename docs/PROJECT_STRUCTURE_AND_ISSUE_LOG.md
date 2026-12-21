@@ -6687,3 +6687,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Willem asked to remove the struck-through deleted entry shown on Mario Kotze's member statement: the R192.59 "Correction up: Opening court light balance" deleted at 11:40 UTC.
 - Removed only the two `club_journal_entry_changes` delete records for journal ref `744de6fe-f00c-44ff-8ada-5ab4829840c6` (the member line and its opening-balance-equity contra). This follows the earlier owner-requested deleted-test-line cleanup pattern; no live journal row was deleted.
 - Verified zero history rows remain for that journal ref. The separate live R193 correction (`234e2741-e243-474c-850c-a4666f988430`) still has both balanced lines and Mario's net member credit remains R193.00. No other member, transaction, fee, balance or app behaviour changed.
+
+## 21 Dec 2026 — End Session error when the lights had already switched off (CSIR)
+- Report (Willem): End Session on his Court 2 13:00–14:00 booking gave an edge function error although the lights went off.
+- Cause: the every-minute controller closed the session at the booking's scheduled end (12:00:08 UTC); the tap arrived just after, so `court-lights` `terminate` found no active session and answered 404, shown as the generic non-2xx text.
+- Fix: `terminate` on a session that already ended answers 200 `result: "already_ended"` with the saved charge and minutes for the owner or a club admin (no relay command, no charge, no booking change); unknown sessions still 404. Banner and Bookings handlers show "The lights were already switched off" and other failures now show the function's own reason. Android may treat `already_ended` as success (additive).
+- Verified: live call on the finished session returned `already_ended` R35.30 / 60 min; unknown id still 404. Not retested on the phone. Unrelated pre-existing failure seen: `swiss-playoff-setup-ui.test.tsx` setup-link assertion.

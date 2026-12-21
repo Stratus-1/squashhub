@@ -6649,3 +6649,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Migration 0762: `trg_tournament_auto_link` (AFTER INSERT on `tournaments`) creates the Match Day Access link once per new tournament, audited, never blocking the insert; revoked or existing tournaments untouched. `tournament_member_links(_club_id)` returns each tournament's link to signed-in active members of that club (read-only, for the Player app list).
 - Android: 15-item consolidated list posted to Daniel in #squash-hub. League fixture rows for CSIR Mens 7th (1 and 15 Sept) hold status scheduled, no score and the league name as both team snapshots — source of the Player app's "0–0 / Scheduled" cards.
 - Not verified: a real tournament creation, the signed-in court grid, any Android path.
+
+## 21 Dec 2026 — Member poster PitchUp and Play QR
+- Poster reads the current non-revoked court-display token for the selected club only, reusing the court-display query key; it never creates or rotates a link. Prints the public club address rather than the preview host.
+- Saved court-screen link appears as PITCHUP AND PLAY in the existing horizontal centred QR row; five codes with Android included. Missing links show setup guidance; read errors block preparation rather than silently omit the requested code. Booking permissions, day limits and identity are unchanged.
+- Verified: 25 focused tests pass, signed-in CSIR desktop/phone check and all A4/A3 colour/black-and-white downloads pass. Every PDF decoded five QR codes including the CSIR court-display URL. A4 colour visual inspection found no overlap or clipping. Owner’s prepared image not received; existing optional image selector unchanged. Unpublished pending review; Android Player unchanged.

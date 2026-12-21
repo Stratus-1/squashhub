@@ -5,18 +5,19 @@ export const BLUETOOTH_NOTICE = "NO INTERNET AT THE CLUB? Use the Android app fo
 export const POSTER_PAPER = { a4: { width: 210, height: 297 }, a3: { width: 297, height: 420 } } as const;
 export interface BookingPosterData {
   clubName: string; subdomain: string; contact: string; sameDay: boolean; mobile: boolean;
-  sameDayText: string; bookingText: string; mobileText: string;
+  sameDayText: string; bookingText: string; mobileText: string; courtDisplayUrl?: string;
 }
 export function posterClubUrl(subdomain: string): string {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(subdomain)) throw new Error('Save a valid club address before making a poster.');
   return `https://${subdomain}.squashhub.co.za`;
 }
-export function posterDestinations(subdomain: string) {
+export function posterDestinations(subdomain: string, courtDisplayUrl?: string) {
   const base = posterClubUrl(subdomain);
   return [
     { label: 'MEMBERS / SIGN IN', url: base },
     { label: 'NEW APPLICATIONS', url: `${base}/auth?intent=apply` },
     { label: 'CLUB FEES', url: `${base}?preview=1#club-fees` },
+    ...(courtDisplayUrl ? [{ label: 'PITCHUP AND PLAY', url: courtDisplayUrl }] : []),
   ];
 }
 export function defaultBookingPoster(clubName: string, subdomain: string, contact: string, sameDay = false): BookingPosterData {
@@ -35,7 +36,7 @@ export function bookingPosterSections(data: BookingPosterData) {
     ...(data.mobile ? [{ title: 'No internet at the club?', text: BLUETOOTH_NOTICE, bold: true }] : []),
   ];
 }
-export function buildBookingPoster(data: BookingPosterData, paper: keyof typeof POSTER_PAPER, colour: boolean, media: { qr: string; applicationQr: string; feesQr: string; androidQr?: string; logo?: string; brandLogo?: string; screenshot?: string }) {
+export function buildBookingPoster(data: BookingPosterData, paper: keyof typeof POSTER_PAPER, colour: boolean, media: { qr: string; applicationQr: string; feesQr: string; courtQr?: string; androidQr?: string; logo?: string; brandLogo?: string; screenshot?: string }) {
   const doc = new jsPDF({ unit: 'mm', format: paper, orientation: 'portrait' });
   const scale = POSTER_PAPER[paper].width / 210;
   // Layout uses A4 coordinates; A3 scales every measurement and font together.
@@ -59,12 +60,14 @@ export function buildBookingPoster(data: BookingPosterData, paper: keyof typeof 
     y += text(`${i + 1}  ${section.title}`, 16, y, 12, 178, true) + 3;
     doc.setTextColor('#222222'); y += text(section.text, 16, y, 9.5, 178, 'bold' in section, 'justify') + 7;
   });
-  const codes = [media.qr, media.applicationQr, media.feesQr, media.androidQr];
-  const destinations = [...posterDestinations(data.subdomain), ...(data.mobile && media.androidQr ? [{ label: 'ANDROID / GOOGLE PLAY', url: ANDROID_PLAYER_URL }] : [])];
+  if (data.courtDisplayUrl && !media.courtQr) throw new Error('The PitchUp and Play QR code is not ready.');
+  const codes = [media.qr, media.applicationQr, media.feesQr, ...(data.courtDisplayUrl ? [media.courtQr] : []), media.androidQr];
+  const destinations = [...posterDestinations(data.subdomain, data.courtDisplayUrl), ...(data.mobile && media.androidQr ? [{ label: 'ANDROID / GOOGLE PLAY', url: ANDROID_PLAYER_URL }] : [])];
   const columnWidth = 178 / destinations.length;
+  const qrSize = Math.min(34, columnWidth - 4);
   destinations.forEach((destination, i) => {
     const center = 16 + columnWidth * (i + .5);
-    doc.addImage(codes[i]!, 'PNG', (center - 17) * scale, 216 * scale, 34 * scale, 34 * scale);
+    doc.addImage(codes[i]!, 'PNG', (center - qrSize / 2) * scale, 216 * scale, qrSize * scale, qrSize * scale);
     doc.setTextColor(navy); text(destination.label, center, 254, 8, columnWidth - 4, true, 'center');
     doc.link((center - columnWidth / 2) * scale, 216 * scale, columnWidth * scale, 46 * scale, { url: destination.url });
   });

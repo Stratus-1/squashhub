@@ -20,6 +20,15 @@ describe('member booking poster', () => {
   it('omits optional club-computer and mobile instructions when excluded', () => {
     expect(bookingPosterSections({ ...data, sameDay: false, mobile: false }).map(s => s.title)).toEqual(['Book through your club web app', 'Keep it on your phone']);
   });
+  it('includes the saved court-screen destination only when supplied', () => {
+    const courtDisplayUrl = 'https://csi.squashhub.co.za/courts-display/saved-court-token';
+    expect(posterDestinations('csi', courtDisplayUrl)).toContainEqual({ label: 'PITCHUP AND PLAY', url: courtDisplayUrl });
+    expect(posterDestinations('riv')).toHaveLength(3);
+    expect(() => buildBookingPoster({ ...data, courtDisplayUrl }, 'a4', true, { qr: png, applicationQr: png, feesQr: png })).toThrow('PitchUp and Play QR code is not ready');
+    const doc = buildBookingPoster({ ...data, courtDisplayUrl }, 'a4', true, { qr: png, applicationQr: png, feesQr: png, courtQr: png, androidQr: png });
+    expect(doc.getNumberOfPages()).toBe(1);
+    expect(doc.output()).toContain(courtDisplayUrl);
+  });
   it('keeps Bluetooth instructions qualified and bold', () => {
     const notice = bookingPosterSections(data).find(s => s.title === 'No internet at the club?');
     expect(notice).toMatchObject({ bold: true });

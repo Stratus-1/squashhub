@@ -39,7 +39,7 @@ const TARGET_META: Record<
   },
 };
 
-export function ClubQrShareCard({ clubName, subdomain, logoUrl, posterContact, sameDayBooking }: Props) {
+export function ClubQrShareCard({ clubId, clubName, subdomain, logoUrl, posterContact, sameDayBooking }: Props) {
   const [target, setTarget] = useState<QrTarget>("landing");
   const [posterLoading, setPosterLoading] = useState(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -204,7 +204,7 @@ export function ClubQrShareCard({ clubName, subdomain, logoUrl, posterContact, s
           </Button>
         </div>
       </div>
-      <MemberBookingPoster key={subdomain} clubName={clubName} subdomain={subdomain} logoUrl={logoUrl} contact={posterContact} sameDay={sameDayBooking} />
+      <MemberBookingPoster key={subdomain} clubId={clubId} clubName={clubName} subdomain={subdomain} logoUrl={logoUrl} contact={posterContact} sameDay={sameDayBooking} />
     </Card>
   );
 }

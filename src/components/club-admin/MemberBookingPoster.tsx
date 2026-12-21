@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
@@ -11,6 +12,7 @@ import { ANDROID_PLAYER_URL, POSTER_PAPER, bookingPosterSections, buildBookingPo
 import { deliverFile } from '@/lib/deliver-file';
 import { loadImageAsDataUrlWithSize } from '@/lib/club-qr-poster';
 import squashHubLogo from '@/assets/shub-logo-full.png';
+import { fromExt } from '@/lib/supabase-ext';
 
 async function qrPng(svg: SVGSVGElement) {
   const printSvg = svg.cloneNode(true) as SVGSVGElement;
@@ -19,8 +21,8 @@ async function qrPng(svg: SVGSVGElement) {
   const url = URL.createObjectURL(blob);
   try { return (await loadImageAsDataUrlWithSize(url)).dataUrl; } finally { URL.revokeObjectURL(url); }
 }
-export function MemberBookingPoster({ clubName, subdomain, logoUrl, contact = '', sameDay = false }: {
-  clubName: string; subdomain: string; logoUrl?: string | null; contact?: string; sameDay?: boolean;
+export function MemberBookingPoster({ clubId, clubName, subdomain, logoUrl, contact = '', sameDay = false }: {
+  clubId: string; clubName: string; subdomain: string; logoUrl?: string | null; contact?: string; sameDay?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [data, setData] = useState(() => defaultBookingPoster(clubName, subdomain, contact, sameDay));
@@ -31,7 +33,20 @@ export function MemberBookingPoster({ clubName, subdomain, logoUrl, contact = ''
   const [busy, setBusy] = useState(false);
   const qrRef = useRef<SVGSVGElement>(null), androidRef = useRef<SVGSVGElement>(null);
   const applicationRef = useRef<SVGSVGElement>(null), feesRef = useRef<SVGSVGElement>(null);
+  const courtRef = useRef<SVGSVGElement>(null);
   const url = useMemo(() => { try { return posterClubUrl(subdomain); } catch { return ''; } }, [subdomain]);
+  const { data: courtToken, isFetching: loadingCourtLink, error: courtLinkError } = useQuery({
+    queryKey: ['court-display-token', clubId],
+    enabled: open,
+    queryFn: async () => {
+      const { data, error } = await fromExt('court_display_tokens').select('id, token')
+        .eq('club_id', clubId).is('revoked_at', null).order('created_at', { ascending: false }).limit(1).maybeSingle();
+      if (error) throw error;
+      return data as { id: string; token: string } | null;
+    },
+  });
+  const courtDisplayUrl = courtToken ? `${url}/courts-display/${courtToken.token}` : undefined;
+  const destinations = posterDestinations(subdomain, courtDisplayUrl);
   const change = (key: keyof typeof data, value: string | boolean) => { setData(d => ({ ...d, [key]: value })); setPrepared(undefined); };
   const prepare = async () => {
     setBusy(true);
@@ -42,7 +57,7 @@ export function MemberBookingPoster({ clubName, subdomain, logoUrl, contact = ''
       const brandImage = new Image(); brandImage.src = squashHubLogo; await brandImage.decode();
       const canvas = document.createElement('canvas'); canvas.width = brandImage.naturalWidth; canvas.height = brandImage.naturalHeight;
       const ctx = canvas.getContext('2d')!; if (!colour) ctx.filter = 'grayscale(1)'; ctx.drawImage(brandImage, 0, 0);
-      const doc = buildBookingPoster(data, paper, colour, { qr: await qrPng(qrRef.current), applicationQr: await qrPng(applicationRef.current), feesQr: await qrPng(feesRef.current), androidQr: data.mobile && androidRef.current ? await qrPng(androidRef.current) : undefined, logo, brandLogo: canvas.toDataURL('image/png'), screenshot: colour ? screenshot : undefined });
+      const doc = buildBookingPoster({ ...data, courtDisplayUrl }, paper, colour, { qr: await qrPng(qrRef.current), applicationQr: await qrPng(applicationRef.current), feesQr: await qrPng(feesRef.current), courtQr: courtDisplayUrl && courtRef.current ? await qrPng(courtRef.current) : undefined, androidQr: data.mobile && androidRef.current ? await qrPng(androidRef.current) : undefined, logo, brandLogo: canvas.toDataURL('image/png'), screenshot: colour ? screenshot : undefined });
       setPrepared(doc.output('blob'));
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not prepare the poster.'); } finally { setBusy(false); }
   };
@@ -66,7 +81,8 @@ export function MemberBookingPoster({ clubName, subdomain, logoUrl, contact = ''
               if (file.size > 4 * 1024 * 1024) { toast.error('Choose an image smaller than 4 MB.'); return; }
               const imageUrl = URL.createObjectURL(file); try { setScreenshot((await loadImageAsDataUrlWithSize(imageUrl)).dataUrl); } catch { toast.error('Could not read this image.'); } finally { URL.revokeObjectURL(imageUrl); }
             }} /><p className="text-xs text-muted-foreground">Use only a redacted or example calendar with no member details. Images are not uploaded. Omitted for black-and-white printing.</p></div>
-            <Button onClick={prepare} disabled={busy} className="w-full">{busy ? 'Preparing…' : 'Prepare PDF'}</Button>
+            <p className="text-xs text-muted-foreground">{loadingCourtLink ? 'Checking the club’s court-screen link…' : courtLinkError ? 'Could not load the court-screen link. Try reopening this poster.' : courtDisplayUrl ? 'PitchUp and Play QR included: the same court-screen link used at the club. Scan it any time; bookings follow the club’s existing settings and rules.' : 'No court-screen link saved. Create it under Courts → Court display screen to include the PitchUp and Play QR.'}</p>
+            <Button onClick={prepare} disabled={busy || loadingCourtLink || !!courtLinkError} className="w-full">{busy ? 'Preparing…' : 'Prepare PDF'}</Button>
             {prepared && <Button className="w-full" onClick={() => deliverFile(prepared, `${subdomain}-member-booking-${paper}-${colour ? 'colour' : 'black-and-white'}.pdf`)}>Download PDF</Button>}
           </div>
           <article data-testid="booking-poster-preview" className="bg-white text-[#222222] border shadow-sm p-5 sm:p-7 self-start" style={{ aspectRatio: '210 / 297', color: colour ? '#1E3A5F' : '#111111' }}>
@@ -75,7 +91,7 @@ export function MemberBookingPoster({ clubName, subdomain, logoUrl, contact = ''
             <div className="my-4 border-t-4" style={{ borderColor: colour ? '#D4A03A' : '#555555' }} />
             <div className="space-y-4">{bookingPosterSections(data).map((section, i) => <section key={section.title}><h4 className="font-bold text-sm mb-1">{i + 1} {section.title}</h4><p className={`text-xs leading-relaxed text-justify text-[#222222] whitespace-pre-wrap ${'bold' in section ? 'font-bold' : ''}`}>{section.text}</p></section>)}</div>
             {screenshot && colour && <img src={screenshot} alt="Example court calendar" className="mt-3 max-h-20 max-w-[180px] object-contain" />}
-            <aside data-testid="poster-qr-row" className={`grid ${data.mobile ? 'grid-cols-4' : 'grid-cols-3'} gap-2 mt-5 text-center`}>{posterDestinations(subdomain).map((destination, i) => <div key={destination.label} className="min-w-0 flex flex-col items-center"><QRCodeSVG value={destination.url} size={96} style={{ width: '100%', maxWidth: 96, height: 'auto' }} marginSize={4} level="M" fgColor="#000000" ref={[qrRef, applicationRef, feesRef][i]} /><p className="font-bold text-[10px] mt-1">{destination.label}</p></div>)}{data.mobile && <div className="min-w-0 flex flex-col items-center"><QRCodeSVG value={ANDROID_PLAYER_URL} size={96} style={{ width: '100%', maxWidth: 96, height: 'auto' }} marginSize={4} level="M" fgColor="#000000" ref={androidRef} /><p className="text-[10px] font-bold mt-1">ANDROID / GOOGLE PLAY</p><p className="text-[10px]">Squash Hub Go</p></div>}</aside>
+            <aside data-testid="poster-qr-row" className="grid gap-2 mt-5 text-center" style={{ gridTemplateColumns: `repeat(${destinations.length + (data.mobile ? 1 : 0)}, minmax(0, 1fr))` }}>{destinations.map((destination, i) => <div key={destination.label} className="min-w-0 flex flex-col items-center"><QRCodeSVG value={destination.url} size={96} style={{ width: '100%', maxWidth: 96, height: 'auto' }} marginSize={4} level="M" fgColor="#000000" ref={[qrRef, applicationRef, feesRef, courtRef][i]} /><p className="font-bold text-[10px] mt-1">{destination.label}</p></div>)}{data.mobile && <div className="min-w-0 flex flex-col items-center"><QRCodeSVG value={ANDROID_PLAYER_URL} size={96} style={{ width: '100%', maxWidth: 96, height: 'auto' }} marginSize={4} level="M" fgColor="#000000" ref={androidRef} /><p className="text-[10px] font-bold mt-1">ANDROID / GOOGLE PLAY</p><p className="text-[10px]">Squash Hub Go</p></div>}</aside>
             <footer className="mt-5 border-t pt-3"><h4 className="text-xs font-bold">QUESTIONS? CONTACT YOUR CLUB COMMITTEE</h4><p className="text-xs text-justify mt-1 whitespace-pre-wrap">{data.contact.trim() || 'Please ask your club committee for help.'}</p><p className="text-[10px] mt-3 break-all">Powered by SquashHub | {url}</p></footer>
           </article>
         </div>

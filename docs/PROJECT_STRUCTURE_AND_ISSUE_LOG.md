@@ -6682,3 +6682,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Willem authorised sending the consolidated three-issue Uitsig batch and clarified that all club members must see tournament fixtures, not only entrants. Club draws remains club-wide, My draws personal; existing club scope, daily-release and editing permissions remain intact.
 - Sent one direct Slack message to Daniel using Willem’s connected Slack; Slack returned ok=true at 11:14 UTC, message 1797851666.260559. Reading/implementation unconfirmed. Included tournament filtering, account-warning evidence/uncertainty and Courts/Account navigation checks, live status and physical-device gaps.
 - Updated the saved handover and roadmap. No app code, live data, permissions or publication changed; Android implementation/verification remains with Daniel.
+
+## 21 Dec 2026 — CSIR deleted court-light correction removed from history
+- Willem asked to remove the struck-through deleted entry shown on Mario Kotze's member statement: the R192.59 "Correction up: Opening court light balance" deleted at 11:40 UTC.
+- Removed only the two `club_journal_entry_changes` delete records for journal ref `744de6fe-f00c-44ff-8ada-5ab4829840c6` (the member line and its opening-balance-equity contra). This follows the earlier owner-requested deleted-test-line cleanup pattern; no live journal row was deleted.
+- Verified zero history rows remain for that journal ref. The separate live R193 correction (`234e2741-e243-474c-850c-a4666f988430`) still has both balanced lines and Mario's net member credit remains R193.00. No other member, transaction, fee, balance or app behaviour changed.

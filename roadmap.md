@@ -756,4 +756,6 @@
 - [x] Unfinished monthly-payment setup: once-only login prompt, Complete Now / Complete Later (keep in bell) / confirmed Cancel. Cloud state live; web preview, 15 tests and simulated desktop/phone checks pass. Real provider completion/cancellation untested; publishing pending.
 - [ ] Android monthly-payment reminder: handover sent to Daniel via Slack 21 Dec (batch also covered confirmed event reply, finished-booking cancel refusal, international currencies; Play Store description instruction sent separately); awaits Daniel’s native implementation/checks.
 - [ ] Event edit now saves unticked members as no longer invited (Willem, 21 Dec; migration 0766 live, 26 tests, rolled-back trial). Not checked on screen. CSIR Thursday Socials still has all 121 members invited: Willem to untick down to his group, or approve copying the 12 from the older Thursday Social. Publishing pending.
-- [ ] Event creator loses the Open option on his own event after confirming attendance, only Edit event shows (Willem, 21 Dec).
+- [x] Event Open clarified from screenshot: the existing card link is now larger and green, checked on the real CSIR event at desktop/phone widths.
+
+- [x] Event cards: larger green Open, coloured controls and one-date court release before start. 13 focused tests and signed-in CSIR desktop/phone picker checks pass; no real courts released, physical lights untested. Cloud rules live; web unpublished; Android handover prepared, unsent.

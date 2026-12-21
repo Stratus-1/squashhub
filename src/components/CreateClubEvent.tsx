@@ -1,5 +1,7 @@
 import { courtSlots, includedCourtSlots } from "@/lib/bookings/court-slots";
 import { invitationsToRemove } from "@/lib/events/invitation-scope";
+import { eventCourtIsReleased } from "@/lib/events/event-court-rebooking";
+import { EventCourtReleaseDialog } from "@/components/EventCourtReleaseDialog";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { lightFeeChoices, memberEventOccurrences, memberEventsPerMonth, memberMayCreateEvents, occurrenceOptions } from "@/lib/events/member-event-rules";
 import { sendWhatsApp } from "@/lib/whatsapp-send";
@@ -15,7 +17,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { CalendarPlus, CalendarDays, CalendarOff, Pause, Play, Loader2, Users, Trash2, Check, X, ChevronRight, ChevronLeft, Pencil, Info, Send, LogOut } from "lucide-react";
+import { CalendarPlus, CalendarDays, CalendarOff, Pause, Play, Loader2, Users, Trash2, Check, X, ChevronRight, ChevronLeft, Pencil, Info, Send, LogOut, LayoutGrid } from "lucide-react";
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useAuth } from "@/contexts/AuthContext";
@@ -230,6 +232,7 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
   const [deleteBookings, setDeleteBookings] = useState(true);
   // Event whose individual dates the organiser is managing (skip a week)
   const [skipEvent, setSkipEvent] = useState<any>(null);
+  const [courtReleaseEvent, setCourtReleaseEvent] = useState<any>(null);
   const [memberSearch, setMemberSearch] = useState("");
   const [guestPlayers, setGuestPlayers] = useState<EventGuestPlayer[]>([]);
 
@@ -484,18 +487,19 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
 
   // How many of each event's court slots are actually booked (spot missing bookings)
   const { data: bookingCoverage } = useQuery({
-    queryKey: ["club-event-booking-coverage", eventIds.join(",")],
+    queryKey: ["club-event-booking-coverage", clubId, eventIds.join(",")],
     queryFn: async () => {
       const out: Record<string, { booked: number; total: number }> = {};
       if (eventIds.length === 0) return out;
       const { data: insts } = await fromExt("club_event_instances")
-        .select("event_id, instance_date")
+        .select("event_id, instance_date, released_court_ids")
         .in("event_id", eventIds);
       const dates = [...new Set((insts || []).map((i: any) => i.instance_date))];
       if (dates.length === 0) return out;
       const { data: bks } = await supabase
         .from("bookings")
         .select("court_id, date, start_time")
+        .eq("club_id", clubId!)
         .in("date", dates as string[])
         .eq("status", "active");
       const key = (c: any, d: any, t: any) => `${c}|${d}|${String(t).slice(0, 5)}`;
@@ -507,6 +511,7 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
         let total = 0;
         for (const d of ds) {
           for (const c of courtIds) {
+            if (eventCourtIsReleased((insts || []).filter((i: any) => i.event_id === e.id), d, c)) continue;
             total++;
             if (booked.has(key(c, d, e.start_time))) hit++;
           }
@@ -1311,6 +1316,8 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
         const { data: removed } = await supabase
           .from("bookings")
           .update({ status: "cancelled" })
+          .eq("event_id", skipEvent.id)
+          .eq("club_id", skipEvent.club_id)
           .in("court_id", courtIds)
           .eq("date", date)
           .eq("status", "active")
@@ -1619,7 +1626,7 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
         // Recreate bookings for every UPCOMING instance date (never past dates)
         // so recurring events keep their courts blocked.
         const { data: freshInstances } = await fromExt("club_event_instances")
-          .select("instance_date")
+          .select("instance_date, released_court_ids")
           .eq("event_id", editingEventId);
         const rebookDates: string[] = (
           freshInstances?.length
@@ -1632,6 +1639,7 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
 
         for (const date of form.reserve_courts === "yes" ? rebookDates : []) {
           for (const cid of form.court_ids) {
+            if (eventCourtIsReleased(freshInstances || [], date, cid)) continue;
             rebookRows.push({
               court_id: cid,
               date,
@@ -1972,8 +1980,8 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
                     >
                       <div className="flex items-center gap-2">
                         <p className="text-sm font-medium truncate">{e.title}</p>
-                        <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-primary/40 px-2 text-[10px] font-medium text-primary">
-                          <CalendarDays className="w-3.5 h-3.5" />
+                        <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-success/60 bg-success/15 px-3 text-sm font-semibold text-success-foreground">
+                          <CalendarDays className="w-4 h-4" />
                           Open
                         </span>
                       </div>
@@ -2015,7 +2023,7 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="text-[11px] text-muted-foreground">
                       {counts ? `${counts.confirmed} confirmed · ${counts.declined} declined · ${counts.invited} pending` : "No RSVPs yet"}
 
@@ -2033,7 +2041,7 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
                       })()}
                     </div>
 
-                    <div className="flex items-center gap-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {/* Not invited, but the organiser left the event open to everyone */}
                       {myRsvpList.length === 0 && e.allow_self_join && (activeMember?.id || linkedMembers[0]?.id) && (
                         <Button
@@ -2121,46 +2129,54 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
                         <Button
                           size="icon"
                           variant="ghost"
-                          className="h-6 w-6"
+                          className="h-9 w-9 border border-warning/40 bg-warning/10 text-warning-foreground hover:bg-warning/20"
                           title="Skip a date"
+                          aria-label="Skip a date"
                           onClick={() => setSkipEvent(e)}
                         >
-                          <CalendarOff className="w-3 h-3 text-muted-foreground" />
+                          <CalendarOff className="w-4 h-4" />
+                        </Button>
+                      )}
+                      {(isCreator || isAdmin) && (
+                        <Button size="icon" variant="ghost" className="h-9 w-9 border border-primary/40 bg-primary/10 text-primary hover:bg-primary/20" title="Change courts for one date" aria-label="Change courts for one date" onClick={() => setCourtReleaseEvent(e)}>
+                          <LayoutGrid className="w-4 h-4" />
                         </Button>
                       )}
                       {(isCreator || isAdmin) && (
                         <Button
                           size="icon"
                           variant="ghost"
-                          className="h-6 w-6"
+                          className={cn("h-9 w-9 border", e.status === "paused" ? "border-success/40 bg-success/10 text-success-foreground hover:bg-success/20" : "border-warning/40 bg-warning/10 text-warning-foreground hover:bg-warning/20")}
                           title={e.status === "paused" ? "Resume this event" : "Pause this event (no invitations until you resume)"}
+                          aria-label={e.status === "paused" ? "Resume this event" : "Pause this event"}
                           disabled={pauseMutation.isPending}
                           onClick={() => pauseMutation.mutate({ eventId: e.id, pause: e.status !== "paused" })}
                         >
                           {e.status === "paused"
-                            ? <Play className="w-3 h-3 text-primary" />
-                            : <Pause className="w-3 h-3 text-muted-foreground" />}
+                            ? <Play className="w-4 h-4" />
+                            : <Pause className="w-4 h-4" />}
                         </Button>
                       )}
                       {(isCreator || isAdmin) && (
                         <Button
                           size="icon"
                           variant="ghost"
-                          className="h-6 w-6"
+                          className="h-9 w-9 border border-primary/40 bg-primary/10 text-primary hover:bg-primary/20"
                           title="Re-send invitation with the current date and time"
+                          aria-label="Re-send invitation with the current date and time"
                           disabled={resendMutation.isPending}
                           onClick={() => resendMutation.mutate(e)}
                         >
                           {resendMutation.isPending
-                            ? <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />
-                            : <Send className="w-3 h-3 text-muted-foreground" />}
+                            ? <Loader2 className="w-4 h-4 animate-spin" />
+                            : <Send className="w-4 h-4" />}
                         </Button>
                       )}
                       {(isCreator || isAdmin) && (
                         <AlertDialog onOpenChange={(o) => { if (o) setDeleteBookings(true); }}>
                           <AlertDialogTrigger asChild>
-                            <Button size="icon" variant="ghost" className="h-6 w-6">
-                              <Trash2 className="w-3 h-3 text-destructive" />
+                            <Button size="icon" variant="ghost" className="h-9 w-9 border border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/20" title="Delete event" aria-label="Delete event">
+                              <Trash2 className="w-4 h-4" />
                             </Button>
                           </AlertDialogTrigger>
                           <AlertDialogContent>
@@ -2856,6 +2872,7 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
       </Dialog>
 
       {/* Skip a single date of a repeating event */}
+      {courtReleaseEvent && <EventCourtReleaseDialog event={courtReleaseEvent} onClose={() => setCourtReleaseEvent(null)} />}
       <Dialog open={!!skipEvent} onOpenChange={(o) => { if (!o) setSkipEvent(null); }}>
         <DialogContent className="max-w-sm">
           <DialogHeader>

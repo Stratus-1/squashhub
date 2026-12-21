@@ -7734,6 +7734,7 @@ export type Database = {
           id: string
           instance_date: string
           light_fee_total: number
+          released_court_ids: number[]
           status: string
         }
         ComputedFields: never
@@ -7744,6 +7745,7 @@ export type Database = {
           id?: string
           instance_date: string
           light_fee_total?: number
+          released_court_ids?: number[]
           status?: string
         }
         Update: {
@@ -7753,6 +7755,7 @@ export type Database = {
           id?: string
           instance_date?: string
           light_fee_total?: number
+          released_court_ids?: number[]
           status?: string
         }
         Relationships: [
@@ -29619,6 +29622,10 @@ export type Database = {
           registration_id: string
         }[]
       }
+      event_court_release_options: {
+        Args: { _event_id: string }
+        Returns: Json
+      }
       event_guest_add: {
         Args: { _event_id: string; _member_id: string }
         Returns: Json
@@ -29685,6 +29692,10 @@ export type Database = {
           _instance_id: string
         }
         Returns: Json
+      }
+      event_release_courts: {
+        Args: { _booking_ids: string[]; _instance_id: string }
+        Returns: number
       }
       existing_member_code_check: {
         Args: {

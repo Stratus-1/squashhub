@@ -25,3 +25,5 @@
 - Away-club event invitations use identity-checked `my_event_invitations` / `my_event_invitation_reply`, mapping the selected owned member through the person spine to actual saved invitations; Super Admin inspection is read-only, replies are occurrence-scoped, and host RLS/finance stay unchanged. Why: players must accept away invitations without adopting another club membership or sibling identity.
 
 - Event editing diffs the checklist against the saved non-left invitations: new ticks are inserted, unticked members are removed only through organiser/admin-checked `event_invitations_remove` (series row plus today-and-later event days; past days kept), using pure `invitationsToRemove`. Why: an edit must be able to shrink the invited group without touching past attendance or letting members remove others.
+
+- One-date event court releases use the locked organiser/club-admin/platform-admin RPC and occurrence release IDs; series rebooking and revival must respect those IDs. Why: releasing a court must not change future weeks, attendance or reclaim a member’s freed slot.

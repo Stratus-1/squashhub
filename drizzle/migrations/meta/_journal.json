@@ -5370,6 +5370,20 @@
       "when": 1797873103211,
       "tag": "0766_event_invitations_remove",
       "breakpoints": true
+    },
+    {
+      "idx": 767,
+      "version": "7",
+      "when": 1797876042322,
+      "tag": "0767_event_occurrence_court_release",
+      "breakpoints": true
+    },
+    {
+      "idx": 768,
+      "version": "7",
+      "when": 1797876171623,
+      "tag": "0768_event_release_courts_alias_fix",
+      "breakpoints": true
     }
   ]
 }

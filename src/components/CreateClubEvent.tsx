@@ -403,7 +403,7 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
   const { data: rsvpData } = useQuery({
     queryKey: ["club-event-rsvps-data", eventIds.join(",")],
     queryFn: async () => {
-      if (eventIds.length === 0) return { counts: {}, confirmedNames: {}, declinedNames: {} };
+      if (eventIds.length === 0) return { counts: {}, confirmedNames: {}, declinedNames: {}, inviteeNames: {} };
       const { data, error } = await fromExt("club_event_rsvps")
         .select("event_id, status, club_member_id")
         .in("event_id", eventIds);
@@ -429,8 +429,10 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
           declinedMemberIds[r.event_id].push(r.club_member_id);
         }
       }
-      // Resolve member names for confirmed / declined attendees
-      const allMemberIds = [...new Set([...Object.values(confirmedMemberIds).flat(), ...Object.values(declinedMemberIds).flat()])];
+      // Resolve the individually selected audience as well as attendance replies.
+      const selectedEventIds = new Set(upcomingEvents.filter((e: any) => e.invite_scope === "selected").map((e: any) => e.id));
+      const selectedInvitations = (data || []).filter((r: any) => selectedEventIds.has(r.event_id) && r.status !== "left");
+      const allMemberIds = [...new Set([...Object.values(confirmedMemberIds).flat(), ...Object.values(declinedMemberIds).flat(), ...selectedInvitations.map((r: any) => r.club_member_id)])];
       const nameMap: Record<string, string> = {};
       if (allMemberIds.length > 0) {
         const { data: memberData } = await supabase
@@ -449,7 +451,13 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
       for (const [eventId, mids] of Object.entries(declinedMemberIds)) {
         declinedNames[eventId] = mids.map((mid) => nameMap[mid] || "Unknown");
       }
-      return { counts, confirmedNames, declinedNames, invitations: data || [] };
+      const inviteeNames: Record<string, string[]> = {};
+      for (const r of selectedInvitations) {
+        if (!inviteeNames[r.event_id]) inviteeNames[r.event_id] = [];
+        inviteeNames[r.event_id].push(nameMap[r.club_member_id] || "Unknown");
+      }
+      for (const names of Object.values(inviteeNames)) names.sort((a, b) => a.localeCompare(b));
+      return { counts, confirmedNames, declinedNames, inviteeNames, invitations: data || [] };
 
     },
     enabled: eventIds.length > 0,
@@ -2005,6 +2013,16 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
 
                   {e.description && (
                     <p className="text-xs text-muted-foreground line-clamp-2">{e.description}</p>
+                  )}
+
+                  {(e.invite_scope === "all" || e.invite_scope === "league" || e.invite_scope === "category" || rsvpData?.inviteeNames?.[e.id]?.length > 0) && (
+                    <div className="text-[11px] text-muted-foreground" data-testid={`event-invitees-${e.id}`}>
+                      <span className="font-medium text-foreground">Invited:</span>{" "}
+                      {e.invite_scope === "all" ? "All members"
+                        : e.invite_scope === "league" ? `Selected league${leagues?.find((l) => l.id === e.invite_scope_id)?.name ? `: ${leagues.find((l) => l.id === e.invite_scope_id)!.name}` : " members"}`
+                        : e.invite_scope === "category" ? `Selected fee category${feeCategories?.find((c) => c.id === e.invite_scope_id)?.name ? `: ${feeCategories.find((c) => c.id === e.invite_scope_id)!.name}` : " members"}`
+                        : rsvpData?.inviteeNames?.[e.id]?.join(", ")}
+                    </div>
                   )}
 
                   {/* Confirmed member names */}

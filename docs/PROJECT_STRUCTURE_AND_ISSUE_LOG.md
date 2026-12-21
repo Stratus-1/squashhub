@@ -6745,3 +6745,6 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 
 ## 21 Dec 2026 — Courts page space
 - Removed the Upcoming Games cards from Courts at Willem’s request. Date controls and the court grid remain unchanged; no booking, event or lighting rules changed. Independent Android Player unaffected.
+
+## 21 Dec 2026 — Event invited names
+- Event cards show saved non-left invitee names for Selected Members, including confirmed/declined invitees. All Members, By League and By Fee Category show compact audience labels. Existing attendance names and invitation/booking rules unchanged. Web display only.

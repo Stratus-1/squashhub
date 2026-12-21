@@ -29697,6 +29697,10 @@ export type Database = {
         Args: { _booking_ids: string[]; _instance_id: string }
         Returns: number
       }
+      event_restore_court: {
+        Args: { _court_id: number; _instance_id: string }
+        Returns: number
+      }
       existing_member_code_check: {
         Args: {
           _club_id: string

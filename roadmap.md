@@ -759,3 +759,5 @@
 - [x] Event Open clarified from screenshot: the existing card link is now larger and green, checked on the real CSIR event at desktop/phone widths.
 
 - [x] Event cards: larger green Open, coloured controls and one-date court release before start. 13 focused tests and signed-in CSIR desktop/phone picker checks pass; no real courts released, physical lights untested. Cloud rules live; web unpublished; Android handover prepared, unsent.
+
+- [x] Released courts now show Add Court by name for that date; Close replaces misleading Keep courts. 18 focused tests pass; real CSIR released Court 2 displayed desktop/phone, simulated Add refresh tested without changing real booking. Cloud rules live; web unpublished; physical lights and Android untested, handover unsent.

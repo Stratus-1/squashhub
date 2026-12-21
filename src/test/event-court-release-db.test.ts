@@ -17,9 +17,10 @@ suite("one-date event court release (isolated PostgreSQL)", () => {
   CREATE TABLE courts(id integer PRIMARY KEY,club_id uuid,name text);
   CREATE TABLE bookings(id uuid PRIMARY KEY,club_id uuid,event_id uuid,court_id integer,date date,start_time time,end_time time,status text);
   CREATE TABLE light_sessions(booking_id uuid,status text);
-  CREATE TABLE audit_events(club_id uuid,actor_user_id uuid,entity_type text,entity_id uuid,action text,before_data jsonb,after_data jsonb);`);
+  CREATE TABLE audit_events(id uuid DEFAULT gen_random_uuid(),created_at timestamptz DEFAULT clock_timestamp(),club_id uuid,actor_user_id uuid,entity_type text,entity_id uuid,action text,before_data jsonb,after_data jsonb);`);
   await sql.unsafe(readFileSync("drizzle/migrations/0767_event_occurrence_court_release.sql","utf8"));
   await sql.unsafe(readFileSync("drizzle/migrations/0768_event_release_courts_alias_fix.sql","utf8"));
+  await sql.unsafe(readFileSync("drizzle/migrations/0769_event_restore_released_court.sql","utf8"));
  });
  beforeEach(async()=>{
   await sql.unsafe("TRUNCATE bookings,club_event_instances,club_events,courts,light_sessions,audit_events");
@@ -66,5 +67,49 @@ suite("one-date event court release (isolated PostgreSQL)", () => {
   await sql`insert into bookings values(${extra},${club},${event},1,current_date+1,'18:00','19:00','active')`;
   await expect(sql`select event_release_courts(${day},ARRAY[${booking}]::uuid[])`).rejects.toThrow('all slots');
   expect((await sql`select event_release_courts(${day},ARRAY[${booking},${extra}]::uuid[]) as n`)[0].n).toBe(2);
+ });
+ it("shows and restores a released court on only that date, then permits release again",async()=>{
+  await sql`select event_release_courts(${day},ARRAY[${booking}]::uuid[])`;
+  const [options]=await sql`select event_court_release_options(${event}) as dates`;
+  expect(options.dates.find((d: any)=>d.id===day).released_courts).toEqual([{court_id:1,court_name:'Court 1'}]);
+  expect((await sql`select event_restore_court(${day},1) as n`)[0].n).toBe(1);
+  expect((await sql`select status from bookings where id=${booking}`)[0].status).toBe('active');
+  expect((await sql`select released_court_ids from club_event_instances where id=${day}`)[0].released_court_ids).toEqual([]);
+  expect((await sql`select status from bookings where id=${next}`)[0].status).toBe('active');
+  await expect(sql`select event_restore_court(${day},1)`).rejects.toThrow('not released');
+  await sql`select event_release_courts(${day},ARRAY[${booking}]::uuid[])`;
+ });
+ it("refuses another member, another date and a court never released",async()=>{
+  await sql`select event_release_courts(${day},ARRAY[${booking}]::uuid[])`;
+  await sql`select set_config('request.jwt.claim.sub',${stranger},false)`;
+  await expect(sql`select event_restore_court(${day},1)`).rejects.toThrow('Not allowed');
+  await sql`select set_config('request.jwt.claim.sub',${organiser},false)`;
+  await expect(sql`select event_restore_court(${later},1)`).rejects.toThrow('not released');
+  await expect(sql`select event_restore_court(${day},2)`).rejects.toThrow('not released');
+ });
+ it("leaves the release intact when somebody else has booked the court",async()=>{
+  await sql`select event_release_courts(${day},ARRAY[${booking}]::uuid[])`;
+  const occupied='99999999-9999-9999-9999-999999999999';
+  await sql`insert into bookings values(${occupied},${club},null,1,current_date+1,'17:30','18:30','active')`;
+  await expect(sql`select event_restore_court(${day},1)`).rejects.toThrow('already booked');
+  expect((await sql`select status from bookings where id=${booking}`)[0].status).toBe('cancelled');
+  expect((await sql`select released_court_ids from club_event_instances where id=${day}`)[0].released_court_ids).toEqual([1]);
+ });
+ it("allows adding one minute before start but refuses a started court",async()=>{
+  await sql`update club_event_instances set instance_date=(now() at time zone 'Africa/Johannesburg')::date where id=${day}`;
+  await sql`update bookings set date=(now() at time zone 'Africa/Johannesburg')::date,start_time=((now()+interval '1 minute') at time zone 'Africa/Johannesburg')::time where id=${booking}`;
+  await sql`select event_release_courts(${day},ARRAY[${booking}]::uuid[])`;
+  expect((await sql`select event_restore_court(${day},1) as n`)[0].n).toBe(1);
+  await sql`select event_release_courts(${day},ARRAY[${booking}]::uuid[])`;
+  await sql`update bookings set start_time=((now()-interval '1 second') at time zone 'Africa/Johannesburg')::time where id=${booking}`;
+  await expect(sql`select event_restore_court(${day},1)`).rejects.toThrow('before');
+ });
+ it("refuses running lights or a missing original booking",async()=>{
+  await sql`select event_release_courts(${day},ARRAY[${booking}]::uuid[])`;
+  await sql`insert into light_sessions values(${booking},'active')`;
+  await expect(sql`select event_restore_court(${day},1)`).rejects.toThrow('lights running');
+  await sql`delete from light_sessions`;
+  await sql`delete from bookings where id=${booking}`;
+  await expect(sql`select event_restore_court(${day},1)`).rejects.toThrow('could not be found');
  });
 });

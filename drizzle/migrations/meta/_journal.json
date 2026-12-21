@@ -5384,6 +5384,13 @@
       "when": 1797876171623,
       "tag": "0768_event_release_courts_alias_fix",
       "breakpoints": true
+    },
+    {
+      "idx": 769,
+      "version": "7",
+      "when": 1797876681576,
+      "tag": "0769_event_restore_released_court",
+      "breakpoints": true
     }
   ]
 }

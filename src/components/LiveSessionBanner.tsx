@@ -276,7 +276,7 @@ export function LiveSessionBanner() {
       queryClient.invalidateQueries({ queryKey: ["my-active-light-sessions"] });
       setTransferOpen(null);
     } catch (e) {
-      toast.error(errorMessage(e, "Failed to transfer"));
+      toast.error(await functionErrorMessage(e, "Could not move the lights"));
     } finally {
       setActionLoading(false);
     }

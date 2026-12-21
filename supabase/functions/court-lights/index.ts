@@ -518,7 +518,7 @@ Deno.serve(async (req) => {
     }
 
     if (sessErr || !session || !sessionAllowed) {
-      return new Response(JSON.stringify({ error: "Session not found or not active" }), {
+      return new Response(JSON.stringify({ error: "This light session has already ended. The lights are off." }), {
         status: 404,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

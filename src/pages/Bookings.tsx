@@ -2083,7 +2083,7 @@ export default function Bookings() {
       setTransferDialog(null);
       setBookingDetails(null);
     } catch (e: any) {
-      toast.error(e.message || "Failed to transfer");
+      toast.error(await functionErrorMessage(e, "Could not move the lights"));
     } finally {
       setTerminatingSession(false);
     }

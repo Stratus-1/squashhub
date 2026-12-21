@@ -8,7 +8,7 @@ import { useMemberContext } from "@/contexts/MemberContext";
 import { useClubContext } from "@/contexts/ClubContext";
 import { toast } from "sonner";
 import { format } from "date-fns";
-import { ownEventInvitations } from "@/lib/events/dashboard-visibility";
+import { eventReplyPresentation, ownEventInvitations } from "@/lib/events/dashboard-visibility";
 import { useEffect, useRef } from "react";
 
 export function PlayerEventInvitations({ memberId, eventId, instanceId, awayOnly = false, onResolved }: {
@@ -61,7 +61,9 @@ export function PlayerEventInvitations({ memberId, eventId, instanceId, awayOnly
   if (!invitations.length) return eventId ? <p className="text-xs text-muted-foreground">No upcoming invitation for your selected profile.</p> : null;
   return <div className="space-y-2" data-testid="player-event-invitations">
     {awayOnly && <p className="text-xs font-semibold">Invitations from other clubs</p>}
-    {invitations.map(i => <Card key={`${i.event_id}:${i.invitation_member_id}:${i.guest_id || "member"}`} className="p-3 space-y-2">
+    {invitations.map(i => {
+      const reply = eventReplyPresentation(i.status);
+      return <Card key={`${i.event_id}:${i.invitation_member_id}:${i.guest_id || "member"}`} className="p-3 space-y-2">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm font-semibold">{i.title}</p>
@@ -73,12 +75,13 @@ export function PlayerEventInvitations({ memberId, eventId, instanceId, awayOnly
       </div>
       {eventId && i.description && <p className="text-xs text-muted-foreground whitespace-pre-line">{i.description}</p>}
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <p className="text-xs text-muted-foreground">{i.status === "confirmed" ? "Confirmed" : i.status === "declined" ? "Declined" : "Please confirm or decline"}</p>
+        <p className="text-xs text-muted-foreground" role="status">{reply.statusLabel}</p>
         {i.can_reply ? <div className="flex gap-2">
-          <Button size="sm" variant={i.status === "confirmed" ? "default" : "outline"} disabled={respond.isPending} onClick={() => respond.mutate({ event_id: i.event_id, instance_id: i.instance_id, status: "confirmed" })}><Check className="w-3.5 h-3.5 mr-1" />Confirm</Button>
-          <Button size="sm" variant={i.status === "declined" ? "destructive" : "outline"} disabled={respond.isPending} onClick={() => respond.mutate({ event_id: i.event_id, instance_id: i.instance_id, status: "declined" })}><X className="w-3.5 h-3.5 mr-1" />Decline</Button>
+          {reply.showConfirm && <Button size="sm" variant="outline" disabled={respond.isPending} onClick={() => respond.mutate({ event_id: i.event_id, instance_id: i.instance_id, status: "confirmed" })}><Check className="w-3.5 h-3.5 mr-1" />Confirm</Button>}
+          <Button size="sm" variant={i.status === "declined" ? "destructive" : "outline"} disabled={respond.isPending} onClick={() => respond.mutate({ event_id: i.event_id, instance_id: i.instance_id, status: "declined" })}><X className="w-3.5 h-3.5 mr-1" />{reply.declineLabel}</Button>
         </div> : <p className="text-xs text-muted-foreground">Only the invited player can reply.</p>}
       </div>
-    </Card>)}
+    </Card>;
+    })}
   </div>;
 }

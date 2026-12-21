@@ -3,6 +3,17 @@ export function dashboardEventDetailPath(eventId: string): string {
   return `/events/${eventId}`;
 }
 
+/** A saved confirmation needs no second Confirm action; withdrawal stays available. */
+export function eventReplyPresentation(status: string | null | undefined) {
+  const confirmed = status === "confirmed";
+  const declined = status === "declined";
+  return {
+    statusLabel: confirmed ? "You have confirmed" : declined ? "You have declined" : "Please confirm or decline",
+    showConfirm: !confirmed,
+    declineLabel: confirmed ? "Withdraw" : "Decline",
+  };
+}
+
 /** Inspection must show the selected invitee, not the inspector's admin tools. */
 export function eventInspectionInvitationOnly(isViewingAs: boolean, selectedUserId: string | null | undefined, organiserId: string | null | undefined): boolean {
   return isViewingAs && !(selectedUserId && organiserId && selectedUserId === organiserId);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dashboardEventDetailPath, dashboardEventVisible, eventInspectionInvitationOnly, ownEventInvitations } from "@/lib/events/dashboard-visibility";
+import { dashboardEventDetailPath, dashboardEventVisible, eventInspectionInvitationOnly, eventReplyPresentation, ownEventInvitations } from "@/lib/events/dashboard-visibility";
 
 const privateEvent = { id: "social", created_by: "organiser", allow_self_join: false };
 describe("member dashboard events", () => {
@@ -53,5 +53,31 @@ describe("member dashboard events", () => {
   it("keeps an away invitation saved under the player's other club record", () => {
     const rows = [{ event_id: "doubles", instance_id: "fri", invitation_member_id: "uitsig-visitor", status: "invited" }];
     expect(ownEventInvitations(rows, "pcc-member")).toEqual(rows);
+  });
+});
+
+describe("event reply presentation", () => {
+  it("does not ask a confirmed member to confirm again, but keeps withdrawal available", () => {
+    expect(eventReplyPresentation("confirmed")).toEqual({
+      statusLabel: "You have confirmed",
+      showConfirm: false,
+      declineLabel: "Withdraw",
+    });
+  });
+
+  it("offers Confirm and Decline while the occurrence is unanswered", () => {
+    expect(eventReplyPresentation("invited")).toEqual({
+      statusLabel: "Please confirm or decline",
+      showConfirm: true,
+      declineLabel: "Decline",
+    });
+  });
+
+  it("lets a declined member change to confirmed without labelling the action Withdraw", () => {
+    expect(eventReplyPresentation("declined")).toEqual({
+      statusLabel: "You have declined",
+      showConfirm: true,
+      declineLabel: "Decline",
+    });
   });
 });

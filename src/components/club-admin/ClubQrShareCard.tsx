@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Download, FileImage, FileText, QrCode, Share2, Copy } from "lucide-react";
 import { buildClubPublicUrl } from "@/lib/club-public-url";
 import { generateClubQrPoster } from "@/lib/club-qr-poster";
+import { MemberBookingPoster } from "./MemberBookingPoster";
 
 export type QrTarget = "landing" | "apply";
 
@@ -16,6 +17,8 @@ interface Props {
   clubName: string;
   subdomain: string;
   logoUrl?: string | null;
+  posterContact?: string;
+  sameDayBooking?: boolean;
 }
 
 const TARGET_META: Record<
@@ -36,7 +39,7 @@ const TARGET_META: Record<
   },
 };
 
-export function ClubQrShareCard({ clubName, subdomain, logoUrl }: Props) {
+export function ClubQrShareCard({ clubName, subdomain, logoUrl, posterContact, sameDayBooking }: Props) {
   const [target, setTarget] = useState<QrTarget>("landing");
   const [posterLoading, setPosterLoading] = useState(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -201,6 +204,7 @@ export function ClubQrShareCard({ clubName, subdomain, logoUrl }: Props) {
           </Button>
         </div>
       </div>
+      <MemberBookingPoster key={subdomain} clubName={clubName} subdomain={subdomain} logoUrl={logoUrl} contact={posterContact} sameDay={sameDayBooking} />
     </Card>
   );
 }

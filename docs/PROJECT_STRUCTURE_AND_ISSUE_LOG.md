@@ -1,3 +1,9 @@
+## 2026-12-21 — Reusable member booking poster
+- First Club setup / Share & QR Code includes Member booking poster with editable instructions and committee contact, optional local redacted screenshot, A4/A3 and colour/black-and-white choices. Session-only editing; no settings or bookings changed.
+- Printed QR destinations always use production club subdomains; CSIR is csi.squashhub.co.za (verified HTTPS 200), not csir. Separate member landing, application, fees and official Android Google Play QR codes; fees anchor opens only the existing publicly configured fees. Android listing verified as Squash Hub Go / Stratus Software Solutions. No iOS link claimed.
+- Bold Bluetooth notice requires Bluetooth permission, proximity, supported devices and phone internet for new bookings; does not promise automatic background connection or offline reservation. Physical Android behaviour unchanged/untested; no Daniel action required for this admin-only poster tool.
+- Five new focused tests plus existing bar poster regression suite pass. Signed-in CSIR desktop/phone, all four PDF downloads and public fees link verified; all four codes decoded from every PDF. Latest build OK. No publication or distribution before owner review.
+
 ## 2026-12-18 — Mobile Club Admin ladder names squeezed out
 - Willem reported that player names could not be seen in Club Admin → Club Rankings → Ladder on a phone. The signed-in 390px Nelspruit check reproduced the first name at only 8px wide: Leagues, Move and Unrank consumed the same unwrapped row.
 - Presentation only: ladder cards may wrap below the `sm` breakpoint, with the three actions grouped right-aligned on their own full-width mobile row. Desktop remains one inline row; names, positions, ratings, affiliations, drag ordering and all save/unrank behaviour are unchanged.

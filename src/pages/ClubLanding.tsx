@@ -1,4 +1,4 @@
-import { useParams, Navigate, useSearchParams, Link } from "react-router-dom";
+import { useParams, Navigate, useSearchParams, Link, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -65,6 +65,7 @@ export default function ClubLanding({ hostClub, hostSubdomain }: ClubLandingProp
   const { subdomain } = useParams<{ subdomain: string }>();
   const { user, loading: authLoading } = useAuth();
   const [searchParams] = useSearchParams();
+  const { hash } = useLocation();
   // Signed-in admins can preview the public page with ?preview=1 — otherwise
   // signed-in users are bounced straight to their dashboard.
   const isPreview = searchParams.get("preview") === "1";
@@ -266,8 +267,8 @@ export default function ClubLanding({ hostClub, hostSubdomain }: ClubLandingProp
                 </div>
               )}
               {publicFees.length > 0 && (
-                <div className="pt-4 text-left">
-                  <Collapsible defaultOpen={false}>
+                <div id="club-fees" className="pt-4 text-left scroll-mt-8">
+                  <Collapsible key={hash === "#club-fees" ? "linked-fees" : "fees"} defaultOpen={hash === "#club-fees"}>
                     <CollapsibleTrigger asChild>
                       <button
                         type="button"

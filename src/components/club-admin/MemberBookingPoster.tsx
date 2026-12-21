@@ -1,0 +1,83 @@
+import { useMemo, useRef, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
+import { Input } from '@/components/ui/input';
+import { toast } from 'sonner';
+import { ANDROID_PLAYER_URL, POSTER_PAPER, bookingPosterSections, buildBookingPoster, defaultBookingPoster, posterClubUrl, posterDestinations } from '@/lib/member-booking-poster';
+import { deliverFile } from '@/lib/deliver-file';
+import { loadImageAsDataUrlWithSize } from '@/lib/club-qr-poster';
+
+async function qrPng(svg: SVGSVGElement) {
+  const printSvg = svg.cloneNode(true) as SVGSVGElement;
+  printSvg.setAttribute('width', '1024'); printSvg.setAttribute('height', '1024');
+  const blob = new Blob([new XMLSerializer().serializeToString(printSvg)], { type: 'image/svg+xml' });
+  const url = URL.createObjectURL(blob);
+  try { return (await loadImageAsDataUrlWithSize(url)).dataUrl; } finally { URL.revokeObjectURL(url); }
+}
+export function MemberBookingPoster({ clubName, subdomain, logoUrl, contact = '', sameDay = false }: {
+  clubName: string; subdomain: string; logoUrl?: string | null; contact?: string; sameDay?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [data, setData] = useState(() => defaultBookingPoster(clubName, subdomain, contact, sameDay));
+  const [paper, setPaper] = useState<keyof typeof POSTER_PAPER>('a3');
+  const [colour, setColour] = useState(true);
+  const [screenshot, setScreenshot] = useState<string>();
+  const [prepared, setPrepared] = useState<Blob>();
+  const [busy, setBusy] = useState(false);
+  const qrRef = useRef<SVGSVGElement>(null), androidRef = useRef<SVGSVGElement>(null);
+  const applicationRef = useRef<SVGSVGElement>(null), feesRef = useRef<SVGSVGElement>(null);
+  const url = useMemo(() => { try { return posterClubUrl(subdomain); } catch { return ''; } }, [subdomain]);
+  const change = (key: keyof typeof data, value: string | boolean) => { setData(d => ({ ...d, [key]: value })); setPrepared(undefined); };
+  const prepare = async () => {
+    setBusy(true);
+    try {
+      if (!qrRef.current || !applicationRef.current || !feesRef.current) throw new Error('QR code not ready.');
+      let logo: string | undefined;
+      if (logoUrl && colour) { try { logo = (await loadImageAsDataUrlWithSize(logoUrl)).dataUrl; } catch { toast.info('The club logo could not load. The poster will use the club name.'); } }
+      const doc = buildBookingPoster(data, paper, colour, { qr: await qrPng(qrRef.current), applicationQr: await qrPng(applicationRef.current), feesQr: await qrPng(feesRef.current), androidQr: data.mobile && androidRef.current ? await qrPng(androidRef.current) : undefined, logo, screenshot: colour ? screenshot : undefined });
+      setPrepared(doc.output('blob'));
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not prepare the poster.'); } finally { setBusy(false); }
+  };
+  return <>
+    <Button variant="outline" size="sm" disabled={!url} onClick={() => { setData(defaultBookingPoster(clubName, subdomain, contact, sameDay)); setPrepared(undefined); setScreenshot(undefined); setOpen(true); }}>Member booking poster</Button>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="max-w-5xl max-h-[92dvh] overflow-y-auto">
+        <DialogHeader><DialogTitle>Member booking poster</DialogTitle><DialogDescription>Review your club’s instructions, then prepare and download one printable page. Changes here do not change club settings.</DialogDescription></DialogHeader>
+        <div className="grid gap-5 md:grid-cols-[300px_1fr]">
+          <div className="space-y-3">
+            <fieldset><legend className="text-sm font-medium mb-1">Paper size</legend><div className="flex gap-2">{(['a4', 'a3'] as const).map(p => <Button key={p} size="sm" variant={paper === p ? 'default' : 'outline'} aria-pressed={paper === p} onClick={() => { setPaper(p); setPrepared(undefined); }}>{p.toUpperCase()}</Button>)}</div></fieldset>
+            <fieldset><legend className="text-sm font-medium mb-1">Printing</legend><div className="flex gap-2">{[true, false].map(c => <Button key={String(c)} size="sm" variant={colour === c ? 'default' : 'outline'} aria-pressed={colour === c} onClick={() => { setColour(c); setPrepared(undefined); }}>{c ? 'Colour' : 'Black-and-white'}</Button>)}</div></fieldset>
+            <div className="flex items-center gap-2"><Switch id="poster-same-day" checked={data.sameDay} onCheckedChange={v => change('sameDay', v)} /><Label htmlFor="poster-same-day">Include at-club same-day bookings</Label></div>
+            {data.sameDay && <div><Label htmlFor="poster-today">At the club today</Label><Textarea id="poster-today" maxLength={350} value={data.sameDayText} onChange={e => change('sameDayText', e.target.value)} /></div>}
+            <div><Label htmlFor="poster-booking">Web-app booking instructions</Label><Textarea id="poster-booking" maxLength={450} value={data.bookingText} onChange={e => change('bookingText', e.target.value)} /></div>
+            <div className="flex items-center gap-2"><Switch id="poster-mobile" checked={data.mobile} onCheckedChange={v => change('mobile', v)} /><Label htmlFor="poster-mobile">Include mobile apps</Label></div>
+            {data.mobile && <div><Label htmlFor="poster-mobile-text">Mobile-app instructions</Label><Textarea id="poster-mobile-text" maxLength={550} value={data.mobileText} onChange={e => change('mobileText', e.target.value)} /><p className="text-xs text-muted-foreground mt-1">Official Android link included. No iOS download link has been verified.</p></div>}
+            <div><Label htmlFor="poster-contact">Committee contact for this poster</Label><Textarea id="poster-contact" maxLength={160} value={data.contact} onChange={e => change('contact', e.target.value)} /><p className="text-xs text-muted-foreground">Check these details before printing.</p></div>
+            <div><Label htmlFor="poster-screenshot">Optional court-calendar screenshot</Label><Input id="poster-screenshot" type="file" accept="image/png,image/jpeg" onChange={async e => {
+              setPrepared(undefined); const file = e.target.files?.[0]; if (!file) { setScreenshot(undefined); return; }
+              if (file.size > 4 * 1024 * 1024) { toast.error('Choose an image smaller than 4 MB.'); return; }
+              const imageUrl = URL.createObjectURL(file); try { setScreenshot((await loadImageAsDataUrlWithSize(imageUrl)).dataUrl); } catch { toast.error('Could not read this image.'); } finally { URL.revokeObjectURL(imageUrl); }
+            }} /><p className="text-xs text-muted-foreground">Use only a redacted or example calendar with no member details. Images are not uploaded. Omitted for black-and-white printing.</p></div>
+            <Button onClick={prepare} disabled={busy} className="w-full">{busy ? 'Preparing…' : 'Prepare PDF'}</Button>
+            {prepared && <Button className="w-full" onClick={() => deliverFile(prepared, `${subdomain}-member-booking-${paper}-${colour ? 'colour' : 'black-and-white'}.pdf`)}>Download PDF</Button>}
+          </div>
+          <article data-testid="booking-poster-preview" className="bg-white text-[#222222] border shadow-sm p-5 sm:p-7 self-start" style={{ aspectRatio: '210 / 297', color: colour ? '#1E3A5F' : '#111111' }}>
+            <div className="flex gap-3 items-center mb-5">{logoUrl && colour && <img src={logoUrl} alt="Club logo" className="h-10 w-10 object-contain" />}<h2 className="font-bold text-lg">{clubName}</h2></div>
+            <h3 className="text-2xl sm:text-3xl font-black tracking-tight">BOOK YOUR COURT<br /><span className="text-xl">WITH SQUASHHUB</span></h3>
+            <div className="my-4 border-t-4" style={{ borderColor: colour ? '#D4A03A' : '#555555' }} />
+            <div className="grid grid-cols-[1fr_115px] gap-4">
+              <div className="space-y-4">{bookingPosterSections(data).map((section, i) => <section key={section.title}><h4 className="font-bold text-sm mb-1">{i + 1} {section.title}</h4><p className={`text-xs leading-relaxed text-[#222222] whitespace-pre-wrap ${'bold' in section ? 'font-bold' : ''}`}>{section.text}</p></section>)}</div>
+              <aside className="space-y-3">{posterDestinations(subdomain).map((destination, i) => <div key={destination.label}><QRCodeSVG value={destination.url} size={96} marginSize={4} level="M" fgColor="#000000" ref={[qrRef, applicationRef, feesRef][i]} /><p className="font-bold text-[10px] mt-1">{destination.label}</p></div>)}{data.mobile && <div><QRCodeSVG value={ANDROID_PLAYER_URL} size={96} marginSize={4} level="M" fgColor="#000000" ref={androidRef} /><p className="text-[10px] font-bold mt-1">ANDROID / GOOGLE PLAY</p><p className="text-xs">Squash Hub Go</p></div>}</aside>
+            </div>
+            {screenshot && colour && <img src={screenshot} alt="Example court calendar" className="mt-3 max-h-20 max-w-[180px] object-contain" />}
+            <footer className="mt-5 border-t pt-3"><h4 className="text-xs font-bold">QUESTIONS? CONTACT YOUR CLUB COMMITTEE</h4><p className="text-xs mt-1 whitespace-pre-wrap">{data.contact.trim() || 'Please ask your club committee for help.'}</p><p className="text-[10px] mt-3 break-all">Powered by SquashHub | {url}</p></footer>
+          </article>
+        </div>
+      </DialogContent>
+    </Dialog>
+  </>;
+}

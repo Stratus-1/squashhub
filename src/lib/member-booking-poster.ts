@@ -56,9 +56,21 @@ export function buildBookingPoster(data: BookingPosterData, paper: keyof typeof 
   doc.setDrawColor(amber); doc.setLineWidth(1.4 * scale); doc.line(16 * scale, 58 * scale, 194 * scale, 58 * scale);
   let y = 70;
   bookingPosterSections(data).forEach((section, i) => {
+    const hasPicture = section.title === 'At the club today' && colour && !!media.screenshot;
+    const sectionY = y;
     doc.setTextColor(navy);
     y += text(`${i + 1}  ${section.title}`, 16, y, 12, 178, true) + 3;
-    doc.setTextColor('#222222'); y += text(section.text, 16, y, 9.5, 178, 'bold' in section, 'justify') + 7;
+    doc.setTextColor('#222222'); y += text(section.text, 16, y, 9.5, hasPicture ? 110 : 178, 'bold' in section, 'justify') + 7;
+    if (hasPicture) {
+      const boxX = 134, boxY = sectionY - 4, boxWidth = 60, boxHeight = 34;
+      doc.setDrawColor('#CCCCCC'); doc.setLineWidth(.3 * scale);
+      doc.roundedRect(boxX * scale, boxY * scale, boxWidth * scale, boxHeight * scale, 1 * scale, 1 * scale);
+      const image = doc.getImageProperties(media.screenshot!);
+      const ratio = Math.min((boxWidth - 4) / image.width, (boxHeight - 4) / image.height);
+      const width = image.width * ratio, height = image.height * ratio;
+      doc.addImage(media.screenshot!, 'PNG', (boxX + (boxWidth - width) / 2) * scale, (boxY + (boxHeight - height) / 2) * scale, width * scale, height * scale, undefined, 'FAST');
+      y = Math.max(y, boxY + boxHeight + 7);
+    }
   });
   if (data.courtDisplayUrl && !media.courtQr) throw new Error('The PitchUp and Play QR code is not ready.');
   const codes = [media.qr, media.applicationQr, media.feesQr, ...(data.courtDisplayUrl ? [media.courtQr] : []), media.androidQr];
@@ -71,8 +83,7 @@ export function buildBookingPoster(data: BookingPosterData, paper: keyof typeof 
     doc.setTextColor(navy); text(destination.label, center, 254, 8, columnWidth - 4, true, 'center');
     doc.link((center - columnWidth / 2) * scale, 216 * scale, columnWidth * scale, 46 * scale, { url: destination.url });
   });
-  if (media.screenshot) doc.addImage(media.screenshot, 'PNG', 16 * scale, y * scale, 44 * scale, 25 * scale, undefined, 'FAST');
-  if (y + (media.screenshot ? 25 : 0) > 210) throw new Error('The wording is too long for one page. Shorten the instructions and try again.');
+  if (y > 210) throw new Error('The wording is too long for one page. Shorten the instructions and try again.');
   doc.setDrawColor(amber); doc.setLineWidth(.4 * scale); doc.line(16 * scale, 267 * scale, 194 * scale, 267 * scale);
   doc.setTextColor(navy); text('QUESTIONS? CONTACT YOUR CLUB COMMITTEE', 16, 276, 10, 178, true);
   const contactHeight = text(data.contact.trim() || 'Please ask your club committee for help.', 16, 283, 9, 178, false, 'justify');

@@ -6721,3 +6721,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ## 21 Dec 2026 — Lost-connection notice points to the Android app
 - Willem: when lights or the door lose their connection, the home page notice must open with "Please open your SquashHub Android app and enable Bluetooth to continue with normal light and door controls." plus the Play Store link, above the per-device lines.
 - `androidBluetoothPrompt` in `src/lib/offline-devices.ts`, rendered first in the `DashboardDeviceControls` alert; Play link constant moved to `src/lib/android-player.ts` (poster re-exports it). Presentation only; connection detection and Bluetooth behaviour unchanged. Tests plus simulated desktop/phone check pass; preview only.
+
+## 21 Dec 2026 — Older Android notes reviewed for a follow-up batch
+- Willem asked which of five older Android notes are member-facing versus admin-only. Reviewed against the log and the 15-item list of 21 Dec (none of the five were in it): new-booking defaults and solo/visitor light-fee wording need Android changes; Bluetooth address autofill (web admin) and Uitsig play-by 8 Jan (live data) are checks only; international registration needs nothing.
+- Draft in `docs/ANDROID_OLDER_NOTES_BATCH_HANDOVER.md`, not sent; awaits Willem's go-ahead. No app code changed.

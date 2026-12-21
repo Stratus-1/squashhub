@@ -1,3 +1,7 @@
+## 2026-12-21 — Member booking poster layout refinement
+- Four QR codes now share one bottom row with centred labels; instructions and committee contact are justified. Existing SquashHub logo appears at top right, including greyscale for black-and-white PDFs.
+- Checked signed-in CSIR preview and all four A4/A3 colour/black-and-white downloads; each remains one page with four decoded QR codes. Visual inspection found no clipping or overlapping text. All 24 focused poster tests pass; no booking, device or Android behaviour changed. Still awaiting owner review before publication.
+
 ## 2026-12-21 — Reusable member booking poster
 - First Club setup / Share & QR Code includes Member booking poster with editable instructions and committee contact, optional local redacted screenshot, A4/A3 and colour/black-and-white choices. Session-only editing; no settings or bookings changed.
 - Printed QR destinations always use production club subdomains; CSIR is csi.squashhub.co.za (verified HTTPS 200), not csir. Separate member landing, application, fees and official Android Google Play QR codes; fees anchor opens only the existing publicly configured fees. Android listing verified as Squash Hub Go / Stratus Software Solutions. No iOS link claimed.

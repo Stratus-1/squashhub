@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { ANDROID_PLAYER_URL, POSTER_PAPER, bookingPosterSections, buildBookingPoster, defaultBookingPoster, posterClubUrl, posterDestinations } from '@/lib/member-booking-poster';
 import { deliverFile } from '@/lib/deliver-file';
 import { loadImageAsDataUrlWithSize } from '@/lib/club-qr-poster';
+import squashHubLogo from '@/assets/shub-logo-full.png';
 
 async function qrPng(svg: SVGSVGElement) {
   const printSvg = svg.cloneNode(true) as SVGSVGElement;
@@ -38,7 +39,10 @@ export function MemberBookingPoster({ clubName, subdomain, logoUrl, contact = ''
       if (!qrRef.current || !applicationRef.current || !feesRef.current) throw new Error('QR code not ready.');
       let logo: string | undefined;
       if (logoUrl && colour) { try { logo = (await loadImageAsDataUrlWithSize(logoUrl)).dataUrl; } catch { toast.info('The club logo could not load. The poster will use the club name.'); } }
-      const doc = buildBookingPoster(data, paper, colour, { qr: await qrPng(qrRef.current), applicationQr: await qrPng(applicationRef.current), feesQr: await qrPng(feesRef.current), androidQr: data.mobile && androidRef.current ? await qrPng(androidRef.current) : undefined, logo, screenshot: colour ? screenshot : undefined });
+      const brandImage = new Image(); brandImage.src = squashHubLogo; await brandImage.decode();
+      const canvas = document.createElement('canvas'); canvas.width = brandImage.naturalWidth; canvas.height = brandImage.naturalHeight;
+      const ctx = canvas.getContext('2d')!; if (!colour) ctx.filter = 'grayscale(1)'; ctx.drawImage(brandImage, 0, 0);
+      const doc = buildBookingPoster(data, paper, colour, { qr: await qrPng(qrRef.current), applicationQr: await qrPng(applicationRef.current), feesQr: await qrPng(feesRef.current), androidQr: data.mobile && androidRef.current ? await qrPng(androidRef.current) : undefined, logo, brandLogo: canvas.toDataURL('image/png'), screenshot: colour ? screenshot : undefined });
       setPrepared(doc.output('blob'));
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not prepare the poster.'); } finally { setBusy(false); }
   };
@@ -66,15 +70,13 @@ export function MemberBookingPoster({ clubName, subdomain, logoUrl, contact = ''
             {prepared && <Button className="w-full" onClick={() => deliverFile(prepared, `${subdomain}-member-booking-${paper}-${colour ? 'colour' : 'black-and-white'}.pdf`)}>Download PDF</Button>}
           </div>
           <article data-testid="booking-poster-preview" className="bg-white text-[#222222] border shadow-sm p-5 sm:p-7 self-start" style={{ aspectRatio: '210 / 297', color: colour ? '#1E3A5F' : '#111111' }}>
-            <div className="flex gap-3 items-center mb-5">{logoUrl && colour && <img src={logoUrl} alt="Club logo" className="h-10 w-10 object-contain" />}<h2 className="font-bold text-lg">{clubName}</h2></div>
+            <div className="flex gap-3 items-center justify-between mb-5"><div className="flex gap-3 items-center min-w-0">{logoUrl && colour && <img src={logoUrl} alt="Club logo" className="h-10 w-10 object-contain" />}<h2 className="font-bold text-lg">{clubName}</h2></div><img src={squashHubLogo} alt="SquashHub logo" className="w-[30%] object-contain" style={{ filter: colour ? undefined : 'grayscale(1)' }} /></div>
             <h3 className="text-2xl sm:text-3xl font-black tracking-tight">BOOK YOUR COURT<br /><span className="text-xl">WITH SQUASHHUB</span></h3>
             <div className="my-4 border-t-4" style={{ borderColor: colour ? '#D4A03A' : '#555555' }} />
-            <div className="grid grid-cols-[1fr_115px] gap-4">
-              <div className="space-y-4">{bookingPosterSections(data).map((section, i) => <section key={section.title}><h4 className="font-bold text-sm mb-1">{i + 1} {section.title}</h4><p className={`text-xs leading-relaxed text-[#222222] whitespace-pre-wrap ${'bold' in section ? 'font-bold' : ''}`}>{section.text}</p></section>)}</div>
-              <aside className="space-y-3">{posterDestinations(subdomain).map((destination, i) => <div key={destination.label}><QRCodeSVG value={destination.url} size={96} marginSize={4} level="M" fgColor="#000000" ref={[qrRef, applicationRef, feesRef][i]} /><p className="font-bold text-[10px] mt-1">{destination.label}</p></div>)}{data.mobile && <div><QRCodeSVG value={ANDROID_PLAYER_URL} size={96} marginSize={4} level="M" fgColor="#000000" ref={androidRef} /><p className="text-[10px] font-bold mt-1">ANDROID / GOOGLE PLAY</p><p className="text-xs">Squash Hub Go</p></div>}</aside>
-            </div>
+            <div className="space-y-4">{bookingPosterSections(data).map((section, i) => <section key={section.title}><h4 className="font-bold text-sm mb-1">{i + 1} {section.title}</h4><p className={`text-xs leading-relaxed text-justify text-[#222222] whitespace-pre-wrap ${'bold' in section ? 'font-bold' : ''}`}>{section.text}</p></section>)}</div>
             {screenshot && colour && <img src={screenshot} alt="Example court calendar" className="mt-3 max-h-20 max-w-[180px] object-contain" />}
-            <footer className="mt-5 border-t pt-3"><h4 className="text-xs font-bold">QUESTIONS? CONTACT YOUR CLUB COMMITTEE</h4><p className="text-xs mt-1 whitespace-pre-wrap">{data.contact.trim() || 'Please ask your club committee for help.'}</p><p className="text-[10px] mt-3 break-all">Powered by SquashHub | {url}</p></footer>
+            <aside data-testid="poster-qr-row" className={`grid ${data.mobile ? 'grid-cols-4' : 'grid-cols-3'} gap-2 mt-5 text-center`}>{posterDestinations(subdomain).map((destination, i) => <div key={destination.label} className="min-w-0 flex flex-col items-center"><QRCodeSVG value={destination.url} size={96} style={{ width: '100%', maxWidth: 96, height: 'auto' }} marginSize={4} level="M" fgColor="#000000" ref={[qrRef, applicationRef, feesRef][i]} /><p className="font-bold text-[10px] mt-1">{destination.label}</p></div>)}{data.mobile && <div className="min-w-0 flex flex-col items-center"><QRCodeSVG value={ANDROID_PLAYER_URL} size={96} style={{ width: '100%', maxWidth: 96, height: 'auto' }} marginSize={4} level="M" fgColor="#000000" ref={androidRef} /><p className="text-[10px] font-bold mt-1">ANDROID / GOOGLE PLAY</p><p className="text-[10px]">Squash Hub Go</p></div>}</aside>
+            <footer className="mt-5 border-t pt-3"><h4 className="text-xs font-bold">QUESTIONS? CONTACT YOUR CLUB COMMITTEE</h4><p className="text-xs text-justify mt-1 whitespace-pre-wrap">{data.contact.trim() || 'Please ask your club committee for help.'}</p><p className="text-[10px] mt-3 break-all">Powered by SquashHub | {url}</p></footer>
           </article>
         </div>
       </DialogContent>

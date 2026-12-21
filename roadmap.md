@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Prepared UNAPPLIED docs/sql/booking_hours_no_midnight_wrap.sql: two existing RPCs, three guarded expressions, 16 isolated SQL tests passed. No production data/functions or web UI changed. Deployment awaits explicit authorisation; Android/physical midnight paths untested.
 - [x] Latest Events/Courts follow-up sent as one owner-approved Slack DM to Daniel: invitation edits/self-join, card clarity/invitee names, one-date court release/restore, Courts display and fallback notice. Slack confirmed delivery; Android applicability, implementation and physical-device checks await Daniel.
 - [x] Lost-connection notice on the home page now opens with the Android app + Bluetooth message and Play Store link, above the court/door lines. Tests and simulated desktop/phone check pass; real outage not observed; preview only.
 - [x] Confirmed event replies no longer show a second Confirm action: the PWA says "You have confirmed" and keeps Withdraw for changed plans; unanswered/declined replies retain their existing choices. Android handover sent to Daniel via Slack 21 Dec; native implementation/device checks pending Daniel.

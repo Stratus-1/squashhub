@@ -5363,6 +5363,13 @@
       "when": 1797864649930,
       "tag": "0765_monthly_reminders_in_app_only",
       "breakpoints": true
+    },
+    {
+      "idx": 766,
+      "version": "7",
+      "when": 1797873103211,
+      "tag": "0766_event_invitations_remove",
+      "breakpoints": true
     }
   ]
 }

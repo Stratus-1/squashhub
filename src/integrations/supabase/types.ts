@@ -29672,6 +29672,10 @@ export type Database = {
         Args: { p_response?: string; p_subdomain?: string; p_token: string }
         Returns: Json
       }
+      event_invitations_remove: {
+        Args: { _event_id: string; _member_ids: string[] }
+        Returns: number
+      }
       event_lights_attendance: { Args: { _instance_id: string }; Returns: Json }
       event_lights_pending: { Args: { _club_id: string }; Returns: Json }
       event_lights_settle: {

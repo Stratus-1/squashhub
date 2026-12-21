@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventInvitationScope, isOccurrenceInvitation } from "@/lib/events/invitation-scope";
+import { eventInvitationScope, invitationsToRemove, isOccurrenceInvitation } from "@/lib/events/invitation-scope";
 
 describe("weekly event invitations", () => {
   it("addresses each week's own attendance rather than a prior series answer", () => {
@@ -13,5 +13,18 @@ describe("weekly event invitations", () => {
     expect(isOccurrenceInvitation({ type: "reminder", data: { event_id: "social", instance_id: "oct-29", kind: "event_instance_reminder" } })).toBe(true);
     expect(isOccurrenceInvitation({ type: "reminder", data: { event_id: "social", instance_id: "oct-29", kind: "event_instance_reminder", rsvp_status: "confirmed" } })).toBe(false);
     expect(isOccurrenceInvitation({ type: "reminder", data: { event_id: "social" } })).toBe(false);
+  });
+});
+describe("unticking invited members when editing an event", () => {
+  it("removes saved invitations the organiser unticked", () => {
+    expect(invitationsToRemove("selected", ["a", "b", "c"], ["a"])).toEqual(["b", "c"]);
+  });
+  it("never removes the organiser", () => {
+    expect(invitationsToRemove("selected", ["me", "b"], ["x"], ["me"])).toEqual(["b"]);
+  });
+  it("removes nobody for all-member events, an empty checklist or an unloaded list", () => {
+    expect(invitationsToRemove("all", ["a", "b"], ["a"])).toEqual([]);
+    expect(invitationsToRemove("selected", ["a", "b"], [])).toEqual([]);
+    expect(invitationsToRemove("selected", null, ["a"])).toEqual([]);
   });
 });

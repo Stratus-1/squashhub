@@ -1,4 +1,5 @@
 import { courtSlots, includedCourtSlots } from "@/lib/bookings/court-slots";
+import { invitationsToRemove } from "@/lib/events/invitation-scope";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { lightFeeChoices, memberEventOccurrences, memberEventsPerMonth, memberMayCreateEvents, occurrenceOptions } from "@/lib/events/member-event-rules";
 import { sendWhatsApp } from "@/lib/whatsapp-send";
@@ -223,6 +224,8 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
   // True right after loading a saved event, so the automatic "tick everyone in
   // this league/category" helpers don't overwrite the saved guest list.
   const skipScopePretick = useRef(false);
+  // Invitations saved on the event being edited; null until they have loaded.
+  const savedInviteeIds = useRef<string[] | null>(null);
   const [step, setStep] = useState(1);
   const [deleteBookings, setDeleteBookings] = useState(true);
   // Event whose individual dates the organiser is managing (skip a week)
@@ -1355,6 +1358,7 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
     const courtIds = (e.club_event_courts || []).map((c: any) => c.court_id);
     // Don't let the scope pre-tick effects wipe the saved guest list.
     skipScopePretick.current = true;
+    savedInviteeIds.current = null;
     setEditingEventId(e.id);
     setForm({
       title: e.title || "",
@@ -1392,9 +1396,11 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
     // different group.
     try {
       const { data: rsvps } = await fromExt("club_event_rsvps")
-        .select("club_member_id")
+        .select("club_member_id, status")
         .eq("event_id", e.id);
-      const ids: string[] = Array.from(new Set(((rsvps || []) as any[]).map((r: any) => String(r.club_member_id))));
+      // Members who left the group are not invited, so they are not ticked.
+      const ids: string[] = Array.from(new Set(((rsvps || []) as any[]).filter((r: any) => r.status !== "left").map((r: any) => String(r.club_member_id))));
+      savedInviteeIds.current = ids;
       if (ids.length > 0) {
         setForm((f) => ({ ...f, selected_member_ids: ids, booking_member_ids: ids }));
       }
@@ -1466,10 +1472,18 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
         toast.warning("The players from other clubs could not be updated.");
       }
 
-      // Add anyone newly ticked on the guest list. Existing invitations and
-      // their answers are left untouched.
+      // Add anyone newly ticked on the guest list and take off anyone unticked.
+      // Invitations that stay ticked keep their answers.
       try {
         const wanted = await getInviteeIds();
+        const unticked = invitationsToRemove(form.invite_scope, savedInviteeIds.current, form.selected_member_ids, activeMember?.id ? [activeMember.id] : []);
+        if (unticked.length > 0) {
+          const { error: removeErr } = await supabase.rpc("event_invitations_remove", { _event_id: editingEventId, _member_ids: unticked });
+          if (removeErr) {
+            console.warn("[CreateClubEvent] could not remove unticked invitations:", removeErr);
+            toast.warning("The members you unticked could not be removed from the invitation list. Please try again.");
+          }
+        }
         if (wanted.length > 0) {
           const { data: existingRsvps } = await fromExt("club_event_rsvps")
             .select("club_member_id")
@@ -2620,6 +2634,17 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
                       ? `Category members (${form.selected_member_ids.length} selected — untick to exclude)`
                       : `Select Members (${form.selected_member_ids.length} selected)`}
                   </Label>
+                  {form.selected_member_ids.length > 1 && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-6 text-[11px] px-2"
+                      onClick={() => setForm((f) => ({ ...f, selected_member_ids: f.selected_member_ids.filter((id) => id === activeMember?.id || guestPlayers.some((g) => g.memberId === id)) }))}
+                    >
+                      Untick all
+                    </Button>
+                  )}
                   <Input
                     value={memberSearch}
                     onChange={(e) => setMemberSearch(e.target.value)}

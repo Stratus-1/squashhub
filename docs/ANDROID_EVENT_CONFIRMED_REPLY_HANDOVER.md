@@ -1,4 +1,4 @@
-# Confirmed event reply — Daniel handover (not sent)
+# Confirmed event reply — Daniel handover
 
 Willem asked that a member who has already confirmed an event day is not asked to confirm again. The PWA event card now says **You have confirmed**, removes **Confirm**, and retains **Withdraw** so the member can still change plans.
 
@@ -11,4 +11,6 @@ Willem asked that a member who has already confirmed an event day is not asked t
 
 ## Status and checks
 
-Website/PWA presentation is preview-only and unpublished. Focused reply-state and notification regressions pass; simulated signed-in browser verification covers confirmed, unanswered and declined states without saving a real reply. No native Player source, physical Android device or real member reply was changed or tested here. Collect with the next consolidated batch; do not send before Willem authorises it.
+Website/PWA presentation is preview-only and unpublished. Focused reply-state and notification regressions pass; simulated signed-in browser verification covers confirmed, unanswered and declined states without saving a real reply. No native Player source, physical Android device or real member reply was changed or tested here.
+
+Sent to Daniel via Willem’s Slack on 21 December 2026 in the consolidated batch Willem authorised; Slack confirmed delivery. Native implementation and device checks remain pending.

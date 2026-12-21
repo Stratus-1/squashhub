@@ -1,6 +1,6 @@
 # Android Player handover — finished bookings can no longer be cancelled
 
-Prepared 19 Dec 2026. Not yet sent.
+Prepared 19 Dec 2026. Sent to Daniel via Willem’s Slack on 21 December 2026 in the consolidated batch Willem authorised; Slack confirmed delivery. Native implementation and device checks remain pending.
 
 ## What changed
 

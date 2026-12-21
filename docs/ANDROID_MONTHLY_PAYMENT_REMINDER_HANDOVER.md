@@ -1,4 +1,4 @@
-# Monthly-payment setup reminder — Daniel handover (not sent)
+# Monthly-payment setup reminder — Daniel handover
 
 Willem requested a once-only in-app login prompt for members who started monthly payments but did not complete provider authorisation. Choices: **Complete Now**, **Complete Later**, **Cancel**.
 
@@ -8,4 +8,6 @@ Willem requested a once-only in-app login prompt for members who started monthly
 - Cancel asks for confirmation and calls existing `stitch-cancel-mandate` / `payfast-cancel-mandate` with `mandate_id`; only close on successful cancellation. Show returned error details on failure. Never cancel membership or change invoices.
 - Completion/cancellation status updates silence the monthly_setup notice (`monthly_setup_resolved=true`, `app_silent=true`). Pending reminders are in-app only, with email/push suppressed.
 
-Status: Cloud RPC/state/trigger live; website UI preview only, not published. Fifteen focused tests and simulated desktop/phone-browser prompt/bell checks passed; actual pending-member first-login insertion and real provider completion/cancellation untested. No native source or physical Android/iOS check here. Collect with the next batch; do not send before Willem authorises the consolidated list.
+Status: Cloud RPC/state/trigger live; website UI preview only, not published. Fifteen focused tests and simulated desktop/phone-browser prompt/bell checks passed; actual pending-member first-login insertion and real provider completion/cancellation untested. No native source or physical Android/iOS check here.
+
+Sent to Daniel via Willem’s Slack on 21 December 2026 in the consolidated batch Willem authorised; Slack confirmed delivery. Native implementation and device checks remain pending.

@@ -18260,6 +18260,43 @@ export type Database = {
           },
         ]
       }
+      monthly_setup_reminders: {
+        Row: {
+          created_at: string
+          mandate_id: string
+          notification_id: string | null
+          prompt_shown_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          mandate_id: string
+          notification_id?: string | null
+          prompt_shown_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          mandate_id?: string
+          notification_id?: string | null
+          prompt_shown_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "monthly_setup_reminders_mandate_id_fkey"
+            columns: ["mandate_id"]
+            isOneToOne: true
+            referencedRelation: "stitch_mandates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "monthly_setup_reminders_notification_id_fkey"
+            columns: ["notification_id"]
+            isOneToOne: false
+            referencedRelation: "notifications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       national_body_fee_schedule: {
         Row: {
           active: boolean
@@ -31531,6 +31568,10 @@ export type Database = {
           p_side_b_points: number
           p_sync_secret: string
         }
+        Returns: Json
+      }
+      monthly_setup_reminder_sync: {
+        Args: { p_member_id: string }
         Returns: Json
       }
       move_player_to_league_pool: {

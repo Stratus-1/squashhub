@@ -1,3 +1,4 @@
+import { MonthlySetupReminder } from "@/components/MonthlySetupReminder";
 import { useEffect, useState, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -78,6 +79,7 @@ export function NotificationActionModal() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [monthlyOpen, setMonthlyOpen] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [dismissed, setDismissed] = useState(false);
 
@@ -206,6 +208,7 @@ export function NotificationActionModal() {
   // Older ones remain accessible via the bell.
   const PERSISTENT_FRESH_MS = 3 * 24 * 60 * 60 * 1000;
   const notifications = (unreadNotifications || []).filter((n) => {
+    if (n.type === "monthly_setup") return false;
     if (!isPersistentInvite(n)) return true;
     const age = Date.now() - new Date(n.created_at).getTime();
     return age <= PERSISTENT_FRESH_MS;
@@ -268,13 +271,15 @@ export function NotificationActionModal() {
   }, [notifications, markRead]);
 
 
-  if (!user || total === 0) return null;
+  if (!user) return null;
 
   const Icon = current ? (iconMap[current.type] || Bell) : Bell;
 
   return (
+    <>
+    <MonthlySetupReminder onOpenChange={setMonthlyOpen} />
     <Dialog
-      open={open}
+      open={total > 0 && open && !monthlyOpen}
       onOpenChange={(v) => {
         if (!v && current && isOneTimeFeatureUpdate(current)) {
           void handleDismiss();
@@ -449,5 +454,6 @@ export function NotificationActionModal() {
         )}
       </DialogContent>
     </Dialog>
+    </>
   );
 }

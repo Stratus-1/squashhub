@@ -1,3 +1,4 @@
+import { MonthlySetupActions } from "@/components/MonthlySetupReminder";
 import { useMemo, useState } from "react";
 import type { ComponentProps } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -8,7 +9,7 @@ import { useUnreadNotificationsCount } from "@/hooks/use-data";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { getNotificationNavigation } from "@/lib/notification-navigation";
+import { getNotificationNavigation, prioritizeMonthlySetupReminders } from "@/lib/notification-navigation";
 import { isTournamentInviteNotification } from "@/components/TournamentInviteActions";
 import { cn } from "@/lib/utils";
 import { Bell, Calendar, CheckCircle, Loader2, Swords, Trophy, Trash2 } from "lucide-react";
@@ -64,7 +65,7 @@ export function NotificationsDropdown({
     queryFn: async () => {
       if (!user?.id) return [] as NotificationRow[];
 
-      const [memberResult, legacyResult] = await Promise.all([
+      const [memberResult, legacyResult, monthlyResult] = await Promise.all([
         linkedMemberIds.length > 0
           ? supabase
               .from("notifications")
@@ -81,15 +82,20 @@ export function NotificationsDropdown({
           .or("data->>app_silent.is.null,data->>app_silent.eq.false")
           .order("created_at", { ascending: false })
           .limit(15),
+        supabase.from("notifications").select("*").eq("user_id", user.id)
+          .eq("type", "monthly_setup")
+          .or("data->>app_silent.is.null,data->>app_silent.eq.false")
+          .order("created_at", { ascending: false }).limit(50),
       ]);
 
       if (memberResult.error) throw memberResult.error;
       if (legacyResult.error) throw legacyResult.error;
+      if (monthlyResult.error) throw monthlyResult.error;
 
-      return [...(memberResult.data || []), ...(legacyResult.data || [])]
+      return prioritizeMonthlySetupReminders([...(memberResult.data || []), ...(legacyResult.data || []), ...(monthlyResult.data || [])]
         .filter((notification, index, all) => all.findIndex((item) => item.id === notification.id) === index)
         .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-        .slice(0, 15) as NotificationRow[];
+         , 15) as NotificationRow[];
     },
     enabled: canLoad && open,
   });
@@ -234,6 +240,9 @@ export function NotificationsDropdown({
                       <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
                         {notif.message}
                       </p>
+                      {notif.type === "monthly_setup" && typeof notif.data?.mandate_id === "string" && !notif.data?.monthly_setup_resolved && (
+                        <div className="mt-2"><MonthlySetupActions reminder={{ id: notif.id, mandate_id: notif.data.mandate_id }} onDone={() => setOpen(false)} /></div>
+                      )}
                       {Array.isArray((notif as any).data?.actions) && (notif as any).data.actions.length > 0 && (
                         <div className="mt-1.5 flex flex-wrap gap-1.5">
                           {((notif as any).data.actions as Array<{ kind: string; label: string; url: string }>).map((a) => (

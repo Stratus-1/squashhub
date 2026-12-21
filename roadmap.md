@@ -750,3 +750,6 @@
 - [x] Court grid event name (Willem, 21 Dec): club events show "Event name – Event" without the club name; display only, saved booking names unchanged. 21 tests pass, preview only, not checked on a signed-in grid.
 - [x] Tournament link created automatically with a new tournament (Willem, 21 Dec; migration 0762 live). Existing tournaments untouched (older ones keep the one Enable button); a real tournament creation was not exercised. Read-only `tournament_member_links` live for the Player app.
 - [ ] Android Player consolidated change list (15 items: Home, Courts calendar, Events, Play tab, lights/Bluetooth) sent to Daniel via Willem's Slack 21 Dec; native implementation, release and real-device checks pending Daniel. Open on our side if Daniel asks: SportyHQ rankings, pyramid layout and league result totals for the Player app.
+
+- [x] Unfinished monthly-payment setup: once-only login prompt, Complete Now / Complete Later (keep in bell) / confirmed Cancel. Cloud state live; web preview, 15 tests and simulated desktop/phone checks pass. Real provider completion/cancellation untested; publishing pending.
+- [ ] Android monthly-payment reminder: handover prepared, waits for Willem’s consolidated-batch send approval and Daniel’s native implementation/checks.

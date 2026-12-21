@@ -1,9 +1,10 @@
+import { MonthlySetupActions } from "@/components/MonthlySetupReminder";
 import { notificationActions, messageWithoutActionLinks } from "@/lib/notification-actions";
 import { Card } from "@/components/ui/card";
 import { Bell, Swords, Calendar, Trophy, CheckCircle, Loader2, Trash2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { getNotificationNavigation } from "@/lib/notification-navigation";
+import { getNotificationNavigation, prioritizeMonthlySetupReminders } from "@/lib/notification-navigation";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMemberContext } from "@/contexts/MemberContext";
@@ -87,7 +88,7 @@ export default function Notifications() {
     queryFn: async () => {
       if (!user?.id) return [];
 
-      const [memberResult, legacyResult] = await Promise.all([
+      const [memberResult, legacyResult, monthlyResult] = await Promise.all([
         linkedMemberIds.length > 0
           ? supabase
               .from("notifications")
@@ -104,15 +105,20 @@ export default function Notifications() {
           .or("data->>app_silent.is.null,data->>app_silent.eq.false")
           .order("created_at", { ascending: false })
           .limit(50),
+        supabase.from("notifications").select("*").eq("user_id", user.id)
+          .eq("type", "monthly_setup")
+          .or("data->>app_silent.is.null,data->>app_silent.eq.false")
+          .order("created_at", { ascending: false }).limit(50),
       ]);
 
       if (memberResult.error) throw memberResult.error;
       if (legacyResult.error) throw legacyResult.error;
+      if (monthlyResult.error) throw monthlyResult.error;
 
-      return [...(memberResult.data || []), ...(legacyResult.data || [])]
+      return prioritizeMonthlySetupReminders([...(memberResult.data || []), ...(legacyResult.data || []), ...(monthlyResult.data || [])]
         .filter((notification, index, all) => all.findIndex((item) => item.id === notification.id) === index)
         .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-        .slice(0, 50);
+        , 50);
     },
     enabled: !!user,
   });
@@ -350,6 +356,9 @@ export default function Notifications() {
                           <Card className="p-3">
                             <p className="text-sm whitespace-pre-wrap break-words">{linkify(messageWithoutActionLinks(text, notificationActions(notif)))}</p>
                           </Card>
+                        )}
+                        {notif.type === "monthly_setup" && typeof notif.data?.mandate_id === "string" && !notif.data?.monthly_setup_resolved && (
+                          <MonthlySetupActions reminder={{ id: notif.id, mandate_id: notif.data.mandate_id }} onDone={onBackToList} />
                         )}
                         {Array.isArray(notif?.data?.actions) && notif.data.actions.length > 0 ? (
                           <div className="flex flex-wrap gap-2">

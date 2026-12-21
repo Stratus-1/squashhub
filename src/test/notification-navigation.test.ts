@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getNotificationNavigation, resolveNotificationUrl } from "@/lib/notification-navigation";
+import { getNotificationNavigation, resolveNotificationUrl, prioritizeMonthlySetupReminders } from "@/lib/notification-navigation";
 
 describe("notification navigation", () => {
   it("maps legacy AI Assistance alerts to the existing admin activity screen", () => {
@@ -25,5 +25,14 @@ describe("notification navigation", () => {
 
   it("leaves links to other websites as they are", () => {
     expect(resolveNotificationUrl("https://example.com/pay")).toBe("https://example.com/pay");
+  });
+});
+
+describe("monthly reminders in the bell", () => {
+  it("opens the reminder details rather than skipping its choices", () => {
+    expect(getNotificationNavigation({ id: "monthly", type: "monthly_setup", url: "/my-account" }).targetUrl).toBe("/notifications?notificationId=monthly");
+  });
+  it("retains an older pending reminder ahead of newer ordinary messages", () => {
+    expect(prioritizeMonthlySetupReminders([{id:"new",type:"general"},{id:"later",type:"monthly_setup"}],1).map(n=>n.id)).toEqual(["later"]);
   });
 });

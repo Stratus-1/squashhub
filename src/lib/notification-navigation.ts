@@ -63,11 +63,18 @@ export function getNotificationNavigation(notification: NotificationNavigationIn
   const resolvedUrl = resolveNotificationUrl(notification.url);
   const pendingEvent = isPendingEventNotification(notification);
   const pendingTournamentInvite = notification.type === "tournament_invite" || notification.type === "tournament_partner_invite";
-  const shouldOpenDetail = notification.type === "marketing" || pendingTournamentInvite || resolvedUrl.startsWith("/notifications") || pendingEvent;
+  const shouldOpenDetail = notification.type === "monthly_setup" || notification.type === "marketing" || pendingTournamentInvite || resolvedUrl.startsWith("/notifications") || pendingEvent;
 
   return {
     canNavigate: !pendingEvent && !pendingTournamentInvite && !resolvedUrl.startsWith("/notifications"),
     shouldOpenDetail,
     targetUrl: shouldOpenDetail ? `/notifications?notificationId=${notification.id}` : resolvedUrl,
   };
+}
+
+/** Pending monthly setups remain visible even when newer messages fill the bell. */
+export function prioritizeMonthlySetupReminders<T extends NotificationNavigationInput>(notifications: T[], limit: number): T[] {
+  const pending = notifications.filter(n => n.type === "monthly_setup" && !n.data?.monthly_setup_resolved);
+  const other = notifications.filter(n => n.type !== "monthly_setup" || n.data?.monthly_setup_resolved);
+  return [...pending, ...other].slice(0, Math.max(limit, pending.length));
 }

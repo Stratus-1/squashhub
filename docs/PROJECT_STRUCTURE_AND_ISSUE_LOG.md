@@ -6748,3 +6748,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 
 ## 21 Dec 2026 — Event invited names
 - Event cards show saved non-left invitee names for Selected Members, including confirmed/declined invitees. All Members, By League and By Fee Category show compact audience labels. Existing attendance names and invitation/booking rules unchanged. Web display only.
+
+## 21 Dec 2026 — Consolidated Events/Courts Android follow-up sent
+- Willem authorised sending all applicable latest event/Courts changes. Sent one DM to Daniel via Willem’s Slack; Slack ok=true, timestamp 1797877258.452249.
+- Seven items: self-join versus personal invitations/confirmed reply regression; editing unticked invitations; Open/coloured controls/invitee summaries; one-date court release; Add court restore/Close; Courts Upcoming Games removal where equivalent; PWA Android fallback notice with native hardware checks. Organiser-only actions explicitly allow web delegation if Player has no editor.
+- Web screens unpublished, Cloud event rules live, native/physical devices untested; asked Daniel for item-by-item applicability, implementation/release and remaining checks. Earlier monthly-payment/booking-default/currency batches not resent.

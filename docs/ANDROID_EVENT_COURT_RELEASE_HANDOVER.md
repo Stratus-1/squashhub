@@ -1,6 +1,6 @@
 # Event card clarity and one-date court release — Daniel
 
-Status: prepared 21 December 2026, NOT SENT. Hold for Willem’s next complete consolidated batch.
+Status: SENT to Daniel via Willem’s Slack on 21 December 2026 in the owner-approved consolidated Events/Courts follow-up. Slack confirmed delivery; native implementation and device checks await Daniel.
 
 ## Web/PWA
 Larger green Open; skip/pause amber, court control/resend blue, delete red, labelled controls. New Change courts for one date opens saved upcoming event bookings. Tick courts to release and explicitly confirm. Releasing Court 2 this Thursday keeps Court 1, future Thursdays, the event group and attendance unchanged.

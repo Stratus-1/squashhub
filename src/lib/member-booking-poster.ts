@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf';
 
 export const ANDROID_PLAYER_URL = 'https://play.google.com/store/apps/details?id=com.stratus.squashhub.player';
-export const BLUETOOTH_NOTICE = "NO INTERNET AT THE CLUB? Use the Android app for Bluetooth fallback with supported club devices. Turn Bluetooth on, allow the app's Bluetooth/Nearby devices permissions, and stay near the device. Your phone still needs internet to confirm a new booking.";
+export const BLUETOOTH_NOTICE = 'Turn your Bluetooth on. In the Android app, SquashHub will still automatically switch supported court lights on and off. The same Bluetooth fallback applies to door access at clubs that offer it. Without internet, you can book the current slot only, not future slots.';
 export const POSTER_PAPER = { a4: { width: 210, height: 297 }, a3: { width: 297, height: 420 } } as const;
 export interface BookingPosterData {
   clubName: string; subdomain: string; contact: string; sameDay: boolean; mobile: boolean;

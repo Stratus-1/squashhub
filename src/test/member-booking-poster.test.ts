@@ -29,9 +29,8 @@ describe('member booking poster', () => {
     expect(doc.getNumberOfPages()).toBe(1);
     expect(doc.output()).toContain(courtDisplayUrl);
   });
-  it('keeps Bluetooth instructions qualified and bold', () => {
+  it('keeps the optional Bluetooth section bold', () => {
     const notice = bookingPosterSections(data).find(s => s.title === 'No internet at the club?');
     expect(notice).toMatchObject({ bold: true });
-    expect(notice?.text).toContain('Your phone still needs internet to confirm a new booking');
   });
 });

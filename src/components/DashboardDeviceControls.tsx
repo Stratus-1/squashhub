@@ -7,7 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { checkDoorLocation } from "@/lib/door-location-message";
 import { AlertTriangle, DoorOpen, Loader2, MapPin, Power, ShieldCheck, Zap } from "lucide-react";
 import { useOfflineDevices } from "@/hooks/use-offline-devices";
-import { offlineDeviceWarnings, mainDoorOffline } from "@/lib/offline-devices";
+import { offlineDeviceWarnings, mainDoorOffline, androidBluetoothPrompt } from "@/lib/offline-devices";
+import { ANDROID_PLAYER_URL } from "@/lib/android-player";
 import { ClubControlNotice } from "@/components/ClubControlNotice";
 import { toast } from "sonner";
 import { offerBleRetry } from "@/lib/ble-retry-toast";
@@ -58,6 +59,7 @@ export function DashboardDeviceControls({ className, compact = false }: { classN
   const { data: offlineSecrets } = useClubSecrets(clubId);
   const offlineWarnings = offlineDeviceWarnings(offline, !!(offlineSecrets as any)?.ble_fallback_enabled);
   const doorOffline = mainDoorOffline(offline);
+  const androidPrompt = androidBluetoothPrompt(offline);
   const doorLocationEnabled = accessControlOn && (door.proximity.active || (devices || []).some(
     (device) => device.enabled && device.category === "access" && device.geofence_enabled &&
       device.geofence_latitude != null && device.geofence_longitude != null,
@@ -114,6 +116,14 @@ export function DashboardDeviceControls({ className, compact = false }: { classN
           className="flex items-start gap-2 rounded-md border border-destructive/60 bg-destructive/10 p-2 text-[12px] leading-snug text-foreground">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
           <div className="space-y-0.5">
+            {androidPrompt && (
+              <p data-testid="device-offline-android-prompt" className="font-semibold">
+                {androidPrompt}{" "}
+                <a href={ANDROID_PLAYER_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                  Get the Android app
+                </a>
+              </p>
+            )}
             {offlineWarnings.map((w) => <p key={w}>{w}</p>)}
           </div>
         </div>

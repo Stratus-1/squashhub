@@ -6717,3 +6717,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ## 21 Dec 2026 — Daniel Slack: Play Store description and Android batch
 - Willem instructed that the Play Store listing must open by stating the Android Player is less dynamic than the PWA and is the Bluetooth fallback keeping court lights switching when club Wi-Fi is lost; sent to Daniel with suggested intro wording, final wording to come back to Willem.
 - Willem then declared the batch complete: one consolidated Slack message sent to Daniel covering the monthly-payment setup reminder, confirmed event reply, finished-booking cancel refusal and international club currencies. Slack confirmed delivery of both. Native implementation and device checks remain with Daniel.
+
+## 21 Dec 2026 — Lost-connection notice points to the Android app
+- Willem: when lights or the door lose their connection, the home page notice must open with "Please open your SquashHub Android app and enable Bluetooth to continue with normal light and door controls." plus the Play Store link, above the per-device lines.
+- `androidBluetoothPrompt` in `src/lib/offline-devices.ts`, rendered first in the `DashboardDeviceControls` alert; Play link constant moved to `src/lib/android-player.ts` (poster re-exports it). Presentation only; connection detection and Bluetooth behaviour unchanged. Tests plus simulated desktop/phone check pass; preview only.

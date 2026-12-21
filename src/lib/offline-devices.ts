@@ -24,3 +24,13 @@ export function offlineDeviceWarnings(devices: OfflineDevice[] | null | undefine
 
 export const mainDoorOffline = (devices: OfflineDevice[] | null | undefined) =>
   (devices ?? []).some((d) => d.is_main_door);
+
+/**
+ * Lead line shown above the per-device warnings whenever a door or light has
+ * lost its connection: the Android app keeps them working over Bluetooth.
+ */
+export const ANDROID_BLUETOOTH_PROMPT =
+  "Please open your SquashHub Android app and enable Bluetooth to continue with normal light and door controls.";
+
+export const androidBluetoothPrompt = (devices: OfflineDevice[] | null | undefined): string | null =>
+  (devices ?? []).length > 0 ? ANDROID_BLUETOOTH_PROMPT : null;

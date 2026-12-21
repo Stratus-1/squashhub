@@ -5342,6 +5342,13 @@
       "when": 1797842343849,
       "tag": "0762_tournament_link_auto_create_and_member_read",
       "breakpoints": true
+    },
+    {
+      "idx": 763,
+      "version": "7",
+      "when": 1797844373732,
+      "tag": "0763_public_fee_renewal_information",
+      "breakpoints": true
     }
   ]
 }

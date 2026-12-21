@@ -29953,6 +29953,15 @@ export type Database = {
           office: string
         }[]
       }
+      get_club_public_fee_terms: {
+        Args: { _club_id: string }
+        Returns: {
+          id: string
+          pro_rate: boolean
+          renewal_day: number
+          renewal_month: number
+        }[]
+      }
       get_club_public_fees: {
         Args: { _club_id: string }
         Returns: {

@@ -19,6 +19,7 @@ import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/component
 import { buildClubPublicUrl } from "@/lib/club-public-url";
 import { useMembershipAvailability } from "@/hooks/use-membership-availability";
 import { MembershipUnavailableNotice } from "@/components/auth/MembershipUnavailableNotice";
+import { publicFeeTermsSummary, type PublicFeeTerm } from "@/lib/public-fee-terms";
 
 
 
@@ -140,6 +141,17 @@ export default function ClubLanding({ hostClub, hostSubdomain }: ClubLandingProp
   });
 
   // Membership rules / constitution the admin flagged for the public page
+  const { data: publicFeeTerms = [] } = useQuery({
+    queryKey: ["club-public-fee-terms", club?.id],
+    queryFn: async () => {
+      const { data, error } = await (supabase.rpc as any)("get_club_public_fee_terms", { _club_id: club!.id });
+      if (error) throw error;
+      return (data || []) as PublicFeeTerm[];
+    },
+    enabled: !!club?.id,
+  });
+  const feeTerms = publicFeeTermsSummary(publicFees, publicFeeTerms);
+
   const { data: publicRules } = usePublicClubRules(club?.id);
 
   const formatFee = (amount: number, period?: string | null) => {
@@ -280,6 +292,10 @@ export default function ClubLanding({ hostClub, hostSubdomain }: ClubLandingProp
                     </CollapsibleTrigger>
                     <CollapsibleContent>
                       <div className="rounded-b-xl border-x border-b border-white/15 bg-white/5 p-4 -mt-2 pt-6">
+                        {(feeTerms.renewal || feeTerms.proRata) && <div className="mb-3 space-y-1 text-sm text-white/90" data-testid="public-fee-terms">
+                          {feeTerms.renewal && <p className="font-semibold">{feeTerms.renewal}</p>}
+                          {feeTerms.proRata && <p>{feeTerms.proRata}</p>}
+                        </div>}
                         <ul className="divide-y divide-white/15 rounded-xl border border-white/15 bg-white/5">
                           {publicFees.map((f) => (
                             <li key={f.id} className="flex items-center justify-between gap-3 px-3 py-2">

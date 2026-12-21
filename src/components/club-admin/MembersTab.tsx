@@ -1,4 +1,5 @@
 import { computeJoinFee } from "@/lib/fee-proration";
+import { memberBalanceTotals } from "@/lib/finance/member-balance-totals";
 import { FeeAgeCheckPanel } from "./FeeAgeCheckPanel";
 import { FeeAgeMovesPanel } from "./FeeAgeMovesPanel";
 import { memberRemovalNeedsRetire } from "@/lib/member-removal";
@@ -1023,23 +1024,9 @@ export function MembersTab({ clubId }: { clubId: string }) {
 
 
 
-  // Compute fee summary from the GL (debtors billed vs paid) so this matches
-  // the Member Statement and Member Balances dialog exactly. Falls back to
-  // fee-row amounts for members with no GL activity yet.
-  let totalExpected = 0;
-  let totalPaid = 0;
-  for (const m of members) {
-    const gl = glByMember.get(m.id);
-    if (gl && (gl.billed > 0 || gl.paid > 0)) {
-      totalExpected += gl.billed;
-      totalPaid += gl.paid;
-    } else {
-      // Unsent draft invoices are not owed yet (same rule as each member's balance).
-      const fees = getFeesForMember(m).filter((f) => !isUnsentRenewalDraft(f));
-      totalExpected += fees.reduce((s, f) => s + f.amount, 0);
-      totalPaid += fees.filter(f => f.existing?.paid).reduce((s, f) => s + f.amount, 0);
-    }
-  }
+  // Totals come only from the member accounts (ledger, incl. issued invoices):
+  // fees not yet invoiced are never assumed owed or paid.
+  const balanceTotals = memberBalanceTotals(members.map((m) => m.id), glByMember);
 
   return (
     <div className="space-y-4 mt-4">
@@ -1129,9 +1116,20 @@ export function MembersTab({ clubId }: { clubId: string }) {
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <span>{members.length} member{members.length !== 1 ? "s" : ""}</span>
-        <span className="font-medium">Fees: {format(totalPaid)} paid / {format(totalExpected)} total</span>
-        <span className="text-destructive font-medium">{format(totalExpected - totalPaid)} outstanding</span>
-        <span className="text-emerald-600 dark:text-emerald-400 font-medium">💡 Set up fees in the Fees tab · Untick fees still outstanding for a member</span>
+        <span className="font-medium text-green-600" data-testid="members-total-credit">
+          Members in credit: {format(balanceTotals.credit)} ({balanceTotals.creditCount})
+        </span>
+        <span className="font-medium text-destructive" data-testid="members-total-owed">
+          Owed by members: {format(balanceTotals.owed)} ({balanceTotals.owedCount})
+        </span>
+        <span className="font-semibold text-foreground" data-testid="members-total-net">
+          Net: {Math.abs(balanceTotals.net) < 0.005
+            ? format(0)
+            : balanceTotals.net > 0
+              ? `${format(balanceTotals.net)} owed by members`
+              : `${format(-balanceTotals.net)} owed to members`}
+        </span>
+        <span>From member accounts, including invoices issued</span>
       </div>
 
       <div className="flex flex-wrap items-center gap-1">

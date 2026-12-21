@@ -6725,3 +6725,4 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ## 21 Dec 2026 — Older Android notes reviewed for a follow-up batch
 - Willem asked which of five older Android notes are member-facing versus admin-only. Reviewed against the log and the 15-item list of 21 Dec (none of the five were in it): new-booking defaults and solo/visitor light-fee wording need Android changes; Bluetooth address autofill (web admin) and Uitsig play-by 8 Jan (live data) are checks only; international registration needs nothing.
 - Draft in `docs/ANDROID_OLDER_NOTES_BATCH_HANDOVER.md`, not sent; awaits Willem's go-ahead. No app code changed.
+- Willem said "send it": the follow-up batch went to Daniel as one direct Slack message (ok=true, message 1797870022.707629). Reading and native implementation unconfirmed.

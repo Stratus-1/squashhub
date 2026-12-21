@@ -1,4 +1,4 @@
-Daniel — Android Player follow-up batch (prepared 21 December 2026, NOT SENT; awaiting Willem's go-ahead)
+Daniel — Android Player follow-up batch (prepared 21 December 2026; SENT to Daniel by direct Slack message from Willem’s account on 21 December 2026, Slack confirmed delivery; implementation and device checks pending Daniel)
 
 Five older notes were reviewed. Two need an Android change, two are checks only, one needs nothing.
 

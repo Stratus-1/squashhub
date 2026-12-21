@@ -28,7 +28,6 @@ import {
   MapPin,
   Users,
   Swords,
-  Sparkles,
   AlertTriangle,
   Info,
 } from "lucide-react";
@@ -45,7 +44,7 @@ import { format, addDays, subDays, getISODay, isToday, isTomorrow, isPast, parse
 import { GOBOOK_NOT_SYNCED_LABEL, gobookChangeDecision, gobookSendOutcome, gobookSubmitMode } from "@/lib/bookings/gobook-change";
 import { canSetGobookPartner, gobookPartnerCandidates } from "@/lib/bookings/gobook-partner";
 import { canChangeBookingOpponent } from "@/lib/bookings/booking-opponent";
-import { useBookings, useCancelBooking, useCreateBooking, useCreateChallenge, useProfile, useMyBookings } from "@/hooks/use-data";
+import { useBookings, useCancelBooking, useCreateBooking, useCreateChallenge, useProfile } from "@/hooks/use-data";
 import {
   availableChannels,
   normaliseChannels,
@@ -247,83 +246,6 @@ function DateChips({ selectedDate, onSelect, isAdmin, isSuperAdmin, daysAhead = 
   );
 }
 
-
-// Upcoming games card
-function UpcomingGamesSection() {
-  const { data: myBookings, isLoading } = useMyBookings();
-
-  if (isLoading) return null;
-  if (!myBookings || myBookings.length === 0) return null;
-
-  const upcoming = myBookings.slice(0, 3);
-
-  return (
-    <div className="px-4 mb-4">
-      <div className="flex items-center gap-2 mb-3">
-        <div className="w-6 h-6 rounded-full bg-accent/20 flex items-center justify-center">
-          <Sparkles className="w-3.5 h-3.5 text-accent-foreground" />
-        </div>
-        <h2 className="text-sm font-semibold font-heading">Upcoming Games</h2>
-        <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
-          {myBookings.length}
-        </Badge>
-      </div>
-      <div className="space-y-2">
-        {upcoming.map((booking: any, i: number) => (
-          <motion.div
-            key={booking.id}
-            initial={{ opacity: 0, x: -10 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: i * 0.05 }}
-          >
-            <Card className="overflow-hidden border-border/50 bg-card/80 backdrop-blur-sm">
-              <CardContent className="p-3 flex items-center gap-3">
-                <div className={cn(
-                  "w-12 h-12 rounded-xl flex flex-col items-center justify-center shrink-0",
-                  "bg-primary/10 text-primary"
-                )}>
-                  <span className="text-[10px] font-medium uppercase">
-                    {format(parseISO(booking.date), "MMM")}
-                  </span>
-                  <span className="text-lg font-bold leading-none">
-                    {format(parseISO(booking.date), "d")}
-                  </span>
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-sm font-semibold truncate">
-                      {booking.court_name}
-                    </span>
-                    {booking.is_friendly ? (
-                      <Badge variant="secondary" className="text-[9px] px-1 py-0">Friendly</Badge>
-                    ) : (
-                      <Badge className="text-[9px] px-1 py-0 bg-primary/15 text-primary border-0">Ladder</Badge>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-3 mt-0.5">
-                    <span className="text-xs text-muted-foreground flex items-center gap-1">
-                      <Clock className="w-3 h-3" />
-                      {String(booking.start_time || "").slice(0, 5)} - {String(booking.end_time || "").slice(0, 5)}
-                    </span>
-                    {booking.opponent_name && (
-                      <span className="text-xs text-muted-foreground flex items-center gap-1">
-                        <Swords className="w-3 h-3" />
-                        vs {booking.opponent_name}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <div className="shrink-0">
-                  <div className="w-2 h-2 rounded-full bg-win animate-pulse" />
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 export default function Bookings() {
   const [selectedDate, setSelectedDate] = useState(() => dayFromSearch(window.location.search));
@@ -2484,11 +2406,6 @@ export default function Bookings() {
 
 
       <GoBookBalance clubId={myClub?.id} memberId={activeMember?.id} />
-
-      {/* Upcoming games first */}
-      <div className="mt-2">
-        <UpcomingGamesSection />
-      </div>
 
       {/* Date chips */}
       {!isLoading && (

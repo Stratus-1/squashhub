@@ -83,3 +83,15 @@ export function bookingLightFeePayer(
   if (booking.light_fee_split === "none" || booking.light_fee_split === "club") return "club";
   return "booker";
 }
+
+/**
+ * Court-grid label for a club event booking: "Thursday Socials – Event".
+ * Display only: the saved booking name (which may carry a "Club — " prefix) is unchanged.
+ */
+export function eventBookingLabel(savedName: string | null | undefined): string {
+  const raw = String(savedName || "").trim();
+  const cut = raw.indexOf(" — ");
+  const title = (cut >= 0 ? raw.slice(cut + 3) : raw).trim() || raw;
+  if (!title) return "Event";
+  return /\bevent$/i.test(title) ? title : `${title} – Event`;
+}

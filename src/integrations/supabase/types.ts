@@ -33063,6 +33063,14 @@ export type Database = {
         Args: { p_champ_id: string; p_member_id: string }
         Returns: number
       }
+      tournament_member_links: {
+        Args: { _club_id: string }
+        Returns: {
+          champ_id: string
+          no_login: boolean
+          url: string
+        }[]
+      }
       tournament_member_lookup: {
         Args: { p_champ_id: string; p_last4: string; p_member_number: string }
         Returns: Json

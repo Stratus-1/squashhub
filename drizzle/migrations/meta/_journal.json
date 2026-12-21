@@ -5335,6 +5335,13 @@
       "when": 1797762260421,
       "tag": "0761_iot_shelly_key_rejected_state",
       "breakpoints": true
+    },
+    {
+      "idx": 762,
+      "version": "7",
+      "when": 1797842343849,
+      "tag": "0762_tournament_link_auto_create_and_member_read",
+      "breakpoints": true
     }
   ]
 }

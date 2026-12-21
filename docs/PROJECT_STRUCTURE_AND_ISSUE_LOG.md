@@ -6633,3 +6633,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Change: the club-wide Cloud account card now has a collapsed "Where to find this in the Shelly app" guide: three dots on the left → Settings → Home settings → Cloud Key → generate and copy the key and server URL, then save for all devices. The old brief Settings → Authorization cloud key pointer was replaced by these steps.
 - Scope: Willem confirmed no club currently needs a per-device Shelly account override; every device keeps using the club key. No credential, device, switching or Android Player logic changed.
 - Verified: 15 focused Shelly card/settings/key-alert tests pass; signed-in Riverside admin check opened the guide at desktop and 384px phone width. No key, setting, device or hardware changed. Website preview only.
+
+## 21 Dec 2026 — Event label on court grid, automatic tournament link, Android batch handover
+- Court grid: `eventBookingLabel` (`src/lib/bookings/booking-presentation.ts`) shows club events as "Title – Event", dropping the saved "Club — " prefix. Display only; `guest_name` and its " — " event marker are unchanged.
+- Migration 0762: `trg_tournament_auto_link` (AFTER INSERT on `tournaments`) creates the Match Day Access link once per new tournament, audited, never blocking the insert; revoked or existing tournaments untouched. `tournament_member_links(_club_id)` returns each tournament's link to signed-in active members of that club (read-only, for the Player app list).
+- Android: 15-item consolidated list posted to Daniel in #squash-hub. League fixture rows for CSIR Mens 7th (1 and 15 Sept) hold status scheduled, no score and the league name as both team snapshots — source of the Player app's "0–0 / Scheduled" cards.
+- Not verified: a real tournament creation, the signed-in court grid, any Android path.

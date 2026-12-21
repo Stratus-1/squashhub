@@ -39,7 +39,7 @@ import { clubForMember, dailyBookingLimitApplies, memberLightFeePerHour, members
 import { lightFeePerSlot as lightFeeAmountPerSlot } from "@/lib/bookings/light-fee-display";
 import { useMemberBookingRules } from "@/hooks/use-booking-category-rules";
 import { canWatchSlot, dayFromSearch, watchForBooking, type SlotWatch } from "@/lib/bookings/slot-watch";
-import { bookingActivityKind, bookingLightFeePayer, eventSettingsForBooking, newBookingPartnerDefaults, bookingLightSplitForPartner } from "@/lib/bookings/booking-presentation";
+import { bookingActivityKind, bookingLightFeePayer, eventSettingsForBooking, newBookingPartnerDefaults, bookingLightSplitForPartner, eventBookingLabel } from "@/lib/bookings/booking-presentation";
 import { motion, AnimatePresence } from "framer-motion";
 import { format, addDays, subDays, getISODay, isToday, isTomorrow, isPast, parseISO } from "date-fns";
 import { GOBOOK_NOT_SYNCED_LABEL, gobookChangeDecision, gobookSendOutcome, gobookSubmitMode } from "@/lib/bookings/gobook-change";
@@ -2674,7 +2674,10 @@ export default function Bookings() {
                   const champContext = (booking as any)?.champ_context as string | undefined;
                   const eventLabel = isEventBooking
                     ? (champCompact
-                        || (isLeagueBooking ? formatLeagueLabel(rawGuestName) : (rawGuestName || (booking as any)?.player_name || "Tournament")))
+                        || (isLeagueBooking ? formatLeagueLabel(rawGuestName)
+                          // Club events read "Event name – Event", without the club name in front.
+                          : (!isTournamentBooking && rawGuestName && (isClubEventBooking || looksLikeEventTitle)) ? eventBookingLabel(rawGuestName)
+                          : (rawGuestName || (booking as any)?.player_name || "Tournament")))
                     : null;
                   const activityKind = bookingActivityKind((booking || {}) as any);
                   const eventSettings = eventSettingsForBooking((booking || {}) as any, bookingEventSettings as any[]);

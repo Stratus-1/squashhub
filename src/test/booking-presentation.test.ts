@@ -5,6 +5,7 @@ import {
   eventSettingsForBooking,
   newBookingPartnerDefaults,
   bookingLightSplitForPartner,
+  eventBookingLabel,
 } from "@/lib/bookings/booking-presentation";
 
 describe("new booking partner and lights defaults", () => {
@@ -90,5 +91,17 @@ describe("other booking presentation remains unchanged", () => {
 
   it("keeps an ordinary shared light fee split 50/50", () => {
     expect(bookingLightFeePayer({ source: "squashhub", light_fee_split: "shared" }, null)).toBe("shared");
+  });
+});
+
+describe("event name on the court grid", () => {
+  it("drops the club name and adds – Event", () => {
+    expect(eventBookingLabel("CSIR Squash — Thursday Socials")).toBe("Thursday Socials – Event");
+  });
+  it("labels a member-created event saved without the club name", () => {
+    expect(eventBookingLabel("Thursday Socials")).toBe("Thursday Socials – Event");
+  });
+  it("does not repeat Event", () => {
+    expect(eventBookingLabel("Uitsig — Year-end Event")).toBe("Year-end Event");
   });
 });

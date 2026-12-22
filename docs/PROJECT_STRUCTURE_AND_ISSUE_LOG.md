@@ -6854,3 +6854,5 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - 22 Dec 2026 (rollout): Willem approved the Now view for all clubs; the Riverside name gate in `src/pages/CourtsDisplay.tsx` was removed. Presentation only; booking links, sign-in and rules unchanged.
 
 - 22 Dec 2026: court display returns to Now after 60 s idle (`IDLE_RETURN_MS`); `/courts-display/:token/book` uses the scoped `.court-brand` navy/amber tokens in `src/index.css` (both themes, alert dialogs included). Presentation only.
+
+- 22 Dec 2026: club-named short court link `/courts` (and `/c/:subdomain/courts`) → `src/pages/CourtsShortLink.tsx` resolves the active display token via public RPC `court_display_link(_subdomain)` (migration 0781) and redirects; shown with a copy button in `CourtDisplayCard`. Owner accepted that the link is public by club name.

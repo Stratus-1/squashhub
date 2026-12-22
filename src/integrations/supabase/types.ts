@@ -29432,6 +29432,7 @@ export type Database = {
         Returns: number
       }
       court_display_board: { Args: { _token: string }; Returns: Json }
+      court_display_link: { Args: { _subdomain: string }; Returns: string }
       court_qr_booking_book: {
         Args: {
           _court_id: number

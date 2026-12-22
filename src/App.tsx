@@ -77,6 +77,7 @@ const BellsMarker = lazy(() => import("./pages/BellsMarker"));
 const MarkerTv = lazy(() => import("./pages/MarkerTv"));
 const CourtsDisplay = lazy(() => import("./pages/CourtsDisplay"));
 const CourtQrBooking = lazy(() => import("./pages/CourtQrBooking"));
+const CourtsShortLink = lazy(() => import("./pages/CourtsShortLink"));
 const TournamentMatchLive = lazy(() => import("./pages/TournamentMatchLive"));
 const AddMatchResult = lazy(() => import("./pages/AddMatchResult"));
 const PlayerProfile = lazy(() => import("./pages/PlayerProfile"));
@@ -444,7 +445,7 @@ function AppRoutes() {
   const isAdminRoute = (routeLocation.pathname || "/").startsWith("/admin");
   // The public court board is a full-screen club display, even when the person
   // opening it also has a member login. Keep member navigation and prompts off it.
-  const isTvRoute = (routeLocation.pathname || "/").startsWith("/tv") || /^\/courts-display\/[^/]+$/.test(routeLocation.pathname || "/");
+  const isTvRoute = (routeLocation.pathname || "/").startsWith("/tv") || /^(\/courts-display\/[^/]+|\/courts|\/c\/[^/]+\/courts)$/.test(routeLocation.pathname || "/");
   const isMobileCheckout = routeLocation.pathname === "/mobile-checkout";
 
   // Marketing / public-facing routes keep the dark navy+amber brand theme.
@@ -616,6 +617,8 @@ function AppRoutes() {
         <Route path="/match-marker" element={<ProtectedRoute><MatchMarker /></ProtectedRoute>} />
         <Route path="/bells-marker/:matchId" element={<ProtectedRoute><CapabilityRoute capability="tournaments"><BellsMarker /></CapabilityRoute></ProtectedRoute>} />
         <Route path="/tournament-live/:matchId" element={<ProtectedRoute><CapabilityRoute capability="tournaments"><TournamentMatchLive /></CapabilityRoute></ProtectedRoute>} />
+        <Route path="/courts" element={<CourtsShortLink />} />
+        <Route path="/c/:subdomain/courts" element={<CourtsShortLink />} />
         <Route path="/courts-display/:token" element={<CourtsDisplay />} />
         <Route path="/courts-display/:token/book" element={<CourtQrBooking />} />
         <Route path="/tv" element={<MarkerTv />} />

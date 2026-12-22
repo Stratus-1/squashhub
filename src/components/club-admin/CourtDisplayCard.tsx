@@ -9,6 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { fromExt } from "@/lib/supabase-ext";
+import { buildClubPublicUrl } from "@/lib/club-public-url";
 import { supabase } from "@/integrations/supabase/client";
 
 /** Club setup: the member shown under "Urgent queries" on the court display page. */
@@ -93,9 +94,9 @@ export function CourtDisplayCard({ clubId, clubName }: { clubId: string; clubNam
   const { data: bookSetting } = useQuery({
     queryKey: bookKey,
     queryFn: async () => {
-      const { data, error } = await fromExt("clubs").select("court_qr_booking_enabled, uses_gobook, external_booking_provider").eq("id", clubId).maybeSingle();
+      const { data, error } = await fromExt("clubs").select("court_qr_booking_enabled, uses_gobook, external_booking_provider, subdomain").eq("id", clubId).maybeSingle();
       if (error) throw error;
-      return data as { court_qr_booking_enabled: boolean; uses_gobook: boolean | null; external_booking_provider: string | null } | null;
+      return data as { court_qr_booking_enabled: boolean; uses_gobook: boolean | null; external_booking_provider: string | null; subdomain: string | null } | null;
     },
   });
   const booksElsewhere = !!bookSetting && (!!bookSetting.uses_gobook || (!!bookSetting.external_booking_provider && bookSetting.external_booking_provider !== "none"));
@@ -121,6 +122,8 @@ export function CourtDisplayCard({ clubId, clubName }: { clubId: string; clubNam
   };
 
   const url = token ? `${window.location.origin}/courts-display/${token.token}` : "";
+  const shortUrl = token && bookSetting?.subdomain ? buildClubPublicUrl(bookSetting.subdomain, "/courts") : "";
+  const copyShort = async () => { await navigator.clipboard.writeText(shortUrl); toast.success("Short link copied"); };
   const copy = async () => { await navigator.clipboard.writeText(url); toast.success("Link copied"); };
   const downloadPng = async () => {
     const svg = svgRef.current; if (!svg) return;
@@ -154,6 +157,16 @@ export function CourtDisplayCard({ clubId, clubName }: { clubId: string; clubNam
         <div className="flex flex-col sm:flex-row gap-4 items-start">
           <div className="rounded-lg border bg-white p-3"><QRCodeSVG ref={svgRef} value={url} size={150} fgColor="#1E3A5F" level="M" /></div>
           <div className="flex-1 space-y-2 min-w-0">
+            {shortUrl && (
+              <div className="space-y-1 rounded-md border border-accent/60 bg-accent/10 p-2">
+                <p className="text-xs font-semibold">Short link for members</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <code className="min-w-0 flex-1 break-all text-sm font-semibold">{shortUrl.replace(/^https?:\/\//, "")}</code>
+                  <Button size="sm" className="gap-1.5" onClick={copyShort}><Copy className="w-3.5 h-3.5" /> Copy short link</Button>
+                </div>
+                <p className="text-xs text-muted-foreground">Members can save this on their phone. It always opens the club's current court page, so anyone who knows the address can see today's bookings; booking still needs the member login.</p>
+              </div>
+            )}
             <code className="block text-[11px] break-all rounded-md border bg-muted/40 px-2 py-1.5">{url}</code>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="secondary" className="gap-1.5" onClick={() => window.open(url, "_blank")}><ExternalLink className="w-3.5 h-3.5" /> Open display</Button>

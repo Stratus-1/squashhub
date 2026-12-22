@@ -1,3 +1,8 @@
+## 2026-12-22 — Approved server booking confirmations enabled
+- Willem confirmed receipt of the CSIR test SMS and authorised activation. Changed only `booking_confirm_private_server_enabled` from false to true; live readback confirmed true.
+- Existing club confirmation switches and selected SMS/WhatsApp channels remain authoritative for new ordinary Player app, court QR and counter bookings. Web sender and cancellation messages unchanged; no old bookings replayed or real booking created during activation.
+- Physical Android booking/message delivery after activation remains untested. Booking-reminder sender investigation remains outside this approval.
+
 ## 2026-12-21 — Member booking poster layout refinement
 - Four QR codes now share one bottom row with centred labels; instructions and committee contact are justified. Existing SquashHub logo appears at top right, including greyscale for black-and-white PDFs.
 - Checked signed-in CSIR preview and all four A4/A3 colour/black-and-white downloads; each remains one page with four decoded QR codes. Visual inspection found no clipping or overlapping text. All 24 focused poster tests pass; no booking, device or Android behaviour changed. Still awaiting owner review before publication.

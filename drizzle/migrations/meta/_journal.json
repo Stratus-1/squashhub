@@ -5391,6 +5391,20 @@
       "when": 1797876681576,
       "tag": "0769_event_restore_released_court",
       "breakpoints": true
+    },
+    {
+      "idx": 770,
+      "version": "7",
+      "when": 1797921941688,
+      "tag": "0770_mobile_cancel_rules_and_slot_watch",
+      "breakpoints": true
+    },
+    {
+      "idx": 771,
+      "version": "7",
+      "when": 1797922008817,
+      "tag": "0771_mobile_booking_move_late_window",
+      "breakpoints": true
     }
   ]
 }

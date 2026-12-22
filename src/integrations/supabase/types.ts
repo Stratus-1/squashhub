@@ -31376,6 +31376,15 @@ export type Database = {
         }
         Returns: Json
       }
+      mobile_booking_cancel_preview: {
+        Args: {
+          p_booking_id: string
+          p_club_id: string
+          p_member_id: string
+          p_sync_secret: string
+        }
+        Returns: Json
+      }
       mobile_booking_create: {
         Args: {
           p_club_id: string
@@ -31561,6 +31570,30 @@ export type Database = {
       mobile_scoring_side_label: {
         Args: { p_partner: string; p_primary: string }
         Returns: string
+      }
+      mobile_slot_watch_list: {
+        Args: {
+          p_account_user_id: string
+          p_club_id: string
+          p_date: string
+          p_member_id: string
+          p_sync_secret: string
+        }
+        Returns: Json
+      }
+      mobile_slot_watch_set: {
+        Args: {
+          p_account_user_id: string
+          p_club_id: string
+          p_court_id: number
+          p_date: string
+          p_end: string
+          p_member_id: string
+          p_on: boolean
+          p_start: string
+          p_sync_secret: string
+        }
+        Returns: Json
       }
       mobile_tournament_notification: {
         Args: {

@@ -148,7 +148,7 @@ export default function CourtsDisplay() {
             </Link>
             <p className="flex items-center justify-center gap-2 text-center text-[10px] font-semibold text-success-foreground lg:text-sm">
               <span aria-hidden className="h-3 w-3 shrink-0 rounded-sm border border-success/60 bg-success/20" />
-              Tap a green open slot to make a booking.
+              Tap a green open slot to make a booking, or your own booking to move or cancel it.
             </p>
           </div>
         ) : (
@@ -175,11 +175,16 @@ export default function CourtsDisplay() {
             <div className="flex-1 relative">
               {data.bookings.filter((b) => b.court_id === c.id).map((b, i) => {
                 const s = toMin(b.start), e = toMin(b.end), live = now >= s && now < e, past = now >= e;
-                return (
-                  <div key={i} title={b.label || "Booked"} className={`absolute left-1 right-1 rounded-md px-1 py-0.5 overflow-hidden border flex items-center ${live ? "bg-primary text-primary-foreground border-primary" : past ? "bg-muted text-muted-foreground border-border opacity-60" : "bg-accent text-accent-foreground border-border"}`}
-                    style={{ top: pct(s), height: `calc(${((e - s) / span) * 100}% - 2px)` }}>
-                    <div className="text-[10px] leading-tight font-medium truncate lg:line-clamp-none lg:text-base lg:truncate">{b.label || "Booked"}</div>
-                  </div>
+                const cls = `absolute left-1 right-1 rounded-md px-1 py-0.5 overflow-hidden border flex items-center ${live ? "bg-primary text-primary-foreground border-primary" : past ? "bg-muted text-muted-foreground border-border opacity-60" : "bg-accent text-accent-foreground border-border"}`;
+                const style = { top: pct(s), height: `calc(${((e - s) / span) * 100}% - 2px)` };
+                const name = <div className="text-[10px] leading-tight font-medium truncate lg:line-clamp-none lg:text-base lg:truncate">{b.label || "Booked"}</div>;
+                // With bookings switched on, a booking that has not ended opens the member login; only its own member can then move or cancel it.
+                return bookingState?.enabled && !past ? (
+                  <Link key={i} to={`/courts-display/${token}/book?manage=1&court=${c.id}&time=${b.start.slice(0, 5)}`}
+                    aria-label={`Move or cancel the ${b.start.slice(0, 5)} booking on ${c.name}`} title={`${b.label || "Booked"} — your booking? Click to move or cancel it`}
+                    className={`${cls} z-[5] cursor-pointer hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`} style={style}>{name}</Link>
+                ) : (
+                  <div key={i} title={b.label || "Booked"} className={cls} style={style}>{name}</div>
                 );
               })}
               {slots.map((h) => {

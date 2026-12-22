@@ -122,7 +122,7 @@ type QrDay = CounterDay & { account?: { balance: number; availableToSpend: numbe
 type Ask = { title: string; body: string; confirm: string; run: () => Promise<void> };
 const RETURN_SECONDS = 5;
 
-function BookingPanel({ session, picked, onSignOut, onBooked }: { session: Session; picked: Picked | null; onSignOut: () => void; onBooked: () => void }) {
+function BookingPanel({ session, picked, manageTime, onSignOut, onBooked }: { session: Session; picked: Picked | null; manageTime: string | null; onSignOut: () => void; onBooked: () => void }) {
   const qc = useQueryClient();
   const token = session.token;
   const dates = counterBookingDates(session.today, session.daysAhead);
@@ -245,6 +245,9 @@ function BookingPanel({ session, picked, onSignOut, onBooked }: { session: Sessi
   // The slot tapped on the court schedule (today only), offered first when the member may book it.
   const pickedCourt = picked && date === session.today ? open.find((c) => c.courtId === picked.courtId) : undefined;
   const pickedOpen = !!pickedCourt && pickedCourt.times.includes(picked!.time);
+  // The booking tapped on the court schedule: only the member's own booking at that time today can be changed.
+  const isTapped = (b: Upcoming) => !!manageTime && b.date === session.today && b.start_time === manageTime;
+  const tappedNotMine = !!manageTime && !!upcoming.data && !upcoming.data.some(isTapped);
   const sessionGone = [upcoming.error, day.error, changes.error].some((e: any) => /sign in again/i.test(e?.message || ""));
   useEffect(() => { if (sessionGone) onSignOut(); }, [sessionGone, onSignOut]);
 
@@ -294,9 +297,10 @@ function BookingPanel({ session, picked, onSignOut, onBooked }: { session: Sessi
         <h2 className="text-sm font-semibold">Your upcoming bookings</h2>
         {upcoming.isLoading && <p className="text-xs text-muted-foreground">Loading…</p>}
         {upcoming.error && !sessionGone && <p className="text-xs text-destructive">{(upcoming.error as any)?.message}</p>}
+        {tappedNotMine && <p role="alert" className="rounded-md border border-accent/60 bg-accent/10 p-2 text-sm">The booking at {manageTime} is not in your name, so it cannot be changed or cancelled here.</p>}
         {upcoming.data && !upcoming.data.length && <p className="text-xs text-muted-foreground">No upcoming court bookings.</p>}
         {(upcoming.data ?? []).map((b) => (
-          <div key={b.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-2">
+          <div key={b.id} className={`flex flex-wrap items-center justify-between gap-2 border-b border-border py-2 ${isTapped(b) ? "rounded-md border-2 border-accent bg-accent/10 px-2" : ""}`}>
             <span className="min-w-0 text-sm">
               {dayLabel(b.date)} · {b.start_time}–{b.end_time} · {b.court}
               {b.with ? <span className="text-muted-foreground"> · with {b.with}</span> : null}
@@ -381,7 +385,10 @@ export default function CourtQrBooking() {
   const [params] = useSearchParams();
   const courtId = Number(params.get("court"));
   const time = params.get("time") || "";
-  const picked: Picked | null = Number.isInteger(courtId) && courtId > 0 && /^\d{2}:\d{2}$/.test(time) ? { courtId, time } : null;
+  const validTime = /^\d{2}:\d{2}$/.test(time);
+  // "manage" = the member tapped an existing booking on the schedule; he logs in again before changing it.
+  const manageTime = params.get("manage") === "1" && validTime ? time : null;
+  const picked: Picked | null = !manageTime && Number.isInteger(courtId) && courtId > 0 && validTime ? { courtId, time } : null;
   const { data: state, isLoading } = useQuery({
     queryKey: ["court-qr-booking-state", token],
     queryFn: async () => { const { data, error } = await rpcExt("court_qr_booking_state", { _display_token: token }); if (error) throw error; return data as { enabled: boolean }; },
@@ -408,10 +415,11 @@ export default function CourtQrBooking() {
         {isLoading ? null : !state?.enabled ? (
           <p className="rounded-xl border border-border bg-card p-4 text-sm">Bookings from this page are not available. Please book in the SquashHub app.</p>
         ) : session ? (
-          <BookingPanel key={session.token} session={session} picked={picked} onSignOut={signOut} onBooked={backToSchedule} />
+          <BookingPanel key={session.token} session={session} picked={picked} manageTime={manageTime} onSignOut={signOut} onBooked={backToSchedule} />
         ) : (
           <>
             {picked && <p className="text-sm text-muted-foreground">Log in to book the slot you chose at <span className="font-semibold text-foreground">{picked.time}</span>.</p>}
+            {manageTime && <p className="text-sm text-muted-foreground">Log in to move or cancel your booking at <span className="font-semibold text-foreground">{manageTime}</span>.</p>}
             <SignIn displayToken={token} onDone={setSession} />
           </>
         )}

@@ -33332,6 +33332,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      wake_booking_confirmation: {
+        Args: { p_booking_id: string }
+        Returns: undefined
+      }
       welcome_template_email_body: {
         Args: Record<PropertyKey, never>
         Returns: string

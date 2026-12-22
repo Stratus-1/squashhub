@@ -5405,6 +5405,13 @@
       "when": 1797922008817,
       "tag": "0771_mobile_booking_move_late_window",
       "breakpoints": true
+    },
+    {
+      "idx": 772,
+      "version": "7",
+      "when": 1797922618843,
+      "tag": "0772_booking_confirmation_server_sender",
+      "breakpoints": true
     }
   ]
 }

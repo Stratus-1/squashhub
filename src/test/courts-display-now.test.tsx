@@ -51,7 +51,7 @@ function renderDisplay() {
   );
 }
 
-describe("Riverside court display Now pilot", () => {
+describe("court display Now view", () => {
   it("shows full booking names and preserves free-court and manage-booking destinations", () => {
     renderDisplay();
     const region = screen.getByRole("region", { name: "Courts at 18:00" });
@@ -86,11 +86,10 @@ describe("Riverside court display Now pilot", () => {
     expect(screen.getByRole("region", { name: "Courts at 18:00" })).toBeVisible();
   });
 
-  it("keeps every other club on the existing detailed schedule", () => {
+  it("opens the Now view for every club", () => {
     state.clubName = "Uitsig Squash Club";
     renderDisplay();
-    expect(screen.getByRole("region", { name: "Court schedule grid" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "See whole day" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Courts at 18:00" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Courts at 18:00" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "See whole day" })).toBeVisible();
   });
 });

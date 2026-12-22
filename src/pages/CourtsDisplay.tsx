@@ -85,7 +85,6 @@ export function selectedDisplaySlot(slots: number[], nowMin: number, requested?:
   return [...slots].reverse().find((t) => t <= nowMin) ?? slots[0] ?? nowMin;
 }
 
-const riversideNowPilot = (clubName: string) => /\briverside\b/i.test(clubName);
 
 /** Compact, brand-coloured squash court illustration; decorative only. */
 function CourtArtwork({ courtName, occupied }: { courtName: string; occupied: boolean }) {
@@ -298,8 +297,7 @@ export default function CourtsDisplay() {
   const pct = (m: number) => `${((m - start) / span) * 100}%`;
   const boardDate = new Date(data.date + "T12:00:00");
   const dateLabel = boardDate.toLocaleDateString("en-ZA", { weekday: "long", day: "numeric", month: "long" });
-  const nowPilot = riversideNowPilot(data.club.name);
-  const nowView = nowPilot && searchParams.get("view") !== "day";
+  const nowView = searchParams.get("view") !== "day";
   const showWholeDay = () => setSearchParams((previous) => {
     const next = new URLSearchParams(previous); next.set("view", "day"); next.delete("time"); return next;
   });
@@ -308,22 +306,22 @@ export default function CourtsDisplay() {
   });
 
   return (
-    <div className={cn("fixed inset-0 z-[60] flex select-none flex-col gap-1.5 overflow-hidden p-1.5 lg:gap-3 lg:p-4", nowPilot ? "bg-landing-navy text-primary-foreground" : "bg-background text-foreground")}>
-      <header className={cn("relative flex flex-col gap-1 overflow-hidden rounded-xl border px-2 py-1.5 lg:px-5 lg:py-3", nowPilot ? "border-primary-foreground/10 bg-landing-navy text-primary-foreground" : "border-border bg-card/60")}>
+    <div className={cn("fixed inset-0 z-[60] flex select-none flex-col gap-1.5 overflow-hidden p-1.5 lg:gap-3 lg:p-4", "bg-landing-navy text-primary-foreground")}>
+      <header className={cn("relative flex flex-col gap-1 overflow-hidden rounded-xl border px-2 py-1.5 lg:px-5 lg:py-3", "border-primary-foreground/10 bg-landing-navy text-primary-foreground")}>
         <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-accent" />
         <div className="flex items-center gap-1.5 lg:gap-4">
           <ClubMark logoUrl={data.club.logo_url} name={data.club.name} />
           <div className="min-w-0 flex-1">
             <h1 className="text-sm font-extrabold leading-tight tracking-tight lg:truncate lg:text-3xl xl:text-4xl">{data.club.name}</h1>
-            <p className={cn("text-[10px] lg:truncate lg:text-base xl:text-lg", nowPilot ? "text-primary-foreground/60" : "text-muted-foreground")}>Court bookings · {dateLabel}</p>
+            <p className={cn("text-[10px] lg:truncate lg:text-base xl:text-lg", "text-primary-foreground/60")}>Court bookings · {dateLabel}</p>
           </div>
           <div className="ml-auto flex shrink-0 items-baseline gap-1.5 text-right lg:ml-0 lg:block">
             <div className="text-lg font-extrabold tabular-nums text-accent lg:text-5xl xl:text-6xl">{hhmm(now)}</div>
-            <div className={cn("hidden text-xs uppercase tracking-widest lg:block", nowPilot ? "text-primary-foreground/55" : "text-muted-foreground")}>SAST</div>
+            <div className={cn("hidden text-xs uppercase tracking-widest lg:block", "text-primary-foreground/55")}>SAST</div>
           </div>
           {/* Dark by default; anyone may switch, remembered on this device. */}
-          <div className={nowPilot ? "[&_button]:text-primary-foreground" : undefined}><ThemeToggle /></div>
-          <button aria-label="Full screen" className={cn("shrink-0 p-1", nowPilot ? "text-primary-foreground/65 hover:text-accent" : "text-muted-foreground hover:text-foreground")} onClick={() => document.documentElement.requestFullscreen?.()}>
+          <div className="[&_button]:text-primary-foreground"><ThemeToggle /></div>
+          <button aria-label="Full screen" className={cn("shrink-0 p-1", "text-primary-foreground/65 hover:text-accent")} onClick={() => document.documentElement.requestFullscreen?.()}>
             <Maximize className="h-4 w-4 lg:h-6 lg:w-6" />
           </button>
         </div>
@@ -333,7 +331,7 @@ export default function CourtsDisplay() {
             <a href={`tel:${data.contact.phone.replace(/[^\d+]/g, "")}`} className="underline tabular-nums select-text">{data.contact.phone}</a>
           </p>
         )}
-        {nowPilot && !nowView && (
+        {!nowView && (
           <div className="flex justify-center">
             <button type="button" onClick={showNow} className="inline-flex min-h-8 items-center justify-center gap-2 rounded-lg border border-accent/60 px-3 py-1 text-xs font-bold text-primary-foreground lg:text-sm">
               <Clock3 className="h-4 w-4 text-accent" /> Now view
@@ -345,23 +343,10 @@ export default function CourtsDisplay() {
             <Link to={`/courts-display/${token}/book`} className="inline-flex min-h-8 items-center justify-center gap-2 rounded-lg bg-accent px-2 py-1 text-xs font-bold text-accent-foreground lg:w-auto lg:text-base">
               <CalendarDays className="h-4 w-4" /> Make a booking
             </Link>
-            {nowPilot ? (
-              <p className="flex items-center justify-center gap-2 text-center text-[10px] font-semibold text-primary-foreground/75 lg:text-sm">
-                <span aria-hidden className="h-3 w-3 shrink-0 rounded-sm border border-accent bg-accent/25" />
-                {nowView ? "Tap a free court to book." : "Tap an amber open slot to make a booking."} Tap your booking to switch or cancel it.
-              </p>
-            ) : (
-              <>
-                <p className="flex items-center justify-center gap-2 text-center text-[10px] font-semibold text-success-foreground lg:text-sm">
-                  <span aria-hidden className="h-3 w-3 shrink-0 rounded-sm border border-success/60 bg-success/20" />
-                  Tap a green open slot to make a booking.
-                </p>
-                <p className="flex items-center justify-center gap-2 text-center text-[10px] font-semibold text-success-foreground lg:text-sm">
-                  <span aria-hidden className="h-3 w-3 shrink-0 rounded-sm border border-border bg-accent" />
-                  Tap your existing booking to switch or cancel it.
-                </p>
-              </>
-            )}
+            <p className="flex items-center justify-center gap-2 text-center text-[10px] font-semibold text-primary-foreground/75 lg:text-sm">
+              <span aria-hidden className="h-3 w-3 shrink-0 rounded-sm border border-accent bg-accent/25" />
+              {nowView ? "Tap a free court to book." : "Tap an amber open slot to make a booking."} Tap your booking to switch or cancel it.
+            </p>
           </div>
         ) : (
           <p className="text-center text-xs font-medium leading-snug text-accent lg:text-sm">
@@ -410,9 +395,7 @@ export default function CourtsDisplay() {
                 return bookingState?.enabled && isOpenSlot(data.bookings, c.id, h, slot, now) ? (
                   <Link key={h} to={`/courts-display/${token}/book?court=${c.id}&time=${hhmm(h)}`} aria-label={`Book ${c.name} at ${hhmm(h)}`}
                     title={`Open slot — click to book ${c.name} at ${hhmm(h)}`}
-                    className={cn(cls, "group cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset", nowPilot
-                      ? "border-accent/50 bg-accent/15 text-accent-foreground hover:bg-accent/25 focus-visible:bg-accent/25 focus-visible:ring-accent"
-                      : "border-success/40 bg-success/15 text-success-foreground hover:bg-success/25 focus-visible:bg-success/25 focus-visible:ring-success")} style={style}>
+                    className={cn(cls, "group cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset", "border-accent/50 bg-accent/15 text-accent-foreground hover:bg-accent/25 focus-visible:bg-accent/25 focus-visible:ring-accent")} style={style}>
                     {peak}
                     <span className="absolute inset-0 flex items-center justify-center gap-1 overflow-hidden px-1 text-[10px] font-semibold text-foreground lg:text-xs">
                       <CalendarDays aria-hidden className="hidden h-3 w-3 shrink-0 lg:block" /> Open

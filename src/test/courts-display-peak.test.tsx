@@ -27,7 +27,7 @@ describe("shared court display peak indicator", () => {
         peak_day_overrides: { "2": { off: true }, "4": { start: "08:40", end: "10:15" } },
       };
       state.data = { club, date, courts: [1, 2, 3, 4].map(id => ({ id, name: `Court ${id}` })), bookings: [] };
-      render(<MemoryRouter><CourtsDisplay /></MemoryRouter>);
+      render(<MemoryRouter initialEntries={["/?view=day"]}><CourtsDisplay /></MemoryRouter>);
       let expected = 0;
       for (let minutes = 480; minutes <= 660; minutes += slot) {
         const time = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
@@ -41,7 +41,7 @@ describe("shared court display peak indicator", () => {
   it("shows the view-only sign-in notice, centred in the header", () => {
     const club = { name: "Sample club", logo_url: null, slot_minutes: 60, open_time: "08:00", last_slot_time: "11:00" };
     state.data = { club, date: "2026-10-08", courts: [{ id: 1, name: "Court 1" }], bookings: [] };
-    render(<MemoryRouter><CourtsDisplay /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/?view=day"]}><CourtsDisplay /></MemoryRouter>);
     const notice = screen.getByText((_, element) =>
       element?.tagName === "P" && element.textContent === "View only — To make changes to your booking, please log in to the SquashHub app.");
     expect(notice).toBeInTheDocument();

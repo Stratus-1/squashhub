@@ -5,6 +5,8 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { sendAppEmail } from '../_shared/send-app-email.ts';
 import { platformSignature, STRATUS_LOGO_URL } from '../_shared/platform-signature.ts';
+import { renderTemplateEmail } from '../_shared/transactional-email-templates/send-email.ts';
+import { z } from 'npm:zod@3.23.8';
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
@@ -35,6 +37,43 @@ Deno.serve(async (req) => {
   const { data: ok } = await admin.rpc('is_platform_admin', { _user_id: auth.user.id });
   if (!ok) return json({ error: 'Super Admin only' }, 403);
   const body = await req.json().catch(() => ({}));
+  // Approved review copy only; no caller-selected recipients, content or files.
+  if (body?.invoice === 'csir-10060-test') {
+    const input = z.object({ invoice: z.literal('csir-10060-test'), pdf: z.string().min(1).max(1000000) }).strict().safeParse(body);
+    if (!input.success) return json({ error: 'Invalid invoice test request' }, 400);
+    const { data: member } = await admin.from('club_members').select('email')
+      .eq('id', '815bf120-6261-4455-b9ad-837313233a88').eq('club_id', 'e41098d4-9b19-4fc0-a082-d43ac13ff32b').maybeSingle();
+    if (member?.email !== 'willemp75@gmail.com' || auth.user.email !== member.email) return json({ error: 'This test copy is for Willem only' }, 403);
+    let pdf: Uint8Array;
+    try { pdf = Uint8Array.from(atob(input.data.pdf), c => c.charCodeAt(0)); } catch { return json({ error: 'Invalid PDF encoding' }, 400); }
+    const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', pdf))).map(b => b.toString(16).padStart(2, '0')).join('');
+    if (digest !== 'd34a2e41899ad6162dcf4745f9ab296b29e74864e8406160ae71aa0aadf0363b') return json({ error: 'PDF does not match the approved invoice' }, 400);
+    const event = 'stratus-csir-10060-willem-review-v3';
+    const { data: prior, error: priorError } = await admin.from('email_send_log').select('id').eq('template_name', 'stratus-invoice-review').eq('status', 'sent').contains('metadata', { event }).limit(1);
+    if (priorError) return json({ error: 'Could not verify prior sends' }, 500);
+    if (prior?.length) return json({ sent: true, already_sent: true, recipient: member.email });
+    const keys = ['platform_smtp_host', 'platform_smtp_port', 'platform_smtp_user', 'platform_smtp_pass', 'platform_sender_email', 'platform_sender_name', 'platform_reply_to_email'];
+    const { data: settings, error: settingsError } = await admin.from('app_settings').select('key,value').in('key', keys);
+    if (settingsError) return json({ error: 'Could not load platform mail settings' }, 500);
+    const s = Object.fromEntries((settings ?? []).map(r => [r.key, String(r.value ?? '')]));
+    const port = Number(s.platform_smtp_port) || 587;
+    if (!s.platform_smtp_host || !s.platform_smtp_user || !s.platform_smtp_pass || !s.platform_sender_email || ![25,465,587,2525].includes(port)) return json({ error: 'Platform mailbox is not configured' }, 400);
+    const rendered = await renderTemplateEmail('club-notification', {
+      clubName: 'Stratus Software Solutions (Pty) Ltd', clubLogoUrl: STRATUS_LOGO_URL,
+      title: 'CSIR Squash Club – Equipment invoice',
+      messageBody: 'Dear Grant and CSIR Committee,\n\nPlease find attached the invoice for four Shelly 1 Gen3 units, one wireless mouse and one printed A3 club poster.\n\nWe have provided CSIR with a 27% discount on the Shelly units.\n\nKind regards,\nWillem Pretorius\nStratus Software Solutions (Pty) Ltd',
+    });
+    const nodemailer = await import('npm:nodemailer@6.9.14');
+    const transport = nodemailer.default.createTransport({ host: s.platform_smtp_host, port, secure: port === 465, requireTLS: port === 587, auth: { user: s.platform_smtp_user, pass: s.platform_smtp_pass }, connectionTimeout: 15000, socketTimeout: 30000 });
+    try {
+      const info = await transport.sendMail({ from: `${s.platform_sender_name || 'SquashHub'} <${s.platform_sender_email}>`, to: member.email, replyTo: s.platform_reply_to_email || undefined, subject: rendered.subject, html: rendered.html, text: rendered.text, attachments: [{ filename: 'Stratus_Invoice_10060_CSIR_Squash_Club.pdf', content: pdf, contentType: 'application/pdf' }] });
+      if (!info.accepted?.includes(member.email)) return json({ sent: false, error: 'Mail server did not accept the recipient' }, 502);
+      const { error: logError } = await admin.from('email_send_log').insert({ template_name: 'stratus-invoice-review', recipient_email: member.email, status: 'sent', metadata: { event, via: 'platform_smtp', attachment_sha256: digest, message_id: info.messageId } });
+      return json({ sent: true, recipient: member.email, attachment: true, message_id: info.messageId, response: info.response, log_recorded: !logError });
+    } catch {
+      return json({ sent: false, error: 'Platform mail send failed; check function logs before retrying' }, 502);
+    } finally { transport.close(); }
+  }
   const inv = INVOICES[String(body?.invoice ?? '')];
   if (!inv) return json({ error: 'Unknown invoice' }, 400);
   const { data: signed, error } = await admin.storage.from('platform-invoices')

@@ -6800,3 +6800,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 22 Dec 2026 — Android organiser event-page choice confirmed (held)
 - Willem chose opening the existing PWA event page, not separate native organiser screens/APIs. Updated the held handover with `/events` and `/events/:id`, own-member authorization, sign-in/return checks and full organiser phone acceptance checks.
 - Nothing sent to Slack; no web UI, settings, API or database changes. Android implementation and device verification remain pending Daniel; tournament booking labels remain a separate pending server item.
+
+### 22 Dec 2026 — CSIR invoice test copy only
+- Willem superseded the committee-send request with a test to himself first. Existing send-stratus-invoice now has a fixed csir-10060-test action; Super Admin and Willem's own sign-in required, recipient fixed to his CSIR record, PDF verified against the approved v3 SHA-256. Existing invoice action unchanged.
+- Used saved Super Admin platform SMTP settings (configured SquashHub sender), existing club-notification rendering, PDF attachment and email_send_log. No settings, UI, tables or other committee messages changed.
+- Deployed; actual send returned SMTP 250 queued as 7E7232070B, exact attachment hash and one recipient verified in email_send_log. Build OK. Inbox receipt remains Willem's check; committee send awaits his approval.

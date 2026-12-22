@@ -769,3 +769,5 @@
 - [x] Event cards: larger green Open, coloured controls and one-date court release before start. 13 focused tests and signed-in CSIR desktop/phone picker checks pass; no real courts released, physical lights untested. Cloud rules live; web unpublished; Android handover prepared, unsent.
 
 - [x] Released courts now show Add Court by name for that date; Close replaces misleading Keep courts. 18 focused tests pass; real CSIR released Court 2 displayed desktop/phone, simulated Add refresh tested without changing real booking. Cloud rules live; web unpublished; physical lights and Android untested, handover unsent.
+
+- [x] CSIR invoice 10060 review email (22 Dec): approved 27% wording, no prices/VAT in body; sent only to Willem's CSIR email via saved Super Admin SMTP with exact v3 PDF attached. Mail server accepted and audit recorded. Committee send held for Willem's review approval; no committee mail sent.

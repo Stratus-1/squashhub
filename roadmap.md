@@ -771,4 +771,6 @@
 - [x] Released courts now show Add Court by name for that date; Close replaces misleading Keep courts. 18 focused tests pass; real CSIR released Court 2 displayed desktop/phone, simulated Add refresh tested without changing real booking. Cloud rules live; web unpublished; physical lights and Android untested, handover unsent.
 
 - [x] CSIR invoice 10060 review email (22 Dec): approved 27% wording, no prices/VAT in body; sent only to Willem's CSIR email via saved Super Admin SMTP with exact v3 PDF attached. Mail server accepted and audit recorded. Committee send held for Willem's review approval; no committee mail sent.
-- [x] Final CSIR invoice 10060: club email corrected to saved CSIR.squash@gmail.com, draft labels removed, branded signature added; revised test with final PDF sent only to Willem and accepted by platform SMTP. Committee + club distribution waits for Willem's final approval.
+- [x] Final CSIR invoice 10060: club email corrected to saved CSIR.squash@gmail.com, draft labels removed, branded signature added; revised test with final PDF sent only to Willem and accepted by platform SMTP. Willem subsequently approved committee + club distribution.
+
+- [x] Approved CSIR invoice 10060 delivered to five current committee members (including Willem) and CSIR.squash@gmail.com via saved Super Admin SMTP; club address removed from body, final PDF and branded signature retained. All six SMTP acceptances and audit writes verified.

@@ -6809,3 +6809,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 22 Dec 2026 — Final CSIR invoice and branded-signature review
 - Invoice 10060 final PDF replaces Chairman email with saved club email CSIR.squash@gmail.com (owner recalled csi.squash; actual saved address includes r); removed all draft/review labels, prices/total unchanged and money columns right aligned. One-page render inspected.
 - Added shared platformSignature to existing fixed Willem-only test and club email to message body, new send-event identity and exact final PDF hash. Deployed; SMTP accepted the actual attachment send to Willem only (250 queued as 573E420690), audit recorded. Committee and club distribution remains held pending approval.
+
+### 22 Dec 2026 — Approved CSIR committee and club invoice delivery
+- Owner approved the final email and invoice; clarified club mailbox is a recipient, not message body text. Existing fixed sender accepts an owner-only committee action; five approved active CSIR member IDs and the saved club mailbox are verified server-side, addresses deduplicated, no client-selected audience or PDF.
+- Removed club address from wording; preserved 27% wording, exact final PDF hash, shared branded signature and saved Super Admin SMTP. Sequential PDF sends use the shared four-second gap; per-recipient prior-send logs prevent ordinary repeat sends, and audit failure stops further sending.
+- Deployed and invoked as Willem: six recipients accepted, each exact-PDF attachment and audit write confirmed. Recipient inbox delivery is not independently verified. No web UI/settings or Android changes.

@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
-import { ArrowLeft, CalendarDays, CheckCircle2, Loader2, LogOut, Users, X } from "lucide-react";
+import { ArrowLeft, CalendarDays, CheckCircle2, Info, Loader2, LogOut, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { rpcExt } from "@/lib/supabase-ext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { closedDayReason, counterBookingDates, openCourtSlots, type CounterDay } from "@/lib/bookings/counter-bookings";
 
@@ -117,7 +119,7 @@ function SignIn({ displayToken, onDone }: { displayToken: string; onDone: (s: Se
 }
 
 type Picked = { courtId: number; time: string };
-type QrDay = CounterDay & { account?: { balance: number; availableToSpend: number; bookingAllowed: boolean; currency: string; creditRequired?: boolean; freeLights?: boolean } };
+type QrDay = CounterDay & { rules?: { soloAllowed: boolean }; account?: { balance: number; availableToSpend: number; bookingAllowed: boolean; currency: string; creditRequired?: boolean; freeLights?: boolean } };
 
 type Ask = { title: string; body: string; confirm: string; run: () => Promise<void> };
 const RETURN_SECONDS = 5;
@@ -128,6 +130,8 @@ function BookingPanel({ session, picked, manageTime, onSignOut, onBooked }: { se
   const dates = counterBookingDates(session.today, session.daysAhead);
   const [date, setDate] = useState(dates[0] || "");
   const [partner, setPartner] = useState<Partner | null>(null);
+  const [shareLightFees, setShareLightFees] = useState(true);
+  const pickPartner = (member: Partner) => { setPartner(member); setShareLightFees(true); };
   const [busy, setBusy] = useState(false);
   // On-page confirmation: a browser pop-up can be blocked silently, leaving the member thinking he booked.
   const [ask, setAsk] = useState<Ask | null>(null);
@@ -199,16 +203,21 @@ function BookingPanel({ session, picked, manageTime, onSignOut, onBooked }: { se
 
   function book(courtId: number, courtName: string, time: string) {
     if (busy) return;
+    if (!partner && day.data?.rules?.soloAllowed === false) {
+      toast.error("Select a partner. Your club does not allow solo bookings for your membership type.");
+      return;
+    }
     const who = partner ? ` with ${partner.display_name}` : "";
     const bookDate = date, opponentId = partner?.id ?? null;
+    const sharing = !!partner && shareLightFees;
     setAsk({
       title: `Book ${courtName} on ${dayLabel(bookDate)} at ${time}${who}?`,
-      body: "The booking is in your name and on your account.",
+      body: sharing ? "The booking is in your name. Each player pays half the light fees at their own membership rate." : "The booking is in your name. You pay the full light fee at your membership rate.",
       confirm: "Confirm booking",
       run: async () => {
         setBusy(true);
         try {
-          const { data, error } = await rpcExt("court_qr_booking_book", { _token: token, _court_id: courtId, _date: bookDate, _start_time: time, _opponent_member_id: opponentId });
+          const { data, error } = await rpcExt("court_qr_booking_book", { _token: token, _court_id: courtId, _date: bookDate, _start_time: time, _opponent_member_id: opponentId, _share_light_fees: sharing });
           if (error) throw error;
           if (!data?.bookingId) throw new Error("The booking was not saved. Please try again.");
           await refresh();
@@ -338,14 +347,25 @@ function BookingPanel({ session, picked, manageTime, onSignOut, onBooked }: { se
             <Users aria-hidden className="h-5 w-5 text-accent" /> Who are you playing with?
           </Label>
           <p id="court-qr-partner-help" className="text-sm text-foreground">
-            Select your partner before booking a slot. Booking alone is allowed only if your club’s rules permit it.
+            {day.data?.rules ? (day.data.rules.soloAllowed ? "Solo bookings are allowed by your club for your membership type." : "Select a partner. Your club does not allow solo bookings for your membership type.") : "Select your partner before booking a slot. Checking your club’s solo-booking rules…"}
+            {day.data?.rules && <TooltipProvider delayDuration={0}><Tooltip><TooltipTrigger asChild>
+              <button type="button" aria-label="Solo booking information" className="ml-2 inline-flex align-middle text-accent"><Info className="h-4 w-4" /></button>
+            </TooltipTrigger><TooltipContent className="max-w-xs">{day.data.rules.soloAllowed ? "Solo bookings are allowed by your club for your membership type. You pay the full light fee when booking alone." : "Your club requires a partner for your membership type. Select an active club member before booking."}</TooltipContent></Tooltip></TooltipProvider>}
           </p>
+          <p className="text-sm font-medium text-accent">Select your partner (opponent) to share the light fees. Sharing is ticked automatically; untick it if you want to pay the full fee.</p>
           {partner ? (
             <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-background p-2">
               <span className="text-sm">Selected partner: <span className="font-semibold">{partner.display_name}</span></span>
               <Button size="sm" variant="outline" className="shrink-0 gap-1" aria-label="Remove partner" onClick={() => setPartner(null)}><X className="h-4 w-4" /> Change</Button>
             </div>
-          ) : <PartnerSearch token={token} onPick={setPartner} />}
+          ) : <PartnerSearch token={token} onPick={pickPartner} />}
+          <div className="space-y-1 border-t border-accent/30 pt-3">
+            <div className="flex items-center gap-2">
+              <Checkbox id="court-qr-share-fees" checked={!!partner && shareLightFees} disabled={!partner || busy} onCheckedChange={(checked) => setShareLightFees(checked === true)} />
+              <Label htmlFor="court-qr-share-fees">Share light fees</Label>
+            </div>
+            <p className="text-xs text-muted-foreground">{partner && shareLightFees ? "Each player pays half at their own membership rate." : partner ? "I’ll pay the full light fee (not sharing)." : "I’ll pay. Select a member partner to share light fees."}</p>
+          </div>
         </div>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Day">
           {dates.map((d) => (

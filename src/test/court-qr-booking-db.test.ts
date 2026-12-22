@@ -30,6 +30,7 @@ suite("court QR member-number sign-in (isolated PostgreSQL)", () => {
       CREATE TABLE audit_events(club_id uuid,actor_user_id uuid,actor_label text,entity_type text,entity_id uuid,action text,reason text,after_data jsonb);
       CREATE TABLE test_account(member_id uuid PRIMARY KEY,owing numeric,allowed boolean,free boolean DEFAULT false);
       ALTER TABLE clubs ADD COLUMN min_booking_balance numeric DEFAULT 0;
+      ALTER TABLE clubs ADD COLUMN allow_solo_bookings boolean DEFAULT true, ADD COLUMN require_visitor_for_member_booking boolean DEFAULT false;
       CREATE FUNCTION member_free_lights(uuid) RETURNS boolean LANGUAGE sql AS $$ SELECT COALESCE((SELECT free FROM test_account WHERE member_id=$1),false) $$;
       CREATE FUNCTION member_account_gate(uuid,numeric) RETURNS TABLE(current_owing numeric,allowance numeric) LANGUAGE sql AS $$ SELECT owing,0::numeric FROM test_account WHERE member_id=$1 $$;
       CREATE FUNCTION mobile_booking_balance_gate(uuid,uuid) RETURNS jsonb LANGUAGE sql AS $$ SELECT jsonb_build_object('allowed',allowed) FROM test_account WHERE member_id=$2 $$;
@@ -49,6 +50,7 @@ suite("court QR member-number sign-in (isolated PostgreSQL)", () => {
     await sql.unsafe(readFileSync("supabase/tests/court-qr-unregistered/create-baseline.sql", "utf8"));
     await sql.unsafe(readFileSync("supabase/tests/court-qr-unregistered/migration.sql", "utf8"));
     await sql.unsafe(readFileSync("supabase/tests/court-qr-unregistered/credit-not-required.sql", "utf8"));
+    await sql.unsafe(readFileSync("drizzle/migrations/0782_court_qr_solo_and_shared_fees.sql", "utf8"));
   });
   beforeEach(async () => {
     await sql.unsafe(`TRUNCATE bookings, audit_events, test_account, court_qr_booking_sessions, court_qr_booking_attempts, court_display_tokens, club_members, clubs CASCADE;
@@ -153,5 +155,30 @@ suite("court QR member-number sign-in (isolated PostgreSQL)", () => {
     await sql`update club_members set status='active' where id=${noLogin}`;
     await sql`update court_qr_booking_sessions set expires_at=now()-interval '1 minute' where token=${r.token}`;
     await expect(sql`select court_qr_booking_book(${r.token}, 1, current_date, '18:00')`).rejects.toThrow(/sign in again/);
+  });
+
+  it("shares light fees by default with a partner and records the choice in the audit", async () => {
+    const r = await signIn("789", "0000");
+    const result = (await sql`select court_qr_booking_book(${r.token}, 1, (now() at time zone 'Africa/Johannesburg')::date, '18:00', ${anna}) as r`)[0].r;
+    expect((await sql`select light_fee_split from bookings where id=${result.bookingId}`)[0].light_fee_split).toBe("split");
+    expect((await sql`select after_data from audit_events`)[0].after_data.light_fee_split).toBe("split");
+  });
+
+  it("lets the booker pay instead and never shares a solo booking", async () => {
+    const r = await signIn("789", "0000");
+    for (const opponent of [anna, null]) {
+      const result = (await sql`select court_qr_booking_book(${r.token}, 1, (now() at time zone 'Africa/Johannesburg')::date, '18:00', ${opponent}, ${opponent === null}) as r`)[0].r;
+      expect((await sql`select light_fee_split from bookings where id=${result.bookingId}`)[0].light_fee_split).toBe("booker");
+    }
+  });
+
+  it("reports the effective solo rule without changing club settings", async () => {
+    const r = await signIn("789", "0000");
+    const rule = async () => (await sql`select court_qr_booking_day(${r.token}, (now() at time zone 'Africa/Johannesburg')::date) as r`)[0].r.rules.soloAllowed;
+    expect(await rule()).toBe(true);
+    await sql`update clubs set allow_solo_bookings=false where id=${club}`;
+    expect(await rule()).toBe(false);
+    await sql`update clubs set allow_solo_bookings=true, require_visitor_for_member_booking=true where id=${club}`;
+    expect(await rule()).toBe(false);
   });
 });

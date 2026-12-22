@@ -6856,3 +6856,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - 22 Dec 2026: court display returns to Now after 60 s idle (`IDLE_RETURN_MS`); `/courts-display/:token/book` uses the scoped `.court-brand` navy/amber tokens in `src/index.css` (both themes, alert dialogs included). Presentation only.
 
 - 22 Dec 2026: club-named short court link `/courts` (and `/c/:subdomain/courts`) → `src/pages/CourtsShortLink.tsx` resolves the active display token via public RPC `court_display_link(_subdomain)` (migration 0781) and redirects; shown with a copy button in `CourtDisplayCard`. Owner accepted that the link is public by club name.
+
+## 22 Dec 2026 — External court booking solo guidance and shared light fees
+- Symptom: external booking partner panel lacked the normal booking fee-sharing choice and effective solo guidance. Owner also requested an explanation before partner selection.
+- Finding: QR writer always passed booker-pays to mobile_booking_create; solo eligibility already follows _club_booking_rules and the existing shared booking guards.
+- Fix: migration 0782 adds a session-validated six-argument QR writer with shared/booker choice and audit, retains the old signature as a default-sharing wrapper, and exposes only the effective solo boolean on the existing day response. No club settings or existing bookings changed. UI explains sharing before partner selection, shows solo tooltip, defaults sharing on partner selection and offers an untick; solo always pays in full. Confirmation captures the selected fee choice.
+- Guard: 13 isolated PostgreSQL tests and 9 frontend tests pass; phone browser with intercepted RPCs checks explanation, solo tooltip, default tick, optional full payment and simulated confirmation. No real booking, charge, light switching or member sign-in exercised. Migration live; web changes require publishing. External-page-only change: no Android API or native change; no Slack handover required.

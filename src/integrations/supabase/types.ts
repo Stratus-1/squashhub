@@ -29433,16 +29433,28 @@ export type Database = {
       }
       court_display_board: { Args: { _token: string }; Returns: Json }
       court_display_link: { Args: { _subdomain: string }; Returns: string }
-      court_qr_booking_book: {
-        Args: {
-          _court_id: number
-          _date: string
-          _opponent_member_id?: string
-          _start_time: string
-          _token: string
-        }
-        Returns: Json
-      }
+      court_qr_booking_book:
+        | {
+            Args: {
+              _court_id: number
+              _date: string
+              _opponent_member_id?: string
+              _start_time: string
+              _token: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _court_id: number
+              _date: string
+              _opponent_member_id: string
+              _share_light_fees: boolean
+              _start_time: string
+              _token: string
+            }
+            Returns: Json
+          }
       court_qr_booking_cancel: {
         Args: { _booking_id: string; _token: string }
         Returns: Json

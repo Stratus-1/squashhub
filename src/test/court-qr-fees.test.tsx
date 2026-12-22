@@ -1,0 +1,61 @@
+import { fireEvent, render, screen, waitFor, cleanup } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Routes, Route } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import CourtQrBooking from "@/pages/CourtQrBooking";
+
+const mock = vi.hoisted(() => ({ rpc: vi.fn(), solo: true }));
+vi.mock("@/lib/supabase-ext", () => ({ rpcExt: mock.rpc }));
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+beforeEach(() => {
+  mock.solo = true;
+  mock.rpc.mockReset().mockImplementation(async (name: string) => ({ error: null, data: {
+    court_qr_booking_state: { enabled: true },
+    court_qr_booking_sign_in: { ok: true, token: "session", name: "Test member", today: "2026-12-22", daysAhead: 0 },
+    court_qr_booking_mine: [],
+    court_qr_booking_day: { rules: { soloAllowed: mock.solo }, courts: [{ courtId: 1, slots: [{ startTime: "18:00", available: true }] }], courtNames: { "1": "Court 1" } },
+    court_qr_booking_search: [{ id: "partner", display_name: "Test partner" }],
+    court_qr_booking_book: { bookingId: "saved" },
+  }[name] }));
+});
+afterEach(cleanup);
+async function open() {
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={["/courts-display/display/book"]}><Routes><Route path="/courts-display/:token/book" element={<CourtQrBooking />} /></Routes></MemoryRouter></QueryClientProvider>);
+  fireEvent.change(await screen.findByLabelText("Member number"), { target: { value: "123" } });
+  fireEvent.change(screen.getByLabelText("Password", { exact: true }), { target: { value: "1234" } });
+  fireEvent.click(screen.getByRole("button", { name: /^Log in$/ }));
+  await screen.findByRole("button", { name: /^18:00$/ });
+}
+async function partner() {
+  fireEvent.change(screen.getByPlaceholderText("Search for your partner"), { target: { value: "Test" } });
+  fireEvent.click(await screen.findByRole("button", { name: /^Test partner$/ }));
+}
+async function book() {
+  fireEvent.click(screen.getByRole("button", { name: /^18:00$/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Confirm booking$/ }));
+  await waitFor(() => expect(mock.rpc).toHaveBeenCalledWith("court_qr_booking_book", expect.any(Object)));
+  return mock.rpc.mock.calls.find(([name]) => name === "court_qr_booking_book")![1];
+}
+describe("external booking fee choice", () => {
+  it("shares by default after selecting a member partner", async () => {
+    await open(); await partner();
+    expect(screen.getByRole("checkbox", { name: "Share light fees" })).toBeChecked();
+    expect(await book()).toMatchObject({ _opponent_member_id: "partner", _share_light_fees: true });
+  });
+  it("allows the booker to untick sharing", async () => {
+    await open(); await partner();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Share light fees" }));
+    expect(await book()).toMatchObject({ _share_light_fees: false });
+  });
+  it("solo bookings have no shared fees", async () => {
+    await open();
+    expect(screen.getByRole("checkbox", { name: "Share light fees" })).toBeDisabled();
+    expect(await book()).toMatchObject({ _opponent_member_id: null, _share_light_fees: false });
+  });
+  it("requires a partner when the effective solo rule says no", async () => {
+    mock.solo = false; await open();
+    fireEvent.click(screen.getByRole("button", { name: /^18:00$/ }));
+    expect(screen.queryByRole("button", { name: "Confirm booking" })).not.toBeInTheDocument();
+    expect(mock.rpc.mock.calls.some(([name]) => name === "court_qr_booking_book")).toBe(false);
+  });
+});

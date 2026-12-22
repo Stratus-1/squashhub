@@ -125,6 +125,12 @@ describe("court display Now view", () => {
     renderDisplay();
     const days = within(screen.getByRole("group", { name: "Choose a day" })).getAllByRole("button");
     expect(days).toHaveLength(8);
+    // Arrows step one day at a time and stop at either end of the week.
+    expect(screen.getByRole("button", { name: "Previous day" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Next day" }));
+    expect(screen.getByRole("button", { name: "Show Wednesday, 23 December" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Previous day" }));
+    expect(screen.getByRole("button", { name: "Show today" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "Show Thursday, 24 December" }));
     // Another day: nothing has ended, so the 17:00 slot that is over today can be booked there.
     fireEvent.click(screen.getByRole("button", { name: "Show courts at 17:00" }));

@@ -6898,3 +6898,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Owner clarified placement: days belong to the right of the large Now time/date, directly above the court cards, not in the club header.
 - Moved the day selector and Refresh into the Now summary; whole-day view shows them directly above its grid. On phones the days scroll sideways within the available space. Booking behaviour unchanged.
 - Verified: 18 focused tests passed, build OK; desktop/phone screenshots reviewed, Refresh fetched successfully in both views.
+
+## 22 Dec 2026 — Smaller court cards, day row above the time row
+- Owner feedback on a phone: days beside the large time did not fit and court cards pushed times and Book a court off screen.
+- `src/pages/CourtsDisplay.tsx`: court artwork and card padding reduced; `DayRail` gained Previous/Next day arrows, centres the chosen day and shows three days per phone width; it now sits in its own row directly above the time row. Refresh stays beside the large time. Presentation only.
+- Verified: 18 focused tests, phone (390x740) and desktop browser checks with day, time and booking buttons in view.

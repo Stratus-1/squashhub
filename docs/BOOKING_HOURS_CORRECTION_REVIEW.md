@@ -1,3 +1,5 @@
+> SUPERSEDED 22 Dec 2026: the court-hours fix that went live is GitHub PR #11 (`0773_mobile_booking_hours_minute_math`, run on the live database by `0777_mobile_booking_hours_minute_math_run`). `docs/sql/booking_hours_no_midnight_wrap.sql` below was never applied and must not be applied on top of it.
+
 # Booking-hours correction — prepared, not deployed
 
 ## Exact proposed migration

@@ -5454,6 +5454,13 @@
       "when": 1797931260325,
       "tag": "0778_mobile_booking_light_stop_context",
       "breakpoints": true
+    },
+    {
+      "idx": 779,
+      "version": "7",
+      "when": 1797952735089,
+      "tag": "0779_court_qr_unregistered_member_bookings",
+      "breakpoints": true
     }
   ]
 }

@@ -117,6 +117,7 @@ function SignIn({ displayToken, onDone }: { displayToken: string; onDone: (s: Se
 }
 
 type Picked = { courtId: number; time: string };
+type QrDay = CounterDay & { account?: { balance: number; availableToSpend: number; bookingAllowed: boolean; currency: string } };
 
 type Ask = { title: string; body: string; confirm: string; run: () => Promise<void> };
 const RETURN_SECONDS = 5;
@@ -164,7 +165,7 @@ function BookingPanel({ session, picked, onSignOut, onBooked }: { session: Sessi
   });
   const day = useQuery({
     queryKey: ["court-qr-day", token, date],
-    queryFn: async () => { const { data, error } = await rpcExt("court_qr_booking_day", { _token: token, _date: date }); if (error) throw error; return data as CounterDay; },
+    queryFn: async () => { const { data, error } = await rpcExt("court_qr_booking_day", { _token: token, _date: date }); if (error) throw error; return data as QrDay; },
     enabled: !!date,
   });
   const refresh = () => Promise.all([
@@ -279,10 +280,14 @@ function BookingPanel({ session, picked, onSignOut, onBooked }: { session: Sessi
         <Button size="sm" variant="outline" className="shrink-0 gap-1.5" disabled={busy} onClick={onSignOut}><LogOut className="h-4 w-4" /> Log out</Button>
       </div>
 
-      {!session.hasLogin && (
-        <p role="status" className="rounded-md border border-accent/50 bg-accent/10 p-3 text-sm">
-          Your SquashHub login is not activated yet, so a court cannot be booked in your name here. Please activate it from your invitation email or ask the club for help.
-        </p>
+      {day.data?.account && (
+        <div className="space-y-1 rounded-md border border-border bg-card p-3 text-sm">
+          <p>Member account balance: <span className={Number(day.data.account.balance) >= 0 ? "font-semibold text-success" : "font-semibold text-destructive"}>
+            {new Intl.NumberFormat("en-ZA", { style: "currency", currency: day.data.account.currency }).format(Number(day.data.account.balance))}
+            {Number(day.data.account.balance) >= 0 ? " credit" : " owing"}
+          </span></p>
+          {!day.data.account.bookingAllowed && <p role="alert" className="text-destructive">Your available credit is too low to book. Please go to My Account in the SquashHub app and top up.</p>}
+        </div>
       )}
 
       <section className="space-y-2">
@@ -344,7 +349,7 @@ function BookingPanel({ session, picked, onSignOut, onBooked }: { session: Sessi
           pickedOpen ? (
             <div className="space-y-2 rounded-md border border-accent/60 bg-accent/10 p-3">
               <p className="text-sm">You chose <span className="font-semibold">{pickedCourt!.name} at {picked.time}</span> today. <span className="font-semibold">It is not booked yet</span> — press the button below to book it.</p>
-              <Button className="w-full" disabled={busy || !session.hasLogin} onClick={() => book(pickedCourt!.courtId, pickedCourt!.name, picked.time)}>Book {pickedCourt!.name} at {picked.time}</Button>
+              <Button className="w-full" disabled={busy} onClick={() => book(pickedCourt!.courtId, pickedCourt!.name, picked.time)}>Book {pickedCourt!.name} at {picked.time}</Button>
             </div>
           ) : (
             <p role="status" className="rounded-md border border-border p-3 text-sm">The slot you chose ({picked.time}) cannot be booked{closedWhy ? `: ${closedWhy}` : ""}. Choose another slot below.</p>
@@ -358,7 +363,7 @@ function BookingPanel({ session, picked, onSignOut, onBooked }: { session: Sessi
             <p className="text-xs font-medium">{c.name}</p>
             <div className="flex flex-wrap gap-1.5">
               {c.times.map((t) => (
-                <Button key={t} size="sm" variant="outline" className="h-9 px-3 tabular-nums" disabled={busy || !session.hasLogin} onClick={() => book(c.courtId, c.name, t)}>{t}</Button>
+                <Button key={t} size="sm" variant="outline" className="h-9 px-3 tabular-nums" disabled={busy} onClick={() => book(c.courtId, c.name, t)}>{t}</Button>
               ))}
             </div>
           </div>

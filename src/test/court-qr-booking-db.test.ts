@@ -18,16 +18,37 @@ suite("court QR member-number sign-in (isolated PostgreSQL)", () => {
       DO $$ BEGIN CREATE ROLE authenticated; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
       DO $$ BEGIN CREATE ROLE anon; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
       DO $$ BEGIN CREATE ROLE service_role; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
-      CREATE TABLE clubs(id uuid PRIMARY KEY,name text,uses_gobook boolean,external_booking_provider text,booking_days_ahead integer,booking_slot_minutes integer);
+      CREATE TABLE clubs(id uuid PRIMARY KEY,currency_code text DEFAULT 'ZAR',name text,uses_gobook boolean,external_booking_provider text,booking_days_ahead integer,booking_slot_minutes integer);
       CREATE TABLE club_members(id uuid PRIMARY KEY,club_id uuid,user_id uuid,name text,phone text,club_member_number text,status text,role text);
       CREATE TABLE court_display_tokens(token text,club_id uuid,revoked_at timestamptz);
-      CREATE TABLE bookings(id uuid PRIMARY KEY);
+      CREATE TABLE bookings(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),club_id uuid,court_id integer,user_id uuid,club_member_id uuid,booked_by_member_id uuid,date date,start_time time,end_time time,opponent_id uuid,opponent_member_id uuid,guest_name text,is_friendly boolean,lights_requested boolean,light_fee_split text,source text,status text,gobook_sync_status text,gobook_sync_next_at timestamptz,
+        CHECK(user_id IS NOT NULL OR source <> 'squashhub' OR (club_member_id IS NOT NULL AND booked_by_member_id IS NOT NULL)));
+      ALTER TABLE clubs ADD COLUMN gobook_api_enabled boolean DEFAULT false;
+      CREATE TABLE courts(id integer,club_id uuid,name text,is_external boolean);
+      CREATE TABLE app_settings(key text,value text);
+      INSERT INTO app_settings VALUES('squashhub_mobile_internal_secret',repeat('x',32));
+      CREATE TABLE audit_events(club_id uuid,actor_user_id uuid,actor_label text,entity_type text,entity_id uuid,action text,reason text,after_data jsonb);
+      CREATE TABLE test_account(member_id uuid PRIMARY KEY,owing numeric,allowed boolean);
+      CREATE FUNCTION member_account_gate(uuid,numeric) RETURNS TABLE(current_owing numeric,allowance numeric) LANGUAGE sql AS $$ SELECT owing,0::numeric FROM test_account WHERE member_id=$1 $$;
+      CREATE FUNCTION mobile_booking_balance_gate(uuid,uuid) RETURNS jsonb LANGUAGE sql AS $$ SELECT jsonb_build_object('allowed',allowed) FROM test_account WHERE member_id=$2 $$;
+      CREATE FUNCTION mobile_booking_availability(text,uuid,uuid,date) RETURNS jsonb LANGUAGE sql AS $$ SELECT '{}'::jsonb $$;
+      CREATE FUNCTION mobile_booking_row_payload(bookings) RETURNS jsonb LANGUAGE sql AS $$ SELECT to_jsonb($1) $$;
+      CREATE FUNCTION wake_booking_confirmation(uuid) RETURNS void LANGUAGE sql AS $$ SELECT $$;
+      CREATE FUNCTION mobile_booking_assert_ready(text,uuid,uuid,integer,date,time,integer,uuid,uuid,text) RETURNS jsonb LANGUAGE plpgsql AS $$
+      BEGIN
+        IF $1 <> repeat('x',32) THEN RAISE EXCEPTION 'Unauthorized'; END IF;
+        IF NOT EXISTS(SELECT 1 FROM club_members WHERE id=$3 AND club_id=$2 AND status='active') THEN RAISE EXCEPTION 'Member not found'; END IF;
+        IF NOT (SELECT allowed FROM test_account WHERE member_id=$3) THEN RAISE EXCEPTION 'Please top up'; END IF;
+        RETURN jsonb_build_object('memberUserId',(SELECT user_id FROM club_members WHERE id=$3),'endTime',($6+interval '30 minutes')::time);
+      END $$;
       CREATE FUNCTION _club_booking_rules(c clubs, m uuid) RETURNS clubs LANGUAGE sql AS $$ SELECT c $$;
     `);
     await sql.unsafe(readFileSync("drizzle/migrations/0733_court_qr_member_number_bookings.sql", "utf8"));
+    await sql.unsafe(readFileSync("supabase/tests/court-qr-unregistered/create-baseline.sql", "utf8"));
+    await sql.unsafe(readFileSync("supabase/tests/court-qr-unregistered/migration.sql", "utf8"));
   });
   beforeEach(async () => {
-    await sql.unsafe(`TRUNCATE court_qr_booking_sessions, court_qr_booking_attempts, court_display_tokens, club_members, clubs CASCADE;
+    await sql.unsafe(`TRUNCATE bookings, audit_events, test_account, court_qr_booking_sessions, court_qr_booking_attempts, court_display_tokens, club_members, clubs CASCADE;
       INSERT INTO clubs(id,name,uses_gobook,booking_days_ahead,court_qr_booking_enabled) VALUES('${club}','CSIR',false,7,true),('${gobookClub}','GoBook club',true,7,true);
       INSERT INTO court_display_tokens VALUES('disp','${club}',NULL),('gb','${gobookClub}',NULL);
       INSERT INTO club_members VALUES
@@ -35,7 +56,7 @@ suite("court QR member-number sign-in (isolated PostgreSQL)", () => {
         ('${ben}','${club}','${id(21)}','Ben','+27 83 111 9876','456','active','member'),
         ('${noLogin}','${club}',NULL,'Cara','0845550000','789','active','member'),
         ('${twinA}','${club}',NULL,'Dan','0845551111','A55','active','member'),
-        ('${twinB}','${club}',NULL,'Eve','0845552222','B55','active','member');`);
+        ('${twinB}','${club}',NULL,'Eve','0845552222','B55','active','member'); INSERT INTO test_account VALUES('${noLogin}',-100,true),('${ben}',50,false);`);
   });
   afterAll(async () => { await sql.end(); });
 
@@ -85,10 +106,38 @@ suite("court QR member-number sign-in (isolated PostgreSQL)", () => {
     expect(grants[0]).toEqual({ a: false, b: false });
   });
 
-  it("does not book for a member whose SquashHub login is not activated", async () => {
+  it("books for a verified unregistered member with credit using his own member identity", async () => {
     const r = await signIn("789", "0000");
     expect(r.ok).toBe(true);
     expect(r.hasLogin).toBe(false);
-    await expect(sql`select court_qr_booking_book(${r.token}, 1, current_date, '18:00')`).rejects.toThrow(/not activated/);
+    const result = (await sql`select court_qr_booking_book(${r.token}, 1, (now() at time zone 'Africa/Johannesburg')::date, '18:00') as r`)[0].r;
+    expect(result.ok).toBe(true);
+    const b = (await sql`select * from bookings where id=${result.bookingId}`)[0];
+    expect(b.user_id).toBeNull();
+    expect(b.club_member_id).toBe(noLogin);
+    expect(b.booked_by_member_id).toBe(noLogin);
+    expect(b.source).toBe("squashhub");
+    expect((await sql`select action from audit_events`)[0].action).toBe("court_qr_booking_made");
+  });
+
+  it("shows only the verified member's balance and warns when the shared balance gate refuses", async () => {
+    const r = await signIn("789", "0000");
+    const day = (await sql`select court_qr_booking_day(${r.token}, (now() at time zone 'Africa/Johannesburg')::date) as r`)[0].r;
+    expect(day.account).toEqual({balance:100,availableToSpend:100,bookingAllowed:true,currency:"ZAR"});
+    const b = await signIn("456", "9876");
+    const low = (await sql`select court_qr_booking_day(${b.token}, (now() at time zone 'Africa/Johannesburg')::date) as r`)[0].r;
+    expect(low.account.balance).toBe(-50);
+    expect(low.account.bookingAllowed).toBe(false);
+    await expect(sql`select court_qr_booking_book(${b.token}, 1, (now() at time zone 'Africa/Johannesburg')::date, '18:00')`).rejects.toThrow(/top up/);
+    await expect(sql`select court_qr_booking_day(${id(99)}, current_date)`).rejects.toThrow(/sign in again/);
+  });
+
+  it("still refuses suspended members and expired sessions", async () => {
+    const r = await signIn("789", "0000");
+    await sql`update club_members set status='suspended' where id=${noLogin}`;
+    await expect(sql`select court_qr_booking_book(${r.token}, 1, current_date, '18:00')`).rejects.toThrow(/sign in again/);
+    await sql`update club_members set status='active' where id=${noLogin}`;
+    await sql`update court_qr_booking_sessions set expires_at=now()-interval '1 minute' where token=${r.token}`;
+    await expect(sql`select court_qr_booking_book(${r.token}, 1, current_date, '18:00')`).rejects.toThrow(/sign in again/);
   });
 });

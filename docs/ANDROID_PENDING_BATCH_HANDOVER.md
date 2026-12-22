@@ -1,6 +1,6 @@
-# Android Player — next batch for Daniel (COLLECTING, NOT SENT)
+# Android Player — latest collected batch for Daniel (SENT)
 
-Status: being collected at Willem's request (22 Dec 2026). Send as one Slack message only when Willem says the list is complete.
+Status: Willem authorised inclusion with the reissued Nelspruit batch on 22 Dec 2026 at 12:02 UTC. Sent as items 4–6 in the same public-channel message; Slack update accepted. Link: https://stratus-software.slack.com/archives/C0CUMGWL1CK/p1797940894863999. Android implementation, release and physical checks await Daniel.
 
 ## 1. Courts schedule: name the event, tournament or league — not the person who created it
 Seen on CSIR, Thu 24 Dec, 17:00, both courts: the card reads "Willem Pretorius / 18:00 · vs CSIR Squash — Thursday Socials · match".
@@ -34,6 +34,6 @@ Decision confirmed by Willem, 22 Dec 2026: **Open the existing event page**. Do 
 - Daniel must verify the Android-to-web sign-in transition; a native session is not assumed to be a web session. If sign-in is needed, use the existing web sign-in and return to the intended event page.
 - On a phone, verify creation, opening, Edit event, recipient additions/removals, visiting players, one-date court changes, weekly attendance and fee distribution, and the organiser's visiting-player record book. Return to Android and refresh the event list after changes.
 
-Server status: the existing PWA screens use the organiser's own SquashHub login and existing saves/RPCs. No new organiser API is requested by this choice. Android implementation and phone checks remain with Daniel; this is a held handover, not an implemented Android change.
+Server status: the existing PWA screens use the organiser's own SquashHub login and existing saves/RPCs. No new organiser API is requested by this choice. Android implementation and phone checks remain with Daniel; this is a sent handover, not an implemented Android change.
 
 Untested: nothing here was changed or tested on Android; no server change made for items 1–3.

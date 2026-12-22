@@ -148,7 +148,11 @@ export default function CourtsDisplay() {
             </Link>
             <p className="flex items-center justify-center gap-2 text-center text-[10px] font-semibold text-success-foreground lg:text-sm">
               <span aria-hidden className="h-3 w-3 shrink-0 rounded-sm border border-success/60 bg-success/20" />
-              Tap a green open slot to make a booking, or your own booking to move or cancel it.
+              Tap a green open slot to make a booking.
+            </p>
+            <p className="flex items-center justify-center gap-2 text-center text-[10px] font-semibold text-success-foreground lg:text-sm">
+              <span aria-hidden className="h-3 w-3 shrink-0 rounded-sm border border-border bg-accent" />
+              Tap your existing booking to switch or cancel it.
             </p>
           </div>
         ) : (

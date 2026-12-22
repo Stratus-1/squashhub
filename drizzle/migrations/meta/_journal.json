@@ -5412,6 +5412,13 @@
       "when": 1797922618843,
       "tag": "0772_booking_confirmation_server_sender",
       "breakpoints": true
+    },
+    {
+      "idx": 773,
+      "version": "7",
+      "when": 1797923000000,
+      "tag": "0773_mobile_booking_hours_minute_math",
+      "breakpoints": true
     }
   ]
 }

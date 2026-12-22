@@ -78,6 +78,12 @@ UPDATE clubs SET allow_solo_bookings=true;
 UPDATE club_member_permissions SET custom_permissions='{}';
 UPDATE club_members SET role='admin' WHERE id='00000000-0000-0000-0000-000000000012';
 SELECT test_ready('17:00','Daily booking limit','00000000-0000-0000-0000-000000000012');
+-- A 23:00 last slot must not wrap to 00:00 and mark every earlier slot outside hours.
+UPDATE clubs SET booking_slot_minutes=60,booking_open_time='05:00',booking_last_slot_time='23:00',
+  max_bookings_per_day=10,max_peak_bookings_per_day=10,block_back_to_back_bookings=false;
+UPDATE club_member_permissions SET custom_permissions=ARRAY['bookings_unlimited'];
+SELECT test_slot('05:00',true),test_slot('11:00',true),test_slot('22:00',true),test_slot('23:00',true);
+SELECT test_ready('05:00',NULL,NULL,60),test_ready('22:00',NULL,NULL,60),test_ready('23:00',NULL,NULL,60);
 -- Existing grants preserved for both secret-gated RPCs, PUBLIC stays revoked.
 DO $$ DECLARE f regprocedure; r text; BEGIN
  FOREACH f IN ARRAY ARRAY['mobile_booking_assert_ready(text,uuid,uuid,integer,date,time,integer,uuid,uuid,text)'::regprocedure,'mobile_booking_availability(text,uuid,uuid,date)'::regprocedure] LOOP

@@ -6840,3 +6840,6 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Court schedule (`CourtsDisplay.tsx`): a booking that has not ended links to `/courts-display/:token/book?manage=1&court=&time=`; the member signs in again and the existing cancel / change-court actions apply only to his own booking (`CourtQrBooking.tsx` highlights it, or says it is not in his name). No server change.
 - `0780_court_qr_credit_not_required_note`: `court_qr_booking_day` account gains `freeLights` and `creditRequired`, mirroring the exemption in `mobile_booking_balance_gate` (no minimum for the type, or free lights). Display only; eligibility unchanged.
 - Checks: `supabase/tests/court-qr-unregistered/run.sh` (10 pass), browser checks with stubbed responses. Not published at time of writing.
+
+## 22 Dec 2026 — Compact court QR sign-in hints
+- Small member-number/password entry boxes with bold green hints beside each box; member-number hint identifies the old Court Manager number or the SquashHub app, password hint states last four cell digits. Descriptions linked to each input. Credential validation and booking rules unchanged; no imposed new member-number length limit.

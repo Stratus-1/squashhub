@@ -68,17 +68,18 @@ function SignIn({ displayToken, onDone }: { displayToken: string; onDone: (s: Se
     } finally { setBusy(false); }
   }
   return (
-    <form onSubmit={submit} className="space-y-3 lg:mx-auto lg:max-w-sm">
+    <form onSubmit={submit} className="space-y-3 lg:mx-auto lg:max-w-xl">
       <div role="group" aria-label="Sign-in details" className="space-y-4 rounded-xl border border-border bg-card p-4 lg:space-y-2 lg:p-3">
-        <div className="space-y-1.5 lg:grid lg:grid-cols-[112px_1fr] lg:items-center lg:gap-2 lg:space-y-0">
-          <Label htmlFor="court-qr-number" className="lg:whitespace-nowrap">Member number</Label>
-          <Input id="court-qr-number" className="lg:h-8" autoComplete="off" inputMode="text" value={number} onFocus={() => setKeypadField("number")} onChange={(e) => setNumber(e.target.value)} />
+        <div className="grid grid-cols-[80px_1fr] items-center gap-2 lg:grid-cols-[112px_80px_1fr]">
+          <Label htmlFor="court-qr-number" className="col-span-2 lg:col-span-1 lg:whitespace-nowrap">Member number</Label>
+          <Input id="court-qr-number" aria-describedby="court-qr-number-help" className="h-9 w-20 px-2 lg:h-8" autoComplete="off" inputMode="text" value={number} onFocus={() => setKeypadField("number")} onChange={(e) => setNumber(e.target.value)} />
+          <p id="court-qr-number-help" className="text-sm font-semibold text-success">Your old Court Manager number, or find it in your SquashHub app.</p>
         </div>
-        <div className="space-y-1.5 lg:grid lg:grid-cols-[112px_1fr] lg:items-center lg:gap-2 lg:space-y-0">
-          <Label htmlFor="court-qr-code">Password</Label>
-          <Input id="court-qr-code" className="lg:h-8" type="password" autoComplete="off" inputMode="numeric" maxLength={4} value={code} onFocus={() => setKeypadField("code")}
+        <div className="grid grid-cols-[80px_1fr] items-center gap-2 lg:grid-cols-[112px_80px_1fr]">
+          <Label htmlFor="court-qr-code" className="col-span-2 lg:col-span-1">Password</Label>
+          <Input id="court-qr-code" aria-describedby="court-qr-code-help" className="h-9 w-20 px-2 lg:h-8" type="password" autoComplete="off" inputMode="numeric" maxLength={4} value={code} onFocus={() => setKeypadField("code")}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))} />
-          <p className="text-xs text-muted-foreground lg:col-start-2">The last four digits of your cell number.</p>
+          <p id="court-qr-code-help" className="text-sm font-semibold text-success">Last four digits of your cell number.</p>
         </div>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <Button type="submit" className="w-full lg:h-8" disabled={busy || !number.trim() || code.length !== 4}>

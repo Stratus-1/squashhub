@@ -5419,6 +5419,41 @@
       "when": 1797923000000,
       "tag": "0773_mobile_booking_hours_minute_math",
       "breakpoints": true
+    },
+    {
+      "idx": 774,
+      "version": "7",
+      "when": 1797930550184,
+      "tag": "0774_mobile_player_challenges",
+      "breakpoints": true
+    },
+    {
+      "idx": 775,
+      "version": "7",
+      "when": 1797930566384,
+      "tag": "0775_mobile_player_event_attendance_sportyhq_rankings",
+      "breakpoints": true
+    },
+    {
+      "idx": 776,
+      "version": "7",
+      "when": 1797930596003,
+      "tag": "0776_mobile_challenge_eligibility_internal_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 777,
+      "version": "7",
+      "when": 1797931158607,
+      "tag": "0777_mobile_booking_hours_minute_math_run",
+      "breakpoints": true
+    },
+    {
+      "idx": 778,
+      "version": "7",
+      "when": 1797931260325,
+      "tag": "0778_mobile_booking_light_stop_context",
+      "breakpoints": true
     }
   ]
 }

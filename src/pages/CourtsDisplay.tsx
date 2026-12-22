@@ -6,6 +6,7 @@ import { rpcExt } from "@/lib/supabase-ext";
 import { isPeakSlot, type PeakOverrides } from "@/lib/peak-hours";
 import { PeakTimeIndicator } from "@/components/PeakTimeIndicator";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { applyPendingUpdate, hasPendingUpdate, SW_UPDATE_EVENT } from "@/lib/pwa-update";
 import { cn } from "@/lib/utils";
 
 type Board = {
@@ -274,22 +275,55 @@ export default function CourtsDisplay() {
     const ro = new ResizeObserver(() => setGridH(el.clientHeight)); ro.observe(el); setGridH(el.clientHeight);
     return () => ro.disconnect();
   });
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch: refetchBoard } = useQuery({
     queryKey: ["courts-display", token],
     queryFn: async () => { const { data, error } = await rpcExt("court_display_board", { _token: token }); if (error) throw error; return data as Board | null; },
     refetchInterval: 60000,
   });
   // Club opt-in: members may book from this page after signing in with their member number.
-  const { data: bookingState } = useQuery({
+  const { data: bookingState, refetch: refetchBookingState } = useQuery({
     queryKey: ["court-qr-booking-state", token],
-    queryFn: async () => { const { data, error } = await rpcExt("court_qr_booking_state", { _display_token: token }); if (error) return { enabled: false }; return (data ?? { enabled: false }) as { enabled: boolean }; },
+    queryFn: async () => { const { data, error } = await rpcExt("court_qr_booking_state", { _display_token: token }); if (error) throw error; return (data ?? { enabled: false }) as { enabled: boolean }; },
     enabled: !!token,
     staleTime: 60000,
+    refetchInterval: 300000,
   });
+
+  // Preload the booking screen while the board is open so tapping a free court opens immediately,
+  // even if a new app version was published while this screen sat open.
+  useEffect(() => {
+    if (bookingState?.enabled) void import("./CourtQrBooking").catch(() => {});
+  }, [bookingState?.enabled]);
+
+  // Refresh the clock and slots straight away when a sleeping tab or screen wakes up.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "hidden") return;
+      setNow(nowSast());
+      void refetchBoard?.();
+      void refetchBookingState?.();
+    };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", refresh);
+    };
+  }, [refetchBoard, refetchBookingState]);
 
   // The Now view is the resting state: after a minute without a touch, click, key or scroll
   // on the whole-day schedule or on another chosen time, the display returns to Now.
   const awayFromNow = searchParams.get("view") === "day" || searchParams.has("time");
+  // Public court screens hide the update banner; apply a waiting published update once resting on Now.
+  useEffect(() => {
+    if (awayFromNow) return;
+    const apply = () => { if (hasPendingUpdate()) void applyPendingUpdate(); };
+    apply();
+    window.addEventListener(SW_UPDATE_EVENT, apply);
+    return () => window.removeEventListener(SW_UPDATE_EVENT, apply);
+  }, [awayFromNow]);
   useEffect(() => {
     if (!awayFromNow) return;
     let timer: ReturnType<typeof setTimeout>;

@@ -2,11 +2,25 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import CourtsDisplay from "@/pages/CourtsDisplay";
+import { SW_UPDATE_EVENT } from "@/lib/pwa-update";
 
 const state = vi.hoisted(() => ({
   clubName: "Riverside Squash Club",
   bookingEnabled: true,
+  pendingUpdate: false,
+  applyUpdate: vi.fn(),
+  refetchBoard: vi.fn(),
+  refetchBookingState: vi.fn(),
 }));
+
+vi.mock("@/lib/pwa-update", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/pwa-update")>();
+  return {
+    ...actual,
+    hasPendingUpdate: () => state.pendingUpdate,
+    applyPendingUpdate: () => state.applyUpdate(),
+  };
+});
 
 vi.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }: { queryKey: string[] }) => queryKey[0] === "courts-display"
@@ -24,8 +38,9 @@ vi.mock("@tanstack/react-query", () => ({
           bookings: [{ court_id: 1, start: "18:00", end: "19:00", type: null, label: "Riaan Jacobs vs Pieter van Wyk" }],
         },
         isLoading: false,
+        refetch: state.refetchBoard,
       }
-    : { data: { enabled: state.bookingEnabled }, isLoading: false },
+    : { data: { enabled: state.bookingEnabled }, isLoading: false, refetch: state.refetchBookingState },
 }));
 
 vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
@@ -36,6 +51,10 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-12-22T16:00:00Z"));
   state.clubName = "Riverside Squash Club";
   state.bookingEnabled = true;
+  state.pendingUpdate = false;
+  state.applyUpdate.mockReset();
+  state.refetchBoard.mockReset();
+  state.refetchBookingState.mockReset();
 });
 
 afterEach(() => {
@@ -106,5 +125,23 @@ describe("court display Now view", () => {
     renderDisplay();
     expect(screen.getByRole("region", { name: "Courts at 18:00" })).toBeVisible();
     expect(screen.getByRole("button", { name: "See whole day" })).toBeVisible();
+  });
+
+  it("applies a waiting app update automatically once resting on Now, not mid-browse", () => {
+    renderDisplay();
+    fireEvent.click(screen.getByRole("button", { name: "See whole day" }));
+    state.pendingUpdate = true;
+    window.dispatchEvent(new CustomEvent(SW_UPDATE_EVENT));
+    expect(state.applyUpdate).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Now view" }));
+    expect(state.applyUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it("refreshes board and booking state immediately when the tab wakes up", () => {
+    renderDisplay();
+    fireEvent(window, new Event("focus"));
+    expect(state.refetchBoard).toHaveBeenCalledTimes(1);
+    expect(state.refetchBookingState).toHaveBeenCalledTimes(1);
   });
 });

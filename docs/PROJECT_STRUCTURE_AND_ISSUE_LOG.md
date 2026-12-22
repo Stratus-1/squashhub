@@ -6871,3 +6871,10 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
   2. Automatically apply waiting service-worker updates (`SW_UPDATE_EVENT` / `hasPendingUpdate()`) while the display is resting on the Now view (never mid-browse on whole-day or another chosen time).
   3. Immediately refresh the clock, board data and booking state on `visibilitychange`, `focus` and `online`, and throw on `court_qr_booking_state` errors so React Query retains the last enabled state during brief Wi-Fi blips.
 - Verified: `src/test/courts-display-now.test.tsx`, `src/test/courts-display-grid.test.ts` and `src/test/courts-display-peak.test.tsx` (16/16 passed); preview browser check on CSIR `/c/csi/courts` opened booking sign-in immediately with 0 page errors.
+
+## 22 Dec 2026 — Court display day selector (today + 7 days)
+- Request: browse other days on the external court page before signing in, in both the Now view and the whole-day schedule.
+- Change: `court_display_board(_token, _date)` (migration 0783) returns the chosen day, clamped server-side to today..today+7, plus `today`; the one-argument version was replaced so older open screens (which send only `_token`) keep showing today. `CourtsDisplay.tsx` adds `DayRail` and a `date` search param; on another day nothing is live or ended (`liveNow = -1`). Free-court, open-slot and manage links carry `&date=`; `CourtQrBooking.tsx` opens on that day and never offers the tapped slot on a different day or beyond the member's own booking window.
+- Idle return (one minute) now also clears the chosen day.
+- Highveld Squash Club (`hsc`): court display link created and member bookings from it switched on at Willem's request.
+- Verified: 21 focused tests; preview phone check on `/c/hsc/courts` (day change, whole day, sign-in names the day). No sign-in or booking made.

@@ -124,11 +124,14 @@ type QrDay = CounterDay & { rules?: { soloAllowed: boolean }; account?: { balanc
 type Ask = { title: string; body: string; confirm: string; run: () => Promise<void> };
 const RETURN_SECONDS = 5;
 
-function BookingPanel({ session, picked, manageTime, onSignOut, onBooked }: { session: Session; picked: Picked | null; manageTime: string | null; onSignOut: () => void; onBooked: () => void }) {
+function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBooked }: { session: Session; picked: Picked | null; manageTime: string | null; targetDate: string | null; onSignOut: () => void; onBooked: () => void }) {
   const qc = useQueryClient();
   const token = session.token;
   const dates = counterBookingDates(session.today, session.daysAhead);
-  const [date, setDate] = useState(dates[0] || "");
+  // The day chosen on the court schedule; today when none was chosen. A day beyond this member's booking window is never offered.
+  const pickedDay = targetDate ?? session.today;
+  const tooFar = !dates.includes(pickedDay);
+  const [date, setDate] = useState(tooFar ? dates[0] || "" : pickedDay);
   const [partner, setPartner] = useState<Partner | null>(null);
   const [shareLightFees, setShareLightFees] = useState(true);
   const pickPartner = (member: Partner) => { setPartner(member); setShareLightFees(true); };
@@ -252,10 +255,10 @@ function BookingPanel({ session, picked, manageTime, onSignOut, onBooked }: { se
   const open = openCourtSlots(day.data);
   const closedWhy = closedDayReason(day.data);
   // The slot tapped on the court schedule (today only), offered first when the member may book it.
-  const pickedCourt = picked && date === session.today ? open.find((c) => c.courtId === picked.courtId) : undefined;
+  const pickedCourt = picked && date === pickedDay ? open.find((c) => c.courtId === picked.courtId) : undefined;
   const pickedOpen = !!pickedCourt && pickedCourt.times.includes(picked!.time);
   // The booking tapped on the court schedule: only the member's own booking at that time today can be changed.
-  const isTapped = (b: Upcoming) => !!manageTime && b.date === session.today && b.start_time === manageTime;
+  const isTapped = (b: Upcoming) => !!manageTime && b.date === pickedDay && b.start_time === manageTime;
   const tappedNotMine = !!manageTime && !!upcoming.data && !upcoming.data.some(isTapped);
   const sessionGone = [upcoming.error, day.error, changes.error].some((e: any) => /sign in again/i.test(e?.message || ""));
   useEffect(() => { if (sessionGone) onSignOut(); }, [sessionGone, onSignOut]);
@@ -372,10 +375,11 @@ function BookingPanel({ session, picked, manageTime, onSignOut, onBooked }: { se
             <Button key={d} size="sm" variant={d === date ? "default" : "outline"} aria-pressed={d === date} onClick={() => setDate(d)}>{dayLabel(d)}</Button>
           ))}
         </div>
-        {picked && date === session.today && day.data && (
+        {picked && tooFar && <p role="status" className="rounded-md border border-border p-3 text-sm">You cannot book as far ahead as {dayLabel(pickedDay)} yet. Choose one of the days above.</p>}
+        {picked && date === pickedDay && day.data && (
           pickedOpen ? (
             <div className="space-y-2 rounded-md border border-accent/60 bg-accent/10 p-3">
-              <p className="text-sm">You chose <span className="font-semibold">{pickedCourt!.name} at {picked.time}</span> today. <span className="font-semibold">It is not booked yet</span> — press the button below to book it.</p>
+              <p className="text-sm">You chose <span className="font-semibold">{pickedCourt!.name} at {picked.time}</span> {pickedDay === session.today ? "today" : `on ${dayLabel(pickedDay)}`}. <span className="font-semibold">It is not booked yet</span> — press the button below to book it.</p>
               <Button className="w-full" disabled={busy} onClick={() => book(pickedCourt!.courtId, pickedCourt!.name, picked.time)}>Book {pickedCourt!.name} at {picked.time}</Button>
             </div>
           ) : (
@@ -411,6 +415,9 @@ export default function CourtQrBooking() {
   const validTime = /^\d{2}:\d{2}$/.test(time);
   // "manage" = the member tapped an existing booking on the schedule; he logs in again before changing it.
   const manageTime = params.get("manage") === "1" && validTime ? time : null;
+  const dateParam = params.get("date");
+  const targetDate = dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : null;
+  const onDay = targetDate ? ` on ${dayLabel(targetDate)}` : "";
   const picked: Picked | null = !manageTime && Number.isInteger(courtId) && courtId > 0 && validTime ? { courtId, time } : null;
   const { data: state, isLoading } = useQuery({
     queryKey: ["court-qr-booking-state", token],
@@ -437,11 +444,11 @@ export default function CourtQrBooking() {
         {isLoading ? null : !state?.enabled ? (
           <p className="rounded-xl border border-border bg-card p-4 text-sm">Bookings from this page are not available. Please book in the SquashHub app.</p>
         ) : session ? (
-          <BookingPanel key={session.token} session={session} picked={picked} manageTime={manageTime} onSignOut={signOut} onBooked={backToSchedule} />
+          <BookingPanel key={session.token} session={session} picked={picked} manageTime={manageTime} targetDate={targetDate} onSignOut={signOut} onBooked={backToSchedule} />
         ) : (
           <>
-            {picked && <p className="text-sm text-muted-foreground">Log in to book the slot you chose at <span className="font-semibold text-foreground">{picked.time}</span>.</p>}
-            {manageTime && <p className="text-sm text-muted-foreground">Log in to move or cancel your booking at <span className="font-semibold text-foreground">{manageTime}</span>.</p>}
+            {picked && <p className="text-sm text-muted-foreground">Log in to book the slot you chose at <span className="font-semibold text-foreground">{picked.time}{onDay}</span>.</p>}
+            {manageTime && <p className="text-sm text-muted-foreground">Log in to move or cancel your booking at <span className="font-semibold text-foreground">{manageTime}{onDay}</span>.</p>}
             <SignIn displayToken={token} onDone={setSession} />
           </>
         )}

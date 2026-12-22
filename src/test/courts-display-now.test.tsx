@@ -33,9 +33,10 @@ vi.mock("@tanstack/react-query", () => ({
             open_time: "17:00",
             last_slot_time: "19:00",
           },
-          date: "2026-12-22",
+          date: queryKey[2] ?? "2026-12-22",
+          today: "2026-12-22",
           courts: [{ id: 1, name: "Court 1" }, { id: 2, name: "Court 2" }],
-          bookings: [{ court_id: 1, start: "18:00", end: "19:00", type: null, label: "Riaan Jacobs vs Pieter van Wyk" }],
+          bookings: queryKey[2] ? [] : [{ court_id: 1, start: "18:00", end: "19:00", type: null, label: "Riaan Jacobs vs Pieter van Wyk" }],
         },
         isLoading: false,
         refetch: state.refetchBoard,
@@ -118,6 +119,27 @@ describe("court display Now view", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show courts at 19:00" }));
     act(() => { vi.advanceTimersByTime(60_000); });
     expect(screen.getByRole("region", { name: "Courts at 18:00" })).toBeVisible();
+  });
+
+  it("offers today plus seven days, carries the chosen day into booking links and returns to today when idle", () => {
+    renderDisplay();
+    const days = within(screen.getByRole("region", { name: "Choose a court day" })).getAllByRole("button");
+    expect(days).toHaveLength(8);
+    fireEvent.click(screen.getByRole("button", { name: "Show Thursday, 24 December" }));
+    // Another day: nothing has ended, so the 17:00 slot that is over today can be booked there.
+    fireEvent.click(screen.getByRole("button", { name: "Show courts at 17:00" }));
+    expect(screen.getByRole("link", { name: "Book Court 1 at 17:00" }))
+      .toHaveAttribute("href", "/courts-display/test-token/book?court=1&time=17:00&date=2026-12-24");
+
+    fireEvent.click(screen.getByRole("button", { name: "See whole day" }));
+    expect(screen.getByRole("button", { name: "Show Thursday, 24 December" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("link", { name: "Book Court 2 at 19:00" }))
+      .toHaveAttribute("href", "/courts-display/test-token/book?court=2&time=19:00&date=2026-12-24");
+
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(screen.getByRole("button", { name: "Show today" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("link", { name: "Move or cancel the 18:00 booking on Court 1" }))
+      .toHaveAttribute("href", "/courts-display/test-token/book?manage=1&court=1&time=18:00");
   });
 
   it("opens the Now view for every club", () => {

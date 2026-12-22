@@ -5482,6 +5482,13 @@
       "when": 1797960734149,
       "tag": "0782_court_qr_solo_and_shared_fees",
       "breakpoints": true
+    },
+    {
+      "idx": 783,
+      "version": "7",
+      "when": 1797962410493,
+      "tag": "0783_court_display_board_other_days",
+      "breakpoints": true
     }
   ]
 }

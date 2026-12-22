@@ -29431,7 +29431,10 @@ export type Database = {
         Args: { _club_id: string; _name: string; _phone: string }
         Returns: number
       }
-      court_display_board: { Args: { _token: string }; Returns: Json }
+      court_display_board: {
+        Args: { _date?: string; _token: string }
+        Returns: Json
+      }
       court_display_link: { Args: { _subdomain: string }; Returns: string }
       court_qr_booking_book:
         | {

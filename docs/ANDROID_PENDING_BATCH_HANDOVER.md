@@ -12,7 +12,7 @@ Required (same as the PWA court grid, `src/lib/bookings/booking-presentation.ts`
 - League (`guest_name` contains "league" or "round N"): title = league label, e.g. "1st League R3 · Home v Away".
 - Ordinary member bookings stay as they are.
 
-Server: `guest_name`, `source`, `external_id` are already in `mobile_booking_row_payload`. The tournament name and competitors are NOT in that payload yet (the PWA adds them from the game). Server addition remains a separate pending item; choosing the existing event page does not supply tournament booking labels.
+Server: `guest_name`, `source`, `external_id` are already in `mobile_booking_row_payload`. The tournament name and competitors are NOT in that live payload yet (the PWA adds them from the game). On 22 Dec an additive server patch was prepared and isolated-tested in `supabase/tests/mobile-booking-tournament-titles/migration.sql`, adding `champ_compact_title`, `champ_title` and `champ_context` to the existing row and home builders. It is NOT applied or deployed; external GCP/Firebase relay pass-through remains unconfirmed.
 
 ## 2. Courts schedule: remove the time from the booked card
 The "18:00 ·" on the card (the booking's end time) is not wanted. The row already shows the slot; remove the time from the card text.

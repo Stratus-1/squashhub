@@ -1,3 +1,7 @@
+## 2026-12-22 — Android account display handover sent
+- Willem requested Android account information/transactions like PWA, green/red amounts and running balances. Read current MyAccount statement calculations and presentation, then sent Daniel the display requirements and same-member/club verification checks via Willem’s Slack. Slack returned ok=true, message 1797923083.318989.
+- Clarified internal debt-positive calculation versus member-facing green +credit/red −owing, full-history calculation before month filtering, newest-first display and existing accounting/permission authority. No PWA, database or native code changed; Android implementation, release and phone comparison await Daniel.
+
 ## 2026-12-22 — Approved server booking confirmations enabled
 - Willem confirmed receipt of the CSIR test SMS and authorised activation. Changed only `booking_confirm_private_server_enabled` from false to true; live readback confirmed true.
 - Existing club confirmation switches and selected SMS/WhatsApp channels remain authoritative for new ordinary Player app, court QR and counter bookings. Web sender and cancellation messages unchanged; no old bookings replayed or real booking created during activation.

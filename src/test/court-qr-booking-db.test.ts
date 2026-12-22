@@ -28,7 +28,9 @@ suite("court QR member-number sign-in (isolated PostgreSQL)", () => {
       CREATE TABLE app_settings(key text,value text);
       INSERT INTO app_settings VALUES('squashhub_mobile_internal_secret',repeat('x',32));
       CREATE TABLE audit_events(club_id uuid,actor_user_id uuid,actor_label text,entity_type text,entity_id uuid,action text,reason text,after_data jsonb);
-      CREATE TABLE test_account(member_id uuid PRIMARY KEY,owing numeric,allowed boolean);
+      CREATE TABLE test_account(member_id uuid PRIMARY KEY,owing numeric,allowed boolean,free boolean DEFAULT false);
+      ALTER TABLE clubs ADD COLUMN min_booking_balance numeric DEFAULT 0;
+      CREATE FUNCTION member_free_lights(uuid) RETURNS boolean LANGUAGE sql AS $$ SELECT COALESCE((SELECT free FROM test_account WHERE member_id=$1),false) $$;
       CREATE FUNCTION member_account_gate(uuid,numeric) RETURNS TABLE(current_owing numeric,allowance numeric) LANGUAGE sql AS $$ SELECT owing,0::numeric FROM test_account WHERE member_id=$1 $$;
       CREATE FUNCTION mobile_booking_balance_gate(uuid,uuid) RETURNS jsonb LANGUAGE sql AS $$ SELECT jsonb_build_object('allowed',allowed) FROM test_account WHERE member_id=$2 $$;
       CREATE FUNCTION mobile_booking_availability(text,uuid,uuid,date) RETURNS jsonb LANGUAGE sql AS $$ SELECT '{}'::jsonb $$;
@@ -46,6 +48,7 @@ suite("court QR member-number sign-in (isolated PostgreSQL)", () => {
     await sql.unsafe(readFileSync("drizzle/migrations/0733_court_qr_member_number_bookings.sql", "utf8"));
     await sql.unsafe(readFileSync("supabase/tests/court-qr-unregistered/create-baseline.sql", "utf8"));
     await sql.unsafe(readFileSync("supabase/tests/court-qr-unregistered/migration.sql", "utf8"));
+    await sql.unsafe(readFileSync("supabase/tests/court-qr-unregistered/credit-not-required.sql", "utf8"));
   });
   beforeEach(async () => {
     await sql.unsafe(`TRUNCATE bookings, audit_events, test_account, court_qr_booking_sessions, court_qr_booking_attempts, court_display_tokens, club_members, clubs CASCADE;
@@ -123,13 +126,24 @@ suite("court QR member-number sign-in (isolated PostgreSQL)", () => {
   it("shows only the verified member's balance and warns when the shared balance gate refuses", async () => {
     const r = await signIn("789", "0000");
     const day = (await sql`select court_qr_booking_day(${r.token}, (now() at time zone 'Africa/Johannesburg')::date) as r`)[0].r;
-    expect(day.account).toEqual({balance:100,availableToSpend:100,bookingAllowed:true,currency:"ZAR"});
+    expect(day.account).toEqual({balance:100,availableToSpend:100,bookingAllowed:true,currency:"ZAR",freeLights:false,creditRequired:true});
     const b = await signIn("456", "9876");
     const low = (await sql`select court_qr_booking_day(${b.token}, (now() at time zone 'Africa/Johannesburg')::date) as r`)[0].r;
     expect(low.account.balance).toBe(-50);
     expect(low.account.bookingAllowed).toBe(false);
     await expect(sql`select court_qr_booking_book(${b.token}, 1, (now() at time zone 'Africa/Johannesburg')::date, '18:00')`).rejects.toThrow(/top up/);
     await expect(sql`select court_qr_booking_day(${id(99)}, current_date)`).rejects.toThrow(/sign in again/);
+  });
+
+  it("tells the member when he may book without credit: free court lights or no minimum for his type", async () => {
+    const r = await signIn("789", "0000");
+    const account = async () => (await sql`select court_qr_booking_day(${r.token}, (now() at time zone 'Africa/Johannesburg')::date) as r`)[0].r.account;
+    expect(await account()).toMatchObject({ creditRequired: true, freeLights: false });
+    await sql`update test_account set free=true where member_id=${noLogin}`;
+    expect(await account()).toMatchObject({ creditRequired: false, freeLights: true });
+    await sql`update test_account set free=false`;
+    await sql`update clubs set min_booking_balance=null`;
+    expect(await account()).toMatchObject({ creditRequired: false, freeLights: false });
   });
 
   it("still refuses suspended members and expired sessions", async () => {

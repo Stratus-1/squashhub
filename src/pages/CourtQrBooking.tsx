@@ -117,7 +117,7 @@ function SignIn({ displayToken, onDone }: { displayToken: string; onDone: (s: Se
 }
 
 type Picked = { courtId: number; time: string };
-type QrDay = CounterDay & { account?: { balance: number; availableToSpend: number; bookingAllowed: boolean; currency: string } };
+type QrDay = CounterDay & { account?: { balance: number; availableToSpend: number; bookingAllowed: boolean; currency: string; creditRequired?: boolean; freeLights?: boolean } };
 
 type Ask = { title: string; body: string; confirm: string; run: () => Promise<void> };
 const RETURN_SECONDS = 5;
@@ -289,6 +289,9 @@ function BookingPanel({ session, picked, manageTime, onSignOut, onBooked }: { se
             {new Intl.NumberFormat("en-ZA", { style: "currency", currency: day.data.account.currency }).format(Number(day.data.account.balance))}
             {Number(day.data.account.balance) >= 0 ? " credit" : " owing"}
           </span></p>
+          {day.data.account.bookingAllowed && day.data.account.creditRequired === false && (
+            <p className="font-semibold text-success">{day.data.account.freeLights ? "Your court lights are free, so you can book without credit." : "You can book without credit."}</p>
+          )}
           {!day.data.account.bookingAllowed && <p role="alert" className="text-destructive">Your available credit is too low to book. Please go to My Account in the SquashHub app and top up.</p>}
         </div>
       )}

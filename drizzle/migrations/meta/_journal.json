@@ -5461,6 +5461,13 @@
       "when": 1797952735089,
       "tag": "0779_court_qr_unregistered_member_bookings",
       "breakpoints": true
+    },
+    {
+      "idx": 780,
+      "version": "7",
+      "when": 1797953774758,
+      "tag": "0780_court_qr_credit_not_required_note",
+      "breakpoints": true
     }
   ]
 }

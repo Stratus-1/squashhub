@@ -31467,6 +31467,14 @@ export type Database = {
         Args: { p_sync_secret: string }
         Returns: boolean
       }
+      mobile_ladder_challenge_eligibility: {
+        Args: {
+          p_challenger_member_id: string
+          p_club_id: string
+          p_opponent_member_id: string
+        }
+        Returns: Json
+      }
       mobile_mark_notifications_read: {
         Args: {
           p_club_id: string
@@ -31509,6 +31517,22 @@ export type Database = {
         }
         Returns: Json
       }
+      mobile_player_challenge_create: {
+        Args: {
+          p_challenger_member_id: string
+          p_club_id: string
+          p_court_id?: number
+          p_opponent_member_id: string
+          p_proposed_date?: string
+          p_proposed_time?: string
+          p_sync_secret: string
+        }
+        Returns: Json
+      }
+      mobile_player_challenge_payload: {
+        Args: { p_club_id: string; p_member_id: string; p_sync_secret: string }
+        Returns: Json
+      }
       mobile_player_club_context: {
         Args: { p_club_id: string; p_member_id: string; p_sync_secret: string }
         Returns: Json
@@ -31517,7 +31541,21 @@ export type Database = {
         Args: { p_club_id: string; p_member_id: string; p_sync_secret: string }
         Returns: Json
       }
+      mobile_player_competition_payload_sportyhq_base: {
+        Args: { p_club_id: string; p_member_id: string; p_sync_secret: string }
+        Returns: Json
+      }
       mobile_player_home_payload: {
+        Args: {
+          p_club_id: string
+          p_from?: string
+          p_member_id: string
+          p_sync_secret: string
+          p_to?: string
+        }
+        Returns: Json
+      }
+      mobile_player_home_payload_attendance_base: {
         Args: {
           p_club_id: string
           p_from?: string

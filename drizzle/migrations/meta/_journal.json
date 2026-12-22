@@ -5489,6 +5489,13 @@
       "when": 1797962410493,
       "tag": "0783_court_display_board_other_days",
       "breakpoints": true
+    },
+    {
+      "idx": 784,
+      "version": "7",
+      "when": 1797962767251,
+      "tag": "0784_court_link_on_by_default",
+      "breakpoints": true
     }
   ]
 }

@@ -785,3 +785,4 @@
 - [x] Add Willem’s newly authorised collected Android batch to the same public-channel handover (22 Dec): event/tournament/league booking labels, remove booked-card end time, full organiser management through existing PWA pages; held-batch status updated to SENT; same-message Slack update accepted and complete sections retained.
 - [x] Court display: day selector (today + 7 days) in Now and whole-day views, chosen day carried into the booking page.
 - [x] Highveld Squash: create the court display link and switch on member bookings from it; give Willem the short link.
+- [x] Court link + outside bookings on by default for all clubs (auto link on first court).

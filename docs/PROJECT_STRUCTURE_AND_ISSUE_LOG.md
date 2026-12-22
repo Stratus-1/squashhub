@@ -6878,3 +6878,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Idle return (one minute) now also clears the chosen day.
 - Highveld Squash Club (`hsc`): court display link created and member bookings from it switched on at Willem's request.
 - Verified: 21 focused tests; preview phone check on `/c/hsc/courts` (day change, whole day, sign-in names the day). No sign-in or booking made.
+
+## 22 Dec 2026 — Court link and outside bookings on by default
+- Owner decision: every club gets the court display link and member bookings from it by default; clubs may switch it off.
+- Migration 0784: `clubs.court_qr_booking_enabled` defaults to true; trigger `court_display_default_link` on `courts` insert creates the club's first display token (never when the club already had one, including revoked).
+- Data: flag set on all clubs; link created for Pretoria Country Club. External-booking clubs stay hidden via `_court_qr_booking_club`.

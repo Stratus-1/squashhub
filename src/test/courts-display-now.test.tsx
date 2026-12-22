@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import CourtsDisplay from "@/pages/CourtsDisplay";
@@ -83,6 +83,21 @@ describe("court display Now view", () => {
     fireEvent.click(screen.getByRole("button", { name: "See whole day" }));
     expect(screen.getByRole("region", { name: "Court schedule grid" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Now view" }));
+    expect(screen.getByRole("region", { name: "Courts at 18:00" })).toBeVisible();
+  });
+
+  it("returns to Now after a minute untouched, and activity restarts the minute", () => {
+    renderDisplay();
+    fireEvent.click(screen.getByRole("button", { name: "See whole day" }));
+    act(() => { vi.advanceTimersByTime(50_000); });
+    fireEvent.pointerDown(window);
+    act(() => { vi.advanceTimersByTime(50_000); });
+    expect(screen.getByRole("region", { name: "Court schedule grid" })).toBeVisible();
+    act(() => { vi.advanceTimersByTime(10_000); });
+    expect(screen.getByRole("region", { name: "Courts at 18:00" })).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show courts at 19:00" }));
+    act(() => { vi.advanceTimersByTime(60_000); });
     expect(screen.getByRole("region", { name: "Courts at 18:00" })).toBeVisible();
   });
 

@@ -79,6 +79,8 @@ function ClubMark({ logoUrl, name }: { logoUrl: string | null; name: string }) {
 }
 
 /** Selected slot for the Now view: a requested aligned slot, otherwise the slot containing now. */
+/** How long the whole-day schedule or another chosen time stays up untouched before returning to Now. */
+export const IDLE_RETURN_MS = 60_000;
 export function selectedDisplaySlot(slots: number[], nowMin: number, requested?: string | null) {
   const requestedMin = requested && /^\d{2}:\d{2}$/.test(requested) ? toMin(requested) : NaN;
   if (slots.includes(requestedMin)) return requestedMin;
@@ -284,6 +286,24 @@ export default function CourtsDisplay() {
     enabled: !!token,
     staleTime: 60000,
   });
+
+  // The Now view is the resting state: after a minute without a touch, click, key or scroll
+  // on the whole-day schedule or on another chosen time, the display returns to Now.
+  const awayFromNow = searchParams.get("view") === "day" || searchParams.has("time");
+  useEffect(() => {
+    if (!awayFromNow) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const restart = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setSearchParams((previous) => {
+        const next = new URLSearchParams(previous); next.delete("view"); next.delete("time"); return next;
+      }, { replace: true }), IDLE_RETURN_MS);
+    };
+    const events = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"] as const;
+    events.forEach((e) => window.addEventListener(e, restart, { passive: true }));
+    restart();
+    return () => { clearTimeout(timer); events.forEach((e) => window.removeEventListener(e, restart)); };
+  }, [awayFromNow, searchParams, setSearchParams]);
 
   if (isLoading) return <div className="min-h-screen bg-background" />;
   if (!data) return <div className="min-h-screen bg-background text-foreground grid place-items-center text-xl">This display link is not valid or has been disabled.</div>;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displayGrid } from "@/pages/CourtsDisplay";
+import { displayGrid, selectedDisplaySlot } from "@/pages/CourtsDisplay";
 
 const club = (slot: number, open: string, last: string) => ({ name: "X", logo_url: null, slot_minutes: slot, open_time: open, last_slot_time: last });
 
@@ -15,5 +15,12 @@ describe("court display grid", () => {
     const g = displayGrid({ club: club(90, "06:00", "19:30"), bookings: [{ court_id: 1, start: "21:00", end: "22:30", type: null, label: "" }] });
     expect(g.end).toBe(22 * 60 + 30);
     expect(g.slots.every((s) => (s - 360) % 90 === 0)).toBe(true);
+  });
+  it("selects an aligned requested time, otherwise the slot containing now", () => {
+    const slots = [17 * 60, 18 * 60, 19 * 60];
+    expect(selectedDisplaySlot(slots, 18 * 60 + 26, "19:00")).toBe(19 * 60);
+    expect(selectedDisplaySlot(slots, 18 * 60 + 26)).toBe(18 * 60);
+    expect(selectedDisplaySlot(slots, 16 * 60)).toBe(17 * 60);
+    expect(selectedDisplaySlot(slots, 18 * 60 + 26, "18:30")).toBe(18 * 60);
   });
 });

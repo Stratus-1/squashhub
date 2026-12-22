@@ -442,7 +442,9 @@ function AppRoutes() {
   const backgroundLocation = (location.state as any)?.backgroundLocation as typeof location | undefined;
   const routeLocation = backgroundLocation || location;
   const isAdminRoute = (routeLocation.pathname || "/").startsWith("/admin");
-  const isTvRoute = (routeLocation.pathname || "/").startsWith("/tv");
+  // The public court board is a full-screen club display, even when the person
+  // opening it also has a member login. Keep member navigation and prompts off it.
+  const isTvRoute = (routeLocation.pathname || "/").startsWith("/tv") || /^\/courts-display\/[^/]+$/.test(routeLocation.pathname || "/");
   const isMobileCheckout = routeLocation.pathname === "/mobile-checkout";
 
   // Marketing / public-facing routes keep the dark navy+amber brand theme.

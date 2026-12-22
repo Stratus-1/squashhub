@@ -47,8 +47,8 @@ Deno.serve(async (req) => {
     let pdf: Uint8Array;
     try { pdf = Uint8Array.from(atob(input.data.pdf), c => c.charCodeAt(0)); } catch { return json({ error: 'Invalid PDF encoding' }, 400); }
     const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', pdf))).map(b => b.toString(16).padStart(2, '0')).join('');
-    if (digest !== 'd34a2e41899ad6162dcf4745f9ab296b29e74864e8406160ae71aa0aadf0363b') return json({ error: 'PDF does not match the approved invoice' }, 400);
-    const event = 'stratus-csir-10060-willem-review-v3';
+    if (digest !== 'a20f39005acb0861b93c8c4a34c9aef28af2a4accba2b1fdbe84ee64acd774f7') return json({ error: 'PDF does not match the approved invoice' }, 400);
+    const event = 'stratus-csir-10060-willem-final-signature-v4';
     const { data: prior, error: priorError } = await admin.from('email_send_log').select('id').eq('template_name', 'stratus-invoice-review').eq('status', 'sent').contains('metadata', { event }).limit(1);
     if (priorError) return json({ error: 'Could not verify prior sends' }, 500);
     if (prior?.length) return json({ sent: true, already_sent: true, recipient: member.email });
@@ -61,7 +61,8 @@ Deno.serve(async (req) => {
     const rendered = await renderTemplateEmail('club-notification', {
       clubName: 'Stratus Software Solutions (Pty) Ltd', clubLogoUrl: STRATUS_LOGO_URL,
       title: 'CSIR Squash Club – Equipment invoice',
-      messageBody: 'Dear Grant and CSIR Committee,\n\nPlease find attached the invoice for four Shelly 1 Gen3 units, one wireless mouse and one printed A3 club poster.\n\nWe have provided CSIR with a 27% discount on the Shelly units.\n\nKind regards,\nWillem Pretorius\nStratus Software Solutions (Pty) Ltd',
+      messageBody: 'Dear Grant and CSIR Committee,\n\nPlease find attached the invoice for four Shelly 1 Gen3 units, one wireless mouse and one printed A3 club poster.\n\nWe have provided CSIR with a 27% discount on the Shelly units.\n\nClub email: CSIR.squash@gmail.com',
+      signatureHtml: platformSignature('Kind regards,'),
     });
     const nodemailer = await import('npm:nodemailer@6.9.14');
     const transport = nodemailer.default.createTransport({ host: s.platform_smtp_host, port, secure: port === 465, requireTLS: port === 587, auth: { user: s.platform_smtp_user, pass: s.platform_smtp_pass }, connectionTimeout: 15000, socketTimeout: 30000 });

@@ -6805,3 +6805,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Willem superseded the committee-send request with a test to himself first. Existing send-stratus-invoice now has a fixed csir-10060-test action; Super Admin and Willem's own sign-in required, recipient fixed to his CSIR record, PDF verified against the approved v3 SHA-256. Existing invoice action unchanged.
 - Used saved Super Admin platform SMTP settings (configured SquashHub sender), existing club-notification rendering, PDF attachment and email_send_log. No settings, UI, tables or other committee messages changed.
 - Deployed; actual send returned SMTP 250 queued as 7E7232070B, exact attachment hash and one recipient verified in email_send_log. Build OK. Inbox receipt remains Willem's check; committee send awaits his approval.
+
+### 22 Dec 2026 — Final CSIR invoice and branded-signature review
+- Invoice 10060 final PDF replaces Chairman email with saved club email CSIR.squash@gmail.com (owner recalled csi.squash; actual saved address includes r); removed all draft/review labels, prices/total unchanged and money columns right aligned. One-page render inspected.
+- Added shared platformSignature to existing fixed Willem-only test and club email to message body, new send-event identity and exact final PDF hash. Deployed; SMTP accepted the actual attachment send to Willem only (250 queued as 573E420690), audit recorded. Committee and club distribution remains held pending approval.

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, ChevronLeft, ChevronRight, Clock3, Grid2X2, Maximize } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Clock3, Grid2X2, Maximize, RefreshCw } from "lucide-react";
 import { rpcExt } from "@/lib/supabase-ext";
 import { isPeakSlot, type PeakOverrides } from "@/lib/peak-hours";
 import { PeakTimeIndicator } from "@/components/PeakTimeIndicator";
@@ -321,7 +321,7 @@ export default function CourtsDisplay() {
     return () => ro.disconnect();
   });
   const requestedDate = validDate(searchParams.get("date"));
-  const { data, isLoading, refetch: refetchBoard } = useQuery({
+  const { data, isLoading, isFetching: fetchingBoard, refetch: refetchBoard } = useQuery({
     queryKey: ["courts-display", token, requestedDate],
     queryFn: async () => { const { data, error } = await rpcExt("court_display_board", requestedDate ? { _token: token, _date: requestedDate } : { _token: token }); if (error) throw error; return data as Board | null; },
     refetchInterval: 60000,
@@ -329,7 +329,7 @@ export default function CourtsDisplay() {
     placeholderData: (previous: Board | null | undefined) => previous,
   });
   // Club opt-in: members may book from this page after signing in with their member number.
-  const { data: bookingState, refetch: refetchBookingState } = useQuery({
+  const { data: bookingState, isFetching: fetchingBookingState, refetch: refetchBookingState } = useQuery({
     queryKey: ["court-qr-booking-state", token],
     queryFn: async () => { const { data, error } = await rpcExt("court_qr_booking_state", { _display_token: token }); if (error) throw error; return (data ?? { enabled: false }) as { enabled: boolean }; },
     enabled: !!token,
@@ -409,6 +409,12 @@ export default function CourtsDisplay() {
   const showNow = () => setSearchParams((previous) => {
     const next = new URLSearchParams(previous); next.delete("view"); next.delete("time"); next.delete("date"); return next;
   });
+  const refreshing = fetchingBoard || fetchingBookingState;
+  const refreshDisplay = () => {
+    setNow(nowSast());
+    void refetchBoard();
+    void refetchBookingState();
+  };
 
   return (
     <div className={cn("fixed inset-0 z-[60] flex select-none flex-col gap-1.5 overflow-hidden p-1.5 lg:gap-3 lg:p-4", "bg-landing-navy text-primary-foreground")}>
@@ -444,6 +450,9 @@ export default function CourtsDisplay() {
             </button>
           )}
           <DayRail today={today} selected={data.date} compact />
+          <button type="button" onClick={refreshDisplay} disabled={refreshing} aria-label="Refresh court bookings" aria-busy={!!refreshing} className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-accent/60 px-2 text-xs font-bold text-primary-foreground hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60 lg:px-3 lg:text-sm">
+            <RefreshCw className={cn("h-4 w-4 text-accent", refreshing && "animate-spin")} /> Refresh
+          </button>
         </div>
         {bookingState?.enabled ? (
           <div className="flex flex-wrap items-center justify-center gap-1.5">

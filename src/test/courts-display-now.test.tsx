@@ -166,4 +166,19 @@ describe("court display Now view", () => {
     expect(state.refetchBoard).toHaveBeenCalledTimes(1);
     expect(state.refetchBookingState).toHaveBeenCalledTimes(1);
   });
+
+  it("refreshes bookings in either view without changing the selected day", () => {
+    renderDisplay();
+    fireEvent.click(screen.getByRole("button", { name: "Refresh court bookings" }));
+    expect(state.refetchBoard).toHaveBeenCalledTimes(1);
+    expect(state.refetchBookingState).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Show Thursday, 24 December" }));
+    fireEvent.click(screen.getByRole("button", { name: "See whole day" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh court bookings" }));
+    expect(state.refetchBoard).toHaveBeenCalledTimes(2);
+    expect(state.refetchBookingState).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("region", { name: "Court schedule grid" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Show Thursday, 24 December" })).toHaveAttribute("aria-pressed", "true");
+  });
 });

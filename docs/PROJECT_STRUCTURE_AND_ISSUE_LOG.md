@@ -6888,3 +6888,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Request: the day row sat under the time row in the Now view, so members had to scroll to reach the booking button.
 - Change: `src/pages/CourtsDisplay.tsx` renders the compact `DayRail` in the header for both the Now view and the whole-day schedule (the "Now view" button stays beside it in the day view), and the Now view's bottom "Choose a court day" section is removed. Booking destinations, idle return and day clamping are unchanged.
 - Verified: 17 focused tests pass; preview check on CSIR's `/c/csi/courts` at 1280x800 and 390x844 — day row at the top in both views, "Book a court" inside the viewport without scrolling, no page errors.
+
+## 22 Dec 2026 — External court display Refresh button
+- Request: a visible manual refresh control on the court page.
+- Change: compact navy/amber Refresh button beside the top day selector in both views; refreshes the clock, court board and booking availability without changing the selected day/time/view. Shows a spinning icon and disables during fetching.
+- Verified: 18 focused tests passed; desktop and phone browser clicks in Now and whole-day views fetched the board successfully; build OK. No bookings or charges made.

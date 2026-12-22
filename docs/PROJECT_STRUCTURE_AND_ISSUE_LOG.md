@@ -6796,3 +6796,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ## 22 Dec 2026 — Android batch being collected (not sent)
 - Willem's CSIR Player screenshot: event bookings show the organiser and end time. Saved booking is `source=club_event`, `guest_name='CSIR Squash — Thursday Socials'`; `mobile_booking_row_payload` already returns `guest_name`/`source`/`external_id`, so the event label is native display work; tournament title/competitors are not in that payload.
 - Organiser event management on the PWA uses the member's own login (direct saves + `event_*` RPCs); the Player service has only home-payload attendance and reply. Items collected in `docs/ANDROID_PENDING_BATCH_HANDOVER.md`; nothing sent, no server/PWA change.
+
+### 22 Dec 2026 — Android organiser event-page choice confirmed (held)
+- Willem chose opening the existing PWA event page, not separate native organiser screens/APIs. Updated the held handover with `/events` and `/events/:id`, own-member authorization, sign-in/return checks and full organiser phone acceptance checks.
+- Nothing sent to Slack; no web UI, settings, API or database changes. Android implementation and device verification remain pending Daniel; tournament booking labels remain a separate pending server item.

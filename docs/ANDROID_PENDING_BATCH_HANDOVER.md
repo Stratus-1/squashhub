@@ -12,7 +12,7 @@ Required (same as the PWA court grid, `src/lib/bookings/booking-presentation.ts`
 - League (`guest_name` contains "league" or "round N"): title = league label, e.g. "1st League R3 · Home v Away".
 - Ordinary member bookings stay as they are.
 
-Server: `guest_name`, `source`, `external_id` are already in `mobile_booking_row_payload`. The tournament name and competitors are NOT in that payload yet (the PWA adds them from the game). Server addition pending Willem's decision.
+Server: `guest_name`, `source`, `external_id` are already in `mobile_booking_row_payload`. The tournament name and competitors are NOT in that payload yet (the PWA adds them from the game). Server addition remains a separate pending item; choosing the existing event page does not supply tournament booking labels.
 
 ## 2. Courts schedule: remove the time from the booked card
 The "18:00 ·" on the card (the booking's end time) is not wanted. The row already shows the slot; remove the time from the card text.
@@ -28,6 +28,12 @@ Android must let an event organiser do everything the PWA does. PWA behaviour to
 - After each event day, fee distribution: `event_lights_pending` → organiser confirms who attended (`event_lights_attendance`) → `event_lights_settle` shares all the event's courts equally among those ticked (nobody ticked = organiser pays). A negative member account never blocks this.
 - Visiting players' record book (organiser only): `event_guest_ledger`, `event_guest_payment_add`, `event_guest_payment_remove`, `event_guest_pay_link`.
 
-Server status: all of the above are live for the PWA and run under the organiser's own SquashHub login; several steps (create, edit, courts, bookings) are direct saves checked by database rules, not single service calls. The Player service today only has the event list with attendance and the attendance reply (`events[].attendance` on `mobile_player_home_payload`). Organiser routes for the Player service do not exist yet — pending Willem's decision whether SquashHub adds them or the app opens the existing event page.
+Decision confirmed by Willem, 22 Dec 2026: **Open the existing event page**. Do not recreate organiser management as native screens or add parallel Player organiser APIs.
+- Android's Events entry opens the club's existing `/events` page for listing and creation; opening a specific event goes to `/events/:id`.
+- Use the organiser's own club/member identity and existing web permissions. Never substitute an admin identity or weaken sign-in to make the page open.
+- Daniel must verify the Android-to-web sign-in transition; a native session is not assumed to be a web session. If sign-in is needed, use the existing web sign-in and return to the intended event page.
+- On a phone, verify creation, opening, Edit event, recipient additions/removals, visiting players, one-date court changes, weekly attendance and fee distribution, and the organiser's visiting-player record book. Return to Android and refresh the event list after changes.
+
+Server status: the existing PWA screens use the organiser's own SquashHub login and existing saves/RPCs. No new organiser API is requested by this choice. Android implementation and phone checks remain with Daniel; this is a held handover, not an implemented Android change.
 
 Untested: nothing here was changed or tested on Android; no server change made for items 1–3.

@@ -123,7 +123,7 @@ describe("court display Now view", () => {
 
   it("offers today plus seven days, carries the chosen day into booking links and returns to today when idle", () => {
     renderDisplay();
-    const days = within(screen.getByRole("region", { name: "Choose a court day" })).getAllByRole("button");
+    const days = within(screen.getByRole("group", { name: "Choose a day" })).getAllByRole("button");
     expect(days).toHaveLength(8);
     fireEvent.click(screen.getByRole("button", { name: "Show Thursday, 24 December" }));
     // Another day: nothing has ended, so the 17:00 slot that is over today can be booked there.

@@ -291,10 +291,6 @@ function CourtNowView({ data, token, now, slot, slots, bookingEnabled, onWholeDa
           </div>
         </section>
 
-        <section aria-label="Choose a court day" className="rounded-2xl border border-primary-foreground/10 bg-background/10 p-2.5 sm:p-3">
-          <DayRail today={today} selected={data.date} />
-        </section>
-
         <div className="flex flex-col gap-2 sm:flex-row">
           {bookingEnabled && (
             <Link to={`/courts-display/${token}/book${isToday ? "" : `?date=${data.date}`}`} className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-accent px-5 text-sm font-extrabold text-accent-foreground transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground">
@@ -440,14 +436,15 @@ export default function CourtsDisplay() {
             <a href={`tel:${data.contact.phone.replace(/[^\d+]/g, "")}`} className="underline tabular-nums select-text">{data.contact.phone}</a>
           </p>
         )}
-        {!nowView && (
-          <div className="flex min-w-0 items-center justify-center gap-2">
+        {/* Days sit at the top so the booking button stays in view without scrolling. */}
+        <div className="flex min-w-0 items-center justify-center gap-2">
+          {!nowView && (
             <button type="button" onClick={showNow} className="inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-accent/60 px-3 py-1 text-xs font-bold text-primary-foreground lg:text-sm">
               <Clock3 className="h-4 w-4 text-accent" /> Now view
             </button>
-            <DayRail today={today} selected={data.date} compact />
-          </div>
-        )}
+          )}
+          <DayRail today={today} selected={data.date} compact />
+        </div>
         {bookingState?.enabled ? (
           <div className="flex flex-wrap items-center justify-center gap-1.5">
             <Link to={`/courts-display/${token}/book${isToday ? "" : `?date=${data.date}`}`} className="inline-flex min-h-8 items-center justify-center gap-2 rounded-lg bg-accent px-2 py-1 text-xs font-bold text-accent-foreground lg:w-auto lg:text-base">

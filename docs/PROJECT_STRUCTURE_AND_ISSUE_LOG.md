@@ -6883,3 +6883,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Owner decision: every club gets the court display link and member bookings from it by default; clubs may switch it off.
 - Migration 0784: `clubs.court_qr_booking_enabled` defaults to true; trigger `court_display_default_link` on `courts` insert creates the club's first display token (never when the club already had one, including revoked).
 - Data: flag set on all clubs; link created for Pretoria Country Club. External-booking clubs stay hidden via `_court_qr_booking_club`.
+
+## 22 Dec 2026 — Court display day selector moved to the top
+- Request: the day row sat under the time row in the Now view, so members had to scroll to reach the booking button.
+- Change: `src/pages/CourtsDisplay.tsx` renders the compact `DayRail` in the header for both the Now view and the whole-day schedule (the "Now view" button stays beside it in the day view), and the Now view's bottom "Choose a court day" section is removed. Booking destinations, idle return and day clamping are unchanged.
+- Verified: 17 focused tests pass; preview check on CSIR's `/c/csi/courts` at 1280x800 and 390x844 — day row at the top in both views, "Book a court" inside the viewport without scrolling, no page errors.

@@ -784,3 +784,30 @@ body:has(.admin-contrast) [role="dialog"] {
 .original-structure-screen [data-structure-choice] button { min-width: 0; padding-inline: 6px; overflow-wrap: normal; word-break: normal; }
 .original-structure-screen [data-structure-choice] > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); }
 .original-structure-screen [data-structure-choice] > div button { width: 100%; }
+
+/* Court booking sign-in and booking page: SquashHub navy, amber and ivory in both themes,
+   matching the public court display it opens from (portalled confirmations included). */
+.court-brand,
+body:has(.court-brand) [role="alertdialog"],
+.dark .court-brand,
+.dark body:has(.court-brand) [role="alertdialog"] {
+  --background: 223 74% 12%;
+  --foreground: 40 60% 96%;
+  --card: 222 55% 18%;
+  --card-foreground: 40 60% 96%;
+  --popover: 222 55% 18%;
+  --popover-foreground: 40 60% 96%;
+  --muted: 222 45% 22%;
+  --muted-foreground: 220 25% 80%;
+  --primary: 38 95% 55%;
+  --primary-foreground: 223 74% 12%;
+  --accent: 38 95% 55%;
+  --accent-foreground: 223 74% 12%;
+  --border: 220 35% 32%;
+  --input: 220 30% 48%;
+  --ring: 38 95% 55%;
+  --success: 152 55% 58%;
+  color: hsl(var(--foreground));
+}
+.court-brand .text-destructive { color: hsl(0 90% 76%); }
+html:has(.court-brand), body:has(.court-brand) { background-color: hsl(223 74% 12%); }

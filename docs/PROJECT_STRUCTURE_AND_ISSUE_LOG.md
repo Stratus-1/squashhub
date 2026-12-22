@@ -6852,3 +6852,5 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - No real sign-in, booking, move, cancellation, payment, light or club setting was exercised or changed. Preview only; publication and any other-club rollout await Willem's visual approval. Android Player unaffected (external web display only).
 
 - 22 Dec 2026 (rollout): Willem approved the Now view for all clubs; the Riverside name gate in `src/pages/CourtsDisplay.tsx` was removed. Presentation only; booking links, sign-in and rules unchanged.
+
+- 22 Dec 2026: court display returns to Now after 60 s idle (`IDLE_RETURN_MS`); `/courts-display/:token/book` uses the scoped `.court-brand` navy/amber tokens in `src/index.css` (both themes, alert dialogs included). Presentation only.

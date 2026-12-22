@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { closedDayReason, counterBookingDates, openCourtSlots, type CounterDay } from "@/lib/bookings/counter-bookings";
 
 type Session = { token: string; name: string; hasLogin: boolean; daysAhead: number; today: string };
@@ -73,13 +72,13 @@ function SignIn({ displayToken, onDone }: { displayToken: string; onDone: (s: Se
         <div className="grid grid-cols-[80px_1fr] items-center gap-2 lg:grid-cols-[112px_80px_1fr]">
           <Label htmlFor="court-qr-number" className="col-span-2 lg:col-span-1 lg:whitespace-nowrap">Member number</Label>
           <Input id="court-qr-number" aria-describedby="court-qr-number-help" className="h-9 w-20 px-2 lg:h-8" autoComplete="off" inputMode="text" value={number} onFocus={() => setKeypadField("number")} onChange={(e) => setNumber(e.target.value)} />
-          <p id="court-qr-number-help" className="text-sm font-semibold text-success">Your old Court Manager number, or find it in your SquashHub app.</p>
+          <p id="court-qr-number-help" className="text-sm font-semibold text-accent">Your old Court Manager number, or find it in your SquashHub app.</p>
         </div>
         <div className="grid grid-cols-[80px_1fr] items-center gap-2 lg:grid-cols-[112px_80px_1fr]">
           <Label htmlFor="court-qr-code" className="col-span-2 lg:col-span-1">Password</Label>
           <Input id="court-qr-code" aria-describedby="court-qr-code-help" className="h-9 w-20 px-2 lg:h-8" type="password" autoComplete="off" inputMode="numeric" maxLength={4} value={code} onFocus={() => setKeypadField("code")}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))} />
-          <p id="court-qr-code-help" className="text-sm font-semibold text-success">Last four digits of your cell number.</p>
+          <p id="court-qr-code-help" className="text-sm font-semibold text-accent">Last four digits of your cell number.</p>
         </div>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <Button type="submit" className="w-full lg:h-8" disabled={busy || !number.trim() || code.length !== 4}>
@@ -407,12 +406,11 @@ export default function CourtQrBooking() {
   const backToSchedule = () => { signOut(); navigate(`/courts-display/${token}`); };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="court-brand min-h-screen bg-background text-foreground">
       <div className="mx-auto max-w-xl space-y-4 p-4">
         <div className="flex items-center justify-between gap-2">
           <h1 className="flex items-center gap-2 text-xl font-extrabold"><CalendarDays className="h-5 w-5 text-accent" /> Make a booking</h1>
           <div className="flex items-center gap-1">
-            <ThemeToggle />
             <Button asChild size="sm" variant="ghost" className="gap-1.5"><Link to={`/courts-display/${token}`}><ArrowLeft className="h-4 w-4" /> Court schedule</Link></Button>
           </div>
         </div>

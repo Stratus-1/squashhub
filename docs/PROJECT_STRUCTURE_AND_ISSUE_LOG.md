@@ -6893,3 +6893,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Request: a visible manual refresh control on the court page.
 - Change: compact navy/amber Refresh button beside the top day selector in both views; refreshes the clock, court board and booking availability without changing the selected day/time/view. Shows a spinning icon and disables during fetching.
 - Verified: 18 focused tests passed; desktop and phone browser clicks in Now and whole-day views fetched the board successfully; build OK. No bookings or charges made.
+
+## 22 Dec 2026 — Days beside Now time above courts
+- Owner clarified placement: days belong to the right of the large Now time/date, directly above the court cards, not in the club header.
+- Moved the day selector and Refresh into the Now summary; whole-day view shows them directly above its grid. On phones the days scroll sideways within the available space. Booking behaviour unchanged.
+- Verified: 18 focused tests passed, build OK; desktop/phone screenshots reviewed, Refresh fetched successfully in both views.

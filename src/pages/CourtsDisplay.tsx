@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, ChevronLeft, ChevronRight, Clock3, Grid2X2, Maximize, RefreshCw } from "lucide-react";
@@ -158,8 +158,8 @@ function CourtArtwork({ courtName, occupied }: { courtName: string; occupied: bo
 }
 
 /** Riverside presentation pilot: selected-time court cards over the same public board data. */
-function CourtNowView({ data, token, now, slot, slots, bookingEnabled, onWholeDay }: {
-  data: Board; token: string; now: number; slot: number; slots: number[]; bookingEnabled: boolean; onWholeDay: () => void;
+function CourtNowView({ data, token, now, slot, slots, bookingEnabled, onWholeDay, dayControls }: {
+  data: Board; token: string; now: number; slot: number; slots: number[]; bookingEnabled: boolean; onWholeDay: () => void; dayControls: ReactNode;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const requested = searchParams.get("time");
@@ -204,11 +204,12 @@ function CourtNowView({ data, token, now, slot, slots, bookingEnabled, onWholeDa
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 lg:gap-5">
         <section aria-label={`Courts at ${hhmm(selected)}`}>
           <div className="mb-3 flex items-end justify-between gap-3">
-            <div>
+            <div className="shrink-0">
               <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary-foreground/65">{!isToday ? boardDate.toLocaleDateString("en-ZA", { weekday: "long", day: "numeric", month: "long" }) : selected === currentSlot ? "Now" : "Today"}</p>
               <h2 className="text-5xl font-extrabold leading-none tracking-tighter tabular-nums sm:text-6xl lg:text-7xl">{hhmm(selected)}</h2>
             </div>
-            <div className="pb-0.5 text-right">
+            <div className="min-w-0 flex-1 pb-0.5 text-right">
+              <div className="mb-2 ml-auto max-w-3xl">{dayControls}</div>
               <p className="text-sm font-bold text-accent lg:text-base">{freeCount} {freeCount === 1 ? "court" : "courts"} free</p>
               {peak && <p className="mt-1 flex items-center justify-end gap-1.5 text-xs text-primary-foreground/70"><span aria-hidden className="rounded bg-accent px-1 py-0.5 text-[9px] font-extrabold text-accent-foreground">P</span> Peak time</p>}
               <p className="mt-1 hidden text-xs text-primary-foreground/60 sm:block">{slot} minute slots</p>
@@ -415,6 +416,19 @@ export default function CourtsDisplay() {
     void refetchBoard();
     void refetchBookingState();
   };
+  const dayControls = (
+    <div className="flex min-w-0 items-center justify-end gap-2">
+      {!nowView && (
+        <button type="button" onClick={showNow} className="inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-accent/60 px-3 py-1 text-xs font-bold text-primary-foreground lg:text-sm">
+          <Clock3 className="h-4 w-4 text-accent" /> Now view
+        </button>
+      )}
+      <DayRail today={today} selected={data.date} compact />
+      <button type="button" onClick={refreshDisplay} disabled={refreshing} aria-label="Refresh court bookings" aria-busy={!!refreshing} className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-accent/60 px-2 text-xs font-bold text-primary-foreground hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60 lg:px-3 lg:text-sm">
+        <RefreshCw className={cn("h-4 w-4 text-accent", refreshing && "animate-spin")} /> Refresh
+      </button>
+    </div>
+  );
 
   return (
     <div className={cn("fixed inset-0 z-[60] flex select-none flex-col gap-1.5 overflow-hidden p-1.5 lg:gap-3 lg:p-4", "bg-landing-navy text-primary-foreground")}>
@@ -442,18 +456,6 @@ export default function CourtsDisplay() {
             <a href={`tel:${data.contact.phone.replace(/[^\d+]/g, "")}`} className="underline tabular-nums select-text">{data.contact.phone}</a>
           </p>
         )}
-        {/* Days sit at the top so the booking button stays in view without scrolling. */}
-        <div className="flex min-w-0 items-center justify-center gap-2">
-          {!nowView && (
-            <button type="button" onClick={showNow} className="inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-accent/60 px-3 py-1 text-xs font-bold text-primary-foreground lg:text-sm">
-              <Clock3 className="h-4 w-4 text-accent" /> Now view
-            </button>
-          )}
-          <DayRail today={today} selected={data.date} compact />
-          <button type="button" onClick={refreshDisplay} disabled={refreshing} aria-label="Refresh court bookings" aria-busy={!!refreshing} className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-accent/60 px-2 text-xs font-bold text-primary-foreground hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60 lg:px-3 lg:text-sm">
-            <RefreshCw className={cn("h-4 w-4 text-accent", refreshing && "animate-spin")} /> Refresh
-          </button>
-        </div>
         {bookingState?.enabled ? (
           <div className="flex flex-wrap items-center justify-center gap-1.5">
             <Link to={`/courts-display/${token}/book${isToday ? "" : `?date=${data.date}`}`} className="inline-flex min-h-8 items-center justify-center gap-2 rounded-lg bg-accent px-2 py-1 text-xs font-bold text-accent-foreground lg:w-auto lg:text-base">
@@ -472,8 +474,10 @@ export default function CourtsDisplay() {
       </header>
 
       {nowView ? (
-        <CourtNowView data={data} token={token} now={now} slot={slot} slots={slots} bookingEnabled={!!bookingState?.enabled} onWholeDay={showWholeDay} />
+        <CourtNowView data={data} token={token} now={now} slot={slot} slots={slots} bookingEnabled={!!bookingState?.enabled} onWholeDay={showWholeDay} dayControls={dayControls} />
       ) : (
+      <>
+      <div className="px-3 py-1 sm:px-5 lg:px-8">{dayControls}</div>
       <div ref={gridRef} role="region" aria-label="Court schedule grid" tabIndex={0} className="min-h-0 flex-1 overflow-auto rounded-xl border border-border bg-background text-foreground">
       <div className="flex h-full min-h-[var(--grid-height)] min-w-0" style={{ "--grid-height": `calc(1.75rem + ${slots.length * MIN_ROW_PX}px)` } as React.CSSProperties}>
         <div className="sticky left-0 z-30 flex w-10 shrink-0 flex-col border-r border-border bg-background lg:w-16">
@@ -527,6 +531,7 @@ export default function CourtsDisplay() {
         ))}
       </div>
       </div>
+      </>
       )}
     </div>
   );

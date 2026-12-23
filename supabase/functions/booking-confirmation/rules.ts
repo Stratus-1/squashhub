@@ -19,12 +19,13 @@ export type ConfirmBooking = {
   confirm_sent_at?: string | null;
   club_member_id?: string | null;
   opponent_member_id?: string | null;
+  message_choices?: { confirmation?: string[] } | null;
 };
 
 /** Phone channels the club's Booking rules ask for and the club actually has on. */
-export function confirmationPhoneChannels(club: ConfirmClub | null | undefined): Array<"sms" | "whatsapp"> {
+export function confirmationPhoneChannels(club: ConfirmClub | null | undefined, choices?: { confirmation?: string[] } | null): Array<"sms" | "whatsapp"> {
   if (!club?.booking_confirm_enabled) return [];
-  const chosen = Array.isArray(club.booking_confirm_channels) ? club.booking_confirm_channels : [];
+  const chosen = choices ? (choices.confirmation ?? []) : Array.isArray(club.booking_confirm_channels) ? club.booking_confirm_channels : [];
   const out: Array<"sms" | "whatsapp"> = [];
   if (chosen.includes("sms") && club.sms_enabled) out.push("sms");
   if (chosen.includes("whatsapp") && club.whatsapp_enabled) out.push("whatsapp");
@@ -35,7 +36,7 @@ export function confirmationPhoneChannels(club: ConfirmClub | null | undefined):
 export function bookingNeedsConfirmation(b: ConfirmBooking | null | undefined): boolean {
   if (!b) return false;
   if ((b.status ?? "active") !== "active") return false;
-  if ((b.source ?? "squashhub") !== "squashhub") return false;
+  if ((b.source ?? "squashhub") !== "squashhub" && !(b.source === "gobook" && b.message_choices)) return false;
   if (b.event_id || b.ops_purpose || b.challenge_id) return false;
   return !b.confirm_sent_at;
 }

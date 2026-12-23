@@ -12,6 +12,7 @@ beforeEach(() => {
   mock.rpc.mockReset().mockImplementation(async (name: string) => ({ error: null, data: {
     court_qr_booking_state: { enabled: true },
     court_qr_booking_sign_in: { ok: true, token: "session", name: "Test member", today: "2026-12-22", daysAhead: 0 },
+    booking_message_options: { confirmationEnabled: true, reminderEnabled: true, confirmation: ["inapp"], reminder: [], hours: 3, smsEnabled: true, whatsappEnabled: true, smsPayer: "member", whatsappPayer: "member", smsRate: .3, whatsappRate: .45, currency: "ZAR" },
     court_qr_booking_mine: [],
     court_qr_booking_day: { rules: { soloAllowed: mock.solo }, courts: [{ courtId: 1, slots: [{ startTime: "18:00", available: true }] }], courtNames: { "1": "Court 1" } },
     court_qr_booking_search: [{ id: "partner", display_name: "Test partner" }],
@@ -51,6 +52,12 @@ describe("external booking fee choice", () => {
     await open();
     expect(screen.getByRole("checkbox", { name: "Share light fees" })).toBeDisabled();
     expect(await book()).toMatchObject({ _opponent_member_id: null, _share_light_fees: false });
+  });
+  it("passes independent paid-message choices to the QR writer", async () => {
+    await open(); await partner();
+    fireEvent.click(screen.getAllByRole("checkbox", { name: "SMS — R0.30 per SMS segment" })[0]);
+    fireEvent.click(screen.getAllByRole("checkbox", { name: "WhatsApp — R0.45 per message" })[1]);
+    expect(await book()).toMatchObject({ _message_choices: { confirmation: ["inapp", "sms"], reminder: ["whatsapp"] } });
   });
   it("requires a partner when the effective solo rule says no", async () => {
     mock.solo = false; await open();

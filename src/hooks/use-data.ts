@@ -328,6 +328,7 @@ export function useCreateBooking() {
       source,
       externalId,
       externalBookerName,
+      messageChoices,
     }: {
       bookingId?: string;
       courtId: number;
@@ -345,6 +346,7 @@ export function useCreateBooking() {
       source?: string | null;
       externalId?: string | null;
       externalBookerName?: string | null;
+      messageChoices?: { confirmation: string[]; reminder: string[] };
     }) => {
       if (!user) throw new Error("Must be logged in");
 
@@ -407,6 +409,7 @@ export function useCreateBooking() {
           source: source ?? "squashhub",
           external_id: externalId ?? null,
           external_booker_name: externalBookerName ?? null,
+          ...(messageChoices ? { message_choices: messageChoices } : {}),
           ...(bookedByMemberId ? { booked_by_member_id: bookedByMemberId } : {}),
         } as any, { onConflict: "id" })
         .select()

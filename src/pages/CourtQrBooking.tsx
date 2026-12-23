@@ -11,12 +11,15 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { BookingMessageChoices } from "@/components/BookingMessageChoices";
+import type { MessageChoices, MessageOptions } from "@/lib/bookings/message-choices";
 import { closedDayReason, counterBookingDates, openCourtSlots, type CounterDay } from "@/lib/bookings/counter-bookings";
 
 type Session = { token: string; name: string; hasLogin: boolean; daysAhead: number; today: string };
 type Partner = { id: string; display_name: string };
 type Upcoming = { id: string; date: string; start_time: string; end_time: string; court: string; with: string | null; late_fee: number; locked: boolean };
 
+const errorMessage = (error: unknown) => error && typeof error === "object" && "message" in error ? String(error.message ?? "") : "";
 const dayLabel = (iso: string) => format(parseISO(iso), "EEE d MMM");
 
 function PartnerSearch({ token, onPick }: { token: string; onPick: (m: Partner) => void }) {
@@ -64,8 +67,8 @@ function SignIn({ displayToken, onDone }: { displayToken: string; onDone: (s: Se
       if (err) throw err;
       if (!data?.ok) { setError(data?.error || "Member number or password is not correct"); setCode(""); return; }
       onDone({ token: data.token, name: data.name, hasLogin: !!data.hasLogin, daysAhead: Number(data.daysAhead ?? 7), today: String(data.today) });
-    } catch (e2: any) {
-      setError(e2?.message || "Could not sign in");
+    } catch (e2: unknown) {
+      setError(errorMessage(e2) || "Could not sign in");
     } finally { setBusy(false); }
   }
   return (
@@ -134,6 +137,8 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
   const [date, setDate] = useState(tooFar ? dates[0] || "" : pickedDay);
   const [partner, setPartner] = useState<Partner | null>(null);
   const [shareLightFees, setShareLightFees] = useState(true);
+  const [messageChoices, setMessageChoices] = useState<MessageChoices | null>(null);
+  const messageOptions = useQuery({ queryKey: ["court-qr-message-options", token], queryFn: async () => { const { data, error } = await rpcExt("booking_message_options", { _club: null, _qr_token: token }); if (error) throw error; return data as MessageOptions; }, retry: false });
   const pickPartner = (member: Partner) => { setPartner(member); setShareLightFees(true); };
   const [busy, setBusy] = useState(false);
   // On-page confirmation: a browser pop-up can be blocked silently, leaving the member thinking he booked.
@@ -164,7 +169,7 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
     const t = setTimeout(() => setLeft((n) => n - 1), 1000);
     return () => clearTimeout(t);
   }, [done, left, onBooked]);
-  const expired = (e: any) => { if (/sign in again/i.test(e?.message || "")) { toast.error("Please log in again"); onSignOut(); return true; } return false; };
+  const expired = (e: unknown) => { if (/sign in again/i.test(errorMessage(e) || "")) { toast.error("Please log in again"); onSignOut(); return true; } return false; };
 
   const upcoming = useQuery({
     queryKey: ["court-qr-mine", token],
@@ -196,8 +201,8 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
           setChanging(null);
           toast.success(`Booking changed to ${court.name}. Time unchanged.`);
           await refresh();
-        } catch (e: any) {
-          if (!expired(e)) toast.error(e?.message || "Court change failed. Your original booking is unchanged.");
+        } catch (e: unknown) {
+          if (!expired(e)) toast.error(errorMessage(e) || "Court change failed. Your original booking is unchanged.");
           await refresh();
         } finally { setBusy(false); }
       },
@@ -220,13 +225,13 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
       run: async () => {
         setBusy(true);
         try {
-          const { data, error } = await rpcExt("court_qr_booking_book", { _token: token, _court_id: courtId, _date: bookDate, _start_time: time, _opponent_member_id: opponentId, _share_light_fees: sharing });
+          const { data, error } = await rpcExt("court_qr_booking_book", { _token: token, _court_id: courtId, _date: bookDate, _start_time: time, _opponent_member_id: opponentId, _share_light_fees: sharing, ...(messageOptions.data && messageChoices ? { _message_choices: messageChoices } : {}) });
           if (error) throw error;
           if (!data?.bookingId) throw new Error("The booking was not saved. Please try again.");
           await refresh();
           setLeft(RETURN_SECONDS);
           setDone(`${courtName}, ${dayLabel(bookDate)} at ${time}${who}`);
-        } catch (e: any) { if (!expired(e)) toast.error(e?.message || "Could not make the booking"); }
+        } catch (e: unknown) { if (!expired(e)) toast.error(errorMessage(e) || "Could not make the booking"); }
         finally { setBusy(false); }
       },
     });
@@ -246,7 +251,7 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
           if (error) throw error;
           toast.success("Booking cancelled");
           await refresh();
-        } catch (e: any) { if (!expired(e)) toast.error(e?.message || "Could not cancel the booking"); }
+        } catch (e: unknown) { if (!expired(e)) toast.error(errorMessage(e) || "Could not cancel the booking"); }
         finally { setBusy(false); }
       },
     });
@@ -260,7 +265,7 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
   // The booking tapped on the court schedule: only the member's own booking at that time today can be changed.
   const isTapped = (b: Upcoming) => !!manageTime && b.date === pickedDay && b.start_time === manageTime;
   const tappedNotMine = !!manageTime && !!upcoming.data && !upcoming.data.some(isTapped);
-  const sessionGone = [upcoming.error, day.error, changes.error].some((e: any) => /sign in again/i.test(e?.message || ""));
+  const sessionGone = [upcoming.error, day.error, changes.error].some((e) => /sign in again/i.test(errorMessage(e) || ""));
   useEffect(() => { if (sessionGone) onSignOut(); }, [sessionGone, onSignOut]);
 
   if (done) return (
@@ -311,7 +316,7 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
       <section className="space-y-2">
         <h2 className="text-sm font-semibold">Your upcoming bookings</h2>
         {upcoming.isLoading && <p className="text-xs text-muted-foreground">Loading…</p>}
-        {upcoming.error && !sessionGone && <p className="text-xs text-destructive">{(upcoming.error as any)?.message}</p>}
+        {upcoming.error && !sessionGone && <p className="text-xs text-destructive">{errorMessage(upcoming.error)}</p>}
         {tappedNotMine && <p role="alert" className="rounded-md border border-accent/60 bg-accent/10 p-2 text-sm">The booking at {manageTime} is not in your name, so it cannot be changed or cancelled here.</p>}
         {upcoming.data && !upcoming.data.length && <p className="text-xs text-muted-foreground">No upcoming court bookings.</p>}
         {(upcoming.data ?? []).map((b) => (
@@ -333,7 +338,7 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
             <p className="text-sm font-semibold">Change {changing.court} · {dayLabel(changing.date)} · {changing.start_time}–{changing.end_time}</p>
             <p className="text-xs text-muted-foreground">Choose another available court. Your time and players stay unchanged.</p>
             {changes.isFetching && <p className="text-sm">Checking available courts…</p>}
-            {changes.error && <p role="alert" className="text-sm text-destructive">{(changes.error as any)?.message}</p>}
+            {changes.error && <p role="alert" className="text-sm text-destructive">{errorMessage(changes.error)}</p>}
             {!changes.isFetching && changes.data?.courts.length === 0 && <p className="text-sm">No other court is available for this booking under the club’s rules.</p>}
             <div className="flex flex-wrap gap-2">
               {(changes.data?.courts ?? []).map((c) => <Button key={c.id} size="sm" disabled={busy || changes.isFetching} onClick={() => changeCourt(changing, c)}>Move to {c.name}</Button>)}
@@ -370,6 +375,8 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
             <p className="text-xs text-muted-foreground">{partner && shareLightFees ? "Each player pays half at their own membership rate." : partner ? "I’ll pay the full light fee (not sharing)." : "I’ll pay. Select a member partner to share light fees."}</p>
           </div>
         </div>
+        {messageOptions.data && <BookingMessageChoices options={messageOptions.data} value={messageChoices} onChange={setMessageChoices} players={partner ? 2 : 1} disabled={busy} />}
+        {messageOptions.isError && <p className="text-xs text-destructive">Message options could not load. Your club’s usual booking messages will apply.</p>}
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Day">
           {dates.map((d) => (
             <Button key={d} size="sm" variant={d === date ? "default" : "outline"} aria-pressed={d === date} onClick={() => setDate(d)}>{dayLabel(d)}</Button>
@@ -387,7 +394,7 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
           )
         )}
         {day.isLoading && <p className="text-xs text-muted-foreground">Loading open slots…</p>}
-        {day.error && !sessionGone && <p className="text-xs text-destructive">{(day.error as any)?.message}</p>}
+        {day.error && !sessionGone && <p className="text-xs text-destructive">{errorMessage(day.error)}</p>}
         {day.data && !open.length && <p className="text-xs text-muted-foreground">{closedWhy ? `Nothing to book on this day: ${closedWhy}.` : "No open slots on this day."}</p>}
         {open.map((c) => (
           <div key={c.courtId} className="space-y-1.5">

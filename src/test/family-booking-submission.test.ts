@@ -29,6 +29,11 @@ describe("family booking submission", () => {
     expect(result).toMatchObject({user_id:"parent-login",club_member_id:"child-member"});
     expect(mocks.upsert).toHaveBeenCalledWith(expect.objectContaining({user_id:"parent-login",club_member_id:"child-member"}));
   });
+  it("saves confirmation and reminder channel choices on the new booking", async () => {
+    const choices = { confirmation: ["sms"], reminder: ["email", "whatsapp"] };
+    await useCreateBooking().mutateAsync({ ...request, messageChoices: choices });
+    expect(mocks.upsert).toHaveBeenCalledWith(expect.objectContaining({ message_choices: choices }));
+  });
   it("cannot merge into a sibling's adjacent booking", async () => {
     mocks.adjacent=[{id:"sibling-booking",club_member_id:"sibling-member",start_time:"10:00:00",end_time:"10:45:00"}];
     await useCreateBooking().mutateAsync(request);

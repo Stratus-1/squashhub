@@ -3553,6 +3553,75 @@ export type Database = {
         }
         Relationships: []
       }
+      booking_message_charges: {
+        Row: {
+          amount: number
+          booking_id: string
+          channel: string
+          club_id: string
+          created_at: string
+          id: string
+          journal_ref: string
+          message_kind: string
+          payer_member_id: string
+          recipient_member_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          booking_id: string
+          channel: string
+          club_id: string
+          created_at?: string
+          id?: string
+          journal_ref: string
+          message_kind: string
+          payer_member_id: string
+          recipient_member_id: string
+        }
+        Update: {
+          amount?: number
+          booking_id?: string
+          channel?: string
+          club_id?: string
+          created_at?: string
+          id?: string
+          journal_ref?: string
+          message_kind?: string
+          payer_member_id?: string
+          recipient_member_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_message_charges_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_message_charges_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_message_charges_payer_member_id_fkey"
+            columns: ["payer_member_id"]
+            isOneToOne: false
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_message_charges_recipient_member_id_fkey"
+            columns: ["recipient_member_id"]
+            isOneToOne: false
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       booking_penalties: {
         Row: {
           actor_user_id: string | null
@@ -3718,6 +3787,7 @@ export type Database = {
           is_friendly: boolean
           light_fee_split: string
           lights_requested: boolean
+          message_choices: Json | null
           no_show_at: string | null
           no_show_grace_minutes: number | null
           no_show_lights_off_at: string | null
@@ -3771,6 +3841,7 @@ export type Database = {
           is_friendly?: boolean
           light_fee_split?: string
           lights_requested?: boolean
+          message_choices?: Json | null
           no_show_at?: string | null
           no_show_grace_minutes?: number | null
           no_show_lights_off_at?: string | null
@@ -3815,6 +3886,7 @@ export type Database = {
           is_friendly?: boolean
           light_fee_split?: string
           lights_requested?: boolean
+          message_choices?: Json | null
           no_show_at?: string | null
           no_show_grace_minutes?: number | null
           no_show_lights_off_at?: string | null
@@ -11201,6 +11273,8 @@ export type Database = {
           booking_reminder_enabled: boolean
           booking_reminder_hours: number
           booking_slot_minutes: number
+          booking_sms_payer: string
+          booking_whatsapp_payer: string
           chairman_member_id: string | null
           challenge_levels_up: number | null
           champ_result_emails: boolean
@@ -11400,6 +11474,8 @@ export type Database = {
           booking_reminder_enabled?: boolean
           booking_reminder_hours?: number
           booking_slot_minutes?: number
+          booking_sms_payer?: string
+          booking_whatsapp_payer?: string
           chairman_member_id?: string | null
           challenge_levels_up?: number | null
           champ_result_emails?: boolean
@@ -11598,6 +11674,8 @@ export type Database = {
           booking_reminder_enabled?: boolean
           booking_reminder_hours?: number
           booking_slot_minutes?: number
+          booking_sms_payer?: string
+          booking_whatsapp_payer?: string
           chairman_member_id?: string | null
           challenge_levels_up?: number | null
           champ_result_emails?: boolean
@@ -21614,6 +21692,8 @@ export type Database = {
         Row: {
           billable: boolean
           body: string | null
+          booking_id: string | null
+          booking_message_kind: string | null
           club_id: string | null
           created_at: string
           error: string | null
@@ -21634,6 +21714,8 @@ export type Database = {
         Insert: {
           billable?: boolean
           body?: string | null
+          booking_id?: string | null
+          booking_message_kind?: string | null
           club_id?: string | null
           created_at?: string
           error?: string | null
@@ -21653,6 +21735,8 @@ export type Database = {
         Update: {
           billable?: boolean
           body?: string | null
+          booking_id?: string | null
+          booking_message_kind?: string | null
           club_id?: string | null
           created_at?: string
           error?: string | null
@@ -21670,6 +21754,13 @@ export type Database = {
           unit_cost?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "sms_send_log_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "sms_send_log_club_id_fkey"
             columns: ["club_id"]
@@ -24606,6 +24697,8 @@ export type Database = {
         Row: {
           billable: boolean
           body: string | null
+          booking_id: string | null
+          booking_message_kind: string | null
           category: string
           club_id: string | null
           created_at: string
@@ -24628,6 +24721,8 @@ export type Database = {
         Insert: {
           billable?: boolean
           body?: string | null
+          booking_id?: string | null
+          booking_message_kind?: string | null
           category?: string
           club_id?: string | null
           created_at?: string
@@ -24649,6 +24744,8 @@ export type Database = {
         Update: {
           billable?: boolean
           body?: string | null
+          booking_id?: string | null
+          booking_message_kind?: string | null
           category?: string
           club_id?: string | null
           created_at?: string
@@ -24668,6 +24765,13 @@ export type Database = {
           unit_cost?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "whatsapp_send_log_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "whatsapp_send_log_club_id_fkey"
             columns: ["club_id"]
@@ -26063,6 +26167,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      _booking_message_options: { Args: { _club: string }; Returns: Json }
       _booking_observation_enabled: {
         Args: {
           _b: Omit<
@@ -26194,6 +26299,8 @@ export type Database = {
           booking_reminder_enabled: boolean
           booking_reminder_hours: number
           booking_slot_minutes: number
+          booking_sms_payer: string
+          booking_whatsapp_payer: string
           chairman_member_id: string | null
           challenge_levels_up: number | null
           champ_result_emails: boolean
@@ -26446,6 +26553,7 @@ export type Database = {
           is_friendly: boolean
           light_fee_split: string
           lights_requested: boolean
+          message_choices: Json | null
           no_show_at: string | null
           no_show_grace_minutes: number | null
           no_show_lights_off_at: string | null
@@ -28500,6 +28608,10 @@ export type Database = {
         Args: { _booking_id: string }
         Returns: undefined
       }
+      booking_message_options: {
+        Args: { _club: string; _qr_token?: string }
+        Returns: Json
+      }
       booking_notice_data: {
         Args: {
           p_booking: Omit<
@@ -29455,6 +29567,18 @@ export type Database = {
             Args: {
               _court_id: number
               _date: string
+              _opponent_member_id: string
+              _share_light_fees: boolean
+              _start_time: string
+              _token: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _court_id: number
+              _date: string
+              _message_choices: Json
               _opponent_member_id: string
               _share_light_fees: boolean
               _start_time: string

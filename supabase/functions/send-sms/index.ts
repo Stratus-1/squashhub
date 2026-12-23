@@ -27,6 +27,8 @@ type Payload = {
   recipients: Recipient[];
   body?: string;
   kind?: string;
+  booking_id?: string;
+  booking_message_kind?: "confirmation" | "reminder";
   /**
    * Critical messages (payments, security, account) ignore the member's
    * marketing opt-out. Everything else honours it.
@@ -248,6 +250,13 @@ Deno.serve(async (req) => {
     }
 
     const payload = (await req.json()) as Payload;
+    // Only trusted booking workers may attach a billing reference. Never trust a browser's payer or price.
+    if (payload.booking_id) {
+      if (!isInternal || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payload.booking_id) || !["confirmation", "reminder"].includes(payload.booking_message_kind ?? "")) return json({ error: "Invalid booking message reference" }, 400);
+      const { data: booking, error: bookingError } = await admin.from("bookings").select("club_id,club_member_id,opponent_member_id,message_choices").eq("id", payload.booking_id).maybeSingle();
+      if (bookingError || !booking || booking.club_id !== payload.club_id || (payload.recipients ?? []).some(r => !r.member_id || ![booking.club_member_id, booking.opponent_member_id].includes(r.member_id) || r.phone || r.body)) return json({ error: "Booking message recipients do not match" }, 400);
+      if (booking.message_choices && !(booking.message_choices[payload.booking_message_kind!] ?? []).includes("sms")) return json({ error: "Booking message was not selected" }, 400);
+    }
     const recipients = Array.isArray(payload?.recipients) ? payload.recipients : [];
     if (recipients.length === 0) return json({ error: "recipients is required" }, 400);
     if (recipients.length > 500) return json({ error: "Maximum 500 recipients per call" }, 400);
@@ -380,6 +389,8 @@ Deno.serve(async (req) => {
         member_id: r.member_id ?? null,
         to_phone: to,
         from_sender: sender,
+        booking_id: payload.booking_id ?? null,
+        booking_message_kind: payload.booking_message_kind ?? null,
         kind: payload.kind ?? "notice",
         body: text,
         segments,

@@ -8,7 +8,7 @@
 //                the club is invoiced directly by their provider.
 //
 // Clubs must opt in (clubs.whatsapp_enabled) before anything is sent.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { clubHasCapability } from "../_shared/capabilities.ts";
 
@@ -37,6 +37,8 @@ type Payload = {
   template_key?: string;
   template_variables?: Record<string, string>;
   kind?: string;
+  booking_id?: string;
+  booking_message_kind?: "confirmation" | "reminder";
   /** Message category — drives the per-message rate charged to the club. */
   category?: "utility" | "service" | "marketing";
   /**
@@ -119,7 +121,7 @@ function json(body: unknown, status = 200) {
  * Fire-and-forget: a send must never fail because registration is lagging.
  */
 async function requestTemplateSync(
-  admin: ReturnType<typeof createClient>,
+  admin: SupabaseClient<any>,
   supabaseUrl: string,
   keys: string[],
 ) {
@@ -170,6 +172,13 @@ Deno.serve(async (req) => {
     }
 
     const payload = (await req.json()) as Payload;
+    // Only trusted booking workers may attach a billing reference. Never trust a browser's payer or price.
+    if (payload.booking_id) {
+      if (!isInternal || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payload.booking_id) || !["confirmation", "reminder"].includes(payload.booking_message_kind ?? "")) return json({ error: "Invalid booking message reference" }, 400);
+      const { data: booking, error: bookingError } = await admin.from("bookings").select("club_id,club_member_id,opponent_member_id,message_choices").eq("id", payload.booking_id).maybeSingle();
+      if (bookingError || !booking || booking.club_id !== payload.club_id || (payload.recipients ?? []).some(r => !r.member_id || ![booking.club_member_id, booking.opponent_member_id].includes(r.member_id) || r.phone || r.variables)) return json({ error: "Booking message recipients do not match" }, 400);
+      if (booking.message_choices && !(booking.message_choices[payload.booking_message_kind!] ?? []).includes("whatsapp")) return json({ error: "Booking message was not selected" }, 400);
+    }
     const clubId = payload?.club_id;
     const recipients = Array.isArray(payload?.recipients) ? payload.recipients : [];
     if (!clubId) return json({ error: "club_id is required" }, 400);
@@ -243,6 +252,7 @@ Deno.serve(async (req) => {
       .select("name, whatsapp_enabled, whatsapp_sender_mode")
       .eq("id", clubId)
       .maybeSingle();
+    if (!club) return json({ error: "Club not found" }, 404);
     const clubName = club?.name ?? "SquashHub";
 
     // Map named template variables onto the template's numbered placeholders.
@@ -462,6 +472,8 @@ Deno.serve(async (req) => {
         to_phone: to,
         from_phone: from,
         direction: "out",
+        booking_id: payload.booking_id ?? null,
+        booking_message_kind: payload.booking_message_kind ?? null,
         kind: payload.kind ?? (contentSid ? "template" : "freeform"),
         category,
         unit_cost: status === "sent" ? unitCost : 0,

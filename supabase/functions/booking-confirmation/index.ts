@@ -5,6 +5,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
+import { sendBookingPhoneMessage } from "../_shared/booking-phone-message.ts";
 import {
   bookingNeedsConfirmation,
   confirmationMemberIds,
@@ -79,13 +80,13 @@ Deno.serve(async (req) => {
     }
 
     const { data: b } = await admin.from("bookings")
-      .select("id, club_id, court_id, date, start_time, end_time, status, source, event_id, ops_purpose, challenge_id, confirm_sent_at, club_member_id, opponent_member_id")
+      .select("id, club_id, court_id, date, start_time, end_time, status, source, event_id, ops_purpose, challenge_id, confirm_sent_at, club_member_id, opponent_member_id, message_choices")
       .eq("id", parsed.data.booking_id).maybeSingle();
     if (!bookingNeedsConfirmation(b as any)) return json({ sent: false, reason: "Booking needs no confirmation" });
 
     const { data: club } = await admin.from("clubs")
       .select("name, booking_confirm_enabled, booking_confirm_channels, sms_enabled, whatsapp_enabled").eq("id", (b as any).club_id).maybeSingle();
-    const channels = confirmationPhoneChannels(club as any);
+    const channels = confirmationPhoneChannels(club as any, (b as any).message_choices);
     const memberIds = confirmationMemberIds(b as any);
     if (!channels.length || !memberIds.length) return json({ sent: false, reason: "Nothing to send for this club" });
 
@@ -100,7 +101,12 @@ Deno.serve(async (req) => {
       clubName: (club as any)?.name, courtName: (court as any)?.name,
       date: String((b as any).date), start: String((b as any).start_time), end: String((b as any).end_time),
     });
-    return json({ sent: true, channels, results: await send((b as any).club_id, channels, memberIds, text) });
+    const results: Record<string, unknown> = {};
+    for (const channel of channels) {
+      try { results[channel] = await sendBookingPhoneMessage({ url: supabaseUrl, key: serviceKey, clubId: (b as any).club_id, bookingId: (b as any).id, kind: "confirmation", channel, memberIds, text }); }
+      catch { results[channel] = { error: "Message delivery failed" }; }
+    }
+    return json({ sent: true, channels, results });
   } catch (e) {
     console.error("booking-confirmation failed", e);
     return json({ error: e instanceof Error ? e.message : "Unexpected error" }, 500);

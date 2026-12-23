@@ -1,0 +1,1 @@
+DO $$ DECLARE d text; BEGIN SELECT pg_get_functiondef('public.booking_notice_data(public.bookings)'::regprocedure) INTO d; IF position('''email_only'',true' in d)=0 THEN RAISE EXCEPTION 'Expected email-only marker not found'; END IF; d:=replace(d,'''email_only'',true','''email_only'',true,''app_silent'',true'); EXECUTE d; END $$;

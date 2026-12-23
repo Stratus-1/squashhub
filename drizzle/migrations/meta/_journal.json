@@ -5503,6 +5503,34 @@
       "when": 1798011933114,
       "tag": "0785_counter_print_invoice_prompt",
       "breakpoints": true
+    },
+    {
+      "idx": 786,
+      "version": "7",
+      "when": 1798017260993,
+      "tag": "0786_booking_member_message_choices",
+      "breakpoints": true
+    },
+    {
+      "idx": 787,
+      "version": "7",
+      "when": 1798017437166,
+      "tag": "0787_booking_email_only_display",
+      "breakpoints": true
+    },
+    {
+      "idx": 788,
+      "version": "7",
+      "when": 1798017894342,
+      "tag": "0788_selected_gobook_booking_confirmation",
+      "breakpoints": true
+    },
+    {
+      "idx": 789,
+      "version": "7",
+      "when": 1798018044785,
+      "tag": "0789_booking_message_charge_private_grants",
+      "breakpoints": true
     }
   ]
 }

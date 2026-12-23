@@ -12,6 +12,10 @@ describe("server-sent court booking confirmations follow the club's Booking rule
     expect(confirmationPhoneChannels({ booking_confirm_enabled: true, booking_confirm_channels: ["sms", "whatsapp"], sms_enabled: false, whatsapp_enabled: true })).toEqual(["whatsapp"]);
   });
 
+  it("uses the booker's confirmation choices without reusing reminder ticks", () => {
+    expect(confirmationPhoneChannels({ booking_confirm_enabled: true, booking_confirm_channels: ["sms"], sms_enabled: true, whatsapp_enabled: true }, { confirmation: ["whatsapp"] })).toEqual(["whatsapp"]);
+    expect(confirmationPhoneChannels({ booking_confirm_enabled: true, booking_confirm_channels: ["sms"], sms_enabled: true }, { confirmation: [] })).toEqual([]);
+  });
   it("sends nothing when confirmations are off or only in-app / email is chosen", () => {
     expect(confirmationPhoneChannels({ booking_confirm_enabled: false, booking_confirm_channels: ["sms"], sms_enabled: true })).toEqual([]);
     expect(confirmationPhoneChannels({ booking_confirm_enabled: true, booking_confirm_channels: ["inapp", "email"], sms_enabled: true, whatsapp_enabled: true })).toEqual([]);
@@ -27,6 +31,10 @@ describe("server-sent court booking confirmations follow the club's Booking rule
     expect(bookingNeedsConfirmation({ status: "active", source: "squashhub", ops_purpose: "maintenance" })).toBe(false);
   });
 
+  it("confirms explicitly chosen GoBook messages but not unchosen imports", () => {
+    expect(bookingNeedsConfirmation({ status: "active", source: "gobook", message_choices: { confirmation: ["sms"] } })).toBe(true);
+    expect(bookingNeedsConfirmation({ status: "active", source: "gobook" })).toBe(false);
+  });
   it("goes to both players, each once, with the web wording", () => {
     expect(confirmationMemberIds({ club_member_id: "a", opponent_member_id: "b" })).toEqual(["a", "b"]);
     expect(confirmationMemberIds({ club_member_id: "a", opponent_member_id: null })).toEqual(["a"]);

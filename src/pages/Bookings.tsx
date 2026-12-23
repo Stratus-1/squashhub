@@ -50,6 +50,8 @@ import {
   normaliseChannels,
   sendBookingMessage,
 } from "@/lib/booking-notify";
+import { BookingMessageChoices } from "@/components/BookingMessageChoices";
+import type { MessageChoices, MessageOptions } from "@/lib/bookings/message-choices";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMemberContext } from "@/contexts/MemberContext";
 import { toast } from "sonner";
@@ -425,6 +427,12 @@ export default function Bookings() {
       .filter((ch) => ch === "sms" || ch === "whatsapp"),
     [(myClub as any)?.booking_confirm_channels, msgChannelsAllowed],
   );
+  const [messageChoices, setMessageChoices] = useState<MessageChoices | null>(null);
+  const messageOptions = useQuery({
+    queryKey: ["booking-message-options", myClub?.id], enabled: !!myClub?.id && !!bookingDialog,
+    queryFn: async () => { const { data, error } = await (supabase as any).rpc("booking_message_options", { _club: myClub!.id }); if (error) throw error; return data as MessageOptions; },
+  });
+  useEffect(() => { if (!bookingDialog) setMessageChoices(null); }, [bookingDialog]);
   const visitorFee = Number((myClub as any)?.visitor_booking_fee ?? 0);
   // Visitors pay through their visitor pass, not a per-booking court fee.
   const { data: myVisitorPass } = useMyVisitorPass(activeMember?.id);
@@ -1667,6 +1675,7 @@ export default function Bookings() {
         source: gobookMirror ? "gobook" : "squashhub",
         externalId: gobookMirror?.externalId ?? null,
         externalBookerName: gobookMirror?.externalBookerName ?? null,
+        ...(messageOptions.data && messageChoices ? { messageChoices } : {}),
       });
 
       // Mark lights_requested and fee split on the booking
@@ -1703,7 +1712,7 @@ export default function Bookings() {
 
       // Confirmation follows the club's Booking rules. In-app and email go to
       // both players from the database; SMS / WhatsApp are sent here.
-      if (clubConfirmOn && clubConfirmPhoneChannels.length && bookingClubId) {
+      if (!(created as any)?.message_choices && clubConfirmOn && clubConfirmPhoneChannels.length && bookingClubId) {
         const courtName = courtsData?.find((c: any) => c.id === bookingDialog.courtId)?.name
           || "your court";
         const text = `Your court booking at ${myClub?.name || "your club"} is confirmed: ${courtName} on ${dateStr} at ${bookingDialog.time}–${endTime}.`;
@@ -3685,6 +3694,9 @@ export default function Bookings() {
                   </p>
                 </div>
               )}
+
+              {messageOptions.data && <BookingMessageChoices options={messageOptions.data} value={messageChoices} onChange={setMessageChoices} players={bookingDialog.opponentId ? 2 : 1} disabled={createBooking.isPending} />}
+              {messageOptions.isError && <p className="text-xs text-destructive">Message options could not load. Your club’s usual booking messages will apply.</p>}
 
               {bookingDialog.lightsOn && lightFeePerHour > 0 && (
                 <div className="rounded-xl bg-accent/10 border border-accent/30 p-3 text-xs">

@@ -1,13 +1,9 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.98.0";
 import { clubHasCapability } from "../_shared/capabilities.ts";
+import { sendBookingPhoneMessage } from "../_shared/booking-phone-message.ts";
 import { bookingReminderPlayers, bookingReminderWindow } from "./booking-reminder.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "content-type, x-internal-secret",
-  "Access-Control-Allow-Methods": "POST,OPTIONS",
-  "Access-Control-Max-Age": "86400",
-};
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
 const supabaseAdmin = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -166,7 +162,7 @@ Deno.serve(async (req) => {
 
     const { data: bookings } = reminderClubIds.length === 0 ? { data: [] as any[] } : await supabaseAdmin
       .from("bookings")
-      .select("id,club_id,user_id,opponent_id,club_member_id,opponent_member_id,date,start_time,end_time,court_id,created_at,external_id")
+      .select("id,club_id,user_id,opponent_id,club_member_id,opponent_member_id,date,start_time,end_time,court_id,created_at,external_id,message_choices")
       .eq("status", "active")
       .is("reminder_sent_at", null)
       .is("event_id", null)
@@ -236,7 +232,7 @@ Deno.serve(async (req) => {
         .select("id");
       if (!claimed || claimed.length === 0) { skipped += 1; continue; }
 
-      const channels: string[] = Array.isArray(club.booking_reminder_channels) && club.booking_reminder_channels.length
+      const channels: string[] = (b as any).message_choices ? ((b as any).message_choices.reminder ?? []) : Array.isArray(club.booking_reminder_channels) && club.booking_reminder_channels.length
         ? club.booking_reminder_channels
         : ["inapp"];
       const wantsNotice = channels.includes("inapp") || channels.includes("email");
@@ -271,6 +267,7 @@ Deno.serve(async (req) => {
                 club_id: String((b as any).club_id),
                 date: bookingDate,
                 ...(wantsEmail ? {} : { suppress_email: "true" }),
+                ...(!channels.includes("inapp") ? { app_silent: true, suppress_push: true } : {}),
               },
             } as any);
             if (error) throw error;
@@ -278,15 +275,11 @@ Deno.serve(async (req) => {
           const phone = player.memberId ? memberMemo.get(player.memberId)?.phone : "";
           if (player.memberId && phone && (wantsSms || wantsWhatsApp)) {
             const body = `${title}: ${message}`;
-            const recipients = [{ member_id: player.memberId, phone }];
-            if (wantsWhatsApp) {
-              await supabaseAdmin.functions.invoke("send-whatsapp", {
-                body: { club_id: (b as any).club_id, recipients, body, kind: "booking_reminder", category: "utility" },
-              });
-            } else {
-              await supabaseAdmin.functions.invoke("send-sms", {
-                body: { club_id: (b as any).club_id, recipients, body, kind: "booking_reminder" },
-              });
+            for (const channel of ["sms", "whatsapp"] as const) {
+              if (!(b as any).message_choices && channel === "sms" && wantsWhatsApp) continue;
+              if ((channel === "sms" && !wantsSms) || (channel === "whatsapp" && !wantsWhatsApp)) continue;
+              try { await sendBookingPhoneMessage({ url: Deno.env.get("SUPABASE_URL")!, key: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, clubId: (b as any).club_id, bookingId: (b as any).id, kind: "reminder", channel, memberIds: [player.memberId], text: body }); }
+              catch { console.error(`Booking reminder ${channel} delivery failed`); }
             }
           }
           sent += 1;

@@ -20,6 +20,9 @@ export default function MemberMore() {
     flags.ladderEnabled && { to: "/ladder", label: "Club ladder", detail: "Your position and challenges" },
     { to: "/analytics", label: "Stats and rankings", detail: "Your playing record" },
   ].filter(Boolean) as { to: string; label: string; detail: string }[];
+  const adminLinks = flags.hasAnyAdminAccess && !flags.isAssociation
+    ? [{ to: "/club-admin", label: "Club Admin", detail: "Members, courts, fees and club setup" }]
+    : [];
   const clubLinks = [
     flags.honestyBarEnabled && { to: "/honesty-bar", label: "Bar", detail: "Your tab and menu" },
     flags.eventsEnabled && { to: "/events", label: "Events", detail: "Invitations and calendar" },
@@ -34,6 +37,7 @@ export default function MemberMore() {
       <SEO title="More" description="Member activities and club information." path="/more" noIndex />
       <PageHeader title="More" />
       <main>
+        {adminLinks.length > 0 && <div className="mb-6"><MemberMoreSection title="Manage" items={adminLinks} /></div>}
         <div className="member-pilot-more-columns">
           <MemberMoreSection title="Play" items={play} />
           <div>

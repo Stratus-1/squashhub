@@ -1181,8 +1181,11 @@ html:has(.court-brand), body:has(.court-brand) { background-color: hsl(223 74% 1
 .external-court-stage .member-pilot-court > span { white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 767px) {
   .external-court-browse { flex-wrap: wrap; gap: 6px; }
-  .external-court-stage .member-pilot-court-art { max-height: 104px; }
-  .external-court-stage .member-pilot-court > span { font-size: 14px; }
+  .external-court-stage .member-pilot-courts { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .external-court-stage .member-pilot-court-art { max-height: 64px; }
+  .external-court-stage .member-pilot-court { min-height: 88px; }
+  .external-court-stage .member-pilot-court > span { font-size: 12px; line-height: 1.25; }
+  .external-court-stage .external-court-detail { font-size: 10px; line-height: 1.3; }
   .external-court-stage .member-pilot-availability p { font-size: 16px; }
   .external-court-stage .member-pilot-when > div:first-child > span { font-size: 16px; max-width: 180px; }
 }

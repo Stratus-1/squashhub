@@ -1,5 +1,5 @@
 import { NavLink } from "react-router-dom";
-import { CalendarDays, Home, Menu, ShieldCheck, Wallet } from "lucide-react";
+import { CalendarDays, Home, Menu, ShieldCheck, Wallet, Wine } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { SuperAdminMenu } from "@/components/SuperAdminMenu";
 import { useSidebarFlags } from "@/hooks/use-sidebar-flags";
@@ -13,9 +13,10 @@ const items = [
 ];
 
 export function MemberPilotTopNav({ clubName, logoUrl }: { clubName: string; logoUrl?: string | null }) {
-  const { bookingsEnabled, hasAnyAdminAccess, isAssociation } = useSidebarFlags();
+  const { bookingsEnabled, honestyBarEnabled, hasAnyAdminAccess, isAssociation } = useSidebarFlags();
   const visibleItems = [
     ...items.filter((item) => item.to !== "/bookings" || bookingsEnabled),
+    ...(honestyBarEnabled ? [{ to: "/honesty-bar", label: "Bar", icon: Wine }] : []),
     ...(hasAnyAdminAccess && !isAssociation
       ? [{ to: "/club-admin", label: "Club Admin", icon: ShieldCheck }]
       : []),

@@ -25,6 +25,7 @@ export function BottomNav() {
     navItems = [
       baseNavItems[0],
       ...(bookingsEnabled ? [baseNavItems[1]] : []),
+      ...(honestyBarEnabled ? [{ to: "/honesty-bar", icon: Wine, label: "Bar", tone: "bar" }] : []),
       baseNavItems[2],
       { to: "/more", icon: Menu, label: "More", tone: "profile" },
     ];

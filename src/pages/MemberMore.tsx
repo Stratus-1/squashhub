@@ -15,21 +15,21 @@ export default function MemberMore() {
 
   const play = [
     flags.hasLeagues && { to: "/league-games", label: "Leagues", detail: "Fixtures and standings" },
-    flags.tournamentsEnabled && { to: "/tournaments", label: "Club champs", detail: "Draws and results" },
-    { to: "/match-marker", label: "Mark a match", detail: "Live scoring" },
-    flags.ladderEnabled && { to: "/ladder", label: "Club ladder", detail: "Your position and challenges" },
-    { to: "/analytics", label: "Stats and rankings", detail: "Your playing record" },
+    flags.tournamentsEnabled && { to: "/tournaments", label: "Tournaments", detail: "Draws and results" },
+    { to: "/match-marker", label: "Score a Match", detail: "Live scoring" },
+    flags.ladderEnabled && { to: "/ladder", label: "Club Ladderboard", detail: "Your position and challenges" },
+    { to: "/analytics", label: "Stats", detail: "Your playing record" },
   ].filter(Boolean) as { to: string; label: string; detail: string }[];
   const adminLinks = flags.hasAnyAdminAccess && !flags.isAssociation
     ? [{ to: "/club-admin", label: "Club Admin", detail: "Members, courts, fees and club setup" }]
     : [];
   const clubLinks = [
-    flags.honestyBarEnabled && { to: "/honesty-bar", label: "Bar", detail: "Your tab and menu" },
+    flags.honestyBarEnabled && { to: "/honesty-bar", label: "Bar / POS", detail: "Your tab and menu" },
     flags.eventsEnabled && { to: "/events", label: "Events", detail: "Invitations and calendar" },
     { to: "/club-documents", label: "Club documents", detail: "Shared by your club" },
-    { to: "/profile", label: "Your details", detail: "Profile and preferences" },
+    { to: "/profile", label: "Profile", detail: "Profile and preferences" },
     { to: "/settings", label: "Settings", detail: "Theme and account" },
-    { to: "/updates", label: "What’s new", detail: "Club and SquashHub news" },
+    { to: "/updates", label: "Updates from SquashHub", detail: "Club and SquashHub news" },
   ].filter(Boolean) as { to: string; label: string; detail: string }[];
 
   return (

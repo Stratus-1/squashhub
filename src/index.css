@@ -984,6 +984,11 @@ body:has(.admin-contrast) [role="dialog"] {
   .member-pilot-more-columns { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 52px; }
   .member-pilot-device-controls, .member-pilot-notices { padding-left: 24px; padding-right: 24px; }
 }
+@media (max-width: 767px) {
+  .member-pilot-courts { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; }
+  .member-pilot-court-art { max-height: 64px; }
+  .member-pilot-court > span { font-size: 12px; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+}
 @media (max-width: 420px) {
   .member-pilot-agenda li { grid-template-columns: 42px minmax(0,1fr) auto; gap: 8px; }
   .member-pilot-small-button { min-width: 52px; padding-left: 10px; padding-right: 10px; }

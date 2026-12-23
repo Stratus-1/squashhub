@@ -6,6 +6,7 @@ const port = process.env.EVENT_VISITOR_RECORD_TEST_PORT;
 const suite = port ? describe : describe.skip;
 const id = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
 const player = id(1), admin = id(2), other = id(3), home = id(10), host = id(11), unclaimed = id(12), sibling = id(13);
+const viewer = id(4);
 const event = id(20), next = id(21), later = id(22), guest = id(30);
 
 suite("in-app event invitations across clubs (isolated PostgreSQL)", () => {
@@ -19,6 +20,8 @@ suite("in-app event invitations across clubs (isolated PostgreSQL)", () => {
       CREATE SCHEMA IF NOT EXISTS auth;
       CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
       CREATE OR REPLACE FUNCTION public.is_platform_admin(u uuid) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT u='${admin}'::uuid $$;
+      CREATE OR REPLACE FUNCTION public.is_club_admin(u uuid, c uuid) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT false $$;
+      CREATE OR REPLACE FUNCTION public.has_club_permission(u uuid, c uuid, s text) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT u='${viewer}'::uuid AND c='${id(40)}'::uuid AND s='members.view' $$;
       DO $$ BEGIN CREATE ROLE authenticated; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
       DO $$ BEGIN CREATE ROLE anon; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
       DO $$ BEGIN CREATE ROLE service_role; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
@@ -37,6 +40,7 @@ suite("in-app event invitations across clubs (isolated PostgreSQL)", () => {
     }
     await sql.unsafe(readFileSync("drizzle/migrations/0732_one_off_event_reminder_replies.sql", "utf8"));
     await sql.unsafe(readFileSync("drizzle/migrations/0744_event_reply_prefers_selected_profile.sql", "utf8"));
+    await sql.unsafe(readFileSync("drizzle/migrations/0790_event_invitations_member_inspection.sql", "utf8"));
   });
   beforeEach(async () => {
     await sql.unsafe(`TRUNCATE club_members,clubs,club_events,club_event_instances,club_event_rsvps,club_event_instance_rsvps,club_event_guests,club_event_guest_rsvps,notifications;
@@ -74,6 +78,18 @@ suite("in-app event invitations across clubs (isolated PostgreSQL)", () => {
     await sql`select set_config('request.jwt.claim.sub',${admin},false)`;
     expect(await list()).toMatchObject([{ can_reply: false }]);
     await expect(reply()).rejects.toThrow("Only the invited player");
+  });
+  it("lets a member inspector read a viewed member's own-club invitations only, never reply", async () => {
+    const homeEvent = id(23), homeDay = id(24);
+    await sql`insert into club_events values(${homeEvent},${id(40)},'Coaching Clinic','',current_date+2,'09:00','11:00','once','active')`;
+    await sql`insert into club_event_instances values(${homeDay},${homeEvent},current_date+2,'scheduled')`;
+    await sql`insert into club_event_rsvps values(${homeEvent},${home},'invited',now())`;
+    await sql`select set_config('request.jwt.claim.sub',${viewer},false)`;
+    expect(await list()).toMatchObject([{ title: "Coaching Clinic", can_reply: false }]);
+    expect(await list()).toHaveLength(1);
+    await expect(sql`select * from my_event_invitations(${host})`).rejects.toThrow("Invitation not available");
+    await expect(sql`select my_event_invitation_reply(${home},${homeEvent},${homeDay},'confirmed')`).rejects.toThrow("Only the invited player");
+    expect(await sql`select * from club_event_instance_rsvps`).toHaveLength(0);
   });
   it("refuses removed, cancelled and invalid replies", async () => {
     await expect(reply(home,next,"left")).rejects.toThrow("Choose Confirm or Decline");

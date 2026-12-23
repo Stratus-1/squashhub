@@ -6978,3 +6978,5 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 
 ## 23 December 2026 — Riverside help under More
 - Moved the Riverside pilot Help & support entry to More. It opens the existing global help sheet through a UI event; only the floating trigger is hidden at Riverside. Other clubs and the assistant/support behaviour are unchanged.
+
+- 2026-12-23 — "Could not load your event invitations" on the home page while viewing as another member: `my_event_invitations` refused everyone except the member's own login and Super Admin, so a club admin or Members-view holder using view-as got an error. Migration 0790 lets member inspectors read that profile's own-club invitations read-only (never other clubs, never reply); test in `src/test/player-event-invitations-db.test.ts`.

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { useState } from "react";
@@ -10,14 +10,23 @@ import { RiversideMemberHome } from "@/components/RiversideMemberHome";
 const source = (path: string) => readFileSync(path, "utf8");
 
 describe("Riverside member visual pilot", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-23T10:00:00Z"));
+  });
+  afterEach(() => vi.useRealTimers());
   it("keeps court-needed and league actions above the booking court section with existing destinations", () => {
     render(<MemoryRouter><RiversideMemberHome club={{}} clubId="riverside" memberId="me" bookingsEnabled bookings={[]} fixtures={[
       { id: "league", fixture_date: "2027-01-01", home_team_code: "Riv 1", away_team_code: "CSIR 1" },
     ]} tournamentMatches={[
       { id: "drawn", champ_id: "champs", status: "pending", player_a_member_id: "me", player_b_member_id: "opponent", play_by: "2027-01-08" },
       { id: "finished", champ_id: "champs", status: "completed", player_a_member_id: "me" },
-    ]} courtSlot={<section aria-label="Booking courts" />} accountSlot={<p>Account</p>} /></MemoryRouter>);
+    ]} deviceControls={<section aria-label="Club Controls" />} notices={<section aria-label="Attendance confirmations" />} courtSlot={<section aria-label="Booking courts" />} accountSlot={<p>Account</p>} /></MemoryRouter>);
     const actions = screen.getByRole("region", { name: "Upcoming game actions" });
+    const controls = screen.getByRole("region", { name: "Club Controls" });
+    const confirmations = screen.getByRole("region", { name: "Attendance confirmations" });
+    expect(controls.compareDocumentPosition(confirmations) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(confirmations.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole("link", { name: "Book a court" })).toHaveAttribute("href", "/club-champs/champs");
     expect(screen.getByRole("link", { name: /^Open$/ })).toHaveAttribute("href", "/league-games/league");
     expect(actions.compareDocumentPosition(screen.getByRole("region", { name: "Booking courts" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

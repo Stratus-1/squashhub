@@ -6972,3 +6972,6 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 
 ## 23 December 2026 — Remove misleading Riverside dashboard event workspace
 - Removed the Club Events/Create workspace below the Riverside home courts, including its misleading no-active-events empty state. The dedicated Events page and existing event link remain unchanged; invited attendance confirmations above the courts are preserved. Presentation only, with no event, invitation or permission changes.
+
+## 23 December 2026 — Riverside action-needed placement
+- Owner requested action-needed notifications between Club Controls and the court visual. Moved the existing controls ahead of the existing notices and tournament/league action list within the pre-court area. No notification eligibility, RSVP, device, booking or permission behaviour changed.

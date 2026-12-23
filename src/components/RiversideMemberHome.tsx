@@ -30,6 +30,7 @@ export function RiversideMemberHome({
   const needCourt = matchesNeedingBooking(tournamentMatches, memberId);
   const scheduledGames = tournamentMatches.filter((match) => isParticipant(match, memberId) && !isMatchTerminal(match) && !isUnscheduled(match) && String(match.scheduled_date) >= format(new Date(), "yyyy-MM-dd"));
   const beforeCourts = <>
+    {deviceControls && <div className="member-pilot-device-controls">{deviceControls}</div>}
     {notices && <div className="member-pilot-notices">{notices}</div>}
     {(needCourt.length > 0 || scheduledGames.length > 0 || games.length > 0) && <section className="member-pilot-game-actions" aria-label="Upcoming game actions">
       <h2>Coming up</h2>
@@ -50,7 +51,6 @@ export function RiversideMemberHome({
         </li>)}
       </ul>
     </section>}
-    {deviceControls && <div className="member-pilot-device-controls">{deviceControls}</div>}
   </>;
   return (
     <div className="member-pilot-home-content">

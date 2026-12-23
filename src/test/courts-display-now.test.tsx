@@ -124,26 +124,30 @@ describe("court display Now view", () => {
   it("offers today plus seven days, carries the chosen day into booking links and returns to today when idle", () => {
     renderDisplay();
     const days = within(screen.getByRole("group", { name: "Choose a day" })).getAllByRole("button");
-    expect(days).toHaveLength(8);
+    expect(days).toHaveLength(2);
     // Arrows step one day at a time and stop at either end of the week.
     expect(screen.getByRole("button", { name: "Previous day" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Next day" }));
-    expect(screen.getByRole("button", { name: "Show Wednesday, 23 December" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("link", { name: "Book Court 1 at 18:00" })).toHaveAttribute("href", "/courts-display/test-token/book?court=1&time=18:00&date=2026-12-23");
     fireEvent.click(screen.getByRole("button", { name: "Previous day" }));
-    expect(screen.getByRole("button", { name: "Show today" })).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(screen.getByRole("button", { name: "Show Thursday, 24 December" }));
+    expect(screen.getByRole("button", { name: "Previous day" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Next day" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next day" }));
+    for (let i = 0; i < 5; i++) fireEvent.click(screen.getByRole("button", { name: "Next day" }));
+    expect(screen.getByRole("button", { name: "Next day" })).toBeDisabled();
+    for (let i = 0; i < 5; i++) fireEvent.click(screen.getByRole("button", { name: "Previous day" }));
     // Another day: nothing has ended, so the 17:00 slot that is over today can be booked there.
     fireEvent.click(screen.getByRole("button", { name: "Show courts at 17:00" }));
     expect(screen.getByRole("link", { name: "Book Court 1 at 17:00" }))
       .toHaveAttribute("href", "/courts-display/test-token/book?court=1&time=17:00&date=2026-12-24");
 
     fireEvent.click(screen.getByRole("button", { name: "See whole day" }));
-    expect(screen.getByRole("button", { name: "Show Thursday, 24 December" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Previous day" })).toBeEnabled();
     expect(screen.getByRole("link", { name: "Book Court 2 at 19:00" }))
       .toHaveAttribute("href", "/courts-display/test-token/book?court=2&time=19:00&date=2026-12-24");
 
     act(() => { vi.advanceTimersByTime(60_000); });
-    expect(screen.getByRole("button", { name: "Show today" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Previous day" })).toBeDisabled();
     expect(screen.getByRole("link", { name: "Move or cancel the 18:00 booking on Court 1" }))
       .toHaveAttribute("href", "/courts-display/test-token/book?manage=1&court=1&time=18:00");
   });
@@ -179,12 +183,13 @@ describe("court display Now view", () => {
     expect(state.refetchBoard).toHaveBeenCalledTimes(1);
     expect(state.refetchBookingState).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole("button", { name: "Show Thursday, 24 December" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next day" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next day" }));
     fireEvent.click(screen.getByRole("button", { name: "See whole day" }));
     fireEvent.click(screen.getByRole("button", { name: "Refresh court bookings" }));
     expect(state.refetchBoard).toHaveBeenCalledTimes(2);
     expect(state.refetchBookingState).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("region", { name: "Court schedule grid" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Show Thursday, 24 December" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Previous day" })).toBeEnabled();
   });
 });

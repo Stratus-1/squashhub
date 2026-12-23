@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, ChevronLeft, ChevronRight, Clock3, Grid2X2, Maximize, RefreshCw } from "lucide-react";
 import { rpcExt } from "@/lib/supabase-ext";
 import { isPeakSlot, type PeakOverrides } from "@/lib/peak-hours";
+import { PilotCourtArtwork } from "@/components/MemberCourtStage";
 import { PeakTimeIndicator } from "@/components/PeakTimeIndicator";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { applyPendingUpdate, hasPendingUpdate, SW_UPDATE_EVENT } from "@/lib/pwa-update";
@@ -91,52 +92,21 @@ export function displayDays(today: string) {
 }
 const validDate = (value: string | null) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null);
 
-/** Day selector shared by the Now view and the whole-day schedule; viewing only, like the rest of the board. */
-function DayRail({ today, selected, compact = false }: { today: string; selected: string; compact?: boolean }) {
+/** One-day-at-a-time browsing, shared by Now and the whole-day schedule. */
+function DayRail({ today, selected }: { today: string; selected: string; compact?: boolean }) {
   const [, setSearchParams] = useSearchParams();
-  const railRef = useRef<HTMLDivElement>(null);
-  const activeRef = useRef<HTMLButtonElement>(null);
   const days = displayDays(today);
   const index = days.indexOf(selected);
   const choose = (day?: string) => day && setSearchParams((previous) => {
     const next = new URLSearchParams(previous);
+    next.delete("time");
     if (day === today) next.delete("date"); else next.set("date", day);
     return next;
   }, { replace: true });
-  // Keep the chosen day in the middle, so a phone shows it with its neighbours.
-  useEffect(() => {
-    const rail = railRef.current, button = activeRef.current;
-    if (!rail || !button) return;
-    const centre = () => { rail.scrollLeft = Math.max(0, button.offsetLeft - rail.offsetLeft - rail.clientWidth / 2 + button.clientWidth / 2); };
-    centre();
-    const observer = new ResizeObserver(centre); observer.observe(rail);
-    return () => observer.disconnect();
-  }, [selected]);
-  const arrow = cn("grid shrink-0 place-items-center rounded-full border border-primary-foreground/20 text-primary-foreground transition hover:border-accent hover:text-accent disabled:opacity-30", compact ? "h-9 w-8" : "h-10 w-9");
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
-      <button type="button" aria-label="Previous day" disabled={index <= 0} onClick={() => choose(days[index - 1])} className={arrow}>
-        <ChevronLeft className="h-5 w-5" />
-      </button>
-      <div ref={railRef} role="group" aria-label="Choose a day" className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-0.5 py-1">
-        {days.map((day) => {
-          const d = new Date(day + "T12:00:00"), active = day === selected;
-          return (
-            <button key={day} ref={active ? activeRef : undefined} type="button" aria-pressed={active} onClick={() => choose(day)}
-              aria-label={`Show ${day === today ? "today" : d.toLocaleDateString("en-ZA", { weekday: "long", day: "numeric", month: "long" })}`}
-              className={cn("flex shrink-0 flex-col items-center justify-center rounded-xl border px-2 font-bold leading-tight transition",
-                // Three days fill a phone; wider screens show the whole week.
-                compact ? "min-h-9 min-w-[calc((100%-0.75rem)/3)] text-[10px] sm:min-w-[3.75rem]" : "min-h-10 min-w-[calc((100%-0.75rem)/3)] text-xs sm:min-w-[4.25rem] sm:flex-1",
-                active ? "border-accent bg-accent text-accent-foreground" : "border-primary-foreground/15 text-primary-foreground/75 hover:border-accent hover:text-primary-foreground")}>
-              <span>{day === today ? "Today" : d.toLocaleDateString("en-ZA", { weekday: "short" })}</span>
-              <span className="tabular-nums opacity-80">{d.toLocaleDateString("en-ZA", { day: "numeric", month: "short" })}</span>
-            </button>
-          );
-        })}
-      </div>
-      <button type="button" aria-label="Next day" disabled={index < 0 || index >= days.length - 1} onClick={() => choose(days[index + 1])} className={arrow}>
-        <ChevronRight className="h-5 w-5" />
-      </button>
+    <div className="member-pilot-day-arrows" role="group" aria-label="Choose a day">
+      <button type="button" aria-label="Previous day" disabled={index <= 0} onClick={() => choose(days[index - 1])}><ChevronLeft /></button>
+      <button type="button" aria-label="Next day" disabled={index < 0 || index >= days.length - 1} onClick={() => choose(days[index + 1])}><ChevronRight /></button>
     </div>
   );
 }
@@ -151,36 +121,7 @@ export function selectedDisplaySlot(slots: number[], nowMin: number, requested?:
 }
 
 
-/** Compact, brand-coloured squash court illustration; decorative only. */
-function CourtArtwork({ courtName, occupied }: { courtName: string; occupied: boolean }) {
-  const number = courtName.match(/\d+/)?.[0] ?? (courtName.trim().split(/\s+/).pop() ?? courtName).slice(0, 1).toUpperCase();
-  return (
-    <div aria-hidden className="relative h-14 overflow-hidden rounded-xl sm:h-20 lg:h-28">
-      <svg viewBox="0 0 240 140" className="h-full w-full" preserveAspectRatio="none">
-        <path d="M8 8h224v124H8z" className="fill-current opacity-[0.035]" />
-        <path d="M8 8 52 38h136l44-30M8 132l44-30h136l44 30" fill="none" stroke="currentColor" strokeWidth="2" opacity=".22" />
-        <path d="M52 38h136v64H52z" className="fill-current opacity-[0.055]" />
-        <path d="M8 132 52 102h136l44 30z" className="fill-accent/20" />
-        <g fill="none" className="stroke-destructive" strokeWidth="2.2" opacity=".9">
-          <path d="M8 8 52 38h136l44-30M8 132l44-30h136l44 30M52 38v64M188 38v64" />
-          <path d="M52 70h136M8 112h224M120 102v30" />
-          <path d="M52 91h136" strokeWidth="5" />
-        </g>
-        {occupied && (
-          <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="4" opacity=".7">
-            <circle cx="86" cy="91" r="6" fill="currentColor" stroke="none" />
-            <path d="M86 99v17m0-12-10 8m10-8 10 4m-10 8-8 13m8-13 9 13m11-38 12-9m-3-3 9 6" />
-            <circle cx="155" cy="82" r="6" fill="currentColor" stroke="none" />
-            <path d="M155 90v18m0-13-10 6m10-6 10 7m-10 6-8 14m8-14 9 14m-29-30-12-8m3-4-9 6" />
-          </g>
-        )}
-      </svg>
-      <span className="absolute left-1/2 top-[38%] -translate-x-1/2 -translate-y-1/2 text-2xl font-extrabold tracking-tight opacity-90 sm:text-3xl lg:text-4xl">{number}</span>
-    </div>
-  );
-}
-
-/** Riverside presentation pilot: selected-time court cards over the same public board data. */
+/** Shared logo-coloured presentation over the unchanged public board data. */
 function CourtNowView({ data, token, now, slot, slots, bookingEnabled, onWholeDay, refreshControl }: {
   data: Board; token: string; now: number; slot: number; slots: number[]; bookingEnabled: boolean; onWholeDay: () => void; refreshControl: ReactNode;
 }) {
@@ -223,23 +164,23 @@ function CourtNowView({ data, token, now, slot, slots, bookingEnabled, onWholeDa
   };
 
   return (
-    <main className="min-h-0 flex-1 overflow-y-auto bg-landing-navy px-3 py-2 text-primary-foreground sm:px-5 sm:py-4 lg:px-8 lg:py-6">
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-2.5 sm:gap-4 lg:gap-5">
+    <main className="member-pilot-stage external-court-stage min-h-0 flex-1 overflow-y-auto">
+      <div className="member-pilot-stage-inner">
         <section aria-label={`Courts at ${hhmm(selected)}`}>
-          <div className="mb-2 flex items-end justify-between gap-3 sm:mb-3">
-            <div className="shrink-0">
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary-foreground/65">{!isToday ? boardDate.toLocaleDateString("en-ZA", { weekday: "long", day: "numeric", month: "long" }) : selected === currentSlot ? "Now" : "Today"}</p>
-              <h2 className="text-4xl font-extrabold leading-none tracking-tighter tabular-nums sm:text-6xl lg:text-7xl">{hhmm(selected)}</h2>
+          <div className="member-pilot-when">
+            <div className="min-w-0">
+              <span>{!isToday ? boardDate.toLocaleDateString("en-ZA", { weekday: "long", day: "numeric", month: "long" }) : selected === currentSlot ? "Now" : "Today"}</span>
+              <h2 className="external-court-clock">{hhmm(selected)}</h2>
             </div>
-            <div className="min-w-0 flex-1 pb-0.5 text-right">
-              <div className="mb-1.5 flex justify-end">{refreshControl}</div>
-              <p className="text-sm font-bold text-accent lg:text-base">{freeCount} {freeCount === 1 ? "court" : "courts"} free</p>
+            <div className="member-pilot-availability">
+              <div className="external-court-browse">{refreshControl}<DayRail today={today} selected={data.date} /></div>
+              <p className="external-court-free-count">{freeCount} {freeCount === 1 ? "court" : "courts"} free</p>
               {peak && <p className="mt-1 flex items-center justify-end gap-1.5 text-xs text-primary-foreground/70"><span aria-hidden className="rounded bg-accent px-1 py-0.5 text-[9px] font-extrabold text-accent-foreground">P</span> Peak time</p>}
               <p className="mt-1 hidden text-xs text-primary-foreground/60 sm:block">{slot} minute slots</p>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3 lg:gap-4">
+          <div className="member-pilot-courts">
             {data.courts.map((court) => {
               const booking = bookingAt(court.id);
               const free = isOpenSlot(data.bookings, court.id, selected, slot, liveNow);
@@ -251,26 +192,11 @@ function CourtNowView({ data, token, now, slot, slots, bookingEnabled, onWholeDa
               const detail = booking
                 ? `${live ? "Playing now" : ended ? "Finished" : "Booked"} · ${booking.start.slice(0, 5)}–${booking.end.slice(0, 5)}`
                 : free ? (bookingEnabled ? "Tap to book" : "Available") : "Not available";
-              const cardClass = cn(
-                "block min-w-0 rounded-2xl border p-2 text-left shadow-lg transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-landing-navy sm:p-2.5",
-                free
-                  ? "border-accent bg-primary-foreground text-primary shadow-accent/10"
-                  : ended
-                    ? "border-border bg-muted text-muted-foreground opacity-70 shadow-none"
-                    : "border-primary-foreground/15 bg-primary text-primary-foreground shadow-background/20 dark:bg-card dark:text-card-foreground",
-                (canBook || canManage) && "cursor-pointer hover:-translate-y-0.5 hover:border-accent",
-              );
+              const cardClass = cn("member-pilot-court", free && "is-free", ended && "is-ended");
               const content = <>
-                <div className="flex min-h-6 items-center justify-between gap-1 px-1 pb-1">
-                  <span className="truncate text-xs font-bold">{court.name}</span>
-                  {free && <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-accent-foreground">Free</span>}
-                  {live && <span className="shrink-0 text-[10px] font-extrabold uppercase tracking-wide text-accent">Live</span>}
-                </div>
-                <CourtArtwork courtName={court.name} occupied={!!booking} />
-                <div className="min-h-9 px-1 pb-0.5 pt-1.5">
-                  <p className="break-words text-sm font-bold leading-tight">{label}</p>
-                  <p className={cn("mt-1 text-[10px] font-medium", free ? "text-primary/65" : ended ? "text-muted-foreground" : "text-primary-foreground/65")}>{detail}</p>
-                </div>
+                <PilotCourtArtwork courtName={court.name} occupied={!free} />
+                <span title={label}>{label}</span>
+                <small className="external-court-detail">{detail}</small>
               </>;
               if (canBook) return (
                 <Link key={court.id} to={`/courts-display/${token}/book?court=${court.id}&time=${hhmm(selected)}${dateQuery}`}
@@ -285,30 +211,24 @@ function CourtNowView({ data, token, now, slot, slots, bookingEnabled, onWholeDa
           </div>
         </section>
 
-        {/* Days sit with the times below the courts, so both stay in view on a phone. */}
-        <section aria-label="Choose a court day" className="flex rounded-2xl border border-primary-foreground/10 bg-background/10 px-2.5 py-1.5 sm:px-3 sm:py-2">
-          <DayRail today={today} selected={data.date} />
-        </section>
-
-        <section aria-label="Choose a court time" className="rounded-2xl border border-primary-foreground/10 bg-background/10 px-2.5 py-1.5 sm:p-3">
+        <section aria-label="Choose a court time" className="external-court-times">
           <div className="flex items-center gap-1.5 sm:gap-2">
             <button type="button" aria-label="Previous time" disabled={selectedIndex <= 0} onClick={() => chooseTime(slots[selectedIndex - 1])}
               className="grid h-10 w-9 shrink-0 place-items-center rounded-full border border-primary-foreground/20 text-primary-foreground transition hover:border-accent hover:text-accent disabled:opacity-30">
               <ChevronLeft className="h-5 w-5" />
             </button>
-            <div ref={railRef} className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-0.5 py-1">
+            <div ref={railRef} className="member-pilot-time-strip">
               <button type="button" onClick={() => chooseTime(null)} aria-pressed={!requested && isToday}
                 className={cn("flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold", !requested && isToday ? "border-accent bg-accent text-accent-foreground" : "border-primary-foreground/15 text-primary-foreground/75 hover:border-accent")}>
                 <Clock3 className="h-4 w-4" /> Now
               </button>
               {slots.map((time) => {
-                const open = data.courts.some((c) => isOpenSlot(data.bookings, c.id, time, slot, liveNow));
                 const active = selected === time;
                 return (
                   <button key={time} ref={active ? selectedButtonRef : undefined} type="button" aria-label={`Show courts at ${hhmm(time)}`} aria-pressed={active}
-                    onClick={() => chooseTime(time)} className={cn("relative min-h-10 min-w-[4.25rem] shrink-0 rounded-xl border px-2 text-xs font-bold tabular-nums transition", active ? "border-accent bg-accent text-accent-foreground" : "border-primary-foreground/15 text-primary-foreground/75 hover:border-accent hover:text-primary-foreground")}>
+                    onClick={() => chooseTime(time)}>
+                    <i aria-hidden>{data.courts.map((court) => <u key={court.id} className={!isOpenSlot(data.bookings, court.id, time, slot, liveNow) ? "taken" : ""} />)}</i>
                     {hhmm(time)}
-                    {open && <span aria-hidden className={cn("absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full", active ? "bg-accent-foreground" : "bg-accent")} />}
                   </button>
                 );
               })}
@@ -320,13 +240,13 @@ function CourtNowView({ data, token, now, slot, slots, bookingEnabled, onWholeDa
           </div>
         </section>
 
-        <div className="flex gap-2">
+        <div className="member-pilot-stage-actions">
           {bookingEnabled && (
-            <Link to={`/courts-display/${token}/book${isToday ? "" : `?date=${data.date}`}`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-accent px-3 text-sm font-extrabold text-accent-foreground transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground">
+            <Link to={`/courts-display/${token}/book${isToday ? "" : `?date=${data.date}`}`} className="member-pilot-button primary">
               <CalendarDays className="h-4 w-4" /> Book a court
             </Link>
           )}
-          <button type="button" onClick={onWholeDay} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-accent/60 px-3 text-sm font-extrabold text-primary-foreground transition hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          <button type="button" onClick={onWholeDay} className="member-pilot-button secondary">
             <Grid2X2 className="h-4 w-4 text-accent" /> See whole day
           </button>
         </div>
@@ -454,13 +374,14 @@ export default function CourtsDisplay() {
       <button type="button" onClick={showNow} className="inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-accent/60 px-2 py-1 text-xs font-bold text-primary-foreground lg:px-3 lg:text-sm">
         <Clock3 className="h-4 w-4 text-accent" /> Now view
       </button>
-      <DayRail today={today} selected={data.date} compact />
+      <span className="ml-auto text-sm font-semibold">{dateLabel}</span>
+      <DayRail today={today} selected={data.date} />
       {refreshControl}
     </div>
   );
 
   return (
-    <div className={cn("fixed inset-0 z-[60] flex select-none flex-col gap-1.5 overflow-hidden p-1.5 lg:gap-3 lg:p-4", "bg-landing-navy text-primary-foreground")}>
+    <div className={cn("member-pilot external-court-display fixed inset-0 z-[60] flex select-none flex-col gap-1.5 overflow-hidden p-1.5 lg:gap-3 lg:p-4", "bg-landing-navy text-primary-foreground")}>
       <header className={cn("relative flex flex-col gap-1 overflow-hidden rounded-xl border px-2 py-1.5 lg:px-5 lg:py-3", "border-primary-foreground/10 bg-landing-navy text-primary-foreground")}>
         <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-accent" />
         <div className="flex items-center gap-1.5 lg:gap-4">

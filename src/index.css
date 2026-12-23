@@ -1152,3 +1152,37 @@ body:has(.court-brand) [role="alertdialog"],
 }
 .court-brand .text-destructive { color: hsl(0 90% 76%); }
 html:has(.court-brand), body:has(.court-brand) { background-color: hsl(223 74% 12%); }
+
+/* Public QR courts share the Riverside court-stage presentation, not member permissions. */
+.member-pilot.external-court-display {
+  --background: 223 74% 12%;
+  --foreground: 42 50% 97%;
+  --primary: 217 62% 25%;
+  --primary-foreground: 42 50% 97%;
+  --accent: 44 91% 58%;
+  --accent-foreground: 223 74% 12%;
+  --card: 219 46% 16%;
+  --card-foreground: 42 50% 97%;
+  --muted: 218 34% 20%;
+  --muted-foreground: 207 22% 78%;
+  --border: 216 28% 30%;
+}
+.external-court-clock {
+  margin: 6px 0 0;
+  font-family: 'Barlow Semi Condensed', 'Barlow', sans-serif;
+  font-size: clamp(76px, 19vw, 112px);
+  font-weight: 700;
+  letter-spacing: -.035em;
+  line-height: .86;
+}
+.external-court-browse { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+.external-court-detail { display: block; padding: 2px; color: hsl(var(--member-pilot-soft)); font-size: 12px; }
+.external-court-times .member-pilot-time-strip { flex: 1; min-width: 0; margin: 10px 0 0; padding: 0; }
+.external-court-stage .member-pilot-court > span { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+  .external-court-browse { flex-wrap: wrap; gap: 6px; }
+  .external-court-stage .member-pilot-court-art { max-height: 104px; }
+  .external-court-stage .member-pilot-court > span { font-size: 14px; }
+  .external-court-stage .member-pilot-availability p { font-size: 16px; }
+  .external-court-stage .member-pilot-when > div:first-child > span { font-size: 16px; max-width: 180px; }
+}

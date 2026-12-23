@@ -10,7 +10,7 @@ import { clubSlotStarts, isPeakSlot, toMin } from "@/lib/peak-hours";
 import { southernAfricaMinutes } from "@/lib/member-pilot";
 import { cn } from "@/lib/utils";
 
-function PilotCourtArtwork({ courtName, occupied }: { courtName: string; occupied: boolean }) {
+export function PilotCourtArtwork({ courtName, occupied }: { courtName: string; occupied: boolean }) {
   const number = courtName.match(/\d+/)?.[0] || courtName.trim().slice(0, 1).toUpperCase();
   return (
     <svg className={cn("member-pilot-court-art", occupied && "is-occupied")} viewBox="0 0 260 174" role="img" aria-label={`${courtName}, ${occupied ? "booked" : "free"}`}>

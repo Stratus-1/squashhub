@@ -3,6 +3,8 @@ import { useLocation } from "react-router-dom";
 import { HelpCircle, Sparkles } from "lucide-react";
 
 import { useAuth } from "@/contexts/AuthContext";
+import { useMyClub } from "@/hooks/use-club";
+import { isRiversideMemberPilot } from "@/lib/member-pilot";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
@@ -23,10 +25,17 @@ import { HELP_FAB_POSITION_KEY, clampFabPosition, isFabDrag, parseFabPosition, t
  */
 export function FeedbackFab() {
   const { user } = useAuth();
+  const { data: clubData } = useMyClub();
+  const menuHelp = isRiversideMemberPilot(clubData?.club?.id);
   const ai = useAiAssistant();
   const beta = useAiHelpBeta();
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
+  useEffect(() => {
+    const openHelp = () => setOpen(true);
+    window.addEventListener("squashhub:open-help", openHelp);
+    return () => window.removeEventListener("squashhub:open-help", openHelp);
+  }, []);
 
   // The user may drag the bubble out of the way; the spot is remembered on this device.
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -92,7 +101,7 @@ export function FeedbackFab() {
 
   return (
     <>
-      <div
+      {!menuHelp && <div
         ref={wrapRef}
         data-testid="help-fab"
         className={cn(
@@ -115,7 +124,7 @@ export function FeedbackFab() {
           {aiOn ? <Sparkles className="w-4 h-4" /> : <HelpCircle className="w-4 h-4" />}
           <span>Help &amp; support</span>
         </Button>
-      </div>
+      </div>}
 
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent

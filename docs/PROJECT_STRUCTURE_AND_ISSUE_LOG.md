@@ -6975,3 +6975,6 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 
 ## 23 December 2026 — Riverside action-needed placement
 - Owner requested action-needed notifications between Club Controls and the court visual. Moved the existing controls ahead of the existing notices and tournament/league action list within the pre-court area. No notification eligibility, RSVP, device, booking or permission behaviour changed.
+
+## 23 December 2026 — Riverside help under More
+- Moved the Riverside pilot Help & support entry to More. It opens the existing global help sheet through a UI event; only the floating trigger is hidden at Riverside. Other clubs and the assistant/support behaviour are unchanged.

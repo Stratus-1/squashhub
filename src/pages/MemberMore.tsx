@@ -42,6 +42,9 @@ export default function MemberMore() {
           <MemberMoreSection title="Play" items={play} />
           <div>
             <MemberMoreSection title="Club" items={clubLinks} />
+            <ul className="member-pilot-links">
+              <li><button type="button" className="w-full text-left" onClick={() => window.dispatchEvent(new Event("squashhub:open-help"))}><strong>Help &amp; support</strong><span>Ask a question or get assistance <ChevronRight /></span></button></li>
+            </ul>
             {flags.wifiEnabled && <div className="mt-4"><DashboardWifiCard /></div>}
           </div>
         </div>

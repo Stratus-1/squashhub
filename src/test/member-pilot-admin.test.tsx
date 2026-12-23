@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { MemberPilotTopNav } from "@/components/MemberPilotTopNav";
 import MemberMore from "@/pages/MemberMore";
@@ -43,6 +43,14 @@ function renderNavigation() {
 }
 
 describe("Riverside pilot Club Admin access", () => {
+  it("opens the existing help panel from More", () => {
+    const openHelp = vi.fn();
+    window.addEventListener("squashhub:open-help", openHelp);
+    render(<MemoryRouter><MemberMore /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: /Help & support/ }));
+    expect(openHelp).toHaveBeenCalledTimes(1);
+    window.removeEventListener("squashhub:open-help", openHelp);
+  });
   beforeEach(() => {
     mocks.flags.hasAnyAdminAccess = false;
     mocks.flags.isAssociation = false;

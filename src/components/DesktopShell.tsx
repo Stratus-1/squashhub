@@ -7,6 +7,8 @@ import squashCourtBg from "@/assets/squash-court-bg.jpg";
 import { SuperAdminMenu } from "@/components/SuperAdminMenu";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { SiteHeader } from "@/components/site-header";
+import { MemberPilotTopNav } from "@/components/MemberPilotTopNav";
+import { isRiversideMemberPilot } from "@/lib/member-pilot";
 
 /**
  * Wraps authenticated app routes with a left sidebar on desktop (>= md).
@@ -34,6 +36,15 @@ export function DesktopShell({
 
   if (!enabled) {
     return <>{children}</>;
+  }
+
+  if (isRiversideMemberPilot(clubData?.club?.id)) {
+    return (
+      <div className="member-pilot member-pilot-app">
+        {!isMobile && <MemberPilotTopNav clubName={clubData?.club?.name || "SquashHub"} logoUrl={clubLogoUrl} />}
+        <main className="min-w-0">{children}</main>
+      </div>
+    );
   }
 
   return (

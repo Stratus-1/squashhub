@@ -44,6 +44,7 @@ const Bookings = lazy(() => import("./pages/Bookings"));
 const Ladder = lazy(() => import("./pages/Ladder"));
 const Challenges = lazy(() => import("./pages/Challenges"));
 const Profile = lazy(() => import("./pages/Profile"));
+const MemberMore = lazy(() => import("./pages/MemberMore"));
 const Notifications = lazy(() => import("./pages/Notifications"));
 const Updates = lazy(() => import("./pages/Updates"));
 const Events = lazy(() => import("./pages/Events"));
@@ -629,6 +630,7 @@ function AppRoutes() {
         <Route path="/players/:id" element={<ProtectedRoute><PlayerProfile /></ProtectedRoute>} />
         <Route path="/integrations/strava/callback" element={<ProtectedRoute><StravaCallback /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+        <Route path="/more" element={<ProtectedRoute><MemberMore /></ProtectedRoute>} />
         <Route path="/my-account" element={<ProtectedRoute><MyAccount /></ProtectedRoute>} />
         <Route path="/achievements" element={<ProtectedRoute><Achievements /></ProtectedRoute>} />
         <Route path="/feed" element={<ProtectedRoute><Feed /></ProtectedRoute>} />

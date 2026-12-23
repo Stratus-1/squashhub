@@ -1,0 +1,58 @@
+import { Link, Navigate } from "react-router-dom";
+import { ChevronRight } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
+import { DashboardWifiCard } from "@/components/DashboardWifiCard";
+import { SEO } from "@/components/SEO";
+import { useMyClub } from "@/hooks/use-club";
+import { useSidebarFlags } from "@/hooks/use-sidebar-flags";
+import { isRiversideMemberPilot } from "@/lib/member-pilot";
+
+export default function MemberMore() {
+  const { data: clubData, isLoading } = useMyClub();
+  const club = clubData?.club;
+  const flags = useSidebarFlags();
+  if (!isLoading && club && !isRiversideMemberPilot(club.id)) return <Navigate to="/profile" replace />;
+
+  const play = [
+    flags.hasLeagues && { to: "/league-games", label: "Leagues", detail: "Fixtures and standings" },
+    flags.tournamentsEnabled && { to: "/tournaments", label: "Club champs", detail: "Draws and results" },
+    { to: "/match-marker", label: "Mark a match", detail: "Live scoring" },
+    flags.ladderEnabled && { to: "/ladder", label: "Club ladder", detail: "Your position and challenges" },
+    { to: "/analytics", label: "Stats and rankings", detail: "Your playing record" },
+  ].filter(Boolean) as { to: string; label: string; detail: string }[];
+  const clubLinks = [
+    flags.honestyBarEnabled && { to: "/honesty-bar", label: "Bar", detail: "Your tab and menu" },
+    flags.eventsEnabled && { to: "/events", label: "Events", detail: "Invitations and calendar" },
+    { to: "/club-documents", label: "Club documents", detail: "Shared by your club" },
+    { to: "/profile", label: "Your details", detail: "Profile and preferences" },
+    { to: "/settings", label: "Settings", detail: "Theme and account" },
+    { to: "/updates", label: "What’s new", detail: "Club and SquashHub news" },
+  ].filter(Boolean) as { to: string; label: string; detail: string }[];
+
+  return (
+    <div className="member-pilot-more bottom-nav-safe">
+      <SEO title="More" description="Member activities and club information." path="/more" noIndex />
+      <PageHeader title="More" />
+      <main>
+        <div className="member-pilot-more-columns">
+          <MemberMoreSection title="Play" items={play} />
+          <div>
+            <MemberMoreSection title="Club" items={clubLinks} />
+            {flags.wifiEnabled && <div className="mt-4"><DashboardWifiCard /></div>}
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function MemberMoreSection({ title, items }: { title: string; items: { to: string; label: string; detail: string }[] }) {
+  return (
+    <section>
+      <h2>{title}</h2>
+      <ul className="member-pilot-links">
+        {items.map((item) => <li key={item.to}><Link to={item.to}><strong>{item.label}</strong><span>{item.detail} <ChevronRight /></span></Link></li>)}
+      </ul>
+    </section>
+  );
+}

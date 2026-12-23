@@ -68,6 +68,8 @@ import { MenuOrderEditor } from "@/components/MenuOrderEditor";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { RiversideMemberHome } from "@/components/RiversideMemberHome";
+import { isRiversideMemberPilot } from "@/lib/member-pilot";
 
 
 export default function Dashboard() {
@@ -680,6 +682,83 @@ export default function Dashboard() {
       </div>
     </Card>
   ) : null;
+
+  // Riverside visual pilot: presentation only. Every destination and action
+  // remains the existing member flow; other clubs keep the dashboard below.
+  if (isRiversideMemberPilot(clubId)) {
+    return (
+      <div className="member-home member-pilot-home bottom-nav-safe relative">
+        <SEO title="Member Dashboard" description="Your squash hub — courts, activities and account." path="/" noIndex />
+        <MembershipIntroModal
+          open={showIntro}
+          clubName={effectiveClub?.name}
+          subdomain={subdomain || undefined}
+          onClose={() => {
+            const introKey = `membershipIntroSeen:${effectiveClub?.id || "default"}:${profile?.id}`;
+            try { localStorage.setItem(introKey, "1"); } catch {}
+            setShowIntro(false);
+            if (!onboardingDone) setShowOnboarding(true);
+          }}
+        />
+        <MemberOnboardingWizard
+          open={showOnboarding}
+          onComplete={() => {
+            setShowOnboarding(false);
+            setOnboardingDone(true);
+            setTimeout(() => { window.location.href = "/my-account?onboarding=payment"; }, 300);
+          }}
+        />
+        {!isViewingAs && effectiveClub && myClubMember?.id && (
+          <RecurringOfferPrompt club={effectiveClub} clubMemberId={myClubMember.id} />
+        )}
+        <PageHeader
+          title={effectiveClub?.name || "SquashHub"}
+          subtitle={isVisitorRoleMember ? `Welcome back to visiting our club, ${firstName}` : `Welcome back, ${firstName}`}
+          showNotifications
+          showProfile
+          showHelp
+          actionsOnly={!isMobile}
+        />
+        <RiversideMemberHome
+          club={effectiveClub}
+          clubId={clubId!}
+          memberId={myMemberId}
+          bookingsEnabled={bookingsEnabled}
+          bookings={myBookings || []}
+          fixtures={myLeagueFixtures || []}
+          deviceControls={!isPendingApplicant ? <DashboardDeviceControls compact /> : null}
+          notices={<>
+            {isVisitorRoleMember && effectiveClub?.id && myClubMember?.id && (
+              <VisitorPassCard clubId={effectiveClub.id} clubMemberId={myClubMember.id} requiresApproval={!!(effectiveClub as any)?.visitor_pass_requires_approval} />
+            )}
+            {hasLeagues && <LeagueWeekAvailabilityCard />}
+            <LinkExistingMembershipCard />
+            {familySwitcher}
+            <DashboardTournamentInvitesCard />
+            {!isVisitorRoleMember && (
+              <ProfileCompletionMeter
+                profile={profile}
+                onAction={(action) => {
+                  if (action === "edit") openProfile("/profile?edit=1");
+                  if (action === "edit-then-account") openProfile("/profile?edit=1&next=account");
+                  if (action === "account") navigate("/my-account");
+                  if (action === "face") setShowFaceEnrolment(true);
+                }}
+              />
+            )}
+            {!isPendingApplicant && !isViewingAs && <BirthDatePromptCard clubMemberId={myMemberId} />}
+            <DebitOrderPromptCard clubMemberId={myMemberId} />
+            <MemberSuspensionBanner />
+            <DashboardRouterCard />
+            {myClubMember?.id && <LeagueStatusLine clubMemberId={myClubMember.id} />}
+            {clubId && <SlaOutstandingPrompt clubId={clubId} />}
+            {(isClubAdmin || isSuperAdmin) && clubId && <SubscriptionDuePrompt clubId={clubId} />}
+          </>}
+        />
+        <FaceEnrolmentDialog open={showFaceEnrolment} onClose={() => setShowFaceEnrolment(false)} />
+      </div>
+    );
+  }
 
   // Desktop dashboard — keeps mobile layout below untouched
   if (!isMobile) {

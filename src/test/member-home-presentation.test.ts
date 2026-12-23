@@ -20,12 +20,13 @@ describe("Member home presentation boundary", () => {
     expect(mobile.indexOf("<MyRankingsCard")).toBeGreaterThan(mobile.indexOf("member-feature-grid"));
   });
   it("deduplicates permanent shortcuts, retaining fallback tiles and admin permissions", () => {
-    const grid = mobile.slice(mobile.indexOf("member-feature-grid"), mobile.indexOf("{/* Arrears"));
+    const gridStart = mobile.indexOf("member-feature-grid");
+    const grid = mobile.slice(gridStart, mobile.indexOf('{sec("rankings"', gridStart));
     expect(grid).not.toContain("My Account");
     expect(grid).not.toContain("Help &amp; Tutorials");
     expect(grid).toContain("bookingsEnabled && !shortcutFlags.bookingsEnabled");
     expect(grid).toContain("!shortcutFlags.honestyBarEnabled");
-    expect(grid).toContain("{hasAnyAdminAccess && (");
+    expect(grid).toContain('{tile("club-admin", hasAnyAdminAccess && (');
     for (const path of ["/ladder", "/events", "/league-games", "/tournaments", "/match-marker", "/club-admin"]) expect(grid).toContain(path);
   });
   it("keeps controls and alerts unchanged and exposes opt-in header help", () => {

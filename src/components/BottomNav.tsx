@@ -1,8 +1,9 @@
-import { Home, Calendar, Wine, Trophy, CalendarDays, Wallet, User } from "lucide-react";
+import { Home, Calendar, Wine, Trophy, CalendarDays, Wallet, User, Menu } from "lucide-react";
 import { NavLink } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useClubContext } from "@/contexts/ClubContext";
 import { useSidebarFlags } from "@/hooks/use-sidebar-flags";
+import { isRiversideMemberPilot } from "@/lib/member-pilot";
 
 const baseNavItems = [
   { to: "/", icon: Home, label: "Home", tone: "home" },
@@ -16,10 +17,18 @@ export function BottomNav() {
   const { honestyBarEnabled, bookingsEnabled, eventsEnabled } = useSidebarFlags();
 
   const isAssociation = (club as any)?.tenant_type === "association";
+  const isMemberPilot = isRiversideMemberPilot(club?.id);
 
   let navItems = baseNavItems;
 
-  if (isAssociation) {
+  if (isMemberPilot) {
+    navItems = [
+      baseNavItems[0],
+      ...(bookingsEnabled ? [baseNavItems[1]] : []),
+      baseNavItems[2],
+      { to: "/more", icon: Menu, label: "More", tone: "profile" },
+    ];
+  } else if (isAssociation) {
     // Associations run everything from the unified dashboard at "/".
     // Keep the bar minimal: Home + Events + Leagues + Account + Profile.
     navItems = [
@@ -44,7 +53,7 @@ export function BottomNav() {
   }
 
   return (
-    <nav aria-label="Primary shortcuts" className={cn("fixed bottom-0 left-0 right-0 z-50 border-t border-border backdrop-blur-md safe-area-inset", isAssociation ? "bg-card/95" : "member-bottom-nav bg-card")}>
+    <nav aria-label="Primary shortcuts" className={cn("fixed bottom-0 left-0 right-0 z-50 border-t border-border backdrop-blur-md safe-area-inset", isAssociation ? "bg-card/95" : "member-bottom-nav bg-card", isMemberPilot && "member-pilot member-pilot-bottom-nav")}>
       <div className="flex items-center justify-around max-w-lg mx-auto">
         {navItems.map((item) => (
           <NavLink

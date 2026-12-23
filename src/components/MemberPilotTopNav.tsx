@@ -1,0 +1,33 @@
+import { NavLink } from "react-router-dom";
+import { CalendarDays, Home, Menu, Wallet } from "lucide-react";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { SuperAdminMenu } from "@/components/SuperAdminMenu";
+import { cn } from "@/lib/utils";
+
+const items = [
+  { to: "/", label: "Home", icon: Home },
+  { to: "/bookings", label: "Courts", icon: CalendarDays },
+  { to: "/my-account", label: "Account", icon: Wallet },
+  { to: "/more", label: "More", icon: Menu },
+];
+
+export function MemberPilotTopNav({ clubName, logoUrl }: { clubName: string; logoUrl?: string | null }) {
+  return (
+    <header className="member-pilot-top-nav">
+      <div className="member-pilot-top-nav-inner">
+        <NavLink to="/" className="member-pilot-brand">
+          {logoUrl && <img src={logoUrl} alt="" />}
+          <span><b>{clubName}</b><small>Squash club</small></span>
+        </NavLink>
+        <nav aria-label="Member sections">
+          {items.map((item) => (
+            <NavLink key={item.to} to={item.to} end={item.to === "/"} className={({ isActive }) => cn(isActive && "active")}>
+              <item.icon aria-hidden /> {item.label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="member-pilot-top-actions"><ThemeToggle /><SuperAdminMenu /></div>
+      </div>
+    </header>
+  );
+}

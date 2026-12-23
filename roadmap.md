@@ -787,3 +787,4 @@
 - [x] Court display: day selector (today + 7 days) in Now and whole-day views, chosen day carried into the booking page.
 - [x] Highveld Squash: create the court display link and switch on member bookings from it; give Willem the short link.
 - [x] Court link + outside bookings on by default for all clubs (auto link on first court).
+- [ ] Riverside member UI pilot: match the shared Claude prototype visually, using the supplied logo’s yellow, blue and pink and its Barlow typography, weights and responsive sizes; preserve all existing functionality and keep other clubs unchanged.

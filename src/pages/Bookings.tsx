@@ -51,7 +51,7 @@ import {
   sendBookingMessage,
 } from "@/lib/booking-notify";
 import { BookingMessageChoices } from "@/components/BookingMessageChoices";
-import type { MessageChoices, MessageOptions } from "@/lib/bookings/message-choices";
+import { isQuickBooking, quickBookingChoices, type MessageChoices, type MessageOptions } from "@/lib/bookings/message-choices";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMemberContext } from "@/contexts/MemberContext";
 import { toast } from "sonner";
@@ -467,6 +467,7 @@ export default function Bookings() {
     : "booker";
   const rawSlot = Number((myClub as any)?.booking_slot_minutes);
   const slotMinutes: 30 | 40 | 45 | 60 = (rawSlot === 60 ? 60 : rawSlot === 40 ? 40 : rawSlot === 45 ? 45 : 30);
+  const quickBooking = !!bookingDialog && isQuickBooking(format(selectedDate, "yyyy-MM-dd"), bookingDialog.time, slotMinutes);
   const maxPeakPerDay = Math.max(1, Number((myClub as any)?.max_peak_bookings_per_day ?? 1));
   const maxBookingsPerDay = Math.max(1, Number((myClub as any)?.max_bookings_per_day ?? 4));
   const dynamicTimeSlots = useMemo(
@@ -1675,7 +1676,7 @@ export default function Bookings() {
         source: gobookMirror ? "gobook" : "squashhub",
         externalId: gobookMirror?.externalId ?? null,
         externalBookerName: gobookMirror?.externalBookerName ?? null,
-        ...(messageOptions.data && messageChoices ? { messageChoices } : {}),
+        ...(isQuickBooking(dateStr, bookingDialog.time, slotMinutes) ? { messageChoices: quickBookingChoices() } : messageOptions.data && messageChoices ? { messageChoices } : {}),
       });
 
       // Mark lights_requested and fee split on the booking
@@ -3695,7 +3696,7 @@ export default function Bookings() {
                 </div>
               )}
 
-              {messageOptions.data && <BookingMessageChoices options={messageOptions.data} value={messageChoices} onChange={setMessageChoices} players={bookingDialog.opponentId ? 2 : 1} disabled={createBooking.isPending} />}
+              {!quickBooking && messageOptions.data && <BookingMessageChoices options={messageOptions.data} value={messageChoices} onChange={setMessageChoices} players={bookingDialog.opponentId ? 2 : 1} disabled={createBooking.isPending} />}
               {messageOptions.isError && <p className="text-xs text-destructive">Message options could not load. Your club’s usual booking messages will apply.</p>}
 
               {bookingDialog.lightsOn && lightFeePerHour > 0 && (

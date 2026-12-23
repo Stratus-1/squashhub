@@ -19,9 +19,9 @@ beforeEach(() => {
     court_qr_booking_book: { bookingId: "saved" },
   }[name] }));
 });
-afterEach(cleanup);
-async function open() {
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={["/courts-display/display/book"]}><Routes><Route path="/courts-display/:token/book" element={<CourtQrBooking />} /></Routes></MemoryRouter></QueryClientProvider>);
+afterEach(() => { cleanup(); vi.useRealTimers(); });
+async function open(path = "/courts-display/display/book") {
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={[path]}><Routes><Route path="/courts-display/:token/book" element={<CourtQrBooking />} /></Routes></MemoryRouter></QueryClientProvider>);
   fireEvent.change(await screen.findByLabelText("Member number"), { target: { value: "123" } });
   fireEvent.change(screen.getByLabelText("Password", { exact: true }), { target: { value: "1234" } });
   fireEvent.click(screen.getByRole("button", { name: /^Log in$/ }));
@@ -38,6 +38,19 @@ async function book() {
   return mock.rpc.mock.calls.find(([name]) => name === "court_qr_booking_book")![1];
 }
 describe("external booking fee choice", () => {
+  it("hides messages for a tapped slot within three slots and saves no channels", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-22T17:00:00+02:00"));
+    await open("/courts-display/display/book?court=1&time=18:00");
+    expect(screen.queryByRole("region", { name: "Booking messages" })).not.toBeInTheDocument();
+    expect(await book()).toMatchObject({ _message_choices: { confirmation: [], reminder: [] } });
+  });
+  it("keeps message choices for a later tapped slot", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-22T16:00:00+02:00"));
+    await open("/courts-display/display/book?court=1&time=18:00");
+    expect(await screen.findByRole("region", { name: "Booking messages" })).toBeInTheDocument();
+  });
   it("shares by default after selecting a member partner", async () => {
     await open(); await partner();
     expect(screen.getByRole("checkbox", { name: "Share light fees" })).toBeChecked();

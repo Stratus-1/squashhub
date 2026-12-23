@@ -2,10 +2,24 @@ import { useState } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { BookingMessageChoices } from "@/components/BookingMessageChoices";
-import { bookingMessageCost, initialMessageChoices, type MessageChoices, type MessageOptions } from "@/lib/bookings/message-choices";
+import { bookingMessageCost, courtSlotMinutes, initialMessageChoices, isQuickBooking, quickBookingChoices, type MessageChoices, type MessageOptions } from "@/lib/bookings/message-choices";
 const options: MessageOptions = { confirmationEnabled: true, reminderEnabled: true, confirmation: ["inapp","email","sms"], reminder: ["inapp"], hours: 3, smsEnabled: true, whatsappEnabled: true, smsPayer: "member", whatsappPayer: "member", smsRate: .3, whatsappRate: .45, currency: "ZAR" };
 afterEach(cleanup);
 describe("booking message choices", () => {
+  it("skips messages now and through the next three slots, but offers them later", () => {
+    const now = new Date("2026-12-23T10:00:00+02:00");
+    for (const time of ["10:00", "10:30", "11:00", "11:30"]) expect(isQuickBooking("2026-12-23", time, 30, now)).toBe(true);
+    expect(isQuickBooking("2026-12-23", "12:00", 30, now)).toBe(false);
+    expect(isQuickBooking("2026-12-24", "10:00", 30, now)).toBe(false);
+    expect(quickBookingChoices()).toEqual({ confirmation: [], reminder: [] });
+    expect(bookingMessageCost(options, quickBookingChoices(), 2)).toBe(0);
+  });
+  it("uses court slot length rather than booking duration, even across midnight", () => {
+    expect(courtSlotMinutes(["10:00", "10:45", "11:30", "12:15"])).toBe(45);
+    expect(isQuickBooking("2026-12-23", "12:15", 45, new Date("2026-12-23T10:00:00+02:00"))).toBe(true);
+    expect(isQuickBooking("2026-12-23", "13:00", 45, new Date("2026-12-23T10:00:00+02:00"))).toBe(false);
+    expect(isQuickBooking("2026-12-24", "00:30", 30, new Date("2026-12-23T23:30:00+02:00"))).toBe(true);
+  });
   it("charges the booker for both players using the club-billed message rates", () => {
     expect(bookingMessageCost(options, { confirmation: ["sms","whatsapp"], reminder: [] }, 2)).toBe(1.5);
   });

@@ -6919,3 +6919,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Native handover collected at docs/handovers/BOOKING_MESSAGE_CHOICES_ANDROID.md; NOT sent pending Willem’s completed-batch authorisation. Actual native implementation/provider acceptance/account charge/delayed reminder checks remain untested.
 - Migration 0788 and the sender source rule also accept explicitly chosen successful GoBook bookings; imported no-choice GoBook rows remain excluded. This closes the normal-booking sender path that otherwise skipped choices for GoBook clubs.
 - Migration 0789 explicitly revokes default public/member privileges from the private charge table (RLS was already enabled with no client policies). Live privilege checks and isolated access tests confirm trusted-service-only access.
+
+## 23 December 2026 — Quick bookings skip message choices
+- Owner requested no notification/reminder options when booking now or within the next three slots.
+- Normal and external tapped-slot bookings hide both message choice panels in that window. Submission rechecks the actual selected time and saves empty confirmation/reminder arrays, including when message options fail to load or stale selections exist. Later bookings retain choices; no booking eligibility, lights, fee or club settings changed.
+- Shared pure helper uses the court slot interval, not the chosen booking duration, with southern Africa UTC+2 clock and midnight-safe comparisons. QR interval is derived from all returned slots, including unavailable slots (30-minute fallback for a single slot).
+- Checked: 18 focused tests passed; desktop/390px phone browser simulations verified hidden choices and empty QR payload without a real booking/message/charge. Build OK. Native Player is external and untested; collected handover updated, not sent. Website requires publishing.

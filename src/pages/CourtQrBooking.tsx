@@ -12,7 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { BookingMessageChoices } from "@/components/BookingMessageChoices";
-import type { MessageChoices, MessageOptions } from "@/lib/bookings/message-choices";
+import { courtSlotMinutes, isQuickBooking, quickBookingChoices, type MessageChoices, type MessageOptions } from "@/lib/bookings/message-choices";
 import { closedDayReason, counterBookingDates, openCourtSlots, type CounterDay } from "@/lib/bookings/counter-bookings";
 
 type Session = { token: string; name: string; hasLogin: boolean; daysAhead: number; today: string };
@@ -180,6 +180,8 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
     queryFn: async () => { const { data, error } = await rpcExt("court_qr_booking_day", { _token: token, _date: date }); if (error) throw error; return data as QrDay; },
     enabled: !!date,
   });
+  const slotMinutes = courtSlotMinutes((day.data?.courts ?? []).flatMap(c => (c.slots ?? []).map(s => s.startTime)));
+  const quickBooking = !!picked && date === pickedDay && isQuickBooking(date, picked.time, slotMinutes);
   const refresh = () => Promise.all([
     qc.invalidateQueries({ queryKey: ["court-qr-mine"] }),
     qc.invalidateQueries({ queryKey: ["court-qr-day"] }),
@@ -225,7 +227,7 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
       run: async () => {
         setBusy(true);
         try {
-          const { data, error } = await rpcExt("court_qr_booking_book", { _token: token, _court_id: courtId, _date: bookDate, _start_time: time, _opponent_member_id: opponentId, _share_light_fees: sharing, ...(messageOptions.data && messageChoices ? { _message_choices: messageChoices } : {}) });
+          const { data, error } = await rpcExt("court_qr_booking_book", { _token: token, _court_id: courtId, _date: bookDate, _start_time: time, _opponent_member_id: opponentId, _share_light_fees: sharing, ...(isQuickBooking(bookDate, time, slotMinutes) ? { _message_choices: quickBookingChoices() } : messageOptions.data && messageChoices ? { _message_choices: messageChoices } : {}) });
           if (error) throw error;
           if (!data?.bookingId) throw new Error("The booking was not saved. Please try again.");
           await refresh();
@@ -375,8 +377,8 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
             <p className="text-xs text-muted-foreground">{partner && shareLightFees ? "Each player pays half at their own membership rate." : partner ? "I’ll pay the full light fee (not sharing)." : "I’ll pay. Select a member partner to share light fees."}</p>
           </div>
         </div>
-        {messageOptions.data && <BookingMessageChoices options={messageOptions.data} value={messageChoices} onChange={setMessageChoices} players={partner ? 2 : 1} disabled={busy} />}
-        {messageOptions.isError && <p className="text-xs text-destructive">Message options could not load. Your club’s usual booking messages will apply.</p>}
+        {!quickBooking && messageOptions.data && <BookingMessageChoices options={messageOptions.data} value={messageChoices} onChange={setMessageChoices} players={partner ? 2 : 1} disabled={busy} />}
+        {!quickBooking && messageOptions.isError && <p className="text-xs text-destructive">Message options could not load. Your club’s usual booking messages will apply.</p>}
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Day">
           {dates.map((d) => (
             <Button key={d} size="sm" variant={d === date ? "default" : "outline"} aria-pressed={d === date} onClick={() => setDate(d)}>{dayLabel(d)}</Button>

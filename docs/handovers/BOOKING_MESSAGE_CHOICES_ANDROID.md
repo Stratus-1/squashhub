@@ -23,3 +23,7 @@ Cloud migrations 0786–0789 are live. booking-confirmation, reminders, send-sms
 ## Checked / untested
 
 24 focused web/rule/persistence tests plus 8 isolated PostgreSQL charging tests passed. QR phone/desktop checks used intercepted data and simulated writes. Signed-in Riverside setup and CSIR normal booking dialog checked without saving. Deno check passed for all four deployed functions. Actual provider acceptance, real account debits, delayed reminders, phone notifications and native Player are not exercised.
+
+## Added 23 December — Quick booking simplicity (still held)
+- Hide both confirmation and reminder channel choices for bookings now or within the next three court slots. Use the club's saved slot interval, not the selected booking duration; recheck at submission and send explicit empty choices so stale ticks cannot send or charge messages.
+- Later bookings retain separate choices. Web and external QR changes are in preview; desktop/phone simulation and focused tests pass. Native implementation and real delivery remain untested. Do not send this collected batch until Willem authorises completion.

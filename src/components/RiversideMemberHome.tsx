@@ -7,7 +7,7 @@ import { AvailableToSpendCard } from "@/components/dashboard/AvailableToSpendCar
 import { memberAgenda } from "@/lib/member-pilot";
 
 export function RiversideMemberHome({
-  club, clubId, memberId, bookingsEnabled, eventsEnabled = true, barEnabled, bookings, fixtures, notices, deviceControls, accountSlot, courtSlot,
+  club, clubId, memberId, bookingsEnabled, eventsEnabled = true, barEnabled, bookings, fixtures, notices, deviceControls, accountSlot, courtSlot, eventsSlot,
 }: {
   club: any;
   clubId: string;
@@ -21,6 +21,7 @@ export function RiversideMemberHome({
   deviceControls?: ReactNode;
   accountSlot?: ReactNode;
   courtSlot?: ReactNode;
+  eventsSlot?: ReactNode;
 }) {
   const agenda = memberAgenda(bookings, fixtures);
   return (
@@ -30,6 +31,7 @@ export function RiversideMemberHome({
       {bookingsEnabled && (courtSlot ?? <MemberCourtStage club={club} clubId={clubId} />)}
 
       <div className="member-pilot-below">
+        {eventsEnabled && eventsSlot && <div className="member-pilot-events">{eventsSlot}</div>}
         <div className="member-pilot-two-up">
           <section aria-labelledby="member-pilot-coming-up">
             <h2 id="member-pilot-coming-up">Coming up</h2>

@@ -162,7 +162,7 @@ async function nextInstanceStatuses(eventIds: string[], memberIds?: string[]) {
   return out;
 }
 
-export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClose?: () => void; dashboardMember?: { memberId: string | null; userId: string | null }; editEvent?: any }) {
+export function CreateClubEvent({ onClose, dashboardMember, editEvent, showDashboardInvitations = true }: { onClose?: () => void; dashboardMember?: { memberId: string | null; userId: string | null }; editEvent?: any; showDashboardInvitations?: boolean }) {
   const { user } = useAuth();
   const { club } = useClubContext();
   const { activeMember, isAdmin } = useMemberContext();
@@ -1905,8 +1905,8 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent }: { onClo
         </Button>
       )}
       {!editEvent && <>
-      {!onClose && <PlayerEventInvitations memberId={dashboardMember?.memberId} awayOnly />}
-      {!onClose && <EventLightsAttendancePrompt clubId={clubId} />}
+      {!onClose && showDashboardInvitations && <PlayerEventInvitations memberId={dashboardMember?.memberId} dashboard={!!dashboardMember} awayOnly={!dashboardMember} />}
+      {!onClose && !dashboardMember && <EventLightsAttendancePrompt clubId={clubId} />}
       {!onClose && (
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">

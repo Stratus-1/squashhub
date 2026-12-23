@@ -69,6 +69,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { RiversideMemberHome } from "@/components/RiversideMemberHome";
+import { PlayerEventInvitations } from "@/components/PlayerEventInvitations";
 import { isRiversideMemberPilot } from "@/lib/member-pilot";
 
 
@@ -729,7 +730,9 @@ export default function Dashboard() {
           bookings={myBookings || []}
           fixtures={myLeagueFixtures || []}
           deviceControls={!isPendingApplicant ? <DashboardDeviceControls compact /> : null}
+          eventsSlot={<CreateClubEvent dashboardMember={{ memberId: myMemberId, userId: effectiveUserId || null }} showDashboardInvitations={false} />}
           notices={<>
+            {eventsEnabled && !isPendingApplicant && <PlayerEventInvitations memberId={myMemberId} dashboard />}
             {isVisitorRoleMember && effectiveClub?.id && myClubMember?.id && (
               <VisitorPassCard clubId={effectiveClub.id} clubMemberId={myClubMember.id} requiresApproval={!!(effectiveClub as any)?.visitor_pass_requires_approval} />
             )}

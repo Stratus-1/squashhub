@@ -8,17 +8,23 @@ import { useMemberContext } from "@/contexts/MemberContext";
 import { useClubContext } from "@/contexts/ClubContext";
 import { toast } from "sonner";
 import { format } from "date-fns";
-import { eventReplyPresentation, ownEventInvitations } from "@/lib/events/dashboard-visibility";
-import { useEffect, useRef } from "react";
+import { dashboardAttendanceDue, eventReplyPresentation, ownEventInvitations } from "@/lib/events/dashboard-visibility";
+import { useEffect, useRef, useState } from "react";
 
-export function PlayerEventInvitations({ memberId, eventId, instanceId, awayOnly = false, onResolved }: {
-  memberId?: string | null; eventId?: string; instanceId?: string | null; awayOnly?: boolean; onResolved?: () => void;
+export function PlayerEventInvitations({ memberId, eventId, instanceId, awayOnly = false, dashboard = false, onResolved }: {
+  memberId?: string | null; eventId?: string; instanceId?: string | null; awayOnly?: boolean; dashboard?: boolean; onResolved?: () => void;
 }) {
   const { activeMember } = useMemberContext();
   const { club } = useClubContext();
   const selectedId = memberId || activeMember?.id;
   const qc = useQueryClient();
   const resolved = useRef(false);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    if (!dashboard) return;
+    const timer = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(timer);
+  }, [dashboard]);
   const { data = [], isLoading, error } = useQuery({
     queryKey: ["player-event-invitations", selectedId, eventId, instanceId],
     queryFn: async () => {
@@ -29,6 +35,7 @@ export function PlayerEventInvitations({ memberId, eventId, instanceId, awayOnly
       return data || [];
     },
     enabled: !!selectedId,
+    refetchInterval: dashboard ? 60_000 : false,
   });
   const respond = useMutation({
     mutationFn: async ({ event_id, instance_id, status }: { event_id: string; instance_id: string | null; status: string }) => {
@@ -54,16 +61,18 @@ export function PlayerEventInvitations({ memberId, eventId, instanceId, awayOnly
     }
   }, [data, onResolved]);
   const scoped = ownEventInvitations(data, selectedId);
-  const invitations = awayOnly ? scoped.filter(i => i.club_id !== club?.id) : scoped;
+  const byClub = awayOnly ? scoped.filter(i => i.club_id !== club?.id) : scoped;
+  const invitations = dashboard ? byClub.filter(i => dashboardAttendanceDue(i, now)) : byClub;
   if (!selectedId) return null;
   if (error) return <p className="text-xs text-destructive">Could not load your event invitations. Please try again.</p>;
   if (isLoading) return eventId ? <p className="text-xs text-muted-foreground">Loading your invitation…</p> : null;
   if (!invitations.length) return eventId ? <p className="text-xs text-muted-foreground">No upcoming invitation for your selected profile.</p> : null;
   return <div className="space-y-2" data-testid="player-event-invitations">
+    {dashboard && <h2 className="text-sm font-semibold">Please confirm attendance</h2>}
     {awayOnly && <p className="text-xs font-semibold">Invitations from other clubs</p>}
     {invitations.map(i => {
       const reply = eventReplyPresentation(i.status);
-      return <Card key={`${i.event_id}:${i.invitation_member_id}:${i.guest_id || "member"}`} className="p-3 space-y-2">
+      return <Card key={`${i.event_id}:${i.instance_id}:${i.invitation_member_id}:${i.guest_id || "member"}`} className="p-3 space-y-2">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm font-semibold">{i.title}</p>

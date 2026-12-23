@@ -770,6 +770,14 @@ body:has(.admin-contrast) [role="dialog"] {
 }
 .member-pilot-device-controls:empty, .member-pilot-notices:empty { display: none; }
 .member-pilot-notices > * { margin-bottom: 10px; }
+.member-pilot-notices [data-testid="player-event-invitations"] > h2 { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 18px; }
+.member-pilot-notices [data-slot="card"], .member-pilot-notices [data-testid="player-event-invitations"] > div {
+  border-color: hsl(var(--primary) / .4);
+  background: hsl(var(--card));
+  border-radius: 12px;
+}
+.member-pilot-notices [data-testid="player-event-invitations"] button { border-color: hsl(var(--primary) / .5); }
+.member-pilot-events { margin-bottom: 24px; }
 .member-pilot-device-controls [aria-label="Club controls"] { color: hsl(var(--foreground)); }
 
 .member-pilot-stage { color: hsl(var(--member-pilot-ivory)); background: hsl(var(--member-pilot-navy)); padding: 2px 16px 18px; }

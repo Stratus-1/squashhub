@@ -3,6 +3,18 @@ export function dashboardEventDetailPath(eventId: string): string {
   return `/events/${eventId}`;
 }
 
+/** Dashboard reminders open four calendar days ahead, using the club's UTC+2 clock.
+ * Event detail/bell replies and post-event financial settlement are unchanged. */
+export function dashboardAttendanceDue(
+  invitation: { event_date: string; start_time: string; status: string | null },
+  now = new Date(),
+): boolean {
+  if (invitation.status === "confirmed" || invitation.status === "declined" || invitation.status === "left") return false;
+  const start = new Date(`${invitation.event_date}T${invitation.start_time.slice(0, 8)}+02:00`).getTime();
+  const opens = new Date(`${invitation.event_date}T00:00:00+02:00`).getTime() - 4 * 24 * 60 * 60 * 1000;
+  return Number.isFinite(start) && now.getTime() >= opens && now.getTime() < start;
+}
+
 /** A saved confirmation needs no second Confirm action; withdrawal stays available. */
 export function eventReplyPresentation(status: string | null | undefined) {
   const confirmed = status === "confirmed";

@@ -792,3 +792,5 @@
 - [x] Highveld Squash: create the court display link and switch on member bookings from it; give Willem the short link.
 - [x] Court link + outside bookings on by default for all clubs (auto link on first court).
 - [x] Riverside member UI pilot: prototype-style Home, Courts, Account and More presentation with the supplied logo’s navy/yellow/pink and Barlow typography; existing functions and other clubs preserved. 26 focused checks passed and actual Home components visually checked at desktop/phone sizes. Signed-in route checks remain unverified because the preview auth service hit a temporary backend connection-slot limit; not published.
+
+- [x] Riverside dashboard attendance: unanswered invitations appear four calendar days ahead above courts; old organiser light-fee prompts remain only in Events. 39 focused tests and isolated real-component desktop/phone simulated reply checks pass; actual invited-member signed-in view remains unverified, publication pending.

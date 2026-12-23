@@ -1,5 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { dashboardEventDetailPath, dashboardEventVisible, eventInspectionInvitationOnly, eventReplyPresentation, ownEventInvitations } from "@/lib/events/dashboard-visibility";
+import { dashboardAttendanceDue, dashboardEventDetailPath, dashboardEventVisible, eventInspectionInvitationOnly, eventReplyPresentation, ownEventInvitations } from "@/lib/events/dashboard-visibility";
+
+describe("dashboard attendance window", () => {
+  const invitation = { event_date: "2026-12-26", start_time: "09:00:00", status: "invited" };
+  it("opens four days before the event on the local calendar", () => {
+    expect(dashboardAttendanceDue(invitation, new Date("2026-12-21T21:59:59Z"))).toBe(false);
+    expect(dashboardAttendanceDue(invitation, new Date("2026-12-21T22:00:00Z"))).toBe(true);
+  });
+  it("shows the coaching invitation three days before", () => {
+    expect(dashboardAttendanceDue(invitation, new Date("2026-12-23T14:21:00Z"))).toBe(true);
+  });
+  it("removes old events and stops asking when the event starts", () => {
+    expect(dashboardAttendanceDue(invitation, new Date("2026-12-26T07:00:00Z"))).toBe(false);
+    expect(dashboardAttendanceDue(invitation, new Date("2026-12-27T07:00:00Z"))).toBe(false);
+  });
+  it.each(["confirmed", "declined", "left"])("does not ask again after %s", status => {
+    expect(dashboardAttendanceDue({ ...invitation, status }, new Date("2026-12-23T14:21:00Z"))).toBe(false);
+  });
+  it("handles a four-day window across year end", () => {
+    expect(dashboardAttendanceDue({ ...invitation, event_date: "2027-01-02" }, new Date("2026-12-28T22:00:00Z"))).toBe(true);
+  });
+});
 
 const privateEvent = { id: "social", created_by: "organiser", allow_self_join: false };
 describe("member dashboard events", () => {

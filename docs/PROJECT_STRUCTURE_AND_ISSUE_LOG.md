@@ -6903,3 +6903,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Owner feedback on a phone: days beside the large time did not fit and court cards pushed times and Book a court off screen.
 - `src/pages/CourtsDisplay.tsx`: court artwork and card padding reduced; `DayRail` gained Previous/Next day arrows, centres the chosen day and shows three days per phone width; it now sits in its own row directly above the time row. Refresh stays beside the large time. Presentation only.
 - Verified: 18 focused tests, phone (390x740) and desktop browser checks with day, time and booking buttons in view.
+
+### 23 Dec 2026 — Printed invoice when a counter tab is paid (St John's Harare)
+- Request: after the barman confirms cash/card (or member-account) payment in Counter mode, ask "Do you want to print an invoice?" and print a small invoice with payment confirmation.
+- Built: club switch `club_bar_settings.counter_receipt_prompt` (off by default, on for St John's), PIN-session read `bar_counter_receipt_prompt`, pure builder `src/lib/bar/tab-receipt.ts`, prompt + "Print invoice" button on the Tab settled screen, switch in Bar / POS settings.
+- Not covered: tabs paid online by the customer (no settled screen at the counter). Not exercised on a real counter session or printer.

@@ -5496,6 +5496,13 @@
       "when": 1797962767251,
       "tag": "0784_court_link_on_by_default",
       "breakpoints": true
+    },
+    {
+      "idx": 785,
+      "version": "7",
+      "when": 1798011933114,
+      "tag": "0785_counter_print_invoice_prompt",
+      "breakpoints": true
     }
   ]
 }

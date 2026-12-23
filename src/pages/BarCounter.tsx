@@ -11,6 +11,7 @@ import { CounterClubUseDialog } from "@/components/bar/CounterClubUseDialog";
 import { CounterBookingsButton } from "@/components/bar/CounterBookingsDialog";
 import { ShiftSummary, ShiftTabs, useShiftOverview } from "@/components/bar/ShiftOverview";
 import { emptyTip, tipQuote, type TipChoice } from "@/lib/bar/tips";
+import { printTabReceipt } from "@/lib/bar/tab-receipt";
 /**
  * Bar Counter mode — `/s/:code/counter` (device unlocked with a staff PIN, no login)
  * or `/bar/counter`, which resolves the club menu and enters the same PIN flow.
@@ -45,7 +46,7 @@ import { cancelTabCardPayment, cancelTabCardMessage } from "@/lib/bar/cancel-tab
 import { sortAndFilterOpenTabs } from "@/lib/bar/open-tabs";
 import { appOrderDuplicates } from "@/lib/bar/app-order-duplicates";
 import { toast } from "sonner";
-import { Loader2, Lock, Plus, Minus, Receipt, Banknote, CreditCard, RefreshCw, ArrowLeft, UserCheck, ScanBarcode, CheckCircle2, Smartphone, QrCode, LogOut, XCircle, Wallet, Gift, Search, X } from "lucide-react";
+import { Loader2, Lock, Plus, Minus, Receipt, Banknote, CreditCard, RefreshCw, ArrowLeft, UserCheck, ScanBarcode, CheckCircle2, Smartphone, QrCode, LogOut, XCircle, Wallet, Gift, Search, X, Printer } from "lucide-react";
 import { formatDistanceToNowStrict } from "date-fns";
 import { QRCodeSVG } from "qrcode.react";
 import { BAR_CATEGORY_EMOJI, barProductEmoji, categoryLabel, useBarCategories, useBarDivisions } from "@/lib/bar-categories";
@@ -164,6 +165,7 @@ export default function BarCounter() {
     method: "member_account" | "cash" | "terminal";
     memberName?: string;
   } | null>(null);
+  const [printAsk, setPrintAsk] = useState(false);
 
 
 
@@ -256,6 +258,28 @@ export default function BarCounter() {
   });
   // PIN-only devices receive the sellable menu from the authorised counter RPC.
   const { data: tipConfig } = useBarTips(board?.club_id);
+  // Club switch (off by default): offer a small printed invoice once a tab is paid.
+  const { data: receiptPrompt } = useQuery({
+    queryKey: ["bar-counter-receipt-prompt", token],
+    enabled,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).rpc("bar_counter_receipt_prompt", { _token: token });
+      if (error) throw error;
+      return data === true;
+    },
+  });
+  const settledKey = settled ? `${settled.tab.tab_id}:${settled.method}` : null;
+  useEffect(() => { setPrintAsk(Boolean(settledKey) && receiptPrompt === true); }, [settledKey, receiptPrompt]);
+  const settledAt = useMemo(() => new Date(), [settledKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  function printSettled() {
+    if (!settled || !board) return;
+    printTabReceipt({
+      clubName: board.club_name, tabId: settled.tab.tab_id, customer: settled.tab.guest_name, servedBy: operator,
+      method: settled.method, memberName: settled.memberName, lines: settled.tab.lines,
+      total: settled.tab.total, tip: settled.tab.tip, paidAt: settledAt, money,
+    });
+  }
   const shift = useShiftOverview(board?.club_id, token);
   const attendance = useQuery({ queryKey: ["bar-counter-attendance", token], enabled: Boolean(token && operator), refetchInterval: 15000, retry: false, queryFn: async () => {
     const { data, error } = await supabase.rpc("bar_counter_shift_status" as any, { _token: token });
@@ -939,9 +963,30 @@ export default function BarCounter() {
               </div>
             )}
           </Card>
+          {receiptPrompt && (
+            <Button variant="outline" className="w-full h-12" onClick={printSettled}>
+              <Printer className="w-4 h-4 mr-2" /> Print invoice
+            </Button>
+          )}
           <Button className="w-full h-12" onClick={finishSettled}>
             Next customer
           </Button>
+          <Dialog open={printAsk} onOpenChange={setPrintAsk}>
+            <DialogContent className="max-w-sm">
+              <DialogHeader>
+                <DialogTitle>Do you want to print an invoice?</DialogTitle>
+                <DialogDescription>
+                  {settled.tab.guest_name} · {money(settled.tab.total)} · {settled.method === "member_account" ? "charged to member account" : settled.method === "terminal" ? "paid by card" : "paid in cash"}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="outline" className="h-12" onClick={() => setPrintAsk(false)}>No</Button>
+                <Button className="h-12" onClick={() => { setPrintAsk(false); printSettled(); }}>
+                  <Printer className="w-4 h-4 mr-2" /> Yes, print
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
         </div>
       ) : !activeTab ? (
         <div className="p-4 space-y-4 max-w-7xl mx-auto">

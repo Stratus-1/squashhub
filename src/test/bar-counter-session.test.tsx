@@ -181,7 +181,7 @@ describe("counter personal PIN boundary", () => {
     expect(localStorage.getItem("sh.barcounter.token.river-menu")).toBeNull();
     expect(localStorage.getItem("sh.barcounter.operator.river-menu")).toBeNull();
     expect(mocks.rpc).toHaveBeenCalledWith("bar_counter_end_shift", { _token: "verified-session" });
-    expect(mocks.rpc.mock.calls.every(([name]) => ["bar_counter_board", "bar_order_process_status", "bar_tip_config", "bar_shift_overview", "bar_counter_end_shift"].includes(name))).toBe(true);
+    expect(mocks.rpc.mock.calls.every(([name]) => ["bar_counter_board", "bar_order_process_status", "bar_tip_config", "bar_shift_overview", "bar_counter_end_shift", "bar_counter_receipt_prompt"].includes(name))).toBe(true);
   });
 
   it("can leave the PIN screen without entering a PIN", async () => {

@@ -5817,6 +5817,7 @@ export type Database = {
           costing_enabled_at: string | null
           costing_enabled_by: string | null
           counter_bookings_enabled: boolean
+          counter_receipt_prompt: boolean
           created_at: string
           default_open_tab: string
           online_tips_ready: boolean
@@ -5842,6 +5843,7 @@ export type Database = {
           costing_enabled_at?: string | null
           costing_enabled_by?: string | null
           counter_bookings_enabled?: boolean
+          counter_receipt_prompt?: boolean
           created_at?: string
           default_open_tab?: string
           online_tips_ready?: boolean
@@ -5866,6 +5868,7 @@ export type Database = {
           costing_enabled_at?: string | null
           costing_enabled_by?: string | null
           counter_bookings_enabled?: boolean
+          counter_receipt_prompt?: boolean
           created_at?: string
           default_open_tab?: string
           online_tips_ready?: boolean
@@ -28007,6 +28010,7 @@ export type Database = {
         Args: { _club_id?: string; _status?: string; _token?: string }
         Returns: Json
       }
+      bar_counter_receipt_prompt: { Args: { _token: string }; Returns: boolean }
       bar_counter_recent_app_orders: {
         Args: {
           _club_id?: string

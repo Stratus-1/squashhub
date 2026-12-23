@@ -832,7 +832,8 @@ body:has(.admin-contrast) [role="dialog"] {
 .member-pilot-court-art.is-occupied .court-right { fill: hsl(219 44% 19%); }
 .member-pilot-court-art.is-occupied .court-floor { fill: hsl(220 24% 29%); }
 .member-pilot-court-art.is-occupied .court-lamp { fill: hsl(218 30% 26%); }
-.member-pilot-court-art.is-occupied .court-lines, .member-pilot-court-art.is-occupied .court-tin { stroke: hsl(342 38% 48%); fill: hsl(342 38% 48%); opacity: .8; }
+.member-pilot-court-art.is-occupied .court-lines { stroke: hsl(342 38% 48%); fill: none; opacity: .8; }
+.member-pilot-court-art.is-occupied .court-tin { fill: hsl(342 38% 48%); opacity: .8; }
 .member-pilot-court-art.is-occupied text { fill: hsl(var(--member-pilot-soft)); }
 .member-pilot-court-art.is-occupied .court-players { color: hsl(207 25% 82%); }
 .member-pilot-court.is-free .member-pilot-court-art { filter: drop-shadow(0 0 13px hsl(var(--accent) / .2)); }
@@ -941,6 +942,35 @@ body:has(.admin-contrast) [role="dialog"] {
 .member-pilot-bottom-nav a[aria-current="page"] { color: hsl(var(--foreground)); border-top-color: hsl(var(--member-pilot-pink)); }
 .member-pilot-bottom-nav .member-nav-icon { width: 44px; height: 28px; color: hsl(var(--muted-foreground)); }
 .member-pilot-bottom-nav a[aria-current="page"] .member-nav-icon { color: hsl(var(--member-pilot-pink)); background: transparent; box-shadow: none; }
+
+/* The same prototype language on the existing Courts grid and Account flows. */
+.member-pilot-bookings, .member-pilot-account-page { max-width: 1080px; min-height: calc(100svh - 78px); margin: 0 auto; background: hsl(var(--background)); }
+.member-pilot-bookings .member-pilot-back { display: none; }
+.member-pilot-bookings h1, .member-pilot-account-page h1 { font-size: 32px; line-height: 1.15; letter-spacing: -.01em; }
+.member-pilot-bookings > .sticky.top-0 { position: static; background: hsl(var(--background)); border: 0; backdrop-filter: none; }
+.member-pilot-bookings > .sticky.top-0 > div:first-child, .member-pilot-bookings > .sticky.top-0 > div:nth-child(2) { display: none; }
+.member-pilot-bookings > div.px-4.pt-\[max\(1rem\,env\(safe-area-inset-top\,1rem\)\)\] { padding-top: 16px; }
+.member-pilot-bookings button.min-w-\[3\.2rem\] { min-width: 58px; min-height: 60px; border-radius: 8px; }
+.member-pilot-bookings button.min-w-\[3\.2rem\] span:last-child { font-size: 20px; }
+.member-pilot-bookings [ref="headerScrollRef"] { padding-bottom: 0; }
+.member-pilot-bookings [data-member-pilot-slot] { height: 48px; border-radius: 6px; font-family: 'Barlow Semi Condensed','Barlow',sans-serif; font-size: 14px; box-shadow: none; }
+.member-pilot-bookings [data-member-pilot-slot="free"] { color: hsl(var(--primary)); background: hsl(var(--card)); border-color: hsl(var(--primary) / .55); }
+.member-pilot-bookings [data-member-pilot-slot="free"]:hover { color: hsl(var(--primary)); background: hsl(var(--accent) / .15); border-color: hsl(var(--primary)); }
+.member-pilot-bookings [data-member-pilot-slot="booked"] { color: hsl(var(--muted-foreground)); background: hsl(var(--muted) / .75); border-color: transparent; }
+.member-pilot-bookings [data-member-pilot-slot="past"] { background: hsl(var(--muted) / .45); }
+.member-pilot-bookings [data-member-pilot-slot] p { font-family: 'Barlow Semi Condensed','Barlow',sans-serif; }
+.member-pilot-bookings .sticky.left-0 { font-family: 'Barlow Semi Condensed','Barlow',sans-serif; font-size: 14px; font-weight: 600; }
+.member-pilot-bookings .sticky.left-0 span:empty { display: none; }
+.member-pilot-account-page .member-pilot-balance > div { padding: 12px 0; background: transparent; border: 0; border-bottom: 1px solid hsl(var(--member-pilot-rule)); border-radius: 0; box-shadow: none; }
+.member-pilot-account-page .member-pilot-balance .rounded-full { display: none; }
+.member-pilot-account-page .member-pilot-balance p.text-2xl { font-family: 'Barlow Semi Condensed','Barlow',sans-serif; font-size: 22px; }
+.member-pilot-account-page .member-pilot-balance > div > div:first-child > button { min-height: 44px; color: hsl(var(--primary)); border-color: hsl(var(--primary)); border-radius: 8px; }
+.member-pilot-account-page .member-pilot-statement h2 { margin-bottom: 12px; font-size: 20px; }
+.member-pilot-account-page .member-pilot-statement > div:last-child > div:first-child { background: transparent; border: 0; box-shadow: none; }
+.member-pilot-account-page .member-pilot-statement .grid.grid-cols-\[1fr_80px_80px_90px\] { padding-left: 0; padding-right: 0; }
+.member-pilot-account-page .member-pilot-statement .grid.grid-cols-\[1fr_80px_80px_90px\]:first-child { background: transparent; border-bottom: 2px solid hsl(var(--member-pilot-pink)); }
+.member-pilot-account-page .member-pilot-statement .divide-y > div { min-height: 52px; font-family: 'Barlow Semi Condensed','Barlow',sans-serif; font-size: 14px; }
+.member-pilot-account-page :is(button,[role="button"]) { border-radius: 8px; }
 
 @media (min-width: 768px) {
   .member-pilot-stage { padding: 8px 24px 24px; }

@@ -32,6 +32,7 @@ import {
   Info,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { isRiversideMemberPilot } from "@/lib/member-pilot";
 import { bookForCandidates, bookingLimitsApply, resolveBookingParty } from "@/lib/bookings/book-for";
 import { bookingDaysAhead, isWithinBookingWindow } from "@/lib/bookings/booking-window";
 import { clubForMember, dailyBookingLimitApplies, memberLightFeePerHour, membershipTypeBlock } from "@/lib/bookings/category-rules";
@@ -335,6 +336,7 @@ export default function Bookings() {
   const [opsDialogOpen, setOpsDialogOpen] = useState(false);
   const bookingLimitsBypassed = isFullAdmin || canBypassBookingLimits;
   const myClub = myClubData?.club;
+  const memberPilot = isRiversideMemberPilot(myClub?.id);
   // Reserved "Club Championships" slots: a Champs player taps one to book
   // their own unscheduled match into it (names replace the hold).
   const [champSlotMatch, setChampSlotMatch] = useState<any | null>(null);
@@ -2048,7 +2050,7 @@ export default function Bookings() {
     : null;
 
   return (
-    <div className="bottom-nav-safe">
+    <div className={cn("bottom-nav-safe", memberPilot && "member-pilot-bookings")}>
       <MemberSuspensionBanner />
       {bookingClubId && <div className="px-4 pt-2"><ClubControlNotice clubId={bookingClubId} editable={false} /></div>}
       {/* Header */}
@@ -2056,7 +2058,7 @@ export default function Bookings() {
         <Button
           variant="outline"
           size="sm"
-          className="mb-2 h-8 px-3 text-xs"
+          className={cn("mb-2 h-8 px-3 text-xs", memberPilot && "member-pilot-back")}
           onClick={() => navigate("/dashboard")}
         >
           <ChevronLeft className="w-3.5 h-3.5 mr-0.5" />
@@ -2064,7 +2066,7 @@ export default function Bookings() {
         </Button>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h1 className="text-xl font-bold font-heading tracking-tight">Courts</h1>
+            <h1 className="text-xl font-bold font-heading tracking-tight">{memberPilot ? getDateLabel(selectedDate) : "Courts"}</h1>
             <p className="text-xs text-muted-foreground mt-0.5">
               {getDateLabel(selectedDate)} · {format(selectedDate, "d MMM")}
             </p>
@@ -2504,8 +2506,8 @@ export default function Bookings() {
             style={{ display: "grid", gridTemplateColumns: courtGridTemplate, minWidth: courtGridMinWidth }}
           >
             <div className="sticky left-0 z-10 bg-background flex flex-col items-center justify-center">
-              <span className="text-[11px] font-bold text-foreground">{format(selectedDate, "EEE")}</span>
-              <span className="text-[10px] text-muted-foreground">{format(selectedDate, "d MMM")}</span>
+              <span className="text-[11px] font-bold text-foreground">{memberPilot ? "Time" : format(selectedDate, "EEE")}</span>
+              <span className="text-[10px] text-muted-foreground">{memberPilot ? "" : format(selectedDate, "d MMM")}</span>
             </div>
             {courts.map((c: number) => (
               <div key={c} className="text-center text-[10px] font-bold text-muted-foreground uppercase tracking-widest truncate px-1">
@@ -2636,6 +2638,7 @@ export default function Bookings() {
                       <TooltipTrigger asChild>
                         <motion.div
                           whileTap={isPastSlot && !booking ? undefined : { scale: 0.97 }}
+                          data-member-pilot-slot={booking ? "booked" : isPastSlot ? "past" : "free"}
                           className={cn(
                             "relative h-10 min-w-0 overflow-hidden rounded-lg flex items-center justify-center text-xs transition-all border",
                             isPastSlot && !booking
@@ -2735,7 +2738,7 @@ export default function Bookings() {
                           ) : isPastSlot ? (
                             <span className="text-muted-foreground/20 text-[10px]">—</span>
                           ) : (
-                            <span className="text-muted-foreground/30 text-[10px]">·</span>
+                            <span className={cn("text-[10px]", memberPilot ? "font-semibold text-primary" : "text-muted-foreground/30")}>{memberPilot ? "Free" : "·"}</span>
                           )}
                         </motion.div>
                       </TooltipTrigger>

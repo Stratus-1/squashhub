@@ -7,24 +7,27 @@ import { AvailableToSpendCard } from "@/components/dashboard/AvailableToSpendCar
 import { memberAgenda } from "@/lib/member-pilot";
 
 export function RiversideMemberHome({
-  club, clubId, memberId, bookingsEnabled, bookings, fixtures, notices, deviceControls, accountSlot,
+  club, clubId, memberId, bookingsEnabled, eventsEnabled = true, barEnabled, bookings, fixtures, notices, deviceControls, accountSlot, courtSlot,
 }: {
   club: any;
   clubId: string;
   memberId: string | null;
   bookingsEnabled: boolean;
+  eventsEnabled?: boolean;
+  barEnabled?: boolean;
   bookings: any[];
   fixtures: any[];
   notices?: ReactNode;
   deviceControls?: ReactNode;
   accountSlot?: ReactNode;
+  courtSlot?: ReactNode;
 }) {
   const agenda = memberAgenda(bookings, fixtures);
   return (
     <div className="member-pilot-home-content">
       {deviceControls && <div className="member-pilot-device-controls">{deviceControls}</div>}
       {notices && <div className="member-pilot-notices">{notices}</div>}
-      {bookingsEnabled && <MemberCourtStage club={club} clubId={clubId} />}
+      {bookingsEnabled && (courtSlot ?? <MemberCourtStage club={club} clubId={clubId} />)}
 
       <div className="member-pilot-below">
         <div className="member-pilot-two-up">
@@ -46,7 +49,7 @@ export function RiversideMemberHome({
             ) : (
               <p className="member-pilot-empty-light">No upcoming bookings or league games.</p>
             )}
-            <Link className="member-pilot-text-link" to="/events">See club events <ChevronRight /></Link>
+            {eventsEnabled && <Link className="member-pilot-text-link" to="/events">See club events <ChevronRight /></Link>}
           </section>
 
           <section aria-labelledby="member-pilot-account">
@@ -55,7 +58,7 @@ export function RiversideMemberHome({
             <ul className="member-pilot-account-links">
               <li><Link to="/my-account">Membership &amp; statement<span>View account <ChevronRight /></span></Link></li>
               <li><Link to="/my-account">Top up credit<span>Pay by card or EFT <ChevronRight /></span></Link></li>
-              {club?.honesty_bar_enabled && <li><Link to="/honesty-bar">Bar / POS<span>Open your tab <ChevronRight /></span></Link></li>}
+              {(barEnabled ?? club?.honesty_bar_enabled) && <li><Link to="/honesty-bar">Bar / POS<span>Open your tab <ChevronRight /></span></Link></li>}
             </ul>
           </section>
         </div>

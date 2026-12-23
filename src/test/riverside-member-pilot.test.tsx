@@ -1,6 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { useState } from "react";
 import { isRiversideMemberPilot, memberAgenda, southernAfricaMinutes } from "@/lib/member-pilot";
+import { MemberCourtStageView } from "@/components/MemberCourtStage";
 
 const source = (path: string) => readFileSync(path, "utf8");
 
@@ -37,6 +41,40 @@ describe("Riverside member visual pilot", () => {
     expect(stage).not.toContain(".update(");
     expect(shell).toContain("if (isRiversideMemberPilot(clubData?.club?.id))");
     expect(shell).toContain("<AppSidebar");
+  });
+
+  it("changes times and days while retaining the existing booking destinations", () => {
+    function Harness() {
+      const [day, setDay] = useState(0);
+      return <MemoryRouter><MemberCourtStageView
+        club={{ booking_slot_minutes: 30 }}
+        courts={[1, 2, 3, 4].map((id) => ({ id, name: `Court ${id}` }))}
+        bookings={[{ id: "b1", court_id: 1, start_time: "18:00", end_time: "18:30", player_name: "One", opponent_name: "Two" }]}
+        dayOffset={day}
+        onDayOffsetChange={setDay}
+      /></MemoryRouter>;
+    }
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: "Show courts at 18:00" }));
+    expect(screen.getByRole("heading", { level: 1, name: "18:00" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "View Court 1 at 18:00" })).toHaveAttribute("href", expect.stringContaining("/bookings?date="));
+    expect(screen.getAllByRole("link", { name: /^Book Court/ })).toHaveLength(3);
+    fireEvent.click(screen.getByRole("button", { name: "Day after" }));
+    expect(screen.getByText("Tomorrow", { exact: true })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Day before" }));
+    expect(screen.getByText("Today", { exact: true })).toBeVisible();
+  });
+
+  it("scopes the Courts and Account presentation without changing their actions", () => {
+    const bookings = source("src/pages/Bookings.tsx");
+    const account = source("src/pages/MyAccount.tsx");
+    expect(bookings).toContain('memberPilot && "member-pilot-bookings"');
+    expect(bookings).toContain('memberPilot ? "Free" : "·"');
+    expect(bookings).toContain("setBookingDialog({");
+    expect(account).toContain('memberPilot && "member-pilot-account-page"');
+    expect(account).toContain('memberPilot ? "Account" : "My Account"');
+    expect(account).toContain("setTopUpOpen(true)");
+    expect(account).toContain("visibleStatementLines.map");
   });
 
   it("uses the prototype typography and SquashHub logo palette", () => {

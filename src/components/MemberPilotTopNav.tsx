@@ -2,6 +2,7 @@ import { NavLink } from "react-router-dom";
 import { CalendarDays, Home, Menu, Wallet } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { SuperAdminMenu } from "@/components/SuperAdminMenu";
+import { useSidebarFlags } from "@/hooks/use-sidebar-flags";
 import { cn } from "@/lib/utils";
 
 const items = [
@@ -12,6 +13,8 @@ const items = [
 ];
 
 export function MemberPilotTopNav({ clubName, logoUrl }: { clubName: string; logoUrl?: string | null }) {
+  const { bookingsEnabled } = useSidebarFlags();
+  const visibleItems = items.filter((item) => item.to !== "/bookings" || bookingsEnabled);
   return (
     <header className="member-pilot-top-nav">
       <div className="member-pilot-top-nav-inner">
@@ -20,7 +23,7 @@ export function MemberPilotTopNav({ clubName, logoUrl }: { clubName: string; log
           <span><b>{clubName}</b><small>Squash club</small></span>
         </NavLink>
         <nav aria-label="Member sections">
-          {items.map((item) => (
+          {visibleItems.map((item) => (
             <NavLink key={item.to} to={item.to} end={item.to === "/"} className={({ isActive }) => cn(isActive && "active")}>
               <item.icon aria-hidden /> {item.label}
             </NavLink>

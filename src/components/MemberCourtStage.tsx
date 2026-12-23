@@ -27,8 +27,8 @@ function PilotCourtArtwork({ courtName, occupied }: { courtName: string; occupie
       <text x="130" y="68" textAnchor="middle">{number}</text>
       {occupied && (
         <g className="court-players" fill="currentColor" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="91" cy="112" r="6" stroke="none" /><path d="M91 120v21m0-15-11 8m11-8 12 5m-12 10-10 18m10-18 11 18m5-50 14-11m-4-4 10 7" fill="none" strokeWidth="4" />
-          <circle cx="171" cy="105" r="6" stroke="none" /><path d="M171 113v21m0-14-11 6m11-6 11 8m-11 6-9 19m9-19 10 19m-30-41-13-9m4-4-10 7" fill="none" strokeWidth="4" />
+          <circle cx="91" cy="112" r="6" stroke="none" /><path d="M91 120v21m0-15-11 8m11-8 12 5m-12 10-10 18m10-18 11 18m5-50 14-11" fill="none" strokeWidth="4" /><ellipse cx="123" cy="96" rx="5" ry="8" transform="rotate(42 123 96)" fill="none" strokeWidth="3" />
+          <circle cx="171" cy="105" r="6" stroke="none" /><path d="M171 113v21m0-14-11 6m11-6 11 8m-11 6-9 19m9-19 10 19m-30-41-13-9" fill="none" strokeWidth="4" /><ellipse cx="135" cy="97" rx="5" ry="8" transform="rotate(-42 135 97)" fill="none" strokeWidth="3" />
         </g>
       )}
     </svg>

@@ -724,6 +724,8 @@ export default function Dashboard() {
           clubId={clubId!}
           memberId={myMemberId}
           bookingsEnabled={bookingsEnabled}
+          eventsEnabled={eventsEnabled}
+          barEnabled={barEnabled}
           bookings={myBookings || []}
           fixtures={myLeagueFixtures || []}
           deviceControls={!isPendingApplicant ? <DashboardDeviceControls compact /> : null}

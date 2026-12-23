@@ -26,6 +26,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { isRiversideMemberPilot } from "@/lib/member-pilot";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { VisitorPassCard } from "@/components/VisitorPassCard";
 
@@ -54,6 +55,7 @@ export default function MyAccount() {
   const { data: clubData, isLoading: clubLoading } = useMyClub();
   const queryClient = useQueryClient();
   const club = clubData?.club as any;
+  const memberPilot = isRiversideMemberPilot(club?.id);
   const { format: fmtMoney } = useClubCurrency();
   const money = (n: number) => fmtMoney(n, 2);
   const { data: clubSecrets } = useClubSecrets(club?.id);
@@ -807,10 +809,10 @@ export default function MyAccount() {
   }
 
   return (
-    <div className="bottom-nav-safe">
+    <div className={cn("bottom-nav-safe", memberPilot && "member-pilot-account-page")}>
       <SEO title="My Account" description="Manage your credit balance and fee payments." path="/my-account" noIndex />
       <PageHeader
-        title={isPayingForOther ? `Paying for ${accountName}` : (isViewingAs ? `${accountName}'s Account` : "My Account")}
+        title={isPayingForOther ? `Paying for ${accountName}` : (isViewingAs ? `${accountName}'s Account` : memberPilot ? "Account" : "My Account")}
         subtitle={`Active account: ${accountName}${memberNo !== "N/A" ? ` · #${memberNo}` : (club as any)?.tenant_type === "association" ? " · league number pending" : ""}`}
       />
 
@@ -880,7 +882,7 @@ export default function MyAccount() {
 
       {/* Credit Balance Card */}
       <motion.div
-        className="px-4 mt-3"
+        className={cn("px-4 mt-3", memberPilot && "member-pilot-balance")}
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
       >
@@ -1032,7 +1034,7 @@ export default function MyAccount() {
       {/* Account Statement */}
 
       <motion.div
-        className="px-4 mt-4 mb-4"
+        className={cn("px-4 mt-4 mb-4", memberPilot && "member-pilot-statement")}
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.15 }}

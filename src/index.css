@@ -779,6 +779,32 @@ body:has(.admin-contrast) [role="dialog"] {
 .member-pilot-notices [data-testid="player-event-invitations"] button { border-color: hsl(var(--primary) / .5); }
 .member-pilot-events { margin-bottom: 24px; }
 .member-pilot-device-controls [aria-label="Club controls"] { color: hsl(var(--foreground)); }
+.member-pilot-stage .member-pilot-notices,
+.member-pilot-stage .member-pilot-device-controls { padding: 8px 0 14px; color: hsl(var(--foreground)); }
+.member-pilot-stage .member-pilot-device-controls {
+  margin-bottom: 16px;
+  padding: 12px;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--member-pilot-rule));
+  border-radius: 12px;
+}
+.member-pilot-device-controls [data-device-control] { flex: 1 1 96px; min-width: 96px; }
+.member-pilot-device-controls .member-device-push { width: 100%; height: 56px; gap: 6px; padding: 6px; border-radius: 28px; }
+.member-pilot-device-controls .member-device-push svg { width: 22px; height: 22px; flex-shrink: 0; }
+.member-pilot-device-controls .member-device-name { display: none; }
+.member-pilot-device-controls .member-device-inline-label { display: flex; flex-direction: column; font-size: 12px; line-height: 1.15; text-align: left; }
+.member-pilot-device-controls .member-device-inline-label > span { font-size: 13px; font-weight: 700; white-space: normal; }
+.member-pilot-full-date { display: block; margin-top: 4px; color: hsl(var(--member-pilot-soft)); font-size: 16px; }
+.member-pilot-free-names { display: block; max-width: 220px; margin-top: 4px; color: hsl(var(--member-pilot-soft)); font-size: 13px; }
+.member-pilot-game-actions { margin: 8px 0 16px; }
+.member-pilot-game-actions h2 { font-size: 18px; font-weight: 700; }
+.member-pilot-game-actions ul { padding: 0; list-style: none; }
+.member-pilot-game-actions li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid hsl(var(--member-pilot-soft) / .25); }
+.member-pilot-game-actions p { flex: 1; min-width: 0; margin: 0; }
+.member-pilot-game-actions p > span { display: block; color: hsl(var(--member-pilot-soft)); font-size: 13px; }
+.member-pilot-game-actions time { min-width: 32px; color: hsl(var(--member-pilot-soft)); font-size: 13px; }
+.member-pilot-game-actions time b { display: block; color: hsl(var(--member-pilot-ivory)); font-size: 24px; line-height: 1; }
+.member-pilot-game-actions .member-pilot-button { flex: 0 0 auto; min-height: 44px; padding: 8px 12px; font-size: 13px; }
 
 .member-pilot-stage { color: hsl(var(--member-pilot-ivory)); background: hsl(var(--member-pilot-navy)); padding: 2px 16px 18px; }
 .member-pilot-stage-inner { max-width: 1080px; margin: 0 auto; }

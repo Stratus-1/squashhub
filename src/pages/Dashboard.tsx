@@ -174,7 +174,7 @@ export default function Dashboard() {
   // Nightly knockout round-up toast ("Well done with your wins" / "Sorry to see you go").
   useChampDailyToast(clubId, tournamentsEnabled);
   // "Please make your court booking for your next upcoming game" nudge.
-  useChampBookingReminder(clubId, myMemberId, tournamentsEnabled);
+  const myTournamentReminderMatches = useChampBookingReminder(clubId, myMemberId, tournamentsEnabled);
   // Sticky reminder for finance staff when EFT payments await approval.
   usePendingEftApprovalToast(clubId);
   // Once-off family-package linking notice (all clubs except Uitsig).
@@ -729,6 +729,7 @@ export default function Dashboard() {
           barEnabled={barEnabled}
           bookings={myBookings || []}
           fixtures={myLeagueFixtures || []}
+          tournamentMatches={myTournamentReminderMatches}
           deviceControls={!isPendingApplicant ? <DashboardDeviceControls compact /> : null}
           eventsSlot={<CreateClubEvent dashboardMember={{ memberId: myMemberId, userId: effectiveUserId || null }} showDashboardInvitations={false} />}
           notices={<>

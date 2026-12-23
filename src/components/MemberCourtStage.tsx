@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { addDays, format } from "date-fns";
@@ -35,7 +35,7 @@ export function PilotCourtArtwork({ courtName, occupied }: { courtName: string; 
   );
 }
 
-export function MemberCourtStage({ club, clubId }: { club: any; clubId: string }) {
+export function MemberCourtStage({ club, clubId, beforeCourts }: { club: any; clubId: string; beforeCourts?: ReactNode }) {
   const [dayOffset, setDayOffset] = useState(0);
   const dateStr = format(addDays(new Date(), dayOffset), "yyyy-MM-dd");
   const { data: bookings = [], isLoading: bookingsLoading } = useBookings(dateStr, clubId);
@@ -48,11 +48,11 @@ export function MemberCourtStage({ club, clubId }: { club: any; clubId: string }
       return (data || []) as { id: number; name: string }[];
     },
   });
-  return <MemberCourtStageView club={club} courts={courts} bookings={bookings} courtsLoading={courtsLoading} bookingsLoading={bookingsLoading} dayOffset={dayOffset} onDayOffsetChange={setDayOffset} />;
+  return <MemberCourtStageView club={club} courts={courts} bookings={bookings} courtsLoading={courtsLoading} bookingsLoading={bookingsLoading} dayOffset={dayOffset} onDayOffsetChange={setDayOffset} beforeCourts={beforeCourts} />;
 }
 
 export function MemberCourtStageView({
-  club, courts, bookings, courtsLoading = false, bookingsLoading = false, dayOffset, onDayOffsetChange,
+  club, courts, bookings, courtsLoading = false, bookingsLoading = false, dayOffset, onDayOffsetChange, beforeCourts,
 }: {
   club: any;
   courts: { id: number; name: string }[];
@@ -61,6 +61,7 @@ export function MemberCourtStageView({
   bookingsLoading?: boolean;
   dayOffset: number;
   onDayOffsetChange: (offset: number) => void;
+  beforeCourts?: ReactNode;
 }) {
   const [chosenTime, setChosenTime] = useState<string | null>(null);
   const railRef = useRef<HTMLDivElement>(null);
@@ -99,16 +100,19 @@ export function MemberCourtStageView({
     <section className="member-pilot-stage" aria-label="Court bookings">
       <div className="member-pilot-stage-inner">
         <div className="member-pilot-when">
-          <div><span>{dayName}</span><h1>{selected}</h1></div>
+          <div><span>{dayName}</span><small className="member-pilot-full-date">{format(date, "d MMMM yyyy")}</small><h1>{selected}</h1></div>
           <div className="member-pilot-availability">
             <div className="member-pilot-day-arrows">
               <button type="button" aria-label="Day before" disabled={dayOffset <= 0} onClick={() => shiftDay(-1)}><ChevronLeft /></button>
               <button type="button" aria-label="Day after" disabled={dayOffset >= 6} onClick={() => shiftDay(1)}><ChevronRight /></button>
             </div>
             <p>{courtsLoading || bookingsLoading ? "Checking courts…" : `${freeCount} ${freeCount === 1 ? "court" : "courts"} free`}</p>
+            {!courtsLoading && !bookingsLoading && <small className="member-pilot-free-names">{courts.filter((court) => !bookingAt(court.id) && !ended).map((court) => court.name).join(" · ")}</small>}
             {peak && <span>Peak time</span>}
           </div>
         </div>
+
+        {beforeCourts}
 
         <div className="member-pilot-courts">
           {courts.map((court) => {

@@ -75,4 +75,5 @@ export function useChampBookingReminder(
       },
     });
   }, [clubId, memberId, matches, navigate]);
+  return matches || [];
 }

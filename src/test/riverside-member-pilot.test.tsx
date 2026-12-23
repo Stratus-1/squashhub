@@ -5,10 +5,24 @@ import { MemoryRouter } from "react-router-dom";
 import { useState } from "react";
 import { isRiversideMemberPilot, memberAgenda, southernAfricaMinutes } from "@/lib/member-pilot";
 import { MemberCourtStageView } from "@/components/MemberCourtStage";
+import { RiversideMemberHome } from "@/components/RiversideMemberHome";
 
 const source = (path: string) => readFileSync(path, "utf8");
 
 describe("Riverside member visual pilot", () => {
+  it("keeps court-needed and league actions above the booking court section with existing destinations", () => {
+    render(<MemoryRouter><RiversideMemberHome club={{}} clubId="riverside" memberId="me" bookingsEnabled bookings={[]} fixtures={[
+      { id: "league", fixture_date: "2027-01-01", home_team_code: "Riv 1", away_team_code: "CSIR 1" },
+    ]} tournamentMatches={[
+      { id: "drawn", champ_id: "champs", status: "pending", player_a_member_id: "me", player_b_member_id: "opponent", play_by: "2027-01-08" },
+      { id: "finished", champ_id: "champs", status: "completed", player_a_member_id: "me" },
+    ]} courtSlot={<section aria-label="Booking courts" />} accountSlot={<p>Account</p>} /></MemoryRouter>);
+    const actions = screen.getByRole("region", { name: "Upcoming game actions" });
+    expect(screen.getByRole("link", { name: "Book a court" })).toHaveAttribute("href", "/club-champs/champs");
+    expect(screen.getByRole("link", { name: /^Open$/ })).toHaveAttribute("href", "/league-games/league");
+    expect(actions.compareDocumentPosition(screen.getByRole("region", { name: "Booking courts" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByText("Tournament game · court booking needed")).toHaveLength(1);
+  });
   it("is scoped to Riverside only", () => {
     expect(isRiversideMemberPilot("11111111-1111-1111-1111-111111111111")).toBe(true);
     expect(isRiversideMemberPilot("another-club")).toBe(false);

@@ -615,8 +615,9 @@ function CompactDeviceButton({ name, action, busy, icon: Icon, error, isOn, prom
           : isToggle
             ? <Power className="h-5 w-5" />
             : <Icon className={prominentDoor ? "h-7 w-7" : "h-5 w-5"} />}
+        <span className="member-device-inline-label hidden">{action}<span>{name}</span></span>
       </Button>
-      <span className={cn("w-full text-center font-medium leading-tight text-foreground", prominentDoor ? "text-xs" : "text-[11px]")}>
+      <span className={cn("member-device-name w-full text-center font-medium leading-tight text-foreground", prominentDoor ? "text-xs" : "text-[11px]")}>
         {name}
       </span>
       {unavailable && <span className="text-center text-[10px] leading-tight text-muted-foreground">Unavailable</span>}

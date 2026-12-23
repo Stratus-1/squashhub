@@ -731,7 +731,6 @@ export default function Dashboard() {
           fixtures={myLeagueFixtures || []}
           tournamentMatches={myTournamentReminderMatches}
           deviceControls={!isPendingApplicant ? <DashboardDeviceControls compact /> : null}
-          eventsSlot={<CreateClubEvent dashboardMember={{ memberId: myMemberId, userId: effectiveUserId || null }} showDashboardInvitations={false} />}
           notices={<>
             {eventsEnabled && !isPendingApplicant && <PlayerEventInvitations memberId={myMemberId} dashboard />}
             {isVisitorRoleMember && effectiveClub?.id && myClubMember?.id && (

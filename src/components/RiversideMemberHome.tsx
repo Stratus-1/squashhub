@@ -9,7 +9,7 @@ import { matchesNeedingBooking, type ReminderMatch } from "@/lib/tournaments/boo
 import { isMatchTerminal, isParticipant, isUnscheduled } from "@/lib/tournaments/self-schedule";
 
 export function RiversideMemberHome({
-  club, clubId, memberId, bookingsEnabled, eventsEnabled = true, barEnabled, bookings, fixtures, tournamentMatches = [], notices, deviceControls, accountSlot, courtSlot, eventsSlot,
+  club, clubId, memberId, bookingsEnabled, eventsEnabled = true, barEnabled, bookings, fixtures, tournamentMatches = [], notices, deviceControls, accountSlot, courtSlot,
 }: {
   club: any;
   clubId: string;
@@ -24,7 +24,6 @@ export function RiversideMemberHome({
   deviceControls?: ReactNode;
   accountSlot?: ReactNode;
   courtSlot?: ReactNode;
-  eventsSlot?: ReactNode;
 }) {
   const agenda = memberAgenda(bookings, []);
   const games = memberAgenda([], fixtures.filter((fixture) => !fixture.isTournament), fixtures.length);
@@ -58,7 +57,6 @@ export function RiversideMemberHome({
       {bookingsEnabled ? (courtSlot ? <>{beforeCourts}{courtSlot}</> : <MemberCourtStage club={club} clubId={clubId} beforeCourts={beforeCourts} />) : beforeCourts}
 
       <div className="member-pilot-below">
-        {eventsEnabled && eventsSlot && <div className="member-pilot-events">{eventsSlot}</div>}
         <div className="member-pilot-two-up">
           <section aria-labelledby="member-pilot-coming-up">
             <h2 id="member-pilot-coming-up">Coming up</h2>

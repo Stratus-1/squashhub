@@ -5580,6 +5580,13 @@
       "when": 1798096297891,
       "tag": "0796_renewal_account_post_on_generation",
       "breakpoints": true
+    },
+    {
+      "idx": 797,
+      "version": "7",
+      "when": 1798104780017,
+      "tag": "0797_recurring_first_payment_once",
+      "breakpoints": true
     }
   ]
 }

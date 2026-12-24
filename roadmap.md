@@ -809,3 +809,6 @@
 - [x] Renewal posting at generation (0796) live independently of emailing; existing unissued generated invoices posted with audit. Renewal/payment-date, duplicate-send and spending regressions: 29 checks pass. Email status unchanged by posting.
 - [x] Cayden’s existing R1,045 renewal invoice sent on owner approval: HTTP 200, sent 1 / failed 0; live sent timestamp, one debit dated 1 January and due 31 January verified. Inbox receipt unverified.
 - [x] Louis’s early R2,580 fee allocation restored on explicit owner approval: existing fee unpaid, dated 1 January / due 31 January; original R2,800 EFT preserved, R2,500 spendable before due date. No second fee or email.
+
+- [x] Tian Louw (Nelspruit) duplicate first recurring payment removed on owner approval; owes R2,006, one R210 payment, audited. Migration 0797 records a first recurring payment once in either arrival order and under simultaneous activation reports; 6 isolated tests pass. No real activation exercised.
+- [ ] Same duplicate still on William Mollentze (Uitsig, R470, 16 Dec) and Maahir Johaar (Gordons Bay, R145, 6 Oct): awaiting Willem's answer before correcting.

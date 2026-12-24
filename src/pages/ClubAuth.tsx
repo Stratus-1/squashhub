@@ -20,6 +20,7 @@ import { Link, Navigate } from "react-router-dom";
 import heroBg from "@/assets/court-bg.jpg";
 import { PoweredBySquashHub } from "@/components/PoweredBySquashHub";
 import { HCaptcha, HCaptchaHandle, verifyCaptchaToken } from "@/components/HCaptcha";
+import { skipPreviewCaptcha } from "@/lib/preview-sign-in-captcha";
 import { fromExt } from "@/lib/supabase-ext";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -65,6 +66,7 @@ export default function ClubAuth() {
   };
   const [showPassword, setShowPassword] = useState(false);
   const captchaRef = useRef<HCaptchaHandle>(null);
+  const skipSignInCaptcha = skipPreviewCaptcha(window.location.hostname, "sign-in");
 
   // Login
   const [loginEmail, setLoginEmail] = useState("");
@@ -366,7 +368,7 @@ export default function ClubAuth() {
     try {
       // Captcha is best-effort on sign-in: existing members must never be
       // locked out if reCAPTCHA fails to load or errors on a given domain.
-      if (captchaRef.current) {
+      if (!skipSignInCaptcha && captchaRef.current) {
         try {
           const token = await captchaRef.current.execute();
           if (token) await verifyCaptchaToken(token);
@@ -1349,7 +1351,9 @@ export default function ClubAuth() {
                           </button>
                         </div>
                       </div>
-                      <HCaptcha ref={captchaRef} />
+                      {skipSignInCaptcha ? (
+                        <p className="text-xs text-muted-foreground">Preview only: CAPTCHA is temporarily skipped for sign-in. Your email and password are still required.</p>
+                      ) : <HCaptcha ref={captchaRef} />}
                       <Button type="submit" className="w-full" disabled={loading}>
                         {loading ? "Signing in..." : "Sign In"}
                       </Button>
@@ -1432,7 +1436,9 @@ export default function ClubAuth() {
                     </button>
                   </div>
                 </div>
-                <HCaptcha ref={captchaRef} />
+                {skipSignInCaptcha ? (
+                  <p className="text-xs text-muted-foreground">Preview only: CAPTCHA is temporarily skipped for sign-in. Your email and password are still required.</p>
+                ) : <HCaptcha ref={captchaRef} />}
                 <Button type="submit" className="w-full" disabled={loading}>
                   {loading ? "Signing in..." : "Sign In"}
                 </Button>

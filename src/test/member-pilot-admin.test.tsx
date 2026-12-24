@@ -6,6 +6,8 @@ import MemberMore from "@/pages/MemberMore";
 import { BottomNav } from "@/components/BottomNav";
 
 const mocks = vi.hoisted(() => ({
+  contextClub: { id: "11111111-1111-1111-1111-111111111111" } as { id: string } | null,
+  membershipClub: { id: "11111111-1111-1111-1111-111111111111", name: "Riverside" } as { id: string; name: string } | null,
   flags: {
     bookingsEnabled: true,
     hasLeagues: true,
@@ -20,10 +22,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/hooks/use-sidebar-flags", () => ({ useSidebarFlags: () => mocks.flags }));
-vi.mock("@/contexts/ClubContext", () => ({ useClubContext: () => ({ club: { id: "11111111-1111-1111-1111-111111111111" } }) }));
+vi.mock("@/contexts/ClubContext", () => ({ useClubContext: () => ({ club: mocks.contextClub }) }));
 vi.mock("@/hooks/use-club", () => ({
   useMyClub: () => ({
-    data: { club: { id: "11111111-1111-1111-1111-111111111111", name: "Riverside" } },
+    data: mocks.membershipClub ? { club: mocks.membershipClub } : null,
     isLoading: false,
   }),
 }));
@@ -52,9 +54,42 @@ describe("Riverside pilot Club Admin access", () => {
     window.removeEventListener("squashhub:open-help", openHelp);
   });
   beforeEach(() => {
+    mocks.contextClub = { id: "11111111-1111-1111-1111-111111111111" };
+    mocks.membershipClub = { id: "11111111-1111-1111-1111-111111111111", name: "Riverside" };
     mocks.flags.hasAnyAdminAccess = false;
     mocks.flags.isAssociation = false;
     mocks.flags.honestyBarEnabled = true;
+  });
+
+  it("keeps More reachable on the root address using the member's Riverside club", () => {
+    mocks.contextClub = null;
+    render(<MemoryRouter><BottomNav /></MemoryRouter>);
+    expect(screen.getByRole("link", { name: /^More$/ })).toHaveAttribute("href", "/more");
+    expect(screen.queryByRole("link", { name: /^Profile$/ })).not.toBeInTheDocument();
+  });
+
+  it("updates the root phone menu when the membership club finishes loading", () => {
+    mocks.contextClub = null;
+    mocks.membershipClub = null;
+    const view = render(<MemoryRouter><BottomNav /></MemoryRouter>);
+    expect(screen.queryByRole("link", { name: /^More$/ })).not.toBeInTheDocument();
+    mocks.membershipClub = { id: "11111111-1111-1111-1111-111111111111", name: "Riverside" };
+    view.rerender(<MemoryRouter><BottomNav /></MemoryRouter>);
+    expect(screen.getByRole("link", { name: /^More$/ })).toHaveAttribute("href", "/more");
+  });
+
+  it("retains the tenant club fallback while membership data is unavailable", () => {
+    mocks.membershipClub = null;
+    render(<MemoryRouter><BottomNav /></MemoryRouter>);
+    expect(screen.getByRole("link", { name: /^More$/ })).toHaveAttribute("href", "/more");
+  });
+
+  it("keeps other clubs' root-address phone navigation unchanged", () => {
+    mocks.contextClub = null;
+    mocks.membershipClub = { id: "another-club", name: "Another club" };
+    render(<MemoryRouter><BottomNav /></MemoryRouter>);
+    expect(screen.getByRole("link", { name: /^Profile$/ })).toHaveAttribute("href", "/profile");
+    expect(screen.queryByRole("link", { name: /^More$/ })).not.toBeInTheDocument();
   });
 
   it("shows Club Admin on desktop navigation and in More for authorised members", () => {

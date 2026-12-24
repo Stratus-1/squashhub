@@ -2,6 +2,7 @@ import { Home, Calendar, Wine, Trophy, CalendarDays, Wallet, User, Menu } from "
 import { NavLink } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useClubContext } from "@/contexts/ClubContext";
+import { useMyClub } from "@/hooks/use-club";
 import { useSidebarFlags } from "@/hooks/use-sidebar-flags";
 import { isRiversideMemberPilot } from "@/lib/member-pilot";
 
@@ -13,7 +14,9 @@ const baseNavItems = [
 ];
 
 export function BottomNav() {
-  const { club } = useClubContext();
+  const { club: contextClub } = useClubContext();
+  const { data: clubData } = useMyClub();
+  const club = clubData?.club || contextClub;
   const { honestyBarEnabled, bookingsEnabled, eventsEnabled } = useSidebarFlags();
 
   const isAssociation = (club as any)?.tenant_type === "association";

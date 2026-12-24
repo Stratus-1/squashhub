@@ -5538,6 +5538,13 @@
       "when": 1798060152803,
       "tag": "0790_event_invitations_member_inspection",
       "breakpoints": true
+    },
+    {
+      "idx": 791,
+      "version": "7",
+      "when": 1798091310109,
+      "tag": "0791_year_end_joiner_single_membership_fee",
+      "breakpoints": true
     }
   ]
 }

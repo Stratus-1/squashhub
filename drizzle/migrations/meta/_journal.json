@@ -5594,6 +5594,13 @@
       "when": 1798121819348,
       "tag": "0798_tournament_fee_rule_setup_permission",
       "breakpoints": true
+    },
+    {
+      "idx": 799,
+      "version": "7",
+      "when": 1798126677688,
+      "tag": "0799_hide_deleted_unsent_invoice_ledger_lines",
+      "breakpoints": true
     }
   ]
 }

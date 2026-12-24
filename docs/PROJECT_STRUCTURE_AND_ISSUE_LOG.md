@@ -1460,6 +1460,12 @@ using validated callback parameters. Never create or require one whitelist entry
 
 ## 4. Issue log
 
+### 24 Dec 2026 — Hide deleted unsent invoices from GL
+- Symptom: CSIR renewal invoices deleted before sending still appeared as struck-through GL lines.
+- Finding: the audit display returned every deletion; the deleted CSIR batch contains 104 unsent/unpaid invoices.
+- Fix: retain every audit record but suppress proven unsent/unpaid invoice deletions in `club_ledger_audit_trail`; the trigger captures invoice state before removal, and historical batch deletions use the exact club/actor/transaction timestamp. Live ledger and member balances are untouched.
+- Guard: isolated PostgreSQL regression checks cover unsent, sent, paid, partial, unrelated and historical deletions, audit preservation and cross-club denial. Signed-in CSIR All GL Entries check confirms all 208 deleted lines for the 104 invoices are absent; the underlying 208 audit rows remain. No bookings, payments or live ledger lines changed.
+
 ### 16 Dec 2026 — Renewal generation count labels
 - Symptom: “Generate invoices (5)” looked like five invoices when five fee categories were selected.
 - Finding: the button displayed the selected fee-item count, not the estimated invoice count.

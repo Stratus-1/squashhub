@@ -5545,6 +5545,13 @@
       "when": 1798091310109,
       "tag": "0791_year_end_joiner_single_membership_fee",
       "breakpoints": true
+    },
+    {
+      "idx": 792,
+      "version": "7",
+      "when": 1798091595871,
+      "tag": "0792_year_end_joiner_registration_only",
+      "breakpoints": true
     }
   ]
 }

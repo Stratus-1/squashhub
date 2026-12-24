@@ -2,9 +2,11 @@
  * Shared membership pro-rata rules.
  *
  * Club rule:
- *  - Joining within ONE MONTH of the renewal date → charge the FULL annual fee,
- *    and that payment covers the upcoming fee year (member is not billed again
- *    at the next renewal).
+ *  - Joining within ONE MONTH of the renewal date (owner, 24 Dec 2026) → NO
+ *    membership fee at joining, only the once-off registration fee. The fee
+ *    for the upcoming fee year is the club's normal renewal invoice: issued by
+ *    the database at approval when the club has already invoiced its other
+ *    members, otherwise with everyone else.
  *  - Joining earlier than one month before renewal → charge pro-rata for the
  *    whole months remaining until the renewal date; the member is invoiced
  *    again at the next renewal.
@@ -12,7 +14,7 @@
  * Months are CALENDAR months (owner, 11 Nov 2026): the join month counts in
  * full and the renewal month starts the new fee year. With a 1 January
  * renewal, any November join pays 2 months (Nov + Dec) and any December join
- * pays the full year covering the next season.
+ * pays only the registration fee and gets the new year's renewal invoice.
  */
 
 export interface ProRataResult {
@@ -27,8 +29,13 @@ export interface ProRataResult {
    * belongs to the season starting at the upcoming renewal.
    */
   seasonYear: number;
-  /** True when the full fee was charged because the join is close to renewal. */
+  /** True when the full annual fee is charged (pro-rata switched off). */
   fullFee: boolean;
+  /**
+   * True when the join is in the final month before renewal: nothing is
+   * charged for membership now; the upcoming year's renewal invoice covers it.
+   */
+  invoicedAtRenewal?: boolean;
 }
 
 /** Date of the next renewal on/after `from`. */
@@ -72,10 +79,10 @@ export function computeJoinFee(
     return { amount: 0, monthsCharged: 0, seasonYear: currentSeasonYear, fullFee: false };
   }
 
-  // Within a month of renewal → full fee that covers the fee year starting at
-  // the upcoming renewal (so that renewal invoice is skipped for them).
+  // Within a month of renewal → no membership fee at joining; the member is
+  // invoiced for the fee year starting at the upcoming renewal like everyone else.
   if (months <= 1) {
-    return { amount: annualFee, monthsCharged: 12, seasonYear: upcomingSeasonYear, fullFee: true };
+    return { amount: 0, monthsCharged: 0, seasonYear: upcomingSeasonYear, fullFee: false, invoicedAtRenewal: true };
   }
 
   // Pro-rata disabled → full fee for the fee year currently running; the member

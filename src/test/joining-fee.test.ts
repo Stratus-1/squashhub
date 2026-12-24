@@ -41,11 +41,21 @@ describe("decideJoiningClubFee", () => {
     expect(d.raise).toBe(false);
   });
 
-  it("charges the full annual fee within one month of renewal", () => {
+  // Owner rule (Willem, 24 Dec 2026): a joiner in the last month pays only the
+  // registration fee; next year's invoice is the club's normal renewal invoice.
+  it("raises no membership fee within one month of renewal, only the registration fee", () => {
     const d = decideJoiningClubFee({ ...base, joinedAt: "2026-12-15T00:00:00Z" });
+    expect(d.raise).toBe(false);
+    expect(d.amount).toBe(0);
+    expect(d.registrationOnly).toBe(true);
+    expect(d.seasonYear).toBe(2027);
+  });
+
+  it("keeps a November joiner on the pro-rata fee, not registration only", () => {
+    const d = decideJoiningClubFee({ ...base, joinedAt: "2026-11-20T00:00:00Z" });
     expect(d.raise).toBe(true);
-    expect(d.amount).toBe(1800);
-    expect(d.fullFee).toBe(true);
+    expect(d.amount).toBe(300);
+    expect(d.registrationOnly).toBeFalsy();
   });
 
   it("charges the full annual fee when the category has pro-rata switched off", () => {
@@ -57,7 +67,8 @@ describe("decideJoiningClubFee", () => {
 });
 
 // Pro-rata counts calendar months (owner, 11 Nov 2026): the join month counts
-// in full; one month or less before renewal = full fee for the next season.
+// in full; one month or less before renewal = no membership fee at joining
+// (owner, 24 Dec 2026), the new year's renewal invoice covers it.
 describe("computeJoinFee calendar months (renewal 1 Jan, R1,200/year)", () => {
   const at = (m: number, d: number, h = 0) => computeJoinFee(1200, 1, 1, true, new Date(2026, m - 1, d, h));
 
@@ -68,9 +79,9 @@ describe("computeJoinFee calendar months (renewal 1 Jan, R1,200/year)", () => {
     expect(at(11, 1, 0).monthsCharged).toBe(2);
   });
 
-  it("charges the full year covering the next season for any December join", () => {
+  it("charges no membership fee at joining for any December join; the 2027 invoice covers it", () => {
     for (const d of [1, 2, 15, 31]) {
-      expect(at(12, d)).toEqual({ amount: 1200, monthsCharged: 12, seasonYear: 2027, fullFee: true });
+      expect(at(12, d)).toEqual({ amount: 0, monthsCharged: 0, seasonYear: 2027, fullFee: false, invoicedAtRenewal: true });
     }
   });
 
@@ -81,7 +92,7 @@ describe("computeJoinFee calendar months (renewal 1 Jan, R1,200/year)", () => {
 
   it("counts months up to a 1 March renewal", () => {
     expect(computeJoinFee(1200, 3, 1, true, new Date(2026, 10, 15))).toMatchObject({ monthsCharged: 4, amount: 400, seasonYear: 2026 });
-    expect(computeJoinFee(1200, 3, 1, true, new Date(2027, 1, 10))).toMatchObject({ fullFee: true, seasonYear: 2027 });
+    expect(computeJoinFee(1200, 3, 1, true, new Date(2027, 1, 10))).toMatchObject({ amount: 0, invoicedAtRenewal: true, seasonYear: 2027 });
   });
 
   it("charges the full current-year fee when joining just after renewal", () => {

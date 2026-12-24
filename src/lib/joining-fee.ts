@@ -28,6 +28,12 @@ export interface JoiningClubFeeDecision {
   seasonYear: number;
   fullFee: boolean;
   proRated: boolean;
+  /**
+   * Joined in the final month before renewal (owner, 24 Dec 2026): no club
+   * fee now, only the once-off registration fee; the new year's membership
+   * invoice is the club's normal renewal invoice.
+   */
+  registrationOnly?: boolean;
 }
 
 /** Pure decision — kept separate so the charging rule is directly testable. */
@@ -52,6 +58,7 @@ export function decideJoiningClubFee(opts: {
   const proRate = opts.proRate ?? true;
   const from = opts.joinedAt ? new Date(opts.joinedAt) : (opts.now ?? new Date());
   const calc = computeJoinFee(annualFee, opts.dueMonth || 1, opts.dueDay || 1, proRate, from);
+  if (calc.invoicedAtRenewal) return { ...none, seasonYear: calc.seasonYear, registrationOnly: true };
   if (!(calc.amount > 0)) return none;
   return {
     raise: true,
@@ -69,7 +76,7 @@ export function joiningClubFeeLabel(category: JoiningFeeCategory, d: JoiningClub
   const suffix = !proRate
     ? ""
     : d.fullFee
-      ? " — Full year (covers next season)"
+      ? " — Full year"
       : ` — Pro-rated ${d.monthsCharged} month${d.monthsCharged === 1 ? "" : "s"}`;
   return `Club Membership (${category.name})${suffix}`;
 }
@@ -111,21 +118,25 @@ export async function ensureJoiningClubFee(
     hasExistingClubFee: (existing || []).length > 0,
     billingExempt: member.billing_exempt,
   });
-  if (!decision.raise) return { raised: false, amount: 0 };
+  if (!decision.raise && !decision.registrationOnly) return { raised: false, amount: 0 };
 
-  const { error } = await fromExt("club_member_fee_payments").insert({
-    club_member_id: clubMemberId,
-    fee_type: "club",
-    fee_label: joiningClubFeeLabel(category, decision),
-    amount: decision.amount,
-    paid: false,
-    season_year: decision.seasonYear,
-  });
-  if (error) throw error;
+  let total = 0;
+  if (decision.raise) {
+    const { error } = await fromExt("club_member_fee_payments").insert({
+      club_member_id: clubMemberId,
+      fee_type: "club",
+      fee_label: joiningClubFeeLabel(category, decision),
+      amount: decision.amount,
+      paid: false,
+      season_year: decision.seasonYear,
+    });
+    if (error) throw error;
+    total = decision.amount;
+  }
 
   // Once-off registration fee(s): only for genuinely new members, i.e. the
-  // same moment their first club fee is raised, and never twice.
-  let total = decision.amount;
+  // same moment their first club fee is raised (or, in the final month before
+  // renewal, on its own), and never twice.
   const [{ data: regFees }, { data: existingReg }] = await Promise.all([
     fromExt("national_body_fees")
       .select("body_name, abbreviation, fee_annual, active")
@@ -151,5 +162,5 @@ export async function ensureJoiningClubFee(
       total += rows.reduce((s: number, r: any) => s + r.amount, 0);
     }
   }
-  return { raised: true, amount: total };
+  return { raised: total > 0, amount: total };
 }

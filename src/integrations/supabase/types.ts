@@ -27045,6 +27045,10 @@ export type Database = {
         Args: { _pass_id: string; _test_email?: string }
         Returns: number
       }
+      _year_end_joiner_issue_invoice: {
+        Args: { _member_id: string }
+        Returns: string
+      }
       accept_tournament_invite: {
         Args: {
           p_accept: boolean

@@ -653,10 +653,10 @@ export function MemberOnboardingWizard({
       const calc = computeJoinFee(selectedCategory.annual_fee, dueMonth, dueDay, catProRate);
       const suffix = !catProRate
         ? ""
-        : calc.fullFee
-          ? " — Full year (covers next season)"
-          : ` — Pro-rated ${calc.monthsCharged} month${calc.monthsCharged === 1 ? "" : "s"}`;
-      items.push({
+        : ` — Pro-rated ${calc.monthsCharged} month${calc.monthsCharged === 1 ? "" : "s"}`;
+      // Joining in the final month before renewal: only the registration fee
+      // now; the new year's membership invoice follows (owner, 24 Dec 2026).
+      if (calc.amount > 0) items.push({
         label: `Club Membership (${selectedCategory.name})${suffix}`,
         amount: calc.amount,
         type: "club",
@@ -690,6 +690,14 @@ export function MemberOnboardingWizard({
   }, [selectedCategory, playsLeague, leagueAssocs, leagueSelections, nationalFees, dueMonth, dueDay, isExistingMember]);
 
   const totalFees = feeBreakdown.reduce((sum, f) => sum + f.amount, 0);
+
+  // Final month before renewal: the membership fee is not charged at joining.
+  const renewalInvoiceNote = useMemo(() => {
+    if (!selectedCategory || isExistingMember) return null;
+    const calc = computeJoinFee(selectedCategory.annual_fee, dueMonth, dueDay, (selectedCategory as any).pro_rate ?? true);
+    if (!calc.invoicedAtRenewal) return null;
+    return `Your ${calc.seasonYear} membership fee (${money(selectedCategory.annual_fee)}) is not charged now. It is invoiced separately with the club's ${calc.seasonYear} membership invoices.`;
+  }, [selectedCategory, isExistingMember, dueMonth, dueDay]);
 
   const progress = ((step + 1) / STEPS.length) * 100;
 
@@ -1422,6 +1430,9 @@ export function MemberOnboardingWizard({
                           <p className="text-muted-foreground">Payable once you're signed in to your account.</p>
                         </div>
                       )}
+                      {!categoryLocked && renewalInvoiceNote && (
+                        <p className="mt-1 text-[12px] text-muted-foreground" data-testid="join-renewal-invoice-note">{renewalInvoiceNote}</p>
+                      )}
                       {categoryLocked && (
                         <p className="text-[10px] text-muted-foreground mt-0.5">
                           Your membership category was set up by your club. Contact the club if it needs to change.
@@ -1581,6 +1592,7 @@ export function MemberOnboardingWizard({
                         <span>Total Billable</span>
                         <span className="font-mono text-primary">{money(totalFees)}</span>
                       </div>
+                      {renewalInvoiceNote && <p className="text-[11px] text-muted-foreground">{renewalInvoiceNote}</p>}
                     </Card>
                     <Card className="p-3 bg-primary/5 border-primary/20 space-y-1.5">
                       <p className="text-xs font-semibold text-foreground">

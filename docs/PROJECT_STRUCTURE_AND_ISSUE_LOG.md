@@ -1,3 +1,7 @@
+## 2026-12-24 — Riverside event actions visible during member inspection
+- Invited-event rows show Confirm attendance and open-event rows show Join group, with compact right-hand controls. Member inspection shows disabled controls and explains that only the member can respond; existing reply/join functions and destinations remain unchanged.
+- Focused tests cover ordinary replies/joining and disabled inspection actions. No event invitations or attendance changed.
+
 ## 2026-12-22 — Android account display handover sent
 - Willem requested Android account information/transactions like PWA, green/red amounts and running balances. Read current MyAccount statement calculations and presentation, then sent Daniel the display requirements and same-member/club verification checks via Willem’s Slack. Slack returned ok=true, message 1797923083.318989.
 - Clarified internal debt-positive calculation versus member-facing green +credit/red −owing, full-history calculation before month filtering, newest-first display and existing accounting/permission authority. No PWA, database or native code changed; Android implementation, release and phone comparison await Daniel.

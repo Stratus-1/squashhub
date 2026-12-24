@@ -52,7 +52,7 @@ describe("Coming up for you and At the club", () => {
     const club = within(screen.getByRole("region", { name: "At the club" }));
     expect(club.queryByText("Club night")).toBeNull();
     expect(club.getByText("Are you going?")).toBeVisible();
-    fireEvent.click(club.getByRole("button", { name: "Yes, I’m going to Socials" }));
+    fireEvent.click(club.getByRole("button", { name: "Confirm attendance for Socials" }));
     fireEvent.click(club.getByRole("button", { name: "No, I can’t go to Socials" }));
     expect(vi.mocked(data.reply).mock.calls.map(([to, status]) => [to.event_id, status])).toEqual([["e1", "confirmed"], ["e1", "declined"]]);
     expect(row("Away day").queryByRole("button")).toBeNull();
@@ -81,12 +81,29 @@ describe("Coming up for you and At the club", () => {
   it("offers open events and tournaments, but an administrator looking on cannot join for the member", () => {
     const data = home({ openEvents: [{ id: "o1", title: "Ladder", description: null, date: "2027-01-02", start_time: "08:00:00" }], openTournaments: [champ({})] });
     const { rerender } = show(<AtTheClub data={data} eventsEnabled />);
-    fireEvent.click(screen.getByRole("button", { name: "Join Ladder" }));
+    fireEvent.click(screen.getByRole("button", { name: "Join group for Ladder" }));
     expect(data.join).toHaveBeenCalledWith("o1");
     expect(screen.getByText("Tournament. Enter by Fri 8 Jan")).toBeVisible();
     expect(screen.getByRole("link", { name: "Enter Handicap" })).toHaveAttribute("href", "/club-champs/t1");
     rerender(<MemoryRouter><AtTheClub data={data} eventsEnabled readOnly /></MemoryRouter>);
-    expect(screen.queryByRole("button", { name: "Join Ladder" })).toBeNull();
+    const joinButton = screen.getByRole("button", { name: "Join group for Ladder" });
+    expect(joinButton).toBeDisabled();
+    vi.mocked(data.join).mockClear();
+    fireEvent.click(joinButton);
+    expect(data.join).not.toHaveBeenCalled();
+  });
+
+  it("shows attendance actions during member inspection without allowing replies", () => {
+    const data = home({ invitations: [event({ can_reply: false })] });
+    show(<AtTheClub data={data} eventsEnabled readOnly />);
+    const confirm = screen.getByRole("button", { name: "Confirm attendance for Socials" });
+    const decline = screen.getByRole("button", { name: "No, I can’t go to Socials" });
+    expect(confirm).toBeDisabled();
+    expect(decline).toBeDisabled();
+    fireEvent.click(confirm);
+    fireEvent.click(decline);
+    expect(data.reply).not.toHaveBeenCalled();
+    expect(screen.getByText("Only the member being viewed can respond or join a group.")).toBeVisible();
   });
 
   it("only offers tournaments that take entries now", () => {

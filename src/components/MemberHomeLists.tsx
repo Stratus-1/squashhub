@@ -76,15 +76,15 @@ export function AtTheClub({ data, eventsEnabled, readOnly }: { data: MemberHomeD
   const invited = (event: HomeInvitation): HomeRow => {
     const row = eventRow(event, data.clubId, data.memberId);
     if (event.status === "declined") return { ...row, actions: hide(row) };
-    return event.can_reply ? { ...row, actions: <>
-      <button type="button" disabled={data.busy} onClick={() => data.reply(event, "confirmed")} aria-label={`Yes, I’m going to ${event.title}`}>Yes</button>
-      <button type="button" disabled={data.busy} onClick={() => data.reply(event, "declined")} aria-label={`No, I can’t go to ${event.title}`}>No</button>
+    return event.can_reply || readOnly ? { ...row, actions: <>
+      <button type="button" className="member-pilot-event-answer" disabled={data.busy || readOnly || !event.can_reply} onClick={() => data.reply(event, "confirmed")} aria-label={`Confirm attendance for ${event.title}`}>Confirm attendance</button>
+      <button type="button" disabled={data.busy || readOnly || !event.can_reply} onClick={() => data.reply(event, "declined")} aria-label={`No, I can’t go to ${event.title}`}>No</button>
     </> } : row;
   };
   const rows = inDateOrder<HomeRow>([
     ...data.invitations.filter((event) => event.status !== "confirmed").map(invited),
-    ...data.openEvents.map((event) => ({ ...openEventRow(event), actions: readOnly ? undefined :
-      <button type="button" disabled={data.busy} onClick={() => data.join(event.id)} aria-label={`Join ${event.title}`}>Join</button> })),
+    ...data.openEvents.map((event) => ({ ...openEventRow(event), actions:
+      <button type="button" className="member-pilot-event-answer" disabled={data.busy || readOnly} onClick={() => data.join(event.id)} aria-label={`Join group for ${event.title}`}>Join group</button> })),
     ...data.openTournaments.map((champ) => {
       const row = tournamentRow(champ, southernAfricaToday());
       return { ...row, actions: <><Link to={row.to} aria-label={`Enter ${row.title}`}>Enter</Link>{hide(row)}</> };
@@ -94,6 +94,7 @@ export function AtTheClub({ data, eventsEnabled, readOnly }: { data: MemberHomeD
   return (
     <section aria-labelledby="member-pilot-at-the-club">
       <h2 id="member-pilot-at-the-club">At the club</h2>
+      {readOnly && rows.length > 0 && <p className="member-pilot-soft-line">Only the member being viewed can respond or join a group.</p>}
       {data.failed ? <p className="member-pilot-soft-line" role="alert">Could not load everything at the club. Please try again.</p>
         : asks ? <p className="member-pilot-soft-line">Are you going?</p>
         : rows.length === 0 && !data.loading && <p className="member-pilot-soft-line">Nothing else needs your answer.</p>}

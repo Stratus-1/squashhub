@@ -946,6 +946,8 @@ body:has(.admin-contrast) [role="dialog"] {
   text-decoration: none;
 }
 .member-pilot-answers > :disabled { opacity: .5; }
+.member-pilot-answers:has(.member-pilot-event-answer) { flex-direction: column; width: 108px; }
+.member-pilot-answers:has(.member-pilot-event-answer) > button { padding: 8px; font-size: .85rem; line-height: 1.2; }
 .member-pilot-nothing-on { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 4px; }
 .member-pilot-nothing-on p { margin: 0; color: hsl(var(--muted-foreground)); }
 .member-pilot-text-link { display: flex; width: fit-content; align-items: center; min-height: 44px; padding: 0; color: hsl(var(--primary)); background: none; border: 0; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }

@@ -36,7 +36,7 @@ import { isRiversideMemberPilot } from "@/lib/member-pilot";
 import { bookForCandidates, bookingLimitsApply, resolveBookingParty } from "@/lib/bookings/book-for";
 import { bookingDaysAhead, isWithinBookingWindow } from "@/lib/bookings/booking-window";
 import { clubForMember, dailyBookingLimitApplies, memberLightFeePerHour, membershipTypeBlock } from "@/lib/bookings/category-rules";
-import { lightFeePerSlot as lightFeeAmountPerSlot } from "@/lib/bookings/light-fee-display";
+import { isSlotInProgress, lightFeePerSlot as lightFeeAmountPerSlot } from "@/lib/bookings/light-fee-display";
 import { useMemberBookingRules } from "@/hooks/use-booking-category-rules";
 import { canWatchSlot, dayFromSearch, watchForBooking, type SlotWatch } from "@/lib/bookings/slot-watch";
 import { bookingActivityKind, bookingLightFeePayer, eventSettingsForBooking, newBookingPartnerDefaults, bookingLightSplitForPartner, eventBookingLabel } from "@/lib/bookings/booking-presentation";
@@ -470,6 +470,7 @@ export default function Bookings() {
   const rawSlot = Number((myClub as any)?.booking_slot_minutes);
   const slotMinutes: 30 | 40 | 45 | 60 = (rawSlot === 60 ? 60 : rawSlot === 40 ? 40 : rawSlot === 45 ? 45 : 30);
   const quickBooking = !!bookingDialog && isQuickBooking(format(selectedDate, "yyyy-MM-dd"), bookingDialog.time, slotMinutes);
+  const bookingSlotInProgress = !!bookingDialog && isSlotInProgress(format(selectedDate, "yyyy-MM-dd"), bookingDialog.time, slotMinutes);
   const maxPeakPerDay = Math.max(1, Number((myClub as any)?.max_peak_bookings_per_day ?? 1));
   const maxBookingsPerDay = Math.max(1, Number((myClub as any)?.max_bookings_per_day ?? 4));
   const dynamicTimeSlots = useMemo(
@@ -2639,6 +2640,7 @@ export default function Bookings() {
                         <motion.div
                           whileTap={isPastSlot && !booking ? undefined : { scale: 0.97 }}
                           data-member-pilot-slot={booking ? "booked" : isPastSlot ? "past" : "free"}
+                          data-testid={!booking && !isPastSlot ? `booking-open-slot-${courtId}-${time}` : undefined}
                           className={cn(
                             "relative h-10 min-w-0 overflow-hidden rounded-lg flex items-center justify-center text-xs transition-all border",
                             isPastSlot && !booking
@@ -3437,7 +3439,9 @@ export default function Bookings() {
                   <Label className="text-xs font-semibold">Lights go on automatically</Label>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
                     {lightFeePerHour > 0
-                      ? `Lights turn on when your booking starts · ${money(lightFeePerSlot)} per ${slotMinutes}-minute slot`
+                      ? bookingSlotInProgress
+                        ? "This slot has already started · pro-rata light fee for the minutes used"
+                        : `Lights turn on when your booking starts · ${money(lightFeePerSlot)} per ${slotMinutes}-minute slot`
                       : "Lights turn on when your booking starts"}
                   </p>
                 </div>
@@ -3691,10 +3695,16 @@ export default function Bookings() {
                   </div>
                   <p className="text-[10px] text-muted-foreground">
                     {displayedLightFeeSplit === "shared"
-                      ? "Each player pays half at their own membership rate."
+                      ? bookingSlotInProgress
+                        ? "Each player pays half of the pro-rata fee for minutes used at their own membership rate."
+                        : "Each player pays half at their own membership rate."
                       : bookingDialog.playerMode !== "member" || !bookingDialog.opponentId
-                        ? "You pay the full light fee. Select a member partner to share light fees."
-                      : "Full light fee will be deducted from your account at your membership type's rate"}
+                        ? bookingSlotInProgress
+                          ? "You pay the pro-rata light fee for minutes used. Select a member partner to share light fees."
+                          : "You pay the full light fee. Select a member partner to share light fees."
+                        : bookingSlotInProgress
+                          ? "The pro-rata light fee for minutes used will be deducted from your account at your membership type's rate"
+                          : "Full light fee will be deducted from your account at your membership type's rate"}
                   </p>
                 </div>
               )}
@@ -3705,7 +3715,9 @@ export default function Bookings() {
               {bookingDialog.lightsOn && lightFeePerHour > 0 && (
                 <div className="rounded-xl bg-accent/10 border border-accent/30 p-3 text-xs">
                   <span className="font-semibold">💡 Your light fee:</span>{" "}
-                  {money(lightFeePerSlot)} per {slotMinutes}-minute slot — charged for actual usage; if split, each player pays half at his own rate
+                  {bookingSlotInProgress
+                    ? `Pro rata for the minutes used, based on the normal ${slotMinutes}-minute slot fee of ${money(lightFeePerSlot)}; if split, each player pays half at his own rate`
+                    : `${money(lightFeePerSlot)} per ${slotMinutes}-minute slot — charged for actual usage; if split, each player pays half at his own rate`}
                 </div>
               )}
 

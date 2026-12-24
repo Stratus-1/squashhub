@@ -7073,3 +7073,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 24 Dec 2026 — "not authorised" on Complete setup & continue
 - Cause: `champ_set_entry_fee_basis` required club admin or finance, while creating/editing the tournament needs only `champs.setup`; an organiser with the setup right was refused and each press left an empty tournament.
 - Fix: migration 0798 also accepts `champs.setup` (audit unchanged; posting charges keeps finance checks); `persistStepTournament` removes a newly created tournament when a later step fails. Three empty "Riverside UI" shells removed.
+
+### 24 Dec 2026 — Allocate players pre-fills Selected individual members
+- Owner reported that Step-by-Step players already selected/allocated in setup were absent from Manage Tournament → Invite / Inform players → Selected individual members.
+- The first invitation audience now starts with the saved `answers.picks` member ids (including selected-but-unplaced players, excluding `removedPicks`). An already-saved invitation audience remains authoritative, so explicit organiser choices are not overwritten. No entry, pairing, invitation send, payment or permission behaviour changed.
+- Live data check: Riverside UI (`a50c84dd-fd53-4ec1-9225-055e717377d1`) had 16 allocated players, all invitable, and no saved invitation audience. Signed-in browser check opened that real tournament, chose Selected individual members and confirmed 16 listed players / "Will reach 16 members"; nothing was sent or saved. 25 focused invitation tests pass. Build OK. No Android Player change.

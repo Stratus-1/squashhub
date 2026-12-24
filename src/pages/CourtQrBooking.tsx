@@ -14,6 +14,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { BookingMessageChoices } from "@/components/BookingMessageChoices";
 import { courtSlotMinutes, isQuickBooking, quickBookingChoices, type MessageChoices, type MessageOptions } from "@/lib/bookings/message-choices";
 import { closedDayReason, counterBookingDates, openCourtSlots, type CounterDay } from "@/lib/bookings/counter-bookings";
+import { isSlotInProgress } from "@/lib/bookings/light-fee-display";
 
 type Session = { token: string; name: string; hasLogin: boolean; daysAhead: number; today: string };
 type Partner = { id: string; display_name: string };
@@ -138,6 +139,11 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
   const [partner, setPartner] = useState<Partner | null>(null);
   const [shareLightFees, setShareLightFees] = useState(true);
   const [messageChoices, setMessageChoices] = useState<MessageChoices | null>(null);
+  const [displayNow, setDisplayNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setDisplayNow(new Date()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
   const messageOptions = useQuery({ queryKey: ["court-qr-message-options", token], queryFn: async () => { const { data, error } = await rpcExt("booking_message_options", { _club: null, _qr_token: token }); if (error) throw error; return data as MessageOptions; }, retry: false });
   const pickPartner = (member: Partner) => { setPartner(member); setShareLightFees(true); };
   const [busy, setBusy] = useState(false);
@@ -181,6 +187,8 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
     enabled: !!date,
   });
   const slotMinutes = courtSlotMinutes((day.data?.courts ?? []).flatMap(c => (c.slots ?? []).map(s => s.startTime)));
+  const startedSlotExplanation = "This slot has already started. Light fees are pro rata for the minutes used, based on the normal per-slot rate.";
+  const pickedSlotStarted = !!picked && isSlotInProgress(date, picked.time, slotMinutes, displayNow);
   const quickBooking = !!picked && date === pickedDay && isQuickBooking(date, picked.time, slotMinutes);
   const refresh = () => Promise.all([
     qc.invalidateQueries({ queryKey: ["court-qr-mine"] }),
@@ -222,7 +230,11 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
     const sharing = !!partner && shareLightFees;
     setAsk({
       title: `Book ${courtName} on ${dayLabel(bookDate)} at ${time}${who}?`,
-      body: sharing ? "The booking is in your name. Each player pays half the light fees at their own membership rate." : "The booking is in your name. You pay the full light fee at your membership rate.",
+      body: [
+        isSlotInProgress(bookDate, time, slotMinutes) ? startedSlotExplanation : "",
+        sharing ? "The booking is in your name. Each player pays half the light fees at their own membership rate." : isSlotInProgress(bookDate, time, slotMinutes) ? "The booking is in your name. You pay the pro-rata light fee at your membership rate." : "The booking is in your name. You pay the full light fee at your membership rate.",
+        day.data?.account?.freeLights ? "Your free court-light allowance still applies." : "",
+      ].filter(Boolean).join(" "),
       confirm: "Confirm booking",
       run: async () => {
         setBusy(true);
@@ -389,6 +401,7 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
           pickedOpen ? (
             <div className="space-y-2 rounded-md border border-accent/60 bg-accent/10 p-3">
               <p className="text-sm">You chose <span className="font-semibold">{pickedCourt!.name} at {picked.time}</span> {pickedDay === session.today ? "today" : `on ${dayLabel(pickedDay)}`}. <span className="font-semibold">It is not booked yet</span> — press the button below to book it.</p>
+              {pickedSlotStarted && <p className="text-sm font-semibold text-accent">{startedSlotExplanation}{day.data.account?.freeLights ? " Your free court-light allowance still applies." : ""}</p>}
               <Button className="w-full" disabled={busy} onClick={() => book(pickedCourt!.courtId, pickedCourt!.name, picked.time)}>Book {pickedCourt!.name} at {picked.time}</Button>
             </div>
           ) : (

@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { fromExt } from "@/lib/supabase-ext";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -186,15 +185,22 @@ export function PendingApplicationsPanel({ clubId, staffOnly = false, canApprove
     if (!canApprove || !p || !categoryId) return;
     setBusyId(p.id);
     try {
-      const { error } = await fromExt("club_members")
-        .update({ fee_category_id: categoryId })
-        .eq("id", p.id);
+      const { data: savedCategory, error } = await supabase.rpc("set_membership_application_category", {
+        _member_id: p.id,
+        _category_id: categoryId,
+      });
       if (error) {
         toast.error(error.message);
         return;
       }
+      if (savedCategory !== categoryId) {
+        toast.error("The membership category could not be saved. Please try again.");
+        return;
+      }
       setCategoryFor(null);
       await review({ ...p, fee_category_id: categoryId }, true);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not approve the application. Please try again.");
     } finally {
       setBusyId(null);
     }
@@ -288,7 +294,7 @@ export function PendingApplicationsPanel({ clubId, staffOnly = false, canApprove
           </DialogHeader>
           <p className="text-[12px] text-muted-foreground">
             {categoryFor?.name || "This applicant"} hasn't picked a membership category. Choose one to approve
-            them — the pro-rata club fee is added to their account.
+            them. Joining and renewal fees follow the club's rules; full payment is not required for ordinary membership approval.
           </p>
           <Select value={categoryId} onValueChange={setCategoryId}>
             <SelectTrigger className="h-8 text-[12px]">

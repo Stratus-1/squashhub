@@ -32828,6 +32828,10 @@ export type Database = {
         Args: { _amount: number; _club_id: string; _club_member_id?: string }
         Returns: Json
       }
+      set_membership_application_category: {
+        Args: { _category_id: string; _member_id: string }
+        Returns: string
+      }
       set_my_bar_pin: {
         Args: {
           _club_member_id: string

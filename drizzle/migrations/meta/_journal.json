@@ -5566,6 +5566,13 @@
       "when": 1798091977828,
       "tag": "0794_membership_application_source_read",
       "breakpoints": true
+    },
+    {
+      "idx": 795,
+      "version": "7",
+      "when": 1798092686257,
+      "tag": "0795_membership_approver_category_save",
+      "breakpoints": true
     }
   ]
 }

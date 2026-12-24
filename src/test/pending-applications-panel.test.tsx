@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PendingApplicationsPanel } from "@/components/club-admin/PendingApplicationsPanel";
+vi.mock("@/components/ui/select", () => ({
+ Select: ({ value, onValueChange, children }: any) => <select value={value} onChange={(e) => onValueChange(e.target.value)}><option value="">Select category</option>{children}</select>,
+ SelectTrigger: () => null, SelectValue: () => null,
+ SelectContent: ({ children }: any) => <>{children}</>,
+ SelectItem: ({ value, children }: any) => <option value={value}>{children}</option>,
+}));
 const mock = vi.hoisted(() => ({ rows: [] as any[], error: null as any, rpc: vi.fn(), update: vi.fn(), fee: vi.fn() }));
 vi.mock("@/hooks/use-club", () => ({ useFeeCategories: () => ({ data: [{ id: "scholar", name: "Scholar", active: true, annual_fee: 1045 }] }) }));
 vi.mock("@/lib/joining-fee", () => ({ ensureJoiningClubFee: mock.fee }));
@@ -30,5 +36,23 @@ describe("pending memberships remain visible without approval authority", () => 
  });
  it("states when there genuinely are no pending applications",async () => {
   mock.rows=[];show(true);await screen.findByText("No pending membership applications.");
+ });
+ it("saves the selected category through the approver writer before fees and approval",async () => {
+  mock.rpc.mockImplementation(async (name: string) => ({data: name === "set_membership_application_category" ? "scholar" : null, error:null}));
+  mock.fee.mockResolvedValue({raised:false,amount:0});
+  show(true);await screen.findByText("Cayden Kock");fireEvent.click(screen.getByRole("button",{name:"Approve"}));
+  fireEvent.change(screen.getByRole("combobox"),{target:{value:"scholar"}});
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button",{name:"Approve"}));
+  await waitFor(() => expect(mock.rpc).toHaveBeenCalledWith("review_membership_application",{_member_id:"cayden",_approve:true}));
+  expect(mock.rpc.mock.calls[0]).toEqual(["set_membership_application_category",{_member_id:"cayden",_category_id:"scholar"}]);
+  expect(mock.fee).toHaveBeenCalledWith("cayden",expect.objectContaining({id:"scholar"}));
+ });
+ it.each([{data:null,error:{message:"Not authorised"}},{data:null,error:null}])("never charges or approves when the category was not saved (%j)",async (result) => {
+  mock.rpc.mockResolvedValue(result);show(true);await screen.findByText("Cayden Kock");fireEvent.click(screen.getByRole("button",{name:"Approve"}));
+  fireEvent.change(screen.getByRole("combobox"),{target:{value:"scholar"}});
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button",{name:"Approve"}));
+  await waitFor(() => expect(mock.rpc).toHaveBeenCalledTimes(1));
+  expect(mock.rpc).toHaveBeenCalledWith("set_membership_application_category",{_member_id:"cayden",_category_id:"scholar"});
+  expect(mock.fee).not.toHaveBeenCalled();expect(screen.getByRole("dialog")).toBeTruthy();
  });
 });

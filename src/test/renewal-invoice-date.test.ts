@@ -41,7 +41,7 @@ describe("payment due date after the renewal date (owner rule, 14 Dec 2026)", ()
 
 describe("an invoice does not affect the member account until its due date", () => {
   const inv = { id: "a", paid: false, amount: 2580, invoice_issued_at: "2026-12-14T08:00:00Z", invoice_due_date: "2027-01-31" };
-  it("is left out before and on the due date, and counts from the day after", () => {
+  it("is excluded before the due date and counts from the due date", () => {
     expect(notYetDueInvoices([inv], "2026-12-20")).toHaveLength(1);
     expect(notYetDueInvoices([inv], "2027-01-30")).toHaveLength(1);
     expect(notYetDueInvoices([inv], "2027-01-31")).toHaveLength(0);
@@ -67,11 +67,14 @@ suite("renewal invoices post to the ledger on their renewal date", () => {
       CREATE TABLE club_members(id uuid PRIMARY KEY, club_id uuid, fee_category_id uuid);
       CREATE TABLE member_fee_categories(id uuid, club_id uuid, name text, annual_fee numeric, monthly_fee numeric);
       CREATE TABLE audit_events(club_id uuid, actor_label text, action text, entity_type text, entity_id uuid, reason text, before_data jsonb, after_data jsonb);
-      CREATE TABLE club_member_fee_payments(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), club_member_id uuid, fee_type text, fee_label text, amount numeric, paid boolean DEFAULT false, is_pass_through boolean DEFAULT false, invoice_number text, invoice_issued_at timestamptz, invoice_due_date date, recurring_rate_applied_at timestamptz);
+      CREATE TABLE club_member_fee_payments(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), club_member_id uuid, fee_type text, fee_label text, amount numeric, paid boolean DEFAULT false, is_pass_through boolean DEFAULT false, invoice_number text, invoice_issued_at timestamptz, invoice_due_date date, invoice_renewal_date date, recurring_rate_applied_at timestamptz);
       CREATE TABLE club_journal_entries(club_id uuid, club_member_id uuid, fee_payment_id uuid, account public.gl_account, debit numeric, credit numeric, description text, journal_ref uuid, created_at timestamptz NOT NULL DEFAULT now());
       INSERT INTO club_members(id, club_id) VALUES('${member}','${club}');
     `);
     await sql.unsafe(readFileSync("drizzle/migrations/0656_renewal_invoices_dated_on_renewal_date.sql", "utf8"));
+    const renewalDates = readFileSync("drizzle/migrations/0688_membership_renewal_date_and_payment_due_date.sql", "utf8");
+    await sql.unsafe(renewalDates.slice(renewalDates.indexOf("DO $$", renewalDates.indexOf("-- The club\'s books")), renewalDates.indexOf("  -- Player app:")) + "END $$;");
+    await sql.unsafe(readFileSync("drizzle/migrations/0796_renewal_account_post_on_generation.sql", "utf8"));
     await sql.unsafe(`
       CREATE TRIGGER trg_journal_fee_assessment AFTER INSERT ON club_member_fee_payments FOR EACH ROW EXECUTE FUNCTION journal_fee_assessment();
       CREATE TRIGGER trg_journal_fee_issued AFTER UPDATE OF invoice_issued_at ON club_member_fee_payments FOR EACH ROW EXECUTE FUNCTION journal_fee_issued();
@@ -83,14 +86,26 @@ suite("renewal invoices post to the ledger on their renewal date", () => {
   const today = async () => (await sql`SELECT (now() AT TIME ZONE 'Africa/Johannesburg')::date::text AS d`)[0].d;
   const nextJan = async () => (await sql`SELECT make_date(extract(year FROM now() AT TIME ZONE 'Africa/Johannesburg')::int + 1, 1, 1)::text AS d`)[0].d;
 
-  it("a renewal invoice issued before 1 January is entered on 1 January, in the next financial year", async () => {
+  it("a generated renewal posts immediately dated 1 January and later emailing does not duplicate it", async () => {
     const jan = await nextJan();
-    const [f] = await sql`INSERT INTO club_member_fee_payments(club_member_id, fee_type, fee_label, amount, invoice_due_date) VALUES(${member}, 'renewal', 'Renewal Fees — Premium', 2580, ${jan}) RETURNING id`;
-    expect(await dates(f.id)).toEqual([]);
+    const [f] = await sql`INSERT INTO club_member_fee_payments(club_member_id, fee_type, fee_label, amount, invoice_due_date, invoice_number) VALUES(${member}, 'renewal', 'Renewal Fees — Premium', 2580, ${jan}, 'INV-NEW') RETURNING id`;
+    expect(await dates(f.id)).toEqual([jan]);
+    expect((await sql`SELECT invoice_issued_at FROM club_member_fee_payments WHERE id=${f.id}`)[0].invoice_issued_at).not.toBeNull();
     await sql`UPDATE club_member_fee_payments SET invoice_issued_at = now() WHERE id = ${f.id}`;
     expect(await dates(f.id)).toEqual([jan]);
     const [t] = await sql`SELECT sum(debit) dr, sum(credit) cr FROM club_journal_entries WHERE fee_payment_id = ${f.id}`;
     expect([Number(t.dr), Number(t.cr)]).toEqual([2580, 2580]);
+    expect(await sql`SELECT 1 FROM club_journal_entries WHERE fee_payment_id=${f.id}`).toHaveLength(2);
+  });
+
+  it("generation dates the debit on renewal, not the later payment due date", async () => {
+    const jan = await nextJan();
+    const due = jan.slice(0, 8) + "31";
+    const [f] = await sql`INSERT INTO club_member_fee_payments(club_member_id, fee_type, fee_label, amount, invoice_number, invoice_renewal_date, invoice_due_date)
+      VALUES(${member}, 'renewal', 'Renewal Fees — Scholar', 1045, 'INV-SCHOLAR', ${jan}, ${due}) RETURNING id, invoice_issued_at, invoice_due_date`;
+    expect(await dates(f.id)).toEqual([jan]);
+    expect(notYetDueInvoices([{ paid: false, amount: 1045, invoice_issued_at: f.invoice_issued_at.toISOString(), invoice_due_date: due }], jan)).toHaveLength(1);
+    expect(notYetDueInvoices([{ paid: false, amount: 1045, invoice_issued_at: f.invoice_issued_at.toISOString(), invoice_due_date: due }], due)).toHaveLength(0);
   });
 
   it("a renewal invoice issued after its renewal date keeps the day it was issued", async () => {

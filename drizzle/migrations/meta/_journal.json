@@ -5573,6 +5573,13 @@
       "when": 1798092686257,
       "tag": "0795_membership_approver_category_save",
       "breakpoints": true
+    },
+    {
+      "idx": 796,
+      "version": "7",
+      "when": 1798096297891,
+      "tag": "0796_renewal_account_post_on_generation",
+      "breakpoints": true
     }
   ]
 }

@@ -6980,3 +6980,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Moved the Riverside pilot Help & support entry to More. It opens the existing global help sheet through a UI event; only the floating trigger is hidden at Riverside. Other clubs and the assistant/support behaviour are unchanged.
 
 - 2026-12-23 — "Could not load your event invitations" on the home page while viewing as another member: `my_event_invitations` refused everyone except the member's own login and Super Admin, so a club admin or Members-view holder using view-as got an error. Migration 0790 lets member inspectors read that profile's own-club invitations read-only (never other clubs, never reply); test in `src/test/player-event-invitations-db.test.ts`.
+
+## 24 December 2026 — Owner-approved Louis Kock fee correction
+- Data-only correction at Uitsig: removed the erroneous auto-seeded R2,580 2026 Club – Premium fee and its two assessment journal lines; deletion audit retains the original entries. The valid paid R2,580 2027 fee and R80 registration remainder are preserved.
+- Owner chose 1 January 2027 income recognition: balanced December deferral and January release through custom Liability “Membership income received in advance”; original EFT receipt and bank dates unchanged. Both choices recorded in audit_events. No general fee-seeding logic, member approval, payment flow, UI or Android contract changed; the cause of the duplicate remains uninvestigated.

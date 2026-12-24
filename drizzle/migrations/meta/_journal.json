@@ -5587,6 +5587,13 @@
       "when": 1798104780017,
       "tag": "0797_recurring_first_payment_once",
       "breakpoints": true
+    },
+    {
+      "idx": 798,
+      "version": "7",
+      "when": 1798121819348,
+      "tag": "0798_tournament_fee_rule_setup_permission",
+      "breakpoints": true
     }
   ]
 }

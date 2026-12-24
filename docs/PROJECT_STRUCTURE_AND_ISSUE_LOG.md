@@ -7069,3 +7069,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Basics now has a Tournament dates area for start/end and a separate Entry window (optional) area for Entries open/close. Entry dates share one row on wider screens and one bordered group on smaller screens; a short note explains that the closing date cannot precede the opening date.
 - All field IDs, values, minimum-date constraints, validation messages, saved answers and tournament behaviour remain unchanged. No database, fixture, invitation, notification or native Player change.
 - Verified in the signed-in Riverside preview at desktop and 390px phone widths: Entries open/close share a desktop row inside their own panel, remain together on phone, and 24–25 December 2026 entry dates are accepted with a 26 December tournament start. The check used a new local draft and created or saved no tournament. Build OK. Existing tournament test files have unrelated missing AuthProvider/QueryClient/MemoryRouter setup failures and were not changed.
+
+### 24 Dec 2026 — "not authorised" on Complete setup & continue
+- Cause: `champ_set_entry_fee_basis` required club admin or finance, while creating/editing the tournament needs only `champs.setup`; an organiser with the setup right was refused and each press left an empty tournament.
+- Fix: migration 0798 also accepts `champs.setup` (audit unchanged; posting charges keeps finance checks); `persistStepTournament` removes a newly created tournament when a later step fails. Three empty "Riverside UI" shells removed.

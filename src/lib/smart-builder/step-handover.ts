@@ -305,6 +305,9 @@ export async function persistStepTournament(i: CreateInput): Promise<string> {
     if (error) throw error;
     tid = data.id as string;
   }
+  // A new tournament that cannot be completed is removed again, so a refused step never
+  // leaves an empty copy behind for each press of "Complete setup".
+  try {
   if (i.feeBasis && i.feeBasis.basis) {
     // Audited server setter; never touches posted charges.
     const { data: cur } = await fromExt("tournaments").select("entry_fee_basis, entry_fee_mixed_rule, entry_fee_tiers").eq("id", tid).maybeSingle();
@@ -375,6 +378,10 @@ export async function persistStepTournament(i: CreateInput): Promise<string> {
       if (!i.existingId) await fromExt("tournaments").delete().eq("id", tid);
       throw error;
     }
+  }
+  } catch (e) {
+    if (!i.existingId && tid) await fromExt("tournaments").delete().eq("id", tid);
+    throw e;
   }
   return tid!;
 }

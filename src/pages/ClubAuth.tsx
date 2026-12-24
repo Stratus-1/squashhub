@@ -1025,9 +1025,9 @@ export default function ClubAuth() {
       } catch { /* ignore */ }
 
       const { getClubSubdomain } = await import("@/lib/subdomain");
-      const { getTenantAwareAuthRedirect } = await import("@/lib/site");
+      const { getGoogleSignInCallback } = await import("@/lib/site");
       const sub = getClubSubdomain();
-      const callback = new URL(getTenantAwareAuthRedirect("/auth/callback"));
+      const callback = new URL(getGoogleSignInCallback("/auth/callback"));
       if (sub && !callback.searchParams.has("tenant")) callback.searchParams.set("tenant", sub);
       if (sub) callback.searchParams.set("club", sub);
       const { error } = await supabase.auth.signInWithOAuth({

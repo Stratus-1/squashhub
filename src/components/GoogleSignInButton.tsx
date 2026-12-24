@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { getTenantAwareAuthRedirect } from "@/lib/site";
+import { getGoogleSignInCallback } from "@/lib/site";
 import { toast } from "sonner";
 import { getClubSubdomain } from "@/lib/subdomain";
 
@@ -32,7 +32,7 @@ export function GoogleSignInButton({ label = "Continue with Google", className, 
       // Production domains are served from Vercel, which cannot proxy the
       // Lovable /~oauth broker (404). Use backend-direct Google OAuth via the
       // production root allowlist; index.html bounces back to the subdomain.
-      const callback = new URL(getTenantAwareAuthRedirect("/auth/callback"));
+      const callback = new URL(getGoogleSignInCallback("/auth/callback"));
       if (sub && !callback.searchParams.has("tenant")) callback.searchParams.set("tenant", sub);
       if (sub) callback.searchParams.set("club", sub);
       if (redirectPath?.startsWith("/") && !redirectPath.startsWith("//")) callback.searchParams.set("redirectTo", redirectPath);

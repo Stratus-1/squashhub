@@ -1,0 +1,145 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { fromExt } from "@/lib/supabase-ext";
+import { useEventInvitations, useEventReply } from "@/hooks/use-event-invitations";
+import { useLeagueWeekAvailability } from "@/hooks/use-league-week-availability";
+import { southernAfricaMinutes, southernAfricaToday, tournamentTakesEntries, type HomeInvitation, type OpenHomeEvent, type OpenHomeTournament } from "@/lib/member-pilot";
+import { ownEventInvitations } from "@/lib/events/dashboard-visibility";
+import { isCurrentTournament } from "@/lib/tournaments/lifecycle";
+import type { ReminderMatch } from "@/lib/tournaments/booking-reminder";
+
+type Row = Record<string, any>;
+const orThrow = <T,>({ data, error }: { data: T | null; error: unknown }) => {
+  if (error) throw error;
+  return (data || []) as T;
+};
+const ids = (values: unknown[]) => [...new Set(values.filter(Boolean))] as string[];
+const named = async (table: string, wanted: string[]) =>
+  new Map((wanted.length ? orThrow<Row[]>(await fromExt(table).select("id, name").in("id", wanted)) : []).map((row) => [row.id, row.name as string]));
+const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+/**
+ * What the member Home's two lists need beyond what the dashboard already loads. It reads the same tables as the
+ * Courts, Events and Tournaments pages, and saves answers through the same server functions as those pages.
+ */
+export function useMemberHome({ clubId, memberId, matches, events, tournaments, leagues }: {
+  clubId: string; memberId: string | null; matches: ReminderMatch[]; events: boolean; tournaments: boolean; leagues: boolean;
+}) {
+  const qc = useQueryClient();
+  const today = southernAfricaToday();
+
+  // useMyBookings has only the member's own bookings, not the ones where they are the partner.
+  const { data: partnerBookings, isLoading: bookingsLoading } = useQuery({
+    queryKey: ["my-bookings", "as-partner", memberId, clubId, today],
+    queryFn: async () => {
+      const rows = orThrow<Row[]>(await supabase.from("bookings").select("id, date, start_time, end_time, court_id, club_member_id")
+        .eq("club_id", clubId).eq("status", "active").eq("opponent_member_id", memberId!).gte("date", today).order("date").order("start_time"));
+      const [names, courts] = await Promise.all([
+        named("club_members", ids(rows.map((row) => row.club_member_id))),
+        named("courts", ids(rows.map((row) => row.court_id))),
+      ]);
+      return rows.filter((row) => row.club_member_id !== memberId)
+        .map((row) => ({ ...row, booked_by_partner: true, opponent_name: names.get(row.club_member_id), court_name: courts.get(row.court_id) }) as Row);
+    },
+    enabled: !!memberId,
+  });
+
+  // Who a tournament game is against, in which tournament and on which court.
+  const matchKey = matches.map((match) => match.id).join(",");
+  const { data: matchInfo } = useQuery({
+    queryKey: ["member-home-match-info", memberId, matchKey],
+    queryFn: async () => {
+      const against = (match: Row) => [match.player_a_member_id, match.partner_a_member_id].includes(memberId)
+        ? [match.player_b_member_id, match.partner_b_member_id] : [match.player_a_member_id, match.partner_a_member_id];
+      const rows = matches as Row[];
+      const [players, champs, courts] = await Promise.all([
+        named("club_members", ids(rows.flatMap(against))),
+        named("club_champs", ids(rows.map((row) => row.champ_id))),
+        named("courts", ids(rows.map((row) => row.court_id))),
+      ]);
+      return new Map(rows.map((row) => [row.id as string, {
+        opponent: against(row).map((id) => players.get(id)).filter(Boolean).join(" & "), tournament: champs.get(row.champ_id), court: courts.get(row.court_id),
+      }]));
+    },
+    enabled: !!memberId && matches.length > 0,
+  });
+
+  const invitations = useEventInvitations({ memberId, refresh: true, enabled: events });
+
+  // Events anyone may join. Someone who was invited, joined or left has a row of their own and isn't asked again.
+  const openEvents = useQuery({
+    queryKey: ["club-event-my-rsvps", "open-events", memberId, clubId, today],
+    queryFn: async () => {
+      const open = orThrow<Row[]>(await fromExt("club_events").select("id, title, description, start_time, start_date, recurrence")
+        .eq("club_id", clubId).eq("status", "active").eq("allow_self_join", true));
+      if (!open.length) return [];
+      const eventIds = open.map((event) => event.id);
+      const [days, mine] = await Promise.all([
+        fromExt("club_event_instances").select("event_id, instance_date, status").in("event_id", eventIds).gte("instance_date", today).order("instance_date").then(orThrow<Row[]>),
+        fromExt("club_event_rsvps").select("event_id").eq("club_member_id", memberId!).in("event_id", eventIds).then(orThrow<Row[]>),
+      ]);
+      const answered = new Set(mine.map((row) => row.event_id));
+      const toCome = (date: string, start: string) => date > today || (date === today && minutes(start) > southernAfricaMinutes());
+      return open.filter((event) => !answered.has(event.id)).flatMap((event): OpenHomeEvent[] => {
+        const own = days.filter((day) => day.event_id === event.id);
+        const date = own.find((day) => day.status === "scheduled" && toCome(day.instance_date, event.start_time))?.instance_date
+          ?? (event.recurrence === "once" && !own.length && toCome(event.start_date, event.start_time) ? event.start_date : null);
+        return date ? [{ id: event.id, title: event.title, description: event.description, date, start_time: event.start_time }] : [];
+      });
+    },
+    enabled: events && !!memberId,
+  });
+
+  const openTournaments = useQuery({
+    queryKey: ["member-home-open-tournaments", clubId, memberId],
+    queryFn: async () => {
+      const champs = orThrow<OpenHomeTournament[]>(await fromExt("club_champs")
+        .select("id, name, status, start_date, end_date, entries_locked, registration_mode, registration_opens_at, registration_closes_at").eq("club_id", clubId))
+        .filter((champ) => isCurrentTournament(champ) && tournamentTakesEntries(champ));
+      if (!champs.length) return [];
+      const mine = `club_member_id.eq.${memberId},partner_member_id.eq.${memberId}`;
+      const champIds = champs.map((champ) => champ.id);
+      const [registrations, entries] = await Promise.all([
+        fromExt("club_champs_registrations").select("champ_id, status").in("champ_id", champIds).or(mine).then(orThrow<Row[]>),
+        fromExt("club_champs_entries").select("champ_id").in("champ_id", champIds).or(mine).then(orThrow<Row[]>),
+      ]);
+      const inIt = new Set([...registrations.filter((row) => row.status !== "cancelled"), ...entries].map((row) => row.champ_id));
+      return champs.filter((champ) => !inIt.has(champ.id));
+    },
+    enabled: tournaments && !!memberId,
+  });
+
+  const reply = useEventReply(memberId);
+  // Same function as "Join group" on the Events page: the server checks that the event is open and the member is theirs.
+  const join = useMutation({
+    mutationFn: async (eventId: string) => {
+      const { error } = await supabase.rpc("join_club_event", { _event_id: eventId, _club_member_id: memberId });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      for (const key of ["player-event-invitations", "club-event-my-rsvps", "club-event-rsvps-data", "club-event-rsvp-counts"]) qc.invalidateQueries({ queryKey: [key] });
+      toast.success("You're in — see you there!");
+    },
+    onError: (error: Error) => toast.error(error?.message || "Could not join this event"),
+  });
+  const league = useLeagueWeekAvailability(leagues);
+
+  return {
+    clubId, memberId,
+    partnerBookings: partnerBookings || [],
+    matchInfo,
+    invitations: ownEventInvitations((invitations.data || []) as HomeInvitation[], memberId),
+    openEvents: openEvents.data || [],
+    openTournaments: openTournaments.data || [],
+    /** Nothing may be called empty before it has loaded. */
+    loading: bookingsLoading || [invitations, openEvents, openTournaments].some((query) => query.isLoading),
+    failed: [invitations, openEvents, openTournaments].some((query) => query.isError),
+    busy: reply.isPending || join.isPending || league.respond.isPending,
+    reply: (event: HomeInvitation, status: "confirmed" | "declined") => reply.mutate({ event_id: event.event_id, instance_id: event.instance_id, status }),
+    join: (eventId: string) => join.mutate(eventId),
+    league: league.asked ? { from: league.weekStartStr, to: league.weekEndStr, answer: league.status ?? null, save: league.respond.mutate } : null,
+  };
+}
+
+export type MemberHomeData = ReturnType<typeof useMemberHome>;

@@ -9,8 +9,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { HomeNotice } from "@/components/MemberHomeNotices";
 
-export function ClubControlNotice({ clubId, editable = true }: { clubId: string; editable?: boolean }) {
+/** `notice` shows the club's note as one of the member Home's short notices, without the editing. */
+export function ClubControlNotice({ clubId, editable: canEdit = true, notice: asNotice = false }: { clubId: string; editable?: boolean; notice?: boolean }) {
+  const editable = canEdit && !asNotice;
   const { user } = useAuth();
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -64,12 +67,16 @@ export function ClubControlNotice({ clubId, editable = true }: { clubId: string;
     } catch (error) { toast.error(error instanceof Error ? error.message : "Could not save the club note. Please try again."); }
     finally { setBusy(false); }
   };
+  const until = active && new Date(active.expires_at).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+  if (asNotice) return active && <HomeNotice id={`club-note:${active.expires_at}`} priority={active.stop_bookings ? 1.5 : 3}
+    title={active.stop_bookings ? "No new court bookings for now" : "Club notice"}
+    detail={`${active.message} ${active.stop_bookings ? "Existing bookings are unchanged. " : ""}(Until ${until})`} />;
   return <>
     {active && <div role="status" data-testid="club-control-note" className="rounded-md border border-primary/40 bg-primary/10 p-2 text-[12px] leading-snug">
       <p className="font-semibold">Club notice</p>
       <p className="whitespace-pre-wrap break-words">{active.message}</p>
       {active.stop_bookings && <p className="mt-1 font-semibold">New court bookings are temporarily unavailable. Existing bookings are unchanged.</p>}
-      <p className="mt-1 text-[11px] text-muted-foreground">Until {new Date(active.expires_at).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false })}</p>
+      <p className="mt-1 text-[11px] text-muted-foreground">Until {until}</p>
     </div>}
     {editable && permission.data && <Button variant="outline" size="sm" className="h-7 text-xs" onClick={edit}>{active ? "Edit club note" : "Add temporary note"}</Button>}
     {editable && permission.data && <Dialog open={open} onOpenChange={setOpen}><DialogContent><DialogHeader><DialogTitle>Temporary Club Controls note</DialogTitle><DialogDescription>Explain maintenance or repairs to your club's members.</DialogDescription></DialogHeader>

@@ -1,15 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { resolveAge, checkAgeGate } from "@/lib/member-age";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { checkDoorLocation } from "@/lib/door-location-message";
-import { AlertTriangle, DoorOpen, Loader2, MapPin, Power, ShieldCheck, Zap } from "lucide-react";
+import { AlertTriangle, ChevronDown, DoorOpen, Loader2, MapPin, Power, ShieldCheck, Zap } from "lucide-react";
 import { useOfflineDevices } from "@/hooks/use-offline-devices";
 import { offlineDeviceWarnings, mainDoorOffline, androidBluetoothPrompt } from "@/lib/offline-devices";
 import { ANDROID_PLAYER_URL } from "@/lib/android-player";
 import { ClubControlNotice } from "@/components/ClubControlNotice";
+import { HomeNotice } from "@/components/MemberHomeNotices";
 import { toast } from "sonner";
 import { offerBleRetry } from "@/lib/ble-retry-toast";
 import { cn } from "@/lib/utils";
@@ -44,8 +45,11 @@ import {
  * court lights only appeared inside a live booking banner, and mobile and
  * desktop drew the same devices in different orders. Both dashboards now
  * render this one component.
+ *
+ * `menu` is the member pilot's top-bar version: one control is a single button,
+ * more than one is a drop-down.
  */
-export function DashboardDeviceControls({ className, compact = false }: { className?: string; compact?: boolean }) {
+export function DashboardDeviceControls({ className, compact = false, menu = false }: { className?: string; compact?: boolean; menu?: boolean }) {
   const { data: clubData } = useMyClub();
   const clubId = (clubData?.club as { id?: string } | undefined)?.id;
 
@@ -56,10 +60,7 @@ export function DashboardDeviceControls({ className, compact = false }: { classN
   const gate = useMemberAccessGate();
   const isClubAdmin = useIsClubAdmin();
   const { data: offline } = useOfflineDevices(clubId);
-  const { data: offlineSecrets } = useClubSecrets(clubId);
-  const offlineWarnings = offlineDeviceWarnings(offline, !!(offlineSecrets as any)?.ble_fallback_enabled);
   const doorOffline = mainDoorOffline(offline);
-  const androidPrompt = androidBluetoothPrompt(offline);
   const doorLocationEnabled = accessControlOn && (door.proximity.active || (devices || []).some(
     (device) => device.enabled && device.category === "access" && device.geofence_enabled &&
       device.geofence_latitude != null && device.geofence_longitude != null,
@@ -90,6 +91,11 @@ export function DashboardDeviceControls({ className, compact = false }: { classN
   // (server: member_access_blocked). Arrears-only suspension is left to the
   // club's configured blocks (e.g. the door check in useDoorControl).
   if (gate.membershipBlocked && !isClubAdmin) {
+    if (menu) return (
+      <DeviceMenu label="Door">
+        <p>Your membership is suspended, so club doors, lights and other controls are unavailable. Please contact the club committee.</p>
+      </DeviceMenu>
+    );
     return (
       <section className={cn("space-y-2", className)} aria-label="Club controls">
         <div className="flex items-center gap-1.5">
@@ -104,6 +110,32 @@ export function DashboardDeviceControls({ className, compact = false }: { classN
     );
   }
 
+  const rowsIn = (slug: DeviceCategory) => slug === "lights"
+    ? []
+    : enabledIn(slug).filter((device) => {
+        if (slug !== "access" || !door.available) return true;
+        return !/^main\s+door$/i.test(device.name.trim());
+      });
+
+  if (menu) {
+    const showMainDoor = accessControlOn && door.available;
+    const devicesShown = visibleGroups.flatMap((group) => rowsIn(group.slug));
+    const pill = devicesShown.length + (showMainDoor ? 1 : 0) === 1;
+    const controls = <>
+      {showMainDoor && <DoorRow door={door} compact pill={pill} offline={doorOffline} />}
+      {devicesShown.map((device) => <DeviceRow key={device.id} device={device} clubId={clubId} compact pill={pill} />)}
+    </>;
+    if (pill) return <div className="member-pilot-doors">{controls}</div>;
+    if (devicesShown.length === 0) return null;
+    return (
+      <DeviceMenu label={showMainDoor || devicesShown.some((device) => device.category === "access") ? "Door" : "Controls"}>
+        {controls}
+        {courtLightsOn && <p>Lights follow your booking.</p>}
+        <ClubControlNotice clubId={clubId} />
+      </DeviceMenu>
+    );
+  }
+
   return (
     <section className={cn("space-y-3", className)} aria-label="Club controls">
       <div className="flex items-center gap-1.5">
@@ -111,35 +143,14 @@ export function DashboardDeviceControls({ className, compact = false }: { classN
         <h2 className="text-sm font-semibold font-heading">Club Controls</h2>
       </div>
 
-      {offlineWarnings.length > 0 && (
-        <div role="alert" data-testid="device-offline-warning"
-          className="flex items-start gap-2 rounded-md border border-destructive/60 bg-destructive/10 p-2 text-[12px] leading-snug text-foreground">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
-          <div className="space-y-0.5">
-            {androidPrompt && (
-              <p data-testid="device-offline-android-prompt" className="font-semibold">
-                {androidPrompt}{" "}
-                <a href={ANDROID_PLAYER_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
-                  Get the Android app
-                </a>
-              </p>
-            )}
-            {offlineWarnings.map((w) => <p key={w}>{w}</p>)}
-          </div>
-        </div>
-      )}
+      <DeviceOfflineWarning clubId={clubId} />
 
       <ClubControlNotice clubId={clubId} />
 
       <div className={compact ? "flex flex-wrap items-start gap-x-2 gap-y-2" : "space-y-3"}>
       {visibleGroups.map((group) => {
         const Icon = group.icon;
-        const rows = group.slug === "lights"
-          ? []
-          : enabledIn(group.slug).filter((device) => {
-              if (group.slug !== "access" || !door.available) return true;
-              return !/^main\s+door$/i.test(device.name.trim());
-            });
+        const rows = rowsIn(group.slug);
         return (
           <div key={group.slug} className={cn("space-y-1.5", compact && (group.slug === "lights" ? "order-last basis-full" : "contents"))}>
             <div className={cn("flex items-center gap-1.5", compact && group.slug !== "lights" && "sr-only")}>
@@ -176,12 +187,78 @@ export function DashboardDeviceControls({ className, compact = false }: { classN
   );
 }
 
+/**
+ * Says which club devices have lost their connection; nothing when all are fine.
+ * `notice` shows it as one of the member Home's short notices.
+ */
+export function DeviceOfflineWarning({ clubId, notice = false }: { clubId: string; notice?: boolean }) {
+  const { data: offline } = useOfflineDevices(clubId);
+  const { data: offlineSecrets } = useClubSecrets(clubId);
+  const offlineWarnings = offlineDeviceWarnings(offline, !!(offlineSecrets as any)?.ble_fallback_enabled);
+  const androidPrompt = androidBluetoothPrompt(offline);
+  if (offlineWarnings.length === 0) return null;
+  if (notice) return (
+    <HomeNotice id={`offline:${(offline ?? []).map((device) => `${device.label}@${device.offline_since}`).sort().join()}`} priority={2} problem
+      title={(offline ?? []).length === 1 ? `${offline![0].is_main_door ? "Main door" : offline![0].label} not connected` : `${offlineWarnings.length} devices not connected`}
+      detail={[...offlineWarnings, androidPrompt].filter(Boolean).join(" ")}>
+      {androidPrompt && <a href={ANDROID_PLAYER_URL} target="_blank" rel="noopener noreferrer" aria-label="Get the Android app">Get app</a>}
+    </HomeNotice>
+  );
+  return (
+    <div role="alert" data-testid="device-offline-warning"
+      className="flex items-start gap-2 rounded-md border border-destructive/60 bg-destructive/10 p-2 text-[12px] leading-snug text-foreground">
+      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+      <div className="space-y-0.5">
+        {androidPrompt && (
+          <p data-testid="device-offline-android-prompt" className="font-semibold">
+            {androidPrompt}{" "}
+            <a href={ANDROID_PLAYER_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+              Get the Android app
+            </a>
+          </p>
+        )}
+        {offlineWarnings.map((w) => <p key={w}>{w}</p>)}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The rows stay mounted while the list is closed: they watch for a member
+ * arriving at a door, so a closed list must never unmount them.
+ */
+function DeviceMenu({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const id = useId();
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const escape = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); button.current?.focus(); } };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+  return (
+    <div className="member-pilot-doors" ref={box}>
+      <button type="button" ref={button} className="member-pilot-door" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+        <DoorOpen aria-hidden />{label}<ChevronDown aria-hidden />
+      </button>
+      <div id={id} className="member-pilot-door-list" hidden={!open}>{children}</div>
+    </div>
+  );
+}
+
 /** Main clubhouse door — geofence state, auto-unlock, admin remote override. */
-function DoorRow({ door, compact, offline = false }: { door: DoorControl; compact: boolean; offline?: boolean }) {
+function DoorRow({ door, compact, pill = false, offline = false }: { door: DoorControl; compact: boolean; pill?: boolean; offline?: boolean }) {
   const { proximity, nearDoor, adminOverride, loading, club } = door;
 
   if (compact) return (
-    <CompactDeviceButton name="Main door" action="Open" busy={loading} icon={DoorOpen} prominentDoor offline={offline}
+    <CompactDeviceButton name="Main door" action="Open" busy={loading} icon={DoorOpen} prominentDoor pill={pill} offline={offline}
       onActivate={() => door.openDoor("manual")} />
   );
 
@@ -256,7 +333,7 @@ function DoorRow({ door, compact, offline = false }: { door: DoorControl; compac
  * (it closes the relay momentarily). Using a switch for a pulse device would
  * show an "on" state that isn't real a second later.
  */
-function DeviceRow({ device, clubId, compact }: { device: ClubDevice; clubId: string; compact: boolean }) {
+function DeviceRow({ device, clubId, compact, pill = false }: { device: ClubDevice; clubId: string; compact: boolean; pill?: boolean }) {
   const control = useDeviceControl(clubId);
   const [optimistic, setOptimistic] = useState<boolean | null>(null);
   const [bleBusy, setBleBusy] = useState(false);
@@ -462,7 +539,7 @@ function DeviceRow({ device, clubId, compact }: { device: ClubDevice; clubId: st
   if (compact) {
     const action = isPulse ? (device.category === "access" ? "Open" : "Trigger") : state ? "Turn Off" : "Turn On";
     return <CompactDeviceButton name={device.name} action={action} busy={busy} icon={Icon}
-      prominentDoor={isPulse && device.category === "access"}
+      prominentDoor={isPulse && device.category === "access"} pill={pill}
       error={device.last_error || (compactUnavailable ? "Unavailable" : null)} isOn={isPulse ? undefined : state}
       onActivate={() => run(isPulse ? "pulse" : state ? "off" : "on")} />;
   }
@@ -550,9 +627,9 @@ function DeviceRow({ device, clubId, compact }: { device: ClubDevice; clubId: st
  * grey = unreachable); momentary devices flash green briefly on success and
  * then return to rest — a door is never "on".
  */
-function CompactDeviceButton({ name, action, busy, icon: Icon, error, isOn, prominentDoor = false, offline = false, onActivate }: {
+function CompactDeviceButton({ name, action, busy, icon: Icon, error, isOn, prominentDoor = false, pill = false, offline = false, onActivate }: {
   name: string; action: string; busy: boolean; icon: typeof DoorOpen;
-  error?: string | null; isOn?: boolean; prominentDoor?: boolean; offline?: boolean; onActivate: () => Promise<void | boolean>;
+  error?: string | null; isOn?: boolean; prominentDoor?: boolean; pill?: boolean; offline?: boolean; onActivate: () => Promise<void | boolean>;
 }) {
   const [pressing, setPressing] = useState(false);
   const [justSucceeded, setJustSucceeded] = useState(false);
@@ -615,7 +692,9 @@ function CompactDeviceButton({ name, action, busy, icon: Icon, error, isOn, prom
           : isToggle
             ? <Power className="h-5 w-5" />
             : <Icon className={prominentDoor ? "h-7 w-7" : "h-5 w-5"} />}
-        <span className="member-device-inline-label hidden">{action}<span>{name}</span></span>
+        {pill
+          ? <span>{prominentDoor ? "Door" : name}</span>
+          : <span className="member-device-inline-label hidden">{isToggle ? (isOn ? "Turn off" : "Turn on") : action}<span>{name}</span></span>}
       </Button>
       <span className={cn("member-device-name w-full text-center font-medium leading-tight text-foreground", prominentDoor ? "text-xs" : "text-[11px]")}>
         {name}

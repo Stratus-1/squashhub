@@ -29,12 +29,8 @@ interface TenantOption {
 
 const LEVEL_ORDER: OrgLevel[] = ["club", "association", "provincial", "zone", "national"];
 
-/**
- * Shows a dropdown when the current user has membership at multiple tenants
- * (e.g. their home club + a league association). Switches by navigating to
- * the tenant's subdomain.
- */
-export function TenantSwitcher() {
+/** The places this person can switch to: their clubs and associations, or every club for a platform admin. */
+export function useWorkspaces() {
   const { user } = useAuth();
   const { club: currentClub, subdomain: currentSubdomain } = useClubContext();
   const [search, setSearch] = useState("");
@@ -123,8 +119,6 @@ export function TenantSwitcher() {
     );
   }, [tenants, search]);
 
-  if (tenants.length < 2 && !isPlatformAdmin) return null;
-
   const isPreviewHost = () =>
     typeof window !== "undefined" &&
     (
@@ -151,6 +145,18 @@ export function TenantSwitcher() {
       window.location.href = "https://squashhub.co.za/admin";
     }
   };
+
+  return { tenants, filtered, search, setSearch, isPlatformAdmin, currentClub, currentSubdomain, goToTenant, goToSuperAdmin };
+}
+
+/**
+ * Shows a dropdown when the current user has membership at multiple tenants
+ * (e.g. their home club + a league association). Switches by navigating to
+ * the tenant's subdomain.
+ */
+export function TenantSwitcher() {
+  const { tenants, filtered, search, setSearch, isPlatformAdmin, currentClub, currentSubdomain, goToTenant, goToSuperAdmin } = useWorkspaces();
+  if (tenants.length < 2 && !isPlatformAdmin) return null;
 
   const activeName = currentClub?.name || "Switch tenant";
   const activeLevel = tenants.find((t) => t.id === currentClub?.id)?.level ?? orgLevel(currentClub?.tenant_type);

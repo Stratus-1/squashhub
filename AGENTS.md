@@ -64,6 +64,7 @@
 ## Done checklist
 Boundaries preserved; invariants tested; web/PWA/native impact stated; retries safe; migrations + types synced; `ARCHITECTURE.md` updated for boundary changes.
 
+- The member Home is phone first: at most two short notices above the courts, each hidden in one tap, and nothing cut off by the bottom bar; add prompts as `<HomeNotice>` and read the rules in `src/components/MemberHomeNotices.tsx` first; why: over 90% of use is members on phones, where the first screen belongs to the courts.
 - Menu prefs apply after permission filtering (never grant access).
 - Dense tournament views use the display-only `TournamentInteractiveViewer`, gated by per-club `club_beta_features` rows set from Super Admin, never migration-seeded; why: one zoom behaviour, safe pilots.
 - Clean RR tracks drag-scroll (mouse pointer capture, native touch), excluding controls; why: navigation must never mutate data or block standings actions.

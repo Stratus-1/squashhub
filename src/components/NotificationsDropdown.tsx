@@ -43,9 +43,11 @@ const iconMap: Record<string, typeof Bell> = {
 export function NotificationsDropdown({
   triggerClassName,
   triggerVariant = "ghost",
+  icon: TriggerIcon = Bell,
 }: {
   triggerClassName?: string;
   triggerVariant?: ComponentProps<typeof Button>["variant"];
+  icon?: typeof Bell;
 }) {
   const { user } = useAuth();
   const { activeMember, linkedMembers } = useMemberContext();
@@ -168,7 +170,7 @@ export function NotificationsDropdown({
           )}
           aria-label="Open notifications"
         >
-          <Bell className="w-5 h-5" />
+          <TriggerIcon className="w-5 h-5" />
           {hasUnread && <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-accent" />}
         </Button>
       </PopoverTrigger>

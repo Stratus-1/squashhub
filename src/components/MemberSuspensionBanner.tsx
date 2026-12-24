@@ -1,7 +1,8 @@
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { AlertOctagon, AlertTriangle, CreditCard } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { HomeNotice } from "@/components/MemberHomeNotices";
 import { useMemberAccessGate } from "@/hooks/use-member-access-gate";
 
 /**
@@ -9,14 +10,22 @@ import { useMemberAccessGate } from "@/hooks/use-member-access-gate";
  * arrears (warning) or fully suspended. Suspended members lose access to
  * bookings, doors, leagues, challenges, events, and the bar — but can still
  * log in, view their account, and pay to restore access.
+ * `notice` shows it as one of the member Home's short notices; hidden, it is back the next day.
  */
-export function MemberSuspensionBanner() {
+export function MemberSuspensionBanner({ notice = false }: { notice?: boolean }) {
   const gate = useMemberAccessGate();
   const navigate = useNavigate();
 
   if (gate.status === "active") return null;
 
   const isSuspended = gate.suspended;
+  const title = isSuspended ? "Account suspended" : "Account in arrears";
+  if (notice) return (
+    <HomeNotice id={`account:${gate.status}:${new Date().toDateString()}`} priority={1} problem title={title}
+      detail={[gate.reason || gate.message, isSuspended && gate.blocks.length > 0 && `Blocked: ${gate.blocks.join(", ")}`].filter(Boolean).join(" ")}>
+      <Link className="is-yes" to="/my-account">Pay now</Link>
+    </HomeNotice>
+  );
   const Icon = isSuspended ? AlertOctagon : AlertTriangle;
   const tone = isSuspended
     ? "border-destructive/50 bg-destructive/10"
@@ -29,7 +38,7 @@ export function MemberSuspensionBanner() {
         <Icon className={`w-5 h-5 shrink-0 mt-0.5 ${iconTone}`} />
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold">
-            {isSuspended ? "Account suspended" : "Account in arrears"}
+            {title}
           </p>
           <p className="text-xs text-muted-foreground mt-0.5">
             {gate.reason || gate.message}

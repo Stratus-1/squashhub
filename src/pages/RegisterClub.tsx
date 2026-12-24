@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Users, Search } from "lucide-react";
+import { clubSignInUrl } from "@/lib/session-handoff";
 
 interface ClubSearchResult {
   id: string;
@@ -75,13 +76,13 @@ export default function RegisterClub() {
       toast.error("This club isn't set up on SquashHub yet — please contact your club.");
       return;
     }
-    if (window.location.hostname === "localhost") {
-      navigate(`/c/${club.subdomain}/auth`);
+    const url = clubSignInUrl(window.location.protocol, window.location.hostname, club.subdomain);
+    if (!url) {
+      toast.error("This club's sign-in address is invalid — please contact your club.");
       return;
     }
-    const parts = window.location.hostname.split(".");
-    const baseHost = parts.slice(-3).join(".") === "squashhub.co.za" ? "squashhub.co.za" : parts.slice(-2).join(".");
-    window.location.href = `${window.location.protocol}//${club.subdomain}.${baseHost}/auth`;
+    if (url.startsWith("/")) navigate(url);
+    else window.location.href = url;
   };
 
   return (

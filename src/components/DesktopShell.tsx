@@ -9,6 +9,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { SiteHeader } from "@/components/site-header";
 import { MemberPilotTopNav } from "@/components/MemberPilotTopNav";
 import { isRiversideMemberPilot } from "@/lib/member-pilot";
+import { clubThemeCss } from "@/lib/club-theme";
 
 /**
  * Wraps authenticated app routes with a left sidebar on desktop (>= md).
@@ -39,8 +40,10 @@ export function DesktopShell({
   }
 
   if (isRiversideMemberPilot(clubData?.club?.id)) {
+    const themeCss = clubThemeCss(clubData?.club?.id);
     return (
       <div className="member-pilot member-pilot-app">
+        {themeCss && <style>{themeCss}</style>}
         {!isMobile && <MemberPilotTopNav clubName={clubData?.club?.name || "SquashHub"} logoUrl={clubLogoUrl} />}
         <main className="min-w-0">{children}</main>
       </div>

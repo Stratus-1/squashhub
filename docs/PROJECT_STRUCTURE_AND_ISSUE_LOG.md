@@ -6988,3 +6988,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ## 24 December 2026 — Uitsig debit-order receipt classification
 - Willem confirmed the R11,592.64 “D/O Dec Membership” receipt paid invoices already recorded. Reclassified its sole membership_income credit to debtors under the existing journal reference; bank debit, amount, receipt date and descriptions unchanged. Guarded atomic write with existing journal-edit audit plus explicit owner-approval audit_events record.
 - Aggregate receipt correction only: no individual member allocation, invoice status, recurring mandate or payment sender changed.
+
+## 24 December 2026 — Owner-requested Louis Kock membership approval
+- Approved only Louis’s pending ordinary Uitsig membership on Willem’s explicit instruction; approval timestamp and owner-labelled audit saved, existing application notifications cleared by the normal trigger and usual in-app confirmation inserted. No email or repeated prompt sent to Deon.
+- Atomic before/after financial fingerprints confirm fees, top-up and journal records unchanged. Original approver was not inferred. Pending applications panel exists but is gated on members.approve; Deon’s actual screen/permissions were not reproduced, so absence of his approval panel remains unconfirmed. No UI, permission, member-number or Android contract changed.

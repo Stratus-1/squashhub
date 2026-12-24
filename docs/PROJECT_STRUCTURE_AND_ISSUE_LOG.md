@@ -6984,3 +6984,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ## 24 December 2026 — Owner-approved Louis Kock fee correction
 - Data-only correction at Uitsig: removed the erroneous auto-seeded R2,580 2026 Club – Premium fee and its two assessment journal lines; deletion audit retains the original entries. The valid paid R2,580 2027 fee and R80 registration remainder are preserved.
 - Owner chose 1 January 2027 income recognition: balanced December deferral and January release through custom Liability “Membership income received in advance”; original EFT receipt and bank dates unchanged. Both choices recorded in audit_events. No general fee-seeding logic, member approval, payment flow, UI or Android contract changed; the cause of the duplicate remains uninvestigated.
+
+## 24 December 2026 — Uitsig debit-order receipt classification
+- Willem confirmed the R11,592.64 “D/O Dec Membership” receipt paid invoices already recorded. Reclassified its sole membership_income credit to debtors under the existing journal reference; bank debit, amount, receipt date and descriptions unchanged. Guarded atomic write with existing journal-edit audit plus explicit owner-approval audit_events record.
+- Aggregate receipt correction only: no individual member allocation, invoice status, recurring mandate or payment sender changed.

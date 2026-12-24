@@ -2861,16 +2861,24 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                 <div className="space-y-1"><Label htmlFor="sbs-start">Starts</Label><Input id="sbs-start" type="date" value={a.periodStart ?? ""} onChange={(e) => setA({ ...a, periodStart: e.target.value })} /></div>
                 </div>}
               {isChamps && <p className="text-xs text-muted-foreground">No end date needed — the championships end with the last stage you plan (normally the final) in Stages &amp; scheduling.</p>}
-              {managedCourts && <div className="space-y-3 border-t border-border pt-3">
-                <SectionHead>Tournament &amp; entry dates</SectionHead>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1"><Label htmlFor="sbs-event-start">Tournament starts</Label><Input id="sbs-event-start" type="date" value={isChamps ? a.periodStart : eventRange.start} onChange={(e) => setA({ ...a, periodStart: e.target.value })} /></div>
-                  {!isChamps && <div className="space-y-1"><Label htmlFor="sbs-event-end">Tournament ends</Label><Input id="sbs-event-end" type="date" min={eventRange.start || undefined} value={eventRange.end} onChange={(e) => setA({ ...a, periodEnd: e.target.value })} /></div>}
-                  <div className="space-y-1"><Label htmlFor="sbs-entries-open">Entries open (optional)</Label><Input id="sbs-entries-open" type="date" value={a.entriesOpen ?? ""} onChange={(e) => setA({ ...a, entriesOpen: e.target.value })} /></div>
-                  <div className="space-y-1"><Label htmlFor="sbs-entries-close">Entries close (optional)</Label><Input id="sbs-entries-close" type="date" min={a.entriesOpen || undefined} value={a.entriesClose ?? ""} onChange={(e) => setA({ ...a, entriesClose: e.target.value })} /></div>
+              {managedCourts && <div className="space-y-4 border-t border-border pt-3">
+                <div className="space-y-3">
+                  <SectionHead>Tournament dates</SectionHead>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1"><Label htmlFor="sbs-event-start">Tournament starts</Label><Input id="sbs-event-start" type="date" value={isChamps ? a.periodStart : eventRange.start} onChange={(e) => setA({ ...a, periodStart: e.target.value })} /></div>
+                    {!isChamps && <div className="space-y-1"><Label htmlFor="sbs-event-end">Tournament ends</Label><Input id="sbs-event-end" type="date" min={eventRange.start || undefined} value={eventRange.end} onChange={(e) => setA({ ...a, periodEnd: e.target.value })} /></div>}
+                  </div>
+                  {!dateRangeValid(eventRange.start, eventRange.end) && <p role="alert" className="text-xs text-destructive">Tournament end cannot be before its start.</p>}
                 </div>
-                {!dateRangeValid(eventRange.start, eventRange.end) && <p role="alert" className="text-xs text-destructive">Tournament end cannot be before its start.</p>}
-                {!dateRangeValid(a.entriesOpen, a.entriesClose) && <p role="alert" className="text-xs text-destructive">Entries cannot close before they open.</p>}
+                <div className="space-y-3 rounded-md border border-border bg-muted/20 p-3">
+                  <SectionHead>Entry window (optional)</SectionHead>
+                  <p className="text-xs text-muted-foreground">When players may enter. The closing date cannot be before the opening date.</p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1"><Label htmlFor="sbs-entries-open">Entries open (optional)</Label><Input id="sbs-entries-open" type="date" value={a.entriesOpen ?? ""} onChange={(e) => setA({ ...a, entriesOpen: e.target.value })} /></div>
+                    <div className="space-y-1"><Label htmlFor="sbs-entries-close">Entries close (optional)</Label><Input id="sbs-entries-close" type="date" min={a.entriesOpen || undefined} value={a.entriesClose ?? ""} onChange={(e) => setA({ ...a, entriesClose: e.target.value })} /></div>
+                  </div>
+                  {!dateRangeValid(a.entriesOpen, a.entriesClose) && <p role="alert" className="text-xs text-destructive">Entries cannot close before they open.</p>}
+                </div>
                 {dayPlanNotice}
               </div>}
             </>

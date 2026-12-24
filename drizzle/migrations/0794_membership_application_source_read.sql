@@ -1,0 +1,1 @@
+GRANT SELECT (join_source, join_kind) ON public.club_members TO authenticated;

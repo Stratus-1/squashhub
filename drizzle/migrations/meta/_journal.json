@@ -5552,6 +5552,20 @@
       "when": 1798091595871,
       "tag": "0792_year_end_joiner_registration_only",
       "breakpoints": true
+    },
+    {
+      "idx": 793,
+      "version": "7",
+      "when": 1798091881350,
+      "tag": "0793_membership_pending_notices_before_category",
+      "breakpoints": true
+    },
+    {
+      "idx": 794,
+      "version": "7",
+      "when": 1798091977828,
+      "tag": "0794_membership_application_source_read",
+      "breakpoints": true
     }
   ]
 }

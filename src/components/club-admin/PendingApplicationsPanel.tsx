@@ -16,6 +16,7 @@ import { useFeeCategories } from "@/hooks/use-club";
 interface Props {
   clubId: string;
   staffOnly?: boolean;
+  canApprove?: boolean;
 }
 
 interface PendingApplicant {
@@ -57,21 +58,22 @@ const STATUS_LABEL: Record<ApplicationStatus, string> = {
  * admin is asked to choose it here. Setting the category raises the pro-rata
  * club joining fee (same as the member picking it in the signup wizard).
  */
-export function PendingApplicationsPanel({ clubId, staffOnly = false }: Props) {
+export function PendingApplicationsPanel({ clubId, staffOnly = false, canApprove = true }: Props) {
   const qc = useQueryClient();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [categoryFor, setCategoryFor] = useState<PendingApplicant | null>(null);
   const [categoryId, setCategoryId] = useState("");
   const { data: feeCategories = [] } = useFeeCategories(clubId);
 
-  const { data: pending = [] } = useQuery({
+  const { data: pending = [], isPending, error, refetch } = useQuery({
     queryKey: ["pending-applications", clubId, staffOnly],
     queryFn: async () => {
       const { data, error } = await (supabase.from as any)("club_members")
         .select("id, name, email, phone, gender, applied_at, fee_category_id, role, billing_exempt, join_source, join_kind")
         .eq("club_id", clubId)
         .eq("is_pending_approval", true)
-        .order("applied_at", { ascending: true });
+        .order("applied_at", { ascending: true })
+        .order("id", { ascending: true });
       if (error) throw error;
       const rows = ((data || []) as any[]).filter(r => staffOnly ? r.role === "staff" : r.role !== "staff");
       const ids = rows.map((r) => r.id);
@@ -125,6 +127,8 @@ export function PendingApplicationsPanel({ clubId, staffOnly = false }: Props) {
       })) as PendingApplicant[];
     },
     enabled: !!clubId,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
   });
 
   const raiseJoiningFee = async (memberId: string, catId: string | null) => {
@@ -136,6 +140,7 @@ export function PendingApplicationsPanel({ clubId, staffOnly = false }: Props) {
   };
 
   const review = async (member: PendingApplicant, approve: boolean) => {
+    if (!canApprove) return;
     setBusyId(member.id);
     try {
       if (approve && member.role !== "staff") {
@@ -167,6 +172,7 @@ export function PendingApplicationsPanel({ clubId, staffOnly = false }: Props) {
   };
 
   const onApprove = (p: PendingApplicant) => {
+    if (!canApprove) return;
     if (p.role !== "staff" && !p.fee_category_id) {
       setCategoryId("");
       setCategoryFor(p);
@@ -177,7 +183,7 @@ export function PendingApplicationsPanel({ clubId, staffOnly = false }: Props) {
 
   const approveWithCategory = async () => {
     const p = categoryFor;
-    if (!p || !categoryId) return;
+    if (!canApprove || !p || !categoryId) return;
     setBusyId(p.id);
     try {
       const { error } = await fromExt("club_members")
@@ -194,7 +200,12 @@ export function PendingApplicationsPanel({ clubId, staffOnly = false }: Props) {
     }
   };
 
-  if (!pending.length) return null;
+  if (isPending) return <p className="text-xs text-muted-foreground">Loading pending applications…</p>;
+  if (error) return <Card className="p-3 space-y-2" role="alert">
+    <p className="text-xs text-destructive">Could not load pending applications. Please try again.</p>
+    <Button size="sm" variant="outline" onClick={() => refetch()}>Retry applications</Button>
+  </Card>;
+  if (!pending.length) return <p className="text-xs text-muted-foreground">No pending {staffOnly ? "staff" : "membership"} applications.</p>;
 
   const selectableCategories = (feeCategories as any[]).filter((c) => c.active !== false);
 
@@ -211,8 +222,9 @@ export function PendingApplicationsPanel({ clubId, staffOnly = false }: Props) {
         {pending.some((p) => p.family)
           ? "People marked Family addition were added by a member on a Family Package; the others signed up themselves."
           : "These people signed up themselves."}{" "}
-        {staffOnly ? "Staff must be approved before door access; work permissions are assigned separately. No membership fee applies." : "They can only see their own record and fee statement until you approve them (or their first fee is paid, depending on your activation setting)."}
+        {staffOnly ? "Staff must be approved before door access; work permissions are assigned separately. No membership fee applies." : "Choose a membership category where needed. Ordinary membership approval does not require full payment."}
       </p>
+      {!canApprove && <p className="text-[11px] text-muted-foreground">View only — a club admin or someone with membership approval permission must approve these applications.</p>}
       <div className="space-y-1.5">
         {pending.map((p) => (
           <div
@@ -245,7 +257,7 @@ export function PendingApplicationsPanel({ clubId, staffOnly = false }: Props) {
             <Badge variant={p.status === "awaiting_approval" ? "default" : "outline"} className="text-[10px]">
               {STATUS_LABEL[p.status]}
             </Badge>
-            <div className="flex gap-1 ml-auto">
+            {canApprove && <div className="flex gap-1 ml-auto">
               <Button
                 size="sm"
                 className="h-6 text-[11px] gap-1"
@@ -264,7 +276,7 @@ export function PendingApplicationsPanel({ clubId, staffOnly = false }: Props) {
               >
                 <X className="w-3 h-3" /> Decline
               </Button>
-            </div>
+            </div>}
           </div>
         ))}
       </div>

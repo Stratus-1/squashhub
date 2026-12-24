@@ -48,7 +48,7 @@ export function StaffTab({ clubId }: { clubId: string }) {
   return <div className="space-y-3 mt-4">
     <p className="text-xs text-muted-foreground">Non-members working at the club. Once approved, they can open the door under the club’s location rules and reserve maintenance/cleaning time with work lights. Assign additional duties under Permissions.</p>
     <Button variant="outline" size="sm" asChild><Link to={`/club-admin?${permissionParams}`}>Manage staff permissions</Link></Button>
-    {canApprove && <PendingApplicationsPanel clubId={clubId} staffOnly />}
+    <PendingApplicationsPanel clubId={clubId} staffOnly canApprove={canApprove} />
     <div className="space-y-1"><Label htmlFor="staff-search">Search staff</Label><Input id="staff-search" value={search} onChange={e=>setSearch(e.target.value)} /></div>
     {isLoading && <p className="text-xs">Loading staff…</p>}
     {error && <p className="text-xs text-destructive">Could not load staff. Please try again.</p>}

@@ -1106,7 +1106,7 @@ export function MembersTab({ clubId }: { clubId: string }) {
       })()}
       <FeeAgeCheckPanel clubId={clubId} onOpenMember={canEditMembers ? (id) => { const m = (members as any[]).find(x => x.id === id); if (m) setEditMember(m); } : undefined} />
       <FeeAgeMovesPanel clubId={clubId} canApprove={canEditMembers || canManageFees} />
-      {canApproveMembers && <PendingApplicationsPanel clubId={clubId} />}
+      <PendingApplicationsPanel clubId={clubId} canApprove={canApproveMembers} />
       {canEditMembers && <MemberActivationPanel clubId={clubId} members={allMembersRaw.filter(m => m.role !== "staff") as any} />}
 
       <BulkMembershipTypesDialog clubId={clubId} open={bulkTypesOpen} onOpenChange={setBulkTypesOpen} members={members} feeCategories={feeCategories} />

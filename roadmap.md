@@ -1,4 +1,7 @@
 # Roadmap
+- [x] Cayden remains pending with no category, approval date or fees; Willem says Deon will allocate his junior category.
+- [x] Deon Groenewald granted Uitsig members.approve only on Willem’s explicit approval, existing rights preserved and change audited.
+- [x] Pending membership visibility: missing join_source/join_kind read grants fixed (0794), in-app prompts before category selection (0793); restored 12 Uitsig notices to six approvers. Read-only viewers/error/retry UI in preview, existing approval actions unchanged; 18 UI + 6 isolated DB tests and real Deon desktop/phone review pass. No membership/fee changes.
 - [x] Project monitoring Riverside root-address phone menu: More now uses the dashboard’s resolved club; existing Help opens from More. Root/hydration/tenant/other-club regressions and simulated phone check verified; no permissions or native changes.
 - [x] Louis Kock, Uitsig: directly approved pending ordinary membership on Willem’s instruction, with owner-labelled audit and in-app confirmation; atomic financial comparison preserves all fees/top-up/journals. Actual Deon member screen not reproduced; no UI or permission changes.
 - [x] Uitsig: owner-confirmed R11,592.64 D/O Dec Membership receipt reclassified from membership income to accounts receivable; bank R11,592.64 and 15 December receipt date unchanged. Live readback verifies balanced receipt, owner audit, December member income R1,465. Aggregate correction only; individual member allocations/payment statuses unchanged.

@@ -91,7 +91,7 @@ import { getPrintBranding } from "@/lib/tournaments/print-branding";
 import { ReplacePlayerDialog } from "@/components/tournaments/ReplacePlayerDialog";
 
 import { assignPools, poolsFromGames, poolStandings, pairNextRound, entityIdForEntry, type Entry as SwissEntry, type Match as SwissMatch } from "@/lib/swiss-pairing";
-import { plannedStandingsPools } from "@/lib/tournaments/planned-standings-pools";
+import { plannedStandingsPools, standingsPoolCount } from "@/lib/tournaments/planned-standings-pools";
 import { isProvisionalSwissSlot, splitFixtures, tabFromParam, type TournamentTab } from "@/lib/tournaments/fixture-split";
 import { computeFinalPlacements, placementSlotLabel } from "@/lib/tournaments/final-standings";
 import { StructuredEnginePanel } from "@/components/smart-builder/StructuredEnginePanel";
@@ -701,9 +701,15 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
     Math.max(1, ...((matches as any[]) || [])
       .filter((m: any) => m.group_number === gn && (m.stage || "group") === "group" && m.pool_number != null)
       .map((m: any) => Number(m.pool_number) || 1));
+  const savedPoolPicksFor = (gn: number): string[][] | undefined => {
+    const answers = arch?.beta_lifecycle?.answers;
+    const key = answers?.originalStructure?._unit_keys?.[gn - 1] ?? answers?.categories?.[gn - 1];
+    return key ? answers?.poolPicks?.[key] : undefined;
+  };
+  const hasPoolGamesFor = (gn: number) => (matches as any[]).some(m => m.group_number === gn && (m.stage || "group") === "group");
   const poolCountFor = (gn: number) =>
     isSwissForLeague(gn) || isRoundRobinForLeague(gn)
-      ? Math.max(1, Number(swissPoolsCfg[String(gn)]) || 1, persistedPoolCount(gn))
+      ? standingsPoolCount(Number(swissPoolsCfg[String(gn)]), persistedPoolCount(gn), savedPoolPicksFor(gn), hasPoolGamesFor(gn))
       : 1;
 
   const poolLabel = (p: number) => String.fromCharCode(64 + p); // 1→A, 2→B
@@ -711,16 +717,16 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
   const poolName = (gn: number, p: number): string => {
     const spec = isStructured ? arch?.builder_spec : null;
     const d = spec?.divisions?.find((x: any) => divisionGroup(spec, x) === gn);
-    const saved = d?.poolLabels?.[p - 1];
+    const saved = d?.poolLabels?.[p - 1] ?? (!hasPoolGamesFor(gn)
+      ? arch?.beta_lifecycle?.answers?.originalStructure?.league_pool_names?.[String(gn)]?.[p - 1]
+      : undefined);
     return typeof saved === "string" && saved.trim() ? saved.trim() : `Pool ${poolLabel(p)}`;
   };
   // Standings must follow the pool games actually created, not a re-derived split.
   const plannedPoolProjection = (groupNum: number, pc: number, dbl: boolean) => {
-    const answers = arch?.beta_lifecycle?.answers;
-    const key = answers?.originalStructure?._unit_keys?.[groupNum - 1] ?? answers?.categories?.[groupNum - 1];
-    const saved = key ? answers?.poolPicks?.[key] : undefined;
+    const saved = savedPoolPicksFor(groupNum);
     return plannedStandingsPools(standingsEntries as SwissEntry[], groupNum, dbl, saved, pc,
-      (matches as any[]).some(m => m.group_number === groupNum && (m.stage || "group") === "group"));
+      hasPoolGamesFor(groupNum));
   };
   const playedPoolMap = (groupNum: number, pc: number, dbl: boolean) =>
     plannedPoolProjection(groupNum, pc, dbl)?.pools ?? poolsFromGames(assignPools(entries as SwissEntry[], groupNum, pc, dbl), entries as SwissEntry[], matches as any[], groupNum, dbl);

@@ -7078,3 +7078,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Owner reported that Step-by-Step players already selected/allocated in setup were absent from Manage Tournament → Invite / Inform players → Selected individual members.
 - The first invitation audience now starts with the saved `answers.picks` member ids (including selected-but-unplaced players, excluding `removedPicks`). An already-saved invitation audience remains authoritative, so explicit organiser choices are not overwritten. No entry, pairing, invitation send, payment or permission behaviour changed.
 - Live data check: Riverside UI (`a50c84dd-fd53-4ec1-9225-055e717377d1`) had 16 allocated players, all invitable, and no saved invitation audience. Signed-in browser check opened that real tournament, chose Selected individual members and confirmed 16 listed players / "Will reach 16 members"; nothing was sent or saved. 25 focused invitation tests pass. Build OK. No Android Player change.
+
+### 24 Dec 2026 — Saved pre-draw pools missing from standings
+- Riverside UI had two saved six-player Mens A 2 pools but no legacy swiss_pools value or generated games; the standings count fell back to one combined table.
+- Pre-draw standings now include the saved category pool allocation count and original saved pool names. Existing generated games retain their factual pool authority; no allocations, entries, fixtures, results or permissions are written.
+- Verified signed-in on the actual Riverside tournament: Pool 1 and Pool 2 each show six players. Five focused pool tests pass; build OK. Preview only; no Android-specific change.

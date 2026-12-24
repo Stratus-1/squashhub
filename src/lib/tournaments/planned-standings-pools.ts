@@ -4,6 +4,11 @@ const identity = (entry: Entry, doubles: boolean) => doubles && entry.partner_me
   ? [entry.club_member_id, entry.partner_member_id].sort().join("+")
   : entry.club_member_id;
 
+/** Saved allocations are the pre-draw display authority only; live pools stay factual. */
+export function standingsPoolCount(legacyCount: number, persistedCount: number, saved: string[][] | undefined, hasPoolGames: boolean) {
+  return Math.max(1, legacyCount || 1, persistedCount || 1, hasPoolGames ? 1 : saved?.length || 1);
+}
+
 /** Read-only pre-draw projection; saved games must always retain their actual pools. */
 export function plannedStandingsPools(entries: Entry[], group: number, doubles: boolean, saved: string[][] | undefined, poolCount: number, hasPoolGames: boolean) {
   if (hasPoolGames || !saved || saved.length !== poolCount) return null;

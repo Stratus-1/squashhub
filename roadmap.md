@@ -1,6 +1,6 @@
 # Roadmap
-- [ ] Fix category selection/approval for membership approvers without member-edit rights; verify server protection, selected-category submission and Deon’s phone flow without changing Cayden’s records.
-- [ ] Verify Cayden’s approval raises only the once-off registration fee and one next-year membership invoice, with no current-year or duplicate renewal fee; leave his category for Deon.
+- [x] Category/approval loop fixed: scoped audited category writer and protected approval context live; selected category verified before fees/approval. Deon phone flow checked with intercepted writes; no applicant, category, permission or fee changed. 67 focused checks and build pass; website publication requested, deployment not yet confirmed.
+- [x] Cayden has one existing unpaid R300 registration fee (created before this fix), no membership fee, still pending with no category. Tests verify registration not duplicated, no current-year membership fee, and one next-year renewal invoice at approval when others already invoiced. Deon remains responsible for choosing his category and approving him.
 - [x] Cayden remains pending with no category, approval date or fees; Willem says Deon will allocate his junior category.
 - [x] Deon Groenewald granted Uitsig members.approve only on Willem’s explicit approval, existing rights preserved and change audited.
 - [x] Pending membership visibility: missing join_source/join_kind read grants fixed (0794), in-app prompts before category selection (0793); restored 12 Uitsig notices to six approvers. Read-only viewers/error/retry UI in preview, existing approval actions unchanged; 18 UI + 6 isolated DB tests and real Deon desktop/phone review pass. No membership/fee changes.

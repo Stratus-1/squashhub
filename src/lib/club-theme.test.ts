@@ -36,6 +36,7 @@ describe("club themes", () => {
   it("gives Uitsig its green in light and dark", () => {
     const uitsig = clubThemeCss("d8397b8a-60d3-4c4b-afee-25dab218bf19");
     expect(uitsig).toMatch(/^\.member-pilot,\.member-pilot \.member-home\{[^}]*--primary:142 58% 26%;/);
+    expect(uitsig).toMatch(/body:has\(\.member-pilot-home\)\{background-color:hsl\(155 59% 15%\);\}$/);
     expect(uitsig).toMatch(/\}\.dark \.member-pilot,\.dark \.member-pilot \.member-home\{[^}]*--primary:140 46% 66%;/);
   });
 

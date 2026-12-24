@@ -1,3 +1,5 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { NavLink } from "react-router-dom";
 import { CalendarDays, Home, Menu, ShieldCheck, Wallet, Wine } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -11,6 +13,16 @@ const items = [
   { to: "/my-account", label: "Account", icon: Wallet },
   { to: "/more", label: "More", icon: Menu },
 ];
+
+const TOP_BAR_SLOT = "member-pilot-top-bar-slot";
+
+/** Shows a page's own control at the end of the top bar; in place when there is no top bar. */
+export function MemberPilotTopBarSlot({ children }: { children: ReactNode }) {
+  const [slot, setSlot] = useState<HTMLElement | null>();
+  useEffect(() => setSlot(document.getElementById(TOP_BAR_SLOT)), []);
+  if (slot === undefined) return null;
+  return slot ? createPortal(children, slot) : <>{children}</>;
+}
 
 export function MemberPilotTopNav({ clubName, logoUrl }: { clubName: string; logoUrl?: string | null }) {
   const { bookingsEnabled, honestyBarEnabled, hasAnyAdminAccess, isAssociation } = useSidebarFlags();
@@ -35,7 +47,7 @@ export function MemberPilotTopNav({ clubName, logoUrl }: { clubName: string; log
             </NavLink>
           ))}
         </nav>
-        <div className="member-pilot-top-actions"><ThemeToggle /><SuperAdminMenu /></div>
+        <div className="member-pilot-top-actions"><ThemeToggle /><SuperAdminMenu /><div id={TOP_BAR_SLOT} /></div>
       </div>
     </header>
   );

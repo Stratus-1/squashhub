@@ -12,13 +12,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ChevronLeft, LogOut, RefreshCw, User, CircleHelp, Settings as SettingsIcon } from "lucide-react";
+import { ChevronLeft, LogOut, RefreshCw, User, CircleHelp, Settings as SettingsIcon, Mail } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { getBackFallback } from "@/lib/breadcrumbs";
 import { useProfile } from "@/hooks/use-data";
 import { useMyClub, useMyClubMember } from "@/hooks/use-club";
 import { fromExt } from "@/lib/supabase-ext";
+import { MemberAccountMenu } from "@/components/MemberAccountMenu";
+import { MemberPilotTopBarSlot } from "@/components/MemberPilotTopNav";
 import { TenantSwitcher } from "@/components/TenantSwitcher";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
@@ -48,6 +50,13 @@ interface PageHeaderProps {
   showHelp?: boolean;
   /** Optional extra control shown in the header's icon row (e.g. Edit dashboard). */
   actions?: ReactNode;
+  /** With `oneRow`: the control at the end of the row, such as the door. */
+  titleAction?: ReactNode;
+  /**
+   * The member Home: one row and never a second one. On a phone it is this header; on a computer it is the end
+   * of the top bar. Switching clubs, help and (on a phone) the theme are in the account menu.
+   */
+  oneRow?: "phone" | "top-bar";
 }
 
 export function PageHeader({
@@ -62,6 +71,8 @@ export function PageHeader({
   actionsOnly = false,
   showHelp = false,
   actions,
+  titleAction,
+  oneRow,
 }: PageHeaderProps) {
   const { user, signOut } = useAuth();
   const { activeMember } = useMemberContext();
@@ -117,6 +128,30 @@ export function PageHeader({
     .map((p: string) => p[0])
     .join("")
     .toUpperCase() || "??";
+
+  const isSwitched = !!activeMemberId && !!myClubMember && activeMemberId !== myClubMember.id;
+  // The member Home has one top row and nothing below it: notifications, then everything about you in one menu.
+  const me = user && <div className="member-pilot-me">{showNotifications && <NotificationsDropdown icon={Mail} />}
+    <MemberAccountMenu
+      name={playerName} initials={initials} memberNumber={activeMember?.club_member_number}
+      // Switched to a family member: never your own picture or membership under their name.
+      avatarUrl={isSwitched ? switchedMember?.avatar_url : avatarUrl} membership={isSwitched ? undefined : myClubMember?.fee_category?.name}
+      club={clubData?.club} memberId={activeMember?.id ?? null} withTheme={oneRow === "phone"}
+      onProfile={() => navigate(profileTo, profileTo === "/profile" ? { state: { backgroundLocation: location } } : undefined)}
+      onRefresh={isStandalonePWA() ? () => window.location.reload() : undefined} onSignOut={() => signOut()}
+    />
+  </div>;
+  if (oneRow === "top-bar") return <MemberPilotTopBarSlot>{me}{titleAction}</MemberPilotTopBarSlot>;
+  if (oneRow === "phone") return (
+    <div className="member-pilot-bar">
+      <div>
+        {clubLogo && <img src={clubLogo} alt="" />}
+        <h1>{title}</h1>
+        {me}
+        {titleAction}
+      </div>
+    </div>
+  );
 
   return (
     <div className="px-4 pt-[max(1rem,env(safe-area-inset-top,1rem))] pb-2">

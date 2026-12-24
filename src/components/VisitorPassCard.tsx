@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { HomeNotice } from "@/components/MemberHomeNotices";
 import { Ticket, Loader2 } from "lucide-react";
 import { useClubCurrency } from "@/hooks/use-currency";
 import { useMyVisitorPass, usePurchaseVisitorPass, useVisitorPassOptions } from "@/hooks/use-visitor-pass";
@@ -16,6 +17,18 @@ import {
   visitorPassStatusLabel,
   type VisitorPassKind,
 } from "@/lib/visitor-pass";
+
+/** Points a visitor without a live pass to the pass card, which sits below the courts on the member Home. */
+export function VisitorPassNotice({ clubMemberId }: { clubMemberId: string }) {
+  const { data: pass, isSuccess } = useMyVisitorPass(clubMemberId);
+  if (!isSuccess || isPassLive(pass)) return null;
+  const status = pass ? visitorPassStatusLabel(pass) : "";
+  return (
+    <HomeNotice id={`visitor-pass:${pass?.id ?? "none"}:${pass?.status ?? ""}`} priority={2.5} title="Visitor pass" detail={status || "You need one to book a court."}>
+      <button type="button" className="is-yes" onClick={() => document.getElementById("visitor-pass")?.scrollIntoView({ block: "start" })}>See passes</button>
+    </HomeNotice>
+  );
+}
 
 /**
  * A visitor's own pass: what they hold now, and what they can buy.

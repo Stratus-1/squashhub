@@ -41,12 +41,13 @@ import RecurringOfferPrompt from "@/components/RecurringOfferPrompt";
 import { useMyClub, useIsClubAdmin, useMyClubMember, useMyLeagueRegistration } from "@/hooks/use-club";
 import { DashboardDesktop } from "@/components/DashboardDesktop";
 import { LeagueWeekAvailabilityCard } from "@/components/LeagueWeekAvailabilityCard";
-import { VisitorPassCard } from "@/components/VisitorPassCard";
+import { VisitorPassCard, VisitorPassNotice } from "@/components/VisitorPassCard";
 import { DashboardTournamentInvitesCard } from "@/components/DashboardTournamentInvitesCard";
 import { LinkExistingMembershipCard } from "@/components/LinkExistingMembershipCard";
 
 import DebitOrderPromptCard from "@/components/DebitOrderPromptCard";
-import { DashboardDeviceControls } from "@/components/DashboardDeviceControls";
+import { DashboardDeviceControls, DeviceOfflineWarning } from "@/components/DashboardDeviceControls";
+import { ClubControlNotice } from "@/components/ClubControlNotice";
 import { BirthDatePromptCard } from "@/components/BirthDatePromptCard";
 import { DashboardWifiCard } from "@/components/DashboardWifiCard";
 import { DashboardRouterCard } from "@/components/DashboardRouterCard";
@@ -68,7 +69,7 @@ import { MenuOrderEditor } from "@/components/MenuOrderEditor";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { RiversideMemberHome } from "@/components/RiversideMemberHome";
+import { RiversideMemberHomeLive } from "@/components/RiversideMemberHome";
 import { PlayerEventInvitations } from "@/components/PlayerEventInvitations";
 import { isRiversideMemberPilot } from "@/lib/member-pilot";
 
@@ -273,7 +274,7 @@ export default function Dashboard() {
       if (lineupFixtureIds.length > 0) {
         const { data: lfx } = await supabase
           .from("platform_league_fixtures")
-          .select("id, fixture_date, venue_name, home_team_code, away_team_code, division, association_id")
+          .select("id, fixture_date, start_time, venue_name, home_team_code, away_team_code, division, association_id")
           .in("id", lineupFixtureIds)
           .gte("fixture_date", today)
           .lte("fixture_date", horizon);
@@ -285,7 +286,7 @@ export default function Dashboard() {
       if (platformAssocIds.size > 0 && clubPrefixes.size > 0) {
         const { data: fx } = await supabase
           .from("platform_league_fixtures")
-          .select("id, fixture_date, venue_name, home_team_code, away_team_code, division, association_id")
+          .select("id, fixture_date, start_time, venue_name, home_team_code, away_team_code, division, association_id")
           .in("association_id", [...platformAssocIds])
           .gte("fixture_date", today)
           .lte("fixture_date", horizon)
@@ -687,6 +688,8 @@ export default function Dashboard() {
   // Riverside visual pilot: presentation only. Every destination and action
   // remains the existing member flow; other clubs keep the dashboard below.
   if (isRiversideMemberPilot(clubId)) {
+    // Home runs the door controls (they also open doors on arrival); only their place differs.
+    const doors = !isPendingApplicant ? <DashboardDeviceControls menu /> : null;
     return (
       <div className="member-home member-pilot-home bottom-nav-safe relative">
         <SEO title="Member Dashboard" description="Your squash hub — courts, activities and account." path="/" noIndex />
@@ -714,29 +717,38 @@ export default function Dashboard() {
         )}
         <PageHeader
           title={effectiveClub?.name || "SquashHub"}
-          subtitle={isVisitorRoleMember ? `Welcome back to visiting our club, ${firstName}` : `Welcome back, ${firstName}`}
-          showNotifications
-          showProfile
-          showHelp
-          actionsOnly={!isMobile}
+          oneRow={isMobile ? "phone" : "top-bar"}
+          titleAction={doors}
         />
-        <RiversideMemberHome
+        <RiversideMemberHomeLive
           club={effectiveClub}
           clubId={clubId!}
           memberId={myMemberId}
           bookingsEnabled={bookingsEnabled}
           eventsEnabled={eventsEnabled}
+          tournamentsEnabled={tournamentsEnabled}
+          leaguesEnabled={hasLeagues}
+          answersEnabled={!isPendingApplicant}
+          readOnly={isViewingAs}
           barEnabled={barEnabled}
           bookings={myBookings || []}
           fixtures={myLeagueFixtures || []}
           tournamentMatches={myTournamentReminderMatches}
-          deviceControls={!isPendingApplicant ? <DashboardDeviceControls compact /> : null}
+          // Short notices only, two at most on screen: see MemberHomeNotices before adding one.
           notices={<>
-            {eventsEnabled && !isPendingApplicant && <PlayerEventInvitations memberId={myMemberId} dashboard />}
+            <MemberSuspensionBanner notice />
+            {!isPendingApplicant && <DeviceOfflineWarning clubId={clubId!} notice />}
+            {!isPendingApplicant && <ClubControlNotice clubId={clubId!} notice />}
+            {eventsEnabled && !isPendingApplicant && <PlayerEventInvitations memberId={myMemberId} dashboard slim />}
+            {isVisitorRoleMember && myClubMember?.id && <VisitorPassNotice clubMemberId={myClubMember.id} />}
+          </>}
+          moreNotices={<>
             {isVisitorRoleMember && effectiveClub?.id && myClubMember?.id && (
-              <VisitorPassCard clubId={effectiveClub.id} clubMemberId={myClubMember.id} requiresApproval={!!(effectiveClub as any)?.visitor_pass_requires_approval} />
+              <div id="visitor-pass">
+                <VisitorPassCard clubId={effectiveClub.id} clubMemberId={myClubMember.id} requiresApproval={!!(effectiveClub as any)?.visitor_pass_requires_approval} />
+              </div>
             )}
-            {hasLeagues && <LeagueWeekAvailabilityCard />}
+            {hasLeagues && <LeagueWeekAvailabilityCard gameDates={isPendingApplicant ? [] : (myLeagueFixtures || []).filter((game) => !game.isTournament).map((game) => game.fixture_date)} />}
             <LinkExistingMembershipCard />
             {familySwitcher}
             <DashboardTournamentInvitesCard />
@@ -753,7 +765,6 @@ export default function Dashboard() {
             )}
             {!isPendingApplicant && !isViewingAs && <BirthDatePromptCard clubMemberId={myMemberId} />}
             <DebitOrderPromptCard clubMemberId={myMemberId} />
-            <MemberSuspensionBanner />
             <DashboardRouterCard />
             {myClubMember?.id && <LeagueStatusLine clubMemberId={myClubMember.id} />}
             {clubId && <SlaOutstandingPrompt clubId={clubId} />}

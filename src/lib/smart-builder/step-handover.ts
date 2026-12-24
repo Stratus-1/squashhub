@@ -192,6 +192,8 @@ export type CreateInput = {
   partnerMode: "admin" | "players" | null;
   /** Admin-entered players (pairs carry a partner). */
   entrants: Array<{ memberId: string; partnerId?: string | null; division?: number | null }>;
+  /** false = selected players without an entry stay invitations (no entry, no fee) until they confirm. */
+  confirmEntrants?: boolean;
   /** Step-by-Step categories/subcategories, in order — become the tournament's divisions (group 1..n). */
   divisions?: Array<{ leagueIds?: string[]; gender?: string | null; label: string; matchType: "singles" | "doubles"; serving?: "even_odd" | "by_position" | "second_server" | null; scoring?: DivisionScoring | null; feeCents?: number | null }>;
   existingId?: string | null;
@@ -369,6 +371,7 @@ export async function persistStepTournament(i: CreateInput): Promise<string> {
     const { error } = await (supabase as any).rpc("step_sync_admin_entrants", {
       p_champ_id: tid,
       p_fee_due: (i.feeCents ?? 0) > 0,
+      p_confirm: i.confirmEntrants !== false,
       p_entrants: i.entrants.map((e) => ({
         memberId: e.memberId, partnerId: e.partnerId ?? null,
         division: nDiv > 1 ? (e.division as number) : 1,

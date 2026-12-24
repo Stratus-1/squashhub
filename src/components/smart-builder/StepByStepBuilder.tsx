@@ -95,7 +95,7 @@ import { cardStructurePilot, cardStructureIssues, dropCardStructureSeedingStep, 
 const StructSection = ({ title }: { title: string; children?: null }) => <h3 className="border-t border-border pt-4 text-sm font-semibold">{title}</h3>;
 import type { StagePlans } from "@/lib/smart-builder/stage-plan";
 import { useClubBetaFeature } from "@/hooks/use-club-beta-feature";
-import { placesOf, togglePlace, addPlace, pickCounts, blockedReason, entrantsFromPicks } from "@/lib/smart-builder/pick-entries";
+import { placesOf, togglePlace, addPlace, pickCounts, blockedReason, entrantsFromPicks, picksEnteredOnSave } from "@/lib/smart-builder/pick-entries";
 import { removePick, unmarkRemoved, shouldAutoAdd, shouldFillEntryPlaces, picksSignature, removalImpact, boardEntries, pruneCancelledPicks, type BoardReg } from "@/lib/smart-builder/pick-removals";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { isPlayerEligibleForCategory, validatePairComposition, COMPETITION_CATEGORIES, CATEGORY_LABELS, type CompetitionCategory } from "@/lib/leagues/category";
@@ -257,6 +257,8 @@ export type StepAnswers = {
   courtRules?: Array<{ key: string; round: string; pool: string; courtIds: string[] }>;
   /** How players get in: organiser picks, self-entry, or both. */
   source: Source;
+  /** Self-entry tournaments: true = selected players are entered at once; false = they stay invitations until they confirm. */
+  autoEnterPicks?: boolean;
   /** Per category/subcategory ("Cat" or "Cat::Sub") eligibility + placement. */
   elig: Record<string, Elig>;
   /** Organiser-selected players → the events (category/subcategory keys) they enter. Legacy drafts hold one key string ("" = not placed). */
@@ -1044,6 +1046,8 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
 
   /** Admin picks everyone (no self-entry): players are notified, not invited. */
   const notifyOnly = !selfEntry && showPick;
+  /** Selected players are entered on save; off = they stay invitations until they confirm (no fee before that). */
+  const autoEnter = picksEnteredOnSave(selfEntry, a.autoEnterPicks, !!a.createdTournamentId);
   const defaultMsg = notifyOnly ? [
     "Hi {{first_name}},",
     "You have been entered into {{tournament_name}} at {{club_name}}.",
@@ -1667,7 +1671,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
         startDate: isChamps ? a.periodStart || null : managedCourts ? eventRange.start || null : dates[0] ?? null, endDate: isChamps ? null : managedCourts ? eventRange.end || null : dates[dates.length - 1] ?? null,
         entriesOpen: a.entriesOpen || null, entriesClose: a.entriesClose || null,
         feeBasis: fee.has ? { basis: fee.basis ?? null, mixedRule: fee.basis === "per_player" && feeAmountsVary ? fee.mixedRule ?? null : null, tiers: fee.basis === "tiered" ? tiersFromFee(fee.amount, fee.tiers) : null } : undefined,
-        feeCents, confirmNeedsPay: fee.has ? fee.confirmNeedsPay !== false : undefined, partnerPay: fee.has && dblUnits.length ? fee.doublesCover : undefined, paymentMethods: fee.has ? chosenMethods : [], partnerMode: pms.length && pms.every((p) => p === pms[0]) ? pms[0] : null, entrants,
+        feeCents, confirmNeedsPay: fee.has ? fee.confirmNeedsPay !== false : undefined, partnerPay: fee.has && dblUnits.length ? fee.doublesCover : undefined, paymentMethods: fee.has ? chosenMethods : [], partnerMode: pms.length && pms.every((p) => p === pms[0]) ? pms[0] : null, entrants, confirmEntrants: autoEnter,
         waGroup: wa.use === null ? undefined : waUrl ? { url: waUrl, include: wa.include, name: a.name || "Tournament" } : null,
         drawChannels: msg.channels.filter(chAvail),
         drawNotify: a.drawNotify === "auto" ? "auto" : a.drawNotify === true,
@@ -1689,7 +1693,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
         createdAt: prev?.createdAt ?? new Date().toISOString(),
       });
       // Persist synchronously: the builder unmounts on handover, so the save effect may never run.
-      const nextA = { ...a, createdTournamentId: tid };
+      const nextA = { ...a, createdTournamentId: tid, ...(selfEntry ? { autoEnterPicks: autoEnter } : {}) };
       localStorage.setItem(tournamentKey(tid), JSON.stringify(nextA));
       if (!tournamentId) { clearDraft(clubId); setKey(tournamentKey(tid)); }
       setA(nextA);
@@ -2038,6 +2042,12 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
               {knownField && <div className="rounded-lg border border-primary/40 bg-primary/10 p-2 text-xs">You've picked {pickIds.length} player{pickIds.length === 1 ? "" : "s"}{pairMode ? ` (${entryCount} entr${entryCount === 1 ? "y" : "ies"} — each pair counts as one)` : ""}. Because the field is known, SquashHub will plan with this exact number instead of your estimate.</div>}
               {!showPick && <div className="text-xs text-muted-foreground">Players enter themselves. Everyone who has entered appears here, so you can allocate them to categories and set the seeding.</div>}
               {a.source === "both" && <div className="text-xs text-muted-foreground">Other eligible {isJuniorBody ? "junior players" : "members"} can still enter themselves, so the total stays provisional until entries close.</div>}
+              {selfEntry && (
+                <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-border p-2 text-xs" data-testid="auto-enter-picks">
+                  <input type="checkbox" className="mt-0.5" checked={autoEnter} onChange={(e) => setA({ ...a, autoEnterPicks: e.target.checked })} />
+                  <span><span className="font-medium">Enter selected players straight away, without their confirmation</span><br /><span className="text-muted-foreground">{autoEnter ? `Players you select are entered when you save${fee.has ? ", and their entry fee goes onto their account at once" : ""}.` : `Players you select are only invited. Each one is entered when they confirm${fee.has ? ", and the entry fee is raised only then" : ""}.`}</span></span>
+                </label>
+              )}
               {units.some((u) => u.disc === "doubles" && !adminPairKeys.has(u.key)) && <div className="text-xs text-muted-foreground">{pairMode ? "In doubles groups where players choose their own partner, picked players are paired by the players themselves." : "Doubles groups take players who will be paired up — partners are matched later."} A player placed in a Singles group is not counted as a doubles entry.</div>}
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border px-2.5 py-1.5 font-medium hover:bg-muted">
@@ -3157,7 +3167,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                 {fee.has ? <ul className="space-y-0.5">{units.map((u) => <li key={u.key}>{u.label}: <span className="text-muted-foreground">{feeUnitText(u)}</span></li>)}</ul> : feeSummary}
                 {dblUnits.length > 0 && <ul className="space-y-0.5"><li>One player may pay for both: <span className="text-muted-foreground">{ruleAnswer(fee.doublesCover)}</span></li></ul>}
                 <ul className="space-y-0.5"><li>Fee due: <span className="text-muted-foreground">{fee.has ? "Yes" : fee.has === false ? "No" : "Not chosen"}</span></li>{fee.has && <li>Charged: <span className="text-muted-foreground">{fee.basis === "per_player" ? `Once per player${feeAmountsVary ? (fee.mixedRule === "highest" ? " · highest category fee" : fee.mixedRule === "first" ? " · first category fee" : " · rule needed") : ""}` : fee.basis === "per_category" ? "Per category entered" : fee.basis === "tiered" ? `Package price · ${tiersFromFee(fee.amount, fee.tiers) ? tierSummary(tiersFromFee(fee.amount, fee.tiers)!, (c) => `R${c / 100}`) : "prices needed"}` : "Needs confirmation"}</span></li>}{fee.has && <li>Payment required to confirm entry: <span className="text-muted-foreground">{fee.confirmNeedsPay === true ? "Yes — unpaid entries stay unconfirmed" : fee.confirmNeedsPay === false ? "No — entries are confirmed; the fee stays outstanding until paid" : "Not chosen"}</span></li>}</ul>
-                {fee.has && <ul className="space-y-0.5"><li>Accepted methods: <span className="text-muted-foreground">{methodText}</span></li>{showPick && <li>Picked entrants: <span className="text-muted-foreground">Entered · Payment outstanding (admin selection never marks paid)</span></li>}</ul>}
+                {fee.has && <ul className="space-y-0.5"><li>Accepted methods: <span className="text-muted-foreground">{methodText}</span></li>{showPick && <li>Picked entrants: <span className="text-muted-foreground">{autoEnter ? "Entered · Payment outstanding (admin selection never marks paid)" : "Invited · fee raised only when they confirm"}</span></li>}</ul>}
                 <span className="text-muted-foreground"> · setup only, no payments taken</span>
               </SummaryRow>
               {isChamps && <SummaryRow icon={<Trophy className="h-4 w-4" />} label="Rounds → playoffs (provisional)" onEdit={() => go("Schedule")}>

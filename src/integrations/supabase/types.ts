@@ -32959,7 +32959,12 @@ export type Database = {
         Returns: Json
       }
       step_sync_admin_entrants: {
-        Args: { p_champ_id: string; p_entrants: Json; p_fee_due: boolean }
+        Args: {
+          p_champ_id: string
+          p_confirm?: boolean
+          p_entrants: Json
+          p_fee_due: boolean
+        }
         Returns: Json
       }
       store_bar_otp: {

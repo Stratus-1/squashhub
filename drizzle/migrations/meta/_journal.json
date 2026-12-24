@@ -5601,6 +5601,13 @@
       "when": 1798126677688,
       "tag": "0799_hide_deleted_unsent_invoice_ledger_lines",
       "breakpoints": true
+    },
+    {
+      "idx": 800,
+      "version": "7",
+      "when": 1798127521942,
+      "tag": "0800_selected_players_invited_until_confirmed",
+      "breakpoints": true
     }
   ]
 }

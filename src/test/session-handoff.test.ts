@@ -30,4 +30,14 @@ describe("club sign-in address from the main page", () => {
     expect(clubSignInUrl("https:", "squashhub.lovable.app", "uit")).toBe("/auth?club=uit");
     expect(clubSignInUrl("https:", "squashhub.co.za", "evil.example.com/x")).toBeNull();
   });
+  it.each([
+    "id-preview--84cdc7bd-c950-4776-9fb1-c29f6232816d.lovable.app",
+    "id-preview-6--84cdc7bd-c950-4776-9fb1-c29f6232816d.lovable.app",
+    "id-preview-abc123--84cdc7bd-c950-4776-9fb1-c29f6232816d.lovable.app",
+    "live--84cdc7bd-c950-4776-9fb1-c29f6232816d.workspace.lovable.app",
+    "localhost",
+    "127.0.0.1",
+  ])("keeps club selection on the current preview or local host: %s", (host) => {
+    expect(clubSignInUrl("https:", host, "riverside")).toBe("/auth?club=riverside");
+  });
 });

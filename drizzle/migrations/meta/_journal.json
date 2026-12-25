@@ -5587,6 +5587,27 @@
       "when": 1798104780017,
       "tag": "0797_recurring_first_payment_once",
       "breakpoints": true
+    },
+    {
+      "idx": 798,
+      "version": "7",
+      "when": 1798221950406,
+      "tag": "0798_tournament_fee_rule_setup_permission",
+      "breakpoints": true
+    },
+    {
+      "idx": 799,
+      "version": "7",
+      "when": 1798221958760,
+      "tag": "0799_hide_deleted_unsent_invoice_ledger_lines",
+      "breakpoints": true
+    },
+    {
+      "idx": 800,
+      "version": "7",
+      "when": 1798221964754,
+      "tag": "0800_selected_players_invited_until_confirmed",
+      "breakpoints": true
     }
   ]
 }

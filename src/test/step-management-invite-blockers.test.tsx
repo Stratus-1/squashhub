@@ -1,5 +1,5 @@
 import { MemoryRouter } from "react-router-dom";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Handover } from "@/lib/smart-builder/step-handover";
 
@@ -55,7 +55,8 @@ describe("invitation blockers remain visible and actionable", () => {
     fireEvent.click(next);
     expect(mocks.saveLife).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: /Continue to Generate draw/ }));
-    expect(mocks.saveLife).toHaveBeenCalledWith("test-tournament", expect.objectContaining({ stage: "generate", completed: ["planning", "invite", "registrations", "finalise"] }));
+    // The step is saved after re-reading the latest saved copy, so it lands a moment later.
+    await waitFor(() => expect(mocks.saveLife).toHaveBeenCalledWith("test-tournament", expect.objectContaining({ stage: "generate", completed: ["planning", "invite", "registrations", "finalise"] })));
   });
   it.each(["invite", "inform"] as const)("explains blocked %s mode and opens setup", async (mode) => {
     if (!mocks.handover) return;

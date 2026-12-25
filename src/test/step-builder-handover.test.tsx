@@ -13,7 +13,7 @@ function chain(table: string): any {
     : table === "club_champs" && op === "select" ? { data: { payment_timing: "after_acceptance" }, error: null }
     : table === "comms_campaigns" && op === "insert" ? { data: { id: "camp1" }, error: null }
     : table === "comms_deliveries" ? { data: [{ club_member_id: "m1", channel: "in_app", status: "sent", error_message: null }, { club_member_id: "m2", channel: "in_app", status: "sent", error_message: null }], error: null }
-    : table === "club_champs_registrations" && op === "select" ? { data: [{ club_member_id: "m1", partner_member_id: "m2", status: regStatus }, { club_member_id: "m2", partner_member_id: "m1", status: regStatus }], error: null }
+    : table === "club_champs_registrations" && op === "select" ? { data: [{ id: "r1", club_member_id: "m1", partner_member_id: "m2", status: regStatus, registration_source: "organiser" }, { id: "r2", club_member_id: "m2", partner_member_id: "m1", status: regStatus, registration_source: "organiser" }], error: null }
     : table === "team_league_events" ? { data: null, error: null }
     : { data: [], error: null };
   const p: any = new Proxy(() => {}, {
@@ -153,8 +153,8 @@ describe("Step-by-Step handover: Summary → Tournament Management (admin-select
     fireEvent.click(screen.getByRole("button", { name: /Refresh payments/ }));
     await waitFor(() => expect(screen.getByRole("button", { name: /Close registrations & finalise entries/ })).not.toBeDisabled());
     fireEvent.click(screen.getByRole("button", { name: /Close registrations & finalise entries/ }));
-    await waitFor(() => expect(screen.getByText("Finalise entries").closest("li")).toHaveAttribute("aria-current", "step"));
-    expect(screen.getByText("Finalise entries").closest("li")).toHaveAttribute("aria-current", "step");
+    await waitFor(() => expect(screen.getAllByText("Finalise entries").map((e) => e.closest("li")).find(Boolean)).toHaveAttribute("aria-current", "step"));
+    expect(screen.getAllByText("Finalise entries").map((e) => e.closest("li")).find(Boolean)).toHaveAttribute("aria-current", "step");
     expect(screen.getByText(/Blocked because/).textContent).toMatch(/Seeding/);
     expect(screen.getByText(/expected 8 pairs/)).toBeInTheDocument();
     screen.getAllByRole("button", { name: /Generate draw & fixtures/ }).forEach((b) => expect(b).toBeDisabled());
@@ -167,7 +167,7 @@ describe("Step-by-Step handover: Summary → Tournament Management (admin-select
     expect(await screen.findByText("Next action")).toBeInTheDocument();
     expect(calls.filter((c) => c.table === "club_champs" && c.op === "insert")).toHaveLength(1);
     expect(calls.some((c) => c.table === "club_champs" && c.op === "update")).toBe(true);
-    expect(screen.getByText("Finalise entries").closest("li")).toHaveAttribute("aria-current", "step");
+    expect(screen.getAllByText("Finalise entries").map((e) => e.closest("li")).find(Boolean)).toHaveAttribute("aria-current", "step");
   }, 20000);
 });
 

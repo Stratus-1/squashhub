@@ -24,15 +24,15 @@ import { StepByStepBuilder } from "@/components/smart-builder/StepByStepBuilder"
 
 const SCORING = { mode: "standard", pointsPerGame: 11, bestOf: 5, winCondition: "win_by_2", timeCapMinutes: "", timeCapPlay: "", timeCapBreak: "" };
 const seed = (partner: string) => localStorage.setItem("sh.stepbuilder.c1", JSON.stringify({
-  kind: "once_off", name: "Pair test", scope: "club", entries: "8", playType: "both", scoring: SCORING,
-  categories: ["Open Doubles", "Singles"], disc: { "Open Doubles": "doubles", Singles: "singles" },
+  kind: "once_off", name: "Pair test", scope: "club", periodStart: "2026-11-07", periodEnd: "2026-11-08", entries: "8", playType: "both", scoring: SCORING,
+  categories: ["Open Doubles", "Singles"], categoryTypes: { "Open Doubles": "open", Singles: "open" }, unitEntries: { "Open Doubles": "8", Singles: "8" }, disc: { "Open Doubles": "doubles", Singles: "singles" },
   format: { kind: "knockout" }, seeding: "random", partner: { "Open Doubles": partner }, source: "select", picks: {},
 }));
 
 async function openPick() {
   render(<StepByStepBuilder clubId="c1" clubName="Riverside" />, { wrapper: QC });
-  await waitFor(() => expect(screen.getAllByRole("button", { name: /pick players|select & pair players/i }).length).toBeGreaterThan(0));
-  fireEvent.click(screen.getAllByRole("button", { name: /pick players|select & pair players/i })[0]);
+  await waitFor(() => expect(screen.getAllByRole("button", { name: /pick \/ allocate players|select & pair players/i }).length).toBeGreaterThan(0));
+  fireEvent.click(screen.getAllByRole("button", { name: /pick \/ allocate players|select & pair players/i })[0]);
   await screen.findByText("Anna");
 }
 
@@ -85,7 +85,7 @@ describe("Step-by-Step: Club Champs admin-selected + admin-paired keeps an entry
   it("shows Select & pair players then Entry notification (no Invitations), with usable pairing", async () => {
     localStorage.setItem("sh.stepbuilder.c1", JSON.stringify({
       kind: "period", name: "Champs pair", scope: "club", periodStart: "2026-11-01", playType: "doubles", scoring: SCORING,
-      categories: ["Open Doubles"], disc: { "Open Doubles": "doubles" }, unitEntries: { "Open Doubles": "8" }, format: { kind: "knockout" },
+      categories: ["Open Doubles"], categoryTypes: { "Open Doubles": "open" }, disc: { "Open Doubles": "doubles" }, unitEntries: { "Open Doubles": "8" }, format: { kind: "knockout" },
       seeding: "random", partner: { "Open Doubles": "admin" }, source: "select", picks: {}, elig: {},
     }));
     render(<StepByStepBuilder clubId="c1" clubName="Riverside" />, { wrapper: QC });
@@ -113,7 +113,7 @@ describe("Step-by-Step: Club Champs admin-paired with an entry fee", () => {
   it("only offers club-accepted methods and puts amount due + Pay now in the notification", async () => {
     localStorage.setItem("sh.stepbuilder.c1", JSON.stringify({
       kind: "period", name: "Champs fee", scope: "club", periodStart: "2026-11-01", playType: "doubles", scoring: SCORING,
-      categories: ["Open Doubles"], disc: { "Open Doubles": "doubles" }, unitEntries: { "Open Doubles": "8" }, format: { kind: "knockout" },
+      categories: ["Open Doubles"], categoryTypes: { "Open Doubles": "open" }, disc: { "Open Doubles": "doubles" }, unitEntries: { "Open Doubles": "8" }, format: { kind: "knockout" },
       seeding: "random", partner: { "Open Doubles": "admin" }, source: "select", elig: {},
       picks: { m1: "Open Doubles", m2: "Open Doubles" }, pairs: { "Open Doubles": [["m1", "m2"]] },
       fee: { has: true, amount: "200", varies: false, perUnit: {}, doublesBasis: "pair", doublesCover: true },

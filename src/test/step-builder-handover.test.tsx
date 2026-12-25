@@ -88,7 +88,8 @@ describe("Step-by-Step handover: Summary → Tournament Management (admin-select
     // Management view, not the old builder.
     expect(await screen.findByText("Next action")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Riverside Champs" })).toBeInTheDocument();
-    expect(screen.getByText("Invite / Inform players").closest("li")).toHaveAttribute("aria-current", "step");
+    // The label is also shown as the current-step heading; the stepper item is the one inside a list.
+    expect(screen.getAllByText("Invite / Inform players").map((e) => e.closest("li")).find(Boolean)).toHaveAttribute("aria-current", "step");
     const insert = calls.find((c) => c.table === "club_champs" && c.op === "insert")!;
     expect(insert.arg).toMatchObject({ club_id: "c1", name: "Riverside Champs", status: "planning", entry_fee_cents: 20000, payment_required: true, payment_methods: ["cash"], partner_mode: "admin", payment_timing: "after_acceptance" });
     // Entrants go through the one-for-one server sync (never a blind upsert that leaves replaced players counted).

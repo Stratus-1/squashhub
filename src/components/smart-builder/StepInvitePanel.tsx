@@ -14,7 +14,7 @@ import {
   type BetaLifecycle, type DeliveryRowAt, type Handover, type InformChannel,
 } from "@/lib/smart-builder/step-handover";
 import {
-  EMPTY_INVITE_AUDIENCE, inviteGenderFilter, memberMatchesTournamentGender, personaliseInvite, sendInvites,
+  initialStepInviteAudience, inviteGenderFilter, memberMatchesTournamentGender, personaliseInvite, sendInvites,
   type StepInviteAudience,
 } from "@/lib/smart-builder/step-invite";
 import {
@@ -52,12 +52,7 @@ export function StepInvitePanel({ h, lifecycle, onLifecycle, onSent }: {
   const saved = lifecycle.invite?.audience;
   /** Organiser opt-in from "Who may enter": registered visitors may be invited. */
   const includeVisitors = !!(lifecycle.answers as any)?.includeVisitors;
-  const [aud, setAud] = useState<StepInviteAudience>({
-    mode: (saved?.mode as InviteAudienceMode) || EMPTY_INVITE_AUDIENCE.mode,
-    leagueIds: saved?.leagueIds ?? [],
-    clubIds: saved?.clubIds ?? [],
-    individualIds: saved?.individualIds ?? [],
-  });
+  const [aud, setAud] = useState<StepInviteAudience>(() => initialStepInviteAudience(saved as StepInviteAudience | undefined, lifecycle.answers));
   const [scope, setScope] = useState<string>("club");
   const [gender, setGender] = useState<string | null>(null);
   const [feeCents, setFeeCents] = useState(0);

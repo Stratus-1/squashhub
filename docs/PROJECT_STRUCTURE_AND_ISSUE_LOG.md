@@ -1464,6 +1464,12 @@ using validated callback parameters. Never create or require one whitelist entry
 
 ## 4. Issue log
 
+### 24 Dec 2026 — Hide deleted unsent invoices from GL
+- Symptom: CSIR renewal invoices deleted before sending still appeared as struck-through GL lines.
+- Finding: the audit display returned every deletion; the deleted CSIR batch contains 104 unsent/unpaid invoices.
+- Fix: retain every audit record but suppress proven unsent/unpaid invoice deletions in `club_ledger_audit_trail`; the trigger captures invoice state before removal, and historical batch deletions use the exact club/actor/transaction timestamp. Live ledger and member balances are untouched.
+- Guard: isolated PostgreSQL regression checks cover unsent, sent, paid, partial, unrelated and historical deletions, audit preservation and cross-club denial. Signed-in CSIR All GL Entries check confirms all 208 deleted lines for the 104 invoices are absent; the underlying 208 audit rows remain. No bookings, payments or live ledger lines changed.
+
 ### 16 Dec 2026 — Renewal generation count labels
 - Symptom: “Generate invoices (5)” looked like five invoices when five fee categories were selected.
 - Finding: the button displayed the selected fee-item count, not the estimated invoice count.
@@ -7051,3 +7057,48 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Owner request: when a member books an open slot that has already started, do not present the normal per-slot amount as though the whole slot will be charged. Explain that the light fee is pro rata for the minutes used, based on the club's normal per-slot fee.
 - `Bookings.tsx` now uses the display-only `isSlotInProgress` helper in `light-fee-display.ts`. A started slot shows the pro-rata minutes-used explanation in the automatic-light, payer and fee-summary text; future slots retain the existing per-slot wording. No booking writer, hourly rate, actual-usage charging, sharing rule, balance check or club setting changed. Android Player unchanged.
 - Verification: 6 focused Vitest checks pass, including before/during/after-slot boundaries and invalid/future slots. Signed-in Uitsig browser check at 1280×1800 opened the real 24 Dec 12:00 started slot and 12:45 future slot: the former showed pro-rata minutes-used pricing based on R30 per 45 minutes, the latter retained R30 per 45-minute slot. Both dialogs were cancelled without confirming a booking or changing data. Build OK; the headless browser's unavailable-push-notification warning was unrelated.
+
+## 24 December 2026 — External current-slot pro-rata explanation
+- Screenshot was CourtQrBooking, whereas the earlier pro-rata wording was only in Bookings. Reused the existing display-only started-slot helper on the external booking page.
+- The selected current slot now explains pro-rata light fees for minutes used at the normal per-slot rate, before the booking button. All external slot buttons include that explanation in confirmation when already started; free-light allowances are explicitly preserved. Future-slot wording and all booking/payment requests stay unchanged. A display clock refreshes the note every 30 seconds.
+- Verification: 13 existing focused tests pass; running browser with simulated QR member/day responses checked 14:00 current and 15:00 future slots at 14:53, including confirmation dialogs, without saving bookings. Build OK. No live payment/hardware test; native Android Player unchanged. Preview only.
+
+## 24 December 2026 — Club finder preview links leave the project
+- Symptom: choosing a club in Find your club shows “No Lovable project found at this address”.
+- Finding: reproduced under the actual preview hostname with a simulated public Riverside search result. RegisterClub stripped the preview host to lovable.app and navigated to https://riverside.lovable.app/auth, which is not the project address.
+- Fix: reuse existing clubSignInUrl, already used by Auth. Preview/local/published Lovable-host selection stays on /auth?club=<subdomain>; recognised production roots keep club-subdomain sign-in. Invalid subdomains are refused. No sign-in credentials, permissions, membership data or backend changed.
+- Guard: 11 session-handoff tests passed including main, numbered and commit previews, branded live preview, localhost and production; browser reproduced the bad address before the edit and confirmed same-preview navigation after it. Other root-host builders searched: no matching duplicated baseHost calculation remains. Build OK. Real login and all other app links untested; no publication requested.
+
+## 24 December 2026 — Temporary preview sign-in CAPTCHA exception
+- Willem authorised skipping the broken Google CAPTCHA on preview password sign-in only while Daniel configures Cloudflare Turnstile. Both ClubAuth sign-in layouts use the same recognised-preview host check; registration widgets and their handlers remain unchanged.
+- The sign-in form explains the temporary exception and still calls the existing password authentication. Published addresses, server verification, member claims, permissions and club data are unchanged. Daniel was already sent the replacement request in the public Android Slack channel; implementation is unconfirmed.
+- Verification: 14 focused tests pass. Browser using recognised preview and published hostnames with simulated responses confirms preview sign-in reaches password authentication (invalid credentials still rejected), preview existing-member registration keeps its CAPTCHA widget, and published-host sign-in keeps CAPTCHA. Build OK. No real account login or Turnstile configuration tested; no publication.
+
+## 24 December 2026 — Tournament and entry dates visually separated
+- Owner reported that interleaving tournament start/end with entry opening/closing in one two-column grid caused the entry dates to be mistaken for tournament dates.
+- Basics now has a Tournament dates area for start/end and a separate Entry window (optional) area for Entries open/close. Entry dates share one row on wider screens and one bordered group on smaller screens; a short note explains that the closing date cannot precede the opening date.
+- All field IDs, values, minimum-date constraints, validation messages, saved answers and tournament behaviour remain unchanged. No database, fixture, invitation, notification or native Player change.
+- Verified in the signed-in Riverside preview at desktop and 390px phone widths: Entries open/close share a desktop row inside their own panel, remain together on phone, and 24–25 December 2026 entry dates are accepted with a 26 December tournament start. The check used a new local draft and created or saved no tournament. Build OK. Existing tournament test files have unrelated missing AuthProvider/QueryClient/MemoryRouter setup failures and were not changed.
+
+### 24 Dec 2026 — "not authorised" on Complete setup & continue
+- Cause: `champ_set_entry_fee_basis` required club admin or finance, while creating/editing the tournament needs only `champs.setup`; an organiser with the setup right was refused and each press left an empty tournament.
+- Fix: migration 0798 also accepts `champs.setup` (audit unchanged; posting charges keeps finance checks); `persistStepTournament` removes a newly created tournament when a later step fails. Three empty "Riverside UI" shells removed.
+
+### 24 Dec 2026 — Allocate players pre-fills Selected individual members
+- Owner reported that Step-by-Step players already selected/allocated in setup were absent from Manage Tournament → Invite / Inform players → Selected individual members.
+- The first invitation audience now starts with the saved `answers.picks` member ids (including selected-but-unplaced players, excluding `removedPicks`). An already-saved invitation audience remains authoritative, so explicit organiser choices are not overwritten. No entry, pairing, invitation send, payment or permission behaviour changed.
+- Live data check: Riverside UI (`a50c84dd-fd53-4ec1-9225-055e717377d1`) had 16 allocated players, all invitable, and no saved invitation audience. Signed-in browser check opened that real tournament, chose Selected individual members and confirmed 16 listed players / "Will reach 16 members"; nothing was sent or saved. 25 focused invitation tests pass. Build OK. No Android Player change.
+
+### 24 Dec 2026 — Saved pre-draw pools missing from standings
+- Riverside UI had two saved six-player Mens A 2 pools but no legacy swiss_pools value or generated games; the standings count fell back to one combined table.
+- Pre-draw standings now include the saved category pool allocation count and original saved pool names. Existing generated games retain their factual pool authority; no allocations, entries, fixtures, results or permissions are written.
+- Verified signed-in on the actual Riverside tournament: Pool 1 and Pool 2 each show six players. Five focused pool tests pass; build OK. Preview only; no Android-specific change.
+
+### 24 Dec 2026 — Selected players were entered and charged before confirming
+- In self-entry setups ("Players enter themselves" / "Both"), completing setup sent every Pick / Allocate selection to `step_sync_admin_entrants`, which inserted admin-confirmed entries and raised entry fees (16 × R150 at Riverside UI) although the players were still to be invited.
+- `step_sync_admin_entrants` gains `p_confirm` (default true, migration 0800): when false, players without an entry and players who declined are skipped; existing entries still get category/partner updates and the withdraw rule is unchanged. The builder passes it from the new Pick-screen tick "Enter selected players straight away, without their confirmation" (`StepAnswers.autoEnterPicks`, `picksEnteredOnSave`): off for new self-entry tournaments, on for tournaments created earlier until unticked; organiser-picks-everyone setups always enter.
+- Applies to all clubs. Existing entries and the 16 Riverside UI charges were not changed. Five rule tests pass; build OK; the tick itself was not exercised in a signed-in browser. No Android-specific change.
+
+### 24 Dec 2026 — Owner-approved Riverside UI fee reversal
+- Willem approved removing all 16 premature R150 fees and restoring the selected players to invitations. A guarded atomic correction cleared their admin confirmations, used `_champ_fee_adjust` to reverse/delete each untouched unpaid fee, and saved `beta_lifecycle.answers.autoEnterPicks=false` for this tournament only. Individual reversal audits and an owner-authorisation summary are retained.
+- Live readback verifies no remaining Riverside UI entry fees, zero net tournament debtor charges (R2,400 reversed), all 16 selected players unconfirmed/invited without a fee link, and both six-player pools unchanged. No invitation links, selections, messages, payments or other clubs changed. Data correction live; no website publication needed. Refreshed member screens were not checked.

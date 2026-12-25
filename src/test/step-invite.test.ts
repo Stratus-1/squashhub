@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
-  EMPTY_INVITE_AUDIENCE, emailEntryButton, inviteRowStatus, memberMatchesTournamentGender,
-  neutraliseInviteCategories, personaliseInvite, personaliseInviteEmailHtml, planInviteRows, type StepInviteAudience,
+  EMPTY_INVITE_AUDIENCE, emailEntryButton, initialStepInviteAudience, inviteRowStatus, memberMatchesTournamentGender,
+  neutraliseInviteCategories, personaliseInvite, personaliseInviteEmailHtml, planInviteRows, setupPickedMemberIds, type StepInviteAudience,
 } from "@/lib/smart-builder/step-invite";
 import { resolveInviteAudience, type AudienceMemberRow } from "@/lib/tournaments/invite-audience";
 import { invitePreviewText, inviteTemplateText } from "@/lib/smart-builder/step-handover";
@@ -153,6 +153,30 @@ describe("memberMatchesTournamentGender", () => {
     expect(memberMatchesTournamentGender("female", "men")).toBe(false);
     expect(memberMatchesTournamentGender("male", "ladies")).toBe(false);
     expect(memberMatchesTournamentGender("female", "ladies")).toBe(true);
+  });
+});
+
+describe("setup players seed the first individual invitation audience", () => {
+  it("lists every selected or allocated setup player once, excluding explicit removals", () => {
+    const answers = {
+      picks: { m1: ["Mens A"], m2: [], m3: "Open A", m4: ["Mens A"] },
+      removedPicks: ["m4"],
+    };
+    expect(setupPickedMemberIds(answers)).toEqual(["m1", "m2", "m3"]);
+    expect(initialStepInviteAudience(undefined, answers)).toEqual({
+      mode: "all_club", leagueIds: [], clubIds: [], individualIds: ["m1", "m2", "m3"],
+    });
+  });
+
+  it("does not overwrite an audience the organiser already saved", () => {
+    const saved: StepInviteAudience = { mode: "individuals", leagueIds: [], clubIds: [], individualIds: ["m2"] };
+    expect(initialStepInviteAudience(saved, { picks: { m1: ["Mens A"], m2: ["Mens A"] } })).toEqual(saved);
+  });
+
+  it("fails closed for missing or malformed setup answers", () => {
+    expect(setupPickedMemberIds(null)).toEqual([]);
+    expect(setupPickedMemberIds({ picks: [] })).toEqual([]);
+    expect(setupPickedMemberIds({ picks: { m1: [] }, removedPicks: "m1" })).toEqual(["m1"]);
   });
 });
 

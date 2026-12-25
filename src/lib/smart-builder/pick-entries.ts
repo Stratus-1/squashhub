@@ -44,6 +44,18 @@ export function blockedReason(eligible: boolean, categoryType: string | null | u
 }
 
 /**
+ * Does saving the setup enter organiser-selected players at once?
+ * - Organiser picks everyone (no self-entry): always, they are told they have been entered.
+ * - Players enter themselves: only when the organiser ticked it; otherwise a selected player
+ *   stays an invitation and is entered (and any fee raised) when they confirm.
+ * - Tournaments created before the tick existed keep entering picks until the organiser unticks it.
+ */
+export function picksEnteredOnSave(selfEntry: boolean, autoEnterPicks: boolean | undefined, alreadyCreated: boolean): boolean {
+  if (!selfEntry) return true;
+  return autoEnterPicks ?? alreadyCreated;
+}
+
+/**
  * One server entrant item per (person, event); partner only in admin-paired doubles events.
  * Ticks for events that were renamed/removed are kept in `picks` (so renaming back restores
  * them) but are NOT entrants — only keys that still exist in `unitKeys` are handed over.

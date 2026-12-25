@@ -30,6 +30,32 @@ export const EMPTY_INVITE_AUDIENCE: StepInviteAudience = {
   individualIds: [],
 };
 
+/**
+ * Players selected on Pick / Allocate players, for the first invitation-audience edit.
+ * Removed picks stay removed; an unplaced pick is still an individually selected player.
+ */
+export function setupPickedMemberIds(answers: unknown): string[] {
+  if (!answers || typeof answers !== "object") return [];
+  const a = answers as { picks?: unknown; removedPicks?: unknown };
+  if (!a.picks || typeof a.picks !== "object" || Array.isArray(a.picks)) return [];
+  const removed = new Set(Array.isArray(a.removedPicks) ? a.removedPicks.filter((id): id is string => typeof id === "string") : []);
+  return Object.keys(a.picks).filter((id) => !!id && !removed.has(id));
+}
+
+/**
+ * Seed the individual audience from setup only before the organiser has saved an audience.
+ * Once saved, their explicit additions/removals remain authoritative.
+ */
+export function initialStepInviteAudience(saved: StepInviteAudience | undefined, answers: unknown): StepInviteAudience {
+  if (saved) return {
+    mode: saved.mode || EMPTY_INVITE_AUDIENCE.mode,
+    leagueIds: saved.leagueIds ?? [],
+    clubIds: saved.clubIds ?? [],
+    individualIds: [...new Set(saved.individualIds ?? [])],
+  };
+  return { ...EMPTY_INVITE_AUDIENCE, individualIds: setupPickedMemberIds(answers) };
+}
+
 const HI_LINE = /^Hi\s+[^,\n]+,/m;
 const ENTRY_LINK_PLACEHOLDER = /\[entry link added when the tournament is created\]/g;
 

@@ -51,13 +51,16 @@ describe("Riverside Swiss playoff preflight", () => {
     expect(mocks.generate).not.toHaveBeenCalled();
   });
   it("blocks incomplete actual saved setup and links to its correction", () => {
+    // The setup link keeps the club from the current address (preview uses ?club=).
+    window.history.replaceState(null, "", "/?club=riverside");
     mount({ ...tournament, beta_lifecycle: { format_plan: { playoff: { ...plan.playoff, qualification: "later" } } } }, division);
     expect(screen.getByRole("alert")).toHaveTextContent("no qualifier count will be guessed");
     expect(screen.getByRole("button", { name: "Check Draw" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Generate Quarterfinal Draw" }));
     expect(mocks.check).not.toHaveBeenCalled();
     expect(mocks.generate).not.toHaveBeenCalled();
-    expect(screen.getByRole("link", { name: "Return to Tournament Setup" })).toHaveAttribute("href", "/club-admin?club=riverside&tab=champs&setup=t");
+    expect(screen.getByRole("link", { name: "Return to Tournament Setup" })).toHaveAttribute("href", "/club-admin?tab=champs&setup=t&club=riverside");
+    window.history.replaceState(null, "", "/");
     expect(screen.getByRole("heading", { name: "Generate Quarterfinal Draw" })).toBeInTheDocument();
     expect(screen.getByRole("alert")).not.toHaveTextContent("runnable stage definition is absent");
   });

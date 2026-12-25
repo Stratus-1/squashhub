@@ -137,7 +137,7 @@ describe("Step-by-Step generate draw", () => {
     const pts = new Map<string, number | null>([[u[3].member, 50], [u[1].partner!, 30]]);
     expect(orderUnits(u, "ranking", { seed: 1, points: pts }).slice(0, 2)).toEqual([u[3], u[1]]);
     expect(rankingIssue(u, "club", pts)).toBeNull();
-    expect(rankingIssue(u, "club", new Map())).toMatch(/ranking points/);
+    expect(rankingIssue(u, "club", new Map())).toMatch(/club rating/);
     expect(rankingIssue(u, "national", pts)).toMatch(/national/);
     expect(rankingIssue(u, null, pts)).toMatch(/event level/);
     const d = divs(); d[0] = { ...d[0], format: { ...fmt, seeding: "ranking" }, blockers: [rankingIssue(u, "club", new Map())!] };

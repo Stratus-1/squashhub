@@ -262,7 +262,8 @@ describe("DashboardDeviceControls", () => {
     render(<DashboardDeviceControls compact />);
     fireEvent.click(screen.getByRole("button", { name: "Main door: Open" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(screen.queryByText("Open")).toBeNull();
+    // The compact button itself now shows "Open"; what must not appear is a separate confirm button.
+    expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
     await waitFor(() => expect(mocks.openDoor).toHaveBeenCalledExactlyOnceWith("manual"));
   });
 

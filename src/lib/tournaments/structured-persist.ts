@@ -680,7 +680,10 @@ export function rankSourcePools(d: SpecDivision, src: PlannedStage, matches: Arr
   const games = rankGamesOf(rows);
   return pools.map((members, pi) => {
     const ordered = members.map((m, i) => [m, i] as const).sort((x, y) => (seed.get(x[0]) ?? 1e6 + x[1]) - (seed.get(y[0]) ?? 1e6 + y[1])).map(([m]) => m);
-    const result = rankUnits(ordered, games, criteria, orders?.[pi] ?? []);
+    // Cross-league (explicit pools = leagues): a pair's games are against the OTHER league, so they
+    // must count for its own league table; ordinary seeded pools only ever play inside the pool.
+    const crossLeague = src.kind === "mapped" && !!src.mapping?.positions?.length;
+    const result = rankUnits(ordered, games, criteria, orders?.[pi] ?? [], undefined, crossLeague);
     const material = result.ties.filter((t) => tieIsMaterial(t, used ? (p) => used.has(`${pi}:${p}`) : null));
     return { index: pi, label: d.poolLabels?.[pi] ?? `Pool ${String.fromCharCode(65 + pi)}`, members: ordered, result, material };
   });

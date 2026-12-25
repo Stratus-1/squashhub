@@ -4,6 +4,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { BottomNav } from "./BottomNav";
 
 const state = vi.hoisted(() => ({ association: false, bar: true, bookings: true, events: true }));
+vi.mock("@/hooks/use-club", () => ({ useMyClub: () => ({ data: null }) }));
 vi.mock("@/contexts/ClubContext", () => ({ useClubContext: () => ({ club: { tenant_type: state.association ? "association" : "club" } }) }));
 vi.mock("@/hooks/use-sidebar-flags", () => ({ useSidebarFlags: () => ({ honestyBarEnabled: state.bar, bookingsEnabled: state.bookings, eventsEnabled: state.events }) }));
 afterEach(cleanup);

@@ -12,6 +12,10 @@ function chain(table: string): any {
   });
   return p;
 }
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+const QC = ({ children }: any) => <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider>;
+vi.mock("@/hooks/use-club-beta-feature", () => ({ useClubBetaFeature: () => ({ data: false, isLoading: false }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1" }, session: null, loading: false }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (t: string) => chain(t), rpc: () => chain("rpc") } }));
 vi.mock("@/hooks/use-tournament-eligibility", () => ({ useOrgHierarchyLite: () => ({ data: null, isLoading: false }) }));
 vi.mock("@/hooks/use-association-tenant", () => ({ useAssociationTenant: () => ({ isAssociation: false, orgId: null }) }));
@@ -26,7 +30,7 @@ const seed = (partner: string) => localStorage.setItem("sh.stepbuilder.c1", JSON
 }));
 
 async function openPick() {
-  render(<StepByStepBuilder clubId="c1" clubName="Riverside" />);
+  render(<StepByStepBuilder clubId="c1" clubName="Riverside" />, { wrapper: QC });
   await waitFor(() => expect(screen.getAllByRole("button", { name: /pick players|select & pair players/i }).length).toBeGreaterThan(0));
   fireEvent.click(screen.getAllByRole("button", { name: /pick players|select & pair players/i })[0]);
   await screen.findByText("Anna");
@@ -67,7 +71,7 @@ describe("Step-by-Step: Club Champs invitations reuse the shared step", () => {
       kind: "period", name: "Champs test", scope: "club", periodStart: "2026-11-01", playType: "singles", scoring: SCORING,
       categories: ["Open"], disc: { Open: "singles" }, unitEntries: { Open: "8" }, format: { kind: "pools" }, seeding: "random", source: "self", elig: {},
     }));
-    render(<StepByStepBuilder clubId="c1" clubName="Riverside" />);
+    render(<StepByStepBuilder clubId="c1" clubName="Riverside" />, { wrapper: QC });
     const inv = await screen.findByRole("button", { name: /^\d*\s*Invitations/i });
     const labels = screen.getAllByRole("button").map((b) => b.textContent ?? "");
     const iInv = labels.findIndex((t) => /Invitations/.test(t)), iMsg = labels.findIndex((t) => /Messaging/.test(t)), iSch = labels.findIndex((t) => /Stages & scheduling/.test(t));
@@ -84,7 +88,7 @@ describe("Step-by-Step: Club Champs admin-selected + admin-paired keeps an entry
       categories: ["Open Doubles"], disc: { "Open Doubles": "doubles" }, unitEntries: { "Open Doubles": "8" }, format: { kind: "knockout" },
       seeding: "random", partner: { "Open Doubles": "admin" }, source: "select", picks: {}, elig: {},
     }));
-    render(<StepByStepBuilder clubId="c1" clubName="Riverside" />);
+    render(<StepByStepBuilder clubId="c1" clubName="Riverside" />, { wrapper: QC });
     const pick = await screen.findByRole("button", { name: /Select & pair players/i });
     const labels = screen.getAllByRole("button").map((b) => b.textContent ?? "");
     expect(labels.some((t) => /Invitations/.test(t))).toBe(false);
@@ -114,7 +118,7 @@ describe("Step-by-Step: Club Champs admin-paired with an entry fee", () => {
       picks: { m1: "Open Doubles", m2: "Open Doubles" }, pairs: { "Open Doubles": [["m1", "m2"]] },
       fee: { has: true, amount: "200", varies: false, perUnit: {}, doublesBasis: "pair", doublesCover: true },
     }));
-    render(<StepByStepBuilder clubId="c1" clubName="Riverside" />);
+    render(<StepByStepBuilder clubId="c1" clubName="Riverside" />, { wrapper: QC });
     fireEvent.click(await screen.findByRole("button", { name: /Fees & Payment/ }));
     const box = await screen.findByTestId("accepted-methods");
     await within(box).findByRole("button", { name: /Cash at club/ });

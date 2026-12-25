@@ -12,6 +12,7 @@ function chain(table: string): any {
     : (...args: any[]) => { if (["insert", "update", "delete", "upsert"].includes(String(key))) writes(table, key, args); return proxy; } });
   return proxy;
 }
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1" }, session: null, loading: false }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: chain, rpc: writes } }));
 vi.mock("@/hooks/use-tournament-eligibility", () => ({ useOrgHierarchyLite: () => ({ data: null, isLoading: false }) }));
 vi.mock("@/hooks/use-association-tenant", () => ({ useAssociationTenant: () => ({ isAssociation: false, orgId: null }) }));

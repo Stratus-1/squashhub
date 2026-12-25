@@ -25,6 +25,7 @@ function chain(table: string): any {
   });
   return p;
 }
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1" }, session: null, loading: false }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (t: string) => chain(t), rpc: (name: string, args: any) => { calls.push({ table: `rpc:${name}`, op: "rpc", arg: args }); return chain("rpc"); },
   auth: { getUser: async () => ({ data: { user: { id: "u1" } } }) },
   functions: { invoke: async (name: string, o: any) => { calls.push({ table: `fn:${name}`, op: "invoke", arg: o.body }); return { data: { ok: true, status: "sent", sent: 2, failed: 0, skipped: 0 }, error: null }; } } } }));

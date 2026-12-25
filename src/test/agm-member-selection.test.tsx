@@ -1,3 +1,4 @@
+import { MemoryRouter } from "react-router-dom";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AgmBallotPanel } from "@/components/club-admin/comms/AgmBallotPanel";
@@ -28,7 +29,7 @@ vi.mock("@/components/club-admin/comms/AgmNominationsCard", () => ({ AgmNominati
 afterEach(cleanup);
 
 function openDraft() {
-  render(<AgmBallotPanel clubId="csir" clubName="CSIR" />);
+  render(<MemoryRouter><AgmBallotPanel clubId="csir" clubName="CSIR" /></MemoryRouter>);
   fireEvent.click(screen.getByRole("button", { name: /CSIR AGM/ }));
 }
 

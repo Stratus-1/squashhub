@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CashUp } from "@/components/bar/CashUp";
 
 const mocks = vi.hoisted(() => ({ superAdmin: true, rpc: vi.fn() }));
+vi.mock("@/hooks/use-financial-access", () => ({ useFinancialAccess: () => ({ canChange: true, canView: true }) }));
 vi.mock("@/hooks/use-club", () => ({ useIsSuperAdmin: () => mocks.superAdmin }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: mocks.rpc } }));
 const methods = { cash: { sales: 0, tips: 0, count: 0 } };

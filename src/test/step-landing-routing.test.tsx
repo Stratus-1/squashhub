@@ -6,6 +6,9 @@ function chain(): any {
   const p: any = new Proxy(() => {}, { get: (_t, prop) => (prop === "then" ? (res: any) => Promise.resolve({ data: [], error: null }).then(res) : () => p), apply: () => p });
   return p;
 }
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+const QC = ({ children }: any) => <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider>;
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1" }, session: null, loading: false }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => chain(), rpc: () => chain(), auth: { getUser: async () => ({ data: { user: { id: "u1" } } }) }, functions: { invoke: async () => ({ data: null, error: null }) } } }));
 vi.mock("@/hooks/use-tournament-eligibility", () => ({ useOrgHierarchyLite: () => ({ data: null, isLoading: false }) }));
 vi.mock("@/hooks/use-association-tenant", () => ({ useAssociationTenant: () => ({ isAssociation: false, orgId: null }) }));
@@ -28,7 +31,7 @@ const seed = () => {
   localStorage.setItem("sh.stepbuilder.handover.c1", JSON.stringify([{ tournamentId: RIV, clubId: "c1", name: "Riverside Club champs" }]));
 };
 const draft = () => JSON.parse(localStorage.getItem(draftKey("c1")) || "{}");
-const ui = () => render(<MemoryRouter><ClubTournamentBeta clubId="c1" clubName="Riverside" /></MemoryRouter>);
+const ui = () => render(<MemoryRouter><ClubTournamentBeta clubId="c1" clubName="Riverside" /></MemoryRouter>, { wrapper: QC });
 
 describe("Tournament landing: creation choices only; management lives on the normal tournament cards", () => {
   beforeEach(() => { localStorage.clear(); });
@@ -54,7 +57,7 @@ describe("Tournament landing: creation choices only; management lives on the nor
 
   it("the normal tournament list's Manage action opens that exact tournament", () => {
     seed();
-    render(<MemoryRouter><ClubTournamentBeta clubId="c1" clubName="Riverside" renderList={(manage) => <button onClick={() => manage(RIV)}>Manage Riverside</button>} /></MemoryRouter>);
+    render(<MemoryRouter><ClubTournamentBeta clubId="c1" clubName="Riverside" renderList={(manage) => <button onClick={() => manage(RIV)}>Manage Riverside</button>} /></MemoryRouter>, { wrapper: QC });
     fireEvent.click(screen.getByRole("button", { name: "Manage Riverside" }));
     expect(screen.getByTestId("managing").textContent).toBe(RIV);
     expect(JSON.parse(localStorage.getItem(tournamentKey(RIV))!)).toMatchObject(rivPlan);

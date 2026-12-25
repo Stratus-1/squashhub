@@ -1,3 +1,4 @@
+import { MemoryRouter } from "react-router-dom";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Handover } from "@/lib/smart-builder/step-handover";
@@ -41,7 +42,7 @@ beforeEach(() => {
   };
 });
 afterEach(cleanup);
-const open = () => render(<StepTournamentManagement clubId="test-club" tournamentId="test-tournament" onEditSetup={mocks.edit} onBack={vi.fn()} />);
+const open = () => render(<MemoryRouter><StepTournamentManagement clubId="test-club" tournamentId="test-tournament" onEditSetup={mocks.edit} onBack={vi.fn()} /></MemoryRouter>);
 
 describe("invitation blockers remain visible and actionable", () => {
   it("visits the QR page before advancing finalised entries to the draw", async () => {

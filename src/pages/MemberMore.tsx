@@ -11,7 +11,7 @@ export default function MemberMore() {
   const { data: clubData, isLoading } = useMyClub();
   const club = clubData?.club;
   const flags = useSidebarFlags();
-  if (!isLoading && !isRiversideMemberPilot(club?.id)) return <Navigate to="/profile" replace />;
+  if (!isLoading && !isRiversideMemberPilot(club)) return <Navigate to="/profile" replace />;
 
   const play = [
     flags.hasLeagues && { to: "/league-games", label: "Leagues", detail: "Fixtures and standings" },

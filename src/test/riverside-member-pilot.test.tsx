@@ -35,10 +35,20 @@ describe("Riverside member visual pilot", () => {
     expect(courts.compareDocumentPosition(screen.getByText("Riv 1 vs Wits 1")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(courts.compareDocumentPosition(screen.getByRole("region", { name: "Other prompts" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
-  it("is scoped to Riverside only", () => {
+  it("uses the approved member presentation at every resolved club, not an unresolved landing", () => {
     expect(isRiversideMemberPilot("11111111-1111-1111-1111-111111111111")).toBe(true);
-    expect(isRiversideMemberPilot("another-club")).toBe(false);
+    expect(isRiversideMemberPilot("another-club")).toBe(true);
+    expect(isRiversideMemberPilot("d8397b8a-60d3-4c4b-afee-25dab218bf19")).toBe(true);
     expect(isRiversideMemberPilot(null)).toBe(false);
+    expect(isRiversideMemberPilot(undefined)).toBe(false);
+    expect(isRiversideMemberPilot("")).toBe(false);
+    expect(isRiversideMemberPilot(" ")).toBe(false);
+  });
+
+  it("leaves associations on their own screens", () => {
+    expect(isRiversideMemberPilot({ id: "club-1", tenant_type: "club" })).toBe(true);
+    expect(isRiversideMemberPilot({ id: "club-1" })).toBe(true);
+    expect(isRiversideMemberPilot({ id: "nsa", tenant_type: "association" })).toBe(false);
   });
 
   it("combines real bookings and league games chronologically", () => {
@@ -65,7 +75,7 @@ describe("Riverside member visual pilot", () => {
     expect(stage).toContain('to={`/bookings?${dateQuery}`}');
     expect(stage).not.toContain(".insert(");
     expect(stage).not.toContain(".update(");
-    expect(shell).toContain("if (isRiversideMemberPilot(clubData?.club?.id))");
+    expect(shell).toContain("if (isRiversideMemberPilot(clubData?.club))");
     expect(shell).toContain("<AppSidebar");
   });
 

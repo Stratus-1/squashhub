@@ -39,7 +39,7 @@ export function DesktopShell({
     return <>{children}</>;
   }
 
-  if (isRiversideMemberPilot(clubData?.club?.id)) {
+  if (isRiversideMemberPilot(clubData?.club)) {
     const themeCss = clubThemeCss(clubData?.club?.id);
     return (
       <div className="member-pilot member-pilot-app">

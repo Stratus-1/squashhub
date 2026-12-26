@@ -8,6 +8,7 @@ import { useFinancialAccess } from "@/hooks/use-financial-access";
 import { useClubContext } from "@/contexts/ClubContext";
 import { supabase } from "@/integrations/supabase/client";
 import { ALL_CHILD_SLUGS, expandPermissions, permissionGranted } from "@/lib/permissions/fine-permissions";
+import { hasClubAdminPermission } from "@/lib/permissions/club-admin-access";
 
 /** All available permission slugs */
 export const PERMISSION_SLUGS = [
@@ -301,7 +302,7 @@ export function useDeletePermissionRole() {
 
 /**
  * Resolve whether a SPECIFIC member has any admin access of their own
- * (club role = 'admin', full-admin flag, or any granted permission slug).
+ * (club role = 'admin', full-admin flag, or a permission that opens Club Admin).
  * Unlike useMyPermissions this never falls back to the viewer's own rights,
  * so it is safe to use while "viewing as" another member.
  */
@@ -320,7 +321,8 @@ export function useMemberHasAdminAccess(memberId: string | undefined): boolean {
   if (memberRow?.role === "admin") return true;
   if (perm?.is_full_admin) return true;
   if ((perm as any)?.club_permission_roles?.is_full_admin) return true;
-  if ((perm?.custom_permissions?.length ?? 0) > 0) return true;
-  if ((perm?.club_permission_roles?.permissions?.length ?? 0) > 0) return true;
-  return false;
+  return hasClubAdminPermission([
+    ...(perm?.custom_permissions ?? []),
+    ...(perm?.club_permission_roles?.permissions ?? []),
+  ]);
 }

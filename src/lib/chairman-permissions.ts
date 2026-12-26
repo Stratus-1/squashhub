@@ -22,6 +22,27 @@ export function chairmanMayEditFeeCategories(isChairman: boolean, canChangeFinan
   return canChangeFinance || isChairman;
 }
 /** True when one of the login's own member records is the club's Chairman or Vice Chairman. */
+/** Changes whenever an office bearer changes, so member permissions reload. */
+export function officeBearerRevision(
+  offices: {
+    chairman_member_id?: string | null;
+    vice_chairman_member_id?: string | null;
+    secretary_member_id?: string | null;
+    treasurer_member_id?: string | null;
+    club_captain_member_id?: string | null;
+    club_manager_member_id?: string | null;
+  } | null | undefined,
+): string {
+  return [
+    offices?.chairman_member_id,
+    offices?.vice_chairman_member_id,
+    offices?.secretary_member_id,
+    offices?.treasurer_member_id,
+    offices?.club_captain_member_id,
+    offices?.club_manager_member_id,
+  ].map((id) => id || "").join(":");
+}
+
 export function holdsChairOffice(
   ownMemberIds: string[],
   offices: { chairman_member_id?: string | null; vice_chairman_member_id?: string | null } | null | undefined,

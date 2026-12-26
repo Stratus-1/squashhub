@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, useRef, ReactNode, useCallback } from "react";
-import { holdsChairOffice } from "@/lib/chairman-permissions";
+import { officeBearerRevision, holdsChairOffice } from "@/lib/chairman-permissions";
 import { canInspectAnyMember, restoredMemberId } from "@/lib/member-view-selection";
 import { useAuth } from "@/contexts/AuthContext";
 import { useClubContext } from "@/contexts/ClubContext";
@@ -63,6 +63,9 @@ export function MemberProvider({ children }: { children: ReactNode }) {
   const { club: contextClub } = useClubContext();
   const { data: myClubData, isLoading: myClubLoading } = useMyClub();
   const club = contextClub || myClubData?.club || null;
+  // Office-bearer saves can change member administration without changing the club id.
+  // Prefer the signed-in club row because the public tenant projection may omit Vice Chairman.
+  const officeRevision = officeBearerRevision(myClubData?.club || club);
   const [linkedMembers, setLinkedMembers] = useState<LinkedMember[]>([]);
   const [allMembers, setAllMembers] = useState<LinkedMember[]>([]);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -237,7 +240,7 @@ export function MemberProvider({ children }: { children: ReactNode }) {
     const onOnline = () => { if (!cancelled) run(5); };
     window.addEventListener("online", onOnline);
     return () => { cancelled = true; if (timer) clearTimeout(timer); window.removeEventListener("online", onOnline); };
-  }, [user?.id, user?.email, club?.id]);
+  }, [user?.id, user?.email, club?.id, officeRevision]);
 
   const switchMember = useCallback((memberId: string) => {
     setActiveMemberId(memberId);

@@ -84,9 +84,14 @@ describe("Riverside pilot Club Admin access", () => {
     expect(screen.getByRole("link", { name: /^More$/ })).toHaveAttribute("href", "/more");
   });
 
-  it("keeps other clubs' root-address phone navigation unchanged", () => {
+  it("gives every club the More shortcut on phones and leaves associations unchanged", () => {
     mocks.contextClub = null;
     mocks.membershipClub = { id: "another-club", name: "Another club" };
+    const { unmount } = render(<MemoryRouter><BottomNav /></MemoryRouter>);
+    expect(screen.getByRole("link", { name: /^More$/ })).toHaveAttribute("href", "/more");
+    unmount();
+
+    mocks.membershipClub = { id: "an-association", name: "An association", tenant_type: "association" } as typeof mocks.membershipClub;
     render(<MemoryRouter><BottomNav /></MemoryRouter>);
     expect(screen.getByRole("link", { name: /^Profile$/ })).toHaveAttribute("href", "/profile");
     expect(screen.queryByRole("link", { name: /^More$/ })).not.toBeInTheDocument();
@@ -104,6 +109,16 @@ describe("Riverside pilot Club Admin access", () => {
   it("does not show Club Admin to ordinary members", () => {
     renderNavigation();
     expect(screen.queryByRole("link", { name: /Club Admin/ })).not.toBeInTheDocument();
+  });
+
+  it("places More after Bar and Club Admin in the desktop menu", () => {
+    mocks.flags.hasAnyAdminAccess = true;
+    render(<MemoryRouter><MemberPilotTopNav clubName="Riverside" /></MemoryRouter>);
+    const labels = screen.getByRole("navigation", { name: "Member sections" })
+      .querySelectorAll("a");
+    expect(Array.from(labels).map((link) => link.textContent?.trim())).toEqual([
+      "Home", "Courts", "Account", "Bar", "Club Admin", "More",
+    ]);
   });
 
   it("retains the existing association navigation boundary", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { holdsChairOffice, chairmanCapabilityAllowed, chairmanMayChangeFinance, chairmanMayEditFeeCategories, isChairmanRole, FINANCIAL_PERMISSION_SLUGS } from "@/lib/chairman-permissions";
+import { holdsChairOffice, officeBearerRevision, chairmanCapabilityAllowed, chairmanMayChangeFinance, chairmanMayEditFeeCategories, isChairmanRole, FINANCIAL_PERMISSION_SLUGS } from "@/lib/chairman-permissions";
 
 describe("Chairman financial view-only rules", () => {
   it("gives Vice Chairman the same Chairman financial restrictions", () => {
@@ -50,5 +50,16 @@ describe("Chairman fee category editing", () => {
     expect(holdsChairOffice(["m-other", "m-vice"], offices)).toBe(true);
     expect(holdsChairOffice(["m-other"], offices)).toBe(false);
     expect(holdsChairOffice(["m-chair"], null)).toBe(false);
+  });
+  it("reloads member permissions when any office bearer changes", () => {
+    const offices = {
+      chairman_member_id: "m-chair", vice_chairman_member_id: "m-vice",
+      secretary_member_id: "m-secretary", treasurer_member_id: "m-treasurer",
+      club_captain_member_id: "m-captain", club_manager_member_id: "m-manager",
+    };
+    expect(officeBearerRevision(offices)).toBe(officeBearerRevision({ ...offices }));
+    for (const key of Object.keys(offices) as (keyof typeof offices)[]) {
+      expect(officeBearerRevision({ ...offices, [key]: "m-new" })).not.toBe(officeBearerRevision(offices));
+    }
   });
 });

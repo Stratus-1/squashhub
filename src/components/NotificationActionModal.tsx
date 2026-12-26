@@ -4,6 +4,9 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMemberContext } from "@/contexts/MemberContext";
+import { useClubContext } from "@/contexts/ClubContext";
+import { useMyClub } from "@/hooks/use-club";
+import { isRiversideMemberPilot } from "@/lib/member-pilot";
 import { useNavigate } from "react-router-dom";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -76,6 +79,9 @@ function getActionLabel(type: string): string {
 export function NotificationActionModal() {
   const { user } = useAuth();
   const { activeMember, linkedMembers } = useMemberContext();
+  const { club: contextClub } = useClubContext();
+  const { data: myClubData } = useMyClub();
+  const memberPilot = isRiversideMemberPilot(contextClub || myClubData?.club);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -291,44 +297,44 @@ export function NotificationActionModal() {
         setOpen(v);
       }}
     >
-      <DialogContent className="max-w-sm p-0 overflow-hidden gap-0 max-h-[85vh] flex flex-col">
+      <DialogContent className={cn("max-w-sm p-0 overflow-hidden gap-0 max-h-[85vh] flex flex-col", memberPilot && "member-pilot member-pilot-notification")}>
         <DialogTitle className="sr-only">
           {total === 1 ? "New Notification" : `${total} New Notifications`}
         </DialogTitle>
         {/* Header */}
-        <div className="px-4 pt-4 pb-3 border-b flex items-center justify-between gap-3 shrink-0">
+        <div className="member-pilot-notification-header px-4 pt-4 pb-3 border-b flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <Bell className="w-4 h-4 text-primary shrink-0" />
             <p className="text-sm font-semibold font-heading truncate">
               {total === 1 ? "New Notification" : `${total} New Notifications`}
             </p>
           </div>
-          <Badge variant="secondary" className="text-[10px] shrink-0">
+          <Badge variant="secondary" className="member-pilot-notification-count text-[10px] shrink-0">
             {currentIndex + 1} / {total}
           </Badge>
         </div>
 
         {/* Notification content */}
         {current && (
-          <div className="p-4 space-y-3 overflow-y-auto flex-1 min-h-0">
+          <div className="member-pilot-notification-body p-4 space-y-3 overflow-y-auto flex-1 min-h-0">
             <div className="flex items-start gap-3">
               <div className={cn(
-                "w-10 h-10 rounded-full flex items-center justify-center shrink-0",
+                "member-pilot-notification-icon w-10 h-10 rounded-full flex items-center justify-center shrink-0",
                 "bg-primary/10 text-primary"
               )}>
                 <Icon className="w-5 h-5" />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <Badge variant="outline" className="text-[10px] px-1.5">
+                  <Badge variant="outline" className="member-pilot-notification-type text-[10px] px-1.5">
                     {typeLabel[current.type] || "Notification"}
                   </Badge>
                   <span className="text-[10px] text-muted-foreground">
                     {formatDistanceToNow(new Date(current.created_at), { addSuffix: true })}
                   </span>
                 </div>
-                <p className="text-sm font-semibold mt-1.5">{current.title}</p>
-                <p className="text-sm text-muted-foreground mt-1 leading-relaxed whitespace-pre-line break-words">
+                <p className="member-pilot-notification-copy-title text-sm font-semibold mt-1.5">{current.title}</p>
+                <p className="member-pilot-notification-message text-sm text-muted-foreground mt-1 leading-relaxed whitespace-pre-line break-words">
                   {messageWithoutActionLinks(current.message, notificationActions(current))}
                 </p>
               </div>
@@ -427,7 +433,7 @@ export function NotificationActionModal() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="text-xs text-muted-foreground"
+                    className="member-pilot-notification-dismiss-all text-xs text-muted-foreground"
                     onClick={handleDismissAll}
                   >
                     Dismiss all
@@ -443,7 +449,7 @@ export function NotificationActionModal() {
                   <div
                     key={i}
                     className={cn(
-                      "w-1.5 h-1.5 rounded-full transition-all",
+                      "member-pilot-notification-dot w-1.5 h-1.5 rounded-full transition-all",
                       i === currentIndex ? "bg-primary w-3" : i < currentIndex ? "bg-primary/40" : "bg-muted-foreground/20"
                     )}
                   />

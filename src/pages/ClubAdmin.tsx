@@ -46,6 +46,7 @@ import { AiAssistantTab } from "@/components/club-admin/AiAssistantTab";
 import { MessageLogTab } from "@/components/club-admin/MessageLogTab";
 import { useMyPermissionsStatus, type PermissionSlug } from "@/hooks/use-club-permissions";
 import { hasPermissionArea } from "@/lib/permissions/fine-permissions";
+import { hasClubAdminPermission } from "@/lib/permissions/club-admin-access";
 import { useCanManageClubDocuments } from "@/hooks/use-club-documents";
 import { cn } from "@/lib/utils";
 import { fromExt } from "@/lib/supabase-ext";
@@ -247,7 +248,7 @@ export default function ClubAdmin() {
   // never sent to club registration just because they hold no member row there.
   if (!club && !contextClub) return <Navigate to="/register-club" replace />;
 
-  if (!isAdmin && myPermissions.size === 0 && !canManageDocs && !canUseApprovals) return <Navigate to="/dashboard" replace />;
+  if (!isAdmin && !hasClubAdminPermission(myPermissions) && !canManageDocs && !canUseApprovals) return <Navigate to="/dashboard" replace />;
 
   // Associations have a unified dashboard at "/" — there's no separate admin page.
   if ((club as any).tenant_type === "association") {

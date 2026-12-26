@@ -693,6 +693,18 @@ export function useUpdateClub() {
       qc.invalidateQueries({ queryKey: ["my-club"] });
       qc.invalidateQueries({ queryKey: ["club-by-subdomain"] });
       qc.invalidateQueries({ queryKey: ["club-delegates"] });
+      // Office-bearer changes also alter office-based permissions and committee views.
+      for (const key of [
+        "my-delegate-flag",
+        "financial-admin-access",
+        "can-manage-comms",
+        "club-delegates-for-perms",
+        "member-permission",
+        "all-member-permissions",
+        "perm-matrix",
+        "afs-committee",
+        "bar-is-treasurer",
+      ]) qc.invalidateQueries({ queryKey: [key] });
       // The Club Admin screen reads its own copy of the club row; without this
       // the switches on that page snap back to the old value after a save.
       qc.invalidateQueries({ queryKey: ["admin-club"] });

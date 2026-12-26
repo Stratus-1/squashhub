@@ -11,7 +11,6 @@ const items = [
   { to: "/", label: "Home", icon: Home },
   { to: "/bookings", label: "Courts", icon: CalendarDays },
   { to: "/my-account", label: "Account", icon: Wallet },
-  { to: "/more", label: "More", icon: Menu },
 ];
 
 const TOP_BAR_SLOT = "member-pilot-top-bar-slot";
@@ -32,6 +31,8 @@ export function MemberPilotTopNav({ clubName, logoUrl }: { clubName: string; log
     ...(hasAnyAdminAccess && !isAssociation
       ? [{ to: "/club-admin", label: "Club Admin", icon: ShieldCheck }]
       : []),
+    // More stays last, after Bar and any authorised administration shortcut.
+    { to: "/more", label: "More", icon: Menu },
   ];
   return (
     <header className="member-pilot-top-nav">

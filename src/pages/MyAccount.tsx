@@ -55,7 +55,7 @@ export default function MyAccount() {
   const { data: clubData, isLoading: clubLoading } = useMyClub();
   const queryClient = useQueryClient();
   const club = clubData?.club as any;
-  const memberPilot = isRiversideMemberPilot(club?.id);
+  const memberPilot = isRiversideMemberPilot(club);
   const { format: fmtMoney } = useClubCurrency();
   const money = (n: number) => fmtMoney(n, 2);
   const { data: clubSecrets } = useClubSecrets(club?.id);

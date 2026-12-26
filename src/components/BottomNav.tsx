@@ -20,7 +20,7 @@ export function BottomNav() {
   const { honestyBarEnabled, bookingsEnabled, eventsEnabled } = useSidebarFlags();
 
   const isAssociation = (club as any)?.tenant_type === "association";
-  const isMemberPilot = isRiversideMemberPilot(club?.id);
+  const isMemberPilot = isRiversideMemberPilot(club);
 
   let navItems = baseNavItems;
 

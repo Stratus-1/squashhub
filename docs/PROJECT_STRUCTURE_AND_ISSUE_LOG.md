@@ -1,3 +1,20 @@
+## 2026-12-26 — All-club member design left associations out
+- **Found in release review:** the all-club switch treated every tenant with an id as a club, so associations would have received the club member menu (Courts, Bar, More) on desktop and phones.
+- **Fix:** `isRiversideMemberPilot` accepts the club record and returns false for `tenant_type === "association"`; shell, phone bar, More, Help, Courts, Account and the notification pop-up pass the record. Dashboard already returned the association dashboard first.
+- **Checks:** unit checks for club/association, phone bar for another club and an association; signed-in browser: Uitsig Home in the shared design, NSA on its existing shell.
+
+## 2026-12-26 — Approved all-club member design rollout
+- Willem authorised all accumulated branch/main changes and the member design for every club. The existing presentation selector now accepts any resolved club, retaining the unscoped landing fallback, club-specific theme selection, destinations and existing permissions/writers.
+- Covers Home, Courts, Account, More, desktop/phone navigation, Help placement and notification pop-up through the existing shared selector; does not enable unrelated tournament pilots or change saved club settings.
+- Main merge and club-domain deployment remain separate from Lovable publishing. No GitHub connector is available to perform the merge here.
+
+## 2026-12-26 — Office-bearer access and Riverside navigation
+- Office-bearer saves now synchronise the current `club_offices` appointments for Chairman, Vice Chairman, Secretary, Treasurer, Club Captain and Club Manager. Migrations 0801/0802 reconcile stale open appointments, keep future changes aligned, and remove only the former holder’s automatic office role when no remaining office uses it; custom permissions and historical office records are preserved.
+- The saved Riverside office list now has Sune Nelson as Chairman and Willem’s old open Chairman appointment is ended. The same reconciliation corrected stale appointments at Gordons Bay and Nelspruit; three stale automatic roles were removed. Member and committee permission caches refresh after an office-bearer save.
+- Riverside notification pop-up styling now uses the member-pilot navy/amber/ivory/pink presentation without changing notification actions, replies, read state or destinations.
+- Club Admin visibility now uses permissions that open a real Club Admin area. Affiliation, booking privileges and other member-only grants no longer produce an empty Club Admin menu/page; full admins, office bearers and genuine administration permissions remain unchanged. More is the last desktop menu item after Bar and any authorised Club Admin shortcut.
+- Verification: 36 focused permission/menu/dashboard checks pass. A signed-in Riverside browser check with a temporary mocked notification confirmed the pilot pop-up, no Club Admin for Willem’s Affiliation-only member login, and More as the final item. No notification, booking, payment or member data was written by the browser check. Not published in this task.
+
 ## 2026-12-24 — Riverside event actions visible during member inspection
 - Invited-event rows show Confirm attendance and open-event rows show Join group, with compact right-hand controls. Member inspection shows disabled controls and explains that only the member can respond; existing reply/join functions and destinations remain unchanged.
 - Focused tests cover ordinary replies/joining and disabled inspection actions. No event invitations or attendance changed.

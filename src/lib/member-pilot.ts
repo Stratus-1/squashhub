@@ -1,8 +1,15 @@
 export const RIVERSIDE_MEMBER_PILOT_CLUB_ID = "11111111-1111-1111-1111-111111111111";
 
-/** Visual pilot only: never use this flag for permissions, writes or competition rules. */
-export function isRiversideMemberPilot(clubId?: string | null): boolean {
-  return clubId === RIVERSIDE_MEMBER_PILOT_CLUB_ID;
+/**
+ * Shared member presentation, approved for every club on 26 December 2026.
+ * Keep the existing name for callers; never use it for permissions, writes or competition rules.
+ * A missing club stays on the unscoped/landing presentation until club resolution finishes.
+ * Associations, zones and other non-club tenants keep their own screens: pass the club record, not just its id.
+ */
+export function isRiversideMemberPilot(club?: string | { id?: string | null; tenant_type?: string | null } | null): boolean {
+  const clubId = typeof club === "string" ? club : club?.id;
+  if (typeof club === "object" && club?.tenant_type === "association") return false;
+  return typeof clubId === "string" && clubId.trim().length > 0;
 }
 
 /** One line of a list on the member Home: a day, a name, one line of detail, and where a tap goes. */

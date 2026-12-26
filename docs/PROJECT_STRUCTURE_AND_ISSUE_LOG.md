@@ -1,3 +1,8 @@
+## 2026-12-26 — Club landing headings, logo and yellow buttons
+- Owner requested uppercase OFFICE BEARERS and SCAN TO LOG IN OR REGISTER, the existing SquashHub logo instead of the Powered by text name, and yellow Log in / register and Sign up as a new member buttons.
+- Changed presentation only. PoweredBySquashHub has an optional logo used on club landing pages; other usages keep their text. Button destinations, membership availability and scan/office contents remain unchanged.
+- CSIR browser checks pass at 360×740 and 1280×1800: both buttons have the expected yellow colour and stay visible, logo loads, and office/scan sections expand. Build OK. Saved on main; live deployment not verified.
+
 ## 2026-12-26 — Compact new-member registration
 - Owner requested the same phone/desktop review for new-member sign-up. The existing form stacked five labels/fields and repeated explanatory text, leaving Register below the phone viewport.
 - Scoped new-member styling uses inline labels, tighter spacing, a compact club header on phones and a wider desktop card. Fees/rules buttons, every field, terms, Google registration, CAPTCHA and all submission handlers remain intact. The redundant Google hint is omitted on this page; the club-details introduction remains available to screen readers.

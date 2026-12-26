@@ -1583,6 +1583,9 @@ html:has(.court-brand), body:has(.court-brand) { background-color: hsl(223 74% 1
 
 /* Compact public club entry: details expand without clipping longer forms. */
 @layer components {
+  .club-entry-landing { --club-entry-yellow: 40 95% 56%; }
+  .club-entry-login-button { background: hsl(var(--club-entry-yellow)) !important; color: hsl(var(--landing-navy)) !important; }
+  .club-entry-login-button:hover { background: hsl(var(--club-entry-yellow) / .9) !important; }
   body:has(.club-entry-landing, .club-entry-auth) footer { min-height: 64px; }
   body:has(.club-entry-landing, .club-entry-auth) footer > div { padding-block: 12px; }
   body:has(.club-entry-landing, .club-entry-auth) footer > div > div { gap: 8px; }

@@ -259,7 +259,7 @@ export default function ClubLanding({ hostClub, hostSubdomain }: ClubLandingProp
               )}
 
               {hasDelegates && club.show_delegates_on_landing !== false && (
-                <details className="club-entry-details text-left"><summary>Office bearers</summary><div className="grid grid-cols-2 gap-x-4 gap-y-2 pt-3 text-foreground">
+                <details className="club-entry-details text-left"><summary>OFFICE BEARERS</summary><div className="grid grid-cols-2 gap-x-4 gap-y-2 pt-3 text-foreground">
                   {delegates.map(delegate => (
                     <div key={`${delegate.office}-${delegate.id}`} className="min-w-0 break-words">
                       <div className="font-bold text-sm">{delegate.office}:</div>
@@ -330,7 +330,7 @@ export default function ClubLanding({ hostClub, hostSubdomain }: ClubLandingProp
               <div className="space-y-2">
                 <Button
                   size="lg"
-                  className="w-full gap-2 bg-landing-navy hover:bg-landing-navy/90 text-foreground rounded-full h-11"
+                  className="club-entry-login-button w-full gap-2 rounded-full h-11"
                   onClick={() => { window.location.href = signInUrl; }}
                 >
                   Log in / register
@@ -340,14 +340,14 @@ export default function ClubLanding({ hostClub, hostSubdomain }: ClubLandingProp
                 {membership.allowed ? <Button
                   size="lg"
                   variant="outline"
-                  className="w-full gap-2 rounded-full h-11 border-foreground/30 bg-foreground/5 text-foreground hover:bg-foreground/15 hover:text-foreground"
+                  className="club-entry-login-button w-full gap-2 rounded-full h-11 border-transparent"
                   onClick={() => { window.location.href = applyUrl; }}
                 >
                   Sign up as a new member
                   <UserPlus className="w-4 h-4" />
                 </Button> : <MembershipUnavailableNotice club={club} pending={membership.pending} failed={membership.failed} />}
 
-                <details className="club-entry-details"><summary>Scan to log in or register</summary><div className="grid grid-cols-2 gap-3 pt-3">
+                <details className="club-entry-details"><summary>SCAN TO LOG IN OR REGISTER</summary><div className="grid grid-cols-2 gap-3 pt-3">
                   {[
                     { label: "Log in / register", url: signInUrl },
                     ...(membership.allowed ? [{ label: "New member sign-up", url: applyUrl }] : []),
@@ -376,7 +376,7 @@ export default function ClubLanding({ hostClub, hostSubdomain }: ClubLandingProp
             </div>
 
             <div className="mt-4 flex justify-center">
-              <PoweredBySquashHub />
+              <PoweredBySquashHub showLogo />
             </div>
           </motion.div>
         </div>

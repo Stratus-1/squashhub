@@ -38,6 +38,6 @@ describe("picked doubles pool preview", () => {
     expect(result.waiting).toEqual(["michelle"]);
   });
   it("does not substitute ladder when club rankings are missing", () => {
-    expect(pickPoolPreview({ ...input, points: new Map() }).issue).toMatch(/ranking points/);
+    expect(pickPoolPreview({ ...input, points: new Map() }).issue).toMatch(/club rating/);
   });
 });

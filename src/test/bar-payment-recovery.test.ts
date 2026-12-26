@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { finaliseBarReference } from "../../supabase/functions/_shared/bar-payment-finalise";
+import { isStitchTestCreds, isYocoTestKey } from "../../supabase/functions/_shared/gateway-test-mode";
 
 type Row = Record<string, any>;
 function database(tables: Record<string, Row[]>, failTab = false) {
@@ -38,9 +39,9 @@ async function handler(name: string, admin: any, fetchMock: any) {
   const ts = await import("typescript");
   const js = ts.transpile(source.replace(/^import[\s\S]*?;\s*$/gm, ""), { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None });
   let run: any;
-  new Function("Deno", "createClient", "fetch", "finaliseBarReference", "Webhook", "finalisePayment", "lookupStitchStatus", "isCompletedState", "isFailedState", js)(
+  new Function("Deno", "createClient", "fetch", "finaliseBarReference", "Webhook", "finalisePayment", "lookupStitchStatus", "isCompletedState", "isFailedState", "isStitchTestCreds", "isYocoTestKey", js)(
     { env: { get: () => "test" }, serve: (fn: any) => { run = fn; } },
-    () => admin, fetchMock, finaliseBarReference, class {}, vi.fn(), vi.fn(), () => false, () => false,
+    () => admin, fetchMock, finaliseBarReference, class {}, vi.fn(), vi.fn(), () => false, () => false, isStitchTestCreds, isYocoTestKey,
   );
   return (body: Row) => run(new Request("https://example.test", { method: "POST", body: JSON.stringify(body) }));
 }

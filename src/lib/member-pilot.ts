@@ -5,6 +5,7 @@ export function isRiversideMemberPilot(clubId?: string | null): boolean {
   return clubId === RIVERSIDE_MEMBER_PILOT_CLUB_ID;
 }
 
+/** One line of a list on the member Home: a day, a name, one line of detail, and where a tap goes. */
 export type MemberAgendaItem = {
   id: string;
   date: string;
@@ -12,34 +13,102 @@ export type MemberAgendaItem = {
   title: string;
   subtitle: string;
   to: string;
-  action: string;
 };
 
-/** One chronological Coming up list from the dashboard's existing real data. */
-export function memberAgenda(bookings: any[] = [], fixtures: any[] = [], limit = 4): MemberAgendaItem[] {
-  const bookingRows: MemberAgendaItem[] = bookings.map((booking) => ({
+/**
+ * PLACEHOLDERS: words shown while SquashHub has nothing saved for a line, so a member never sees a gap.
+ * Fill the column named beside each one and the real detail takes its place by itself.
+ */
+export const HOME_PLACEHOLDERS = {
+  gameTime: "Time to be confirmed", // platform_league_fixtures.start_time
+  gameVenue: "Venue to be confirmed", // platform_league_fixtures.venue_name
+  closingDate: "Entries are open", // club_champs.registration_closes_at
+};
+
+const clock = (time?: string | null) => (time ? String(time).slice(0, 5) : null);
+const sentence = (...parts: (string | null | undefined | false)[]) => parts.map((part) => String(part || "").trim().replace(/\.$/, "")).filter(Boolean).join(". ");
+export const inDateOrder = <T extends { id: string; date: string; time?: string | null }>(rows: T[]): T[] =>
+  [...rows].sort((a, b) => a.date.localeCompare(b.date) || String(a.time || "99:99").localeCompare(String(b.time || "99:99")) || a.id.localeCompare(b.id));
+
+/** Bookings and league games in one list, from the dashboard's existing real data. */
+export function memberAgenda(bookings: any[] = [], fixtures: any[] = []): MemberAgendaItem[] {
+  const eventDays = new Set<string>();
+  const bookingRows: MemberAgendaItem[] = bookings.filter((booking) => {
+    // An event on four courts is four bookings, but one evening.
+    if (!booking.event_id) return true;
+    const day = `${booking.event_id}:${booking.date}`;
+    return !eventDays.has(day) && !!eventDays.add(day);
+  }).map((booking) => ({
     id: `booking-${booking.id}`,
     date: String(booking.date || ""),
-    time: booking.start_time ? String(booking.start_time).slice(0, 5) : null,
-    title: [booking.court_name || "Court booking", booking.opponent_name ? `vs ${booking.opponent_name}` : ""].filter(Boolean).join(" · "),
-    subtitle: [booking.start_time?.slice(0, 5), booking.end_time?.slice(0, 5)].filter(Boolean).join("–") || "Court booking",
-    to: "/bookings",
-    action: "View",
+    time: clock(booking.start_time),
+    title: [booking.court_name || "Court booking", clock(booking.start_time)].filter(Boolean).join(", "),
+    subtitle: booking.booked_by_partner ? `${booking.opponent_name || "Your partner"} booked it` : booking.opponent_name ? `With ${booking.opponent_name}` : "No partner yet",
+    to: `/bookings?date=${booking.date}`,
   }));
-  const fixtureRows: MemberAgendaItem[] = fixtures.map((fixture) => ({
-    id: `fixture-${fixture.id}`,
-    date: String(fixture.fixture_date || ""),
-    time: fixture.fixture_time ? String(fixture.fixture_time).slice(0, 5) : null,
-    title: `${fixture.home_team_code || "Your team"} vs ${fixture.away_team_code || "Opponent"}`,
-    subtitle: [fixture.division || (fixture.isTournament ? "Tournament" : "League"), fixture.fixture_time?.slice(0, 5), fixture.venue_name].filter(Boolean).join(" · "),
-    to: fixture.isTournament ? `/club-champs/${fixture.champId}` : `/league-games/${fixture.id}`,
-    action: "Open",
-  }));
-  return [...bookingRows, ...fixtureRows]
-    .filter((row) => row.date)
-    .sort((a, b) => a.date.localeCompare(b.date) || String(a.time || "99:99").localeCompare(String(b.time || "99:99")) || a.id.localeCompare(b.id))
-    .slice(0, limit);
+  const fixtureRows: MemberAgendaItem[] = fixtures.map((fixture) => {
+    const time = clock(fixture.fixture_time || fixture.start_time);
+    return {
+      id: `fixture-${fixture.id}`,
+      date: String(fixture.fixture_date || ""),
+      time,
+      title: `${fixture.home_team_code || "Your team"} vs ${fixture.away_team_code || "Opponent"}`,
+      subtitle: sentence(time || HOME_PLACEHOLDERS.gameTime, fixture.division || "League", fixture.venue_name || HOME_PLACEHOLDERS.gameVenue),
+      to: `/league-games/${fixture.id}`,
+    };
+  });
+  return inDateOrder([...bookingRows, ...fixtureRows].filter((row) => row.date));
 }
+
+export type HomeInvitation = {
+  event_id: string; instance_id: string | null; club_id: string; club_name: string; title: string; description: string | null;
+  event_date: string; start_time: string; status: string; invitation_member_id: string; guest_id: string | null; can_reply: boolean;
+};
+
+/** An event the member is invited to. "You're going" and "You can't go" are their own answers. */
+export function eventRow(event: HomeInvitation, clubId: string, memberId: string | null): MemberAgendaItem {
+  const answer = event.status === "confirmed" ? "You’re going" : event.status === "declined" ? "You can’t go" : event.description?.split("\n")[0];
+  return {
+    id: `event-${event.event_id}:${event.instance_id}:${event.invitation_member_id}:${event.guest_id || "member"}`,
+    date: event.event_date,
+    time: clock(event.start_time),
+    title: event.title,
+    subtitle: sentence(clock(event.start_time), event.club_id !== clubId && event.club_name, answer),
+    to: `/events/${event.event_id}?member=${memberId}${event.instance_id ? `&instance=${event.instance_id}` : ""}`,
+  };
+}
+
+export type OpenHomeEvent = { id: string; title: string; description: string | null; date: string; start_time: string };
+
+/** An event anyone at the club may join without an invitation. */
+export const openEventRow = (event: OpenHomeEvent): MemberAgendaItem => ({
+  id: `open-${event.id}:${event.date}`, date: event.date, time: clock(event.start_time), title: event.title,
+  subtitle: sentence(clock(event.start_time), event.description?.split("\n")[0], "Open to everyone"), to: `/events/${event.id}`,
+});
+
+export type OpenHomeTournament = {
+  id: string; name: string; status: string | null; start_date: string | null; end_date: string | null; entries_locked: boolean | null;
+  registration_mode: string | null; registration_opens_at: string | null; registration_closes_at: string | null;
+};
+
+/** Same rule as "open for registration" in MyChampionships. */
+export function tournamentTakesEntries(champ: OpenHomeTournament, now = new Date()): boolean {
+  if (champ.entries_locked || champ.registration_mode !== "open") return false;
+  if (champ.registration_opens_at && now < new Date(champ.registration_opens_at)) return false;
+  return !(champ.registration_closes_at && now > new Date(champ.registration_closes_at));
+}
+
+const shortDay = (date: string) => new Date(date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Africa/Johannesburg" }).replace(",", "");
+
+export const tournamentRow = (champ: OpenHomeTournament, today: string): MemberAgendaItem => ({
+  // One that has already begun counts as today's.
+  id: `tournament-${champ.id}`, date: champ.start_date && champ.start_date > today ? champ.start_date : today, title: champ.name,
+  subtitle: sentence("Tournament", champ.registration_closes_at ? `Enter by ${shortDay(champ.registration_closes_at)}` : HOME_PLACEHOLDERS.closingDate),
+  to: `/club-champs/${champ.id}`,
+});
+
+/** Today at the club, whatever the phone's own time zone. */
+export const southernAfricaToday = (now = new Date()) => now.toLocaleDateString("en-CA", { timeZone: "Africa/Johannesburg" });
 
 /** Southern African club time, independent of the browser's own time zone. */
 export function southernAfricaMinutes(now = new Date()): number {

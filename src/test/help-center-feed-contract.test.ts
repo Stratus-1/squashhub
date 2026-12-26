@@ -21,8 +21,12 @@ describe("help-center-ticket-feed contract is unchanged by the pilot gate", () =
       "category", "priority", "source_status", "redacted_title", "redacted_summary", "redaction_policy_version",
       "created_at", "updated_at", "correlation_id"]) expect(src).toMatch(new RegExp(`\\b${k}:`));
     expect(src).toContain('r.status === "pending" ? "waiting" : r.status');
-    expect(src).toContain("ok = res.ok || res.status === 409;");
-    expect(src).toContain("const MAX_ATTEMPTS = 12;");
+    // Delivery outcomes now live in delivery-result.js: a 409 from the receiver is a permanent
+    // conflict (one attempt, never retried), everything else keeps the 12-attempt limit.
+    const result = readFileSync("supabase/functions/help-center-ticket-feed/delivery-result.js", "utf8");
+    expect(src).toContain("classifyDeliveryResponse");
+    expect(result).toContain("export const MAX_DELIVERY_ATTEMPTS = 12;");
+    expect(result).toContain('errorCode: "http_409_conflict", maxAttempts: 1');
   });
   it("exits before claim or cron when paused (and fails closed to paused)", () => {
     const pausedIdx = src.indexOf('if (mode === "paused")');

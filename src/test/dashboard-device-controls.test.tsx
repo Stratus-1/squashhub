@@ -262,7 +262,8 @@ describe("DashboardDeviceControls", () => {
     render(<DashboardDeviceControls compact />);
     fireEvent.click(screen.getByRole("button", { name: "Main door: Open" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(screen.queryByText("Open")).toBeNull();
+    // The compact button itself now shows "Open"; what must not appear is a separate confirm button.
+    expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
     await waitFor(() => expect(mocks.openDoor).toHaveBeenCalledExactlyOnceWith("manual"));
   });
 
@@ -340,5 +341,50 @@ describe("DashboardDeviceControls", () => {
     fireEvent.click(screen.getByRole("button", { name: "Geyser: Turn On" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Geyser: Unavailable" }).hasAttribute("disabled")).toBe(true));
     expect(screen.getByText("Unavailable")).toBeTruthy();
+  });
+
+  describe("in the member pilot's top bar", () => {
+    const barDoor = device({ id: "bar", name: "Bar door", category: "access", control_mode: "pulse" });
+
+    it("is one plain Door button when the club has only a door", async () => {
+      mocks.doorAvailable = true;
+      render(<DashboardDeviceControls menu />);
+      expect(screen.getAllByRole("button")).toHaveLength(1);
+      const door = screen.getByRole("button", { name: "Main door: Open" });
+      expect(door.textContent).toBe("Door");
+      fireEvent.click(door);
+      await waitFor(() => expect(mocks.openDoor).toHaveBeenCalledExactlyOnceWith("manual"));
+    });
+
+    it("is a drop-down when there is more than one control", async () => {
+      mocks.doorAvailable = true;
+      mocks.devices = [barDoor, device()];
+      render(<DashboardDeviceControls menu />);
+      const button = screen.getByRole("button", { name: "Door" });
+      expect(screen.getAllByRole("button")).toHaveLength(1);
+      fireEvent.click(button);
+      for (const name of ["Main door: Open", "Bar door: Open", "Geyser: Turn On"]) expect(screen.getByRole("button", { name })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Bar door: Open" }));
+      await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledExactlyOnceWith({ deviceId: "bar", action: "pulse", trigger: "manual" }));
+      expect(mocks.openDoor).not.toHaveBeenCalled();
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(button.getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it("keeps every door mounted while closed, so doors still open on arrival", () => {
+      mocks.devices = [barDoor, device({ id: "gate", name: "Side gate", category: "access", control_mode: "pulse" })];
+      render(<DashboardDeviceControls menu />);
+      expect(screen.getAllByRole("button")).toHaveLength(1);
+      for (const name of ["Bar door: Open", "Side gate: Open"]) expect(screen.getByRole("button", { name, hidden: true })).toBeTruthy();
+    });
+
+    it("gives a suspended member the reason and no controls", () => {
+      mocks.suspended = true;
+      mocks.doorAvailable = true;
+      render(<DashboardDeviceControls menu />);
+      fireEvent.click(screen.getByRole("button", { name: "Door" }));
+      expect(screen.getByText(/membership is suspended/i)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /Main door/ })).toBeNull();
+    });
   });
 });

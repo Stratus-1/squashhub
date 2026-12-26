@@ -84,7 +84,7 @@ describe("stage progression engine", () => {
     flip.winner_member_id = "p4"; // p8, p5 and p4 now all on 2 wins
     const r = await autoProgress(env.db, "t");
     expect(r.started).toEqual([]);
-    expect(r.blocked[0].detail).toMatch(/positions 1 and 2 are tied/);
+    expect(r.blocked[0].detail).toMatch(/positions 1–3 are still tied/);
     expect(env.t.club_champs_matches.some((m: any) => m.stage_key === "dx")).toBe(false);
     const before = JSON.stringify(env.t.club_champs_matches);
     await decidePositionOrder(env.db, "t", div, "rr", 0, ["p5", "p8", "p4", "p1"]);

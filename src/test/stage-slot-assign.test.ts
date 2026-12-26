@@ -20,11 +20,17 @@ describe("stage slot assignment (Riverside Men's A QF)", () => {
     expect(planStageSlots([qf], games, [])).toEqual([r]);
   });
   it("skips booked cells and reports games that don't fit", () => {
-    const busy = [20, 21, 24].map((c) => ({ courtId: c, start: "18:00", end: "20:40" }));
+    // Courts are booked until 20:20, so only the last 35-minute row (20:20–20:55) is free.
+    const busy = [20, 21, 24].map((c) => ({ courtId: c, start: "18:00", end: "20:20" }));
     const [r] = planStageSlots([qf], games, busy);
-    expect(r.slots.map((s) => s.time)).toEqual(["20:20", "20:20", "20:20"].map(() => r.slots[0].time));
-    expect(r.unplaced.length).toBe(4 - r.slots.length);
-    expect(r.capacity).toBe(r.slots.length);
+    expect(r.slots.map((s) => s.time)).toEqual(["20:20", "20:20", "20:20"]);
+    expect(r.unplaced).toEqual(["g4"]);
+    expect(r.capacity).toBe(3);
+    // Booked right up to closing time: nothing fits and every game is reported.
+    const [full] = planStageSlots([qf], games, [20, 21, 24].map((c) => ({ courtId: c, start: "18:00", end: "20:40" })));
+    expect(full.slots).toEqual([]);
+    expect(full.unplaced).toEqual(["g1", "g2", "g3", "g4"]);
+    expect(full.capacity).toBe(0);
   });
   it("a stage's draw notice never shares the Swiss Round 1 key", () => {
     expect(drawNoticeKey({ round: 1, groupNumber: 1 })).not.toBe(drawNoticeKey({ round: 1, groupNumber: 1, stageKey: "po1" }));

@@ -13,6 +13,9 @@ function chain(table: string): any {
   });
   return p;
 }
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+const QC = ({ children }: any) => <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider>;
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1" }, session: null, loading: false }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (t: string) => chain(t), rpc: () => chain("rpc") } }));
 vi.mock("@/hooks/use-tournament-eligibility", () => ({ useOrgHierarchyLite: () => ({ data: null, isLoading: false }) }));
 vi.mock("@/hooks/use-association-tenant", () => ({ useAssociationTenant: () => ({ isAssociation: false, orgId: null }) }));
@@ -33,7 +36,7 @@ const seed = () => localStorage.setItem("sh.stepbuilder.c1", JSON.stringify({
 }));
 
 async function openBoard() {
-  render(<TooltipProvider><StepByStepBuilder clubId="c1" clubName="Riverside" initialStep="Pick" /></TooltipProvider>);
+  render(<TooltipProvider><StepByStepBuilder clubId="c1" clubName="Riverside" initialStep="Pick" /></TooltipProvider>, { wrapper: QC });
   await screen.findByTestId("pick-board");
 }
 

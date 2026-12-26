@@ -83,6 +83,27 @@ export function getTenantAwareAuthRedirect(path: string): string {
   return url.toString();
 }
 
+/** Hosts served by Lovable (editor preview, shared preview and published test address). */
+export function isLovableHost(hostname: string): boolean {
+  const host = (hostname || "").toLowerCase();
+  return host.endsWith(".lovable.app") || host.endsWith(".lovableproject.com");
+}
+
+/**
+ * Where Google sign-in returns to. On a Lovable preview address it comes back
+ * to that same address, because a session created on the production domain is
+ * not visible to the preview; everywhere else it keeps the production route.
+ * Email links keep using getTenantAwareAuthRedirect unchanged.
+ */
+export function getGoogleSignInCallback(path: string, location?: { hostname: string; origin: string }): string {
+  const loc = location ?? (typeof window !== "undefined" ? window.location : undefined);
+  if (loc && isLovableHost(loc.hostname)) {
+    const cleanPath = path.startsWith("/") ? path : `/${path}`;
+    return `${loc.origin.replace(/\/+$/, "")}${cleanPath}`;
+  }
+  return getTenantAwareAuthRedirect(path);
+}
+
 export function absoluteUrl(pathOrUrl: string): string {
   const value = (pathOrUrl || "").trim();
   if (!value) return getSiteUrl();

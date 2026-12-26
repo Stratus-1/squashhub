@@ -74,20 +74,26 @@ export function gameSetsOf(m: Record<string, any>): { sets: Array<{ a: number; b
   return { sets: parsed.map((r) => ({ a: Number(r[1]), b: Number(r[2]) })), pointsKnown: true };
 }
 
-/** Stats for each unit from decided games between units of this pool. */
-export function unitStats(units: string[], games: RankGame[]): Map<string, UnitStats> {
+/**
+ * Stats for each unit from decided games between units of this pool.
+ * `outside` (cross-league: pool = league, every game is against the other league) also counts a game
+ * in which only one side belongs to this pool, for that side only. Head-to-head stays inside the pool.
+ */
+export function unitStats(units: string[], games: RankGame[], outside = false): Map<string, UnitStats> {
   const s = new Map<string, UnitStats>(units.map((id) => [id, { id, played: 0, wins: 0, gamesWon: 0, gamesLost: 0, pointsFor: 0, pointsAgainst: 0, gamesKnown: true, pointsKnown: true }]));
   for (const g of games) {
     const A = s.get(g.a), B = s.get(g.b);
-    if (!A || !B || !g.winner) continue;
-    A.played++; B.played++;
-    if (g.winner === g.a) A.wins++; else if (g.winner === g.b) B.wins++;
-    if (!g.sets) { A.gamesKnown = B.gamesKnown = false; A.pointsKnown = B.pointsKnown = false; continue; }
+    if (!g.winner || (!A && !B) || (!outside && (!A || !B))) continue;
+    if (A) A.played++;
+    if (B) B.played++;
+    if (g.winner === g.a) { if (A) A.wins++; } else if (g.winner === g.b) { if (B) B.wins++; }
+    if (!g.sets) { if (A) A.gamesKnown = A.pointsKnown = false; if (B) B.gamesKnown = B.pointsKnown = false; continue; }
     for (const x of g.sets) {
-      if (x.a > x.b) { A.gamesWon++; B.gamesLost++; } else if (x.b > x.a) { B.gamesWon++; A.gamesLost++; }
-      A.pointsFor += x.a; A.pointsAgainst += x.b; B.pointsFor += x.b; B.pointsAgainst += x.a;
+      if (x.a > x.b) { if (A) A.gamesWon++; if (B) B.gamesLost++; } else if (x.b > x.a) { if (B) B.gamesWon++; if (A) A.gamesLost++; }
+      if (A) { A.pointsFor += x.a; A.pointsAgainst += x.b; }
+      if (B) { B.pointsFor += x.b; B.pointsAgainst += x.a; }
     }
-    if (!g.pointsKnown) A.pointsKnown = B.pointsKnown = false;
+    if (!g.pointsKnown) { if (A) A.pointsKnown = false; if (B) B.pointsKnown = false; }
   }
   return s;
 }
@@ -113,8 +119,8 @@ function criterionValues(c: TieBreakCriterion, group: string[], stats: Map<strin
  * Rank one pool. `units` gives the deterministic fallback order (e.g. seed order); `manualOrder` is the
  * organiser's saved order and is consulted ONLY for units still level after every criterion.
  */
-export function rankUnits(units: string[], games: RankGame[], criteria: TieBreakCriterion[] = DEFAULT_TIE_BREAKS, manualOrder: string[] = [], extraWins?: Map<string, number>): RankResult {
-  const stats = unitStats(units, games);
+export function rankUnits(units: string[], games: RankGame[], criteria: TieBreakCriterion[] = DEFAULT_TIE_BREAKS, manualOrder: string[] = [], extraWins?: Map<string, number>, outside = false): RankResult {
+  const stats = unitStats(units, games, outside);
   extraWins?.forEach((n, id) => { const x = stats.get(id); if (x) x.wins += n; });
   const base = new Map(units.map((id, i) => [id, i]));
   const ties: TieGroup[] = [];

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CashUp } from "@/components/bar/CashUp";
 
 const mocks = vi.hoisted(() => ({ superAdmin: true, rpc: vi.fn() }));
+vi.mock("@/hooks/use-financial-access", () => ({ useFinancialAccess: () => ({ canChange: true, canView: true }) }));
 vi.mock("@/hooks/use-club", () => ({ useIsSuperAdmin: () => mocks.superAdmin }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: mocks.rpc } }));
 const methods = { cash: { sales: 0, tips: 0, count: 0 } };
@@ -43,6 +44,8 @@ describe("cash-up payout and edit controls", () => {
   it("Super Admin saves an edit with a reason without deleting or reopening the cash-up", async () => {
     open();
     fireEvent.click(screen.getByRole("button", { name: "View / edit cash-ups" }));
+    // The list shows the last 7 days by default; the sample cash-up is from October.
+    fireEvent.change(await screen.findByLabelText("From"), { target: { value: "2026-10-01" } });
     fireEvent.click(await screen.findByRole("button", { name: "View / edit" }));
     expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Reason for change (required)"), { target: { value: "Correct note" } });

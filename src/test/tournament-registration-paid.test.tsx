@@ -5,7 +5,9 @@ import { TournamentRegistrationsDialog } from "@/components/club-admin/Tournamen
 
 const state = vi.hoisted(() => ({ regs: [] as any[], writes: [] as any[], fail: false, emptyUpdate: false, savedPaid: false, canChange: true }));
 vi.mock("@/hooks/use-financial-access", () => ({ useFinancialAccess: () => ({ canChange: state.canChange }) }));
-vi.mock("@/hooks/use-club", () => ({ useClubMembers: () => ({ data: [] }) }));
+// The Paid action also needs the organiser's "champs.paid" / fees / finance permission; these checks act as a holder.
+vi.mock("@/hooks/use-club-permissions", () => ({ useHasPermission: () => true }));
+vi.mock("@/hooks/use-club", () => ({ useClubMembers: () => ({ data: [] }), useIsSuperAdmin: () => false, useSuperAdminStatus: () => ({ isSuperAdmin: false, isLoading: false }) }));
 vi.mock("@/lib/supabase-ext", () => ({
   rpcExt: async (name: string, args: any) => {
     if (name !== "champ_admin_confirm_paid") return { data: [], error: null };

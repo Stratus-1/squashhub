@@ -12,6 +12,10 @@ function chain(table: string): any {
   });
   return p;
 }
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+const QC = ({ children }: any) => <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider>;
+vi.mock("@/hooks/use-club-beta-feature", () => ({ useClubBetaFeature: () => ({ data: false, isLoading: false }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1" }, session: null, loading: false }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (t: string) => chain(t), rpc: () => chain("rpc") } }));
 vi.mock("@/hooks/use-tournament-eligibility", () => ({ useOrgHierarchyLite: () => ({ data: null, isLoading: false }) }));
 vi.mock("@/hooks/use-association-tenant", () => ({ useAssociationTenant: () => ({ isAssociation: false, orgId: null }) }));
@@ -20,15 +24,15 @@ import { StepByStepBuilder } from "@/components/smart-builder/StepByStepBuilder"
 
 const SCORING = { mode: "standard", pointsPerGame: 11, bestOf: 5, winCondition: "win_by_2", timeCapMinutes: "", timeCapPlay: "", timeCapBreak: "" };
 const seed = (partner: string) => localStorage.setItem("sh.stepbuilder.c1", JSON.stringify({
-  kind: "once_off", name: "Pair test", scope: "club", entries: "8", playType: "both", scoring: SCORING,
-  categories: ["Open Doubles", "Singles"], disc: { "Open Doubles": "doubles", Singles: "singles" },
+  kind: "once_off", name: "Pair test", scope: "club", periodStart: "2026-11-07", periodEnd: "2026-11-08", entries: "8", playType: "both", scoring: SCORING,
+  categories: ["Open Doubles", "Singles"], categoryTypes: { "Open Doubles": "open", Singles: "open" }, unitEntries: { "Open Doubles": "8", Singles: "8" }, disc: { "Open Doubles": "doubles", Singles: "singles" },
   format: { kind: "knockout" }, seeding: "random", partner: { "Open Doubles": partner }, source: "select", picks: {},
 }));
 
 async function openPick() {
-  render(<StepByStepBuilder clubId="c1" clubName="Riverside" />);
-  await waitFor(() => expect(screen.getAllByRole("button", { name: /pick players|select & pair players/i }).length).toBeGreaterThan(0));
-  fireEvent.click(screen.getAllByRole("button", { name: /pick players|select & pair players/i })[0]);
+  render(<StepByStepBuilder clubId="c1" clubName="Riverside" />, { wrapper: QC });
+  await waitFor(() => expect(screen.getAllByRole("button", { name: /pick \/ allocate players|select & pair players/i }).length).toBeGreaterThan(0));
+  fireEvent.click(screen.getAllByRole("button", { name: /pick \/ allocate players|select & pair players/i })[0]);
   await screen.findByText("Anna");
 }
 
@@ -67,7 +71,7 @@ describe("Step-by-Step: Club Champs invitations reuse the shared step", () => {
       kind: "period", name: "Champs test", scope: "club", periodStart: "2026-11-01", playType: "singles", scoring: SCORING,
       categories: ["Open"], disc: { Open: "singles" }, unitEntries: { Open: "8" }, format: { kind: "pools" }, seeding: "random", source: "self", elig: {},
     }));
-    render(<StepByStepBuilder clubId="c1" clubName="Riverside" />);
+    render(<StepByStepBuilder clubId="c1" clubName="Riverside" />, { wrapper: QC });
     const inv = await screen.findByRole("button", { name: /^\d*\s*Invitations/i });
     const labels = screen.getAllByRole("button").map((b) => b.textContent ?? "");
     const iInv = labels.findIndex((t) => /Invitations/.test(t)), iMsg = labels.findIndex((t) => /Messaging/.test(t)), iSch = labels.findIndex((t) => /Stages & scheduling/.test(t));
@@ -81,10 +85,10 @@ describe("Step-by-Step: Club Champs admin-selected + admin-paired keeps an entry
   it("shows Select & pair players then Entry notification (no Invitations), with usable pairing", async () => {
     localStorage.setItem("sh.stepbuilder.c1", JSON.stringify({
       kind: "period", name: "Champs pair", scope: "club", periodStart: "2026-11-01", playType: "doubles", scoring: SCORING,
-      categories: ["Open Doubles"], disc: { "Open Doubles": "doubles" }, unitEntries: { "Open Doubles": "8" }, format: { kind: "knockout" },
+      categories: ["Open Doubles"], categoryTypes: { "Open Doubles": "open" }, disc: { "Open Doubles": "doubles" }, unitEntries: { "Open Doubles": "8" }, format: { kind: "knockout" },
       seeding: "random", partner: { "Open Doubles": "admin" }, source: "select", picks: {}, elig: {},
     }));
-    render(<StepByStepBuilder clubId="c1" clubName="Riverside" />);
+    render(<StepByStepBuilder clubId="c1" clubName="Riverside" />, { wrapper: QC });
     const pick = await screen.findByRole("button", { name: /Select & pair players/i });
     const labels = screen.getAllByRole("button").map((b) => b.textContent ?? "");
     expect(labels.some((t) => /Invitations/.test(t))).toBe(false);
@@ -109,12 +113,12 @@ describe("Step-by-Step: Club Champs admin-paired with an entry fee", () => {
   it("only offers club-accepted methods and puts amount due + Pay now in the notification", async () => {
     localStorage.setItem("sh.stepbuilder.c1", JSON.stringify({
       kind: "period", name: "Champs fee", scope: "club", periodStart: "2026-11-01", playType: "doubles", scoring: SCORING,
-      categories: ["Open Doubles"], disc: { "Open Doubles": "doubles" }, unitEntries: { "Open Doubles": "8" }, format: { kind: "knockout" },
+      categories: ["Open Doubles"], categoryTypes: { "Open Doubles": "open" }, disc: { "Open Doubles": "doubles" }, unitEntries: { "Open Doubles": "8" }, format: { kind: "knockout" },
       seeding: "random", partner: { "Open Doubles": "admin" }, source: "select", elig: {},
       picks: { m1: "Open Doubles", m2: "Open Doubles" }, pairs: { "Open Doubles": [["m1", "m2"]] },
       fee: { has: true, amount: "200", varies: false, perUnit: {}, doublesBasis: "pair", doublesCover: true },
     }));
-    render(<StepByStepBuilder clubId="c1" clubName="Riverside" />);
+    render(<StepByStepBuilder clubId="c1" clubName="Riverside" />, { wrapper: QC });
     fireEvent.click(await screen.findByRole("button", { name: /Fees & Payment/ }));
     const box = await screen.findByTestId("accepted-methods");
     await within(box).findByRole("button", { name: /Cash at club/ });

@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { useState } from "react";
 import { isRiversideMemberPilot, memberAgenda, southernAfricaMinutes } from "@/lib/member-pilot";
-import { MemberCourtStageView } from "@/components/MemberCourtStage";
+import { MemberCourtStageView, type StageBooking } from "@/components/MemberCourtStage";
 import { RiversideMemberHome } from "@/components/RiversideMemberHome";
 
 const source = (path: string) => readFileSync(path, "utf8");
@@ -17,20 +17,23 @@ describe("Riverside member visual pilot", () => {
   afterEach(() => vi.useRealTimers());
   it("keeps court-needed and league actions above the booking court section with existing destinations", () => {
     render(<MemoryRouter><RiversideMemberHome club={{}} clubId="riverside" memberId="me" bookingsEnabled bookings={[]} fixtures={[
+      { id: "later", fixture_date: "2027-01-15", home_team_code: "Riv 1", away_team_code: "Wits 1" },
       { id: "league", fixture_date: "2027-01-01", home_team_code: "Riv 1", away_team_code: "CSIR 1" },
     ]} tournamentMatches={[
       { id: "drawn", champ_id: "champs", status: "pending", player_a_member_id: "me", player_b_member_id: "opponent", play_by: "2027-01-08" },
       { id: "finished", champ_id: "champs", status: "completed", player_a_member_id: "me" },
-    ]} deviceControls={<section aria-label="Club Controls" />} notices={<section aria-label="Attendance confirmations" />} courtSlot={<section aria-label="Booking courts" />} accountSlot={<p>Account</p>} /></MemoryRouter>);
+    ]} notices={<section aria-label="Attendance confirmations" />} moreNotices={<section aria-label="Other prompts" />} courtSlot={(beforeCourts) => <>{beforeCourts}<section aria-label="Booking courts" /></>} accountSlot={<p>Account</p>} /></MemoryRouter>);
     const actions = screen.getByRole("region", { name: "Upcoming game actions" });
-    const controls = screen.getByRole("region", { name: "Club Controls" });
     const confirmations = screen.getByRole("region", { name: "Attendance confirmations" });
-    expect(controls.compareDocumentPosition(confirmations) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(confirmations.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole("link", { name: "Book a court" })).toHaveAttribute("href", "/club-champs/champs");
-    expect(screen.getByRole("link", { name: /^Open$/ })).toHaveAttribute("href", "/league-games/league");
+    expect(within(actions).getByRole("link", { name: /^Open$/ })).toHaveAttribute("href", "/league-games/league");
     expect(actions.compareDocumentPosition(screen.getByRole("region", { name: "Booking courts" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByText("Tournament game · court booking needed")).toHaveLength(1);
+    // Later games and the other prompts follow the courts; nothing is dropped.
+    const courts = screen.getByRole("region", { name: "Booking courts" });
+    expect(courts.compareDocumentPosition(screen.getByText("Riv 1 vs Wits 1")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(courts.compareDocumentPosition(screen.getByRole("region", { name: "Other prompts" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
   it("is scoped to Riverside only", () => {
     expect(isRiversideMemberPilot("11111111-1111-1111-1111-111111111111")).toBe(true);
@@ -83,9 +86,25 @@ describe("Riverside member visual pilot", () => {
     expect(screen.getByRole("link", { name: "View Court 1 at 18:00" })).toHaveAttribute("href", expect.stringContaining("/bookings?date="));
     expect(screen.getAllByRole("link", { name: /^Book Court/ })).toHaveLength(3);
     fireEvent.click(screen.getByRole("button", { name: "Day after" }));
-    expect(screen.getByText("Tomorrow", { exact: true })).toBeVisible();
+    expect(screen.getByText("Tomorrow", { exact: true, selector: "span" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Day before" }));
     expect(screen.getByText("Today", { exact: true })).toBeVisible();
+  });
+
+  it("tells free, own, closed and other members' courts apart", () => {
+    const at = { start_time: "18:00", end_time: "18:30" };
+    const stage = (bookings: StageBooking[]) => <MemoryRouter><MemberCourtStageView club={{ booking_slot_minutes: 30 }} memberId="me" startAt="18:00:00"
+      courts={[1, 2, 3, 4].map((id) => ({ id, name: `Court ${id}` }))} bookings={bookings} dayOffset={0} onDayOffsetChange={() => {}} /></MemoryRouter>;
+    const { rerender } = render(stage([
+      { id: "a", court_id: 1, ...at, club_member_id: "x", player_name: "One", opponent_name: "Two" },
+      { id: "b", court_id: 2, ...at, club_member_id: "x", opponent_member_id: "me", player_name: "Alex", opponent_name: "Me" },
+      { id: "c", court_id: 3, ...at, club_member_id: "me", is_blocked: true, block_reason: "New floor" },
+    ]));
+    for (const text of ["One and Two", "You and Alex", "Closed, New floor", "Free", "You’re on Court 2"]) expect(screen.getByText(text)).toBeVisible();
+    // Noon in Johannesburg: the running slot is free, so Play now shows until the member is on court.
+    expect(screen.getByRole("link", { name: "Play now" })).toHaveAttribute("href", "/bookings?date=2026-12-23");
+    rerender(stage([{ id: "d", court_id: 1, start_time: "12:00", end_time: "12:30", club_member_id: "me" }]));
+    expect(screen.queryByRole("link", { name: "Play now" })).toBeNull();
   });
 
   it("scopes the Courts and Account presentation without changing their actions", () => {

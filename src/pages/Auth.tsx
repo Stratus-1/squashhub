@@ -14,6 +14,7 @@ import { Eye, EyeOff, Building2, Search } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { HCaptcha, verifyCaptchaToken, type HCaptchaHandle } from "@/components/HCaptcha";
+import { skipPreviewCaptcha } from "@/lib/preview-sign-in-captcha";
 import shLogo from "@/assets/sh-logo.png";
 
 export default function Auth() {
@@ -22,6 +23,7 @@ export default function Auth() {
   const [showReset, setShowReset] = useState(() => new URLSearchParams(window.location.search).get("reset") === "1");
   const [showPassword, setShowPassword] = useState(false);
   const captchaRef = useRef<HCaptchaHandle>(null);
+  const skipSignInCaptcha = skipPreviewCaptcha(window.location.hostname, "sign-in");
   // Members sign in at their own club. The form below is only for platform and
   // association administrators, or when another page sent the user here to sign in.
   const [params] = useSearchParams();
@@ -51,9 +53,11 @@ export default function Auth() {
     setLoading(true);
     try {
       // Best-effort captcha on sign-in — never lock existing users out.
-      const token = await captchaRef.current?.execute().catch(() => null);
-      if (token) {
-        await verifyCaptchaToken(token).catch(() => false);
+      if (!skipSignInCaptcha) {
+        const token = await captchaRef.current?.execute().catch(() => null);
+        if (token) {
+          await verifyCaptchaToken(token).catch(() => false);
+        }
       }
 
       const { error } = await signIn(loginEmail.trim(), loginPassword);
@@ -159,7 +163,9 @@ export default function Auth() {
                 </button>
               </div>
             </div>
-            <HCaptcha ref={captchaRef} />
+            {skipSignInCaptcha ? (
+              <p className="text-xs text-muted-foreground">Preview only: CAPTCHA is temporarily skipped for sign-in. Your email and password are still required.</p>
+            ) : <HCaptcha ref={captchaRef} />}
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? "Signing in..." : "Sign In"}
             </Button>

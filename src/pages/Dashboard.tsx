@@ -54,6 +54,7 @@ import { DashboardRouterCard } from "@/components/DashboardRouterCard";
 import { MemberSuspensionBanner } from "@/components/MemberSuspensionBanner";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useMyPermissions, useMemberHasAdminAccess } from "@/hooks/use-club-permissions";
+import { hasClubAdminPermission } from "@/lib/permissions/club-admin-access";
 import { useClubContext } from "@/contexts/ClubContext";
 import { useChampDailyToast } from "@/hooks/use-champ-daily-toast";
 import { useChampBookingReminder } from "@/hooks/use-champ-booking-reminder";
@@ -101,7 +102,7 @@ export default function Dashboard() {
   const viewedMemberHasAdmin = useMemberHasAdminAccess(isViewingAs ? activeMember?.id : undefined);
   const hasAnyAdminAccess = isViewingAs
     ? viewedMemberHasAdmin
-    : (isClubAdmin || myPermissions.size > 0);
+    : (isClubAdmin || hasClubAdminPermission(myPermissions));
   const myMemberId = activeMember?.id || null;
   const { data: myPrimaryLeagueReg } = useMyLeagueRegistration(myMemberId || undefined);
   const clubId = effectiveClub?.id || clubData?.club?.id;

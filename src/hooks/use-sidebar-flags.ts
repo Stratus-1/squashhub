@@ -6,6 +6,7 @@ import { useMyPermissions } from "@/hooks/use-club-permissions";
 import { useClubContext } from "@/contexts/ClubContext";
 import { useCapabilities } from "@/hooks/use-club-capabilities";
 import { usePendingApplicant } from "@/hooks/use-pending-applicant";
+import { hasClubAdminPermission } from "@/lib/permissions/club-admin-access";
 
 /**
  * Visibility flags used by the desktop AppSidebar.
@@ -69,7 +70,7 @@ export function useSidebarFlags() {
       cap("leagues") &&
       (hasCapRows || (clubLeagueAssociations || []).length > 0 || (externalAffiliationCount || 0) > 0),
     honestyBarEnabled: cap("bar") && !!(effectiveClub as any)?.honesty_bar_enabled,
-    hasAnyAdminAccess: isClubAdmin || myPermissions.size > 0,
+    hasAnyAdminAccess: isClubAdmin || hasClubAdminPermission(myPermissions),
     isAssociation,
     bookingsEnabled: cap("bookings") && !isPendingApplicant,
     // Ladder off = hidden from members; admins keep it to set it up first.

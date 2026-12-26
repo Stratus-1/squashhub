@@ -106,6 +106,16 @@ describe("Riverside pilot Club Admin access", () => {
     expect(screen.queryByRole("link", { name: /Club Admin/ })).not.toBeInTheDocument();
   });
 
+  it("places More after Bar and Club Admin in the desktop menu", () => {
+    mocks.flags.hasAnyAdminAccess = true;
+    render(<MemoryRouter><MemberPilotTopNav clubName="Riverside" /></MemoryRouter>);
+    const labels = screen.getByRole("navigation", { name: "Member sections" })
+      .querySelectorAll("a");
+    expect(Array.from(labels).map((link) => link.textContent?.trim())).toEqual([
+      "Home", "Courts", "Account", "Bar", "Club Admin", "More",
+    ]);
+  });
+
   it("retains the existing association navigation boundary", () => {
     mocks.flags.hasAnyAdminAccess = true;
     mocks.flags.isAssociation = true;

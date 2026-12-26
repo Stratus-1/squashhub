@@ -26945,6 +26945,10 @@ export type Database = {
         Args: { _instance_id: string }
         Returns: undefined
       }
+      _office_role_for_member: {
+        Args: { _club_id: string; _member_id: string }
+        Returns: string
+      }
       _pass_reverse_unpaid_fee: {
         Args: { p_note: string; p_pass_id: string }
         Returns: undefined

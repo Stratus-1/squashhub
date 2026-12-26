@@ -5622,6 +5622,13 @@
       "when": 1798302407350,
       "tag": "0802_remove_former_office_permission_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 803,
+      "version": "7",
+      "when": 1798304910300,
+      "tag": "0803_office_bearers_inherit_permission_roles",
+      "breakpoints": true
     }
   ]
 }

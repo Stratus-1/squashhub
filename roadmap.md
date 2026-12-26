@@ -821,3 +821,5 @@
 - [x] Tian Louw (Nelspruit) duplicate first recurring payment removed on owner approval; owes R2,006, one R210 payment, audited. Migration 0797 records a first recurring payment once in either arrival order and under simultaneous activation reports; 6 isolated tests pass. No real activation exercised.
 - [ ] Same duplicate still on William Mollentze (Uitsig, R470, 16 Dec) and Maahir Johaar (Gordons Bay, R145, 6 Oct): awaiting Willem's answer before correcting.
 - [ ] Nelspruit 1 Dec monthly collections for Arno van Zyl (R285) and Kayla Nel (R287.50): 16 payment confirmations held unverified (signing secret), neither payment recorded on the member account. Not changed; needs Willem's go-ahead and proof the money arrived (Stitch report/bank) before recording.
+
+- [x] Member Home At the club event rows show total invited and confirmed members for the current event day; existing replies, permissions and destinations unchanged. 13 focused checks and signed-in CSIR desktop/phone checks pass; live deployment not confirmed.

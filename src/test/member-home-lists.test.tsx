@@ -59,6 +59,20 @@ describe("Coming up for you and At the club", () => {
     expect(row("Away day").getByText("16:00. Other club. Bring a plate")).toBeVisible();
   });
 
+  it("shows total invited and confirmed members on event rows", () => {
+    const data = home({
+      invitations: [
+        event({ attendance: { invited: 19, confirmed: 4 } }),
+        event({ event_id: "e2", title: "Confirmed social", status: "confirmed", attendance: { invited: 19, confirmed: 5 } }),
+      ],
+      openEvents: [{ id: "o1", title: "Open social", description: null, date: "2027-01-02", start_time: "08:00:00", attendance: { invited: 8, confirmed: 2 } }],
+    });
+    show(<><ComingUp rows={[]} data={data} bookingsEnabled /><AtTheClub data={data} eventsEnabled /></>);
+    expect(screen.getByText("16:00. Bring a plate. 19 invited · 4 confirmed")).toBeVisible();
+    expect(screen.getByText("16:00. You’re going. 19 invited · 5 confirmed")).toBeVisible();
+    expect(screen.getByText("08:00. Open to everyone. 8 invited · 2 confirmed")).toBeVisible();
+  });
+
   it("keeps a declined event until the member hides it, and hides it for that member only", () => {
     const data = home({ invitations: [event({ status: "declined" })] });
     const { unmount } = show(<AtTheClub data={data} eventsEnabled />);

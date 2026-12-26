@@ -1,3 +1,8 @@
+## 2026-12-26 — Member Home event attendance totals
+- Request: show how many members were invited and how many have confirmed on the dashboard's At the club event rows.
+- Fix: display compact invited/confirmed totals using the existing series and occurrence RSVP rows. Total invited includes confirmed and declined members and excludes members who left; recurring events use the selected occurrence's replies rather than carrying a series confirmation forward. Reply actions, destinations, permissions and event writes are unchanged.
+- Checks: 13 focused tests pass; the signed-in CSIR Thursday Socials row shows 19 invited · 0 confirmed at desktop and 390px phone widths; build OK. Live deployment not confirmed.
+
 ## 2026-12-26 — Member Transactions labels
 - Symptom: Member Billing and Bill Member labels were too narrow for the owner's intended terminology.
 - Finding: the finance group, shortcut, toolbar and dialog used billing labels for the existing member fee/correction action.

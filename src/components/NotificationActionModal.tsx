@@ -16,7 +16,7 @@ import { Bell, Calendar, CheckCircle, Swords, Trophy, ChevronRight, Check, Exter
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 import { getNotificationNavigation, isOneTimeFeatureUpdate } from "@/lib/notification-navigation";
-import { notificationActions, messageWithoutActionLinks } from "@/lib/notification-actions";
+import { notificationActions, messageWithoutActionLinks, messageWithoutEntryLink, isTournamentEntryNotification } from "@/lib/notification-actions";
 import { TournamentInviteActions, isTournamentInviteNotification } from "@/components/TournamentInviteActions";
 import { EventInviteActions, isEventInviteNotification } from "@/components/EventInviteActions";
 
@@ -65,8 +65,10 @@ const typeLabel: Record<string, string> = {
 const LAST_ACTIVE_KEY = "gb_last_active_ts";
 const RETURN_THRESHOLD_MS = 30_000; // 30 seconds away = "returning"
 
-function getActionLabel(type: string): string {
-  switch (type) {
+function getActionLabel(notification: { type?: string | null; message?: string | null }): string {
+  // An invitation's button opens the entry, so it says what it does instead of "View".
+  if (isTournamentEntryNotification(notification)) return "Enter here";
+  switch (notification.type) {
     case "challenge": return "View Challenge";
     case "booking": return "View Booking";
     case "match": return "View Match";
@@ -335,7 +337,7 @@ export function NotificationActionModal() {
                 </div>
                 <p className="member-pilot-notification-copy-title text-sm font-semibold mt-1.5">{current.title}</p>
                 <p className="member-pilot-notification-message text-sm text-muted-foreground mt-1 leading-relaxed whitespace-pre-line break-words">
-                  {messageWithoutActionLinks(current.message, notificationActions(current))}
+                  {messageWithoutEntryLink(messageWithoutActionLinks(current.message, notificationActions(current)))}
                 </p>
               </div>
             </div>
@@ -407,7 +409,7 @@ export function NotificationActionModal() {
               {current.url && !current.url.startsWith("/notifications") && current.type !== "league_availability" && !isPersistentInvite(current) && (
                 <Button className="w-full" onClick={handleAction}>
                   <ExternalLink className="w-4 h-4 mr-2" />
-                  {current.data?.event_light_instance_id ? "Confirm who played" : getActionLabel(current.type)}
+                  {current.data?.event_light_instance_id ? "Confirm who played" : getActionLabel(current)}
                 </Button>
               )}
               {current.type === "marketing" && (

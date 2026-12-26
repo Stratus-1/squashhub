@@ -21,3 +21,35 @@ export function messageWithoutActionLinks(message: string, actions: Notification
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
+
+/** An organiser's invitation carries the member's personal entry link as a plain text line. */
+const ENTRY_LINK_LINE = /^\s*enter here:?\s*(https?:\/\/\S+)\s*$/i;
+
+/** The entry link an invitation message carries, or null when it has none. */
+export function notificationEntryLink(message?: string | null): string | null {
+  for (const line of String(message ?? "").split("\n")) {
+    const match = ENTRY_LINK_LINE.exec(line);
+    if (match) return match[1];
+  }
+  return null;
+}
+
+/** True when the message asks the member to enter a tournament. */
+export function isTournamentEntryNotification(
+  notification: { message?: string | null } | null | undefined,
+): boolean {
+  return notificationEntryLink(notification?.message) !== null;
+}
+
+/**
+ * Drop the plain "Enter here: <link>" line. The notification's own button now
+ * opens the entry, so the dead text would only offer a link the member cannot tap.
+ */
+export function messageWithoutEntryLink(message?: string | null): string {
+  return String(message ?? "")
+    .split("\n")
+    .filter((line) => !ENTRY_LINK_LINE.test(line))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}

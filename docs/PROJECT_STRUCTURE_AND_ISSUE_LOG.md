@@ -1,3 +1,8 @@
+## 2026-12-26 — Tournament invitation pop-up said "View" over a dead entry link
+- **Found by Willem:** the in-app invitation printed "Enter here: https://…" as plain text the member cannot tap, beside a button labelled "View".
+- **Fix:** `src/lib/notification-actions.ts` adds `notificationEntryLink`, `isTournamentEntryNotification` and `messageWithoutEntryLink`; the pop-up drops the untappable link line and labels its button "Enter here". Navigation, the tournament page and every other notification type are unchanged.
+- **Checks:** `src/test/notification-actions-entry-link.test.ts` (4 passed); signed-in browser pop-up shows "Enter here" with no raw link and the rest of the invitation intact.
+
 ## 2026-12-26 — All-club member design left associations out
 - **Found in release review:** the all-club switch treated every tenant with an id as a club, so associations would have received the club member menu (Courts, Bar, More) on desktop and phones.
 - **Fix:** `isRiversideMemberPilot` accepts the club record and returns false for `tenant_type === "association"`; shell, phone bar, More, Help, Courts, Account and the notification pop-up pass the record. Dashboard already returned the association dashboard first.

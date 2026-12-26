@@ -1,8 +1,12 @@
 export const RIVERSIDE_MEMBER_PILOT_CLUB_ID = "11111111-1111-1111-1111-111111111111";
 
-/** Visual pilot only: never use this flag for permissions, writes or competition rules. */
+/**
+ * Shared member presentation, approved for every club on 26 December 2026.
+ * Keep the existing name for callers; never use it for permissions, writes or competition rules.
+ * A missing club stays on the unscoped/landing presentation until club resolution finishes.
+ */
 export function isRiversideMemberPilot(clubId?: string | null): boolean {
-  return clubId === RIVERSIDE_MEMBER_PILOT_CLUB_ID;
+  return typeof clubId === "string" && clubId.trim().length > 0;
 }
 
 /** One line of a list on the member Home: a day, a name, one line of detail, and where a tap goes. */

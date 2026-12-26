@@ -1264,7 +1264,7 @@ export default function ClubAuth() {
   }
 
   return (
-    <div className="club-entry-auth min-h-screen relative flex items-center justify-center px-4 py-12">
+    <div className={`club-entry-auth ${activeTab === "new" ? "club-entry-new" : ""} min-h-screen relative flex items-center justify-center px-4 py-12`}>
       <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${heroBg})` }} />
       <div className="absolute inset-0" style={{ backgroundColor: "rgba(11, 31, 80, 0.3)" }} />
       <BackToHomeLink />
@@ -1801,7 +1801,7 @@ export default function ClubAuth() {
 
           {/* ─── NEW MEMBER ─── */}
           <TabsContent value={activeTab === "staff" ? "staff" : "new"}>
-            {activeTab !== "staff" && !membership.allowed ? <Card className="p-6"><MembershipUnavailableNotice club={club} pending={membership.pending} failed={membership.failed} /></Card> : <Card className="p-6">
+            {activeTab !== "staff" && !membership.allowed ? <Card className="p-6"><MembershipUnavailableNotice club={club} pending={membership.pending} failed={membership.failed} /></Card> : <Card className="club-entry-new-card p-6">
               <p className="text-xs text-muted-foreground mb-4">
                 {activeTab === "staff"
                   ? <>Register as a Staff & service provider at {clubName}. This is not playing membership. Confirm your email, then wait for the club to approve your access and assign work permissions.</>
@@ -1873,14 +1873,14 @@ export default function ClubAuth() {
               )}
 
               {activeTab !== "staff" && !isAssociation && (
-                <div className="mb-4">
+                <div className="club-entry-application-info mb-4">
                   <MembershipApplicationInfo clubId={club?.id} clubName={clubName} temporaryOptions={temporaryOptions} />
                 </div>
               )}
 
               {activeTab !== "staff" && !hideGoogleAuth && !isAssociation && newMembershipKind !== "temporary" && (
-                <div className="mb-4 space-y-2">
-                  <GoogleSignInButton label="Register with Google" showHint />
+                <div className="club-entry-new-google mb-4 space-y-2">
+                  <GoogleSignInButton label="Register with Google" showHint={false} />
                   <GoogleAuthDivider text="or register with email and password" />
                 </div>
               )}

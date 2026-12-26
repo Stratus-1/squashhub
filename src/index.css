@@ -1622,6 +1622,20 @@ html:has(.court-brand), body:has(.court-brand) { background-color: hsl(223 74% 1
   .club-entry-registration button { white-space: normal; line-height: 1.35; }
   .club-entry-auth-content > p { padding-block: .25rem !important; }
   .club-entry-auth-header h1 { font-size: 1.25rem; }
+  .club-entry-new .club-entry-auth-content { max-width: 28rem; }
+  .club-entry-new .club-entry-new-card > p { margin-bottom: .5rem; }
+  .club-entry-new .club-entry-application-info { margin-bottom: .5rem; }
+  .club-entry-new .club-entry-application-info > div { padding: .5rem; }
+  .club-entry-new .club-entry-application-info p { margin-bottom: .375rem; }
+  .club-entry-new .club-entry-application-info > div > p { @apply sr-only; }
+  .club-entry-new .club-entry-new-google { margin-bottom: .5rem; }
+  .club-entry-new .club-entry-new-google > :not([hidden]) ~ :not([hidden]) { margin-top: .375rem; }
+  .club-entry-new #club-new-member-form { display: grid; gap: .375rem; }
+  .club-entry-new #club-new-member-form > * { min-width: 0; }
+  .club-entry-new #club-new-member-form > :not([hidden]) ~ :not([hidden]) { margin-top: 0; }
+  .club-entry-new #club-new-member-form > div:has(> label) { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: .5rem; }
+  .club-entry-new #club-new-member-form > div > label { font-size: .8125rem; line-height: 1.25; }
+  .club-entry-new #club-new-member-form input { min-width: 0; height: 2.25rem; }
   .club-entry-auth form > button[type=button].w-full { height: 2rem; }
   .club-entry-auth form > .border-t { padding-top: .5rem !important; }
   .club-entry-auth [role=tabpanel] button svg[viewBox="0 0 18 18"] { width: 18px; height: 18px; }
@@ -1644,5 +1658,11 @@ html:has(.court-brand), body:has(.court-brand) { background-color: hsl(223 74% 1
     .club-entry-landing-card h1 { font-size: 1.5rem; line-height: 1.2; }
     .club-entry-auth { min-height: calc(100svh - 76px) !important; padding: 2.75rem .75rem .75rem !important; }
     .club-entry-auth-header { margin-bottom: .5rem !important; }
+    .club-entry-new .club-entry-auth-header { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); column-gap: .5rem; text-align: left; align-items: center; }
+    .club-entry-new .club-entry-auth-header > img,
+    .club-entry-new .club-entry-auth-header > div { grid-row: span 2; margin: 0 !important; width: 2.5rem; height: 2.5rem; }
+    .club-entry-new .club-entry-auth-header > p { margin-top: 0; }
+    .club-entry-new #club-new-member-form > div:has(> label) { grid-template-columns: 88px minmax(0, 1fr); }
+    .club-entry-new .club-entry-new-card { padding: .75rem !important; }
   }
 }

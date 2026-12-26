@@ -1032,14 +1032,14 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-                <Button disabled={!(canBill || canEnter)} size="sm" variant="outline" onClick={() => { setBillMemberId(""); setBillMemberSearch(""); setBillOpen(true); }} className="gap-1.5 h-8">
-                  <Receipt className="w-3.5 h-3.5" /> {party === "member" ? "Record member transaction" : `Bill ${Party} / Post correction`}
+                <Button disabled={!(canBill || canEnter)} size="sm" onClick={() => { setBillMemberId(""); setBillMemberSearch(""); setBillOpen(true); }} className="gap-1.5 h-8">
+                  <Receipt className="w-3.5 h-3.5" /> {party === "member" ? "Record member transaction (non-Bank)" : `Bill ${Party} / Post correction`}
                 </Button>
-                <Button disabled={!canEnter} size="sm" variant="outline" onClick={() => setJournalOpen(true)} className="gap-1.5 h-8">
-                  <BookOpen className="w-3.5 h-3.5" /> Journal entry
+                <Button disabled={!canEnter} size="sm" onClick={() => setJournalOpen(true)} className="gap-1.5 h-8">
+                  <BookOpen className="w-3.5 h-3.5" /> Journal Entry
                 </Button>
                 <Button disabled={!canEnter} size="sm" onClick={() => { setTxMemberSearch(""); setTxMemberId(""); setTxOpen(true); }} className="gap-1.5 h-8">
-                  <Plus className="w-3.5 h-3.5" /> Enter Transaction
+                  <Plus className="w-3.5 h-3.5" /> Enter Bank Transaction
                 </Button>
               </div>
             </div>
@@ -1140,11 +1140,11 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
                 </Button>
                 )}
 
-                <Button disabled={!canEnter} size="sm" variant="outline" onClick={() => setJournalOpen(true)} className="gap-1.5 h-8">
-                  <BookOpen className="w-3.5 h-3.5" /> Journal entry
+                <Button disabled={!canEnter} size="sm" onClick={() => setJournalOpen(true)} className="gap-1.5 h-8">
+                  <BookOpen className="w-3.5 h-3.5" /> Journal Entry
                 </Button>
                 <Button disabled={!canEnter} size="sm" onClick={() => { setTxMemberSearch(""); setTxMemberId(""); setTxOpen(true); }} className="gap-1.5 h-8">
-                  <Plus className="w-3.5 h-3.5" /> Enter Transaction
+                  <Plus className="w-3.5 h-3.5" /> Enter Bank Transaction
                 </Button>
               </div>
             </div>
@@ -1493,7 +1493,7 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
       <Dialog open={txOpen} onOpenChange={setTxOpen}>
         <DialogContent className="max-w-md max-h-[92dvh] flex flex-col overflow-hidden">
           <DialogHeader className="shrink-0">
-            <DialogTitle>Enter Transaction</DialogTitle>
+            <DialogTitle>Enter Bank Transaction</DialogTitle>
             <DialogDescription>
               Record a payment. The system automatically posts the correct double entry based on your selections. Card payments incur a 3.5% gateway fee.
             </DialogDescription>
@@ -2290,7 +2290,7 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Receipt className="w-4 h-4" /> {party === "member" ? "Record member transaction" : "Bill a Member / Post correction"}
+              <Receipt className="w-4 h-4" /> {party === "member" ? "Record member transaction (non-Bank)" : "Bill a Member / Post correction"}
             </DialogTitle>
             <DialogDescription>
               {billOutstanding ? (correctionDown ? "Correction down — reduces what the member owes (may go into credit)" : "Correction up — increases what the member owes") : "Member fee billing"}
@@ -2554,7 +2554,7 @@ function FinanceHub({ readOnly = false, allow = { enter: true, bill: true, bank:
         { key: "" as FinanceView, label: `${Party} Statement`, desc: `Full transaction history for one ${partyLower}`, icon: FileText, onClick: onStatement },
         { key: "" as FinanceView, label: `${Party} Balances`, desc: "Who owes and who's in credit", icon: Wallet, onClick: () => onBalances("outstanding") },
         { key: "renewals", label: "Annual Renewals", desc: `Generate & email yearly invoices to every ${partyLower}`, icon: CalendarDays },
-        { key: "" as FinanceView, label: party === "member" ? "Record member transaction" : `Bill ${Party}`, desc: `Add an ad-hoc charge to a ${partyLower}`, icon: Receipt, onClick: onBill },
+        { key: "" as FinanceView, label: party === "member" ? "Record member transaction (non-Bank)" : `Bill ${Party}`, desc: `Add an ad-hoc charge to a ${partyLower}`, icon: Receipt, onClick: onBill },
         ...(party === "member" ? [{ key: "credit-transfers" as FinanceView, label: "Credit transfers", desc: "Member-to-member credit transfers", icon: Wallet }] : []),
         ...(party === "member" ? [{ key: "billing-settings" as FinanceView, label: "Settings", desc: "Member Credit", icon: Wallet }] : []),
       ],
@@ -2588,11 +2588,11 @@ function FinanceHub({ readOnly = false, allow = { enter: true, bill: true, bank:
         <Button variant="outline" onClick={() => setView("coa")} className="gap-1.5">
           <ListTree className="w-4 h-4" /> Chart of Accounts
         </Button>
-        <Button variant="outline" disabled={readOnly || !allow.enter} onClick={onJournal} className="gap-1.5">
-          <BookOpen className="w-4 h-4" /> Journal entry
+        <Button disabled={readOnly || !allow.enter} onClick={onJournal} className="gap-1.5">
+          <BookOpen className="w-4 h-4" /> Journal Entry
         </Button>
         <Button disabled={readOnly || !allow.enter} onClick={onEnterTx} className="gap-1.5">
-          <Plus className="w-4 h-4" /> Enter Transaction
+          <Plus className="w-4 h-4" /> Enter Bank Transaction
         </Button>
       </div>
 

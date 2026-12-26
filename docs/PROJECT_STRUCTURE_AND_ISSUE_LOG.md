@@ -1,3 +1,8 @@
+## 2026-12-26 — Clear finance entry actions
+- Request: distinguish non-bank member transactions, bank entries and journal entries, with matching action-button colours.
+- Fix: labels now read Record member transaction (non-Bank), Enter Bank Transaction and Journal Entry throughout the finance entry points and dialog headings; entry toolbar buttons share the existing primary colour.
+- Guard: existing tile styling, handlers, permissions, payment choices and accounting are unchanged.
+
 ## 2026-12-26 — Member Home event attendance totals
 - Request: show how many members were invited and how many have confirmed on the dashboard's At the club event rows.
 - Fix: display compact invited/confirmed totals using the existing series and occurrence RSVP rows. Total invited includes confirmed and declined members and excludes members who left; recurring events use the selected occurrence's replies rather than carrying a series confirmation forward. Reply actions, destinations, permissions and event writes are unchanged.

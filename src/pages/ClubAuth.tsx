@@ -1111,7 +1111,7 @@ export default function ClubAuth() {
               </Button>
             </form>
           </Card>
-          <PoweredBySquashHub />
+          <PoweredBySquashHub showLogo />
         </motion.div>
       </div>
     );
@@ -1178,7 +1178,7 @@ export default function ClubAuth() {
               </Button>
             </div>
           </Card>
-          <PoweredBySquashHub />
+          <PoweredBySquashHub showLogo />
         </motion.div>
       </div>
     );
@@ -1205,7 +1205,7 @@ export default function ClubAuth() {
               changeEmailHint="Using a different address only changes your login email — your existing club membership and history are kept, never duplicated. It must match the email your club has on file (or ask your club admin to update it)."
             />
           </Card>
-          <PoweredBySquashHub />
+          <PoweredBySquashHub showLogo />
         </motion.div>
       </div>
     );
@@ -1257,7 +1257,7 @@ export default function ClubAuth() {
             </Button>
 
           </Card>
-          <PoweredBySquashHub />
+          <PoweredBySquashHub showLogo />
         </motion.div>
       </div>
     );
@@ -2219,7 +2219,7 @@ export default function ClubAuth() {
         </Tabs>
           );
         })()}
-        <PoweredBySquashHub />
+        <PoweredBySquashHub showLogo />
       </motion.div>
 
       {dup.dialog}

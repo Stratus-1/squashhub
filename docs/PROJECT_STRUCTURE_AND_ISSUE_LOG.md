@@ -1,3 +1,7 @@
+## 2026-12-26 — Club sign-in SquashHub logo
+- Request: replace the text-only SquashHub branding below the club sign-in card with the existing logo.
+- Fix: club sign-in and its registration states use the same logo option as the club landing page; links and authentication unchanged.
+
 ## 2026-12-26 — All desktop courts in one row
 - Request: fit every court in one desktop row on member Home and the external QR court visual, making six courts smaller rather than wrapping.
 - Finding: both visuals used a fixed four-column desktop grid.

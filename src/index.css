@@ -1579,3 +1579,70 @@ html:has(.court-brand), body:has(.court-brand) { background-color: hsl(223 74% 1
   .external-court-stage .member-pilot-availability p { font-size: 16px; }
   .external-court-stage .member-pilot-when > div:first-child > span { font-size: 16px; max-width: 180px; }
 }
+
+
+/* Compact public club entry: details expand without clipping longer forms. */
+@layer components {
+  body:has(.club-entry-landing, .club-entry-auth) footer { min-height: 64px; }
+  body:has(.club-entry-landing, .club-entry-auth) footer > div { padding-block: 12px; }
+  body:has(.club-entry-landing, .club-entry-auth) footer > div > div { gap: 8px; }
+  .club-entry-details {
+    border: 1px solid hsl(var(--foreground) / .15);
+    border-radius: .75rem;
+    background: hsl(var(--foreground) / .05);
+    padding: .65rem .85rem;
+    font-size: .8125rem;
+  }
+  .club-entry-details summary { cursor: pointer; font-weight: 600; text-align: left; }
+  .club-entry-auth {
+    --card: var(--landing-navy);
+    --background: var(--landing-navy);
+    --muted: 219 40% 20%;
+    --muted-foreground: 218 20% 77%;
+    --border: 219 32% 31%;
+    --input: 219 32% 31%;
+    --primary: 40 95% 56%;
+    --primary-foreground: var(--landing-navy);
+    min-height: calc(100svh - 64px) !important;
+  }
+  .club-entry-auth [data-state=active][role=tabpanel] > div.rounded-lg {
+    background: hsl(var(--landing-navy) / .96);
+    padding: 1rem !important;
+    border-radius: 1rem;
+    box-shadow: 0 16px 48px hsl(var(--landing-navy) / .3);
+  }
+  .club-entry-auth [role=tabpanel] > div > .space-y-4 { margin-bottom: .5rem !important; }
+  .club-entry-auth [role=tabpanel] > div > .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: .4rem !important; }
+  .club-entry-auth form.space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: .4rem !important; }
+  .club-entry-login-form > div:has(> label) { display: grid; grid-template-columns: 68px minmax(0, 1fr); align-items: center; gap: .5rem; }
+  .club-entry-auth input { height: 2.5rem; font-size: 1rem; }
+  .club-entry-auth-header img { width: 2.5rem !important; height: 2.5rem !important; margin-bottom: .25rem !important; }
+  .club-entry-registration { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem .5rem; align-items: center; }
+  .club-entry-registration > div { padding-top: 0 !important; }
+  .club-entry-registration button { white-space: normal; line-height: 1.35; }
+  .club-entry-auth-content > p { padding-block: .25rem !important; }
+  .club-entry-auth-header h1 { font-size: 1.25rem; }
+  .club-entry-auth form > button[type=button].w-full { height: 2rem; }
+  .club-entry-auth form > .border-t { padding-top: .5rem !important; }
+  .club-entry-auth [role=tabpanel] button svg[viewBox="0 0 18 18"] { width: 18px; height: 18px; }
+  .club-entry-auth [role=tabpanel] button:has(svg[viewBox="0 0 18 18"]) {
+    background: hsl(240 3% 8%);
+    border-color: hsl(140 1% 56%);
+    color: hsl(120 1% 89%);
+    font-size: 14px;
+    font-weight: 500;
+    gap: 10px;
+    padding-inline: 12px;
+  }
+  .club-entry-landing, .club-entry-landing .relative.flex { min-height: calc(100svh - 64px) !important; }
+  @media (max-width: 639px) {
+    body:has(.club-entry-landing, .club-entry-auth) footer { min-height: 76px; }
+    .club-entry-landing, .club-entry-landing .relative.flex { min-height: calc(100svh - 76px) !important; }
+    .club-entry-landing-card { padding: .85rem; }
+    .club-entry-landing-card > img { width: 3rem; height: 3rem; }
+    .club-entry-landing-card > :not([hidden]) ~ :not([hidden]) { margin-top: .4rem !important; }
+    .club-entry-landing-card h1 { font-size: 1.5rem; line-height: 1.2; }
+    .club-entry-auth { min-height: calc(100svh - 76px) !important; padding: 2.75rem .75rem .75rem !important; }
+    .club-entry-auth-header { margin-bottom: .5rem !important; }
+  }
+}

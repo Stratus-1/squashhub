@@ -24,7 +24,6 @@ import { skipPreviewCaptcha } from "@/lib/preview-sign-in-captcha";
 import { fromExt } from "@/lib/supabase-ext";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { LeaguePlayerSignupBanner } from "@/components/LeaguePlayerSignupBanner";
 import { BackToHomeLink } from "@/components/BackToHomeLink";
 import { useDuplicateGuard } from "@/components/auth/DuplicateAccountGuard";
 import { VisitorPassCard } from "@/components/VisitorPassCard";
@@ -1265,7 +1264,7 @@ export default function ClubAuth() {
   }
 
   return (
-    <div className="min-h-screen relative flex items-center justify-center px-4">
+    <div className="club-entry-auth min-h-screen relative flex items-center justify-center px-4 py-12">
       <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${heroBg})` }} />
       <div className="absolute inset-0" style={{ backgroundColor: "rgba(11, 31, 80, 0.3)" }} />
       <BackToHomeLink />
@@ -1275,9 +1274,9 @@ export default function ClubAuth() {
         path="/auth"
         noIndex
       />
-      <motion.div className="w-full max-w-sm relative z-10" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+      <motion.div className="club-entry-auth-content w-full max-w-sm relative z-10" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
         {/* Club Header */}
-        <div className="text-center mb-6">
+        <div className="club-entry-auth-header text-center mb-3">
           {club?.logo_url ? (
             <img src={club.logo_url} alt={`${clubName} logo`} className="w-16 h-16 object-contain mx-auto rounded-md mb-3" />
           ) : (
@@ -1288,17 +1287,6 @@ export default function ClubAuth() {
           <h1 className="text-2xl font-bold font-heading">{clubName}</h1>
           <p className="text-xs text-primary font-mono mt-0.5">{subdomain}.squashhub.co.za</p>
         </div>
-
-        {/* NSA league player free-signup CTA — NSA-affiliated clubs only */}
-        {isNsaClub && (
-          <div className="mb-4">
-            <LeaguePlayerSignupBanner
-              clubSubdomain={subdomain || null}
-              clubName={clubName}
-              signupUrl={`${typeof window !== "undefined" ? window.location.origin : ""}/league${subdomain ? `?club=${encodeURIComponent(subdomain)}` : ""}`}
-            />
-          </div>
-        )}
 
         {(() => {
           const isAssociation = (club as any)?.tenant_type === "association";
@@ -1403,7 +1391,8 @@ export default function ClubAuth() {
               <div className="space-y-4 mb-4">
                 {!hideGoogleAuth ? (
                   <>
-                    <GoogleSignInButton />
+                    <GoogleSignInButton showHint={false} />
+                    <p className="text-[11px] text-center text-muted-foreground">Use the email your club has on file.</p>
                     <GoogleAuthDivider />
                   </>
                 ) : (
@@ -1412,7 +1401,7 @@ export default function ClubAuth() {
                   </div>
                 )}
               </div>
-              <form onSubmit={handleLogin} className="space-y-4">
+              <form onSubmit={handleLogin} className="club-entry-login-form space-y-4">
                 <div>
                   <Label htmlFor="login-email">Email</Label>
                   <Input id="login-email" type="email" value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} required />
@@ -1448,10 +1437,10 @@ export default function ClubAuth() {
 
                 {/* Registration links — kept inside the Sign In card so they're
                     legible against the card background, not the court image. */}
-                <div className="pt-3 mt-1 border-t border-border/60 space-y-1.5 text-center">
+                <div className="club-entry-registration pt-3 mt-1 border-t border-border/60 text-center">
                   {!hideExistingMembershipLink && (
                     <p className="text-xs">
-                      <span className="text-muted-foreground">Already a member without a login? </span>
+                      
                       <button
                         type="button"
                         onClick={() => setActiveTab("existing")}
@@ -1462,7 +1451,7 @@ export default function ClubAuth() {
                     </p>
                   )}
                   {membership.allowed ? <p className="text-xs">
-                    <span className="text-muted-foreground">Not a member yet? </span>
+                    
                     <Button variant="link" className="h-auto p-0 text-xs"
                       type="button"
                       onClick={() => setActiveTab("new")}
@@ -1471,11 +1460,10 @@ export default function ClubAuth() {
                     </Button>
                   </p> : <MembershipUnavailableNotice club={club} pending={membership.pending} failed={membership.failed} />}
                   <p className="text-xs">
-                    <span className="text-muted-foreground">Work at the club? </span>
+                    
                     <Button variant="link" className="h-auto p-0 text-xs" type="button" onClick={() => setActiveTab("staff")}>Register as staff & service provider</Button>
                   </p>
                   <div className="pt-2 text-[11px] text-muted-foreground">
-                    Visiting?{" "}
                     <button
                       type="button"
                       onClick={() => setActiveTab("visitor")}
@@ -1814,21 +1802,6 @@ export default function ClubAuth() {
           {/* ─── NEW MEMBER ─── */}
           <TabsContent value={activeTab === "staff" ? "staff" : "new"}>
             {activeTab !== "staff" && !membership.allowed ? <Card className="p-6"><MembershipUnavailableNotice club={club} pending={membership.pending} failed={membership.failed} /></Card> : <Card className="p-6">
-              {activeTab !== "staff" && isNsaClub && newMembershipKind !== "temporary" && (
-                <div className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs">
-                  <p className="font-semibold text-foreground">Already an NSA league player?</p>
-                  <p className="text-muted-foreground mt-0.5">
-                    Don't sign up here — claim your existing league profile for free so your
-                    NSA number, team and results are linked.
-                  </p>
-                  <Link
-                    to={`/league${subdomain ? `?club=${encodeURIComponent(subdomain)}` : ""}`}
-                    className="mt-2 inline-flex items-center font-semibold text-amber-600 hover:underline"
-                  >
-                    Register as an NSA league player →
-                  </Link>
-                </div>
-              )}
               <p className="text-xs text-muted-foreground mb-4">
                 {activeTab === "staff"
                   ? <>Register as a Staff & service provider at {clubName}. This is not playing membership. Confirm your email, then wait for the club to approve your access and assign work permissions.</>

@@ -1,3 +1,8 @@
+## 2026-12-26 — Compact club landing and sign-in
+- Owner requested one-screen phone entry pages, tighter desktop layout, existing squash backgrounds and navy sign-in cards; removed NSA registration banners from club landing/sign-in and the new-member promotion. Dedicated league registration and existing-member identity/claim flows remain unchanged.
+- Landing uses smaller logos/counts, compact spacing and expandable Office bearers/QR codes; fees/rules and all membership buttons remain available. Sign-in retains Google/password, CAPTCHA, password reset and every registration choice, with shorter copy and side-by-side email/password labels. Scoped compact footer keeps all legal/support links.
+- Browser verified CSIR landing and sign-in at 390×780, 360×740 and 1280×1800: complete initial pages fit without scrolling and office details expand. CAPTCHA widget remained present; localhost reports its existing unsupported-domain error, so successful real sign-in was not tested. Expanded details, longer registration forms, keyboards and larger accessibility text may require scrolling. 25 existing membership tests pass; build OK. No data, permissions, fees, native screens or authentication handlers changed.
+
 ## 2026-12-26 — All-club member design left associations out
 - **Found in release review:** the all-club switch treated every tenant with an id as a club, so associations would have received the club member menu (Courts, Bar, More) on desktop and phones.
 - **Fix:** `isRiversideMemberPilot` accepts the club record and returns false for `tenant_type === "association"`; shell, phone bar, More, Help, Courts, Account and the notification pop-up pass the record. Dashboard already returned the association dashboard first.

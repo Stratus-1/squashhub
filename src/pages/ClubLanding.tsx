@@ -4,7 +4,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Loader2, Building2, ArrowRight, ChevronDown, UserPlus } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { LeaguePlayerSignupBanner } from "@/components/LeaguePlayerSignupBanner";
 
 import { Button } from "@/components/ui/button";
 import { motion, useMotionValue, useTransform, animate } from "framer-motion";
@@ -172,15 +171,6 @@ export default function ClubLanding({ hostClub, hostSubdomain }: ClubLandingProp
     ? buildClubPublicUrl(displaySubdomain, "/auth?intent=apply")
     : "/auth?intent=apply";
 
-  // NSA content (league player self-signup) is only shown for clubs that are
-  // actually affiliated with the NSA.
-  const isNsaClub = !!club?.nsa_club_id;
-  const leagueSignupUrl = displaySubdomain
-    ? buildClubPublicUrl(displaySubdomain, `/league?club=${encodeURIComponent(displaySubdomain)}`)
-    : "/league";
-
-
-
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -192,7 +182,7 @@ export default function ClubLanding({ hostClub, hostSubdomain }: ClubLandingProp
   if (!club) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-background gap-4 p-4">
-        <Building2 className="w-12 h-12 text-muted-foreground" />
+        <Building2 className="w-12 h-11 text-muted-foreground" />
         <h1 className="text-xl font-bold font-heading">Club not found</h1>
         <p className="text-sm text-muted-foreground text-center">
           No club with the abbreviation <span className="font-mono font-semibold text-foreground">"{displaySubdomain}"</span> exists.
@@ -209,7 +199,7 @@ export default function ClubLanding({ hostClub, hostSubdomain }: ClubLandingProp
   const hasDelegates = delegates.length > 0;
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="club-entry-landing min-h-screen bg-background">
       {isPreview && user && (
         <div className="fixed top-3 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-full bg-amber-500 text-black text-xs font-medium px-4 py-1.5 shadow-lg">
           Preview mode — this is what visitors see
@@ -234,73 +224,73 @@ export default function ClubLanding({ hostClub, hostSubdomain }: ClubLandingProp
         />
         <div className="absolute inset-0 bg-gradient-to-b from-background/80 via-background/60 to-background" />
 
-        <div className="relative flex flex-col items-center justify-center min-h-screen px-4 py-16">
+        <div className="relative flex flex-col items-center justify-center min-h-screen px-4 py-4">
           <motion.div
             className="w-full max-w-xl"
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
           >
-            <div className="rounded-2xl bg-[#07122E]/20 backdrop-blur-md border border-white/20 shadow-2xl p-8 text-center space-y-5">
+            <div className="club-entry-landing-card rounded-2xl bg-landing-navy/70 backdrop-blur-md border border-border shadow-2xl p-5 text-center space-y-3">
               {club.logo_url ? (
-                <img src={club.logo_url} alt={`${club.name} logo`} loading="eager" fetchPriority="high" decoding="async" className="w-28 h-28 sm:w-32 sm:h-32 object-contain mx-auto rounded-xl shadow-lg" />
+                <img src={club.logo_url} alt={`${club.name} logo`} loading="eager" fetchPriority="high" decoding="async" className="w-16 h-16 sm:w-20 sm:h-20 object-contain mx-auto rounded-xl shadow-lg" />
               ) : (
-                <div className="w-20 h-20 rounded-2xl bg-primary flex items-center justify-center mx-auto shadow-lg">
+                <div className="w-16 h-16 rounded-2xl bg-primary flex items-center justify-center mx-auto shadow-lg">
                   <Building2 className="w-10 h-10 text-primary-foreground" />
                 </div>
               )}
-              <h1 className="text-3xl sm:text-4xl font-extrabold font-heading tracking-tight text-white">
+              <h1 className="text-3xl sm:text-4xl font-extrabold font-heading tracking-tight text-foreground">
                 {club.name}
               </h1>
-              <p className="text-sm font-bold font-mono text-white invisible">{displaySubdomain}.squashhub.co.za</p>
+              
 
               {memberCount > 0 && (
                 <div className="flex items-baseline justify-center gap-2 pt-2">
-                  <span className="text-5xl font-extrabold font-heading text-white tabular-nums"><AnimatedCount value={memberCount} /></span>
-                  <span className="text-base font-bold text-white/90 uppercase tracking-wide">{isJuniorBody ? "Junior Members" : "Squash Members"}</span>
+                  <span className="text-3xl font-extrabold font-heading text-foreground tabular-nums"><AnimatedCount value={memberCount} /></span>
+                  <span className="text-xs font-bold text-foreground/90 uppercase tracking-wide">{isJuniorBody ? "Junior Members" : "Squash Members"}</span>
                 </div>
               )}
 
-              {club.address && <p className="text-base text-white/90">{club.address}</p>}
+              {club.address && <p className="text-sm text-foreground/90">{club.address}</p>}
               {(club.email || club.phone) && (
-                <p className="text-white/80 text-base font-bold">
+                <p className="text-foreground/80 text-sm font-medium break-words">
                   {club.email}{club.email && club.phone ? " · " : ""}{club.phone}
                 </p>
               )}
 
               {hasDelegates && club.show_delegates_on_landing !== false && (
-                <div className="grid grid-cols-2 gap-x-6 gap-y-4 pt-4 text-foreground">
+                <details className="club-entry-details text-left"><summary>Office bearers</summary><div className="grid grid-cols-2 gap-x-4 gap-y-2 pt-3 text-foreground">
                   {delegates.map(delegate => (
                     <div key={`${delegate.office}-${delegate.id}`} className="min-w-0 break-words">
                       <div className="font-bold text-sm">{delegate.office}:</div>
                       <div className="text-sm">{delegate.name}</div>
                     </div>
                   ))}
-                </div>
+                </div></details>
               )}
               {publicFees.length > 0 && (
-                <div id="club-fees" className="pt-4 text-left scroll-mt-8">
+                <div id="club-fees" className="text-left scroll-mt-8">
                   <Collapsible key={hash === "#club-fees" ? "linked-fees" : "fees"} defaultOpen={hash === "#club-fees"}>
                     <CollapsibleTrigger asChild>
                       <button
                         type="button"
-                        className="w-full flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-bold uppercase tracking-wide text-white/90 transition-colors hover:bg-white/10"
+                        className="w-full flex items-center justify-between gap-2 rounded-xl border border-foreground/15 bg-foreground/5 px-4 py-2.5 text-sm font-bold uppercase tracking-wide text-foreground/90 transition-colors hover:bg-foreground/10"
                       >
                         <span>Membership Fees</span>
                         <ChevronDown className="w-4 h-4 shrink-0 transition-transform duration-200 data-[state=open]:rotate-180" />
                       </button>
                     </CollapsibleTrigger>
                     <CollapsibleContent>
-                      <div className="rounded-b-xl border-x border-b border-white/15 bg-white/5 p-4 -mt-2 pt-6">
-                        {(feeTerms.renewal || feeTerms.proRata) && <div className="mb-3 space-y-1 text-sm text-white/90" data-testid="public-fee-terms">
+                      <div className="rounded-b-xl border-x border-b border-foreground/15 bg-foreground/5 p-4 -mt-2 pt-6">
+                        {(feeTerms.renewal || feeTerms.proRata) && <div className="mb-3 space-y-1 text-sm text-foreground/90" data-testid="public-fee-terms">
                           {feeTerms.renewal && <p className="font-semibold">{feeTerms.renewal}</p>}
                           {feeTerms.proRata && <p>{feeTerms.proRata}</p>}
                         </div>}
-                        <ul className="divide-y divide-white/15 rounded-xl border border-white/15 bg-white/5">
+                        <ul className="divide-y divide-foreground/15 rounded-xl border border-foreground/15 bg-foreground/5">
                           {publicFees.map((f) => (
                             <li key={f.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                              <span className="text-sm text-white">{f.name}</span>
-                              <span className="text-sm font-bold text-white tabular-nums whitespace-nowrap">
+                              <span className="text-sm text-foreground">{f.name}</span>
+                              <span className="text-sm font-bold text-foreground tabular-nums whitespace-nowrap">
                                 {formatFee(f.annual_fee, f.billing_period)}
                               </span>
                             </li>
@@ -313,19 +303,19 @@ export default function ClubLanding({ hostClub, hostSubdomain }: ClubLandingProp
               )}
 
               {hasRulesContent(publicRules) && (
-                <div id="club-rules" className="pt-4 text-left scroll-mt-8">
+                <div id="club-rules" className="text-left scroll-mt-8">
                   <Collapsible defaultOpen={false}>
                     <CollapsibleTrigger asChild>
                       <button
                         type="button"
-                        className="w-full flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-bold uppercase tracking-wide text-white/90 transition-colors hover:bg-white/10"
+                        className="w-full flex items-center justify-between gap-2 rounded-xl border border-foreground/15 bg-foreground/5 px-4 py-2.5 text-sm font-bold uppercase tracking-wide text-foreground/90 transition-colors hover:bg-foreground/10"
                       >
                         <span>Club Rules</span>
                         <ChevronDown className="w-4 h-4 shrink-0 transition-transform duration-200 data-[state=open]:rotate-180" />
                       </button>
                     </CollapsibleTrigger>
                     <CollapsibleContent>
-                      <div className="rounded-b-xl border-x border-b border-white/15 bg-white/5 p-4 -mt-2 pt-6">
+                      <div className="rounded-b-xl border-x border-b border-foreground/15 bg-foreground/5 p-4 -mt-2 pt-6">
                         <ClubRulesContent
                           rulesText={publicRules?.rules_text}
                           documents={publicRules?.documents}
@@ -337,10 +327,10 @@ export default function ClubLanding({ hostClub, hostSubdomain }: ClubLandingProp
                 </div>
               )}
 
-              <div className="pt-4 space-y-3">
+              <div className="space-y-2">
                 <Button
                   size="lg"
-                  className="w-full gap-2 bg-landing-navy hover:bg-landing-navy/90 text-white rounded-full h-12"
+                  className="w-full gap-2 bg-landing-navy hover:bg-landing-navy/90 text-foreground rounded-full h-11"
                   onClick={() => { window.location.href = signInUrl; }}
                 >
                   Log in / register
@@ -350,30 +340,20 @@ export default function ClubLanding({ hostClub, hostSubdomain }: ClubLandingProp
                 {membership.allowed ? <Button
                   size="lg"
                   variant="outline"
-                  className="w-full gap-2 rounded-full h-12 border-white/30 bg-white/5 text-white hover:bg-white/15 hover:text-white"
+                  className="w-full gap-2 rounded-full h-11 border-foreground/30 bg-foreground/5 text-foreground hover:bg-foreground/15 hover:text-foreground"
                   onClick={() => { window.location.href = applyUrl; }}
                 >
                   Sign up as a new member
                   <UserPlus className="w-4 h-4" />
                 </Button> : <MembershipUnavailableNotice club={club} pending={membership.pending} failed={membership.failed} />}
 
-                {isNsaClub && (
-                  <div className="pt-2">
-                    <LeaguePlayerSignupBanner
-                      clubSubdomain={displaySubdomain || null}
-                      clubName={club.name}
-                      signupUrl={leagueSignupUrl}
-                    />
-                  </div>
-                )}
-
-                <div className="grid grid-cols-2 gap-3 pt-2">
+                <details className="club-entry-details"><summary>Scan to log in or register</summary><div className="grid grid-cols-2 gap-3 pt-3">
                   {[
                     { label: "Log in / register", url: signInUrl },
                     ...(membership.allowed ? [{ label: "New member sign-up", url: applyUrl }] : []),
                   ].map((q) => (
                     <div key={q.label} className="flex flex-col items-center gap-2">
-                      <div className="rounded-xl bg-white p-2 shadow-sm">
+                      <div className="rounded-xl bg-foreground p-2 shadow-sm">
                         <QRCodeSVG
                           value={q.url}
                           size={104}
@@ -382,15 +362,15 @@ export default function ClubLanding({ hostClub, hostSubdomain }: ClubLandingProp
                           level="M"
                         />
                       </div>
-                      <span className="text-[11px] font-medium text-white/70 text-center leading-tight">
+                      <span className="text-[11px] font-medium text-foreground/70 text-center leading-tight">
                         {q.label}
                       </span>
                     </div>
                   ))}
                 </div>
-                <p className="text-[11px] text-white/50 text-center">
+                <p className="text-[11px] text-foreground/50 text-center">
                   Scan a code with your phone camera to go straight there.
-                </p>
+                </p></details>
               </div>
 
             </div>

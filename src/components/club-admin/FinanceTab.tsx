@@ -1033,7 +1033,7 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
                   </DropdownMenuContent>
                 </DropdownMenu>
                 <Button disabled={!(canBill || canEnter)} size="sm" variant="outline" onClick={() => { setBillMemberId(""); setBillMemberSearch(""); setBillOpen(true); }} className="gap-1.5 h-8">
-                  <Receipt className="w-3.5 h-3.5" /> Bill {Party} / Post correction
+                  <Receipt className="w-3.5 h-3.5" /> {party === "member" ? "Record member transaction" : `Bill ${Party} / Post correction`}
                 </Button>
                 <Button disabled={!canEnter} size="sm" variant="outline" onClick={() => setJournalOpen(true)} className="gap-1.5 h-8">
                   <BookOpen className="w-3.5 h-3.5" /> Journal entry
@@ -1078,7 +1078,7 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
         </TabsContent>}
 
         {party === "member" && <TabsContent value="billing-settings">
-          <h2 className="text-base font-semibold">Member Billing · Settings</h2>
+          <h2 className="text-base font-semibold">Member Transactions · Settings</h2>
           <MemberCreditControl clubId={clubId} readOnly={!canBill} />
         </TabsContent>}
 
@@ -2290,7 +2290,7 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Receipt className="w-4 h-4" /> Bill a Member / Post correction
+              <Receipt className="w-4 h-4" /> {party === "member" ? "Record member transaction" : "Bill a Member / Post correction"}
             </DialogTitle>
             <DialogDescription>
               {billOutstanding ? (correctionDown ? "Correction down — reduces what the member owes (may go into credit)" : "Correction up — increases what the member owes") : "Member fee billing"}
@@ -2548,13 +2548,13 @@ function FinanceHub({ readOnly = false, allow = { enter: true, bill: true, bank:
       ],
     },
     {
-      title: `${Party} Billing`,
+      title: party === "member" ? "Member Transactions" : `${Party} Billing`,
       description: "Statements, balances and invoicing",
       tiles: [
         { key: "" as FinanceView, label: `${Party} Statement`, desc: `Full transaction history for one ${partyLower}`, icon: FileText, onClick: onStatement },
         { key: "" as FinanceView, label: `${Party} Balances`, desc: "Who owes and who's in credit", icon: Wallet, onClick: () => onBalances("outstanding") },
         { key: "renewals", label: "Annual Renewals", desc: `Generate & email yearly invoices to every ${partyLower}`, icon: CalendarDays },
-        { key: "" as FinanceView, label: `Bill ${Party}`, desc: `Add an ad-hoc charge to a ${partyLower}`, icon: Receipt, onClick: onBill },
+        { key: "" as FinanceView, label: party === "member" ? "Record member transaction" : `Bill ${Party}`, desc: `Add an ad-hoc charge to a ${partyLower}`, icon: Receipt, onClick: onBill },
         ...(party === "member" ? [{ key: "credit-transfers" as FinanceView, label: "Credit transfers", desc: "Member-to-member credit transfers", icon: Wallet }] : []),
         ...(party === "member" ? [{ key: "billing-settings" as FinanceView, label: "Settings", desc: "Member Credit", icon: Wallet }] : []),
       ],

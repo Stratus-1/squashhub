@@ -1,3 +1,9 @@
+## 2026-12-26 — Member Transactions labels
+- Symptom: Member Billing and Bill Member labels were too narrow for the owner's intended terminology.
+- Finding: the finance group, shortcut, toolbar and dialog used billing labels for the existing member fee/correction action.
+- Fix: member-facing administration group/settings say Member Transactions; the shortcut, toolbar and dialog say Record member transaction. Club-party labels retained.
+- Guard: existing destinations, handlers, permission keys, fees and accounting unchanged.
+
 ## 2026-12-26 — Clear member top-up wording
 - Symptom: the manual transaction member receipt option could be confused with fee income.
 - Finding: it already credits Accounts Receivable; the wording described paying an outstanding bill.

@@ -84,9 +84,14 @@ describe("Riverside pilot Club Admin access", () => {
     expect(screen.getByRole("link", { name: /^More$/ })).toHaveAttribute("href", "/more");
   });
 
-  it("keeps other clubs' root-address phone navigation unchanged", () => {
+  it("gives every club the More shortcut on phones and leaves associations unchanged", () => {
     mocks.contextClub = null;
     mocks.membershipClub = { id: "another-club", name: "Another club" };
+    const { unmount } = render(<MemoryRouter><BottomNav /></MemoryRouter>);
+    expect(screen.getByRole("link", { name: /^More$/ })).toHaveAttribute("href", "/more");
+    unmount();
+
+    mocks.membershipClub = { id: "an-association", name: "An association", tenant_type: "association" } as typeof mocks.membershipClub;
     render(<MemoryRouter><BottomNav /></MemoryRouter>);
     expect(screen.getByRole("link", { name: /^Profile$/ })).toHaveAttribute("href", "/profile");
     expect(screen.queryByRole("link", { name: /^More$/ })).not.toBeInTheDocument();

@@ -81,7 +81,7 @@ export function NotificationActionModal() {
   const { activeMember, linkedMembers } = useMemberContext();
   const { club: contextClub } = useClubContext();
   const { data: myClubData } = useMyClub();
-  const memberPilot = isRiversideMemberPilot((contextClub || myClubData?.club)?.id);
+  const memberPilot = isRiversideMemberPilot(contextClub || myClubData?.club);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);

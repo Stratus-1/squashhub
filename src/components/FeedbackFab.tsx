@@ -26,7 +26,7 @@ import { HELP_FAB_POSITION_KEY, clampFabPosition, isFabDrag, parseFabPosition, t
 export function FeedbackFab() {
   const { user } = useAuth();
   const { data: clubData } = useMyClub();
-  const menuHelp = isRiversideMemberPilot(clubData?.club?.id);
+  const menuHelp = isRiversideMemberPilot(clubData?.club);
   const ai = useAiAssistant();
   const beta = useAiHelpBeta();
   const [open, setOpen] = useState(false);

@@ -336,7 +336,7 @@ export default function Bookings() {
   const [opsDialogOpen, setOpsDialogOpen] = useState(false);
   const bookingLimitsBypassed = isFullAdmin || canBypassBookingLimits;
   const myClub = myClubData?.club;
-  const memberPilot = isRiversideMemberPilot(myClub?.id);
+  const memberPilot = isRiversideMemberPilot(myClub);
   // Reserved "Club Championships" slots: a Champs player taps one to book
   // their own unscheduled match into it (names replace the hold).
   const [champSlotMatch, setChampSlotMatch] = useState<any | null>(null);

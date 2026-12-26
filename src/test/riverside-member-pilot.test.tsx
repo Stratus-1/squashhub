@@ -45,6 +45,12 @@ describe("Riverside member visual pilot", () => {
     expect(isRiversideMemberPilot(" ")).toBe(false);
   });
 
+  it("leaves associations on their own screens", () => {
+    expect(isRiversideMemberPilot({ id: "club-1", tenant_type: "club" })).toBe(true);
+    expect(isRiversideMemberPilot({ id: "club-1" })).toBe(true);
+    expect(isRiversideMemberPilot({ id: "nsa", tenant_type: "association" })).toBe(false);
+  });
+
   it("combines real bookings and league games chronologically", () => {
     expect(memberAgenda([
       { id: "b2", date: "2026-12-24", start_time: "18:00:00", end_time: "18:30:00", court_name: "Court 1", opponent_name: "Partner" },
@@ -69,7 +75,7 @@ describe("Riverside member visual pilot", () => {
     expect(stage).toContain('to={`/bookings?${dateQuery}`}');
     expect(stage).not.toContain(".insert(");
     expect(stage).not.toContain(".update(");
-    expect(shell).toContain("if (isRiversideMemberPilot(clubData?.club?.id))");
+    expect(shell).toContain("if (isRiversideMemberPilot(clubData?.club))");
     expect(shell).toContain("<AppSidebar");
   });
 

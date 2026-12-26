@@ -1,3 +1,8 @@
+## 2026-12-26 — All-club member design left associations out
+- **Found in release review:** the all-club switch treated every tenant with an id as a club, so associations would have received the club member menu (Courts, Bar, More) on desktop and phones.
+- **Fix:** `isRiversideMemberPilot` accepts the club record and returns false for `tenant_type === "association"`; shell, phone bar, More, Help, Courts, Account and the notification pop-up pass the record. Dashboard already returned the association dashboard first.
+- **Checks:** unit checks for club/association, phone bar for another club and an association; signed-in browser: Uitsig Home in the shared design, NSA on its existing shell.
+
 ## 2026-12-26 — Approved all-club member design rollout
 - Willem authorised all accumulated branch/main changes and the member design for every club. The existing presentation selector now accepts any resolved club, retaining the unscoped landing fallback, club-specific theme selection, destinations and existing permissions/writers.
 - Covers Home, Courts, Account, More, desktop/phone navigation, Help placement and notification pop-up through the existing shared selector; does not enable unrelated tournament pilots or change saved club settings.

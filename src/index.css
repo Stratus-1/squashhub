@@ -717,6 +717,67 @@ body:has(.admin-contrast) [role="dialog"] {
   --member-account: 44 91% 58%;
   --member-profile: 342 82% 70%;
 }
+/* Riverside notification pop-up: presentation only; actions and destinations stay shared. */
+.member-pilot-notification {
+  --background: var(--member-pilot-ivory);
+  --foreground: var(--member-pilot-navy);
+  --card: var(--member-pilot-ivory);
+  --card-foreground: var(--member-pilot-navy);
+  --primary: var(--member-pilot-action);
+  --primary-foreground: var(--member-pilot-navy);
+  --secondary: var(--member-pilot-navy);
+  --secondary-foreground: var(--member-pilot-ivory);
+  --muted: 200 18% 90%;
+  --muted-foreground: 200 15% 35%;
+  --border: var(--member-pilot-rule);
+  --input: var(--member-pilot-rule);
+  border: 1px solid hsl(var(--member-pilot-navy) / .12);
+  border-radius: 20px;
+  box-shadow: 0 24px 70px hsl(var(--member-pilot-navy) / .35);
+}
+.dark .member-pilot-notification {
+  --background: var(--member-pilot-navy-raised);
+  --foreground: var(--member-pilot-ivory);
+  --card: var(--member-pilot-navy-raised);
+  --card-foreground: var(--member-pilot-ivory);
+  --muted: 218 34% 20%;
+  --muted-foreground: var(--member-pilot-soft);
+  --border: 216 28% 30%;
+  --input: 216 28% 30%;
+}
+.member-pilot-notification-header {
+  color: hsl(var(--member-pilot-ivory));
+  background: hsl(var(--member-pilot-navy));
+  border-bottom: 1px solid hsl(var(--member-pilot-ivory) / .12);
+  padding-right: 44px;
+}
+.member-pilot-notification-header .text-primary { color: hsl(var(--member-pilot-action)); }
+.member-pilot-notification-count {
+  color: hsl(var(--member-pilot-navy));
+  background: hsl(var(--member-pilot-action));
+  border: 0;
+}
+.member-pilot-notification-body { background: hsl(var(--card)); }
+.member-pilot-notification-icon {
+  color: hsl(var(--member-pilot-navy)) !important;
+  background: hsl(var(--member-pilot-action) / .16) !important;
+}
+.dark .member-pilot-notification-icon { color: hsl(var(--member-pilot-action)) !important; }
+.member-pilot-notification-type {
+  color: hsl(var(--member-pilot-pink));
+  border-color: hsl(var(--member-pilot-pink) / .45);
+}
+.member-pilot-notification-copy-title { color: hsl(var(--foreground)); }
+.member-pilot-notification-message { color: hsl(var(--muted-foreground)); }
+.member-pilot-notification-body button { font-weight: 600; }
+.member-pilot-notification-body button.bg-primary { box-shadow: 0 3px 0 hsl(var(--member-pilot-navy) / .18); }
+.member-pilot-notification-body button.border { border-color: hsl(var(--member-pilot-navy) / .25); }
+.dark .member-pilot-notification-body button.border { border-color: hsl(var(--member-pilot-ivory) / .25); }
+.member-pilot-notification-dismiss-all { color: hsl(var(--muted-foreground)); }
+.member-pilot-notification-dot.bg-primary { background: hsl(var(--member-pilot-pink)); }
+.member-pilot-notification > button { color: hsl(var(--member-pilot-ivory)); }
+.member-pilot-notification > button:hover { background: hsl(var(--member-pilot-ivory) / .12); }
+
 .member-pilot-app { min-height: 100svh; }
 .member-pilot :is(h1,h2,h3,h4,p,ul,ol,dl,dd) { margin-top: 0; }
 .member-pilot :is(h1,h2,h3,h4,button,a,input,select,textarea) { font-family: 'Barlow', system-ui, sans-serif; }

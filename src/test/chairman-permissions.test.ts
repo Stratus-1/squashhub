@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { holdsChairOffice, chairmanCapabilityAllowed, chairmanMayChangeFinance, chairmanMayEditFeeCategories, isChairmanRole, FINANCIAL_PERMISSION_SLUGS } from "@/lib/chairman-permissions";
+import { holdsChairOffice, chairOfficeRevision, chairmanCapabilityAllowed, chairmanMayChangeFinance, chairmanMayEditFeeCategories, isChairmanRole, FINANCIAL_PERMISSION_SLUGS } from "@/lib/chairman-permissions";
 
 describe("Chairman financial view-only rules", () => {
   it("gives Vice Chairman the same Chairman financial restrictions", () => {
@@ -50,5 +50,11 @@ describe("Chairman fee category editing", () => {
     expect(holdsChairOffice(["m-other", "m-vice"], offices)).toBe(true);
     expect(holdsChairOffice(["m-other"], offices)).toBe(false);
     expect(holdsChairOffice(["m-chair"], null)).toBe(false);
+  });
+  it("reloads member permissions when a Chairman or Vice Chairman changes", () => {
+    const offices = { chairman_member_id: "m-chair", vice_chairman_member_id: "m-vice" };
+    expect(chairOfficeRevision(offices)).toBe(chairOfficeRevision({ ...offices }));
+    expect(chairOfficeRevision({ ...offices, chairman_member_id: "m-new" })).not.toBe(chairOfficeRevision(offices));
+    expect(chairOfficeRevision({ ...offices, vice_chairman_member_id: null })).not.toBe(chairOfficeRevision(offices));
   });
 });

@@ -5608,6 +5608,20 @@
       "when": 1798127521942,
       "tag": "0800_selected_players_invited_until_confirmed",
       "breakpoints": true
+    },
+    {
+      "idx": 801,
+      "version": "7",
+      "when": 1798302208525,
+      "tag": "0801_sync_club_office_bearer_records",
+      "breakpoints": true
+    },
+    {
+      "idx": 802,
+      "version": "7",
+      "when": 1798302407350,
+      "tag": "0802_remove_former_office_permission_roles",
+      "breakpoints": true
     }
   ]
 }

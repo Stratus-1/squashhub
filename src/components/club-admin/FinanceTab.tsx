@@ -1574,10 +1574,10 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
               {txDirection === "income" && txMemberId && txMemberId !== "__none__" ? (
                 <>
                   <div className="h-9 px-3 flex items-center rounded-md border bg-emerald-500/10 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 text-xs font-medium">
-                    Accounts Receivable — settles this member's outstanding bill
+                    Top-up
                   </div>
                   <p className="text-[10px] text-muted-foreground mt-1">
-                    This records money received against the member's outstanding balance
+                    This records a top-up to the member's account
                     (Dr {txMethod === "cash" ? "Cash" : "Current Account"} / Cr Accounts Receivable), not a new membership fee.
                   </p>
                 </>
@@ -1587,7 +1587,7 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
                   onChange={setTxAccount}
                   groups={[
                     ...(txDirection === "income"
-                      ? [{ options: [{ value: "debtors", label: "Member Paying Outstanding Account (settles their bill)" }] }]
+                      ? [{ options: [{ value: "debtors", label: "Top-up" }] }]
                       : []),
                     {
                       heading: txDirection === "income" ? "Income accounts" : "Expense accounts",

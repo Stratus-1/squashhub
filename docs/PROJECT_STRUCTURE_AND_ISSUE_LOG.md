@@ -1,3 +1,9 @@
+## 2026-12-26 — Clear member top-up wording
+- Symptom: the manual transaction member receipt option could be confused with fee income.
+- Finding: it already credits Accounts Receivable; the wording described paying an outstanding bill.
+- Fix: call the selectable option and selected-member display "Top-up", retaining the explanation that this is not a new membership fee.
+- Guard: payment handlers, account values, journals and balances unchanged; wording-only change.
+
 ## 2026-12-26 — Consistent club landing dropdowns
 - Office Bearers and Scan to log in or register now use the same Collapsible controls and right-hand chevrons as Membership Fees and Club Rules, instead of native left-hand disclosure triangles. Existing contents, links, yellow buttons and logo remain unchanged.
 - CSIR phone 360×740 and desktop 1280×1800 browser checks pass for both expanding sections, logo and yellow buttons; build OK. Saved on main; live deployment not verified.

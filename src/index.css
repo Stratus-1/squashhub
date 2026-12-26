@@ -1080,7 +1080,7 @@ body:has(.admin-contrast) [role="dialog"] {
 
 @media (min-width: 768px) {
   .member-pilot-stage { padding: 8px 24px 24px; }
-  .member-pilot-courts { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .member-pilot-courts { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); }
   .member-pilot-court-art { max-height: 190px; }
   .member-pilot-stage-actions { justify-content: flex-start; }
   .member-pilot-button { flex: 0 1 240px; }
@@ -1328,7 +1328,7 @@ html:has(.member-pilot-home), body:has(.member-pilot-home) { background-color: h
 .member-pilot-home .member-pilot-button { flex: 1; }
 @media (min-width: 768px) {
   .member-pilot-home .member-pilot-stage { padding-top: 20px; padding-bottom: 32px; }
-  .member-pilot-home .member-pilot-courts { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 18px; }
+  .member-pilot-home .member-pilot-courts { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 18px; }
   .member-pilot-home .member-pilot-time-strip { margin: 14px 0 0; padding: 0; scroll-snap-type: none; mask: linear-gradient(90deg,hsl(0 0% 0%) 94%,transparent); }
   .member-pilot-home .member-pilot-button { flex: 0 0 220px; }
 }

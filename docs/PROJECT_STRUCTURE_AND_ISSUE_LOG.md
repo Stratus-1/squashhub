@@ -1,3 +1,8 @@
+## 2026-12-26 — All desktop courts in one row
+- Request: fit every court in one desktop row on member Home and the external QR court visual, making six courts smaller rather than wrapping.
+- Finding: both visuals used a fixed four-column desktop grid.
+- Fix: desktop grids now automatically create one equal-width column per court; phone layout and all booking actions remain unchanged.
+
 ## 2026-12-26 — Clear finance entry actions
 - Request: distinguish non-bank member transactions, bank entries and journal entries, with matching action-button colours.
 - Fix: labels now read Record member transaction (non-Bank), Enter Bank Transaction and Journal Entry throughout the finance entry points and dialog headings; entry toolbar buttons share the existing primary colour.

@@ -259,14 +259,14 @@ export default function ClubLanding({ hostClub, hostSubdomain }: ClubLandingProp
               )}
 
               {hasDelegates && club.show_delegates_on_landing !== false && (
-                <details className="club-entry-details text-left"><summary>OFFICE BEARERS</summary><div className="grid grid-cols-2 gap-x-4 gap-y-2 pt-3 text-foreground">
+                <Collapsible defaultOpen={false}><CollapsibleTrigger asChild><button type="button" className="group w-full flex items-center justify-between gap-2 rounded-xl border border-foreground/15 bg-foreground/5 px-4 py-2.5 text-sm font-bold uppercase tracking-wide text-foreground/90 transition-colors hover:bg-foreground/10"><span>OFFICE BEARERS</span><ChevronDown className="w-4 h-4 shrink-0 transition-transform duration-200 group-data-[state=open]:rotate-180" /></button></CollapsibleTrigger><CollapsibleContent><div className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-b-xl border-x border-b border-foreground/15 bg-foreground/5 p-4 -mt-2 pt-6 text-foreground">
                   {delegates.map(delegate => (
                     <div key={`${delegate.office}-${delegate.id}`} className="min-w-0 break-words">
                       <div className="font-bold text-sm">{delegate.office}:</div>
                       <div className="text-sm">{delegate.name}</div>
                     </div>
                   ))}
-                </div></details>
+                </div></CollapsibleContent></Collapsible>
               )}
               {publicFees.length > 0 && (
                 <div id="club-fees" className="text-left scroll-mt-8">
@@ -347,7 +347,7 @@ export default function ClubLanding({ hostClub, hostSubdomain }: ClubLandingProp
                   <UserPlus className="w-4 h-4" />
                 </Button> : <MembershipUnavailableNotice club={club} pending={membership.pending} failed={membership.failed} />}
 
-                <details className="club-entry-details"><summary>SCAN TO LOG IN OR REGISTER</summary><div className="grid grid-cols-2 gap-3 pt-3">
+                <Collapsible defaultOpen={false}><CollapsibleTrigger asChild><button type="button" className="group w-full flex items-center justify-between gap-2 rounded-xl border border-foreground/15 bg-foreground/5 px-4 py-2.5 text-sm font-bold uppercase tracking-wide text-foreground/90 transition-colors hover:bg-foreground/10"><span>SCAN TO LOG IN OR REGISTER</span><ChevronDown className="w-4 h-4 shrink-0 transition-transform duration-200 group-data-[state=open]:rotate-180" /></button></CollapsibleTrigger><CollapsibleContent><div className="rounded-b-xl border-x border-b border-foreground/15 bg-foreground/5 p-4 -mt-2 pt-6"><div className="grid grid-cols-2 gap-3">
                   {[
                     { label: "Log in / register", url: signInUrl },
                     ...(membership.allowed ? [{ label: "New member sign-up", url: applyUrl }] : []),
@@ -370,7 +370,7 @@ export default function ClubLanding({ hostClub, hostSubdomain }: ClubLandingProp
                 </div>
                 <p className="text-[11px] text-foreground/50 text-center">
                   Scan a code with your phone camera to go straight there.
-                </p></details>
+                </p></div></CollapsibleContent></Collapsible>
               </div>
 
             </div>

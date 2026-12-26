@@ -1,3 +1,7 @@
+## 2026-12-26 — Consistent club landing dropdowns
+- Office Bearers and Scan to log in or register now use the same Collapsible controls and right-hand chevrons as Membership Fees and Club Rules, instead of native left-hand disclosure triangles. Existing contents, links, yellow buttons and logo remain unchanged.
+- CSIR phone 360×740 and desktop 1280×1800 browser checks pass for both expanding sections, logo and yellow buttons; build OK. Saved on main; live deployment not verified.
+
 ## 2026-12-26 — Club landing headings, logo and yellow buttons
 - Owner requested uppercase OFFICE BEARERS and SCAN TO LOG IN OR REGISTER, the existing SquashHub logo instead of the Powered by text name, and yellow Log in / register and Sign up as a new member buttons.
 - Changed presentation only. PoweredBySquashHub has an optional logo used on club landing pages; other usages keep their text. Button destinations, membership availability and scan/office contents remain unchanged.

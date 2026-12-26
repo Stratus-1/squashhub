@@ -39,7 +39,7 @@ export function MemberPilotTopNav({ clubName, logoUrl }: { clubName: string; log
       <div className="member-pilot-top-nav-inner">
         <NavLink to="/" className="member-pilot-brand">
           {logoUrl && <img src={logoUrl} alt="" />}
-          <span><b>{clubName}</b><small>Squash club</small></span>
+          <span><b>{clubName}</b></span>
         </NavLink>
         <nav aria-label="Member sections">
           {visibleItems.map((item) => (

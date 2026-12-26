@@ -7161,3 +7161,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Found: removal on leaving worked (0802), assignment relied on two older triggers that (a) did not fire for a Treasurer-only change, (b) ignored a club's own Club Manager / Vice-Chairman role, (c) overwrote a still-held office's role and (d) hit the permission guards, so a Chairman handing over his own chair was refused.
 - Migration 0803: `sync_club_offices_from_club` is now the single writer (assign on appointment, fall back to a still-held office's role on leaving, hand-picked roles and personal permissions kept); the older triggers act only on club creation; the two permission guards accept these nested writes only when the actor was authorised before the save. Non-Chairman saves are still refused.
 - Checks: `src/test/office-bearer-roles-db.test.ts` (9 rules, disposable local database, `OFFICE_ROLES_TEST_PORT`); a self-cancelling trial on live Riverside gave the new Secretary the Secretary role and removed it from the previous one, nothing saved. No existing permissions changed. Server-only; no Android change.
+
+### 26 Dec 2026 — Club name no longer repeats "Squash club" in the member header
+- Owner reported the desktop member header showing the club name with an extra "Squash club" line beneath it.
+- `MemberPilotTopNav` now renders only the club's own name; the unused `.member-pilot-brand small` style was removed. No destinations, permissions or other header items changed.
+- Checks: `src/test/member-pilot-admin.test.tsx` and `src/test/member-pilot-home-top.test.tsx` (17 pass); signed-in desktop header shows the club name alone. Build OK. Applies to all clubs using the shared member header.

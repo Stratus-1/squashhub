@@ -112,7 +112,7 @@ export default function Dashboard() {
   const [editDash, setEditDash] = useState(false);
   // Pilot: Edit dashboard button shown in Riverside only for now (display-only feature).
   const dashEditPilot = !!clubId;
-  const { prefs: dashPrefs, save: dashSave } = useMenuPrefs("member-dashboard", clubId);
+  const { prefs: dashPrefs, save: dashSave } = useMenuPrefs(isRiversideMemberPilot(clubId) ? "member-home" : "member-dashboard", clubId);
   const { data: ladder } = useLadder(clubId);
   const todayStr = format(new Date(), "yyyy-MM-dd");
   const { data: todayBookings } = useBookings(todayStr, clubId);
@@ -737,6 +737,8 @@ export default function Dashboard() {
           bookings={myBookings || []}
           fixtures={myLeagueFixtures || []}
           tournamentMatches={myTournamentReminderMatches}
+          order={dashPrefs}
+          onOrder={(order) => dashSave.mutateAsync(order)}
           // Short notices only, two at most on screen: see MemberHomeNotices before adding one.
           notices={<>
             <MemberSuspensionBanner notice />

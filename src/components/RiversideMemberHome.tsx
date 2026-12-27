@@ -1,9 +1,10 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { format, parseISO } from "date-fns";
 import { MemberCourtStage } from "@/components/MemberCourtStage";
 import { HomeNotice, MemberHomeNotices, MoreHomeNotices } from "@/components/MemberHomeNotices";
+import { ChangeHomeOrder, homeSections, type HomeSection } from "@/components/MemberHomeOrder";
 import { MemberInvitePopup } from "@/components/MemberInvitePopup";
 import { MemberHomeAccount } from "@/components/MemberHomeAccount";
 import { AtTheClub, ComingUp } from "@/components/MemberHomeLists";
@@ -11,6 +12,7 @@ import { useMemberAccessGate } from "@/hooks/use-member-access-gate";
 import { useMemberHome, type MemberHomeData } from "@/hooks/use-member-home";
 import { useMemberInvites } from "@/hooks/use-member-invites";
 import { useMemberContext } from "@/contexts/MemberContext";
+import { EMPTY_PREFS, type MenuPrefs } from "@/lib/menu-order";
 import { inDateOrder, memberAgenda, southernAfricaToday } from "@/lib/member-pilot";
 import { matchesNeedingBooking, type ReminderMatch } from "@/lib/tournaments/booking-reminder";
 import { isMatchTerminal, isParticipant, isUnscheduled } from "@/lib/tournaments/self-schedule";
@@ -20,7 +22,7 @@ import { isMatchTerminal, isParticipant, isUnscheduled } from "@/lib/tournaments
  * above `.member-pilot-stage` for `.member-pilot-home` in index.css. Read both before changing what shows here.
  */
 export function RiversideMemberHome({
-  club, clubId, memberId, bookingsEnabled, eventsEnabled = true, tournamentsEnabled = false, readOnly, barEnabled, bookings, fixtures, tournamentMatches = [], data, notices, moreNotices, accountSlot, courtSlot,
+  club, clubId, memberId, bookingsEnabled, eventsEnabled = true, tournamentsEnabled = false, readOnly, barEnabled, bookings, fixtures, tournamentMatches = [], data, notices, moreNotices, accountSlot, courtSlot, order = EMPTY_PREFS, onOrder,
 }: {
   club: any;
   clubId: string;
@@ -43,6 +45,9 @@ export function RiversideMemberHome({
   accountSlot?: ReactNode;
   /** Replaces the courts in tests and previews. */
   courtSlot?: (beforeCourts: ReactNode) => ReactNode;
+  /** The order of the parts, and what is hidden: the member's own choice. */
+  order?: MenuPrefs;
+  onOrder?: (order: MenuPrefs) => Promise<unknown>;
 }) {
   const needCourt = matchesNeedingBooking(tournamentMatches, memberId);
   const games = inDateOrder([
@@ -67,23 +72,42 @@ export function RiversideMemberHome({
       ))}
     </section>}
   </>;
+  const available: HomeSection[] = [...(bookingsEnabled ? ["courts" as const] : []), "agenda", ...(data && (eventsEnabled || tournamentsEnabled) ? ["club" as const] : []), "account"];
+  const { shown } = homeSections(available, order);
+  const courts = (before: ReactNode) => courtSlot ? courtSlot(before) : <MemberCourtStage club={club} clubId={clubId} beforeCourts={before} memberId={memberId} />;
+  const part = (id: HomeSection) => <Fragment key={id}>
+    {id === "agenda" && <ComingUp rows={[...memberAgenda([...bookings, ...(data?.partnerBookings || [])]), ...games]} data={data} bookingsEnabled={bookingsEnabled} />}
+    {id === "club" && data && <AtTheClub key={memberId} data={data} eventsEnabled={eventsEnabled} readOnly={readOnly} />}
+    {id === "account" && <section aria-labelledby="member-pilot-account">
+      <h2 id="member-pilot-account">Account</h2>
+      {accountSlot ?? <MemberHomeAccount clubId={clubId} memberId={memberId} club={club} barEnabled={barEnabled ?? !!club?.honesty_bar_enabled} />}
+    </section>}
+  </Fragment>;
+  // The courts fill the width in their own colour, so they split the other parts in two. The notices always come first.
+  const at = shown.indexOf("courts");
+  const above = shown.slice(0, Math.max(at, 0)), below = shown.slice(at + 1);
+  const more = <>
+    <MoreHomeNotices />
+    {moreNotices && <div className="member-pilot-notices">{moreNotices}</div>}
+  </>;
   return (
     <MemberHomeNotices key={memberId} memberId={memberId}>
     <div className="member-pilot-home-content">
       {createPortal(<div className="member-pilot-top-edge" aria-hidden />, document.body)}
-      {bookingsEnabled ? (courtSlot ? courtSlot(beforeCourts) : <MemberCourtStage club={club} clubId={clubId} beforeCourts={beforeCourts} memberId={memberId} />) : <div className="member-pilot-stage"><div className="member-pilot-stage-inner">{beforeCourts}</div></div>}
+      {at === 0 ? courts(beforeCourts) : <div className="member-pilot-stage"><div className="member-pilot-stage-inner">{beforeCourts}</div></div>}
+      {at > 0 && <>
+        <div className="member-pilot-below">
+          {more}
+          <div className="member-pilot-parts">{above.map(part)}</div>
+        </div>
+        {courts(null)}
+      </>}
 
       <div className="member-pilot-below">
-        <MoreHomeNotices />
-        {moreNotices && <div className="member-pilot-notices">{moreNotices}</div>}
+        {at <= 0 && more}
         <div className="member-pilot-parts">
-          <ComingUp rows={[...memberAgenda([...bookings, ...(data?.partnerBookings || [])]), ...games]} data={data} bookingsEnabled={bookingsEnabled} />
-          {data && (eventsEnabled || tournamentsEnabled) && <AtTheClub key={memberId} data={data} eventsEnabled={eventsEnabled} readOnly={readOnly} />}
-
-          <section aria-labelledby="member-pilot-account">
-            <h2 id="member-pilot-account">Account</h2>
-            {accountSlot ?? <MemberHomeAccount clubId={clubId} memberId={memberId} club={club} barEnabled={barEnabled ?? !!club?.honesty_bar_enabled} />}
-          </section>
+          {below.map(part)}
+          {onOrder && <ChangeHomeOrder available={available} prefs={order} onSave={onOrder} />}
         </div>
       </div>
     </div>
@@ -105,12 +129,14 @@ export function RiversideMemberHomeLive({ leaguesEnabled, answersEnabled, ...hom
   const eventsBlocked = gate.suspended && gate.blocks.includes("events");
   // Only your own invitations and your family's: an administrator looking at someone's Home can't answer for them.
   const { linkedMembers } = useMemberContext();
-  const mine = answersEnabled && linkedMembers.some((member) => member.id === home.memberId);
+  const family = linkedMembers.some((member) => member.id === home.memberId);
+  const mine = answersEnabled && family;
   const invites = useMemberInvites({
     clubId: home.clubId, memberId: home.memberId, events: mine && !eventsBlocked ? data.invitations : [], tournaments: mine && !gate.suspended && !!home.tournamentsEnabled,
   });
   return <>
-    <RiversideMemberHome {...home} readOnly={home.readOnly || eventsBlocked} data={data} />
+    {/* The order is yours, for your family's Home too, but not for a member you look at as an administrator. */}
+    <RiversideMemberHome {...home} readOnly={home.readOnly || eventsBlocked} data={data} order={family ? home.order : undefined} onOrder={family ? home.onOrder : undefined} />
     <MemberInvitePopup key={home.memberId} due={invites.due} onAnswer={invites.answer} onLater={invites.later} />
   </>;
 }

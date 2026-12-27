@@ -1055,7 +1055,7 @@ body:has(.admin-contrast) [role="dialog"] {
 
 /* Courts: the day and where its gaps are, the days to choose from as tabs, then every time. */
 .member-pilot-bookings { min-height: calc(100svh - 78px); background: hsl(var(--background)); }
-.member-pilot-bookings > :not(.member-pilot-stage, .member-pilot-days) { max-width: 1112px; margin-right: auto; margin-left: auto; }
+.member-pilot-bookings > :not(.member-pilot-stage, .member-pilot-days) { max-width: 1128px; margin-right: auto; margin-left: auto; }
 .member-pilot-day { padding: 14px 16px; font-variant-numeric: tabular-nums; }
 .member-pilot-day-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .member-pilot-day-title h1 { margin: 0; color: inherit; font: 700 3.4rem/.95 'Barlow Semi Condensed','Barlow',sans-serif; letter-spacing: -.03em; }
@@ -1080,7 +1080,7 @@ body:has(.admin-contrast) [role="dialog"] {
 .member-pilot-day-actions button { min-height: 44px; color: hsl(var(--member-pilot-ivory)); background: none; border-color: hsl(var(--member-pilot-soft) / .4); font-size: .94rem; }
 
 .member-pilot-days { color: hsl(var(--member-pilot-ivory)); background: hsl(var(--member-pilot-navy)); }
-.member-pilot-days > div { position: relative; display: flex; max-width: 1112px; margin: 0 auto; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+.member-pilot-days > div { position: relative; display: flex; max-width: 1128px; margin: 0 auto; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
 .member-pilot-days > div::-webkit-scrollbar { display: none; }
 .member-pilot-days > div > button { position: relative; flex: 1 0 60px; min-height: 80px; padding: 8px 2px; color: inherit; background: none; border: 0; border-radius: 10px 10px 0 0; line-height: 1.25; text-align: center; white-space: nowrap; }
 .member-pilot-days b { display: block; font: 700 1.5rem/1.1 'Barlow Semi Condensed','Barlow',sans-serif; }

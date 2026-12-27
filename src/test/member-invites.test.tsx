@@ -5,13 +5,12 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemberInvitePopup } from "@/components/MemberInvitePopup";
-import { useMemberInvites } from "@/hooks/use-member-invites";
-import { eventInvite, tournamentInvite, type TournamentInvite } from "@/lib/member-invites";
+import { askLeague, useMemberInvites } from "@/hooks/use-member-invites";
+import { eventInvite, peopleToAsk, tournamentInvite, type TournamentInvite } from "@/lib/member-invites";
 import type { LeagueWeek } from "@/hooks/use-league-week-availability";
 import type { LeagueStatus } from "@/lib/leagues/league-status";
 import { memberAgenda, type HomeInvitation } from "@/lib/member-pilot";
 import { AWAY_MS } from "@/lib/app-opening";
-import { asksOutsideHome } from "@/components/NotificationActionModal";
 
 const db = vi.hoisted(() => ({ cancelled: [] as string[], entries: [] as unknown[], replies: [] as unknown[], replyFails: false, leagueStatus: null as LeagueStatus | null, interest: [] as unknown[], interestFails: false }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -75,15 +74,19 @@ describe("Which invitations ask", () => {
     expect(tournamentInvite(entry({}, { entries_locked: true }), now)).toBeNull();
   });
 
-  it("keeps messages, and this member's own invitations, out of the other pop-up", () => {
-    const note = (over: object) => ({ id: "n", user_id: "u", title: "Event Invitation", message: "You're invited", type: "booking", read: false, created_at: NOW, club_member_id: "me", data: { event_id: "e1" }, ...over });
-    expect(asksOutsideHome(note({}), "me")).toBe(false);
-    expect(asksOutsideHome(note({ club_member_id: "child" }), "me")).toBe(true);
-    expect(asksOutsideHome(note({ type: "tournament_partner_invite" }), "me")).toBe(true);
-    const league = (member: string) => note({ type: "league_availability", club_member_id: member, data: { week_start_date: "2026-12-23", club_member_id: member } });
-    expect(asksOutsideHome(league("me"), "me")).toBe(false);
-    expect(asksOutsideHome(league("child"), "me")).toBe(true);
-    expect(asksOutsideHome(note({ title: "Club news", message: "Hello", type: "marketing", data: null, club_member_id: "child" }), "me")).toBe(false);
+  it("asks the people on this login, the selected one first, each by a name that tells them apart", () => {
+    const person = (id: string, name: string, over = {}) => ({ id, name, user_id: "login", person_id: `p-${id}`, ...over });
+    const pat = person("pat", "Pat Parent"), kim = person("kim", "Kim Parent"), lee = person("lee", "Lee Parent");
+    expect(peopleToAsk([pat], "pat", "login")).toEqual([{ id: "pat", who: undefined }]);
+    expect(peopleToAsk([pat, kim, lee], "kim", "login")).toEqual([{ id: "kim", who: "Kim" }, { id: "pat", who: "Pat" }, { id: "lee", who: "Lee" }]);
+    expect(peopleToAsk([pat, person("kim2", "Kim Other"), kim], "pat", "login").map((one) => one.who)).toEqual(["Pat", "Kim Other", "Kim Parent"]);
+    // The server refuses an answer for someone with a login of their own.
+    expect(peopleToAsk([pat, person("own", "Own Login", { user_id: "other" }), person("none", "No Login", { user_id: null })], "pat", "login").map((one) => one.id)).toEqual(["pat"]);
+    // One person with two profiles is asked once; without a person number nobody is left out.
+    expect(peopleToAsk([person("office", "Pat Office", { person_id: "p-pat" }), pat], "pat", "login").map((one) => one.id)).toEqual(["pat"]);
+    expect(peopleToAsk([person("a", "A", { person_id: null }), person("b", "B", { person_id: null })], "a", "login")).toHaveLength(2);
+    // An administrator looking at someone else's Home.
+    expect(peopleToAsk([pat, kim], "someone", "login")).toEqual([]);
   });
 });
 
@@ -148,6 +151,7 @@ describe("The invitation pop-up", () => {
 
   it("saves an answer, says so and closes", async () => {
     await visit();
+    expect(screen.getByRole("heading", { name: "You’re invited" })).toBeVisible();
     await press("Yes: Socials");
     expect(db.replies).toEqual([{ _member_id: "me", _event_id: "e1", _instance_id: "i1", _status: "confirmed" }]);
     expect(screen.getByRole("status")).toHaveTextContent("You’re going");
@@ -250,7 +254,7 @@ describe("The invitation pop-up", () => {
       const [weeks, setWeeks] = useState(start);
       const respond = { mutateAsync: async (vars: { response: "available" | "unavailable"; week: string }) => { save(vars); if (db.replyFails) throw new Error("no"); setWeeks((all) => all.map((one) => one.from === vars.week ? { ...one, answer: vars.response } : one)); } };
       const invites = useMemberInvites({ clubId: "club", memberId, events: [], tournaments: false, games, league: { weeks, respond } as never });
-      return <><button type="button" onClick={() => invites.askLeague("2026-12-23")}>Change</button><MemberInvitePopup due={invites.due} onAnswer={invites.answer} onLater={invites.later} /></>;
+      return <><button type="button" onClick={() => askLeague(memberId, "2026-12-23")}>Change</button><MemberInvitePopup due={invites.due} onAnswer={invites.answer} onLater={invites.later} /></>;
     }
     const open = async (start: LeagueWeek[], memberId?: string) => {
       const view = render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><LeagueHome start={start} memberId={memberId} /></MemoryRouter></QueryClientProvider>);
@@ -292,7 +296,7 @@ describe("The invitation pop-up", () => {
       await settle(20);
       expect(popup()).toBeNull();
       await press("Change");
-      expect(screen.getByText("Men 3 vs A, Mon 28 Dec. Your answer now: You can’t play")).toBeVisible();
+      expect(screen.getByText("Men 3 vs A, Mon 28 Dec. Answer so far: can’t play")).toBeVisible();
       await press("Yes: League this week: can you play?");
       expect(save.mock.calls.map(([vars]) => vars.response)).toEqual(["unavailable", "available"]);
       await settle(20);

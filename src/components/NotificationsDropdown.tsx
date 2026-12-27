@@ -1,3 +1,4 @@
+import { MemberNotifications } from "@/components/MemberNotifications";
 import { MonthlySetupActions } from "@/components/MonthlySetupReminder";
 import { useMemo, useState } from "react";
 import type { ComponentProps } from "react";
@@ -5,21 +6,25 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { askFromMessage } from "@/hooks/use-member-invites";
+import { useClubContext } from "@/contexts/ClubContext";
+import { useMyClub } from "@/hooks/use-club";
 import { useMemberContext } from "@/contexts/MemberContext";
 import { useUnreadNotificationsCount } from "@/hooks/use-data";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { getNotificationNavigation, prioritizeMonthlySetupReminders } from "@/lib/notification-navigation";
+import { isRiversideMemberPilot } from "@/lib/member-pilot";
 import { isTournamentInviteNotification } from "@/components/TournamentInviteActions";
 import { cn } from "@/lib/utils";
 import { Bell, Calendar, CheckCircle, Loader2, Swords, Trophy, Trash2 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { useNavigate } from "react-router-dom";
 
-type NotificationRow = {
+export type NotificationRow = {
   id: string;
   user_id: string;
+  club_member_id?: string | null;
   title: string;
   message: string;
   type: string;
@@ -44,13 +49,15 @@ const iconMap: Record<string, typeof Bell> = {
 export function NotificationsDropdown({
   triggerClassName,
   triggerVariant = "ghost",
-  icon: TriggerIcon = Bell,
 }: {
   triggerClassName?: string;
   triggerVariant?: ComponentProps<typeof Button>["variant"];
-  icon?: typeof Bell;
 }) {
   const { user } = useAuth();
+  // The main address names no club: then it is the member's own.
+  const { club: contextClub } = useClubContext();
+  const { data: mine } = useMyClub();
+  const club = contextClub || mine?.club;
   const { activeMember, linkedMembers } = useMemberContext();
   const { data: unreadCount } = useUnreadNotificationsCount();
   const queryClient = useQueryClient();
@@ -63,7 +70,7 @@ export function NotificationsDropdown({
     [linkedMembers]
   );
 
-  const { data: notifications, isLoading } = useQuery({
+  const list = useQuery({
     queryKey: ["notifications", user?.id, activeMember?.id, linkedMemberIds.join(",")],
     queryFn: async () => {
       if (!user?.id) return [] as NotificationRow[];
@@ -102,6 +109,7 @@ export function NotificationsDropdown({
     },
     enabled: canLoad && open,
   });
+  const { data: notifications, isLoading } = list;
 
   const markRead = useMutation({
     mutationFn: async (id: string) => {
@@ -157,23 +165,39 @@ export function NotificationsDropdown({
 
   const hasUnread = useMemo(() => (unreadCount ?? 0) > 0, [unreadCount]);
 
+  const openMessage = (notif: NotificationRow) => {
+    if (!notif.read && !isTournamentInviteNotification(notif)) markRead.mutate(notif.id);
+    askFromMessage(notif);
+    navigate(getNotificationNavigation(notif).targetUrl);
+  };
+
   if (!user) return null;
+
+  const trigger = (dot: boolean) => (
+    <Button
+      variant={triggerVariant}
+      size="icon"
+      className={cn(
+        "relative h-9 w-9 rounded-full bg-background/80 backdrop-blur-sm border border-border text-foreground shadow-sm hover:bg-background",
+        triggerClassName
+      )}
+      aria-label="Open notifications"
+    >
+      <Bell className="w-5 h-5" />
+      {dot && <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-accent" />}
+    </Button>
+  );
+  if (isRiversideMemberPilot(club)) return (
+    <MemberNotifications
+      trigger={trigger} open={open} setOpen={setOpen} list={list} unread={unreadCount ?? 0}
+      onMessage={openMessage} onRemove={(id) => removeNotification.mutate(id)} onReadAll={markAllRead.isPending ? undefined : () => markAllRead.mutate()}
+    />
+  );
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button
-          variant={triggerVariant}
-          size="icon"
-          className={cn(
-            "relative h-9 w-9 rounded-full bg-background/80 backdrop-blur-sm border border-border text-foreground shadow-sm hover:bg-background",
-            triggerClassName
-          )}
-          aria-label="Open notifications"
-        >
-          <TriggerIcon className="w-5 h-5" />
-          {hasUnread && <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-accent" />}
-        </Button>
+        {trigger(hasUnread)}
       </PopoverTrigger>
 
       <PopoverContent
@@ -208,7 +232,6 @@ export function NotificationsDropdown({
             <div className="divide-y divide-border">
               {notifications.map((notif) => {
                 const Icon = iconMap[notif.type] || Bell;
-                const navigation = getNotificationNavigation(notif);
                 return (
                   <div
                     key={notif.id}
@@ -219,10 +242,8 @@ export function NotificationsDropdown({
                       !notif.read && "bg-primary/5"
                     )}
                     onClick={() => {
-                      if (!notif.read && !isTournamentInviteNotification(notif)) markRead.mutate(notif.id);
                       setOpen(false);
-                      askFromMessage(notif);
-                      navigate(navigation.targetUrl);
+                      openMessage(notif);
                     }}
                   >
                     <div

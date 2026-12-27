@@ -5,58 +5,52 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useState } from "react";
 import { useMyClub, useMyClubMember } from "@/hooks/use-club";
 import { useClubContext } from "@/contexts/ClubContext";
+import { HomeNotice } from "@/components/MemberHomeNotices";
 
 interface ProfileCompletionMeterProps {
   profile: {
     name?: string | null;
     phone?: string | null;
-    avatar_url?: string | null;
   } | null;
-  onAction?: (action: string) => void;
+  onAction?: (action: "edit" | "face") => void;
+  notice?: boolean;
 }
 
 /**
- * Single-prompt profile completion banner.
+ * Asks for missing member details, and for face enrolment if the club requires it.
  *
- * Shown whenever any member detail is missing (name, phone, ID, gender,
- * address, fee category, member number) — or face enrolment if the club
- * requires it. Tapping the CTA opens the Edit Profile dialog (action="edit").
- * League participation lives inside that dialog now, so this banner stays
- * focused on a single next step instead of a multi-row checklist.
+ * Only ask for what the member can put right in the form this opens, or the reminder never goes away:
+ *  - Read the record the form saves (`club_members`). The login's own `profiles` row is only a fallback, as in the form.
+ *  - Not the member number or fee category: the database keeps the club's value when a member changes them.
+ *  - Not the address or ID number, which the form calls optional. MemberBirthDateGate asks for the date of birth.
+ * `notice` shows it as one of the member Home's short notices; hidden, it stays hidden until something else is missing.
  */
-export function ProfileCompletionMeter({ profile, onAction }: ProfileCompletionMeterProps) {
+export function ProfileCompletionMeter({ profile, onAction, notice = false }: ProfileCompletionMeterProps) {
   const [dismissed, setDismissed] = useState(false);
   const { data: clubData } = useMyClub();
-  const { data: myClubMember } = useMyClubMember();
+  const { data: member } = useMyClubMember();
   const { club: ctxClub } = useClubContext();
-  const clubMemberId = myClubMember?.id;
-  const club = clubData?.club || ctxClub;
-  const faceRequired = !!(club as any)?.face_enrolment_required;
 
-  if (!profile || dismissed || !clubMemberId) return null;
+  if (!profile || dismissed || !member?.id) return null;
 
-  const missingProfile =
-    !profile.name ||
-    profile.name === "" ||
-    profile.name === "New Player" ||
-    !profile.phone ||
-    String(profile.phone).trim().length === 0;
+  const name = (member.name || profile.name || "").trim();
+  const missing = [
+    (!name || name === "New Player") && "your name",
+    !(member.phone || profile.phone || "").trim() && "mobile number",
+    !member.gender && "gender group",
+  ].filter(Boolean);
+  const isFaceOnly = !missing.length;
+  if (isFaceOnly && (member.avatar_url || !(clubData?.club || ctxClub)?.face_enrolment_required)) return null;
 
-  const missingMember =
-    !myClubMember ||
-    !myClubMember.id_number ||
-    !myClubMember.gender ||
-    !myClubMember.address ||
-    !myClubMember.fee_category_id ||
-    !myClubMember.club_member_number;
+  const title = isFaceOnly ? "Enrol your face" : "Complete your profile";
+  const detail = isFaceOnly ? "Needed for court access" : `Missing: ${missing.join(", ")}`;
+  const act = () => onAction?.(isFaceOnly ? "face" : "edit");
 
-  const missingFace = faceRequired && !myClubMember?.avatar_url;
-
-  // Nothing missing → don't show
-  if (!missingProfile && !missingMember && !missingFace) return null;
-
-  const isFaceOnly = missingFace && !missingProfile && !missingMember;
-  const missingBirth = !!myClubMember && !/^\d{6}(\d{7})?$/.test(String(myClubMember.id_number || "").trim());
+  if (notice) return (
+    <HomeNotice id={`profile:${missing.join() || "face"}`} priority={6} title={title} detail={detail}>
+      <button type="button" className="is-yes" onClick={act}>{isFaceOnly ? "Enrol" : "Add"}</button>
+    </HomeNotice>
+  );
 
   return (
     <AnimatePresence>
@@ -73,22 +67,16 @@ export function ProfileCompletionMeter({ profile, onAction }: ProfileCompletionM
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold leading-tight font-heading">
-                  {isFaceOnly ? "Enrol your face for court access" : "Complete your profile"}
+                  {title}
                 </p>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  {isFaceOnly
-                    ? "One quick step left so the access gates can recognise you."
-                    : missingBirth
-                      ? "Please add your ID number or just its first 6 digits (your birth date, YYMMDD) so you're placed in the right age group, plus any other missing details."
-                      : "We need a few more details to finish setting up your membership and any league fees."}
+                  {detail}
                 </p>
                 <div className="flex gap-2 mt-2">
                   <Button
                     size="sm"
                     className="h-7 text-xs"
-                    onClick={() =>
-                      onAction?.(isFaceOnly ? "face" : "edit-then-account")
-                    }
+                    onClick={act}
                   >
                     {isFaceOnly ? "Enrol face" : "Complete profile"}
                   </Button>

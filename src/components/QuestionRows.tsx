@@ -2,7 +2,7 @@ import { Check } from "lucide-react";
 import type { useQuestionRows } from "@/hooks/use-question-rows";
 import type { MemberInvite } from "@/lib/member-invites";
 
-/** Every yes or no of the member design, in the pop-up on Home and in the envelope. */
+/** Every yes or no of the member design, in the pop-up on Home and in the bell. */
 export function QuestionRows({ questions, due }: { questions: ReturnType<typeof useQuestionRows>; /** The same questions as they are now, for a detail that loaded later. */ due: MemberInvite[] }) {
   const { said, busy, sure, setSure, answer } = questions;
   return (

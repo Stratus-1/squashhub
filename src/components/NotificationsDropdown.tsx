@@ -1,4 +1,4 @@
-import { MemberEnvelope } from "@/components/MemberEnvelope";
+import { MemberNotifications } from "@/components/MemberNotifications";
 import { MonthlySetupActions } from "@/components/MonthlySetupReminder";
 import { useMemo, useState } from "react";
 import type { ComponentProps } from "react";
@@ -48,11 +48,9 @@ const iconMap: Record<string, typeof Bell> = {
 export function NotificationsDropdown({
   triggerClassName,
   triggerVariant = "ghost",
-  icon: TriggerIcon = Bell,
 }: {
   triggerClassName?: string;
   triggerVariant?: ComponentProps<typeof Button>["variant"];
-  icon?: typeof Bell;
 }) {
   const { user } = useAuth();
   const { club } = useClubContext();
@@ -181,12 +179,12 @@ export function NotificationsDropdown({
       )}
       aria-label="Open notifications"
     >
-      <TriggerIcon className="w-5 h-5" />
+      <Bell className="w-5 h-5" />
       {dot && <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-accent" />}
     </Button>
   );
   if (isRiversideMemberPilot(club)) return (
-    <MemberEnvelope
+    <MemberNotifications
       trigger={trigger} open={open} setOpen={setOpen} memberId={activeMember?.id} list={list} unread={unreadCount ?? 0}
       onMessage={openMessage} onRemove={(id) => removeNotification.mutate(id)} onReadAll={markAllRead.isPending ? undefined : () => markAllRead.mutate()}
     />

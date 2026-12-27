@@ -14,7 +14,7 @@ import type { HomeInvitation, MemberAgendaItem } from "@/lib/member-pilot";
 
 /** Closed without an answer, and in which opening of the app. Only an answer ends the question, so this is not saved. */
 const postponed = new Map<string, number>();
-// Home and the envelope ask the same questions: postponed or answered in one is so in the other.
+// Home and the bell ask the same questions: postponed or answered in one is so in the other.
 let changes = 0;
 const listeners = new Set<() => void>();
 const changed = () => { changes += 1; listeners.forEach((listener) => listener()); };
@@ -25,7 +25,7 @@ export const askFromMessage = (message: { type?: string | null; club_member_id?:
   if (message.type === "league_availability" && postponed.delete(`${message.club_member_id}:league:${(message.data as { week_start_date?: string } | null)?.week_start_date}`)) changed();
 };
 
-/** What the member still has to answer, for the pop-up on Home and the League page, and for the envelope. Answers go through the same server functions as the event, tournament and league pages. */
+/** What the member still has to answer, for the pop-up on Home and the League page, and for the bell. Answers go through the same server functions as the event, tournament and league pages. */
 export function useMemberInvites({ clubId, memberId, events, tournaments, league, games = [] }: {
   clubId: string; memberId: string | null;
   /** From useMemberHome. Empty when this member may not answer. */
@@ -96,7 +96,7 @@ export function useMemberInvites({ clubId, memberId, events, tournaments, league
   };
 
   return {
-    /** Every open question, also the postponed ones: for the envelope. */
+    /** Every open question, also the postponed ones: for the bell. */
     all: invites,
     /** What may pop up now. */
     due: invites.filter((invite) => invite.again || postponed.get(key(invite)) !== opening),

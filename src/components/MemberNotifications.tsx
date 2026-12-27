@@ -28,8 +28,8 @@ const asksTheSame = (message: NotificationRow, { event, league, tournament }: Me
   return message.type === "tournament_invite" && !!tournament && (about.registration_id === tournament.id || about.champ_id === tournament.champ_id);
 };
 
-/** The envelope of the member design: what still needs an answer, also after Answer later, and below it the messages. */
-export function MemberEnvelope({ trigger, open, setOpen, memberId, list, unread, onMessage, onRemove, onReadAll }: {
+/** The bell of the member design: what still needs an answer, also after Answer later, and below it the messages. */
+export function MemberNotifications({ trigger, open, setOpen, memberId, list, unread, onMessage, onRemove, onReadAll }: {
   trigger: (dot: boolean) => ReactElement;
   open: boolean; setOpen: (open: boolean) => void;
   memberId?: string;
@@ -71,7 +71,7 @@ export function MemberEnvelope({ trigger, open, setOpen, memberId, list, unread,
             </div>
             <Dialog.Close className="member-pilot-shut" aria-label="Close"><X aria-hidden /></Dialog.Close>
           </div>
-          <div className="member-pilot-envelope">
+          <div className="member-pilot-messages">
             {rows.length > 0 && <>
               <h3>To answer</h3>
               <QuestionRows questions={{ ...questions, rows }} due={all} />

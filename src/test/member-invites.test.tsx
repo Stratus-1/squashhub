@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemberInvitePopup } from "@/components/MemberInvitePopup";
 import { useMemberInvites } from "@/hooks/use-member-invites";
@@ -82,6 +83,7 @@ describe("The invitation pop-up", () => {
     vi.setSystemTime(new Date(NOW));
     comeBackAfter(AWAY_MS); // every test opens the app anew
     vi.setSystemTime(new Date(NOW));
+    vi.mocked(toast.error).mockClear();
     Object.assign(db, { cancelled: [], entries: [], replies: [], replyFails: false });
   });
   afterEach(() => vi.useRealTimers());
@@ -152,6 +154,11 @@ describe("The invitation pop-up", () => {
     await press("No: Socials");
     expect(screen.queryByRole("status")).toBeNull();
     expect(screen.getByRole("button", { name: "Yes: Socials" })).toBeEnabled();
+    // The phone knows it has no connection: not held back without a word either.
+    onlineManager.setOnline(false);
+    try { await press("No: Socials"); } finally { onlineManager.setOnline(true); }
+    expect(screen.getByRole("button", { name: "Yes: Socials" })).toBeEnabled();
+    expect(toast.error).toHaveBeenCalledTimes(2);
   });
 
   it("asks twice before it takes a member off a tournament", async () => {

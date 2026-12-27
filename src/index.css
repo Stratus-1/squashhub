@@ -1136,7 +1136,43 @@ body:has(.admin-contrast) [role="dialog"] {
 [data-member-day-slot][data-sync="failed"] { border-color: hsl(var(--destructive)); }
 @media (hover: hover) { [data-member-day-slot="free"]:hover { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); } }
 @container (min-width: 88px) { [data-member-day-slot] i { display: inline; } [data-member-day-slot] { font-size: .94rem; } }
-/* The booking form and the booking's details: the same questions, large enough to read and to tap. */
+/* The booking form: only its middle scrolls, the title and the buttons stay. */
+.member-pilot-book { display: flex; flex-direction: column; flex: 0 1 auto !important; min-height: 0; }
+.member-pilot-invites:has(> .member-pilot-book) { max-height: 92dvh; }
+.member-pilot-book-body { display: grid; gap: 22px; min-height: 0; padding: 20px 18px; overflow-y: auto; overscroll-behavior: contain; line-height: 1.4; }
+.member-pilot-book-body:focus { outline: 0; }
+.member-pilot-book-body p { margin: 0; }
+.member-pilot-book-body fieldset { display: grid; gap: 10px; min-width: 0; }
+.member-pilot-book-body legend { padding: 0; margin-bottom: 10px; font-weight: 600; }
+.member-pilot-book-body fieldset > p { color: hsl(var(--muted-foreground)); }
+.member-pilot-book-body .is-warning { color: hsl(0 72% 40%); font-weight: 600; }
+.dark .member-pilot-book-body .is-warning { color: hsl(0 90% 76%); }
+.member-pilot-pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.member-pilot-pick label { position: relative; max-width: 100%; }
+.member-pilot-pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.member-pilot-pick span { display: grid; place-content: center; min-height: 46px; padding: 4px 15px; border: 1.5px solid hsl(var(--foreground) / .35); border-radius: 8px; font-weight: 500; overflow-wrap: anywhere; }
+.member-pilot-pick input:checked + span { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); border-color: hsl(var(--primary)); font-weight: 600; }
+.member-pilot-pick input:focus-visible + span { outline: 3px solid hsl(var(--ring)); outline-offset: 2px; }
+.member-pilot-pick input:disabled { cursor: default; }
+.member-pilot-pick input:disabled + span { color: hsl(var(--muted-foreground)); border-style: dashed; }
+.member-pilot-find { height: auto; border: 1.5px solid hsl(var(--foreground) / .35); border-radius: 8px; }
+.member-pilot-find input { height: 48px; font-size: 1rem; }
+.member-pilot-find [cmdk-input-wrapper]:last-child { border-bottom: 0; }
+.member-pilot-find [cmdk-list] { max-height: min(232px, 34dvh); overscroll-behavior: contain; }
+.member-pilot-find [cmdk-item] { min-height: 46px; padding: 0 14px; border-radius: 0; font-size: 1rem; }
+.member-pilot-find [cmdk-item][data-selected="true"] { color: inherit; background: hsl(var(--foreground) / .08); } /* where the arrow keys are, not what is chosen */
+.member-pilot-find [cmdk-item] small { margin-left: 8px; color: hsl(var(--muted-foreground)); font-size: .9rem; }
+.member-pilot-text, .member-pilot-book-for button { justify-self: start; min-height: 44px; color: hsl(var(--primary)); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.member-pilot-book-for { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.member-pilot-book-for small { display: block; color: hsl(var(--muted-foreground)); font-size: .9rem; }
+.member-pilot-book-body summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-weight: 600; cursor: pointer; }
+.member-pilot-book-body summary::after { content: ""; flex: none; width: 9px; height: 9px; margin: 0 4px 5px auto; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.member-pilot-book-body details[open] summary::after { margin-bottom: -5px; transform: rotate(225deg); }
+.member-pilot-book-body details .text-xs { font-size: .9rem; }
+.member-pilot-book-foot { display: flex; flex: none; gap: 10px; padding: 12px 18px calc(16px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid hsl(var(--border)); }
+.member-pilot-book-foot button { min-height: 52px; padding: 0 20px; border: 1.5px solid hsl(var(--foreground) / .35); border-radius: 8px; font-weight: 600; }
+.member-pilot-book-foot button.is-yes { flex: 1; color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); border-color: hsl(var(--primary)); }
+/* The booking's details and the other windows: the same questions, large enough to read and to tap. */
 .member-pilot-window { width: calc(100% - 24px); border-radius: 16px; }
 .member-pilot-window h2 { font: 700 1.6rem/1.1 'Barlow Semi Condensed','Barlow',sans-serif; text-align: left; }
 .member-pilot-window h2 ~ p { text-align: left; }

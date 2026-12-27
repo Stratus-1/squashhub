@@ -41,7 +41,8 @@ import { useMemberBookingRules } from "@/hooks/use-booking-category-rules";
 import { canWatchSlot, dayFromSearch, watchForBooking, type SlotWatch } from "@/lib/bookings/slot-watch";
 import { bookingActivityKind, bookingLightFeePayer, eventSettingsForBooking, newBookingPartnerDefaults, bookingLightSplitForPartner } from "@/lib/bookings/booking-presentation";
 import { bookingGridLabel, courtDay } from "@/lib/bookings/court-day";
-import { MemberCourtsGrid, MemberCourtsTop, minutesInto } from "@/components/MemberCourtsDay";
+import { MemberBookingSheet, type BookingDraft } from "@/components/MemberBookingSheet";
+import { MemberCourtsGrid, MemberCourtsTop, minutesInto, playsIn } from "@/components/MemberCourtsDay";
 import { motion, AnimatePresence } from "framer-motion";
 import { format, addDays, subDays, getISODay, isToday, isTomorrow, isPast, parseISO } from "date-fns";
 import { GOBOOK_NOT_SYNCED_LABEL, gobookChangeDecision, gobookSendOutcome, gobookSubmitMode } from "@/lib/bookings/gobook-change";
@@ -259,19 +260,7 @@ export default function Bookings() {
   const [memberSearchOpen, setMemberSearchOpen] = useState(false);
   const [visitorSearchOpen, setVisitorSearchOpen] = useState(false);
   const [bookForOpen, setBookForOpen] = useState(false);
-  const [bookingDialog, setBookingDialog] = useState<{
-    courtId: number;
-    time: string;
-    opponentId: string;
-    /** Picker id of the member this booking is made for ("" = myself). */
-    bookForId?: string;
-    guestName: string;
-    playerMode: "none" | "member" | "guest" | "visitor";
-    isFriendly: boolean;
-    duration: 30 | 40 | 45 | 60 | 90;
-    lightsOn: boolean;
-    lightFeeSplit: "booker" | "shared";
-  } | null>(null);
+  const [bookingDialog, setBookingDialog] = useState<BookingDraft | null>(null);
   const [calendarPrompt, setCalendarPrompt] = useState<{
     open: boolean;
     bookingId: string;
@@ -319,7 +308,7 @@ export default function Bookings() {
   const navigate = useNavigate();
   const [bulkLeagueOpen, setBulkLeagueOpen] = useState(false);
   const { user } = useAuth();
-  const { activeMember, isAdmin: isRoleAdmin, isViewingAs } = useMemberContext();
+  const { activeMember, linkedMembers, isAdmin: isRoleAdmin, isViewingAs } = useMemberContext();
   // While viewing as a player, "Myself" is that player: name him, and let a search for his name find him.
   const bookForSelfLabel = isViewingAs && activeMember?.name ? `${activeMember.name} (the player you are viewing as)` : "Myself";
   // Chairman / vice chairman / other office bearers with full club admin may
@@ -2058,6 +2047,14 @@ export default function Bookings() {
     ? (availablePlayers || []).find((p: any) => p.id === bookingDialog.opponentId) || null
     : null;
 
+  // For the member's form only, the rules are checked when booking: what is next on this court, and another game at the same time.
+  const bookingStart = bookingDialog ? timeToMinutes(bookingDialog.time) : 0;
+  const longerTaken = !bookingDialog || courtDays.find((c) => c.courtId === bookingDialog.courtId)?.free.some((f) => f.start === bookingStart + slotMinutes)
+    ? undefined : dynamicTimeSlots.some((slot) => timeToMinutes(slot) === bookingStart + slotMinutes) ? "next slot taken" : "last slot of the day";
+  const clashing = bookingDialog && bookingMemberId ? courtDays.flatMap((c) => c.taken).find(({ start, end, booking }) =>
+    start < bookingStart + bookingDialog.duration && end > bookingStart && booking.id !== moveSource?.id && playsIn(booking, bookingMemberId)) : undefined;
+  const bookingClash = clashing && `${bookFor ? `${bookFor.name} already plays` : "You already play"} on ${getCourtName(Number(clashing.booking.court_id))} at ${String(clashing.booking.start_time).slice(0, 5)}.`;
+
   // A tap on the grid: a booking opens its details, a free time the booking form.
   const openSlot = (courtId: number, time: string, booking?: any) => {
     if (booking) {
@@ -3407,9 +3404,33 @@ export default function Bookings() {
         </DialogContent>
       </Dialog>
 
+      {memberPilot && bookingDialog && (
+        <MemberBookingSheet
+          draft={bookingDialog} change={(part) => setBookingDialog((s) => s && { ...s, ...part })} close={() => setBookingDialog(null)} book={handleBook}
+          busy={submittingBooking || createBooking.isPending || createChallenge.isPending ? ((myClub as any)?.uses_gobook ? "Submitting to GoBook…" : "Booking…") : undefined}
+          disabled={!hasPlayingMembership(activeMember) && !bookFor}
+          title={bookingSlotInProgress ? "Play now" : `${isToday(selectedDate) ? "Today" : isTomorrow(selectedDate) ? "Tomorrow" : format(selectedDate, "EEE d MMM")}, ${bookingDialog.time}`}
+          court={getCourtName(bookingDialog.courtId)} until={addMinutesToTime(bookingDialog.time, bookingDialog.duration)} started={bookingSlotInProgress}
+          peak={isPeakSlot(selectedDate, bookingDialog.time, myClub)}
+          lengths={slotMinutes === 30 ? [30, 60] : slotMinutes === 45 ? [45, 90] : [slotMinutes]} longer={moveSource ? undefined : longerTaken}
+          memberId={bookingMemberId} players={eligibleOpponents.filter((p: any) => p.id !== bookFor?.id)} visitors={clubVisitors} showVisitorClub={showVisitorHomeClub}
+          needsPartner={secondPlayerRequired && String((activeMember as any)?.role || "").toLowerCase() !== "visitor"} clash={bookingClash}
+          bookingAs={isViewingAs || linkedMembers.length > 1 ? activeMember?.name : undefined}
+          bookFor={canBookForMembers ? { chosen: bookFor ?? undefined, self: bookForSelfLabel, options: bookForOptions as any[] } : undefined}
+          split={displayedLightFeeSplit} lightFee={lightsAlwaysAuto ? lightFeePerSlot * (bookingDialog.duration / slotMinutes) : undefined}
+          visitorFee={visitorFee} visitorPrepay={!!(myClub as any)?.visitor_fee_prepay_required} money={money}
+          messages={!quickBooking && messageOptions.data ? { options: messageOptions.data, value: messageChoices, onChange: setMessageChoices } : undefined}
+          notes={<>
+            {!hasPlayingMembership(activeMember) && !bookFor && <p>Non-playing staff: use Maintenance / Cleaning for work slots.</p>}
+            {String((activeMember as any)?.role || "").toLowerCase() === "visitor" && myVisitorPass?.valid_until && <p>Your visitor pass is valid until {format(new Date(myVisitorPass.valid_until), "EEE d MMM, HH:mm")}.</p>}
+            {messageOptions.isError && <p className="is-warning">Message options could not load. Your club’s usual booking messages will apply.</p>}
+          </>}
+        />
+      )}
+
       {/* Booking Confirmation Dialog */}
-      <Dialog open={!!bookingDialog} onOpenChange={() => setBookingDialog(null)}>
-        <DialogContent className={cn("max-w-sm max-h-[92dvh] overflow-y-auto", memberWindow)}>
+      <Dialog open={!memberPilot && !!bookingDialog} onOpenChange={() => setBookingDialog(null)}>
+        <DialogContent className="max-w-sm max-h-[92dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-heading">Book Court</DialogTitle>
             <DialogDescription className="sr-only">Confirm the selected court, time, opponent, guest, visitor, and lights options.</DialogDescription>
@@ -3483,7 +3504,7 @@ export default function Bookings() {
                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                       </Button>
                     </PopoverTrigger>
-                    <PopoverContent className={cn("w-[min(320px,calc(100vw-2.5rem))] max-h-[var(--radix-popover-content-available-height)] overflow-hidden p-0", memberPilot && "member-pilot")} align="start" collisionPadding={12}>
+                    <PopoverContent className="w-[min(320px,calc(100vw-2.5rem))] max-h-[var(--radix-popover-content-available-height)] overflow-hidden p-0" align="start" collisionPadding={12}>
                       <Command
                         filter={(value, search) => {
                           const q = search.trim().toLowerCase();
@@ -3571,7 +3592,7 @@ export default function Bookings() {
                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                       </Button>
                     </PopoverTrigger>
-                    <PopoverContent className={cn("w-[min(320px,calc(100vw-2.5rem))] max-h-[var(--radix-popover-content-available-height)] overflow-hidden p-0", memberPilot && "member-pilot")} align="start" collisionPadding={12}>
+                    <PopoverContent className="w-[min(320px,calc(100vw-2.5rem))] max-h-[var(--radix-popover-content-available-height)] overflow-hidden p-0" align="start" collisionPadding={12}>
                       <Command
                         filter={(value, search) => {
                           const q = search.trim().toLowerCase();
@@ -3633,7 +3654,7 @@ export default function Bookings() {
                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                       </Button>
                     </PopoverTrigger>
-                    <PopoverContent className={cn("w-[min(320px,calc(100vw-2.5rem))] max-h-[var(--radix-popover-content-available-height)] overflow-hidden p-0", memberPilot && "member-pilot")} align="start" collisionPadding={12}>
+                    <PopoverContent className="w-[min(320px,calc(100vw-2.5rem))] max-h-[var(--radix-popover-content-available-height)] overflow-hidden p-0" align="start" collisionPadding={12}>
                       <Command className="h-auto max-h-[var(--radix-popover-content-available-height)] [&_[cmdk-input-wrapper]]:shrink-0 [&_[cmdk-item]]:py-2.5">
                         <CommandInput aria-label="Search booking visitor" placeholder="Search visitor..." className="text-base" />
                         <CommandList className="min-h-0 flex-1 max-h-[min(55dvh,420px)] overscroll-contain [touch-action:pan-y] [-webkit-overflow-scrolling:touch]">

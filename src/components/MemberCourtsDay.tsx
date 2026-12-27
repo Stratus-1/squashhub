@@ -33,7 +33,7 @@ type Shared = {
 };
 
 /** The member plays in it, whether they booked it or their partner did. */
-const playsIn = (booking: DayBooking, memberId?: string | null) =>
+export const playsIn = (booking: DayBooking, memberId?: string | null) =>
   !!memberId && !isClosed(booking) && booking.source !== "club_event" && [booking.club_member_id, booking.opponent_member_id].includes(memberId);
 
 /** Every booking in the days you can choose, only to count free evenings and mark your own days. */

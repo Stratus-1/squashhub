@@ -745,6 +745,9 @@ export default function Dashboard() {
             {!isPendingApplicant && <ClubControlNotice clubId={clubId!} notice />}
             {isVisitorRoleMember && myClubMember?.id && <VisitorPassNotice clubMemberId={myClubMember.id} />}
             {!isViewingAs && <PushNotificationPrompt notice />}
+            {!isVisitorRoleMember && !isViewingAs && (
+              <ProfileCompletionMeter notice profile={profile} onAction={(action) => action === "face" ? setShowFaceEnrolment(true) : openProfile("/profile?edit=1")} />
+            )}
           </>}
           moreNotices={<>
             {isVisitorRoleMember && effectiveClub?.id && myClubMember?.id && (
@@ -755,17 +758,6 @@ export default function Dashboard() {
             <LinkExistingMembershipCard />
             {familySwitcher}
             <DashboardTournamentInvitesCard acceptedOnly />
-            {!isVisitorRoleMember && (
-              <ProfileCompletionMeter
-                profile={profile}
-                onAction={(action) => {
-                  if (action === "edit") openProfile("/profile?edit=1");
-                  if (action === "edit-then-account") openProfile("/profile?edit=1&next=account");
-                  if (action === "account") navigate("/my-account");
-                  if (action === "face") setShowFaceEnrolment(true);
-                }}
-              />
-            )}
             {!isPendingApplicant && !isViewingAs && <BirthDatePromptCard clubMemberId={myMemberId} />}
             <DebitOrderPromptCard clubMemberId={myMemberId} />
             <DashboardRouterCard />
@@ -1066,12 +1058,7 @@ export default function Dashboard() {
         <div className="px-4 mt-2">
           <ProfileCompletionMeter
             profile={profile}
-            onAction={(action) => {
-              if (action === "edit") openProfile("/profile?edit=1");
-              if (action === "edit-then-account") openProfile("/profile?edit=1&next=account");
-              if (action === "account") navigate("/my-account");
-              if (action === "face") setShowFaceEnrolment(true);
-            }}
+            onAction={(action) => action === "face" ? setShowFaceEnrolment(true) : openProfile("/profile?edit=1")}
           />
         </div>
       )}

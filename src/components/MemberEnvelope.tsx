@@ -48,7 +48,7 @@ export function MemberEnvelope({ trigger, open, setOpen, memberId, list, unread,
   const waiting = rows.filter((row) => !(row.id in questions.said));
   const heading = useRef<HTMLHeadingElement>(null);
   const { join } = questions;
-  useEffect(() => { if (open) join(all); }, [open, all]);
+  useEffect(() => { if (open) join(all); }, [open, all, join]);
 
   const close = () => {
     if (waiting.length) later(waiting); // seen here, so Home does not ask again straight away

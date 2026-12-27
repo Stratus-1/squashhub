@@ -37,12 +37,12 @@ export function MemberInvitePopup({ due, onAnswer, onLater }: {
       start(due);
     }, due.some((invite) => invite.again) ? 50 : 600);
     return () => clearInterval(timer);
-  }, [open, due]);
+  }, [open, due, join, start]);
   useEffect(() => {
     if (!done) return;
     const timer = setTimeout(() => start([]), 1400);
     return () => clearTimeout(timer);
-  }, [done]);
+  }, [done, start]);
 
   const later = () => {
     if (waiting.length) onLater(waiting);

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import type { MemberInvite } from "@/lib/member-invites";
 
 /** The questions on screen and what was answered. An answered one stays, to say what you answered. */
@@ -10,12 +10,12 @@ export function useQuestionRows(/** Rejects when the answer was not saved: the q
   return {
     rows, said, busy, sure, setSure,
     waiting: rows.filter((invite) => !(invite.id in said)),
-    start: (invites: MemberInvite[]) => { setSaid({}); setSure(null); setRows(invites); },
+    start: useCallback((invites: MemberInvite[]) => { setSaid({}); setSure(null); setRows(invites); }, []),
     /** Events, tournaments and league load apart: what comes in later joins the list. */
-    join: (invites: MemberInvite[]) => setRows((all) => {
+    join: useCallback((invites: MemberInvite[]) => setRows((all) => {
       const late = invites.filter((invite) => !all.some((row) => row.id === invite.id));
       return late.length ? [...all, ...late] : all;
-    }),
+    }), []),
     answer: async (invite: MemberInvite, yes: boolean) => {
       setBusy(true);
       try {

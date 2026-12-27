@@ -1112,6 +1112,8 @@ body:has(.admin-contrast) [role="dialog"] {
 .member-pilot-me > button { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; color: hsl(var(--member-pilot-ivory)); background: none; border: 0; border-radius: 50%; box-shadow: none; }
 .member-pilot-me > button:hover { color: hsl(var(--member-pilot-ivory)); background: hsl(var(--member-pilot-navy-raised)); }
 .member-pilot-me > button > svg { width: 24px; height: 24px; }
+/* On the shoulder of the bell, not loose beside it. */
+.member-pilot-me > button[aria-label="Open notifications"] > span { top: 8px; right: 9px; width: 11px; height: 11px; box-shadow: 0 0 0 2px hsl(var(--member-pilot-navy)); }
 /* Your picture, or your initials without one. */
 .member-pilot-me > button > div, .member-pilot-me > button > div > :first-child { width: 38px; height: 38px; }
 /* The menu under your picture: a club card in the colour of the courts, then the places that are about you. */

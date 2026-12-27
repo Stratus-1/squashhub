@@ -197,8 +197,9 @@ it("opens a message, removes one, and keeps its buttons", async () => {
 });
 
 it("says when the messages could not load, and can try again", async () => {
-  state.listFails = true;
+  Object.assign(state, { listFails: true, weeks: [week], messages: [weekMessage] });
   const panel = await openIt();
+  expect(within(panel).getByText("1 to answer")).toBeVisible(); // not a new message as well
   expect(within(panel).getByRole("alert")).toHaveTextContent("Could not load your messages.");
   Object.assign(state, { listFails: false, messages: [message("Ladder results")] });
   fireEvent.click(within(panel).getByRole("button", { name: "Try again" }));

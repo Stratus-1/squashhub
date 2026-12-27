@@ -1162,6 +1162,7 @@ body:has(.admin-contrast) [role="dialog"] {
 /* With many invitations only the list scrolls: the cross and Answer later stay in reach. */
 .member-pilot-invites { display: flex; flex-direction: column; max-height: 80dvh; overflow: hidden; }
 .member-pilot-invites > * { flex: none; }
+.dark .member-pilot-invites { color-scheme: dark; }
 .member-pilot-invites > :is(ul, .member-pilot-envelope) { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .member-pilot-questions { margin: 0; padding: 0 18px; list-style: none; }
 .member-pilot-questions li { display: grid; gap: 2px; padding: 16px 0; border-top: 1px solid hsl(var(--border)); line-height: 1.35; overflow-wrap: anywhere; }
@@ -1193,7 +1194,7 @@ body:has(.admin-contrast) [role="dialog"] {
 .member-pilot-envelope > header + ul strong { font-size: 1.06rem; font-weight: 600; line-height: 1.25; }
 .member-pilot-envelope > header + ul > li > button > span { display: -webkit-box; margin: 3px 0 5px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .member-pilot-envelope > header + ul small { color: hsl(var(--muted-foreground)); font-size: .9rem; }
-.member-pilot-envelope small b { margin-right: 8px; padding: 2px 8px; color: hsl(var(--member-pilot-navy)); background: hsl(var(--member-pilot-action)); border-radius: 4px; font-weight: 600; }
+.member-pilot-envelope small b { margin-right: 8px; padding: 2px 8px; color: hsl(var(--accent-foreground)); background: hsl(var(--accent)); border-radius: 4px; font-weight: 600; }
 .member-pilot-envelope > header + ul > li > button + button { display: grid; align-content: start; justify-content: center; width: 56px; padding: 16px 0; color: hsl(var(--muted-foreground)); }
 .member-pilot-envelope > header + ul > li > button + button > svg { width: 20px; height: 20px; }
 .member-pilot-envelope > header + ul > li > div { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 10px; padding: 0 18px 16px; }

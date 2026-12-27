@@ -56,7 +56,8 @@ export function MemberEnvelope({ trigger, open, setOpen, memberId, list, unread,
   };
   const repeats = (message: NotificationRow) => message.club_member_id === memberId && rows.some((row) => asksTheSame(message, row));
   const messages = list.data?.filter((message) => !repeats(message));
-  const fresh = Math.max(0, unread - (list.data || []).filter((message) => !message.read && repeats(message)).length);
+  // Which ones repeat a question is only known once they have loaded.
+  const fresh = messages || !rows.length ? Math.max(0, unread - (list.data || []).filter((message) => !message.read && repeats(message)).length) : 0;
   return (
     <Dialog.Root open={open} onOpenChange={(next) => { if (!next) return close(); questions.start(all); setOpen(true); }}>
       <Dialog.Trigger asChild>{trigger(unread > 0 || all.length > 0)}</Dialog.Trigger>
@@ -77,7 +78,7 @@ export function MemberEnvelope({ trigger, open, setOpen, memberId, list, unread,
             </>}
             <header>
               <h3>Messages</h3>
-              {unread > 0 && <button type="button" disabled={!onReadAll} onClick={onReadAll}>Mark all read</button>}
+              {fresh > 0 && <button type="button" disabled={!onReadAll} onClick={onReadAll}>Mark all read</button>}
             </header>
             {messages?.length ? (
               <ul>

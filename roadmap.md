@@ -827,3 +827,4 @@
 - [ ] Nelspruit 1 Dec monthly collections for Arno van Zyl (R285) and Kayla Nel (R287.50): 16 payment confirmations held unverified (signing secret), neither payment recorded on the member account. Not changed; needs Willem's go-ahead and proof the money arrived (Stitch report/bank) before recording.
 
 - [x] Member Home At the club event rows show total invited and confirmed members for the current event day; existing replies, permissions and destinations unchanged. 13 focused checks and signed-in CSIR desktop/phone checks pass; live deployment not confirmed.
+- [ ] PR #26 (Ryno, 27 Dec 2026): review and normally merge the shared invitation/league question and information-only Home lists into `main` as well as `riverside-ui`; run the full suite, preserve destinations and refresh the review branch without overwriting later contributor work. Open: full-suite result, merge, branch refresh and the old league-message wording.

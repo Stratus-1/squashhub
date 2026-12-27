@@ -1,3 +1,9 @@
+## 2026-12-27 — Dark default for all users
+- Request: start every user in dark mode, requiring an explicit choice for light mode.
+- Finding: existing users could retain light mode after the previous one-time reset.
+- Fix: renew the one-time theme reset on each browser/club address; later light selections persist across reloads.
+- Guard: public-page dark styling, existing theme controls and all club functionality remain unchanged.
+
 ## 2026-12-26 — Club sign-in SquashHub logo
 - Request: replace the text-only SquashHub branding below the club sign-in card with the existing logo.
 - Fix: club sign-in and its registration states use the same logo option as the club landing page; links and authentication unchanged.

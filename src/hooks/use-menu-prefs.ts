@@ -5,6 +5,10 @@ import { EMPTY_PREFS, normalisePrefs, type MenuPrefs } from "@/lib/menu-order";
 
 const NO_CLUB = "00000000-0000-0000-0000-000000000000";
 
+/** The last known order on this device: for while the saved one loads, and for when it can't. */
+const remember = (key: unknown[], prefs: MenuPrefs) => { try { localStorage.setItem(key.join(":"), JSON.stringify(prefs)); } catch { /* only costs a jump when it loads */ } };
+const remembered = (key: unknown[]) => { try { return normalisePrefs(JSON.parse(localStorage.getItem(key.join(":")) || "null")); } catch { return EMPTY_PREFS; } };
+
 /** The signed-in user's own menu order/hidden items for one menu in one club. */
 export function useMenuPrefs(menuKey: string, clubId?: string | null) {
   const { user } = useAuth();
@@ -19,10 +23,21 @@ export function useMenuPrefs(menuKey: string, clubId?: string | null) {
       const { data, error } = await supabase.from("user_menu_preferences").select("item_order")
         .eq("user_id", user!.id).eq("club_id", club).eq("menu_key", menuKey).maybeSingle();
       if (error) throw error;
-      return normalisePrefs(data?.item_order);
+      const prefs = normalisePrefs(data?.item_order);
+      remember(key, prefs);
+      return prefs;
     },
   });
   const save = useMutation({
+    // Without a connection it fails at once, instead of waiting without a word.
+    networkMode: "always",
+    // Show it at once. A list still on its way may not put the old order back.
+    onMutate: async (prefs: MenuPrefs | null) => {
+      await qc.cancelQueries({ queryKey: key });
+      qc.setQueryData(key, prefs ?? EMPTY_PREFS);
+    },
+    // Not returned: the caller must hear of it now, not after the old order has loaded again.
+    onError: () => { void qc.resetQueries({ queryKey: key }); },
     mutationFn: async (prefs: MenuPrefs | null) => {
       if (!user) throw new Error("Not signed in");
       if (!prefs) {
@@ -37,7 +52,7 @@ export function useMenuPrefs(menuKey: string, clubId?: string | null) {
       if (error) throw error;
       return prefs;
     },
-    onSuccess: (prefs) => qc.setQueryData(key, prefs),
+    onSuccess: (prefs) => { remember(key, prefs); qc.setQueryData(key, prefs); },
   });
-  return { prefs: q.data ?? EMPTY_PREFS, canEdit: !!user, save };
+  return { prefs: q.data ?? remembered(key), canEdit: !!user, save };
 }

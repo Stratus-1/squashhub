@@ -1,0 +1,108 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { toast } from "sonner";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { homeSections } from "@/components/MemberHomeOrder";
+import { HomeNotice } from "@/components/MemberHomeNotices";
+import { RiversideMemberHome, RiversideMemberHomeLive } from "@/components/RiversideMemberHome";
+import type { MemberHomeData } from "@/hooks/use-member-home";
+import { EMPTY_PREFS, type MenuPrefs } from "@/lib/menu-order";
+
+vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+const all = ["courts", "agenda", "club", "account"] as const;
+const prefs = (sections: string[], hidden: string[] = []): MenuPrefs => ({ groups: { sections }, hidden });
+const data = { clubId: "c", memberId: "me", matchInfo: undefined, partnerBookings: [], invitations: [], openEvents: [], openTournaments: [], invitedTournaments: [], league: { weeks: [] } } as unknown as MemberHomeData;
+const onOrder = vi.fn();
+vi.mock("@/contexts/MemberContext", () => ({ useMemberContext: () => ({ linkedMembers: [{ id: "me" }, { id: "child" }] }) }));
+vi.mock("@/hooks/use-member-access-gate", () => ({ useMemberAccessGate: () => ({ suspended: false, blocks: [] }) }));
+vi.mock("@/hooks/use-member-home", () => ({ useMemberHome: () => data }));
+vi.mock("@/hooks/use-member-invites", () => ({ useMemberInvites: () => ({ due: [], answer: vi.fn(), later: vi.fn() }) }));
+const home = (order: MenuPrefs = EMPTY_PREFS, bookingsEnabled = true) => (
+  <QueryClientProvider client={new QueryClient()}><MemoryRouter>
+    <RiversideMemberHome club={{}} clubId="c" memberId="me" bookingsEnabled={bookingsEnabled} bookings={[]} fixtures={[]} data={data} order={order} onOrder={onOrder}
+      notices={<HomeNotice id="n" priority={1} title="Notice" />} moreNotices={<p>More prompts</p>} accountSlot={<p>Balance</p>} courtSlot={(before) => <section aria-label="Court bookings">{before}<h2>Courts</h2></section>} />
+  </MemoryRouter></QueryClientProvider>
+);
+const parts = () => screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent).filter((name) => ["Courts", "Coming up for you", "At the club", "Account"].includes(name!));
+const rows = () => screen.getAllByRole("listitem").map((row) => row.querySelector("strong")!.textContent);
+const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
+describe("The order of the member Home", () => {
+  beforeEach(() => { onOrder.mockReset().mockResolvedValue(undefined); vi.mocked(toast.error).mockClear(); });
+
+  it("starts with the courts, and always shows at least one part", () => {
+    expect(homeSections([...all], EMPTY_PREFS).shown).toEqual(all);
+    expect(homeSections([...all], prefs(["account"], [...all])).shown).toHaveLength(1);
+    // A club without court bookings, for a member who hid everything else there was.
+    expect(homeSections(["agenda", "account"], prefs(["courts", "account", "agenda"], ["agenda", "account"])).shown).toEqual(["account"]);
+  });
+
+  it.each([
+    [[], [], ["Courts", "Coming up for you", "At the club", "Account"]],
+    [["account", "courts", "club", "agenda"], [], ["Account", "Courts", "At the club", "Coming up for you"]],
+    [["club", "agenda", "account", "courts"], ["account"], ["At the club", "Coming up for you", "Courts"]],
+    [["agenda", "courts", "club", "account"], ["courts"], ["Coming up for you", "At the club", "Account"]],
+  ])("shows %j without %j", (order, hidden, expected) => {
+    render(home(prefs(order, hidden)));
+    expect(parts()).toEqual(expected);
+    // The notice comes before all of them, and nothing shows twice.
+    const notice = screen.getByText("Notice"), first = screen.getByRole("heading", { level: 2, name: expected[0] });
+    expect(notice.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByText("More prompts")).toHaveLength(1);
+  });
+
+  it("keeps the choice when it closes, with one save", async () => {
+    render(home());
+    press("Change home order");
+    expect(rows()).toEqual(["Court bookings", "Coming up for you", "At the club", "Account"]);
+    expect(screen.getByRole("button", { name: "Move Court bookings up" })).toBeDisabled();
+    press("Move Account up");
+    expect(screen.getByRole("button", { name: "Move Account up" })).toHaveFocus();
+    press("Move Account up");
+    press("Move Account up");
+    // Now at the top: its other arrow is the one left.
+    expect(screen.getByRole("button", { name: "Move Account down" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show At the club" }));
+    expect(onOrder).not.toHaveBeenCalled();
+    press("Done");
+    expect(onOrder.mock.calls).toEqual([[prefs(["account", "courts", "agenda", "club"], ["club"])]]);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("saves nothing when nothing changed, and says so when saving fails", async () => {
+    render(home());
+    press("Change home order");
+    press("Done");
+    expect(onOrder).not.toHaveBeenCalled();
+    onOrder.mockRejectedValue(new Error("offline"));
+    press("Change home order");
+    press("Move Account up");
+    press("Close");
+    await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
+    expect(parts()[0]).toBe("Courts");
+  });
+
+  it("does not let the last part be hidden, and offers only what the club uses", () => {
+    render(home(prefs([], ["courts", "agenda", "club"]), false));
+    press("Change home order");
+    expect(rows()).toEqual(["Coming up for you", "At the club", "Account"]);
+    expect(screen.getByRole("checkbox", { name: "Show Account" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show At the club" }));
+    expect(within(screen.getByRole("dialog")).getByRole("checkbox", { name: "Show Account" })).toBeEnabled();
+    press("Done");
+    // The courts are switched off at this club, and stay hidden for if they come back.
+    expect(onOrder).toHaveBeenCalledWith(prefs(["agenda", "club", "account"], ["courts", "agenda"]));
+  });
+
+  it.each([["me", true], ["child", true], ["someone an administrator looks at", false]])("uses your order on the Home of %s: %s", (memberId, yours) => {
+    render(
+      <QueryClientProvider client={new QueryClient()}><MemoryRouter>
+        <RiversideMemberHomeLive club={{}} clubId="c" memberId={memberId} bookingsEnabled bookings={[]} fixtures={[]} leaguesEnabled={false} answersEnabled order={prefs(["account"], ["club"])} onOrder={onOrder}
+          accountSlot={<p>Balance</p>} courtSlot={() => <h2>Courts</h2>} />
+      </MemoryRouter></QueryClientProvider>,
+    );
+    expect(parts()).toEqual(yours ? ["Courts", "Coming up for you", "Account"] : ["Courts", "Coming up for you", "At the club", "Account"]);
+    expect(!!screen.queryByRole("button", { name: "Change home order" })).toBe(yours);
+  });
+});

@@ -63,6 +63,15 @@ it("asks about this week while the club still has a game in it", async () => {
   expect(asked(result)).toEqual([THIS]);
 });
 
+it("keeps to the club's weeks on a phone west of Greenwich", async () => {
+  const zone = process.env.TZ;
+  process.env.TZ = "America/New_York";
+  try {
+    const result = await open();
+    expect(result.current.weeks.map(({ from, to }) => [from, to])).toEqual([[THIS, "2026-12-29"], [NEXT, "2027-01-05"]]);
+  } finally { process.env.TZ = zone; }
+});
+
 it("asks on the main address too, which names no club", async () => {
   db.noClub = true;
   expect(asked(await open())).toEqual([THIS]);

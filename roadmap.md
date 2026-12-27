@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Ryno PR #28: all 21 files reviewed and main comparison matches; 69 focused tests and fictional phone/desktop named-family pop-up/bell checks pass. Full regression running; normal main merge, riverside-ui refresh and deployment pending. Bookings.tsx untouched; Android handover held.
 - [x] Ryno PR #27: all fourteen files reviewed; 48 focused and 5,711 full-suite tests pass (495 skipped), phone/desktop fictional bell and preview annual-answer checks pass, build OK. Normal main merge 70e70f967; riverside-ui refreshed preserving work as 6a6512a87. Courts page untouched; Android handover held until Willem completes the batch. Real-account saving and physical Android untested.
 - [ ] PR #27 deployment: Vercel confirms successful deployment of 70e70f967; Lovable publication requested, completion unconfirmed.
 - [ ] Courts page UI work (Ryno, 27 Dec 2026): leave `src/pages/Bookings.tsx` unchanged until Willem confirms the Courts page work is complete; look and feel only, with booking rules and functionality unchanged.

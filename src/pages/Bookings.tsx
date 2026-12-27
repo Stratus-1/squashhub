@@ -2079,6 +2079,7 @@ export default function Bookings() {
       return;
     }
 
+    toast.dismiss("move-booking"); // it would cover the form's buttons
     // When in "move" mode, prefill duration from the source booking so we re-book the same length
     let prefillDuration = slotMinutes;
     if (moveSource) {
@@ -2091,8 +2092,16 @@ export default function Bookings() {
         if (mins > 0) prefillDuration = mins as any;
       }
     }
+    // The member's form also keeps who plays, so that a move does not drop the partner.
+    const moved: any = memberPilot ? moveSource : null;
+    const movedFor = moved && canBookForMembers && ![moved.club_member_id, moved.opponent_member_id].includes(activeMember?.id)
+      ? (bookForOptions as any[]).find((p) => p.memberId === moved.club_member_id) : undefined;
+    const movedWith = moved && (availablePlayers as any[] | undefined)?.find((p) =>
+      p.memberId === (moved.club_member_id === (movedFor?.memberId ?? activeMember?.id) ? moved.opponent_member_id : moved.club_member_id));
     setBookingDialog({
       courtId, time, opponentId: "", guestName: "", ...newBookingPartnerDefaults(lightsIntegrationEnabled),
+      ...(movedFor && { bookForId: movedFor.id }),
+      ...(movedWith ? { playerMode: "member", opponentId: movedWith.id } : moved?.guest_name ? { playerMode: "visitor", guestName: moved.guest_name } : {}),
       isFriendly: true, duration: prefillDuration,
       lightsOn: lightsIntegrationEnabled,
     });
@@ -3231,7 +3240,7 @@ export default function Bookings() {
                         onClick={() => {
                           setMoveSource(bd);
                           setBookingDetails(null);
-                          toast.info("Pick a new empty slot in the grid to move this booking to.");
+                          toast.info("Pick a new empty slot in the grid to move this booking to.", { id: "move-booking" });
                         }}
                       >
                         <ArrowRightLeft className="w-3.5 h-3.5" /> Move
@@ -3421,6 +3430,7 @@ export default function Bookings() {
           visitorFee={visitorFee} visitorPrepay={!!(myClub as any)?.visitor_fee_prepay_required} money={money}
           messages={!quickBooking && messageOptions.data ? { options: messageOptions.data, value: messageChoices, onChange: setMessageChoices } : undefined}
           notes={<>
+            {moveSource && <p>You are moving this booking. The one on {getCourtName((moveSource as any).court_id)} at {String((moveSource as any).start_time || "").slice(0, 5)} is cancelled once the new one is made.</p>}
             {!hasPlayingMembership(activeMember) && !bookFor && <p>Non-playing staff: use Maintenance / Cleaning for work slots.</p>}
             {String((activeMember as any)?.role || "").toLowerCase() === "visitor" && myVisitorPass?.valid_until && <p>Your visitor pass is valid until {format(new Date(myVisitorPass.valid_until), "EEE d MMM, HH:mm")}.</p>}
             {messageOptions.isError && <p className="is-warning">Message options could not load. Your club’s usual booking messages will apply.</p>}

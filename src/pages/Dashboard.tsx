@@ -735,8 +735,9 @@ export default function Dashboard() {
           bookings={myBookings || []}
           fixtures={myLeagueFixtures || []}
           tournamentMatches={myTournamentReminderMatches}
-          order={dashPrefs}
-          onOrder={(order) => dashSave.mutateAsync(order)}
+          // Your own order, so not on the Home of a member you look at as an administrator.
+          order={isViewingAs ? undefined : dashPrefs}
+          onOrder={isViewingAs ? undefined : (order) => dashSave.mutateAsync(order)}
           // Short notices only, two at most on screen: see MemberHomeNotices before adding one.
           notices={<>
             <MemberSuspensionBanner notice />

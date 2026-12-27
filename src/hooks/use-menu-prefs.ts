@@ -5,9 +5,9 @@ import { EMPTY_PREFS, normalisePrefs, type MenuPrefs } from "@/lib/menu-order";
 
 const NO_CLUB = "00000000-0000-0000-0000-000000000000";
 
-/** The last known order on this device, so a page does not open in one order and jump to another once the saved one loads. */
-const remember = (key: unknown[], prefs: MenuPrefs) => { try { localStorage.setItem(key.join(":"), JSON.stringify(prefs)); } catch { /* only costs the jump */ } };
-const remembered = (key: unknown[]) => { try { return normalisePrefs(JSON.parse(localStorage.getItem(key.join(":")) || "null")); } catch { return undefined; } };
+/** The last known order on this device: for while the saved one loads, and for when it can't. */
+const remember = (key: unknown[], prefs: MenuPrefs) => { try { localStorage.setItem(key.join(":"), JSON.stringify(prefs)); } catch { /* only costs a jump when it loads */ } };
+const remembered = (key: unknown[]) => { try { return normalisePrefs(JSON.parse(localStorage.getItem(key.join(":")) || "null")); } catch { return EMPTY_PREFS; } };
 
 /** The signed-in user's own menu order/hidden items for one menu in one club. */
 export function useMenuPrefs(menuKey: string, clubId?: string | null) {
@@ -19,7 +19,6 @@ export function useMenuPrefs(menuKey: string, clubId?: string | null) {
     queryKey: key,
     enabled: !!user,
     staleTime: 5 * 60_000,
-    placeholderData: () => remembered(key),
     queryFn: async (): Promise<MenuPrefs> => {
       const { data, error } = await supabase.from("user_menu_preferences").select("item_order")
         .eq("user_id", user!.id).eq("club_id", club).eq("menu_key", menuKey).maybeSingle();
@@ -30,6 +29,14 @@ export function useMenuPrefs(menuKey: string, clubId?: string | null) {
     },
   });
   const save = useMutation({
+    // Without a connection it fails at once, instead of waiting without a word.
+    networkMode: "always",
+    // Show it at once. A list still on its way may not put the old order back.
+    onMutate: async (prefs: MenuPrefs | null) => {
+      await qc.cancelQueries({ queryKey: key });
+      qc.setQueryData(key, prefs ?? EMPTY_PREFS);
+    },
+    onError: () => qc.resetQueries({ queryKey: key }),
     mutationFn: async (prefs: MenuPrefs | null) => {
       if (!user) throw new Error("Not signed in");
       if (!prefs) {
@@ -46,5 +53,5 @@ export function useMenuPrefs(menuKey: string, clubId?: string | null) {
     },
     onSuccess: (prefs) => { remember(key, prefs); qc.setQueryData(key, prefs); },
   });
-  return { prefs: q.data ?? EMPTY_PREFS, canEdit: !!user, save };
+  return { prefs: q.data ?? remembered(key), canEdit: !!user, save };
 }

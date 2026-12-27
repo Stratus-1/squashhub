@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { askFromMessage } from "@/hooks/use-member-invites";
 import { useClubContext } from "@/contexts/ClubContext";
+import { useMyClub } from "@/hooks/use-club";
 import { useMemberContext } from "@/contexts/MemberContext";
 import { useUnreadNotificationsCount } from "@/hooks/use-data";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -53,7 +54,10 @@ export function NotificationsDropdown({
   triggerVariant?: ComponentProps<typeof Button>["variant"];
 }) {
   const { user } = useAuth();
-  const { club } = useClubContext();
+  // The main address names no club: then it is the member's own.
+  const { club: contextClub } = useClubContext();
+  const { data: mine } = useMyClub();
+  const club = contextClub || mine?.club;
   const { activeMember, linkedMembers } = useMemberContext();
   const { data: unreadCount } = useUnreadNotificationsCount();
   const queryClient = useQueryClient();

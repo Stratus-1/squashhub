@@ -10,12 +10,13 @@ import type { NotificationRow } from "@/components/NotificationsDropdown";
 
 const state = vi.hoisted(() => ({
   messages: [] as unknown[], events: [] as unknown[], entries: [] as unknown[], weeks: [] as unknown[], replies: [] as unknown[], removed: [] as string[], read: [] as string[],
-  fails: false, listFails: false, association: false, applicant: false, blocks: [] as string[], modules: ["events", "leagues", "tournaments"], me: "me", respond: vi.fn(),
+  fails: false, listFails: false, association: false, mainAddress: false, applicant: false, blocks: [] as string[], modules: ["events", "leagues", "tournaments"], me: "me", respond: vi.fn(),
   family: false, blocked: "me", switched: vi.fn(),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "login" } }) }));
-vi.mock("@/contexts/ClubContext", () => ({ useClubContext: () => ({ club: { id: "club", tenant_type: state.association ? "association" : "club" } }) }));
+vi.mock("@/contexts/ClubContext", () => ({ useClubContext: () => ({ club: state.mainAddress ? null : { id: "club", tenant_type: state.association ? "association" : "club" } }) }));
+vi.mock("@/hooks/use-club", () => ({ useMyClub: () => ({ data: { club: { id: "club", tenant_type: "club" } } }) }));
 vi.mock("@/contexts/MemberContext", () => ({ useMemberContext: () => ({ activeMember: { id: state.me }, switchMember: state.switched, linkedMembers: [{ id: "me", name: "Pat Parent", user_id: "login" }, { id: "child", name: "Kim Parent", user_id: state.family ? "login" : "other" }] }) }));
 vi.mock("@/hooks/use-member-access-gate", () => ({ useMemberAccessGate: (id: string) => ({ suspended: id === state.blocked && state.blocks.length > 0, blocks: state.blocks }) }));
 vi.mock("@/hooks/use-pending-applicant", () => ({ usePendingApplicant: (id: string) => id === state.blocked && state.applicant }));
@@ -84,7 +85,7 @@ beforeEach(() => {
   home = false;
   state.respond.mockReset().mockResolvedValue(undefined);
   state.switched.mockReset();
-  Object.assign(state, { messages: [], events: [], entries: [], weeks: [], replies: [], removed: [], read: [], fails: false, listFails: false, association: false, applicant: false, blocks: [], modules: ["events", "leagues", "tournaments"], me: "me", family: false, blocked: "me" });
+  Object.assign(state, { messages: [], events: [], entries: [], weeks: [], replies: [], removed: [], read: [], fails: false, listFails: false, association: false, mainAddress: false, applicant: false, blocks: [], modules: ["events", "leagues", "tournaments"], me: "me", family: false, blocked: "me" });
 });
 
 it("asks every open question on top, and does not repeat it as a message", async () => {
@@ -105,6 +106,11 @@ it("keeps the messages that ask something else: another date, another family mem
   ] });
   const panel = await openIt();
   for (const title of ["Invitation for another date", "For your child", "An earlier week", "Reminder"]) expect(within(panel).getByText(title)).toBeVisible();
+});
+
+it("does the same on the main address, which names no club", async () => {
+  Object.assign(state, { mainAddress: true, events: [socials] });
+  expect(within(await openIt()).getByRole("button", { name: "Yes: Socials" })).toBeEnabled();
 });
 
 it("saves an answer, says so, and keeps the question when it was not saved", async () => {

@@ -46,6 +46,11 @@ function Prompt({ notice }: { notice: boolean }) {
     else if (permission === "denied") setDecision("notifications", "denied");
   }, [permission]);
 
+  // The phone app forgets that it was blocked when Home opens again, so stop asking here.
+  useEffect(() => {
+    if (permission === "denied") asking = false;
+  }, [permission, show]);
+
   // Auto-subscribe on first visit if permission hasn't been asked yet
   useEffect(() => {
     if (!user || isSubscribed || loading || permission === "denied" || permission === "unsupported") return;

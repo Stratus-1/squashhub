@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MemberHomeNotices, MoreHomeNotices } from "@/components/MemberHomeNotices";
+import { HomeNotice, MemberHomeNotices, MoreHomeNotices } from "@/components/MemberHomeNotices";
 import { PushNotificationPrompt } from "@/components/PushNotificationPrompt";
 import { getDecision } from "@/lib/permission-cache";
 
@@ -56,10 +56,30 @@ describe("The question about notifications", () => {
 
   it("does not ask once notifications are blocked", async () => {
     state.subscribe.mockImplementation(async () => { state.permission = "denied"; return false; });
-    home();
+    const first = home();
     await wait();
     expect(state.subscribe).toHaveBeenCalledOnce();
     expect(row()).toBeNull();
+    // The phone app starts at "prompt" again each time Home opens.
+    first.unmount();
+    state.permission = "prompt";
+    home();
+    await wait();
+    expect(row()).toBeNull();
+  });
+
+  it("can be closed while it waits below the courts, and the two above stay", async () => {
+    render(
+      <MemoryRouter><MemberHomeNotices memberId="me">
+        <HomeNotice id="a" priority={1} title="Door" /><HomeNotice id="b" priority={2} title="Club" />
+        <PushNotificationPrompt notice /><MoreHomeNotices />
+      </MemberHomeNotices></MemoryRouter>,
+    );
+    await wait();
+    expect(row()!.closest("details")).not.toBeNull();
+    fireEvent.click(screen.getByLabelText("Hide: Turn on notifications?"));
+    expect(row()).toBeNull();
+    for (const title of ["Door", "Club"]) expect(screen.getByText(title).closest("details")).toBeNull();
   });
 
   it("is no card over a club's pages, and keeps the card for an association", async () => {

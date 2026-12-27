@@ -1183,7 +1183,7 @@ body:has(.live-session-banner) .member-pilot-invites:has(> .member-pilot-book) {
 .member-pilot-book-foot button.is-wide { flex: 1; }
 .member-pilot-book-foot button.is-stop { flex: 1; }
 /* Messages inside a window. */
-.member-pilot-said p { margin: 0; padding: 12px 18px; background: hsl(var(--foreground) / .1); border-top: 1px solid hsl(var(--border)); font-weight: 600; line-height: 1.35; }
+.member-pilot-said p { margin: 0; padding: 12px 18px; color: hsl(var(--background)); background: hsl(var(--foreground)); font-weight: 600; line-height: 1.35; }
 .member-pilot-said small { display: block; font-size: .9rem; font-weight: 400; }
 .member-pilot-said .is-error { color: #fff; background: hsl(0 70% 42%); }
 body:has(.member-pilot-said) [data-sonner-toast]:not(:has(button, a)) { visibility: hidden; }

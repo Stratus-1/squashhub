@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { AtTheClub, ComingUp } from "@/components/MemberHomeLists";
 import type { LeagueWeek } from "@/hooks/use-league-week-availability";
@@ -143,11 +143,18 @@ describe("Coming up for you and At the club", () => {
     expect(row("Men 3 vs A").getByRole("link")).toHaveAttribute("href", "/league-games/now");
   });
 
-  it("opens a row's page from the top", async () => {
+  it("opens a row's page from the top", () => {
     const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
-    render(<MemoryRouter><ComingUp rows={games} data={home({})} bookingsEnabled /></MemoryRouter>);
-    fireEvent.click(screen.getAllByRole("link")[0]);
-    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "instant" }));
+    render(<MemoryRouter><AtTheClub data={home({})} eventsEnabled /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("link", { name: "See all club events" }));
+    vi.runAllTimers();
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "instant" });
+    scrollTo.mockClear();
+    cleanup();
+    render(<MemoryRouter><ComingUp rows={[{ id: "b", date: "2026-12-28", title: "Court 1", subtitle: "", to: "/bookings" }]} data={home({})} bookingsEnabled /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("link", { name: /Court 1/ }));
+    vi.runAllTimers();
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "instant" });
     scrollTo.mockRestore();
   });
 

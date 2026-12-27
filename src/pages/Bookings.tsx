@@ -45,7 +45,8 @@ import { canWatchSlot, dayFromSearch, watchForBooking, type SlotWatch } from "@/
 import { bookingActivityKind, bookingLightFeePayer, eventSettingsForBooking, newBookingPartnerDefaults, bookingLightSplitForPartner } from "@/lib/bookings/booking-presentation";
 import { bookingGridLabel, courtDay } from "@/lib/bookings/court-day";
 import { MemberBookingSheet, type BookingDraft } from "@/components/MemberBookingSheet";
-import { MemberCourtsGrid, MemberCourtsTop, minutesInto, playsIn } from "@/components/MemberCourtsDay";
+import { MemberBookingDetails } from "@/components/MemberBookingDetails";
+import { isClosed, MemberCourtsGrid, MemberCourtsTop, minutesInto, playsIn } from "@/components/MemberCourtsDay";
 import { motion, AnimatePresence } from "framer-motion";
 import { format, addDays, subDays, getISODay, isToday, isTomorrow, isPast, parseISO } from "date-fns";
 import { GOBOOK_NOT_SYNCED_LABEL, gobookChangeDecision, gobookSendOutcome, gobookSubmitMode } from "@/lib/bookings/gobook-change";
@@ -563,7 +564,7 @@ export default function Bookings() {
       const parsed = new Date(`${p.dateStr}T00:00:00`);
       if (!isNaN(parsed.getTime())) setSelectedDate(parsed);
       setBookingDialog(p.dialog);
-      if (!p?.visitorFee) toast.info("Welcome back — tap Confirm Booking to finish reserving your slot.");
+      if (!p?.visitorFee) toast.info("Welcome back — one more tap finishes your booking.");
     } catch {
       /* ignore malformed intent */
     }
@@ -592,7 +593,7 @@ export default function Bookings() {
       } else if (["failed", "cancelled", "expired"].includes(status)) {
         toast.error("The visitor fee payment didn't go through, so no booking was made. Please try again.");
       } else {
-        toast.info("Your payment is still processing. Once it reflects, tap Confirm Booking to finish.");
+        toast.info("Your payment is still processing. Once it reflects, you can finish your booking.");
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2170,6 +2171,274 @@ export default function Bookings() {
           )}
   </>;
 
+  // What may be done with the open booking, and doing it: the windows of clubs and associations share all of it.
+  const details = bookingDetails ? (() => {
+    const bd: any = bookingDetails;
+    const isBooker = bd.user_id === user?.id || (!!activeMember?.id && bd.club_member_id === activeMember.id);
+    const isOpponent = !!(user?.id && bd.opponent_id === user.id) || (!!activeMember?.id && bd.opponent_member_id === activeMember.id);
+    // Rows imported before a club left GoBook are ordinary bookings now.
+    const isGoBookBooking = externalProvider === "gobook" && (bd.source === "gobook" || /^gobook:\d+$/.test(String(bd.external_id || "")));
+    const isPast = new Date(`${bd.date}T${String(bd.end_time || "23:59:59").slice(0, 5)}`) < new Date();
+    // Either player on the booking (and club admins) may move or cancel it,
+    // not just whoever clicked "book" first.
+    const canManageBooking = isBooker || isOpponent || isMemberAdmin || canManageOthersBookings
+      || (!!bd.booked_by_member_id && bd.booked_by_member_id === activeMember?.id);
+    const watch = watchForBooking(slotWatches, bd);
+    const canWatch = !!watch?.mine || (!isChampsReservation(bd)
+      && canWatchSlot({ booking: bd, dateStr: String(bd.date || dateStr), userId: user?.id, memberId: activeMember?.id }));
+
+    const isGobook = bd.source === "gobook" || /^gobook:\d+$/.test(String(bd.external_id || ""));
+    const isProtected = !!bd.is_blocked || !!bd.is_champ || isChampsReservation(bd) || !/^[0-9a-f-]{36}$/i.test(String(bd.id || ""));
+    const canManageOthers = !!(isMemberAdmin || isSuperAdmin || canManageOthersBookings);
+    const endMs = new Date(`${String(bd.date)}T${String(bd.end_time || "23:59:59").slice(0, 5)}`).getTime();
+    const gobookOffered = canSetGobookPartner({
+      isGobook,
+      isBooker: bd.user_id === user?.id || (!!activeMember?.id && bd.club_member_id === activeMember.id),
+      canManageOthers,
+      isProtected,
+      endMs,
+      nowMs: Date.now(),
+    });
+    // Bookings made in SquashHub itself: change the opponent without cancelling.
+    const opponentOffered = !gobookOffered && canChangeBookingOpponent({
+      isSquashHub: !isGobook && (bd.source || "squashhub") === "squashhub",
+      isBooker: bd.user_id === user?.id || (!!activeMember?.id && (bd.club_member_id === activeMember.id || bd.booked_by_member_id === activeMember.id)),
+      canManageOthers,
+      isProtected: isProtected || bookingDetailsActivityKind === "event" || !!bd.event_id || (bd.booking_type || "match") !== "match",
+      isChallenge: !!bd.challenge_id,
+      hasGuest: !!String(bd.guest_name || "").trim(),
+      endMs,
+      nowMs: Date.now(),
+    });
+    const partner = !gobookOffered && !opponentOffered ? null : {
+      word: (opponentOffered ? "opponent" : "partner") as "partner" | "opponent",
+      candidates: gobookPartnerCandidates(((availablePlayers || []) as any[]), bd.club_member_id || null),
+      hasPartner: !!(bd.opponent_member_id || bd.opponent_id),
+    };
+
+    const session = (myActiveLightSessions as any[]).find((s: any) => s.booking_id === bd.id);
+    const elapsedMin = session ? Math.round((Date.now() - new Date(session.started_at).getTime()) / 60000) : 0;
+    const feePerHour = Number(session?.fee_per_hour) || 0;
+    return {
+      isBooker, isOpponent, isGoBookBooking, isPast, canManageBooking, watch, canWatch, partner,
+      canEnterResult: isPast && !bd.is_blocked && (isBooker || isOpponent || isMemberAdmin),
+      canLinkChamp: !bd.is_champ && !String(bd.id || "").startsWith("champ-") && !isChampsReservation(bd) && myOpenChampMatches.length > 0,
+      canUnlinkChamp: !!bd.is_champ && !!bd.booking_id && String(bd.booking_id) === String(bd.id),
+      lights: session ? { session, elapsedMin, feePerHour, currentCost: Math.round(((elapsedMin / 60) * feePerHour) * 100) / 100 } : null,
+    };
+  })() : null;
+  const linkChampMatch = async (matchId: string) => {
+    const { error } = await (supabase as any).rpc("link_booking_to_champ_match", { p_match_id: matchId, p_booking_id: bookingDetails.id });
+    if (error) { toast.error(error.message); return; }
+    toast.success("Linked as a Club Champs match");
+    setBookingDetails(null);
+    queryClient.invalidateQueries({ queryKey: ["club-champs-bookings"] });
+    queryClient.invalidateQueries({ queryKey: ["bookings-my-open-champ-matches"] });
+  };
+  const unlinkChampMatch = async () => {
+    const { error } = await (supabase as any).rpc("unlink_booking_from_champ_match", { p_match_id: (bookingDetails as any).champ_match_id });
+    if (error) { toast.error(error.message); return; }
+    toast.success("Unlinked from Club Champs");
+    setBookingDetails(null);
+    queryClient.invalidateQueries({ queryKey: ["club-champs-bookings"] });
+  };
+  const enterResult = () => {
+    const bd: any = bookingDetails;
+    setBookingDetails(null);
+    const params = new URLSearchParams();
+    if (bd.club_member_id) params.set("playerAMemberId", bd.club_member_id);
+    else if (bd.user_id) params.set("playerAUserId", bd.user_id);
+    if (bd.opponent_member_id) params.set("playerBMemberId", bd.opponent_member_id);
+    else if (bd.opponent_id) params.set("playerBUserId", bd.opponent_id);
+    if (bd.date) params.set("matchDate", String(bd.date));
+    navigate(`/add-result?${params.toString()}`);
+  };
+  const shareBooking = () => {
+    const bd: any = bookingDetails;
+    setBookingDetails(null);
+    setShareDialog({
+      open: true,
+      bookingId: bd.id,
+      courtId: bd.court_id,
+      dateStr: String(bd.date),
+      startTime: String(bd.start_time || "").slice(0, 5),
+      endTime: String(bd.end_time || "").slice(0, 5),
+      opponentName: bd.opponent_name || null,
+    });
+  };
+  const startMove = () => {
+    setMoveSource(bookingDetails);
+    setBookingDetails(null);
+    toast.info("Pick a new empty slot in the grid to move this booking to.", { id: "move-booking" });
+  };
+  const cancelHere = async () => {
+    try {
+      await cancelBooking.mutateAsync(String(bookingDetails.id));
+      toast.success("Booking cancelled");
+      setBookingDetails(null);
+    } catch (e: any) {
+      toast.error(e.message || "Failed to cancel booking");
+    }
+  };
+  // GoBook refuses changes inside the last hour: authorised people may clear the slot in SquashHub only.
+  const clearGobookLocally = async () => {
+    const bd: any = bookingDetails;
+    setCancellingGobook(true);
+    try {
+      const { error } = await (supabase.rpc as any)("clear_gobook_booking_locally", { _booking_id: bd.id });
+      if (error) throw error;
+      toast.success("Slot cleared in SquashHub. GoBook still shows the booking.");
+      setBookingDetails(null);
+      queryClient.invalidateQueries({ queryKey: ["bookings"] });
+      queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
+    } catch (e: any) {
+      toast.error(e?.message || "Could not clear the booking");
+    } finally {
+      setCancellingGobook(false);
+    }
+  };
+  const cancelOnGobook = async () => {
+    const bd: any = bookingDetails;
+    const cancelMemberId = gobookRowPermission(bd).memberId;
+    if (!cancelMemberId) return;
+    const startHour = Number(String(bd.start_time || "00").slice(0, 2));
+    if (gobookApiMode) {
+      const externalBookingId = String(bd.external_id || "").match(/^gobook:(\d+)$/)?.[1] || "";
+      if (!externalBookingId) {
+        toast.error("This GoBook booking has no provider booking ID yet. Refresh the grid and try again.");
+        return;
+      }
+      setCancellingGobook(true);
+      const t = toast.loading("Cancelling on GoBook…");
+      try {
+        const { data, error } = await supabase.functions.invoke("gobook-api", {
+          body: { action: "cancel", club_id: myClub?.id, club_member_id: cancelMemberId, booking_id: externalBookingId },
+        });
+        toast.dismiss(t);
+        const msg = await extractFunctionError(data, error);
+        if (msg) throw new Error(`GoBook cancellation failed: ${msg}`);
+        await fromExt("bookings").update({ status: "cancelled" }).eq("id", bd.id).eq("source", "gobook");
+        toast.success("Booking cancelled on GoBook");
+        setBookingDetails(null);
+        // Re-sync from GoBook so the grid reflects the
+        // provider's authoritative state immediately.
+        try { await syncGobookApiDay(String(bd.date)); } catch { /* manual refresh remains available */ }
+        queryClient.invalidateQueries({ queryKey: ["bookings"] });
+        queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
+      } catch (e: any) {
+        toast.dismiss(t);
+        toast.error(e?.message || "Failed to cancel booking on GoBook");
+      } finally {
+        setCancellingGobook(false);
+      }
+    } else {
+      // Legacy scraper mode retains its existing cancellation flow.
+      const courtName = String(
+        bd.court?.name
+        || bd.court_name
+        || (courtsData || []).find((c: any) => c.id === bd.court_id)?.name
+        || getCourtName(bd.court_id)
+        || ""
+      );
+      const courtNum = Number((courtName.match(/(\d+)/) || [])[1]);
+      if (!courtNum) {
+        toast.error("Couldn't determine the GoBook court number for this booking.");
+        return;
+      }
+      try {
+        setSyncingGobook(true);
+        const ts = toast.loading("Syncing with GoBook before cancelling…");
+        await supabase.functions.invoke("gobook-sync", { body: { mode: "pull_today" } });
+        toast.dismiss(ts);
+      } catch {
+        // non-fatal — proceed with cancellation attempt anyway
+      } finally {
+        setSyncingGobook(false);
+      }
+      setCancellingGobook(true);
+      const t = toast.loading("Cancelling on GoBook… 5–15 seconds");
+      try {
+        const { data, error } = await supabase.functions.invoke("gobook-book", {
+          body: { action: "cancel", club_member_id: cancelMemberId, booking_id: bd.id, client_notes: bd.external_booker_name || bd.player_name || "Cancelled via SquashHub", date: String(bd.date), start_hour: startHour, court: courtNum },
+        });
+        toast.dismiss(t);
+        const msg = await extractFunctionError(data, error);
+        if (msg) throw new Error(`GoBook cancellation failed: ${msg}`);
+        toast.success((data as any)?.stale_local ? "Stale booking removed" : "Booking cancelled on GoBook");
+        setBookingDetails(null);
+        queryClient.invalidateQueries({ queryKey: ["bookings"] });
+        queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
+      } catch (e: any) {
+        toast.dismiss(t);
+        toast.error(e?.message || "Failed to cancel booking on GoBook");
+      } finally {
+        setCancellingGobook(false);
+      }
+    }
+  };
+
+  // The booking window of the member design.
+  const memberDetails = details && (() => {
+    const bd: any = bookingDetails, day = new Date(`${bd.date}T00:00:00`), closed = isClosed(bd), kind = bookingDetailsActivityKind;
+    const label = bookingGridLabel(bd), own = playsIn(bd, activeMember?.id);
+    const named = (name: string | null, rank: unknown) => name && (typeof rank === "number" ? `${name} (#${rank})` : name);
+    const first = named(label.player, bd.player_rank), second = named(label.opponent, bd.opponent_rank);
+    const other = own ? (bd.club_member_id === activeMember?.id ? second : first) : null;
+    const reason = String(bd.block_reason || bd.ops_purpose || "");
+    const nameOf = (memberId: string) => ((availablePlayers || []) as any[]).find((p) => p.memberId === memberId)?.name;
+    const bookedBy = bd.booked_by_member_id ? (bd.booked_by_member_id === activeMember?.id ? "you" : nameOf(bd.booked_by_member_id) || "a committee member")
+      : label.isEvent || closed ? null : bd.club_member_id === activeMember?.id ? "you" : label.player;
+    const made = bd.created_at && format(new Date(bd.created_at), "d MMM, HH:mm");
+    const permission = details.isGoBookBooking ? gobookRowPermission(bd) : null;
+    const mayChange = !details.isPast && (details.canManageBooking || details.isGoBookBooking);
+    return (
+      <MemberBookingDetails key={bd.id} close={() => { setBookingDetails(null); setConfirmManualLights(null); }}
+        title={`${isToday(day) ? "Today" : isTomorrow(day) ? "Tomorrow" : format(day, "EEE d MMM")}, ${String(bd.start_time || "").slice(0, 5)}`}
+        court={getCourtName(bd.court_id)} until={String(bd.end_time || "").slice(0, 5)}
+        who={closed ? `Closed${reason ? `: ${reason}` : ""}` : bd.champ_title || label.event || (own ? (other ? `You and ${other}` : "You, no partner yet") : [first, second].filter(Boolean).join(" and ") || "Booked")}
+        about={[
+          !closed && ({ event: "Club event", tournament: "Tournament game", league: "League game", ladder: "Ladder game", friendly: "Friendly game" } as Record<string, string>)[kind],
+          bd.champ_context,
+          bd.champ_title && [first, second].filter(Boolean).join(" and "),
+          bookedBy ? `Booked by ${bookedBy}${made ? ` on ${made}` : ""}` : made && `Added on ${made}`,
+        ].filter(Boolean)}
+        warning={bd.gobook_sync_status === "pending" ? `${GOBOOK_NOT_SYNCED_LABEL}. We are trying again automatically.`
+          : bd.gobook_sync_status === "failed" ? `${GOBOOK_NOT_SYNCED_LABEL}${bd.gobook_sync_error ? `: ${bd.gobook_sync_error}` : "."}` : undefined}
+        partner={details.partner ? {
+          word: details.partner.word, has: details.partner.hasPartner, players: details.partner.candidates as any[], busy: savingPartner,
+          save: (id) => {
+            const p = id && (details.partner!.candidates as any[]).find((c) => c.id === id);
+            void saveGobookPartner(bd.id, p ? { memberId: p.memberId, userId: p.userId, name: p.name, rank: p.rank } : null, details.partner!.word);
+          },
+        } : undefined}
+        champs={details.canUnlinkChamp || details.canLinkChamp ? {
+          matches: myOpenChampMatches.map((m: any) => ({ id: m.id, name: `${m.player_a?.name || m.placeholder_a || "TBD"} vs ${m.player_b?.name || m.placeholder_b || "TBD"}` })),
+          link: linkChampMatch, unlink: details.canUnlinkChamp ? unlinkChampMatch : undefined,
+        } : undefined}
+        watch={details.canWatch ? { mine: !!details.watch?.mine, others: (details.watch?.waiting ?? 0) - (details.watch?.mine ? 1 : 0), busy: slotWatchBusy, set: (on) => setSlotWatch(bd, on) } : undefined}
+        lights={details.lights ? {
+          text: `On for ${details.lights.elapsedMin} min, ${money(details.lights.currentCost)} so far. ${money(details.lights.feePerHour)} an hour, charged when they go off.`, busy: terminatingSession,
+          end: () => setConfirmEndSession(details.lights!.session.id), transfer: () => setTransferDialog({ sessionId: details.lights!.session.id, currentCourtId: bd.court_id }),
+        } : undefined}
+        adminLights={manualLightsBookingId && !details.lights ? {
+          on: !!bookingLightSession, asking: !!confirmManualLights, busy: manualLightsBusy,
+          ask: (asking) => setConfirmManualLights(asking ? (bookingLightSession ? "off" : "on") : null), turn: () => handleManualLights(confirmManualLights!),
+          text: confirmManualLights === "off" ? "Switch the lights off now? The time used so far is charged to the account that pays for this session."
+            : confirmManualLights === "on" ? <>Switch the lights on now? <strong>Your own member account</strong> is charged {money(Number(lightFeePerHour) || 0)} per hour from now until the lights are switched off or the booking ends.</>
+            : bookingLightSession ? `On since ${format(new Date((bookingLightSession as any).started_at), "HH:mm")}${(bookingLightSession as any).manual_by_member_id ? ", switched on by an administrator" : ""}.`
+            : "The lights are off. Switching them on charges your own member account.",
+        } : undefined}
+        result={details.canEnterResult ? enterResult : undefined} share={details.isBooker ? shareBooking : undefined}
+        move={mayChange && (!permission || permission.allowed) ? startMove : undefined}
+        cannotCancel={mayChange && permission && !permission.canClearLocally ? permission.reason : undefined}
+        cancel={!mayChange ? undefined
+          : !permission ? { label: "Cancel booking", busy: cancelBooking.isPending, run: cancelHere }
+          : permission.canClearLocally ? { label: "Clear in SquashHub", busy: cancellingGobook, run: clearGobookLocally, note: "GoBook does not allow a cancel this close to the start. This opens the court here only: GoBook will still show the booking." }
+          : permission.reason ? undefined : { label: "Cancel booking", busy: cancellingGobook || syncingGobook, run: cancelOnGobook, note: "It is cancelled on GoBook too. That can take a few seconds." }}
+      />
+    );
+  })();
+
   return (
     <div className={cn("bottom-nav-safe", memberPilot && "member-pilot-bookings")}>
       {memberPilot && <PageHeader title={myClub?.name || "SquashHub"} oneRow={isMobile ? "phone" : "top-bar"} />}
@@ -2829,51 +3098,38 @@ export default function Bookings() {
         </motion.div>
       )}
 
+      {memberPilot && memberDetails}
+
       {/* Booking Details Dialog */}
-      <Dialog open={!!bookingDetails} onOpenChange={() => { setBookingDetails(null); setConfirmManualLights(null); }}>
-        <DialogContent className={cn("max-w-sm max-h-[92dvh] overflow-y-auto", memberWindow)}>
+      <Dialog open={!memberPilot && !!bookingDetails} onOpenChange={() => { setBookingDetails(null); setConfirmManualLights(null); }}>
+        <DialogContent className="max-w-sm max-h-[92dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-heading">Booking Details</DialogTitle>
             <DialogDescription className="sr-only">Court booking details, players, time, and light session information.</DialogDescription>
           </DialogHeader>
           {bookingDetails && (
             <div className="space-y-3 py-2">
-              {!(bookingDetails as any).is_champ && !String(bookingDetails.id || "").startsWith("champ-") && !isChampsReservation(bookingDetails as any) && myOpenChampMatches.length > 0 ? (
+              {details?.canLinkChamp ? (
                 <div className="rounded-xl border border-primary/20 p-3 space-y-2">
                   <p className="text-xs font-semibold">Is this your Club Champs match?</p>
                   <p className="text-[11px] text-muted-foreground">Linking only labels it on the court grid and fixture. Payment stays as booked; your play-by deadline is unchanged.</p>
                   {myOpenChampMatches.map((m: any) => (
                     <Button key={m.id} size="sm" variant="outline" className="w-full justify-start h-auto py-1.5 text-xs"
-                      onClick={async () => {
-                        const { error } = await (supabase as any).rpc("link_booking_to_champ_match", { p_match_id: m.id, p_booking_id: bookingDetails.id });
-                        if (error) { toast.error(error.message); return; }
-                        toast.success("Linked as a Club Champs match");
-                        setBookingDetails(null);
-                        queryClient.invalidateQueries({ queryKey: ["club-champs-bookings"] });
-                        queryClient.invalidateQueries({ queryKey: ["bookings-my-open-champ-matches"] });
-                      }}>
+                      onClick={() => linkChampMatch(m.id)}>
                       Link: {m.player_a?.name || m.placeholder_a || "TBD"} vs {m.player_b?.name || m.placeholder_b || "TBD"}
                     </Button>
                   ))}
                 </div>
               ) : null}
-              {(bookingDetails as any).is_champ && (bookingDetails as any).booking_id && String((bookingDetails as any).booking_id) === String(bookingDetails.id) ? (
+              {details?.canUnlinkChamp ? (
                 <Button size="sm" variant="ghost" className="h-7 text-[11px]"
-                  onClick={async () => {
-                    const { error } = await (supabase as any).rpc("unlink_booking_from_champ_match", { p_match_id: (bookingDetails as any).champ_match_id });
-                    if (error) { toast.error(error.message); return; }
-                    toast.success("Unlinked from Club Champs");
-                    setBookingDetails(null);
-                    queryClient.invalidateQueries({ queryKey: ["club-champs-bookings"] });
-                  }}>
+                  onClick={unlinkChampMatch}>
                   Unlink from Club Champs
                 </Button>
               ) : null}
               {(() => {
-                const w = watchForBooking(slotWatches, bookingDetails);
-                const can = !isChampsReservation(bookingDetails as any)
-                  && canWatchSlot({ booking: bookingDetails, dateStr: String((bookingDetails as any).date || dateStr), userId: user?.id, memberId: activeMember?.id });
-                if (!can && !w?.mine) return null;
+                const w = details?.watch;
+                if (!details?.canWatch) return null;
                 return (
                   <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-2" data-testid="slot-watch-prompt">
                     <p className="text-xs font-semibold flex items-center gap-1.5">
@@ -2992,35 +3248,10 @@ export default function Bookings() {
                 )}
                 {(() => {
                   const bd: any = bookingDetails;
-                  const isGobook = bd.source === "gobook" || /^gobook:\d+$/.test(String(bd.external_id || ""));
-                  const isProtected = !!bd.is_blocked || !!bd.is_champ || isChampsReservation(bd) || !/^[0-9a-f-]{36}$/i.test(String(bd.id || ""));
-                  const canManageOthers = !!(isMemberAdmin || isSuperAdmin || canManageOthersBookings);
-                  const endMs = new Date(`${String(bd.date)}T${String(bd.end_time || "23:59:59").slice(0, 5)}`).getTime();
-                  const gobookOffered = canSetGobookPartner({
-                    isGobook,
-                    isBooker: bd.user_id === user?.id || (!!activeMember?.id && bd.club_member_id === activeMember.id),
-                    canManageOthers,
-                    isProtected,
-                    endMs,
-                    nowMs: Date.now(),
-                  });
-                  // Bookings made in SquashHub itself: change the opponent without cancelling.
-                  const opponentOffered = !gobookOffered && canChangeBookingOpponent({
-                    isSquashHub: !isGobook && (bd.source || "squashhub") === "squashhub",
-                    isBooker: bd.user_id === user?.id || (!!activeMember?.id && (bd.club_member_id === activeMember.id || bd.booked_by_member_id === activeMember.id)),
-                    canManageOthers,
-                    isProtected: isProtected || bookingDetailsActivityKind === "event" || !!bd.event_id || (bd.booking_type || "match") !== "match",
-                    isChallenge: !!bd.challenge_id,
-                    hasGuest: !!String(bd.guest_name || "").trim(),
-                    endMs,
-                    nowMs: Date.now(),
-                  });
-                  if (!gobookOffered && !opponentOffered) return null;
-                  const word: "partner" | "opponent" = opponentOffered ? "opponent" : "partner";
-                  const candidates = gobookPartnerCandidates(((availablePlayers || []) as any[]), bd.club_member_id || null);
-                  const hasPartner = !!(bd.opponent_member_id || bd.opponent_id);
+                  if (!details?.partner) return null;
+                  const { word, candidates, hasPartner } = details.partner;
                   return (
-                    <div className="flex flex-wrap items-center justify-end gap-2 pt-1" data-testid={opponentOffered ? "booking-opponent" : "gobook-partner"}>
+                    <div className="flex flex-wrap items-center justify-end gap-2 pt-1" data-testid={word === "opponent" ? "booking-opponent" : "gobook-partner"}>
                       {hasPartner && (
                         <Button variant="ghost" size="sm" disabled={savingPartner} onClick={() => saveGobookPartner(bd.id, null, word)}>
                           Remove {word}
@@ -3032,7 +3263,7 @@ export default function Bookings() {
                             <Users className="w-3.5 h-3.5" /> {savingPartner ? "Saving…" : hasPartner ? `Change ${word}` : `Add ${word}`}
                           </Button>
                         </PopoverTrigger>
-                        <PopoverContent className={cn("w-[min(320px,calc(100vw-2.5rem))] max-h-[var(--radix-popover-content-available-height)] overflow-hidden p-0", memberPilot && "member-pilot")} align="end" collisionPadding={12}>
+                        <PopoverContent className="w-[min(320px,calc(100vw-2.5rem))] max-h-[var(--radix-popover-content-available-height)] overflow-hidden p-0" align="end" collisionPadding={12}>
                           <Command
                             filter={(value, search) => {
                               const q = search.trim().toLowerCase();
@@ -3068,14 +3299,8 @@ export default function Bookings() {
 
               {/* Active light session info */}
               {(() => {
-                const activeSession = (myActiveLightSessions as any[]).find(
-                  (s: any) => s.booking_id === bookingDetails.id
-                );
-                if (!activeSession) return null;
-                const startedAt = new Date(activeSession.started_at);
-                const elapsedMin = Math.round((Date.now() - startedAt.getTime()) / 60000);
-                const feePerHour = Number(activeSession.fee_per_hour) || 0;
-                const currentCost = Math.round(((elapsedMin / 60) * feePerHour) * 100) / 100;
+                if (!details?.lights) return null;
+                const { session: activeSession, elapsedMin, feePerHour, currentCost } = details.lights;
                 return (
                   <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 space-y-2">
                     <div className="flex items-center gap-2">
@@ -3113,7 +3338,7 @@ export default function Bookings() {
               })()}
 
               {/* Admin manual lights */}
-              {manualLightsBookingId && !(myActiveLightSessions as any[]).some((s: any) => s.booking_id === bookingDetails.id) && (
+              {manualLightsBookingId && !details?.lights && (
                 <div className="rounded-xl border p-3 space-y-2" data-testid="manual-lights">
                   <div className="flex items-center gap-2">
                     <Zap className="w-4 h-4 text-amber-500" />
@@ -3172,44 +3397,15 @@ export default function Bookings() {
             </div>
           )}
           <DialogFooter className="flex-col sm:flex-row gap-2">
-            {bookingDetails && (() => {
-              const isBooker = bookingDetails.user_id === user?.id || (!!activeMember?.id && (bookingDetails as any).club_member_id === activeMember.id);
-              const isOpponent = !!(user?.id && (bookingDetails as any).opponent_id === user.id)
-                || (!!activeMember?.id && (bookingDetails as any).opponent_member_id === activeMember.id);
-              const isAdmin = isMemberAdmin;
-
-              // Rows imported before a club left GoBook are ordinary bookings now.
-              const isGoBookBooking = externalProvider === "gobook" && ((bookingDetails as any).source === 'gobook'
-                || /^gobook:\d+$/.test(String((bookingDetails as any).external_id || '')));
-
-              const bookingDateStr = String(bookingDetails.date);
-              const endTimeStr = String(bookingDetails.end_time || "23:59:59").slice(0, 5);
-              const bookingEnd = new Date(`${bookingDateStr}T${endTimeStr}`);
-              const isPastBooking = bookingEnd < new Date();
-              const isBlocked = !!(bookingDetails as any).is_blocked;
-              const canEnterResult = isPastBooking && !isBlocked && (isBooker || isOpponent || isAdmin);
-              // Either player on the booking (and club admins) may move or cancel it,
-              // not just whoever clicked "book" first.
-              const canManageBooking = isBooker || isOpponent || isAdmin || canManageOthersBookings
-                || (!!(bookingDetails as any).booked_by_member_id && (bookingDetails as any).booked_by_member_id === activeMember?.id);
-
+            {details && (() => {
+              const { isBooker, isPast: isPastBooking, isGoBookBooking, canManageBooking, canEnterResult } = details;
               return (
                 <>
                   {canEnterResult && (
                     <Button
                       size="sm"
                       className="gap-1.5"
-                      onClick={() => {
-                        const bd = bookingDetails;
-                        setBookingDetails(null);
-                        const params = new URLSearchParams();
-                        if (bd.club_member_id) params.set("playerAMemberId", bd.club_member_id);
-                        else if (bd.user_id) params.set("playerAUserId", bd.user_id);
-                        if ((bd as any).opponent_member_id) params.set("playerBMemberId", (bd as any).opponent_member_id);
-                        else if ((bd as any).opponent_id) params.set("playerBUserId", (bd as any).opponent_id);
-                        if (bd.date) params.set("matchDate", String(bd.date));
-                        navigate(`/add-result?${params.toString()}`);
-                      }}
+                      onClick={enterResult}
                     >
                       <Swords className="w-3.5 h-3.5" /> Enter your result
                     </Button>
@@ -3219,19 +3415,7 @@ export default function Bookings() {
                         variant="outline"
                         size="sm"
                         className="gap-1.5"
-                        onClick={() => {
-                          const bd = bookingDetails;
-                          setBookingDetails(null);
-                          setShareDialog({
-                            open: true,
-                            bookingId: bd.id,
-                            courtId: bd.court_id,
-                            dateStr: String(bd.date),
-                            startTime: String(bd.start_time || "").slice(0, 5),
-                            endTime: String(bd.end_time || "").slice(0, 5),
-                            opponentName: bd.opponent_name || null,
-                          });
-                        }}
+                        onClick={shareBooking}
                       >
                         <Mail className="w-3.5 h-3.5" /> Share
                       </Button>
@@ -3244,11 +3428,7 @@ export default function Bookings() {
                         variant="outline"
                         size="sm"
                         className="gap-1.5"
-                        onClick={() => {
-                          setMoveSource(bd);
-                          setBookingDetails(null);
-                          toast.info("Pick a new empty slot in the grid to move this booking to.", { id: "move-booking" });
-                        }}
+                        onClick={startMove}
                       >
                         <ArrowRightLeft className="w-3.5 h-3.5" /> Move
                       </Button>
@@ -3259,7 +3439,6 @@ export default function Bookings() {
                       {isGoBookBooking ? (() => {
                         const bd: any = bookingDetails;
                         const permission = gobookRowPermission(bd);
-                        const cancelMemberId = permission.memberId;
                         const disabledReason = permission.reason;
                         if (permission.canClearLocally) {
                           // GoBook refuses changes inside the last hour: authorised
@@ -3270,21 +3449,8 @@ export default function Bookings() {
                               size="sm"
                               disabled={cancellingGobook}
                               title="GoBook does not allow changes within 1 hour of the start. This clears the slot in SquashHub only; GoBook will still show the booking."
-                              onClick={async () => {
-                                if (!window.confirm("GoBook does not allow a cancel this close to the start.\n\nClear this booking in SquashHub only? The slot opens here, but GoBook will still show the booking.")) return;
-                                setCancellingGobook(true);
-                                try {
-                                  const { error } = await (supabase.rpc as any)("clear_gobook_booking_locally", { _booking_id: bd.id });
-                                  if (error) throw error;
-                                  toast.success("Slot cleared in SquashHub. GoBook still shows the booking.");
-                                  setBookingDetails(null);
-                                  queryClient.invalidateQueries({ queryKey: ["bookings"] });
-                                  queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
-                                } catch (e: any) {
-                                  toast.error(e?.message || "Could not clear the booking");
-                                } finally {
-                                  setCancellingGobook(false);
-                                }
+                              onClick={() => {
+                                if (window.confirm("GoBook does not allow a cancel this close to the start.\n\nClear this booking in SquashHub only? The slot opens here, but GoBook will still show the booking.")) void clearGobookLocally();
                               }}
                             >
                               {cancellingGobook ? "Clearing…" : "Clear in SquashHub"}
@@ -3311,83 +3477,7 @@ export default function Bookings() {
                             size="sm"
                             title="We'll auto-sync GoBook before cancelling. If it still fails, click 'Sync GoBook now' at the top of the page and try again."
                             disabled={cancellingGobook || syncingGobook}
-                            onClick={async () => {
-                               if (!cancelMemberId) return;
-                               const startHour = Number(String(bd.start_time || "00").slice(0, 2));
-                               if (gobookApiMode) {
-                                const externalBookingId = String(bd.external_id || "").match(/^gobook:(\d+)$/)?.[1] || "";
-                                if (!externalBookingId) {
-                                  toast.error("This GoBook booking has no provider booking ID yet. Refresh the grid and try again.");
-                                  return;
-                                }
-                                setCancellingGobook(true);
-                                const t = toast.loading("Cancelling on GoBook…");
-                                try {
-                                  const { data, error } = await supabase.functions.invoke("gobook-api", {
-                                    body: { action: "cancel", club_id: myClub?.id, club_member_id: cancelMemberId, booking_id: externalBookingId },
-                                  });
-                                  toast.dismiss(t);
-                                  const msg = await extractFunctionError(data, error);
-                                  if (msg) throw new Error(`GoBook cancellation failed: ${msg}`);
-                                  await fromExt("bookings").update({ status: "cancelled" }).eq("id", bd.id).eq("source", "gobook");
-                                  toast.success("Booking cancelled on GoBook");
-                                  setBookingDetails(null);
-                                  // Re-sync from GoBook so the grid reflects the
-                                  // provider's authoritative state immediately.
-                                  try { await syncGobookApiDay(String(bd.date)); } catch { /* manual refresh remains available */ }
-                                  queryClient.invalidateQueries({ queryKey: ["bookings"] });
-                                  queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
-                                } catch (e: any) {
-                                  toast.dismiss(t);
-                                  toast.error(e?.message || "Failed to cancel booking on GoBook");
-                                } finally {
-                                  setCancellingGobook(false);
-                                }
-                               } else {
-                                 // Legacy scraper mode retains its existing cancellation flow.
-                                 const courtName = String(
-                                   bd.court?.name
-                                   || bd.court_name
-                                   || (courtsData || []).find((c: any) => c.id === bd.court_id)?.name
-                                   || getCourtName(bd.court_id)
-                                   || ""
-                                 );
-                                 const courtNum = Number((courtName.match(/(\d+)/) || [])[1]);
-                                 if (!courtNum) {
-                                   toast.error("Couldn't determine the GoBook court number for this booking.");
-                                   return;
-                                 }
-                                 try {
-                                   setSyncingGobook(true);
-                                   const ts = toast.loading("Syncing with GoBook before cancelling…");
-                                   await supabase.functions.invoke("gobook-sync", { body: { mode: "pull_today" } });
-                                   toast.dismiss(ts);
-                                 } catch {
-                                   // non-fatal — proceed with cancellation attempt anyway
-                                 } finally {
-                                   setSyncingGobook(false);
-                                 }
-                                 setCancellingGobook(true);
-                                const t = toast.loading("Cancelling on GoBook… 5–15 seconds");
-                                try {
-                                  const { data, error } = await supabase.functions.invoke("gobook-book", {
-                                    body: { action: "cancel", club_member_id: cancelMemberId, booking_id: bd.id, client_notes: bd.external_booker_name || bd.player_name || "Cancelled via SquashHub", date: String(bd.date), start_hour: startHour, court: courtNum },
-                                  });
-                                  toast.dismiss(t);
-                                  const msg = await extractFunctionError(data, error);
-                                  if (msg) throw new Error(`GoBook cancellation failed: ${msg}`);
-                                  toast.success((data as any)?.stale_local ? "Stale booking removed" : "Booking cancelled on GoBook");
-                                  setBookingDetails(null);
-                                  queryClient.invalidateQueries({ queryKey: ["bookings"] });
-                                  queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
-                                } catch (e: any) {
-                                  toast.dismiss(t);
-                                  toast.error(e?.message || "Failed to cancel booking on GoBook");
-                                } finally {
-                                  setCancellingGobook(false);
-                                }
-                              }
-                            }}
+                            onClick={cancelOnGobook}
                           >
                             {cancellingGobook ? "Cancelling…" : syncingGobook ? "Syncing…" : "Cancel"}
                           </Button>
@@ -3397,15 +3487,7 @@ export default function Bookings() {
                           variant="destructive"
                           size="sm"
                           disabled={cancelBooking.isPending}
-                          onClick={async () => {
-                            try {
-                              await cancelBooking.mutateAsync(String(bookingDetails.id));
-                              toast.success("Booking cancelled");
-                              setBookingDetails(null);
-                            } catch (e: any) {
-                              toast.error(e.message || "Failed to cancel booking");
-                            }
-                          }}
+                          onClick={cancelHere}
                         >
                           {cancelBooking.isPending ? "Cancelling..." : "Cancel"}
                         </Button>
@@ -3876,7 +3958,7 @@ export default function Bookings() {
             </div>
             <p className="text-xs text-muted-foreground">
               Your slot is <span className="font-medium">not booked yet</span>. We'll keep it ready —
-              once the top-up reflects, come back to Court Bookings and tap Confirm Booking to finish.
+              once the top-up reflects, come back to Courts to finish your booking.
             </p>
           </div>
 
@@ -4012,6 +4094,7 @@ export default function Bookings() {
         endTime={shareDialog.endTime}
         opponentName={shareDialog.opponentName}
         inviterName={me?.name || undefined}
+        className={memberWindow || undefined}
       />
 
       {/* Transfer Court Dialog */}

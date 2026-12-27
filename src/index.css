@@ -1141,6 +1141,8 @@ body:has(.admin-contrast) [role="dialog"] {
 /* The booking form: only its middle scrolls, the title and the buttons stay. */
 .member-pilot-book { display: flex; flex-direction: column; flex: 0 1 auto !important; min-height: 0; }
 .member-pilot-invites:has(> .member-pilot-book) { max-height: 92dvh; }
+/* The bar that shows your lights are on lies over every page: stay below it, or it covers the cross. */
+body:has(.live-session-banner) .member-pilot-invites:has(> .member-pilot-book) { max-height: calc(100dvh - 92px - env(safe-area-inset-top, 0px)); }
 .member-pilot-book-body { display: grid; gap: 22px; min-height: 0; padding: 20px 18px; overflow-y: auto; overscroll-behavior: contain; line-height: 1.4; }
 .member-pilot-book-body:focus { outline: 0; }
 .member-pilot-book-body p { margin: 0; }
@@ -1178,10 +1180,46 @@ body:has(.admin-contrast) [role="dialog"] {
 .member-pilot-book-foot { display: flex; flex: none; gap: 10px; padding: 12px 18px calc(16px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid hsl(var(--border)); }
 .member-pilot-book-foot button { min-height: 52px; padding: 0 20px; border: 1.5px solid hsl(var(--foreground) / .35); border-radius: 8px; font-weight: 600; }
 .member-pilot-book-foot button.is-yes { flex: 1; color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); border-color: hsl(var(--primary)); }
-/* The booking's details and the other windows: the same questions, large enough to read and to tap. */
-.member-pilot-window { width: calc(100% - 24px); border-radius: 16px; }
-.member-pilot-window h2 { font: 700 1.6rem/1.1 'Barlow Semi Condensed','Barlow',sans-serif; text-align: left; }
-.member-pilot-window h2 ~ p { text-align: left; }
+.member-pilot-book-foot button.is-wide { flex: 1; }
+.member-pilot-book-foot button.is-stop { flex: 1; }
+/* A booking you tapped. */
+.member-pilot-book-body h3 { margin: 0; font-size: 1.1rem; font-weight: 700; line-height: 1.25; }
+@media (min-width: 768px) { body:has(.live-session-banner) .member-pilot-invites:has(> .member-pilot-book) { max-height: calc(100dvh - 184px); } }
+.member-pilot-booked h3 { font-size: 1.4rem; overflow-wrap: anywhere; }
+.member-pilot-booked p, .member-pilot-book-body section > p { margin-top: 4px; color: hsl(var(--muted-foreground)); }
+.member-pilot-book-body > section { padding-top: 18px; border-top: 1px solid hsl(var(--border)); }
+.member-pilot-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.member-pilot-book-body section > .member-pilot-acts { margin-top: 12px; }
+.member-pilot-acts button { min-height: 46px; padding: 4px 15px; border: 1.5px solid hsl(var(--foreground) / .35); border-radius: 8px; font-weight: 600; text-align: left; }
+.member-pilot-acts button.is-yes { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); border-color: hsl(var(--primary)); }
+.member-pilot-invites button.is-stop { color: #fff; background: hsl(0 70% 42%); border-color: hsl(0 70% 42%); }
+.member-pilot-invites button.is-stop-soft { color: hsl(0 72% 40%); }
+.dark .member-pilot-invites button.is-stop-soft { color: hsl(0 90% 76%); }
+/* The smaller windows (share, calendar, lights, paying) are shadcn dialogs: this gives them the frame of the forms above. */
+.member-pilot-window { gap: 0; max-height: 92dvh; padding: 0; overflow-y: auto; background: hsl(var(--popover)); }
+.member-pilot-window > :first-child { display: block; margin: 0; padding: 18px 60px 18px 18px; color: hsl(var(--member-pilot-ivory)); background: hsl(var(--member-pilot-navy)); text-align: left; }
+.member-pilot-window > :first-child h2 { margin: 0; font: 700 1.4rem/1.1 'Barlow',sans-serif; letter-spacing: -.01em; text-align: left; }
+.member-pilot-window > :first-child p { margin: 4px 0 0; color: hsl(var(--member-pilot-soft)); font-size: 1rem; line-height: 1.35; }
+.member-pilot-window > :not(:first-child, .flex-col-reverse, button) { margin: 14px 18px; }
+.member-pilot-window > * { min-width: 0; }
+.member-pilot-window > * > .flex { flex-wrap: wrap; }
+.member-pilot-window > .flex-col-reverse { flex-direction: row; justify-content: stretch; gap: 10px; padding: 12px 18px calc(16px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid hsl(var(--border)); }
+.member-pilot-window > .flex-col-reverse > button { min-height: 52px; margin: 0; padding: 0 20px; border-radius: 8px; font-size: 1rem; font-weight: 600; }
+.member-pilot-window > .flex-col-reverse > button:last-child { flex: 1; }
+.member-pilot-window > button:last-child { top: 10px; right: 8px; display: grid; place-content: center; width: 44px; height: 44px; color: hsl(var(--member-pilot-ivory)); background: none; border-radius: 50%; opacity: 1; }
+.member-pilot-window > button:last-child svg { width: 24px; height: 24px; }
+@media (max-width: 767px) {
+  .member-pilot-window { inset: auto 0 0; width: 100%; max-width: none; border: 0; border-radius: 16px 16px 0 0; transform: none; }
+  .member-pilot.member-pilot-window[data-state=open] { animation: member-pilot-sheet-up .2s ease-out; }
+  .member-pilot.member-pilot-window[data-state=closed] { animation: none; }
+  .member-pilot-window:not(:has(> .flex-col-reverse)) { padding-bottom: env(safe-area-inset-bottom, 0px); }
+}
+@media (min-width: 768px) {
+  .member-pilot-window { width: 440px; border-radius: 12px; }
+  .member-pilot-window > :first-child { color: inherit; background: none; border-bottom: 1px solid hsl(var(--border)); }
+  .member-pilot-window > :first-child p { color: hsl(var(--muted-foreground)); }
+  .member-pilot-window > button:last-child { color: inherit; }
+}
 .member-pilot-window .text-sm { font-size: 1rem; }
 .member-pilot-window :is(.text-xs, .text-\[11px\], .text-\[10px\]) { font-size: .875rem; }
 .member-pilot-window button:is(.flex-1, .w-full) { min-height: 44px; border-radius: 8px; font-size: 1rem; }
@@ -1299,7 +1337,7 @@ body:has(.admin-contrast) [role="dialog"] {
   .member-pilot-sheet-shade { background: rgb(8 18 23 / .35); }
   .member-pilot-sheet { top: 92px; right: max(16px, calc(50% - 524px)); bottom: auto; left: auto; width: 350px; max-height: calc(100dvh - 108px); border-radius: 12px; animation-name: member-pilot-sheet-down; }
 }
-@media (prefers-reduced-motion: reduce) { .member-pilot-sheet { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .member-pilot-sheet, .member-pilot.member-pilot-window[data-state] { animation: none; } }
 /* The invitation pop-up: the same sheet, but as high as every other dialog, so the last one opened is on top. */
 .member-pilot-invites-shade, .member-pilot-invites { z-index: 50; }
 .member-pilot-invites > .member-pilot-card { grid-template-columns: minmax(0,1fr) auto; }

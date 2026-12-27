@@ -22,7 +22,7 @@ export type BookingDraft = {
   lightsOn: boolean;
   lightFeeSplit: "booker" | "shared";
 };
-type Player = { id: string; memberId: string; name: string; rank?: number | null };
+export type Player = { id: string; memberId: string; name: string; rank?: number | null };
 type Visitor = { id: string; name: string; home_club_name: string };
 
 /** Every typed word must be in the name, so "sam example" and "example" both find the player. */
@@ -49,7 +49,7 @@ function Pick({ name, value, chosen, onPick, disabled, children }: { name: strin
   return <label><input type="radio" name={name} value={value} checked={value === chosen} disabled={disabled} onChange={onPick} /><span>{children}</span></label>;
 }
 
-function FindMember({ label, players, onPick, first }: { label: string; players: Player[]; onPick: (id: string) => void; /** A choice above the members. */ first?: { name: string; id: string } }) {
+export function FindMember({ label, players, onPick, first }: { label: string; players: Player[]; onPick: (id: string) => void; /** A choice above the members. */ first?: { name: string; id: string } }) {
   return (
     <Command label={label} filter={everyWord} className="member-pilot-find">
       <CommandInput placeholder="Name or surname" autoFocus />

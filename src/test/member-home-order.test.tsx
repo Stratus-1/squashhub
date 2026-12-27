@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { homeSections } from "@/components/MemberHomeOrder";
 import { HomeNotice } from "@/components/MemberHomeNotices";
-import { RiversideMemberHome } from "@/components/RiversideMemberHome";
+import { RiversideMemberHome, RiversideMemberHomeLive } from "@/components/RiversideMemberHome";
 import type { MemberHomeData } from "@/hooks/use-member-home";
 import { EMPTY_PREFS, type MenuPrefs } from "@/lib/menu-order";
 
@@ -14,6 +14,10 @@ const all = ["courts", "agenda", "club", "account"] as const;
 const prefs = (sections: string[], hidden: string[] = []): MenuPrefs => ({ groups: { sections }, hidden });
 const data = { clubId: "c", memberId: "me", matchInfo: undefined, partnerBookings: [], invitations: [], openEvents: [], openTournaments: [], reply: vi.fn(), join: vi.fn(), league: null } as unknown as MemberHomeData;
 const onOrder = vi.fn();
+vi.mock("@/contexts/MemberContext", () => ({ useMemberContext: () => ({ linkedMembers: [{ id: "me" }, { id: "child" }] }) }));
+vi.mock("@/hooks/use-member-access-gate", () => ({ useMemberAccessGate: () => ({ suspended: false, blocks: [] }) }));
+vi.mock("@/hooks/use-member-home", () => ({ useMemberHome: () => data }));
+vi.mock("@/hooks/use-member-invites", () => ({ useMemberInvites: () => ({ due: [], answer: vi.fn(), later: vi.fn() }) }));
 const home = (order: MenuPrefs = EMPTY_PREFS, bookingsEnabled = true) => (
   <QueryClientProvider client={new QueryClient()}><MemoryRouter>
     <RiversideMemberHome club={{}} clubId="c" memberId="me" bookingsEnabled={bookingsEnabled} bookings={[]} fixtures={[]} data={data} order={order} onOrder={onOrder}
@@ -89,5 +93,16 @@ describe("The order of the member Home", () => {
     press("Done");
     // The courts are switched off at this club, and stay hidden for if they come back.
     expect(onOrder).toHaveBeenCalledWith(prefs(["agenda", "club", "account"], ["courts", "agenda"]));
+  });
+
+  it.each([["me", true], ["child", true], ["someone an administrator looks at", false]])("uses your order on the Home of %s: %s", (memberId, yours) => {
+    render(
+      <QueryClientProvider client={new QueryClient()}><MemoryRouter>
+        <RiversideMemberHomeLive club={{}} clubId="c" memberId={memberId} bookingsEnabled bookings={[]} fixtures={[]} leaguesEnabled={false} answersEnabled order={prefs(["account"], ["club"])} onOrder={onOrder}
+          accountSlot={<p>Balance</p>} courtSlot={() => <h2>Courts</h2>} />
+      </MemoryRouter></QueryClientProvider>,
+    );
+    expect(parts()).toEqual(yours ? ["Courts", "Coming up for you", "Account"] : ["Courts", "Coming up for you", "At the club", "Account"]);
+    expect(!!screen.queryByRole("button", { name: "Change home order" })).toBe(yours);
   });
 });

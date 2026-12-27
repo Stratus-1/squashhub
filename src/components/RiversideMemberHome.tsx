@@ -129,12 +129,14 @@ export function RiversideMemberHomeLive({ leaguesEnabled, answersEnabled, ...hom
   const eventsBlocked = gate.suspended && gate.blocks.includes("events");
   // Only your own invitations and your family's: an administrator looking at someone's Home can't answer for them.
   const { linkedMembers } = useMemberContext();
-  const mine = answersEnabled && linkedMembers.some((member) => member.id === home.memberId);
+  const family = linkedMembers.some((member) => member.id === home.memberId);
+  const mine = answersEnabled && family;
   const invites = useMemberInvites({
     clubId: home.clubId, memberId: home.memberId, events: mine && !eventsBlocked ? data.invitations : [], tournaments: mine && !gate.suspended && !!home.tournamentsEnabled,
   });
   return <>
-    <RiversideMemberHome {...home} readOnly={home.readOnly || eventsBlocked} data={data} />
+    {/* The order is yours, for your family's Home too, but not for a member you look at as an administrator. */}
+    <RiversideMemberHome {...home} readOnly={home.readOnly || eventsBlocked} data={data} order={family ? home.order : undefined} onOrder={family ? home.onOrder : undefined} />
     <MemberInvitePopup key={home.memberId} due={invites.due} onAnswer={invites.answer} onLater={invites.later} />
   </>;
 }

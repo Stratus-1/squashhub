@@ -75,26 +75,12 @@ function getActionLabel(notification: { type?: string | null; message?: string |
   }
 }
 
-/**
- * In the member design only a question may pop up, and Home asks this member's own invitations
- * and league weeks itself (MemberInvitePopup). Left for here: a partner request, and family members on the same login.
- * Everything else waits in the envelope.
- */
-export function asksOutsideHome(n: NotificationRow, memberId?: string | null): boolean {
-  if (!memberId) return false;
-  if (n.type === "tournament_partner_invite") return true;
-  if (n.type === "league_availability") return !!n.data?.week_start_date && !!n.data?.club_member_id && n.club_member_id !== memberId;
-  const invitation = isTournamentInviteNotification(n) || isTournamentEntryNotification(n) || isEventInviteNotification(n);
-  return invitation && !!n.club_member_id && n.club_member_id !== memberId;
-}
-
-/** The same for the database, so messages that wait in the envelope never crowd a question out of the 20 newest. */
-export const questionsOutsideHome = (memberId: string) =>
-  `type.eq.tournament_partner_invite,and(club_member_id.neq.${memberId},or(type.in.(tournament_invite,league_availability),data->>event_id.not.is.null,message.ilike.%enter here%))`;
+/** All that may pop up here in the member design: MemberInvitePopup asks this login's other questions, and messages wait in the envelope. */
+const PARTNER_REQUEST = "tournament_partner_invite";
 
 export function NotificationActionModal() {
   const { user } = useAuth();
-  const { activeMember, linkedMembers } = useMemberContext();
+  const { linkedMembers } = useMemberContext();
   const { club: contextClub, isLoading: clubLoading } = useClubContext();
   const { data: myClubData, isLoading: myClubLoading } = useMyClub();
   const memberPilot = isRiversideMemberPilot(contextClub || myClubData?.club);
@@ -110,18 +96,16 @@ export function NotificationActionModal() {
     new Set(linkedMembers.map((m) => m.id).filter(Boolean))
   );
 
-  const questions = memberPilot && activeMember?.id ? questionsOutsideHome(activeMember.id) : null;
-
   // Fetch unread notifications across ALL linked members + legacy user-scoped rows
   const { data: unreadNotifications } = useQuery({
-    queryKey: ["unread-notifications-modal", user?.id, linkedMemberIds.join(","), questions],
+    queryKey: ["unread-notifications-modal", user?.id, linkedMemberIds.join(","), memberPilot],
     queryFn: async () => {
       if (!user?.id) return [] as NotificationRow[];
 
       const unread = () => {
         const rows = supabase.from("notifications").select("*").eq("read", false)
           .or("data->>app_silent.is.null,data->>app_silent.eq.false");
-        return questions ? rows.or(questions) : rows;
+        return memberPilot ? rows.eq("type", PARTNER_REQUEST) : rows;
       };
       const [memberResult, legacyResult] = await Promise.all([
         linkedMemberIds.length > 0
@@ -211,7 +195,7 @@ export function NotificationActionModal() {
   const notifications = (unreadNotifications || []).filter((n) => {
     if (n.type === "monthly_setup" || done.includes(n.id)) return false;
     if (clubLoading || myClubLoading) return false;
-    if (memberPilot && !asksOutsideHome(n, activeMember?.id)) return false;
+    if (memberPilot && n.type !== PARTNER_REQUEST) return false;
     if (!isPersistentInvite(n)) return true;
     const age = Date.now() - new Date(n.created_at).getTime();
     return age <= PERSISTENT_FRESH_MS;

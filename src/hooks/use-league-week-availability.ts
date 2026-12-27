@@ -11,14 +11,14 @@ import { useClubContext } from "@/contexts/ClubContext";
 export type LeagueAnswer = "available" | "unavailable";
 export type LeagueWeek = { from: string; to: string; current: boolean; /** The club wants to know, answered or not. */ asked: boolean; answer: LeagueAnswer | null };
 
-/** Whether the active member can play league this week and the next: what to ask, their answers so far, and saving them. */
-export function useLeagueWeekAvailability(enabled = true) {
+/** Whether the active member, or the given person, can play league this week and the next: what to ask, their answers so far, and saving them. */
+export function useLeagueWeekAvailability(enabled = true, person?: string) {
   const { activeMember } = useMemberContext();
   const { club } = useClubContext();
   const qc = useQueryClient();
 
   const clubId = club?.id;
-  const memberId = activeMember?.id;
+  const memberId = person ?? activeMember?.id;
   const dow = (club as any)?.league_week_start_dow ?? 3; // default Wed
 
   // An installed app stays open for days, so the week follows the date.

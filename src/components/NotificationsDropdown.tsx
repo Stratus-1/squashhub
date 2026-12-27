@@ -187,7 +187,7 @@ export function NotificationsDropdown({
   );
   if (isRiversideMemberPilot(club)) return (
     <MemberEnvelope
-      trigger={trigger} open={open} setOpen={setOpen} memberId={activeMember?.id} list={list} unread={unreadCount ?? 0}
+      trigger={trigger} open={open} setOpen={setOpen} list={list} unread={unreadCount ?? 0}
       onMessage={openMessage} onRemove={(id) => removeNotification.mutate(id)} onReadAll={markAllRead.isPending ? undefined : () => markAllRead.mutate()}
     />
   );

@@ -1,4 +1,5 @@
 import { dashboardAttendanceDue } from "@/lib/events/dashboard-visibility";
+import type { LinkedMember } from "@/contexts/MemberContext";
 import type { LeagueWeek } from "@/hooks/use-league-week-availability";
 import { inviteePath } from "@/lib/tournaments/invite-link";
 import { NOT_ANSWERED, shortDay, southernAfricaToday, type HomeInvitation, type MemberAgendaItem } from "@/lib/member-pilot";
@@ -15,7 +16,26 @@ export type MemberInvite = {
   event?: HomeInvitation; tournament?: TournamentInvite; league?: LeagueWeek;
   /** The member tapped to change their answer. */
   again?: boolean;
+  /** Whose question it is. */
+  memberId?: string;
+  /** Their name, when more than one person uses this login. */
+  who?: string;
 };
+
+/**
+ * Who on this login is asked, the selected person first. The server takes no answer for someone with a login of their own, and an
+ * administrator who is looking at another member answers for nobody. Two profiles of one person are asked once.
+ */
+export function peopleToAsk(linked: Pick<LinkedMember, "id" | "name" | "user_id" | "person_id">[], selectedId?: string, userId?: string): { id: string; who?: string }[] {
+  if (!userId || !linked.some((member) => member.id === selectedId)) return [];
+  const people = linked.filter((member) => member.user_id === userId)
+    .sort((a, b) => Number(b.id === selectedId) - Number(a.id === selectedId))
+    .filter((member, i, all) => !member.person_id || all.findIndex((other) => other.person_id === member.person_id) === i);
+  const first = (name?: string | null) => name?.trim().split(/\s+/)[0] || "Family member";
+  return people.map(({ id, name }) => ({
+    id, who: people.length < 2 ? undefined : people.filter((other) => first(other.name) === first(name)).length > 1 ? name?.trim() || first(name) : first(name),
+  }));
+}
 
 const DAY = 24 * 60 * 60 * 1000;
 const dayName = (date: string, now: Date) => date === southernAfricaToday(now) ? "today"

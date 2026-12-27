@@ -4,12 +4,15 @@ import { Link } from "react-router-dom";
 import { format, parseISO } from "date-fns";
 import { MemberCourtStage } from "@/components/MemberCourtStage";
 import { HomeNotice, MemberHomeNotices, MoreHomeNotices } from "@/components/MemberHomeNotices";
+import { FamilyQuestions } from "@/components/FamilyQuestions";
 import { MemberInvitePopup } from "@/components/MemberInvitePopup";
 import { MemberHomeAccount } from "@/components/MemberHomeAccount";
 import { AtTheClub, ComingUp } from "@/components/MemberHomeLists";
 import { useMemberAccessGate } from "@/hooks/use-member-access-gate";
 import { useMemberHome, type MemberHomeData } from "@/hooks/use-member-home";
-import { useMemberInvites } from "@/hooks/use-member-invites";
+import { askLeague } from "@/hooks/use-member-invites";
+import { useAuth } from "@/contexts/AuthContext";
+import { peopleToAsk } from "@/lib/member-invites";
 import { useMemberContext } from "@/contexts/MemberContext";
 import { inDateOrder, memberAgenda, southernAfricaToday } from "@/lib/member-pilot";
 import { matchesNeedingBooking, type ReminderMatch } from "@/lib/tournaments/booking-reminder";
@@ -100,16 +103,13 @@ export function RiversideMemberHomeLive({ leaguesEnabled, answersEnabled, ...hom
     events: answersEnabled && home.eventsEnabled !== false, tournaments: answersEnabled && !!home.tournamentsEnabled, leagues: answersEnabled && leaguesEnabled,
   });
   const gate = useMemberAccessGate();
-  const eventsBlocked = gate.suspended && gate.blocks.includes("events"), leagueBlocked = gate.suspended && gate.blocks.includes("league");
+  const leagueBlocked = gate.suspended && gate.blocks.includes("league");
   // Only your own invitations and your family's: an administrator looking at someone's Home can't answer for them.
+  const { user } = useAuth();
   const { linkedMembers } = useMemberContext();
-  const mine = answersEnabled && linkedMembers.some((member) => member.id === home.memberId);
-  const invites = useMemberInvites({
-    clubId: home.clubId, memberId: home.memberId, events: mine && !eventsBlocked ? data.invitations : [], tournaments: mine && !gate.suspended && !!home.tournamentsEnabled,
-    league: mine && !leagueBlocked ? data.league : undefined, games: memberAgenda([], home.fixtures.filter((fixture) => !fixture.isTournament)),
-  });
+  const mine = answersEnabled && peopleToAsk(linkedMembers, home.memberId ?? undefined, user?.id)[0]?.id === home.memberId;
   return <>
-    <RiversideMemberHome {...home} data={{ ...data, askLeague: mine && !leagueBlocked ? invites.askLeague : undefined }} />
-    <MemberInvitePopup key={home.memberId} due={invites.due} onAnswer={invites.answer} onLater={invites.later} />
+    <RiversideMemberHome {...home} data={{ ...data, askLeague: mine && !leagueBlocked ? (from) => askLeague(home.memberId, from) : undefined }} />
+    <FamilyQuestions>{({ due, answer, later }) => <MemberInvitePopup key={home.memberId} due={due} onAnswer={answer} onLater={later} />}</FamilyQuestions>
   </>;
 }

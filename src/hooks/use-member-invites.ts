@@ -1,4 +1,4 @@
-import { useReducer } from "react";
+import { useReducer, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -6,27 +6,41 @@ import { supabase } from "@/integrations/supabase/client";
 import { useEventReply } from "@/hooks/use-event-invitations";
 import { useTournamentInvites } from "@/hooks/use-tournament-invites";
 import { useAppOpening } from "@/lib/app-opening";
+import { notSaved } from "@/lib/friendly-error";
 import { fromExt } from "@/lib/supabase-ext";
-import { eventInvite, tournamentInvite, type MemberInvite } from "@/lib/member-invites";
-import type { HomeInvitation } from "@/lib/member-pilot";
-import { inviteePath } from "@/lib/tournaments/invite-link";
+import type { useLeagueWeekAvailability } from "@/hooks/use-league-week-availability";
+import { eventInvite, leagueInvite, tournamentEntryPath, tournamentInvite, type MemberInvite } from "@/lib/member-invites";
+import type { HomeInvitation, MemberAgendaItem } from "@/lib/member-pilot";
 
 /** Closed without an answer, and in which opening of the app. Only an answer ends the question, so this is not saved. */
 const postponed = new Map<string, number>();
 
-/** The member's unanswered invitations, for the pop-up on Home. Answers go through the same server functions as the event and tournament pages. */
-export function useMemberInvites({ clubId, memberId, events, tournaments }: {
+/** Tapping the club's message about a league week asks again, also after Answer later: it opens the League page, where LeagueQuestion asks. */
+export const askFromMessage = (message: { type?: string | null; club_member_id?: string | null; data?: unknown }) => {
+  if (message.type === "league_availability") postponed.delete(`${message.club_member_id}:league:${(message.data as { week_start_date?: string } | null)?.week_start_date}`);
+};
+
+/** What the member still has to answer, for the pop-up on Home and, for league, on the League page. Answers go through the same server functions as the event, tournament and league pages. */
+export function useMemberInvites({ clubId, memberId, events, tournaments, league, games = [] }: {
   clubId: string; memberId: string | null;
   /** From useMemberHome. Empty when this member may not answer. */
   events: HomeInvitation[]; tournaments: boolean;
+  /** From useMemberHome. Left out when this member may not answer. */
+  league?: Pick<ReturnType<typeof useLeagueWeekAvailability>, "weeks" | "respond">;
+  /** The member's own league games, to name them in the question. */
+  games?: MemberAgendaItem[];
 }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const reply = useEventReply(memberId, { quiet: true });
   const opening = useAppOpening();
   const [, redraw] = useReducer((count: number) => count + 1, 0);
+  // A league week has no number of its own, so two people on one login need the member in it.
+  const key = (invite: MemberInvite) => `${memberId}:${invite.id}`;
+  const [again, setAgain] = useState<string | null>(null);
   const later = (invites: MemberInvite[]) => {
-    for (const invite of invites) postponed.set(invite.id, opening);
+    setAgain(null);
+    for (const invite of invites) postponed.set(key(invite), opening);
     redraw();
   };
   const eventIds = [...new Set(events.map((event) => event.event_id))].sort();
@@ -42,6 +56,8 @@ export function useMemberInvites({ clubId, memberId, events, tournaments }: {
   const { data: entries = [] } = useTournamentInvites(tournaments && memberId ? [memberId] : []);
 
   const invites = [
+    // First: the captain needs it soonest.
+    ...(league?.weeks || []).filter((week) => week.asked && (!week.answer || week.from === again)).map((week) => ({ ...leagueInvite(week, games), again: week.from === again })),
     ...(repeating ? events.map((event) => eventInvite(event, repeating.includes(event.event_id), clubId)) : []),
     ...entries.map((entry) => tournamentInvite(entry)),
   ].filter((invite): invite is MemberInvite => !!invite);
@@ -53,15 +69,20 @@ export function useMemberInvites({ clubId, memberId, events, tournaments }: {
       later([invite]);
       return;
     }
+    if (invite.league) {
+      await league!.respond.mutateAsync({ response: yes ? "available" : "unavailable", week: invite.league.from, quiet: true });
+      later([invite]);
+      return;
+    }
     const entry = invite.tournament!;
     if (yes) {
       later([invite]);
-      navigate(entry.invite_token ? inviteePath(entry.invite_token) : `/club-champs/${entry.champ_id}`);
+      navigate(tournamentEntryPath(entry));
       return;
     }
     const { data, error } = await fromExt("club_champs_registrations").update({ status: "cancelled" }).eq("id", entry.id).select("id");
     if (error || !data?.length) {
-      toast.error(error?.message || "Could not save your answer. Please try again.");
+      toast.error(notSaved(error, "Could not save your answer. Please try again."));
       throw error || new Error("Nothing was saved");
     }
     later([invite]);
@@ -70,9 +91,11 @@ export function useMemberInvites({ clubId, memberId, events, tournaments }: {
   };
 
   return {
-    due: invites.filter((invite) => postponed.get(invite.id) !== opening),
+    due: invites.filter((invite) => invite.again || postponed.get(key(invite)) !== opening),
     answer,
     /** Until the app is opened again. */
     later,
+    /** Asks about this league week again, to change the answer. */
+    askLeague: setAgain,
   };
 }

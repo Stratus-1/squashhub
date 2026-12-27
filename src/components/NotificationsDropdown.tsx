@@ -4,6 +4,7 @@ import type { ComponentProps } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { askFromMessage } from "@/hooks/use-member-invites";
 import { useMemberContext } from "@/contexts/MemberContext";
 import { useUnreadNotificationsCount } from "@/hooks/use-data";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -220,6 +221,7 @@ export function NotificationsDropdown({
                     onClick={() => {
                       if (!notif.read && !isTournamentInviteNotification(notif)) markRead.mutate(notif.id);
                       setOpen(false);
+                      askFromMessage(notif);
                       navigate(navigation.targetUrl);
                     }}
                   >

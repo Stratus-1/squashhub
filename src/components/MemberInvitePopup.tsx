@@ -4,7 +4,7 @@ import { Check, X } from "lucide-react";
 import type { MemberInvite } from "@/lib/member-invites";
 
 /**
- * The only thing that may pop up over the member Home: an invitation that needs a yes or a no.
+ * The only thing that may pop up over the member Home: a question that needs a yes or a no. The lists on Home only inform.
  *
  *  - One pop-up for all of them, never one after the other.
  *  - It comes back every time the app is opened, until each one has a yes or a no. Closing it only means "later".
@@ -25,6 +25,7 @@ export function MemberInvitePopup({ due, onAnswer, onLater }: {
   const open = shown.length > 0;
   const waiting = shown.filter((invite) => !(invite.id in said));
   const done = open && waiting.length === 0;
+  const league = shown.filter((invite) => invite.league).length, invited = league === 0;
 
   useEffect(() => {
     if (open) {
@@ -36,13 +37,13 @@ export function MemberInvitePopup({ due, onAnswer, onLater }: {
       return;
     }
     if (!due.length) return;
-    // Wait for any other dialog to close first, never on top of it.
+    // Wait for any other dialog to close first, never on top of it. A tap to change an answer opens it at once.
     const timer = setInterval(() => {
       if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
       setSaid({});
       setSure(null);
       setShown(due);
-    }, 600);
+    }, due.some((invite) => invite.again) ? 50 : 600);
     return () => clearInterval(timer);
   }, [open, due]);
   useEffect(() => {
@@ -70,19 +71,19 @@ export function MemberInvitePopup({ due, onAnswer, onLater }: {
         <Dialog.Content className="member-pilot member-pilot-sheet member-pilot-invites" aria-describedby={undefined} onOpenAutoFocus={(event) => { event.preventDefault(); heading.current?.focus(); }}>
           <div className="member-pilot-card">
             <div>
-              <Dialog.Title asChild><h2 ref={heading} tabIndex={-1}>You’re invited</h2></Dialog.Title>
-              <p>{done ? "Thank you" : waiting.length > 1 ? `${waiting.length} invitations to answer` : "Please let the club know"}</p>
+              <Dialog.Title asChild><h2 ref={heading} tabIndex={-1}>{invited ? "You’re invited" : league === shown.length ? "Can you play?" : "Please answer"}</h2></Dialog.Title>
+              <p>{done ? "Thank you" : waiting.length > 1 ? `${waiting.length} ${invited ? "invitations" : "questions"} to answer` : "Please let the club know"}</p>
             </div>
             <Dialog.Close className="member-pilot-shut" aria-label="Answer later"><X aria-hidden /></Dialog.Close>
           </div>
           <ul>
-            {shown.map((invite) => (
+            {shown.map((opened) => due.find((invite) => invite.id === opened.id) || opened).map((invite) => (
               <li key={invite.id}>
                 <strong>{invite.title}</strong>
                 <b>{invite.when}</b>
                 {invite.detail && <span>{invite.detail}</span>}
                 {invite.id in said ? (
-                  <p role="status"><Check aria-hidden />{invite.tournament ? (said[invite.id] ? "Opening the entry page" : "You’re not playing") : said[invite.id] ? "You’re going" : "You’re not going"}</p>
+                  <p role="status"><Check aria-hidden />{invite.league ? (said[invite.id] ? "You can play" : "You can’t play") : invite.tournament ? (said[invite.id] ? "Opening the entry page" : "You’re not playing") : said[invite.id] ? "You’re going" : "You’re not going"}</p>
                 ) : sure === invite.id ? (
                   // Declining a tournament is never one tap: it takes the member off the list.
                   <div role="group" aria-label={`Not playing in ${invite.title}?`}>

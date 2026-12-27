@@ -36,7 +36,11 @@ vi.mock("@/integrations/supabase/client", () => {
     } });
     return query;
   };
-  return { supabase: { from, rpc: async (_name: string, args: unknown) => { db.saved.push(args); return { error: null }; } } };
+  return { supabase: { from, rpc: async (name: string, args: unknown) => {
+    if (name === "member_league_status") return { data: { interest_confirmation_due: false }, error: null };
+    db.saved.push(args);
+    return { error: null };
+  } } };
 });
 
 beforeEach(() => {

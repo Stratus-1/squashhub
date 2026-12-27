@@ -14,6 +14,7 @@ const db = vi.hoisted(() => ({ roster: 1, upcoming: 1, any: 1, messages: [] as s
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/contexts/MemberContext", () => ({ useMemberContext: () => ({ activeMember: { id: "me" }, linkedMembers: [{ id: db.own }] }) }));
 vi.mock("@/hooks/use-member-access-gate", () => ({ useMemberAccessGate: () => ({ suspended: db.blocked, blocks: ["league"] }) }));
+vi.mock("@/hooks/use-club-capabilities", () => ({ useCapabilities: () => ({ enabled: new Set(["leagues"]) }) }));
 vi.mock("@/contexts/ClubContext", () => ({ useClubContext: () => ({ club: { id: "club", tenant_type: "club", league_week_start_dow: 3 } }) }));
 vi.mock("@/integrations/supabase/client", () => {
   const from = (table: string) => {

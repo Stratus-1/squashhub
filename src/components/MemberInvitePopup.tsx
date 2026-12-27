@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Check, X } from "lucide-react";
+import { X } from "lucide-react";
+import { QuestionRows } from "@/components/QuestionRows";
+import { useQuestionRows } from "@/hooks/use-question-rows";
 import type { MemberInvite } from "@/lib/member-invites";
 
 /**
@@ -16,54 +18,36 @@ export function MemberInvitePopup({ due, onAnswer, onLater }: {
   onAnswer: (invite: MemberInvite, yes: boolean) => Promise<void>;
   onLater: (invites: MemberInvite[]) => void;
 }) {
-  // What it opened with, so an answered row stays to say what you answered.
-  const [shown, setShown] = useState<MemberInvite[]>([]);
-  const [said, setSaid] = useState<Record<string, boolean>>({});
-  const [busy, setBusy] = useState(false);
-  const [sure, setSure] = useState<string | null>(null);
+  const questions = useQuestionRows(onAnswer);
+  const { rows: shown, waiting, busy, start, join } = questions;
   const heading = useRef<HTMLHeadingElement>(null);
   const open = shown.length > 0;
-  const waiting = shown.filter((invite) => !(invite.id in said));
   const done = open && waiting.length === 0;
   const league = shown.filter((invite) => invite.league).length, invited = league === 0;
 
   useEffect(() => {
     if (open) {
-      // Events and tournaments load apart. What comes in later joins the open list, or it would pop up again after this one.
-      setShown((rows) => {
-        const late = due.filter((invite) => !rows.some((row) => row.id === invite.id));
-        return late.length ? [...rows, ...late] : rows;
-      });
+      join(due); // or it would pop up again after this one
       return;
     }
     if (!due.length) return;
     // Wait for any other dialog to close first, never on top of it. A tap to change an answer opens it at once.
     const timer = setInterval(() => {
       if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
-      setSaid({});
-      setSure(null);
-      setShown(due);
+      start(due);
     }, due.some((invite) => invite.again) ? 50 : 600);
     return () => clearInterval(timer);
   }, [open, due]);
   useEffect(() => {
     if (!done) return;
-    const timer = setTimeout(() => setShown([]), 1400);
+    const timer = setTimeout(() => start([]), 1400);
     return () => clearTimeout(timer);
   }, [done]);
 
   const later = () => {
     if (waiting.length) onLater(waiting);
-    setShown([]);
+    start([]);
   };
-  const answer = async (invite: MemberInvite, yes: boolean) => {
-    setBusy(true);
-    try {
-      await onAnswer(invite, yes);
-      setSaid((all) => ({ ...all, [invite.id]: yes }));
-    } catch { /* the message is already on screen, and the question stays */ } finally { setBusy(false); }
-  };
-
   return (
     <Dialog.Root open={open} onOpenChange={(next) => !next && later()}>
       <Dialog.Portal>
@@ -76,29 +60,7 @@ export function MemberInvitePopup({ due, onAnswer, onLater }: {
             </div>
             <Dialog.Close className="member-pilot-shut" aria-label="Answer later"><X aria-hidden /></Dialog.Close>
           </div>
-          <ul>
-            {shown.map((opened) => due.find((invite) => invite.id === opened.id) || opened).map((invite) => (
-              <li key={invite.id}>
-                <strong>{invite.title}</strong>
-                <b>{invite.when}</b>
-                {invite.detail && <span>{invite.detail}</span>}
-                {invite.id in said ? (
-                  <p role="status"><Check aria-hidden />{invite.league ? (said[invite.id] ? "You can play" : "You can’t play") : invite.tournament ? (said[invite.id] ? "Opening the entry page" : "You’re not playing") : said[invite.id] ? "You’re going" : "You’re not going"}</p>
-                ) : sure === invite.id ? (
-                  // Declining a tournament is never one tap: it takes the member off the list.
-                  <div role="group" aria-label={`Not playing in ${invite.title}?`}>
-                    <button type="button" className="is-yes" disabled={busy} onClick={() => answer(invite, false)}>I’m not playing</button>
-                    <button type="button" autoFocus disabled={busy} onClick={() => setSure(null)}>Go back</button>
-                  </div>
-                ) : (
-                  <div>
-                    <button type="button" className="is-yes" disabled={busy} onClick={() => answer(invite, true)} aria-label={`${invite.tournament ? "Enter" : "Yes"}: ${invite.title}`}>{invite.tournament ? "Enter" : "Yes"}</button>
-                    <button type="button" disabled={busy} onClick={() => invite.tournament ? setSure(invite.id) : answer(invite, false)} aria-label={`${invite.tournament ? "Not this time" : "No"}: ${invite.title}`}>{invite.tournament ? "Not this time" : "No"}</button>
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
+          <QuestionRows questions={questions} due={due} />
           {!done && <button type="button" className="member-pilot-invites-later" disabled={busy} onClick={later}>Answer later</button>}
         </Dialog.Content>
       </Dialog.Portal>

@@ -243,13 +243,14 @@ export default function Profile() {
   const skillsEnabled = useHasCapability("skills");
 
   const [didInitFromUrl, setDidInitFromUrl] = useState(false);
-  const nextAfterSave = searchParams.get("next"); // "account" → go to /my-account on save
 
   const close = () => {
     const backgroundLocation = (location.state as any)?.backgroundLocation;
     if (backgroundLocation) { navigate(-1); return; }
     navigate("/dashboard");
   };
+  /** Opened straight in the form, by a reminder: back to where that was. Otherwise back to the details. */
+  const leaveForm = () => { if (searchParams.get("edit") === "1") close(); else setMode("view"); };
 
   const isViewingSwitchedMember = !!activeMemberId && activeMemberId !== defaultClubMember?.id;
 
@@ -518,11 +519,6 @@ export default function Profile() {
       ]);
       toast.success("Profile updated");
       setPreviewFile(null);
-      if (nextAfterSave === "account") {
-        navigate("/my-account");
-      } else {
-        setMode("view");
-      }
     },
     onError: (e: any) => toast.error(e?.message || "Failed to update profile"),
   });
@@ -764,8 +760,9 @@ export default function Profile() {
             )}
 
             <DialogFooter>
-              <Button variant="outline" onClick={() => { resetDraft(); setMode("view"); }} disabled={save.isPending}>Cancel</Button>
-              <Button onClick={() => save.mutate()} disabled={save.isPending || uploading}>
+              <Button variant="outline" onClick={() => { resetDraft(); leaveForm(); }} disabled={save.isPending}>Cancel</Button>
+              {/* Given here, so it is skipped when the form was closed while it was still saving. */}
+              <Button onClick={() => save.mutate(undefined, { onSuccess: leaveForm })} disabled={save.isPending || uploading}>
                 {save.isPending ? "Saving…" : "Save"}
               </Button>
             </DialogFooter>

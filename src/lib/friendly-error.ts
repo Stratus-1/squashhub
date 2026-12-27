@@ -46,3 +46,7 @@ export function friendlyError(err: any): FriendlyError {
     isPermission: false,
   };
 }
+
+/** The message for an answer that was not saved. Browsers word a lost connection for programmers, each in its own way. */
+export const notSaved = (err: { message?: string } | null | undefined, otherwise: string) =>
+  /failed to fetch|load failed|networkerror/i.test(err?.message || "") ? "Could not reach the server. Check your connection and try again." : err?.message || otherwise;

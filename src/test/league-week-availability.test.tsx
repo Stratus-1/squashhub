@@ -1,3 +1,4 @@
+import { notSaved } from "@/lib/friendly-error";
 import type { ReactNode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -93,4 +94,10 @@ it("saves for the week that was asked, and deals with the message that asked", a
   await act(async () => { await result.current.respond.mutateAsync({ response: "available", week: NEXT }); });
   expect(db.saved).toEqual([{ _club_member_id: "me", _week_start_date: NEXT, _response: "available" }]);
   expect(db.read).toEqual([NEXT]);
+});
+
+it("words a lost connection for people, on every browser", () => {
+  for (const message of ["TypeError: Failed to fetch", "Load failed", "NetworkError when attempting to fetch resource."]) expect(notSaved({ message }, "")).toMatch(/^Could not reach the server/);
+  expect(notSaved({ message: "The week has passed" }, "")).toBe("The week has passed");
+  expect(notSaved(null, "Please try again.")).toBe("Please try again.");
 });

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { notSaved } from "@/lib/friendly-error";
 import { supabase } from "@/integrations/supabase/client";
 
 /** The member's own event invitations, at this club and others. The server decides which ones and who may reply. */
@@ -39,6 +40,6 @@ export function useEventReply(memberId?: string | null, { quiet = false }: { /**
       }
       if (!quiet) toast.success(vars.status === "confirmed" ? "You're confirmed — see you there!" : "RSVP declined");
     },
-    onError: (e: Error) => toast.error(e.message || "Could not update your RSVP"),
+    onError: (e: Error) => toast.error(notSaved(e, "Could not update your RSVP")),
   });
 }

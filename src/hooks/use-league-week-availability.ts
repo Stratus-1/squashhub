@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format, addDays, parseISO } from "date-fns";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { notSaved } from "@/lib/friendly-error";
 import { fromExt } from "@/lib/supabase-ext";
 import { useMemberContext } from "@/contexts/MemberContext";
 import { useClubContext } from "@/contexts/ClubContext";
@@ -151,7 +152,7 @@ export function useLeagueWeekAvailability(enabled = true) {
       for (const key of ["notifications", "notifications-unread-count", "unread-notifications-modal"]) qc.invalidateQueries({ queryKey: [key] });
       if (!quiet) toast.success(response === "available" ? "Marked available" : "Marked unavailable");
     },
-    onError: (e: any) => toast.error(e?.message || "Failed to update availability"),
+    onError: (e: any) => toast.error(notSaved(e, "Failed to update availability")),
   });
 
   // A league player whose club still has a game this week.

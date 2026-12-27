@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useEventReply } from "@/hooks/use-event-invitations";
 import { useTournamentInvites } from "@/hooks/use-tournament-invites";
 import { useAppOpening } from "@/lib/app-opening";
+import { notSaved } from "@/lib/friendly-error";
 import { fromExt } from "@/lib/supabase-ext";
 import type { useLeagueWeekAvailability } from "@/hooks/use-league-week-availability";
 import { eventInvite, leagueInvite, tournamentEntryPath, tournamentInvite, type MemberInvite } from "@/lib/member-invites";
@@ -76,7 +77,7 @@ export function useMemberInvites({ clubId, memberId, events, tournaments, league
     }
     const { data, error } = await fromExt("club_champs_registrations").update({ status: "cancelled" }).eq("id", entry.id).select("id");
     if (error || !data?.length) {
-      toast.error(error?.message || "Could not save your answer. Please try again.");
+      toast.error(notSaved(error, "Could not save your answer. Please try again."));
       throw error || new Error("Nothing was saved");
     }
     later([invite]);

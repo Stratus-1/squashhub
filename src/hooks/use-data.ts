@@ -422,6 +422,7 @@ export function useCreateBooking() {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["bookings", variables.date] });
+      queryClient.invalidateQueries({ queryKey: ["bookings", "days-ahead"] });
       queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
     },
   });

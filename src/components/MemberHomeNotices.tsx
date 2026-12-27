@@ -86,9 +86,10 @@ export function MoreHomeNotices() {
  * whatever should bring the notice back (a new date, a new note). Lower `priority` comes first.
  * `children` are its buttons, two at most. `onHide` is for a question that hiding answers: stop rendering it there.
  * Such a question can also be closed while it waits below the courts.
+ * `fixed` can't be hidden: only for what the member must know to use the page it is on.
  */
-export function HomeNotice({ id, priority, title, detail, to, problem = false, onHide, children }: {
-  id: string; priority: number; title: string; detail?: string; to?: string; problem?: boolean; onHide?: () => void; children?: ReactNode;
+export function HomeNotice({ id, priority, title, detail, to, problem = false, fixed = false, onHide, children }: {
+  id: string; priority: number; title: string; detail?: string; to?: string; problem?: boolean; fixed?: boolean; onHide?: () => void; children?: ReactNode;
 }) {
   const notices = useContext(NoticesContext);
   const register = notices?.register;
@@ -97,13 +98,13 @@ export function HomeNotice({ id, priority, title, detail, to, problem = false, o
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => register?.({ id, priority }), [id, priority]);
 
-  const onTop = !notices || notices.isOnTop(id);
+  const onTop = fixed || !notices || notices.isOnTop(id);
   const words = <><strong>{title}</strong>{detail && <span>{detail}</span>}</>;
   const row = (
     <div className={cn("member-pilot-nudge", problem && "is-problem", open && "is-open")} data-testid="home-notice">
       {to ? <Link to={to}>{words}</Link> : <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{words}</button>}
       {children}
-      {notices && (onTop || onHide) && <button type="button" className="is-hide" aria-label={`Hide: ${title}`} onClick={() => { if (onTop) notices.hide(id); onHide?.(); }}><X aria-hidden /></button>}
+      {notices && !fixed && (onTop || onHide) && <button type="button" className="is-hide" aria-label={`Hide: ${title}`} onClick={() => { if (onTop) notices.hide(id); onHide?.(); }}><X aria-hidden /></button>}
     </div>
   );
   if (onTop) return row;

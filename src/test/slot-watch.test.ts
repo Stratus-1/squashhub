@@ -4,6 +4,15 @@ import { canWatchSlot, dayFromSearch, watchForBooking } from "@/lib/bookings/slo
 const now = new Date("2026-12-10T12:00:00");
 const booking = { id: "b1", court_id: 1, start_time: "18:00:00", end_time: "18:45:00", user_id: "u-other", club_member_id: "m-other" };
 
+describe("the day a link opens", () => {
+  it("reads both spellings, and never a day that has passed", () => {
+    const today = new Date("2026-12-10T12:00:00");
+    expect(dayFromSearch("?day=2026-12-12", today).getDate()).toBe(12);
+    expect(dayFromSearch("?date=2026-12-13&court=1", today).getDate()).toBe(13);
+    expect(dayFromSearch("?date=2026-12-09", today)).toBe(today);
+  });
+});
+
 describe("waiting for a booked slot", () => {
   it("a member may wait for someone else's future booking", () => {
     expect(canWatchSlot({ booking, dateStr: "2026-12-12", userId: "u-me", memberId: "m-me", now })).toBe(true);

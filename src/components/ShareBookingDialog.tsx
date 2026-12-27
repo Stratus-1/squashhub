@@ -13,6 +13,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Mail, MessageCircle, Loader2, CheckCircle2, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+import { WindowMessages } from "@/components/WindowMessages";
 
 interface ShareBookingDialogProps {
   open: boolean;
@@ -25,6 +27,8 @@ interface ShareBookingDialogProps {
   endTime: string;
   opponentName?: string | null;
   inviterName?: string;
+  /** The look of the page it opens from. */
+  className?: string;
 }
 
 export function ShareBookingDialog({
@@ -38,6 +42,7 @@ export function ShareBookingDialog({
   endTime,
   opponentName,
   inviterName,
+  className,
 }: ShareBookingDialogProps) {
   const courtLabel = courtName || `Court ${courtId}`;
   const [tab, setTab] = useState("email");
@@ -108,7 +113,7 @@ export function ShareBookingDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-sm">
+      <DialogContent className={cn("max-w-sm", className)}>
         <DialogHeader>
           <DialogTitle className="font-heading">Share Booking</DialogTitle>
         </DialogHeader>
@@ -194,6 +199,7 @@ export function ShareBookingDialog({
             </TabsContent>
           </Tabs>
         )}
+        {className && <WindowMessages />}
       </DialogContent>
     </Dialog>
   );

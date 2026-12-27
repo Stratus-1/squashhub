@@ -74,7 +74,7 @@ function block(scope: string, colours: Colours): string {
 /** The page behind Home, which index.css sets to SquashHub's navy: an iPhone shows it behind the clock. */
 function homeBackdrop(colours: Colours): string {
   const colour = colours["--member-pilot-navy"];
-  return colour ? `html:has(.member-pilot-home),body:has(.member-pilot-home){background-color:hsl(${colour});}` : "";
+  return colour ? `html:has(.member-pilot-home,.member-pilot-bookings),body:has(.member-pilot-home,.member-pilot-bookings){background-color:hsl(${colour});}` : "";
 }
 
 /** Styles for a club's theme; empty for SquashHub's own colours. */

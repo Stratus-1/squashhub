@@ -203,7 +203,7 @@ export function MemberCourtsGrid({
 
   const scale = Math.max(1, 48 / slotMinutes);
   const at = (start: number, end: number) => ({ top: (Math.max(start, from) - from) * scale, height: (end - Math.max(start, from)) * scale - 4 });
-  const columns = { gridTemplateColumns: `44px repeat(${courts.length}, minmax(48px, 1fr))` };
+  const columns = { gridTemplateColumns: `44px repeat(${courts.length}, minmax(0, 1fr))` };
   const slide = (to: HTMLDivElement | null, by: HTMLDivElement) => { if (to && to.scrollLeft !== by.scrollLeft) to.scrollLeft = by.scrollLeft; };
 
   const block = ({ booking, start, end, lane, lanes }: TakenBlock) => {

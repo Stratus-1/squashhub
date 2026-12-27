@@ -1,3 +1,5 @@
+import { eventAttendanceText, type EventAttendance } from "@/lib/events/attendance-counts";
+
 export const RIVERSIDE_MEMBER_PILOT_CLUB_ID = "11111111-1111-1111-1111-111111111111";
 
 /**
@@ -70,6 +72,7 @@ export function memberAgenda(bookings: any[] = [], fixtures: any[] = []): Member
 export type HomeInvitation = {
   event_id: string; instance_id: string | null; club_id: string; club_name: string; title: string; description: string | null;
   event_date: string; start_time: string; status: string; invitation_member_id: string; guest_id: string | null; can_reply: boolean;
+  attendance?: EventAttendance;
 };
 
 /** An event the member is invited to. "You're going" and "You can't go" are their own answers. */
@@ -80,17 +83,17 @@ export function eventRow(event: HomeInvitation, clubId: string, memberId: string
     date: event.event_date,
     time: clock(event.start_time),
     title: event.title,
-    subtitle: sentence(clock(event.start_time), event.club_id !== clubId && event.club_name, answer),
+    subtitle: sentence(clock(event.start_time), event.club_id !== clubId && event.club_name, answer, event.guest_id ? null : eventAttendanceText(event.attendance)),
     to: `/events/${event.event_id}?member=${memberId}${event.instance_id ? `&instance=${event.instance_id}` : ""}`,
   };
 }
 
-export type OpenHomeEvent = { id: string; title: string; description: string | null; date: string; start_time: string };
+export type OpenHomeEvent = { id: string; title: string; description: string | null; date: string; start_time: string; instance_id?: string | null; attendance?: EventAttendance };
 
 /** An event anyone at the club may join without an invitation. */
 export const openEventRow = (event: OpenHomeEvent): MemberAgendaItem => ({
   id: `open-${event.id}:${event.date}`, date: event.date, time: clock(event.start_time), title: event.title,
-  subtitle: sentence(clock(event.start_time), event.description?.split("\n")[0], "Open to everyone"), to: `/events/${event.id}`,
+  subtitle: sentence(clock(event.start_time), event.description?.split("\n")[0], "Open to everyone", eventAttendanceText(event.attendance)), to: `/events/${event.id}`,
 });
 
 export type OpenHomeTournament = {

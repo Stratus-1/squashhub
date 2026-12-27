@@ -1,3 +1,59 @@
+## 2026-12-27 — Dark default for all users
+- Request: start every user in dark mode, requiring an explicit choice for light mode.
+- Finding: existing users could retain light mode after the previous one-time reset.
+- Fix: renew the one-time theme reset on each browser/club address; later light selections persist across reloads.
+- Guard: public-page dark styling, existing theme controls and all club functionality remain unchanged.
+
+## 2026-12-26 — Club sign-in SquashHub logo
+- Request: replace the text-only SquashHub branding below the club sign-in card with the existing logo.
+- Fix: club sign-in and its registration states use the same logo option as the club landing page; links and authentication unchanged.
+
+## 2026-12-26 — All desktop courts in one row
+- Request: fit every court in one desktop row on member Home and the external QR court visual, making six courts smaller rather than wrapping.
+- Finding: both visuals used a fixed four-column desktop grid.
+- Fix: desktop grids now automatically create one equal-width column per court; phone layout and all booking actions remain unchanged.
+
+## 2026-12-26 — Clear finance entry actions
+- Request: distinguish non-bank member transactions, bank entries and journal entries, with matching action-button colours.
+- Fix: labels now read Record member transaction (non-Bank), Enter Bank Transaction and Journal Entry throughout the finance entry points and dialog headings; entry toolbar buttons share the existing primary colour.
+- Guard: existing tile styling, handlers, permissions, payment choices and accounting are unchanged.
+
+## 2026-12-26 — Member Home event attendance totals
+- Request: show how many members were invited and how many have confirmed on the dashboard's At the club event rows.
+- Fix: display compact invited/confirmed totals using the existing series and occurrence RSVP rows. Total invited includes confirmed and declined members and excludes members who left; recurring events use the selected occurrence's replies rather than carrying a series confirmation forward. Reply actions, destinations, permissions and event writes are unchanged.
+- Checks: 13 focused tests pass; the signed-in CSIR Thursday Socials row shows 19 invited · 0 confirmed at desktop and 390px phone widths; build OK. Live deployment not confirmed.
+
+## 2026-12-26 — Member Transactions labels
+- Symptom: Member Billing and Bill Member labels were too narrow for the owner's intended terminology.
+- Finding: the finance group, shortcut, toolbar and dialog used billing labels for the existing member fee/correction action.
+- Fix: member-facing administration group/settings say Member Transactions; the shortcut, toolbar and dialog say Record member transaction. Club-party labels retained.
+- Guard: existing destinations, handlers, permission keys, fees and accounting unchanged.
+
+## 2026-12-26 — Clear member top-up wording
+- Symptom: the manual transaction member receipt option could be confused with fee income.
+- Finding: it already credits Accounts Receivable; the wording described paying an outstanding bill.
+- Fix: call the selectable option and selected-member display "Top-up", retaining the explanation that this is not a new membership fee.
+- Guard: payment handlers, account values, journals and balances unchanged; wording-only change.
+
+## 2026-12-26 — Consistent club landing dropdowns
+- Office Bearers and Scan to log in or register now use the same Collapsible controls and right-hand chevrons as Membership Fees and Club Rules, instead of native left-hand disclosure triangles. Existing contents, links, yellow buttons and logo remain unchanged.
+- CSIR phone 360×740 and desktop 1280×1800 browser checks pass for both expanding sections, logo and yellow buttons; build OK. Saved on main; live deployment not verified.
+
+## 2026-12-26 — Club landing headings, logo and yellow buttons
+- Owner requested uppercase OFFICE BEARERS and SCAN TO LOG IN OR REGISTER, the existing SquashHub logo instead of the Powered by text name, and yellow Log in / register and Sign up as a new member buttons.
+- Changed presentation only. PoweredBySquashHub has an optional logo used on club landing pages; other usages keep their text. Button destinations, membership availability and scan/office contents remain unchanged.
+- CSIR browser checks pass at 360×740 and 1280×1800: both buttons have the expected yellow colour and stay visible, logo loads, and office/scan sections expand. Build OK. Saved on main; live deployment not verified.
+
+## 2026-12-26 — Compact new-member registration
+- Owner requested the same phone/desktop review for new-member sign-up. The existing form stacked five labels/fields and repeated explanatory text, leaving Register below the phone viewport.
+- Scoped new-member styling uses inline labels, tighter spacing, a compact club header on phones and a wider desktop card. Fees/rules buttons, every field, terms, Google registration, CAPTCHA and all submission handlers remain intact. The redundant Google hint is omitted on this page; the club-details introduction remains available to screen readers.
+- Real CSIR page checked at 390×780, 360×740 and 1280×1800 after the CAPTCHA iframe loaded: Register stays in view, fields accept input, empty required fields fail validity, fees/rules dialogs open and close, terms toggle and Back to Sign in work. The full page footer still requires a small phone scroll when CAPTCHA is present; temporary options and keyboard may need more. 27 existing membership tests pass. No application submitted, email sent or member created; localhost's CAPTCHA domain refusal prevents checking a successful real registration. No membership rules, fees, permissions or native code changed.
+
+## 2026-12-26 — Compact club landing and sign-in
+- Owner requested one-screen phone entry pages, tighter desktop layout, existing squash backgrounds and navy sign-in cards; removed NSA registration banners from club landing/sign-in and the new-member promotion. Dedicated league registration and existing-member identity/claim flows remain unchanged.
+- Landing uses smaller logos/counts, compact spacing and expandable Office bearers/QR codes; fees/rules and all membership buttons remain available. Sign-in retains Google/password, CAPTCHA, password reset and every registration choice, with shorter copy and side-by-side email/password labels. Scoped compact footer keeps all legal/support links.
+- Browser verified CSIR landing and sign-in at 390×780, 360×740 and 1280×1800: complete initial pages fit without scrolling and office details expand. CAPTCHA widget remained present; localhost reports its existing unsupported-domain error, so successful real sign-in was not tested. Expanded details, longer registration forms, keyboards and larger accessibility text may require scrolling. 25 existing membership tests pass; build OK. No data, permissions, fees, native screens or authentication handlers changed.
+
 ## 2026-12-26 — Tournament invitation pop-up said "View" over a dead entry link
 - **Found by Willem:** the in-app invitation printed "Enter here: https://…" as plain text the member cannot tap, beside a button labelled "View".
 - **Fix:** `src/lib/notification-actions.ts` adds `notificationEntryLink`, `isTournamentEntryNotification` and `messageWithoutEntryLink`; the pop-up drops the untappable link line and labels its button "Enter here". Navigation, the tournament page and every other notification type are unchanged.
@@ -7124,3 +7180,14 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 24 Dec 2026 — Owner-approved Riverside UI fee reversal
 - Willem approved removing all 16 premature R150 fees and restoring the selected players to invitations. A guarded atomic correction cleared their admin confirmations, used `_champ_fee_adjust` to reverse/delete each untouched unpaid fee, and saved `beta_lifecycle.answers.autoEnterPicks=false` for this tournament only. Individual reversal audits and an owner-authorisation summary are retained.
 - Live readback verifies no remaining Riverside UI entry fees, zero net tournament debtor charges (R2,400 reversed), all 16 selected players unconfirmed/invited without a fee link, and both six-player pools unchanged. No invitation links, selections, messages, payments or other clubs changed. Data correction live; no website publication needed. Refreshed member screens were not checked.
+
+### 26 Dec 2026 — Office bearers inherit the club's permission role
+- Owner asked for confirmation that saving Office bearers updates permissions and that the new holder inherits the club's role for that office.
+- Found: removal on leaving worked (0802), assignment relied on two older triggers that (a) did not fire for a Treasurer-only change, (b) ignored a club's own Club Manager / Vice-Chairman role, (c) overwrote a still-held office's role and (d) hit the permission guards, so a Chairman handing over his own chair was refused.
+- Migration 0803: `sync_club_offices_from_club` is now the single writer (assign on appointment, fall back to a still-held office's role on leaving, hand-picked roles and personal permissions kept); the older triggers act only on club creation; the two permission guards accept these nested writes only when the actor was authorised before the save. Non-Chairman saves are still refused.
+- Checks: `src/test/office-bearer-roles-db.test.ts` (9 rules, disposable local database, `OFFICE_ROLES_TEST_PORT`); a self-cancelling trial on live Riverside gave the new Secretary the Secretary role and removed it from the previous one, nothing saved. No existing permissions changed. Server-only; no Android change.
+
+### 26 Dec 2026 — Club name no longer repeats "Squash club" in the member header
+- Owner reported the desktop member header showing the club name with an extra "Squash club" line beneath it.
+- `MemberPilotTopNav` now renders only the club's own name; the unused `.member-pilot-brand small` style was removed. No destinations, permissions or other header items changed.
+- Checks: `src/test/member-pilot-admin.test.tsx` and `src/test/member-pilot-home-top.test.tsx` (17 pass); signed-in desktop header shows the club name alone. Build OK. Applies to all clubs using the shared member header.

@@ -4,6 +4,7 @@ import App from "./App.tsx";
 import "./index.css";
 import { initDeepLinks } from "@/lib/deep-links";
 import { consumeSessionHandoff } from "@/lib/session-handoff";
+import { initializeDarkDefault } from "@/lib/theme-preference";
 
 void consumeSessionHandoff();
 import { installBlankScreenRecovery } from "@/lib/pwa-recovery";
@@ -32,14 +33,7 @@ if (isStandalone()) markInstalled();
 // Marketing/landing routes force dark via AppRoutes below.
 // One-time migration: clear any previously-saved "light" preference so all
 // existing users start on the new dark default. They can still toggle back.
-if (!localStorage.getItem("theme-dark-default-v2")) {
-  localStorage.removeItem("theme");
-  localStorage.setItem("theme-dark-default-v2", "1");
-}
-const savedTheme = localStorage.getItem("theme");
-if (savedTheme !== "light") {
-  document.documentElement.classList.add("dark");
-}
+document.documentElement.classList.toggle("dark", initializeDarkDefault(localStorage));
 
 // Self-heal white screens caused by a stale cached index.html referencing
 // chunks that no longer exist after a deploy (installed desktop PWAs).

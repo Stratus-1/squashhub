@@ -6,6 +6,7 @@ import { useEventInvitations, useEventReply } from "@/hooks/use-event-invitation
 import { useLeagueWeekAvailability } from "@/hooks/use-league-week-availability";
 import { southernAfricaMinutes, southernAfricaToday, tournamentTakesEntries, type HomeInvitation, type OpenHomeEvent, type OpenHomeTournament } from "@/lib/member-pilot";
 import { ownEventInvitations } from "@/lib/events/dashboard-visibility";
+import { eventAttendanceKey, summariseEventAttendance, type EventAttendanceTarget } from "@/lib/events/attendance-counts";
 import { isCurrentTournament } from "@/lib/tournaments/lifecycle";
 import type { ReminderMatch } from "@/lib/tournaments/booking-reminder";
 
@@ -76,20 +77,45 @@ export function useMemberHome({ clubId, memberId, matches, events, tournaments, 
       if (!open.length) return [];
       const eventIds = open.map((event) => event.id);
       const [days, mine] = await Promise.all([
-        fromExt("club_event_instances").select("event_id, instance_date, status").in("event_id", eventIds).gte("instance_date", today).order("instance_date").then(orThrow<Row[]>),
+        fromExt("club_event_instances").select("id, event_id, instance_date, status").in("event_id", eventIds).gte("instance_date", today).order("instance_date").then(orThrow<Row[]>),
         fromExt("club_event_rsvps").select("event_id").eq("club_member_id", memberId!).in("event_id", eventIds).then(orThrow<Row[]>),
       ]);
       const answered = new Set(mine.map((row) => row.event_id));
       const toCome = (date: string, start: string) => date > today || (date === today && minutes(start) > southernAfricaMinutes());
       return open.filter((event) => !answered.has(event.id)).flatMap((event): OpenHomeEvent[] => {
         const own = days.filter((day) => day.event_id === event.id);
-        const date = own.find((day) => day.status === "scheduled" && toCome(day.instance_date, event.start_time))?.instance_date
+        const nextDay = own.find((day) => day.status === "scheduled" && toCome(day.instance_date, event.start_time));
+        const date = nextDay?.instance_date
           ?? (event.recurrence === "once" && !own.length && toCome(event.start_date, event.start_time) ? event.start_date : null);
-        return date ? [{ id: event.id, title: event.title, description: event.description, date, start_time: event.start_time }] : [];
+        return date ? [{ id: event.id, title: event.title, description: event.description, date, start_time: event.start_time, instance_id: nextDay?.id || null }] : [];
       });
     },
     enabled: events && !!memberId,
   });
+
+  const homeInvitations = ownEventInvitations((invitations.data || []) as HomeInvitation[], memberId);
+  const homeOpenEvents = (openEvents.data || []) as OpenHomeEvent[];
+  const attendanceTargets: EventAttendanceTarget[] = [
+    ...homeInvitations.map((event) => ({ eventId: event.event_id, instanceId: event.instance_id })),
+    ...homeOpenEvents.map((event) => ({ eventId: event.id, instanceId: event.instance_id || null })),
+  ];
+  const attendanceTargetKey = attendanceTargets.map((target) => eventAttendanceKey(target.eventId, target.instanceId)).sort().join(",");
+  const attendance = useQuery({
+    queryKey: ["club-event-rsvp-counts", "member-home", memberId, attendanceTargetKey],
+    queryFn: async () => {
+      const eventIds = ids(attendanceTargets.map((target) => target.eventId));
+      const instanceIds = ids(attendanceTargets.map((target) => target.instanceId));
+      const [seriesRows, instanceRows] = await Promise.all([
+        fromExt("club_event_rsvps").select("event_id, club_member_id, status").in("event_id", eventIds).then(orThrow<Row[]>),
+        instanceIds.length
+          ? fromExt("club_event_instance_rsvps").select("instance_id, club_member_id, status").in("instance_id", instanceIds).then(orThrow<Row[]>)
+          : Promise.resolve([] as Row[]),
+      ]);
+      return summariseEventAttendance(attendanceTargets, seriesRows, instanceRows);
+    },
+    enabled: events && !!memberId && attendanceTargets.length > 0 && !invitations.isLoading && !openEvents.isLoading,
+  });
+  const attendanceFor = (eventId: string, instanceId?: string | null) => attendance.data?.[eventAttendanceKey(eventId, instanceId)];
 
   const openTournaments = useQuery({
     queryKey: ["member-home-open-tournaments", clubId, memberId],
@@ -129,8 +155,14 @@ export function useMemberHome({ clubId, memberId, matches, events, tournaments, 
     clubId, memberId,
     partnerBookings: partnerBookings || [],
     matchInfo,
-    invitations: ownEventInvitations((invitations.data || []) as HomeInvitation[], memberId),
-    openEvents: openEvents.data || [],
+    invitations: homeInvitations.map((event) => {
+      const eventAttendance = event.guest_id ? undefined : attendanceFor(event.event_id, event.instance_id);
+      return eventAttendance ? { ...event, attendance: eventAttendance } : event;
+    }),
+    openEvents: homeOpenEvents.map((event) => {
+      const eventAttendance = attendanceFor(event.id, event.instance_id);
+      return eventAttendance ? { ...event, attendance: eventAttendance } : event;
+    }),
     openTournaments: openTournaments.data || [],
     /** Nothing may be called empty before it has loaded. */
     loading: bookingsLoading || [invitations, openEvents, openTournaments].some((query) => query.isLoading),

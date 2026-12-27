@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useClubContext } from "@/contexts/ClubContext";
+import { useMyClub } from "@/hooks/use-club";
 import { useMemberContext } from "@/contexts/MemberContext";
 import { useCapabilities } from "@/hooks/use-club-capabilities";
 import { useEventInvitations } from "@/hooks/use-event-invitations";
@@ -12,7 +13,10 @@ import { isRiversideMemberPilot, memberAgenda, type HomeInvitation } from "@/lib
 
 /** What the member still has to answer, on any page: the same questions, for the same people, as on the member Home. */
 export function useMyQuestions() {
-  const { club } = useClubContext();
+  // The main address names no club: then it is the member's own.
+  const { club: contextClub } = useClubContext();
+  const { data: myClub } = useMyClub();
+  const club = contextClub || myClub?.club;
   const { activeMember, linkedMembers } = useMemberContext();
   const gate = useMemberAccessGate();
   const applicant = usePendingApplicant();

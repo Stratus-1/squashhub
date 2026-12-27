@@ -63,7 +63,7 @@ export function MemberInvitePopup({ due, onAnswer, onLater }: {
           <div className="member-pilot-card">
             <div>
               <Dialog.Title asChild><h2 ref={heading} tabIndex={-1}>You’re invited</h2></Dialog.Title>
-              <p>{done ? "Thank you" : "Please let the club know"}</p>
+              <p>{done ? "Thank you" : waiting.length > 1 ? `${waiting.length} invitations to answer` : "Please let the club know"}</p>
             </div>
             <Dialog.Close className="member-pilot-shut" aria-label="Answer later"><X aria-hidden /></Dialog.Close>
           </div>

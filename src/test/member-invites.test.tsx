@@ -130,6 +130,17 @@ describe("The invitation pop-up", () => {
     expect(screen.getByRole("status")).toHaveTextContent("You’re going");
   });
 
+  it("counts down what is still to answer", async () => {
+    await visit([event(), event({ event_id: "e2", instance_id: "i2", title: "Club night" }), event({ event_id: "e3", instance_id: "i3", title: "Away day" })]);
+    expect(screen.getByText("3 invitations to answer")).toBeVisible();
+    await press("Yes: Club night");
+    expect(screen.getByText("2 invitations to answer")).toBeVisible();
+    await press("No: Socials");
+    expect(screen.getByText("Please let the club know")).toBeVisible();
+    await press("Yes: Away day");
+    expect(screen.getByText("Thank you")).toBeVisible();
+  });
+
   it("keeps the question when the answer was not saved", async () => {
     await visit();
     db.replyFails = true;

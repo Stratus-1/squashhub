@@ -1160,7 +1160,10 @@ body:has(.admin-contrast) [role="dialog"] {
 .member-pilot-invites-shade, .member-pilot-invites { z-index: 50; }
 .member-pilot-invites > .member-pilot-card { grid-template-columns: minmax(0,1fr) auto; }
 .member-pilot-invites > .member-pilot-card > :first-child, .member-pilot-invites > .member-pilot-card > :first-child > :first-child { width: auto; height: auto; }
-.member-pilot-invites > ul { margin: 0; padding: 0 18px; list-style: none; }
+/* With many invitations only the list scrolls: the cross and Answer later stay in reach. */
+.member-pilot-invites { display: flex; flex-direction: column; max-height: 80dvh; overflow: hidden; }
+.member-pilot-invites > * { flex: none; }
+.member-pilot-invites > ul { flex: 0 1 auto; min-height: 0; margin: 0; padding: 0 18px; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
 .member-pilot-invites li { display: grid; gap: 2px; padding: 16px 0; border-top: 1px solid hsl(var(--border)); line-height: 1.35; overflow-wrap: anywhere; }
 .member-pilot-invites li:first-child { border-top: 0; }
 .member-pilot-invites li > strong { font-size: 1.2rem; line-height: 1.2; }

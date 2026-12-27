@@ -17,6 +17,7 @@ import { UpcomingFixturesTab } from "@/components/league-games/UpcomingFixturesT
 import { StandingsTab } from "@/components/league-games/StandingsTab";
 import { IndividualStandingsTab } from "@/components/league-games/IndividualStandingsTab";
 import { FillUpLeaguesTab } from "@/components/league-games/FillUpLeaguesTab";
+import { LeagueQuestion } from "@/components/LeagueQuestion";
 import { FixturesTab } from "@/components/league-games/FixturesTab";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -430,6 +431,7 @@ export default function LeagueGames() {
       </div>
 
       {!md && <BackToDashboard />}
+      {!md && <LeagueQuestion />}
     </div>
   );
 }

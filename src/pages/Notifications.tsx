@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { getNotificationNavigation, prioritizeMonthlySetupReminders } from "@/lib/notification-navigation";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { askFromMessage } from "@/hooks/use-member-invites";
 import { useMemberContext } from "@/contexts/MemberContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
@@ -377,6 +378,7 @@ export default function Notifications() {
                       {navigation.canNavigate ? (
                         <Button
                           onClick={() => {
+                            askFromMessage(notif);
                             openTarget(navigation.targetUrl);
                           }}
                         >

@@ -1,16 +1,20 @@
 import { notSaved } from "@/lib/friendly-error";
 import type { ReactNode } from "react";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
+import { LeagueQuestion } from "@/components/LeagueQuestion";
+import { askFromMessage } from "@/hooks/use-member-invites";
 import { useLeagueWeekAvailability } from "@/hooks/use-league-week-availability";
 
 // Sunday 27 December: the league week runs from Wednesday 23 to Tuesday 29.
 const NOW = "2026-12-27T10:00:00Z", THIS = "2026-12-23", NEXT = "2026-12-30";
-const db = vi.hoisted(() => ({ roster: 1, upcoming: 1, any: 1, messages: [] as string[], yes: [] as string[], no: [] as string[], fails: false, gamesFail: false, read: [] as string[], saved: [] as unknown[] }));
+const db = vi.hoisted(() => ({ roster: 1, upcoming: 1, any: 1, messages: [] as string[], yes: [] as string[], no: [] as string[], fails: false, gamesFail: false, leaguesFail: false, own: "me", blocked: false, read: [] as string[], saved: [] as unknown[] }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/contexts/MemberContext", () => ({ useMemberContext: () => ({ activeMember: { id: "me" } }) }));
-vi.mock("@/contexts/ClubContext", () => ({ useClubContext: () => ({ club: { id: "club", league_week_start_dow: 3 } }) }));
+vi.mock("@/contexts/MemberContext", () => ({ useMemberContext: () => ({ activeMember: { id: "me" }, linkedMembers: [{ id: db.own }] }) }));
+vi.mock("@/hooks/use-member-access-gate", () => ({ useMemberAccessGate: () => ({ suspended: db.blocked, blocks: ["league"] }) }));
+vi.mock("@/contexts/ClubContext", () => ({ useClubContext: () => ({ club: { id: "club", tenant_type: "club", league_week_start_dow: 3 } }) }));
 vi.mock("@/integrations/supabase/client", () => {
   const from = (table: string) => {
     let update = false, scheduled = false, week = "";
@@ -22,7 +26,7 @@ vi.mock("@/integrations/supabase/client", () => {
       if (table === "league_week_unavailability") return weeks(db.no);
       if (table === "platform_league_fixtures") return db.gamesFail ? { count: null, error: new Error("offline") } : { count: scheduled ? db.upcoming : db.any, error: null };
       if (table === "member_league_registrations") return { count: db.roster, error: null };
-      if (table === "leagues") return { data: [{ association_id: "a" }], error: null };
+      if (table === "leagues") return db.leaguesFail ? { data: null, error: new Error("offline") } : { data: [{ association_id: "a" }], error: null };
       return { data: [{ id: "a", platform_association_id: "p" }], count: 0, error: null };
     };
     const query: object = new Proxy({}, { get: (_, name) => {
@@ -37,7 +41,7 @@ vi.mock("@/integrations/supabase/client", () => {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(NOW));
-  Object.assign(db, { roster: 1, upcoming: 1, any: 1, messages: [], yes: [], no: [], fails: false, gamesFail: false, read: [], saved: [] });
+  Object.assign(db, { roster: 1, upcoming: 1, any: 1, messages: [], yes: [], no: [], fails: false, gamesFail: false, leaguesFail: false, own: "me", blocked: false, read: [], saved: [] });
 });
 afterEach(() => vi.useRealTimers());
 
@@ -72,6 +76,8 @@ it("stops asking once this week's games are over, but follows the message when t
 it("does not ask about this week while its games are not known", async () => {
   Object.assign(db, { gamesFail: true, messages: [THIS] });
   expect(asked(await open())).toEqual([]);
+  Object.assign(db, { gamesFail: false, leaguesFail: true });
+  expect(asked(await open())).toEqual([]);
 });
 
 it("does not ask someone who plays no league", async () => {
@@ -100,4 +106,33 @@ it("words a lost connection for people, on every browser", () => {
   for (const message of ["TypeError: Failed to fetch", "Load failed", "NetworkError when attempting to fetch resource."]) expect(notSaved({ message }, "")).toMatch(/^Could not reach the server/);
   expect(notSaved({ message: "The week has passed" }, "")).toBe("The week has passed");
   expect(notSaved(null, "Please try again.")).toBe("Please try again.");
+});
+
+it("asks on the League page too, where the club's message opens, but only the member themself", async () => {
+  const page = async () => {
+    cleanup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter><LeagueQuestion /></MemoryRouter></QueryClientProvider>);
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    await act(() => new Promise((done) => setTimeout(done, 700)));
+  };
+  Object.assign(db, { upcoming: 0, any: 0, messages: [NEXT] });
+  await page();
+  fireEvent.click(screen.getByText("Answer later"));
+  await page();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  askFromMessage({ type: "league_availability", club_member_id: "me", data: { week_start_date: NEXT } });
+  await page();
+  fireEvent.click(screen.getByRole("button", { name: "Yes: League next week: can you play?" }));
+  await waitFor(() => expect(db.saved).toEqual([{ _club_member_id: "me", _week_start_date: NEXT, _response: "available" }]));
+  askFromMessage({ type: "league_availability", club_member_id: "me", data: { week_start_date: NEXT } });
+  db.own = "someone else";
+  await page();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  Object.assign(db, { own: "me", blocked: true });
+  await page();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  db.blocked = false;
+  await page();
+  expect(screen.getByRole("dialog")).toBeVisible();
 });

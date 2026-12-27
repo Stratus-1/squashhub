@@ -15,7 +15,12 @@ import type { HomeInvitation, MemberAgendaItem } from "@/lib/member-pilot";
 /** Closed without an answer, and in which opening of the app. Only an answer ends the question, so this is not saved. */
 const postponed = new Map<string, number>();
 
-/** What the member still has to answer, for the pop-up on Home. Answers go through the same server functions as the event, tournament and league pages. */
+/** Tapping the club's message about a league week asks again, also after Answer later: it opens the League page, where LeagueQuestion asks. */
+export const askFromMessage = (message: { type?: string | null; club_member_id?: string | null; data?: unknown }) => {
+  if (message.type === "league_availability") postponed.delete(`${message.club_member_id}:league:${(message.data as { week_start_date?: string } | null)?.week_start_date}`);
+};
+
+/** What the member still has to answer, for the pop-up on Home and, for league, on the League page. Answers go through the same server functions as the event, tournament and league pages. */
 export function useMemberInvites({ clubId, memberId, events, tournaments, league, games = [] }: {
   clubId: string; memberId: string | null;
   /** From useMemberHome. Empty when this member may not answer. */

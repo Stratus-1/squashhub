@@ -52,7 +52,7 @@ export function useLeagueWeekAvailability(enabled = true) {
     queryKey: ["lwa-eligible", clubId, memberId],
     enabled: enabled && !!clubId && !!memberId,
     queryFn: async () => {
-      const [{ count: regCount }, { count: affCount }] = await Promise.all([
+      const [regs, affs] = await Promise.all([
         fromExt("member_league_registrations")
           .select("club_member_id", { count: "exact", head: true })
           .eq("club_member_id", memberId!),
@@ -61,7 +61,8 @@ export function useLeagueWeekAvailability(enabled = true) {
           .eq("club_member_id", memberId!)
           .eq("active", true),
       ]);
-      return (regCount ?? 0) > 0 || (affCount ?? 0) > 0;
+      if (regs.error || affs.error) throw regs.error || affs.error;
+      return (regs.count ?? 0) > 0 || (affs.count ?? 0) > 0;
     },
   });
 
@@ -76,16 +77,18 @@ export function useLeagueWeekAvailability(enabled = true) {
     enabled: enabled && !!clubId,
     queryFn: async () => {
       const none = { upcoming: false, any: false };
-      const { data: leagues } = await fromExt("leagues")
+      const { data: leagues, error } = await fromExt("leagues")
         .select("association_id")
         .eq("club_id", clubId!);
+      if (error) throw error;
       const assocIds = Array.from(
         new Set(((leagues || []) as any[]).map((l) => l.association_id).filter(Boolean)),
       ) as string[];
       if (assocIds.length === 0) return none;
-      const { data: assocRows } = await fromExt("league_associations")
+      const { data: assocRows, error: assocError } = await fromExt("league_associations")
         .select("id, platform_association_id")
         .in("id", assocIds);
+      if (assocError) throw assocError;
       const platformIds = Array.from(
         new Set(((assocRows || []) as any[]).map((a) => a.platform_association_id || a.id)),
       ) as string[];
@@ -162,7 +165,7 @@ export function useLeagueWeekAvailability(enabled = true) {
   });
   return {
     asked, status: answers?.[weekStartStr] ?? null, weekStartStr, weekEndStr, respond,
-    /** For the member Home. Empty until the answers are known. */
+    /** For MemberInvitePopup and the Home lists. Empty until the answers are known. */
     weeks: answers ? [
       week(weekStartStr, true, asked || (!!fixtures && !fixtures.any && messaged.includes(weekStartStr))),
       week(nextStartStr, false, messaged.includes(nextStartStr)),

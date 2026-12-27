@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { AtTheClub, ComingUp } from "@/components/MemberHomeLists";
-import { HomeNotice, MemberHomeNotices, MoreHomeNotices } from "@/components/MemberHomeNotices";
 import type { MemberHomeData } from "@/hooks/use-member-home";
 import { HOME_PLACEHOLDERS, memberAgenda, tournamentTakesEntries, type HomeInvitation, type OpenHomeTournament } from "@/lib/member-pilot";
 
@@ -149,9 +148,4 @@ describe("Coming up for you and At the club", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(7);
   });
 
-  it("does not repeat below the courts a notice that a list already shows", () => {
-    show(<MemberHomeNotices memberId="me">{[1, 2, 3, 4].map((n) => <HomeNotice key={n} id={`n${n}`} priority={n} title={`Notice ${n}`} listedBelow={n === 4} />)}<MoreHomeNotices /></MemberHomeNotices>);
-    expect(screen.getByText("1 more notice")).toBeInTheDocument();
-    expect(screen.queryByText("Notice 4")).toBeNull();
-  });
 });

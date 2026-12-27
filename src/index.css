@@ -1156,6 +1156,35 @@ body:has(.admin-contrast) [role="dialog"] {
   .member-pilot-sheet { top: 92px; right: max(16px, calc(50% - 524px)); bottom: auto; left: auto; width: 350px; max-height: calc(100dvh - 108px); border-radius: 12px; animation-name: member-pilot-sheet-down; }
 }
 @media (prefers-reduced-motion: reduce) { .member-pilot-sheet { animation: none; } }
+/* The invitation pop-up: the same sheet, but as high as every other dialog, so the last one opened is on top. */
+.member-pilot-invites-shade, .member-pilot-invites { z-index: 50; }
+.member-pilot-invites > .member-pilot-card { grid-template-columns: minmax(0,1fr) auto; }
+.member-pilot-invites > .member-pilot-card > :first-child, .member-pilot-invites > .member-pilot-card > :first-child > :first-child { width: auto; height: auto; }
+/* With many invitations only the list scrolls: the cross and Answer later stay in reach. */
+.member-pilot-invites { display: flex; flex-direction: column; max-height: 80dvh; overflow: hidden; }
+.member-pilot-invites > * { flex: none; }
+.member-pilot-invites > ul { flex: 0 1 auto; min-height: 0; margin: 0; padding: 0 18px; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
+.member-pilot-invites li { display: grid; gap: 2px; padding: 16px 0; border-top: 1px solid hsl(var(--border)); line-height: 1.35; overflow-wrap: anywhere; }
+.member-pilot-invites li:first-child { border-top: 0; }
+.member-pilot-invites li > strong { font-size: 1.2rem; line-height: 1.2; }
+.member-pilot-invites li > b { font-weight: 600; }
+.member-pilot-invites li > span { color: hsl(var(--muted-foreground)); font-size: .95rem; }
+.member-pilot-invites li > div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.member-pilot-invites li button { min-height: 50px; padding: 0 10px; border: 1px solid hsl(var(--foreground) / .35); border-radius: 8px; font-weight: 600; }
+.member-pilot-invites li button.is-yes { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); border-color: hsl(var(--primary)); }
+.member-pilot-invites button:disabled { opacity: .5; }
+.member-pilot-invites li > p { display: flex; align-items: center; gap: 8px; min-height: 50px; margin: 12px 0 0; font-weight: 600; }
+.member-pilot-invites li > p > svg { width: 22px; height: 22px; color: hsl(var(--primary)); }
+.member-pilot-invites-later { display: block; box-sizing: content-box; width: 100%; min-height: 52px; padding: 0 0 env(safe-area-inset-bottom, 0px); color: hsl(var(--muted-foreground)); border-top: 1px solid hsl(var(--border)); font-weight: 600; }
+.member-pilot-invites button:focus-visible { outline: 3px solid hsl(var(--ring)); outline-offset: -3px; }
+/* On a computer it floats over the courts, which have the colour of its top: so there it is one plain card with an edge. */
+@media (min-width: 768px) {
+  .member-pilot-invites-shade { background: rgb(8 18 23 / .65); }
+  .member-pilot-invites { inset: 0; width: 440px; height: fit-content; margin: auto; border: 1px solid hsl(var(--foreground) / .25); box-shadow: 0 24px 70px rgb(0 0 0 / .5); }
+  .member-pilot-invites > .member-pilot-card { color: hsl(var(--popover-foreground)); background: none; border-bottom: 1px solid hsl(var(--border)); }
+  .member-pilot-invites > .member-pilot-card p { color: hsl(var(--muted-foreground)); }
+  .member-pilot-invites .member-pilot-shut:hover { background: hsl(var(--secondary)); }
+}
 @media (max-width: 379px) { .member-pilot-bar > div { gap: 6px; } .member-pilot-me > button { width: 42px; } .member-pilot-bar h1 { font-size: 15px; } }
 /* A narrow computer window or a tablet: the words matter more than their icons. */
 @media (max-width: 1099px) {
@@ -1296,14 +1325,14 @@ html:has(.member-pilot-home), body:has(.member-pilot-home) { background-color: h
 .member-pilot-home .member-pilot-when > div:first-child > span { font-weight: 600; }
 .member-pilot-home .member-pilot-courts { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 10px; }
 .member-pilot-home .member-pilot-court-art { max-height: none; }
-.member-pilot-home .member-pilot-court-art * { transition: fill .3s, stroke .3s, opacity .3s; }
+.member-pilot-home .member-pilot-court-art * { transition: fill .3s, stroke .3s, opacity .3s, transform .45s ease-out; }
 .member-pilot-home .member-pilot-court > span { display: block; padding: 3px 2px 0; font-size: 16px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .member-pilot-home .member-pilot-court:is(.is-free,.is-own) > span { color: hsl(var(--member-pilot-ivory)); font-weight: 700; }
 .member-pilot-home .member-pilot-court:is(.is-free,.is-own) .member-pilot-court-art { box-shadow: 0 0 26px hsl(42 100% 89% / .32); filter: none; }
 .member-pilot-home .member-pilot-court.is-own .member-pilot-court-art { outline: 3px solid hsl(var(--member-pilot-action)); outline-offset: 2px; }
 .member-pilot-home .member-pilot-court:is(.is-closed,.is-checking) .member-pilot-court-art { opacity: .6; }
 .member-pilot-home .member-pilot-court-art text { font-size: 27px; }
-.court-player { color: hsl(var(--member-pilot-booked-players)); transition: transform .45s ease-out; }
+.court-player { color: hsl(var(--member-pilot-booked-players)); }
 .court-player.b { opacity: .75; }
 .is-own .court-player { color: hsl(var(--member-pilot-navy)); }
 .court-player.a { transform: translate(62px,106px) scale(.82); }

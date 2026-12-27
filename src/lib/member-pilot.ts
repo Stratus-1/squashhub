@@ -108,7 +108,7 @@ export function tournamentTakesEntries(champ: OpenHomeTournament, now = new Date
   return !(champ.registration_closes_at && now > new Date(champ.registration_closes_at));
 }
 
-const shortDay = (date: string) => new Date(date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Africa/Johannesburg" }).replace(",", "");
+export const shortDay = (date: string) => new Date(date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Africa/Johannesburg" }).replace(",", "");
 
 export const tournamentRow = (champ: OpenHomeTournament, today: string): MemberAgendaItem => ({
   // One that has already begun counts as today's.

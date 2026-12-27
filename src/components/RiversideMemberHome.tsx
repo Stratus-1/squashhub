@@ -4,10 +4,13 @@ import { Link } from "react-router-dom";
 import { format, parseISO } from "date-fns";
 import { MemberCourtStage } from "@/components/MemberCourtStage";
 import { HomeNotice, MemberHomeNotices, MoreHomeNotices } from "@/components/MemberHomeNotices";
+import { MemberInvitePopup } from "@/components/MemberInvitePopup";
 import { MemberHomeAccount } from "@/components/MemberHomeAccount";
 import { AtTheClub, ComingUp } from "@/components/MemberHomeLists";
 import { useMemberAccessGate } from "@/hooks/use-member-access-gate";
 import { useMemberHome, type MemberHomeData } from "@/hooks/use-member-home";
+import { useMemberInvites } from "@/hooks/use-member-invites";
+import { useMemberContext } from "@/contexts/MemberContext";
 import { inDateOrder, memberAgenda, southernAfricaToday } from "@/lib/member-pilot";
 import { matchesNeedingBooking, type ReminderMatch } from "@/lib/tournaments/booking-reminder";
 import { isMatchTerminal, isParticipant, isUnscheduled } from "@/lib/tournaments/self-schedule";
@@ -53,22 +56,15 @@ export function RiversideMemberHome({
       };
     }),
   ]);
-  const nextGame = games[0];
   const beforeCourts = <>
     {notices}
-    {(needCourt.length > 0 || nextGame) && <section aria-label="Upcoming game actions">
+    {needCourt.length > 0 && <section aria-label="Upcoming game actions">
       {needCourt.map((match) => (
         <HomeNotice key={match.id} id={`court-needed:${match.id}:${match.play_by ?? ""}`} priority={4} title="Tournament game · court booking needed"
           detail={match.play_by ? `Play by ${format(parseISO(String(match.play_by)), "EEE d MMM")}` : "Please arrange your court booking"}>
           <Link className="is-yes" to={match.champ_id ? `/club-champs/${match.champ_id}` : "/tournaments"}>Book a court</Link>
         </HomeNotice>
       ))}
-      {nextGame && (
-        <HomeNotice key={nextGame.id} id={`game:${nextGame.id}:${nextGame.date}`} priority={6} listedBelow title={nextGame.title}
-          detail={`${format(parseISO(nextGame.date), "EEE d MMM")}, ${nextGame.subtitle}`}>
-          <Link to={nextGame.to}>Open</Link>
-        </HomeNotice>
-      )}
     </section>}
   </>;
   return (
@@ -106,5 +102,15 @@ export function RiversideMemberHomeLive({ leaguesEnabled, answersEnabled, ...hom
     events: answersEnabled && home.eventsEnabled !== false, tournaments: answersEnabled && !!home.tournamentsEnabled, leagues: answersEnabled && leaguesEnabled,
   });
   const gate = useMemberAccessGate();
-  return <RiversideMemberHome {...home} readOnly={home.readOnly || (gate.suspended && gate.blocks.includes("events"))} data={data} />;
+  const eventsBlocked = gate.suspended && gate.blocks.includes("events");
+  // Only your own invitations and your family's: an administrator looking at someone's Home can't answer for them.
+  const { linkedMembers } = useMemberContext();
+  const mine = answersEnabled && linkedMembers.some((member) => member.id === home.memberId);
+  const invites = useMemberInvites({
+    clubId: home.clubId, memberId: home.memberId, events: mine && !eventsBlocked ? data.invitations : [], tournaments: mine && !gate.suspended && !!home.tournamentsEnabled,
+  });
+  return <>
+    <RiversideMemberHome {...home} readOnly={home.readOnly || eventsBlocked} data={data} />
+    <MemberInvitePopup key={home.memberId} due={invites.due} onAnswer={invites.answer} onLater={invites.later} />
+  </>;
 }

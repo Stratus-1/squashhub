@@ -144,3 +144,19 @@ it("keeps a newer order on screen when the one before it could not be saved", as
   expect(result.current.prefs).toEqual(last);
   expect(state.saved).toEqual(last);
 });
+
+it("goes back to the last order that was saved when the one after it could not be", async () => {
+  const { result } = open();
+  await waitFor(() => expect(result.current.save.isPending).toBe(false));
+  let lost = (_: Error) => {};
+  state.saves = [Promise.resolve(), new Promise((_, fail) => { lost = fail; })];
+  const last = { groups: { sections: ["agenda"] }, hidden: [] };
+  let first: Promise<unknown>, second: Promise<unknown>;
+  act(() => { first = result.current.save.mutateAsync(mine); second = result.current.save.mutateAsync(last).catch((error: Error) => error.message); });
+  await act(async () => { await first; });
+  expect(result.current.prefs).toEqual(last);
+  state.fails = true; // the connection is gone, so the order can't be loaded either
+  lost(new Error("offline"));
+  await act(async () => { expect(await second).toBe("offline"); });
+  await waitFor(() => expect(result.current.prefs).toEqual(mine));
+});

@@ -5,13 +5,13 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { useMenuPrefs } from "@/hooks/use-menu-prefs";
 import { EMPTY_PREFS } from "@/lib/menu-order";
 
-const state = vi.hoisted(() => ({ saved: null as unknown, fails: false, wait: Promise.resolve() as Promise<void> }));
+const state = vi.hoisted(() => ({ saved: null as unknown, fails: false, wait: Promise.resolve() as Promise<void>, saves: [] as Promise<void>[] }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "login" } }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => {
   const query = {
     select: () => query, eq: () => query,
     maybeSingle: async () => { await state.wait; return state.fails ? { data: null, error: new Error("offline") } : { data: state.saved && { item_order: state.saved }, error: null }; },
-    upsert: async (row: { item_order: unknown }) => { await state.wait; if (state.fails) return { error: new Error("offline") }; state.saved = row.item_order; return { error: null }; },
+    upsert: async (row: { item_order: unknown }) => { await (state.saves.shift() ?? state.wait); if (state.fails) return { error: new Error("offline") }; state.saved = row.item_order; return { error: null }; },
   };
   return query;
 } } }));
@@ -21,7 +21,7 @@ const open = (club = "club") => {
   return renderHook(() => useMenuPrefs("member-home", club), { wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
 };
 const mine = { groups: { sections: ["account", "courts"] }, hidden: ["club"] };
-beforeEach(() => { localStorage.clear(); state.saved = null; state.fails = false; state.wait = Promise.resolve(); });
+beforeEach(() => { localStorage.clear(); state.saved = null; state.fails = false; state.wait = Promise.resolve(); state.saves = []; });
 
 it("opens in the last known order while the saved one loads, for this club only", async () => {
   const first = open();
@@ -97,4 +97,50 @@ it("says that saving failed without waiting for the old order to load again", as
   arrive();
   await act(async () => { expect(await failed).toBe("offline"); });
   await waitFor(() => expect(result.current.prefs).toEqual(mine));
+});
+
+it("does not let an old order that arrives late replace the new one on this device", async () => {
+  const old = { groups: { sections: ["courts"] }, hidden: [] };
+  state.saved = old;
+  let arrive = () => {};
+  state.wait = new Promise((done) => { arrive = done; });
+  const { result } = open();
+  state.saves = [Promise.resolve()];
+  await act(async () => { await result.current.save.mutateAsync(mine); });
+  state.saved = old; // what the server still had when that list was asked for
+  await act(async () => { arrive(); await new Promise((done) => setTimeout(done, 20)); });
+  expect(result.current.prefs).toEqual(mine);
+  state.wait = new Promise(() => {});
+  expect(open().result.current.prefs).toEqual(mine);
+});
+
+it("saves quick changes one after the other, so the last one stays", async () => {
+  const { result } = open();
+  await waitFor(() => expect(result.current.save.isPending).toBe(false));
+  const last = { groups: { sections: ["agenda"] }, hidden: [] };
+  let slow = () => {};
+  state.saves = [new Promise((done) => { slow = done; }), Promise.resolve()];
+  let both: Promise<unknown>;
+  act(() => { both = Promise.all([result.current.save.mutateAsync(mine), result.current.save.mutateAsync(last)]); });
+  await waitFor(() => expect(result.current.prefs).toEqual(last));
+  await act(async () => { await new Promise((done) => setTimeout(done, 20)); });
+  expect(state.saved).toBeNull(); // the second waits for the first
+  slow();
+  await act(async () => { await both; });
+  expect(state.saved).toEqual(last);
+  expect(result.current.prefs).toEqual(last);
+});
+
+it("keeps a newer order on screen when the one before it could not be saved", async () => {
+  const { result } = open();
+  const last = { groups: { sections: ["agenda"] }, hidden: [] };
+  state.saves = [Promise.reject(new Error("offline")), Promise.resolve()];
+  const seen: unknown[] = [];
+  let first: Promise<unknown>, second: Promise<unknown>;
+  act(() => { first = result.current.save.mutateAsync(mine).catch((error: Error) => error.message); second = result.current.save.mutateAsync(last); });
+  await waitFor(() => expect(result.current.prefs).toEqual(last));
+  await act(async () => { seen.push(await first); seen.push(result.current.prefs); await second; });
+  expect(seen).toEqual(["offline", last]);
+  expect(result.current.prefs).toEqual(last);
+  expect(state.saved).toEqual(last);
 });

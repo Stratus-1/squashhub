@@ -27,3 +27,5 @@
 - Event editing diffs the checklist against the saved non-left invitations: new ticks are inserted, unticked members are removed only through organiser/admin-checked `event_invitations_remove` (series row plus today-and-later event days; past days kept), using pure `invitationsToRemove`. Why: an edit must be able to shrink the invited group without touching past attendance or letting members remove others.
 
 - One-date event court releases use the locked organiser/club-admin/platform-admin RPC and occurrence release IDs; series rebooking and revival must respect those IDs. Why: releasing a court must not change future weeks, attendance or reclaim a member’s freed slot.
+
+- In the member design only a question may pop up: `MemberInvitePopup` on Home asks at every opening of the app (`useAppOpening`) until each invitation has a yes or a no, and closing it only postpones; messages go to the bell only. Why: organisers need an answer, and pop-ups that ask nothing buried the ones that do.

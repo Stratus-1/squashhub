@@ -16,10 +16,12 @@ import { cn } from "@/lib/utils";
  *  - Add a new prompt as a <HomeNotice>, never as a card or banner of its own.
  *  - Ask first whether a member needs it now. If not, it belongs below the courts or on another screen.
  *  - Tools for administrators do not belong here.
+ *  - An invitation does not belong here either: MemberInvitePopup asks for the answer, and At the club keeps it.
+ *  - Nor does what Coming up for you already says, such as the next game.
  */
 export const MAX_HOME_NOTICES = 2;
 
-type Entry = { id: string; priority: number; listedBelow: boolean };
+type Entry = { id: string; priority: number };
 type Notices = {
   register: (entry: Entry) => () => void;
   isOnTop: (id: string) => boolean;
@@ -58,7 +60,7 @@ export function MemberHomeNotices({ memberId, children }: { memberId: string | n
         setHiddenNow((count) => count + 1);
         try { localStorage.setItem(storageKey(memberId), JSON.stringify(next)); } catch { /* hidden for this visit only */ }
       },
-      waiting: entries.filter((entry) => !entry.listedBelow && !top.includes(entry.id)).length,
+      waiting: entries.filter((entry) => !top.includes(entry.id)).length,
       drawer,
       setDrawer,
     };
@@ -82,18 +84,17 @@ export function MoreHomeNotices() {
 /**
  * One notice. `id` says what it is about: a hidden notice stays hidden until its id changes, so put in it
  * whatever should bring the notice back (a new date, a new note). Lower `priority` comes first.
- * `children` are its buttons, two at most. `listedBelow`: Coming up or At the club shows it too, so when it is
- * hidden or does not fit it is left to that list.
+ * `children` are its buttons, two at most.
  */
-export function HomeNotice({ id, priority, title, detail, to, problem = false, listedBelow = false, children }: {
-  id: string; priority: number; title: string; detail?: string; to?: string; problem?: boolean; listedBelow?: boolean; children?: ReactNode;
+export function HomeNotice({ id, priority, title, detail, to, problem = false, children }: {
+  id: string; priority: number; title: string; detail?: string; to?: string; problem?: boolean; children?: ReactNode;
 }) {
   const notices = useContext(NoticesContext);
   const register = notices?.register;
   const [open, setOpen] = useState(false);
   // `register` only sets state, so any version of it does.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useLayoutEffect(() => register?.({ id, priority, listedBelow }), [id, priority, listedBelow]);
+  useLayoutEffect(() => register?.({ id, priority }), [id, priority]);
 
   const onTop = !notices || notices.isOnTop(id);
   const words = <><strong>{title}</strong>{detail && <span>{detail}</span>}</>;
@@ -105,6 +106,5 @@ export function HomeNotice({ id, priority, title, detail, to, problem = false, l
     </div>
   );
   if (onTop) return row;
-  if (listedBelow) return null;
   return notices.drawer ? createPortal(row, notices.drawer) : null;
 }

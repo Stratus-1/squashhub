@@ -1156,6 +1156,25 @@ body:has(.admin-contrast) [role="dialog"] {
   .member-pilot-sheet { top: 92px; right: max(16px, calc(50% - 524px)); bottom: auto; left: auto; width: 350px; max-height: calc(100dvh - 108px); border-radius: 12px; animation-name: member-pilot-sheet-down; }
 }
 @media (prefers-reduced-motion: reduce) { .member-pilot-sheet { animation: none; } }
+/* The invitation pop-up: the same sheet, but as high as every other dialog, so the last one opened is on top. */
+.member-pilot-invites-shade, .member-pilot-invites { z-index: 50; }
+.member-pilot-invites > .member-pilot-card { grid-template-columns: minmax(0,1fr) auto; }
+.member-pilot-invites > .member-pilot-card > :first-child, .member-pilot-invites > .member-pilot-card > :first-child > :first-child { width: auto; height: auto; }
+.member-pilot-invites > ul { margin: 0; padding: 0 18px; list-style: none; }
+.member-pilot-invites li { display: grid; gap: 2px; padding: 16px 0; border-top: 1px solid hsl(var(--border)); line-height: 1.35; overflow-wrap: anywhere; }
+.member-pilot-invites li:first-child { border-top: 0; }
+.member-pilot-invites li > strong { font-size: 1.2rem; line-height: 1.2; }
+.member-pilot-invites li > b { font-weight: 600; }
+.member-pilot-invites li > span { color: hsl(var(--muted-foreground)); font-size: .95rem; }
+.member-pilot-invites li > div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.member-pilot-invites li button { min-height: 50px; padding: 0 10px; border: 1px solid hsl(var(--foreground) / .35); border-radius: 8px; font-weight: 600; }
+.member-pilot-invites li button.is-yes { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); border-color: hsl(var(--primary)); }
+.member-pilot-invites button:disabled { opacity: .5; }
+.member-pilot-invites li > p { display: flex; align-items: center; gap: 8px; min-height: 50px; margin: 12px 0 0; font-weight: 600; }
+.member-pilot-invites li > p > svg { width: 22px; height: 22px; color: hsl(var(--primary)); }
+.member-pilot-invites-later { display: block; box-sizing: content-box; width: 100%; min-height: 52px; padding: 0 0 env(safe-area-inset-bottom, 0px); color: hsl(var(--muted-foreground)); border-top: 1px solid hsl(var(--border)); font-weight: 600; }
+.member-pilot-invites button:focus-visible { outline: 3px solid hsl(var(--ring)); outline-offset: -3px; }
+@media (min-width: 768px) { .member-pilot-invites { inset: 0; width: 440px; height: fit-content; margin: auto; } }
 @media (max-width: 379px) { .member-pilot-bar > div { gap: 6px; } .member-pilot-me > button { width: 42px; } .member-pilot-bar h1 { font-size: 15px; } }
 /* A narrow computer window or a tablet: the words matter more than their icons. */
 @media (max-width: 1099px) {

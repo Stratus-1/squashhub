@@ -5,13 +5,12 @@ import { Button } from "@/components/ui/button";
 import { useMemberContext } from "@/contexts/MemberContext";
 import { useClubContext } from "@/contexts/ClubContext";
 import { useEventInvitations, useEventReply } from "@/hooks/use-event-invitations";
-import { HomeNotice } from "@/components/MemberHomeNotices";
 import { format } from "date-fns";
 import { dashboardAttendanceDue, eventReplyPresentation, ownEventInvitations } from "@/lib/events/dashboard-visibility";
 import { useEffect, useRef, useState } from "react";
 
-export function PlayerEventInvitations({ memberId, eventId, instanceId, awayOnly = false, dashboard = false, slim = false, onResolved }: {
-  memberId?: string | null; eventId?: string; instanceId?: string | null; awayOnly?: boolean; dashboard?: boolean; /** As short notices, for the member Home. */ slim?: boolean; onResolved?: () => void;
+export function PlayerEventInvitations({ memberId, eventId, instanceId, awayOnly = false, dashboard = false, onResolved }: {
+  memberId?: string | null; eventId?: string; instanceId?: string | null; awayOnly?: boolean; dashboard?: boolean; onResolved?: () => void;
 }) {
   const { activeMember } = useMemberContext();
   const { club } = useClubContext();
@@ -45,19 +44,6 @@ export function PlayerEventInvitations({ memberId, eventId, instanceId, awayOnly
   if (isLoading) return eventId ? <p className="text-xs text-muted-foreground">Loading your invitation…</p> : null;
   if (!invitations.length) return eventId ? <p className="text-xs text-muted-foreground">No upcoming invitation for your selected profile.</p> : null;
   const eventPath = (i: (typeof invitations)[number]) => `/events/${i.event_id}?member=${selectedId}${i.instance_id ? `&instance=${i.instance_id}` : ""}`;
-  if (slim) return <div data-testid="player-event-invitations">
-    {invitations.map(i => {
-      const answer = (status: string) => reply({ event_id: i.event_id, instance_id: i.instance_id, status });
-      const id = `${i.event_id}:${i.instance_id}:${i.invitation_member_id}:${i.guest_id || "member"}`;
-      return <HomeNotice key={id} id={`invitation:${id}:${i.event_date}`} priority={5} listedBelow title={i.title} to={eventPath(i)}
-        detail={`${[i.club_id !== club?.id && i.club_name, format(new Date(`${i.event_date}T00:00:00`), "EEE d MMM"), i.start_time.slice(0, 5)].filter(Boolean).join(", ")}. ${i.can_reply ? "Going?" : "Only the invited player can reply."}`}>
-        {i.can_reply && <>
-          <button type="button" className="is-yes" disabled={respond.isPending} onClick={() => answer("confirmed")} aria-label={`Yes, I’m going to ${i.title}`}>Yes</button>
-          <button type="button" disabled={respond.isPending} onClick={() => answer("declined")} aria-label={`No, I can’t go to ${i.title}`}>No</button>
-        </>}
-      </HomeNotice>;
-    })}
-  </div>;
   return <div className="space-y-2" data-testid="player-event-invitations">
     {dashboard && <h2 className="text-sm font-semibold">Please confirm attendance</h2>}
     {awayOnly && <p className="text-xs font-semibold">Invitations from other clubs</p>}

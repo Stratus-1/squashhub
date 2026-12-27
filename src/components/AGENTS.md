@@ -31,3 +31,5 @@
 - One-date event court releases use the locked organiser/club-admin/platform-admin RPC and occurrence release IDs; series rebooking and revival must respect those IDs. Why: releasing a court must not change future weeks, attendance or reclaim a member’s freed slot.
 
 - In the member design only a question may pop up: `MemberInvitePopup` on Home asks at every opening of the app (`useAppOpening`) until each invitation has a yes or a no, and closing it only postpones; messages go to the bell only, and `PushNotificationPrompt` asks once as a `HomeNotice` row, never as a card over the page. Why: organisers need an answer, and pop-ups that ask nothing buried the ones that do.
+
+- In clubs the bell opens `MemberNotifications`: every open question (`useMyQuestions`), also the postponed ones, above the messages, and no message that asks the same as a question above it. The dot stays until all is read and answered. Associations keep the list in `NotificationsDropdown`. Why: after Answer later a question could only be found again by opening the app anew.

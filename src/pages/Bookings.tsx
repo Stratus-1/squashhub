@@ -12,6 +12,7 @@ import { startClubCheckout, readReturnSession, pollStitchPayment, clearPendingCl
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/PageHeader";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useLinkedDay } from "@/hooks/use-linked-day";
 import { GoBookBalance } from "@/components/GoBookBalance";
 import { BackToDashboard } from "@/components/BackToDashboard";
 import { Card, CardContent } from "@/components/ui/card";
@@ -258,6 +259,7 @@ function DateChips({ selectedDate, onSelect, isAdmin, isSuperAdmin, daysAhead = 
 
 export default function Bookings() {
   const [selectedDate, setSelectedDate] = useState(() => dayFromSearch(window.location.search));
+  useLinkedDay(setSelectedDate);
   const [bookingDetails, setBookingDetails] = useState<any | null>(null);
   const [memberSearchOpen, setMemberSearchOpen] = useState(false);
   const [visitorSearchOpen, setVisitorSearchOpen] = useState(false);

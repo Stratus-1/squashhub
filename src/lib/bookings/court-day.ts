@@ -40,10 +40,27 @@ export function courtDay(
       .map((booking) => ({ booking, start: Math.max(opens, toMin(booking.start_time)), end: Math.min(closes, toMin(booking.end_time)) }))
       .filter((block) => block.end > block.start);
     const blocks = [...games, ...holds].sort((a, b) => a.start - b.start);
-    const taken = blocks.map((block) => {
-      const together = blocks.filter((other) => other.start < block.end && other.end > block.start);
-      return { ...block, lane: together.indexOf(block), lanes: together.length };
-    });
+    // Give each overlapping group consistent lanes. A overlaps B and B overlaps
+    // C, while A and C may share a lane because they do not overlap each other.
+    const taken: TakenBlock[] = [];
+    let group: typeof blocks = [], groupEnd = 0;
+    const flush = () => {
+      const laneEnds: number[] = [];
+      const placed = group.map((block) => {
+        let lane = laneEnds.findIndex((end) => end <= block.start);
+        if (lane < 0) { lane = laneEnds.length; laneEnds.push(block.end); }
+        else laneEnds[lane] = block.end;
+        return { ...block, lane };
+      });
+      taken.push(...placed.map((block) => ({ ...block, lanes: laneEnds.length })));
+      group = [];
+    };
+    for (const block of blocks) {
+      if (group.length && block.start >= groupEnd) flush();
+      group.push(block);
+      groupEnd = Math.max(groupEnd, block.end);
+    }
+    if (group.length) flush();
     return { courtId, free, taken };
   });
 }

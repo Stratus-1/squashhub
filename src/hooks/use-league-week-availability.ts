@@ -45,7 +45,7 @@ export function useLeagueWeekAvailability(enabled = true) {
   }, [dow, todayStr]);
 
   const weekEndStr = useMemo(
-    () => format(addDays(new Date(weekStartStr), 6), "yyyy-MM-dd"),
+    () => format(addDays(parseISO(weekStartStr), 6), "yyyy-MM-dd"),
     [weekStartStr]
   );
 
@@ -71,7 +71,7 @@ export function useLeagueWeekAvailability(enabled = true) {
   });
 
 
-  const nextStartStr = format(addDays(new Date(weekStartStr), 7), "yyyy-MM-dd");
+  const nextStartStr = format(addDays(parseISO(weekStartStr), 7), "yyyy-MM-dd");
 
   // Is there still a league fixture *coming up* for this club during the
   // current league week? Fixtures already played (or the whole season being
@@ -166,7 +166,7 @@ export function useLeagueWeekAvailability(enabled = true) {
   // A league player whose club still has a game this week.
   const asked = !!clubId && !!memberId && !!isLeaguePlayer && !!fixtures?.upcoming;
   const week = (from: string, current: boolean, wanted: boolean): LeagueWeek => ({
-    from, to: format(addDays(new Date(from), 6), "yyyy-MM-dd"), current, asked: wanted, answer: answers?.[from] ?? null,
+    from, to: format(addDays(parseISO(from), 6), "yyyy-MM-dd"), current, asked: wanted, answer: answers?.[from] ?? null,
   });
   return {
     asked, status: answers?.[weekStartStr] ?? null, weekStartStr, weekEndStr, respond,

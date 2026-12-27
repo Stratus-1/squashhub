@@ -141,6 +141,7 @@ const Settings = lazy(() => import("./pages/Settings"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 import { useMyRoles } from "@/hooks/use-data";
 import { useMyClub, useMyClubMember, useIsSuperAdmin, useSuperAdminStatus } from "@/hooks/use-club";
+import { isRiversideMemberPilot } from "@/lib/member-pilot";
 import { useIsAssociationAdmin } from "@/hooks/use-association-admin";
 import { NoClubAccess } from "@/components/NoClubAccess";
 import { fromExt } from "@/lib/supabase-ext";
@@ -440,6 +441,9 @@ function RootClubGate({ children }: { children: React.ReactNode }) {
 function AppRoutes() {
   const { user, loading } = useAuth();
   const { subdomain: clubSubdomain, club: clubFromHost, isLoading: clubLoading } = useClubContext();
+  const { data: myClub, isLoading: myClubLoading } = useMyClub();
+  // The member design has the choice in the account menu, so it needs no hint.
+  const themeHintNeeded = !clubLoading && !myClubLoading && !isRiversideMemberPilot(clubFromHost || myClub?.club);
   const location = useLocation();
   const backgroundLocation = (location.state as any)?.backgroundLocation as typeof location | undefined;
   const routeLocation = backgroundLocation || location;
@@ -485,7 +489,7 @@ function AppRoutes() {
 
   // One-time hint after login letting users know they can switch to light mode.
   useEffect(() => {
-    if (!user) return;
+    if (!user || !themeHintNeeded) return;
     const userPref = localStorage.getItem("theme");
     const hintShown = localStorage.getItem("theme-hint-shown");
     if (hintShown || userPref === "light") return;
@@ -499,7 +503,7 @@ function AppRoutes() {
       localStorage.setItem("theme-hint-shown", "1");
     }, 1200);
     return () => clearTimeout(t);
-  }, [user]);
+  }, [user, themeHintNeeded]);
 
 
   if (loading || clubLoading) {

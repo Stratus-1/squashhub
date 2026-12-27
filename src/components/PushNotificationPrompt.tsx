@@ -4,14 +4,40 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAppPushNotifications } from "@/hooks/use-app-push-notifications";
 import { useAuth } from "@/contexts/AuthContext";
+import { useClubContext } from "@/contexts/ClubContext";
+import { useMyClub } from "@/hooks/use-club";
+import { HomeNotice } from "@/components/MemberHomeNotices";
+import { isRiversideMemberPilot, southernAfricaToday } from "@/lib/member-pilot";
 import { motion, AnimatePresence } from "framer-motion";
+import { toast } from "sonner";
 import { getDecision, setDecision, shouldAsk } from "@/lib/permission-cache";
 
-export function PushNotificationPrompt() {
+/** Asked and not answered yet. Kept while the app is open, because Home comes and goes. */
+let asking = false;
+
+/** The question in the member design: one row on Home. */
+export function PushNotice({ busy, onEnable, onHide }: { busy?: boolean; onEnable: () => void; onHide: () => void }) {
+  return (
+    <HomeNotice id={`push:${southernAfricaToday()}`} priority={5} title="Turn on notifications?" detail="Challenges, results and free courts" onHide={onHide}>
+      <button type="button" className="is-yes" disabled={busy} onClick={onEnable}>Turn on</button>
+    </HomeNotice>
+  );
+}
+
+/** App.tsx shows it as a card on every page; the member design only as a row on Home, with `notice`. */
+export function PushNotificationPrompt({ notice = false }: { notice?: boolean }) {
+  const { club, isLoading } = useClubContext();
+  const { data: mine, isLoading: mineLoading } = useMyClub();
+  if (isLoading || mineLoading || isRiversideMemberPilot(club || mine?.club) !== notice) return null;
+  return <Prompt notice={notice} />;
+}
+
+function Prompt({ notice }: { notice: boolean }) {
   const { user } = useAuth();
   const { permission, isSubscribed, loading, subscribe, kind } = useAppPushNotifications();
   const [dismissed, setDismissed] = useState(false);
-  const [show, setShow] = useState(false);
+  const [show, setShowing] = useState(notice && asking);
+  const setShow = (next: boolean) => { asking = next; setShowing(next); };
 
   // Reflect actual browser/native permission back into our device cache so
   // we never re-prompt across reloads / installs / app updates.
@@ -19,6 +45,11 @@ export function PushNotificationPrompt() {
     if (permission === "granted") setDecision("notifications", "granted");
     else if (permission === "denied") setDecision("notifications", "denied");
   }, [permission]);
+
+  // The phone app forgets that it was blocked when Home opens again, so stop asking here.
+  useEffect(() => {
+    if (permission === "denied") asking = false;
+  }, [permission, show]);
 
   // Auto-subscribe on first visit if permission hasn't been asked yet
   useEffect(() => {
@@ -53,10 +84,16 @@ export function PushNotificationPrompt() {
     setDecision("notifications", success ? "granted" : "denied");
     if (success) {
       setShow(false);
+    } else if (notice) {
+      setShow(false);
+      toast("Notifications are still off", { description: "You can turn them on in Settings." });
     }
   };
 
   if (!show || dismissed) return null;
+  // Once blocked, only the phone's or browser's own settings can turn them on: asking again is no use.
+  if (notice && (isSubscribed || permission === "denied")) return null;
+  if (notice) return <PushNotice busy={loading} onEnable={handleEnable} onHide={handleDismiss} />;
 
   return (
     <AnimatePresence>

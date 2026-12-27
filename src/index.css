@@ -1177,7 +1177,14 @@ body:has(.admin-contrast) [role="dialog"] {
 .member-pilot-invites li > p > svg { width: 22px; height: 22px; color: hsl(var(--primary)); }
 .member-pilot-invites-later { display: block; box-sizing: content-box; width: 100%; min-height: 52px; padding: 0 0 env(safe-area-inset-bottom, 0px); color: hsl(var(--muted-foreground)); border-top: 1px solid hsl(var(--border)); font-weight: 600; }
 .member-pilot-invites button:focus-visible { outline: 3px solid hsl(var(--ring)); outline-offset: -3px; }
-@media (min-width: 768px) { .member-pilot-invites { inset: 0; width: 440px; height: fit-content; margin: auto; } }
+/* On a computer it floats over the courts, which have the colour of its top: so there it is one plain card with an edge. */
+@media (min-width: 768px) {
+  .member-pilot-invites-shade { background: rgb(8 18 23 / .65); }
+  .member-pilot-invites { inset: 0; width: 440px; height: fit-content; margin: auto; border: 1px solid hsl(var(--foreground) / .25); box-shadow: 0 24px 70px rgb(0 0 0 / .5); }
+  .member-pilot-invites > .member-pilot-card { color: hsl(var(--popover-foreground)); background: none; border-bottom: 1px solid hsl(var(--border)); }
+  .member-pilot-invites > .member-pilot-card p { color: hsl(var(--muted-foreground)); }
+  .member-pilot-invites .member-pilot-shut:hover { background: hsl(var(--secondary)); }
+}
 @media (max-width: 379px) { .member-pilot-bar > div { gap: 6px; } .member-pilot-me > button { width: 42px; } .member-pilot-bar h1 { font-size: 15px; } }
 /* A narrow computer window or a tablet: the words matter more than their icons. */
 @media (max-width: 1099px) {

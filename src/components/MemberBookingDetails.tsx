@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { FindMember, type Player } from "@/components/MemberBookingSheet";
+import { WindowMessages } from "@/components/WindowMessages";
 
 /** One of the ways out of a booking: cancelling, or for GoBook clearing it here only. */
 type Cancel = { label: string; busy: boolean; run: () => void; /** What else to know before the last tap. */ note?: string };
@@ -42,6 +43,7 @@ export function MemberBookingDetails({
           {sure ? (
             <div className="member-pilot-book">
               <div className="member-pilot-book-body"><p role="status">{cancel.note || "The court becomes free for other members."}</p></div>
+              <WindowMessages />
               <div className="member-pilot-book-foot">
                 <button type="button" disabled={cancel.busy} onClick={() => setCancelling(false)}>Keep it</button>
                 <button type="button" autoFocus className="is-stop" disabled={cancel.busy} onClick={cancel.run}>{cancel.busy ? "One moment…" : cancel.label}</button>
@@ -114,6 +116,7 @@ export function MemberBookingDetails({
                   </section>
                 )}
               </div>
+              <WindowMessages />
               {(cancel || move || result) && (
                 <div className="member-pilot-book-foot">
                   {cancel && <button type="button" className={move ? "is-stop-soft" : "is-stop-soft is-wide"} disabled={cancel.busy} onClick={() => setCancelling(true)}>{cancel.label}</button>}

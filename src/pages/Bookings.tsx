@@ -46,6 +46,7 @@ import { bookingActivityKind, bookingLightFeePayer, eventSettingsForBooking, new
 import { bookingGridLabel, courtDay } from "@/lib/bookings/court-day";
 import { MemberBookingSheet, type BookingDraft } from "@/components/MemberBookingSheet";
 import { MemberBookingDetails } from "@/components/MemberBookingDetails";
+import { WindowMessages } from "@/components/WindowMessages";
 import { isClosed, MemberCourtsGrid, MemberCourtsTop, minutesInto, playsIn } from "@/components/MemberCourtsDay";
 import { motion, AnimatePresence } from "framer-motion";
 import { format, addDays, subDays, getISODay, isToday, isTomorrow, isPast, parseISO } from "date-fns";
@@ -3892,6 +3893,7 @@ export default function Bookings() {
               the booking later, the money stays on your account for later use.
             </p>
           </div>
+          {memberPilot && <WindowMessages />}
           <DialogFooter className="gap-2 sm:gap-2">
             <Button
               variant="outline"
@@ -3963,6 +3965,7 @@ export default function Bookings() {
           </div>
 
 
+          {memberPilot && <WindowMessages />}
           <DialogFooter className="gap-2 sm:gap-2">
             <Button
               variant="outline"
@@ -4046,6 +4049,7 @@ export default function Bookings() {
             </div>
           </div>
 
+          {memberPilot && <WindowMessages />}
           <DialogFooter>
             <Button variant="outline" onClick={() => setCalendarPrompt((s) => ({ ...s, open: false }))}>
               Not now
@@ -4129,6 +4133,7 @@ export default function Bookings() {
                 ))}
             </div>
           </div>
+          {memberPilot && <WindowMessages />}
           <DialogFooter>
             <Button variant="outline" onClick={() => setTransferDialog(null)}>Cancel</Button>
           </DialogFooter>
@@ -4147,6 +4152,7 @@ export default function Bookings() {
           <p className="text-sm text-muted-foreground">
             This will turn off the lights and end your session. You'll be charged based on actual usage.
           </p>
+          {memberPilot && <WindowMessages />}
           <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setConfirmEndSession(null)} disabled={terminatingSession}>
               Keep Playing
@@ -4183,6 +4189,7 @@ export default function Bookings() {
               );
             })}
           </div>
+          {memberPilot && <WindowMessages />}
         </DialogContent>
       </Dialog>
       <ScheduleMatchDialog

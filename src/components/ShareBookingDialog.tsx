@@ -14,6 +14,7 @@ import { Mail, MessageCircle, Loader2, CheckCircle2, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { WindowMessages } from "@/components/WindowMessages";
 
 interface ShareBookingDialogProps {
   open: boolean;
@@ -198,6 +199,7 @@ export function ShareBookingDialog({
             </TabsContent>
           </Tabs>
         )}
+        {className && <WindowMessages />}
       </DialogContent>
     </Dialog>
   );

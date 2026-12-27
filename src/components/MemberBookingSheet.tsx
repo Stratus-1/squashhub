@@ -7,6 +7,7 @@ import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@
 import { BOOKING_CHANNEL_LABELS } from "@/lib/booking-notify";
 import { supabase } from "@/integrations/supabase/client";
 import { bookingMessageCost, type MessageChoices, type MessageOptions } from "@/lib/bookings/message-choices";
+import { WindowMessages } from "@/components/WindowMessages";
 
 /** What the booking form holds until it is saved. */
 export type BookingDraft = {
@@ -202,6 +203,7 @@ export function MemberBookingSheet({
                 <p>{lightFee > 0 ? <><b>Lights: {started ? "up to" : "about"} {money(share)}</b> from {payer} account. You only pay for the minutes used.</> : "The lights go on by themselves."}</p>
               )}
             </div>
+            <WindowMessages />
             <div className="member-pilot-book-foot">
               <button type="button" disabled={!!busy} onClick={close}>Back</button>
               <button type="submit" className="is-yes" disabled={disabled || !!busy}>{busy || `Book ${court}`}</button>

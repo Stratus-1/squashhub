@@ -1182,6 +1182,11 @@ body:has(.live-session-banner) .member-pilot-invites:has(> .member-pilot-book) {
 .member-pilot-book-foot button.is-yes { flex: 1; color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); border-color: hsl(var(--primary)); }
 .member-pilot-book-foot button.is-wide { flex: 1; }
 .member-pilot-book-foot button.is-stop { flex: 1; }
+/* Messages inside a window. */
+.member-pilot-said p { margin: 0; padding: 12px 18px; background: hsl(var(--foreground) / .1); border-top: 1px solid hsl(var(--border)); font-weight: 600; line-height: 1.35; }
+.member-pilot-said small { display: block; font-size: .9rem; font-weight: 400; }
+.member-pilot-said .is-error { color: #fff; background: hsl(0 70% 42%); }
+body:has(.member-pilot-said) [data-sonner-toast]:not(:has(button, a)) { visibility: hidden; }
 /* A booking you tapped. */
 .member-pilot-book-body h3 { margin: 0; font-size: 1.1rem; font-weight: 700; line-height: 1.25; }
 @media (min-width: 768px) { body:has(.live-session-banner) .member-pilot-invites:has(> .member-pilot-book) { max-height: calc(100dvh - 184px); } }
@@ -1200,7 +1205,7 @@ body:has(.live-session-banner) .member-pilot-invites:has(> .member-pilot-book) {
 .member-pilot-window > :first-child { display: block; margin: 0; padding: 18px 60px 18px 18px; color: hsl(var(--member-pilot-ivory)); background: hsl(var(--member-pilot-navy)); text-align: left; }
 .member-pilot-window > :first-child h2 { margin: 0; font: 700 1.4rem/1.1 'Barlow',sans-serif; letter-spacing: -.01em; text-align: left; }
 .member-pilot-window > :first-child p { margin: 4px 0 0; color: hsl(var(--member-pilot-soft)); font-size: 1rem; line-height: 1.35; }
-.member-pilot-window > :not(:first-child, .flex-col-reverse, button) { margin: 14px 18px; }
+.member-pilot-window > :not(:first-child, .flex-col-reverse, .member-pilot-said, button) { margin: 14px 18px; }
 .member-pilot-window > * { min-width: 0; }
 .member-pilot-window > * > .flex { flex-wrap: wrap; }
 .member-pilot-window > .flex-col-reverse { flex-direction: row; justify-content: stretch; gap: 10px; padding: 12px 18px calc(16px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid hsl(var(--border)); }

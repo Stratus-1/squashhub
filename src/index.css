@@ -1384,6 +1384,9 @@ html:has(.member-pilot-home), body:has(.member-pilot-home) { background-color: h
 .member-pilot-home .member-pilot-time-strip button { cursor: inherit; }
 .member-pilot-home .member-pilot-time-strip h2 { flex: none; align-self: center; margin: 0; padding: 0 14px 0 22px; font-size: 16px; font-weight: 700; white-space: nowrap; }
 .member-pilot-home .member-pilot-time-strip i.is-unknown { opacity: .3; }
+/* A square per court, in the same rows as the courts on a phone. In two columns a third row is taller than the button. */
+.member-pilot-home .member-pilot-time-strip i:has(> :nth-child(5)) { grid-template-columns: repeat(3,9px); }
+.member-pilot-home .member-pilot-time-strip i:has(> :nth-child(7)) { grid-template-columns: repeat(4,9px); }
 .member-pilot-home .member-pilot-button { flex: 1; }
 @media (min-width: 768px) {
   .member-pilot-home .member-pilot-stage { padding-top: 20px; padding-bottom: 32px; }

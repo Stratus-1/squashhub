@@ -73,6 +73,7 @@ import { toast } from "sonner";
 import { RiversideMemberHomeLive } from "@/components/RiversideMemberHome";
 import { PlayerEventInvitations } from "@/components/PlayerEventInvitations";
 import { isRiversideMemberPilot } from "@/lib/member-pilot";
+import { PushNotificationPrompt } from "@/components/PushNotificationPrompt";
 
 
 export default function Dashboard() {
@@ -161,7 +162,8 @@ export default function Dashboard() {
   // Shows once per member (localStorage).
   const isPendingApplicant = !!((activeMember as any)?.is_pending_approval || (myClubMember as any)?.is_pending_approval);
   useEffect(() => {
-    if (!barEnabled || !clubId || !myMemberId || isPendingApplicant) return;
+    // The member design has the number under your picture, and only questions may cover its Home.
+    if (!barEnabled || !clubId || !myMemberId || isPendingApplicant || isRiversideMemberPilot(effectiveClub)) return;
     const key = `sh.barIntro.${clubId}.${myMemberId}`;
     if (localStorage.getItem(key)) return;
     localStorage.setItem(key, "1");
@@ -172,11 +174,11 @@ export default function Dashboard() {
         ? `Your member number is #${num}, shown at the top of your dashboard — give it at the bar to put items on your account. If you're logged in, you can simply tap items and select "Add to My Account".`
         : `Give your member number (shown at the top of your dashboard) at the bar to put items on your account. If you're logged in, you can simply tap items and select "Add to My Account".`,
     });
-  }, [barEnabled, clubId, myMemberId, isPendingApplicant]);
+  }, [barEnabled, clubId, myMemberId, isPendingApplicant, effectiveClub]);
   // Nightly knockout round-up toast ("Well done with your wins" / "Sorry to see you go").
   useChampDailyToast(clubId, tournamentsEnabled);
-  // "Please make your court booking for your next upcoming game" nudge.
-  const myTournamentReminderMatches = useChampBookingReminder(clubId, myMemberId, tournamentsEnabled);
+  // "Please make your court booking for your next upcoming game" nudge. The member design shows a notice on Home instead.
+  const myTournamentReminderMatches = useChampBookingReminder(clubId, myMemberId, tournamentsEnabled, !isRiversideMemberPilot(effectiveClub));
   // Sticky reminder for finance staff when EFT payments await approval.
   usePendingEftApprovalToast(clubId);
   // Once-off family-package linking notice (all clubs except Uitsig).
@@ -743,6 +745,7 @@ export default function Dashboard() {
             {!isPendingApplicant && <DeviceOfflineWarning clubId={clubId!} notice />}
             {!isPendingApplicant && <ClubControlNotice clubId={clubId!} notice />}
             {isVisitorRoleMember && myClubMember?.id && <VisitorPassNotice clubMemberId={myClubMember.id} />}
+            {!isViewingAs && <PushNotificationPrompt notice />}
           </>}
           moreNotices={<>
             {isVisitorRoleMember && effectiveClub?.id && myClubMember?.id && (

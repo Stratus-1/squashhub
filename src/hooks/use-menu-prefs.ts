@@ -19,25 +19,30 @@ export function useMenuPrefs(menuKey: string, clubId?: string | null) {
     queryKey: key,
     enabled: !!user,
     staleTime: 5 * 60_000,
-    queryFn: async (): Promise<MenuPrefs> => {
+    queryFn: async ({ signal }): Promise<MenuPrefs> => {
       const { data, error } = await supabase.from("user_menu_preferences").select("item_order")
         .eq("user_id", user!.id).eq("club_id", club).eq("menu_key", menuKey).maybeSingle();
       if (error) throw error;
       const prefs = normalisePrefs(data?.item_order);
-      remember(key, prefs);
+      if (!signal.aborted) remember(key, prefs); // overtaken by a new order: that one stays
       return prefs;
     },
   });
+  /** While a newer order waits for its turn, that one is on screen and stays there. */
+  const newest = () => qc.isMutating({ mutationKey: key }) === 1;
   const save = useMutation({
     // Without a connection it fails at once, instead of waiting without a word.
     networkMode: "always",
+    // One at a time, in the order they were made, or an older order could be saved last.
+    mutationKey: key,
+    scope: { id: key.join(":") },
     // Show it at once. A list still on its way may not put the old order back.
     onMutate: async (prefs: MenuPrefs | null) => {
       await qc.cancelQueries({ queryKey: key });
       qc.setQueryData(key, prefs ?? EMPTY_PREFS);
     },
     // Not returned: the caller must hear of it now, not after the old order has loaded again.
-    onError: () => { void qc.resetQueries({ queryKey: key }); },
+    onError: () => { if (newest()) void qc.resetQueries({ queryKey: key }); },
     mutationFn: async (prefs: MenuPrefs | null) => {
       if (!user) throw new Error("Not signed in");
       if (!prefs) {
@@ -52,7 +57,12 @@ export function useMenuPrefs(menuKey: string, clubId?: string | null) {
       if (error) throw error;
       return prefs;
     },
-    onSuccess: (prefs) => { remember(key, prefs); qc.setQueryData(key, prefs); },
+    onSuccess: async (prefs) => {
+      if (!newest()) return;
+      await qc.cancelQueries({ queryKey: key }); // one that began before this was saved
+      remember(key, prefs);
+      qc.setQueryData(key, prefs);
+    },
   });
   return { prefs: q.data ?? remembered(key), canEdit: !!user, save };
 }

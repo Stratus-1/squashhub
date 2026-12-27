@@ -78,7 +78,7 @@ function getActionLabel(notification: { type?: string | null; message?: string |
 /**
  * In the member design only a question may pop up, and Home asks this member's own invitations
  * and league weeks itself (MemberInvitePopup). Left for here: a partner request, and family members on the same login.
- * Everything else waits in the envelope.
+ * Everything else waits in the bell.
  */
 export function asksOutsideHome(n: NotificationRow, memberId?: string | null): boolean {
   if (!memberId) return false;
@@ -88,7 +88,7 @@ export function asksOutsideHome(n: NotificationRow, memberId?: string | null): b
   return invitation && !!n.club_member_id && n.club_member_id !== memberId;
 }
 
-/** The same for the database, so messages that wait in the envelope never crowd a question out of the 20 newest. */
+/** The same for the database, so messages that wait in the bell never crowd a question out of the 20 newest. */
 export const questionsOutsideHome = (memberId: string) =>
   `type.eq.tournament_partner_invite,and(club_member_id.neq.${memberId},or(type.in.(tournament_invite,league_availability),data->>event_id.not.is.null,message.ilike.%enter here%))`;
 

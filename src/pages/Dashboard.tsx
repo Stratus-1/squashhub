@@ -177,8 +177,8 @@ export default function Dashboard() {
   }, [barEnabled, clubId, myMemberId, isPendingApplicant, effectiveClub]);
   // Nightly knockout round-up toast ("Well done with your wins" / "Sorry to see you go").
   useChampDailyToast(clubId, tournamentsEnabled);
-  // "Please make your court booking for your next upcoming game" nudge.
-  const myTournamentReminderMatches = useChampBookingReminder(clubId, myMemberId, tournamentsEnabled);
+  // "Please make your court booking for your next upcoming game" nudge. The member design shows a notice on Home instead.
+  const myTournamentReminderMatches = useChampBookingReminder(clubId, myMemberId, tournamentsEnabled, !isRiversideMemberPilot(effectiveClub));
   // Sticky reminder for finance staff when EFT payments await approval.
   usePendingEftApprovalToast(clubId);
   // Once-off family-package linking notice (all clubs except Uitsig).

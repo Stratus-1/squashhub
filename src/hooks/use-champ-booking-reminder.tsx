@@ -23,6 +23,8 @@ export function useChampBookingReminder(
   clubId?: string | null,
   memberId?: string | null,
   enabled: boolean = true,
+  /** False where the page shows these games itself: then this only loads them. */
+  nudge: boolean = true,
 ) {
   const navigate = useNavigate();
 
@@ -51,7 +53,7 @@ export function useChampBookingReminder(
   });
 
   useEffect(() => {
-    if (!clubId || !memberId || !matches?.length) return;
+    if (!nudge || !clubId || !memberId || !matches?.length) return;
 
     const pending = matchesNeedingBooking(matches as any[], memberId);
     const message = bookingReminderMessage(pending.length);
@@ -74,6 +76,6 @@ export function useChampBookingReminder(
         onClick: () => navigate("/tournaments"),
       },
     });
-  }, [clubId, memberId, matches, navigate]);
+  }, [nudge, clubId, memberId, matches, navigate]);
   return matches || [];
 }

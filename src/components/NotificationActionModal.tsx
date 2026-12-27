@@ -87,6 +87,10 @@ export function asksOutsideHome(n: NotificationRow, memberId?: string | null): b
   return invitation && !!n.club_member_id && n.club_member_id !== memberId;
 }
 
+/** The same for the database, so messages that wait in the envelope never crowd a question out of the 20 newest. */
+export const questionsOutsideHome = (memberId: string) =>
+  `type.in.(tournament_partner_invite,league_availability),and(club_member_id.neq.${memberId},or(type.eq.tournament_invite,data->>event_id.not.is.null,message.ilike.%enter here%))`;
+
 export function NotificationActionModal() {
   const { user } = useAuth();
   const { activeMember, linkedMembers } = useMemberContext();
@@ -105,31 +109,24 @@ export function NotificationActionModal() {
     new Set(linkedMembers.map((m) => m.id).filter(Boolean))
   );
 
+  const questions = memberPilot && activeMember?.id ? questionsOutsideHome(activeMember.id) : null;
+
   // Fetch unread notifications across ALL linked members + legacy user-scoped rows
   const { data: unreadNotifications } = useQuery({
-    queryKey: ["unread-notifications-modal", user?.id, linkedMemberIds.join(",")],
+    queryKey: ["unread-notifications-modal", user?.id, linkedMemberIds.join(","), questions],
     queryFn: async () => {
       if (!user?.id) return [] as NotificationRow[];
 
+      const unread = () => {
+        const rows = supabase.from("notifications").select("*").eq("read", false)
+          .or("data->>app_silent.is.null,data->>app_silent.eq.false");
+        return questions ? rows.or(questions) : rows;
+      };
       const [memberResult, legacyResult] = await Promise.all([
         linkedMemberIds.length > 0
-          ? supabase
-              .from("notifications")
-              .select("*")
-              .eq("read", false)
-              .in("club_member_id", linkedMemberIds)
-              .or("data->>app_silent.is.null,data->>app_silent.eq.false")
-              .order("created_at", { ascending: false })
-              .limit(20)
+          ? unread().in("club_member_id", linkedMemberIds).order("created_at", { ascending: false }).limit(20)
           : Promise.resolve({ data: [], error: null }),
-        supabase
-          .from("notifications")
-          .select("*")
-          .eq("read", false)
-          .eq("user_id", user.id)
-          .or("data->>app_silent.is.null,data->>app_silent.eq.false")
-          .order("created_at", { ascending: false })
-          .limit(20),
+        unread().eq("user_id", user.id).order("created_at", { ascending: false }).limit(20),
       ]);
 
       if (memberResult.error) throw memberResult.error;

@@ -27,7 +27,15 @@ export function MemberInvitePopup({ due, onAnswer, onLater }: {
   const done = open && waiting.length === 0;
 
   useEffect(() => {
-    if (open || !due.length) return;
+    if (open) {
+      // Events and tournaments load apart. What comes in later joins the open list, or it would pop up again after this one.
+      setShown((rows) => {
+        const late = due.filter((invite) => !rows.some((row) => row.id === invite.id));
+        return late.length ? [...rows, ...late] : rows;
+      });
+      return;
+    }
+    if (!due.length) return;
     // Wait for any other dialog to close first, never on top of it.
     const timer = setInterval(() => {
       if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;

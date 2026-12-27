@@ -23,7 +23,7 @@ export function MemberInvitePopup({ due, onAnswer, onLater }: {
   const heading = useRef<HTMLHeadingElement>(null);
   const open = shown.length > 0;
   const done = open && waiting.length === 0;
-  const league = shown.filter((invite) => invite.league).length, annual = shown.filter((invite) => invite.annualLeague).length, invited = league === 0 && annual === 0;
+  const league = shown.filter((invite) => invite.league).length, annual = shown.filter((invite) => invite.annualLeague).length, family = shown.some((invite) => invite.who), invited = league === 0 && annual === 0 && !family;
 
   useEffect(() => {
     if (open) {
@@ -55,7 +55,7 @@ export function MemberInvitePopup({ due, onAnswer, onLater }: {
         <Dialog.Content className="member-pilot member-pilot-sheet member-pilot-invites" aria-describedby={undefined} onOpenAutoFocus={(event) => { event.preventDefault(); heading.current?.focus(); }}>
           <div className="member-pilot-card">
             <div>
-              <Dialog.Title asChild><h2 ref={heading} tabIndex={-1}>{invited ? "You’re invited" : annual === shown.length ? "League this year" : league === shown.length ? "Can you play?" : "Please answer"}</h2></Dialog.Title>
+              <Dialog.Title asChild><h2 ref={heading} tabIndex={-1}>{invited ? "You’re invited" : annual === shown.length ? "League this year" : league === shown.length && !family ? "Can you play?" : "Please answer"}</h2></Dialog.Title>
               <p>{done ? "Thank you" : waiting.length > 1 ? `${waiting.length} ${invited ? "invitations" : "questions"} to answer` : "Please let the club know"}</p>
             </div>
             <Dialog.Close className="member-pilot-shut" aria-label="Answer later"><X aria-hidden /></Dialog.Close>

@@ -75,7 +75,7 @@ function getActionLabel(notification: { type?: string | null; message?: string |
   }
 }
 
-/** All that may pop up here in the member design: MemberInvitePopup asks this login's other questions, and messages wait in the envelope. */
+/** All that may pop up here in the member design: MemberInvitePopup asks this login's other questions, and messages wait in the bell. */
 const PARTNER_REQUEST = "tournament_partner_invite";
 
 export function NotificationActionModal() {

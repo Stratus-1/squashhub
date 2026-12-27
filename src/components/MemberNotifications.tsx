@@ -37,12 +37,12 @@ type Props = {
   onMessage: (message: NotificationRow) => void; onRemove: (id: string) => void; /** Left out while it is saving. */ onReadAll?: () => void;
 };
 
-/** The envelope of the member design: what the family still has to answer, also after Answer later, and below it the messages. */
-export function MemberEnvelope(props: Props) {
-  return <FamilyQuestions>{(questions) => <Envelope {...props} {...questions} />}</FamilyQuestions>;
+/** The bell of the member design: what the family still has to answer, also after Answer later, and below it the messages. */
+export function MemberNotifications(props: Props) {
+  return <FamilyQuestions>{(questions) => <Panel {...props} {...questions} />}</FamilyQuestions>;
 }
 
-function Envelope({ trigger, open, setOpen, list, unread, onMessage, onRemove, onReadAll, all, answer, later }: Props & Questions) {
+function Panel({ trigger, open, setOpen, list, unread, onMessage, onRemove, onReadAll, all, answer, later }: Props & Questions) {
   const navigate = useNavigate();
   const questions = useQuestionRows(async (invite, yes) => {
     await answer(invite, yes);
@@ -76,7 +76,7 @@ function Envelope({ trigger, open, setOpen, list, unread, onMessage, onRemove, o
             </div>
             <Dialog.Close className="member-pilot-shut" aria-label="Close"><X aria-hidden /></Dialog.Close>
           </div>
-          <div className="member-pilot-envelope">
+          <div className="member-pilot-messages">
             {rows.length > 0 && <>
               <h3>To answer</h3>
               <QuestionRows questions={{ ...questions, rows }} due={all} />

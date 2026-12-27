@@ -10,7 +10,7 @@ import type { MemberInvite } from "@/lib/member-invites";
  *
  *  - One pop-up for all of them, never one after the other.
  *  - It comes back every time the app is opened, until each one has a yes or a no. Closing it only means "later".
- *  - Messages that ask nothing go to the envelope, not here.
+ *  - Messages that ask nothing go to the bell, not here.
  */
 export function MemberInvitePopup({ due, onAnswer, onLater }: {
   due: MemberInvite[];

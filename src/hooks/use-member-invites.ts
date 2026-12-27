@@ -17,7 +17,7 @@ import type { HomeInvitation, MemberAgendaItem } from "@/lib/member-pilot";
 const postponed = new Map<string, number>();
 /** The league week a member wants to answer again. */
 let again: string | null = null;
-// Home and the envelope ask the same questions: postponed or answered in one is so in the other.
+// Home and the bell ask the same questions: postponed or answered in one is so in the other.
 let changes = 0;
 const listeners = new Set<() => void>();
 const changed = () => { changes += 1; listeners.forEach((listener) => listener()); };
@@ -105,7 +105,7 @@ export function useMemberInvites({ clubId, memberId, who, events, tournaments, l
   };
 
   return {
-    /** Every open question, also the postponed ones: for the envelope. */
+    /** Every open question, also the postponed ones: for the bell. */
     all: invites,
     /** What may pop up now. */
     due: invites.filter((invite) => invite.again || postponed.get(invite.id) !== opening),

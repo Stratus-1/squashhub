@@ -12,7 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ChevronLeft, LogOut, RefreshCw, User, CircleHelp, Settings as SettingsIcon, Mail } from "lucide-react";
+import { ChevronLeft, LogOut, RefreshCw, User, CircleHelp, Settings as SettingsIcon } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { getBackFallback } from "@/lib/breadcrumbs";
@@ -131,7 +131,7 @@ export function PageHeader({
 
   const isSwitched = !!activeMemberId && !!myClubMember && activeMemberId !== myClubMember.id;
   // The member Home has one top row and nothing below it: notifications, then everything about you in one menu.
-  const me = user && <div className="member-pilot-me">{showNotifications && <NotificationsDropdown icon={Mail} />}
+  const me = user && <div className="member-pilot-me">{showNotifications && <NotificationsDropdown />}
     <MemberAccountMenu
       name={playerName} initials={initials} memberNumber={activeMember?.club_member_number}
       // Switched to a family member: never your own picture or membership under their name.

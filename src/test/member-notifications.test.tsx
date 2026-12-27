@@ -76,9 +76,9 @@ const show = () => render(
 );
 const Where = () => { const at = useLocation(); return <p>At {at.pathname}{at.search}</p>; };
 const settle = (ms = 20) => act(async () => { await new Promise((done) => setTimeout(done, ms)); });
-const envelope = () => screen.getByRole("button", { name: "Open notifications", hidden: true });
-const dot = () => envelope().querySelector("span");
-const openIt = async () => { show(); await settle(); fireEvent.click(envelope()); await settle(); return screen.getByRole("dialog"); };
+const bell = () => screen.getByRole("button", { name: "Open notifications", hidden: true });
+const dot = () => bell().querySelector("span");
+const openIt = async () => { show(); await settle(); fireEvent.click(bell()); await settle(); return screen.getByRole("dialog"); };
 
 beforeEach(() => {
   home = false;
@@ -126,7 +126,7 @@ it("shows the dot until everything is read and answered", async () => {
   show();
   await waitFor(() => expect(dot()).not.toBeNull());
   state.respond.mockImplementation(async () => { state.weeks = []; });
-  fireEvent.click(envelope());
+  fireEvent.click(bell());
   fireEvent.click(await screen.findByRole("button", { name: /^Yes/ }));
   await waitFor(() => expect(dot()).toBeNull());
   expect(state.respond).toHaveBeenCalledWith({ response: "available", week: week.from, quiet: true }, "me");
@@ -149,16 +149,16 @@ it("still has what was postponed, and does not make Home ask again after it is c
   fireEvent.click(await screen.findByText("Answer later", {}, { timeout: 2000 }));
   await settle();
   expect(screen.queryByRole("dialog")).toBeNull();
-  fireEvent.click(envelope());
+  fireEvent.click(bell());
   expect(await screen.findByRole("heading", { name: "Notifications" })).toBeVisible();
   expect(screen.getByRole("button", { name: /^Yes/ })).toBeEnabled();
 });
 
-it("counts as asked when the envelope was opened before the pop-up came", async () => {
+it("counts as asked when the bell was opened before the pop-up came", async () => {
   home = true;
   state.weeks = [{ ...week, from: "2026-10-07", to: "2026-10-13" }];
   show();
-  fireEvent.click(envelope());
+  fireEvent.click(bell());
   await settle();
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
   await settle(900);
@@ -220,7 +220,7 @@ describe("a family on one login", () => {
       Object.assign(state, { weeks: [week], blocks: [], applicant: false }, over);
       const view = show();
       await settle();
-      fireEvent.click(envelope());
+      fireEvent.click(bell());
       await settle();
       expect(screen.getAllByRole("button", { name: /^Yes/ }).map((button) => button.getAttribute("aria-label"))).toEqual([expect.stringContaining("Kim")]);
       view.unmount();
@@ -258,7 +258,7 @@ it("opens a message, removes one, and keeps its buttons", async () => {
   expect(state.read).toEqual(["Ladder results"]);
   expect(screen.queryByRole("dialog")).toBeNull();
   state.messages = [message("Fees", { data: { actions: [{ kind: "pay", label: "Pay now", url: "/my-account" }] } })];
-  fireEvent.click(envelope());
+  fireEvent.click(bell());
   await settle();
   panel = screen.getByRole("dialog");
   fireEvent.click(within(panel).getByRole("button", { name: "Pay now" }));

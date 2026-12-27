@@ -1163,7 +1163,7 @@ body:has(.admin-contrast) [role="dialog"] {
 .member-pilot-invites { display: flex; flex-direction: column; max-height: 80dvh; overflow: hidden; }
 .member-pilot-invites > * { flex: none; }
 .dark .member-pilot-invites { color-scheme: dark; }
-.member-pilot-invites > :is(ul, .member-pilot-envelope) { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.member-pilot-invites > :is(ul, .member-pilot-messages) { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .member-pilot-questions { margin: 0; padding: 0 18px; list-style: none; }
 .member-pilot-questions li { display: grid; gap: 2px; padding: 16px 0; border-top: 1px solid hsl(var(--border)); line-height: 1.35; overflow-wrap: anywhere; }
 .member-pilot-questions li:first-child { border-top: 0; }
@@ -1180,29 +1180,29 @@ body:has(.admin-contrast) [role="dialog"] {
 .member-pilot-questions li > p > svg { width: 22px; height: 22px; color: hsl(var(--primary)); }
 .member-pilot-invites-later { display: block; box-sizing: content-box; width: 100%; min-height: 52px; padding: 0 0 env(safe-area-inset-bottom, 0px); color: hsl(var(--muted-foreground)); border-top: 1px solid hsl(var(--border)); font-weight: 600; }
 .member-pilot-invites button:focus-visible { outline: 3px solid hsl(var(--ring)); outline-offset: -3px; }
-/* The envelope: the same panel, with the messages below the questions. */
-.member-pilot-envelope { line-height: 1.35; overflow-wrap: anywhere; }
-.member-pilot-envelope h3 { margin: 0; padding: 18px 18px 0; font-size: 1rem; font-weight: 700; color: hsl(var(--muted-foreground)); }
-.member-pilot-envelope > header { display: flex; align-items: end; justify-content: space-between; min-height: 54px; }
-.member-pilot-envelope > .member-pilot-questions + header { border-top: 8px solid hsl(var(--secondary)); }
-.member-pilot-envelope > header > h3 { padding-bottom: 8px; }
-.member-pilot-envelope > header > button { min-height: 44px; padding: 0 18px; color: hsl(var(--primary)); font-weight: 600; }
-.member-pilot-envelope > p { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; min-height: 96px; margin: 0; padding: 0 18px; color: hsl(var(--muted-foreground)); }
-.member-pilot-envelope > p > button { min-height: 44px; color: hsl(var(--primary)); font-weight: 600; text-decoration: underline; }
-.member-pilot-envelope > header + ul { margin: 0; padding: 0; list-style: none; }
-.member-pilot-envelope > header + ul > li { display: grid; grid-template-columns: minmax(0,1fr) auto; border-top: 1px solid hsl(var(--border)); }
-.member-pilot-envelope > header + ul > li > button { min-height: 44px; padding: 14px 0 14px 18px; text-align: left; }
-.member-pilot-envelope > header + ul > li > button > :is(strong, small) { display: block; }
-.member-pilot-envelope > header + ul strong { font-size: 1.06rem; font-weight: 600; line-height: 1.25; }
-.member-pilot-envelope > header + ul > li > button > span { display: -webkit-box; margin: 3px 0 5px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
-.member-pilot-envelope > header + ul small { color: hsl(var(--muted-foreground)); font-size: .9rem; }
-.member-pilot-envelope small b { margin-right: 8px; padding: 2px 8px; color: hsl(var(--accent-foreground)); background: hsl(var(--accent)); border-radius: 4px; font-weight: 600; }
-.member-pilot-envelope > header + ul > li > button + button { display: grid; align-content: start; justify-content: center; width: 56px; padding: 16px 0; color: hsl(var(--muted-foreground)); }
-.member-pilot-envelope > header + ul > li > button + button > svg { width: 20px; height: 20px; }
-.member-pilot-envelope > header + ul > li > div { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 10px; padding: 0 18px 16px; }
-.member-pilot-envelope > header + ul > li > div > button { min-height: 44px; padding: 0 16px; border: 1px solid hsl(var(--foreground) / .35); border-radius: 8px; font-weight: 600; }
-.member-pilot-envelope > header + ul > li > div > button.is-yes { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); border-color: hsl(var(--primary)); }
-@media (hover: hover) { .member-pilot-envelope > header + ul > li > button:hover { background: hsl(var(--secondary)); } }
+/* The bell: the same panel, with the messages below the questions. */
+.member-pilot-messages { line-height: 1.35; overflow-wrap: anywhere; }
+.member-pilot-messages h3 { margin: 0; padding: 18px 18px 0; font-size: 1rem; font-weight: 700; color: hsl(var(--muted-foreground)); }
+.member-pilot-messages > header { display: flex; align-items: end; justify-content: space-between; min-height: 54px; }
+.member-pilot-messages > .member-pilot-questions + header { border-top: 8px solid hsl(var(--secondary)); }
+.member-pilot-messages > header > h3 { padding-bottom: 8px; }
+.member-pilot-messages > header > button { min-height: 44px; padding: 0 18px; color: hsl(var(--primary)); font-weight: 600; }
+.member-pilot-messages > p { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; min-height: 96px; margin: 0; padding: 0 18px; color: hsl(var(--muted-foreground)); }
+.member-pilot-messages > p > button { min-height: 44px; color: hsl(var(--primary)); font-weight: 600; text-decoration: underline; }
+.member-pilot-messages > header + ul { margin: 0; padding: 0; list-style: none; }
+.member-pilot-messages > header + ul > li { display: grid; grid-template-columns: minmax(0,1fr) auto; border-top: 1px solid hsl(var(--border)); }
+.member-pilot-messages > header + ul > li > button { min-height: 44px; padding: 14px 0 14px 18px; text-align: left; }
+.member-pilot-messages > header + ul > li > button > :is(strong, small) { display: block; }
+.member-pilot-messages > header + ul strong { font-size: 1.06rem; font-weight: 600; line-height: 1.25; }
+.member-pilot-messages > header + ul > li > button > span { display: -webkit-box; margin: 3px 0 5px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.member-pilot-messages > header + ul small { color: hsl(var(--muted-foreground)); font-size: .9rem; }
+.member-pilot-messages small b { margin-right: 8px; padding: 2px 8px; color: hsl(var(--accent-foreground)); background: hsl(var(--accent)); border-radius: 4px; font-weight: 600; }
+.member-pilot-messages > header + ul > li > button + button { display: grid; align-content: start; justify-content: center; width: 56px; padding: 16px 0; color: hsl(var(--muted-foreground)); }
+.member-pilot-messages > header + ul > li > button + button > svg { width: 20px; height: 20px; }
+.member-pilot-messages > header + ul > li > div { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 10px; padding: 0 18px 16px; }
+.member-pilot-messages > header + ul > li > div > button { min-height: 44px; padding: 0 16px; border: 1px solid hsl(var(--foreground) / .35); border-radius: 8px; font-weight: 600; }
+.member-pilot-messages > header + ul > li > div > button.is-yes { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); border-color: hsl(var(--primary)); }
+@media (hover: hover) { .member-pilot-messages > header + ul > li > button:hover { background: hsl(var(--secondary)); } }
 /* On a computer it floats over the courts, which have the colour of its top: so there it is one plain card with an edge. */
 @media (min-width: 768px) {
   .member-pilot-invites-shade { background: rgb(8 18 23 / .65); }

@@ -7,7 +7,7 @@ import { peopleToAsk } from "@/lib/member-invites";
 export type Questions = ReturnType<typeof usePersonQuestions>;
 type Props = { people: ReturnType<typeof peopleToAsk>; found: (Questions & { id: string })[]; children: (questions: Questions) => ReactNode };
 
-/** Everything that everyone on this login still has to answer, the selected person first: for the pop-up and the envelope. */
+/** Everything that everyone on this login still has to answer, the selected person first: for the pop-up and the bell. */
 export function FamilyQuestions({ children }: { children: (questions: Questions) => ReactNode }) {
   const { user } = useAuth();
   const { activeMember, linkedMembers } = useMemberContext();

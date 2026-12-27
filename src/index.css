@@ -1057,7 +1057,7 @@ body:has(.admin-contrast) [role="dialog"] {
 .member-pilot-bookings > :not(.member-pilot-stage, .member-pilot-days) { max-width: 1128px; margin-right: auto; margin-left: auto; }
 .member-pilot-day { padding: 14px 16px; font-variant-numeric: tabular-nums; }
 .member-pilot-day-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.member-pilot-day-title h1 { margin: 0; color: inherit; font: 700 3.4rem/.95 'Barlow Semi Condensed','Barlow',sans-serif; letter-spacing: -.03em; }
+.member-pilot-day-title h1 { margin: 0; color: inherit; font: 700 min(3.4rem, 12.6vw)/.95 'Barlow Semi Condensed','Barlow',sans-serif; letter-spacing: -.03em; }
 .member-pilot-day-title h1 span { display: block; margin-bottom: 4px; font: 600 1.25rem/1.2 'Barlow',sans-serif; letter-spacing: 0; }
 .member-pilot-day-own { margin-top: 10px; }
 .member-pilot-day-own p { margin: 0; color: hsl(var(--member-pilot-soft)); line-height: 1.35; }
@@ -1067,12 +1067,14 @@ body:has(.admin-contrast) [role="dialog"] {
 .member-pilot-day-own li .member-pilot-button { flex: none; min-height: 44px; padding: 7px 13px; }
 .member-pilot-day-own > .member-pilot-button { min-width: 170px; margin-top: 10px; }
 .member-pilot-day-parts { display: flex; gap: 10px; margin-top: 16px; }
+.member-pilot-day > .member-pilot-nudge { max-width: 1080px; margin: 0 auto 12px; }
 .member-pilot-day-parts button { flex: 1 1 0; min-width: 84px; padding: 9px 11px 11px; color: hsl(var(--member-pilot-ivory)); background: hsl(var(--member-pilot-navy-raised)); border: 0; border-radius: 8px; line-height: 1.25; text-align: left; }
 .member-pilot-day-parts :is(b, span) { display: block; }
 .member-pilot-day-parts b { font-weight: 600; }
 .member-pilot-day-parts span { color: hsl(var(--member-pilot-soft)); }
-.member-pilot-day-parts i { display: grid; grid-auto-rows: 5px; gap: 2px; margin-top: 8px; }
-.member-pilot-day-parts u { background: hsl(var(--member-pilot-ivory)); border-radius: 1.5px; }
+.member-pilot-day-parts i { display: grid; gap: 1px 3px; height: 76px; margin-top: 6px; font-style: normal; }
+.member-pilot-day-parts small { color: hsl(var(--member-pilot-soft)); font: 500 .75rem/1.2 'Barlow Semi Condensed','Barlow',sans-serif; text-align: center; }
+.member-pilot-day-parts u { background: hsl(var(--member-pilot-ivory)); border-radius: 1px; }
 .member-pilot-day-parts u.taken { background: hsl(var(--member-pilot-soft) / .22); }
 .member-pilot-day-parts u.own { background: hsl(var(--member-pilot-mark)); }
 .member-pilot-day-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
@@ -1087,7 +1089,7 @@ body:has(.admin-contrast) [role="dialog"] {
 .member-pilot-days > div > button[aria-pressed="true"] { color: hsl(var(--foreground)); background: hsl(var(--background)); box-shadow: inset 0 3px hsl(var(--member-pilot-mark)); }
 .member-pilot-days > div > button[aria-pressed="true"] > span { color: hsl(var(--muted-foreground)); }
 .member-pilot-days .has-own::before { content: ""; position: absolute; top: 9px; right: 6px; width: 8px; height: 8px; background: hsl(var(--member-pilot-mark)); border-radius: 50%; }
-.member-pilot-days > div > button:focus-visible { outline-color: hsl(var(--member-pilot-mark)); outline-offset: -3px; }
+.member-pilot-bookings .member-pilot-days > div > button:focus-visible { outline-color: hsl(var(--member-pilot-mark)); outline-offset: -3px; }
 /* An administrator's date picker, last in the row. */
 .member-pilot-days > div > div { flex: none; align-self: center; padding: 0 0 0 8px; }
 .member-pilot-days > div > div > button { min-height: 60px; color: hsl(var(--member-pilot-ivory)); background: none; border-color: hsl(var(--member-pilot-soft) / .4); box-shadow: none; }
@@ -1165,7 +1167,11 @@ body:has(.admin-contrast) [role="dialog"] {
 .member-pilot-text, .member-pilot-book-for button { justify-self: start; min-height: 44px; color: hsl(var(--primary)); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .member-pilot-book-for { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .member-pilot-book-for small { display: block; color: hsl(var(--muted-foreground)); font-size: .9rem; }
-.member-pilot-book-body summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-weight: 600; cursor: pointer; }
+.member-pilot-book-body details { border: 1.5px solid hsl(var(--foreground) / .35); border-radius: 8px; }
+.member-pilot-book-body details > section { padding: 4px 14px 14px; background: none; border: 0; border-radius: 0; }
+.member-pilot-book-body details > section > h3 { display: none; }
+.member-pilot-book-body summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 8px 14px; font-weight: 600; cursor: pointer; }
+.member-pilot-book-body summary small { display: block; color: hsl(var(--muted-foreground)); font-size: .9rem; font-weight: 400; }
 .member-pilot-book-body summary::after { content: ""; flex: none; width: 9px; height: 9px; margin: 0 4px 5px auto; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .member-pilot-book-body details[open] summary::after { margin-bottom: -5px; transform: rotate(225deg); }
 .member-pilot-book-body details .text-xs { font-size: .9rem; }
@@ -1192,10 +1198,16 @@ body:has(.admin-contrast) [role="dialog"] {
   .member-pilot-days > div, .member-pilot-times { padding-right: 24px; padding-left: 24px; }
   .member-pilot-times-head { top: 78px; }
   .member-pilot-times-rail time { scroll-margin-top: 130px; }
-  .member-pilot-day-parts { max-width: 640px; }
   .member-pilot-day-parts button:hover { filter: brightness(1.15); }
   .member-pilot-day-own li { justify-content: flex-start; gap: 28px; }
   .member-pilot-day-own li p { min-width: 190px; }
+}
+/* Room for "Wednesday" with its arrows, and the parts of the day beside it. */
+@media (min-width: 1024px) {
+  .member-pilot-day .member-pilot-stage-inner { display: grid; grid-template-columns: minmax(460px, 2fr) 3fr; gap: 0 48px; align-items: end; }
+  .member-pilot-day-actions { grid-column: 1 / -1; }
+  .member-pilot-day-parts { margin-top: 0; }
+  .member-pilot-day-parts i { height: 112px; }
 }
 .member-pilot-account-page .member-pilot-balance > div { padding: 12px 0; background: transparent; border: 0; border-bottom: 1px solid hsl(var(--member-pilot-rule)); border-radius: 0; box-shadow: none; }
 .member-pilot-account-page .member-pilot-balance .rounded-full { display: none; }

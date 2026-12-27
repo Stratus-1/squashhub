@@ -5,6 +5,7 @@ import { bookingsForGridRow, champsGridLayout, championshipGridMinutes } from "@
 import { isPeakSlot as isPeakSlotShared } from "@/lib/peak-hours";
 import { PeakTimeIndicator } from "@/components/PeakTimeIndicator";
 import { ClubControlNotice } from "@/components/ClubControlNotice";
+import { MemberHomeNotices } from "@/components/MemberHomeNotices";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { startClubCheckout, readReturnSession, pollStitchPayment, clearPendingClubSession, clearReturnParams } from "@/lib/club-payments";
@@ -2170,11 +2171,12 @@ export default function Bookings() {
       {memberPilot && (
         <MemberCourtsTop {...courtsDayProps} onDay={setSelectedDate} daysAhead={bookingDaysAhead(rulesClub)} canGoOn={canGoOn}
           times={dynamicTimeSlots} slotMinutes={slotMinutes} loading={isLoading} bookable={!champsOnly && !(usesExternalBooking && externalProvider !== "gobook")}
+          notice={bookingClubId && <MemberHomeNotices key={activeMember?.id} memberId={activeMember?.id ?? null}><ClubControlNotice clubId={bookingClubId} notice="courts" /></MemberHomeNotices>}
           champsDays={isSuperAdmin ? [] : champsHoldDates} actions={(isFullAdmin || canOpsBook) && <div className="member-pilot-day-actions">{adminActions}</div>}
           picker={(isMemberAdmin || isSuperAdmin) && <DateChips pickerOnly selectedDate={selectedDate} onSelect={setSelectedDate} isAdmin={isMemberAdmin} isSuperAdmin={isSuperAdmin} daysAhead={bookingDaysAhead(rulesClub)} />} />
       )}
       <MemberSuspensionBanner />
-      {bookingClubId && <div className="px-4 pt-2"><ClubControlNotice clubId={bookingClubId} editable={false} /></div>}
+      {!memberPilot && bookingClubId && <div className="px-4 pt-2"><ClubControlNotice clubId={bookingClubId} editable={false} /></div>}
       {/* Header */}
       {!memberPilot && <div className="px-4 pt-[max(1rem,env(safe-area-inset-top,1rem))] pb-2">
         <Button

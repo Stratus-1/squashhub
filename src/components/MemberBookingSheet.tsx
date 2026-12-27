@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { BookingMessageChoices } from "@/components/BookingMessageChoices";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { BOOKING_CHANNEL_LABELS } from "@/lib/booking-notify";
 import { supabase } from "@/integrations/supabase/client";
 import { bookingMessageCost, type MessageChoices, type MessageOptions } from "@/lib/bookings/message-choices";
 
@@ -105,6 +106,9 @@ export function MemberBookingSheet({
   const share = lightFee === undefined ? 0 : split === "shared" ? lightFee / 2 : lightFee;
   const paid = messages?.value ? bookingMessageCost(messages.options, messages.value, draft.opponentId ? 2 : 1) : 0;
 
+  const channels = (kind: keyof MessageChoices) => messages?.options[`${kind}Enabled`] && (messages.value?.[kind].map((channel) => BOOKING_CHANNEL_LABELS[channel]).join(" and ") || "none");
+  const sent = ([["Confirmation", channels("confirmation")], ["Reminder", channels("reminder")]] as const).filter(([, by]) => by).map(([kind, by]) => `${kind}: ${by}`).join(". ");
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const gap = who === "member" && !partner ? "Choose a member from the list." : who === "visitor" && !draft.guestName.trim() ? "Enter the visitor’s name." : who === "" ? "Choose who you are playing. Your club needs a name for every booking." : "";
@@ -188,7 +192,9 @@ export function MemberBookingSheet({
               )}
               {messages && (
                 <details>
-                  <summary>Confirmation and reminder messages{paid > 0 && <b>{money(paid)}</b>}</summary>
+                  <summary>
+                    <span>Messages{sent && <small>{sent}</small>}</span>{paid > 0 && <b>{money(paid)}</b>}
+                  </summary>
                   <BookingMessageChoices options={messages.options} value={messages.value} onChange={messages.onChange} players={draft.opponentId ? 2 : 1} disabled={!!busy} />
                 </details>
               )}

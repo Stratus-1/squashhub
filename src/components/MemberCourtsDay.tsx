@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { addDays, format, isSameDay, startOfDay } from "date-fns";
 import { ChevronLeft, ChevronRight, Mail } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAppOpening } from "@/lib/app-opening";
 import { bookingGridLabel, countFree, type CourtDay, type DayBooking, type FreeSlot, type TakenBlock } from "@/lib/bookings/court-day";
 import type { SlotWatch } from "@/lib/bookings/slot-watch";
 import { watchForBooking } from "@/lib/bookings/slot-watch";
@@ -60,14 +61,14 @@ function useDaysAhead(clubId: string | undefined, days: Date[]) {
 
 /** The chosen day: your own games, a time to book, where the gaps are, and the days to choose from. */
 export function MemberCourtsTop({
-  day, club, courts, courtDays, memberId, onFree, onBooking, onDay, daysAhead, canGoOn, times, slotMinutes, loading, bookable, champsDays, picker, actions,
+  day, club, courts, courtDays, memberId, onFree, onBooking, onDay, daysAhead, canGoOn, times, slotMinutes, loading, bookable, champsDays, notice, picker, actions,
 }: Shared & {
   onDay: (day: Date) => void; daysAhead: number; canGoOn: boolean; times: string[]; slotMinutes: number; loading: boolean;
   /** False where a free time cannot be booked from this page. */
   bookable: boolean;
   /** Days on which only the championship's reserved times can be booked. */
   champsDays: string[];
-  picker?: ReactNode; actions?: ReactNode;
+  notice?: ReactNode; picker?: ReactNode; actions?: ReactNode;
 }) {
   const today = startOfDay(new Date());
   const now = minutesInto(day);
@@ -105,41 +106,46 @@ export function MemberCourtsTop({
     <>
       {createPortal(<div className="member-pilot-top-edge" aria-hidden />, document.body)}
       <section className="member-pilot-stage member-pilot-day" aria-label="Day">
+        {notice}
         <div className="member-pilot-stage-inner">
-          <div className="member-pilot-day-title">
-            <h1><span>{format(day, "EEEE d MMMM")}</span>{dayTitle(day, today)}</h1>
-            <div className="member-pilot-day-arrows">
-              <button type="button" aria-label="Day before" onClick={() => onDay(addDays(day, -1))}><ChevronLeft /></button>
-              <button type="button" aria-label="Day after" disabled={!canGoOn} onClick={() => onDay(addDays(day, 1))}><ChevronRight /></button>
+          <div>
+            <div className="member-pilot-day-title">
+              <h1><span>{format(day, "EEEE d MMMM")}</span>{dayTitle(day, today)}</h1>
+              <div className="member-pilot-day-arrows">
+                <button type="button" aria-label="Day before" onClick={() => onDay(addDays(day, -1))}><ChevronLeft /></button>
+                <button type="button" aria-label="Day after" disabled={!canGoOn} onClick={() => onDay(addDays(day, 1))}><ChevronRight /></button>
+              </div>
             </div>
+            {courts.length > 0 && <div className="member-pilot-day-own">
+              {loading ? <p>Checking courts…</p>
+                : now === Infinity ? <p>This day has passed, so its bookings can’t be changed here.</p>
+                : own.length ? <ul>{own.map(({ booking }) => {
+                  const other = booking.club_member_id === memberId ? bookingGridLabel(booking).opponent : bookingGridLabel(booking).player;
+                  return (
+                    <li key={booking.id}>
+                      <p><b>{booking.start_time.slice(0, 5)}, {courtName(booking.court_id)}</b><span>{other ? `You and ${other}` : "No partner yet"}</span></p>
+                      <button type="button" className="member-pilot-button secondary" onClick={() => onBooking(booking)}>See booking</button>
+                    </li>
+                  );
+                })}</ul>
+                : over ? <><p>No more court times today.</p>{canGoOn && <button type="button" className="member-pilot-button primary" onClick={() => onDay(addDays(day, 1))}>See tomorrow</button>}</>
+                : <>
+                  <p>You have nothing booked.</p>
+                  {bookable && next && <button type="button" className="member-pilot-button primary" onClick={() => onFree(next.courtId, next.time)}>
+                    {playNow ? `Play now, ${courtName(next.courtId)}` : `Book ${next.time}, ${courtName(next.courtId)}`}
+                  </button>}
+                </>}
+            </div>}
           </div>
-          {courts.length > 0 && <div className="member-pilot-day-own">
-            {loading ? <p>Checking courts…</p>
-              : now === Infinity ? <p>This day has passed, so its bookings can’t be changed here.</p>
-              : own.length ? <ul>{own.map(({ booking }) => {
-                const other = booking.club_member_id === memberId ? bookingGridLabel(booking).opponent : bookingGridLabel(booking).player;
-                return (
-                  <li key={booking.id}>
-                    <p><b>{booking.start_time.slice(0, 5)}, {courtName(booking.court_id)}</b><span>{other ? `You and ${other}` : "No partner yet"}</span></p>
-                    <button type="button" className="member-pilot-button secondary" onClick={() => onBooking(booking)}>See booking</button>
-                  </li>
-                );
-              })}</ul>
-              : over ? <><p>No more court times today.</p>{canGoOn && <button type="button" className="member-pilot-button primary" onClick={() => onDay(addDays(day, 1))}>See tomorrow</button>}</>
-              : <>
-                <p>You have nothing booked.</p>
-                {bookable && next && <button type="button" className="member-pilot-button primary" onClick={() => onFree(next.courtId, next.time)}>
-                  {playNow ? `Play now, ${courtName(next.courtId)}` : `Book ${next.time}, ${courtName(next.courtId)}`}
-                </button>}
-              </>}
-          </div>}
           {courts.length > 0 && !loading && parts.length > 0 && (
             <div className="member-pilot-day-parts" role="group" aria-label="Go to a part of the day">
               {parts.map((part) => (
-                <button key={part.name} type="button" style={{ flexGrow: part.times.length }} onClick={() => jumpTo(part.times[0])}>
+                <button key={part.name} type="button" onClick={() => jumpTo(part.times[0])}>
                   <b>{part.name}</b><span>{part.free ? `${part.free} free` : "Full"}</span>
-                  <i aria-hidden style={{ gridTemplateColumns: `repeat(${part.times.length}, 1fr)` }}>
-                    {courtDays.map((court) => part.times.map((time) => <u key={`${court.courtId}-${time}`} className={square(court, time)} />))}
+                  {/* The grid below in small: a column per court, a row per time. */}
+                  <i aria-hidden style={{ gridTemplateColumns: `repeat(${courtDays.length}, 1fr)`, gridTemplateRows: `auto repeat(${part.times.length}, 1fr)` }}>
+                    {courtDays.map((court) => <small key={court.courtId}>{/\d+/.exec(courtName(court.courtId))?.[0] ?? courtName(court.courtId)[0]}</small>)}
+                    {part.times.map((time) => courtDays.map((court) => <u key={`${court.courtId}-${time}`} className={square(court, time)} />))}
                   </i>
                 </button>
               ))}
@@ -185,13 +191,14 @@ export function MemberCourtsGrid({
 }) {
   const [earlier, setEarlier] = useState(false);
   const head = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null);
-  const shown = dayKey(day), now = minutesInto(day);
-  useEffect(() => setEarlier(false), [shown]);
+  const shown = dayKey(day), now = minutesInto(day), opening = useAppOpening();
+  useEffect(() => setEarlier(false), [shown, opening]); // never remembered
   const all = courtDays.flatMap((court) => [...court.free, ...court.taken]);
   const opens = Math.min(...all.map((slot) => slot.start)), closes = Math.max(...all.map((slot) => slot.end));
   // Today starts at the time being played now; the rest of the day so far is one tap away.
   const current = rows.find((time) => toMin(time) + slotMinutes > now);
-  const from = now === Infinity || now < 0 || earlier || !current ? opens : Math.max(opens, toMin(current));
+  const starts = now === Infinity || now < 0 || !current ? opens : Math.max(opens, toMin(current));
+  const from = earlier ? opens : starts;
   if (!courts.length || !all.length) return null;
 
   const scale = Math.max(1, 48 / slotMinutes);
@@ -230,7 +237,7 @@ export function MemberCourtsGrid({
   return (
     <div className="member-pilot-times">
       {now !== Infinity && <p className="member-pilot-soft-line">Tap a free time to book it. Tap a taken one, and we can email you if it opens up.</p>}
-      {from > opens && <button type="button" className="member-pilot-text-link" onClick={() => setEarlier(true)}>Show earlier today</button>}
+      {starts > opens && <button type="button" className="member-pilot-text-link" onClick={() => setEarlier(!earlier)}>{earlier ? "Hide" : "Show"} earlier today</button>}
       <div className="member-pilot-times-head" ref={head} onScroll={(e) => slide(body.current, e.currentTarget)}>
         <div style={columns}><span>Time</span>{courts.map((court) => <span key={court.id}>{court.name}</span>)}</div>
       </div>

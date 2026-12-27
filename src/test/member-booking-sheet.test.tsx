@@ -130,3 +130,10 @@ it("keeps the length of a booking that is moved, also one the club does not offe
   fireEvent.click(radio("30 min"));
   expect(draft.duration).toBe(30);
 });
+
+it("says how the messages go without opening them, and what they cost", async () => {
+  const options = { confirmation: ["inapp" as const], reminder: [], confirmationEnabled: true, reminderEnabled: true, hours: 2, smsEnabled: true, whatsappEnabled: false, smsPayer: "member" as const, whatsappPayer: "member" as const, smsRate: 0.6, whatsappRate: 0, currency: "ZAR" };
+  await show({ messages: { options, value: { confirmation: ["inapp", "sms"], reminder: [] }, onChange: () => {} } });
+  expect(screen.getByText("Confirmation: In-app and SMS. Reminder: none")).toBeInTheDocument();
+  expect(screen.getByText("R0.6")).toBeInTheDocument();
+});

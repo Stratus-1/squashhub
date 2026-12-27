@@ -77,6 +77,19 @@ describe("the Courts day in the member design", () => {
     expect(onBooking).toHaveBeenCalledWith(bookings[1]);
     // A time that is over can be looked at, never booked.
     expect(screen.queryByRole("button", { name: /^Court 1, 17:00, free/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Hide earlier today" }));
+    expect(screen.queryByRole("button", { name: /^Court 2, 17:00 to 17:30/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Show earlier today" })).toBeInTheDocument();
+  });
+  it("draws each part of the day as the grid in small: a numbered column per court, a row per time", () => {
+    draw();
+    const evening = screen.getByRole("button", { name: /^Evening/ });
+    const numbers = [...evening.querySelectorAll("small")].map((court) => court.textContent), cells = [...evening.querySelectorAll("u")];
+    expect(numbers).toEqual(["1", "2"]);
+    const left = times.filter((time) => time >= "17:30");
+    expect(cells).toHaveLength(left.length * 2);
+    expect(cells[left.indexOf("18:00") * 2]).toHaveClass("own"); // Court 1
+    expect(cells[left.indexOf("18:30") * 2 + 1]).toHaveClass("taken"); // Court 2
   });
   it("tells your own game and a closing from the rest", () => {
     draw();

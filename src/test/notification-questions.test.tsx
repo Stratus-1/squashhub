@@ -5,7 +5,9 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { NotificationActionModal } from "@/components/NotificationActionModal";
 
 const state = vi.hoisted(() => ({ association: false, childAsked: false }));
-const note = (id: string, over: object) => ({ id, user_id: "login", club_member_id: "me", title: id, message: "Hello", type: "general", data: null, read: false, created_at: new Date().toISOString(), ...over });
+// One moment for all, or a tick of the clock in between changes their order.
+const now = new Date().toISOString();
+const note = (id: string, over: object) => ({ id, user_id: "login", club_member_id: "me", title: id, message: "Hello", type: "general", data: null, read: false, created_at: now, ...over });
 const news = Array.from({ length: 20 }, (_, i) => note(`News ${i}`, {}));
 const partner = note("Partner request", { type: "tournament_partner_invite" });
 const child = note("Is your child available?", { type: "league_availability", club_member_id: "child", data: { week_start_date: "2026-12-30", club_member_id: "child" } });

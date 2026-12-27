@@ -58,10 +58,9 @@ export function useMenuPrefs(menuKey: string, clubId?: string | null) {
       return prefs;
     },
     onSuccess: async (prefs) => {
-      if (!newest()) return;
       await qc.cancelQueries({ queryKey: key }); // one that began before this was saved
-      remember(key, prefs);
-      qc.setQueryData(key, prefs);
+      remember(key, prefs); // also when a newer order waits: that one may still fail
+      if (newest()) qc.setQueryData(key, prefs);
     },
   });
   return { prefs: q.data ?? remembered(key), canEdit: !!user, save };

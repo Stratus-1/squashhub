@@ -39,7 +39,9 @@ import { clubForMember, dailyBookingLimitApplies, memberLightFeePerHour, members
 import { isSlotInProgress, lightFeePerSlot as lightFeeAmountPerSlot } from "@/lib/bookings/light-fee-display";
 import { useMemberBookingRules } from "@/hooks/use-booking-category-rules";
 import { canWatchSlot, dayFromSearch, watchForBooking, type SlotWatch } from "@/lib/bookings/slot-watch";
-import { bookingActivityKind, bookingLightFeePayer, eventSettingsForBooking, newBookingPartnerDefaults, bookingLightSplitForPartner, eventBookingLabel } from "@/lib/bookings/booking-presentation";
+import { bookingActivityKind, bookingLightFeePayer, eventSettingsForBooking, newBookingPartnerDefaults, bookingLightSplitForPartner } from "@/lib/bookings/booking-presentation";
+import { bookingGridLabel, courtDay } from "@/lib/bookings/court-day";
+import { MemberCourtsGrid, MemberCourtsTop, minutesInto } from "@/components/MemberCourtsDay";
 import { motion, AnimatePresence } from "framer-motion";
 import { format, addDays, subDays, getISODay, isToday, isTomorrow, isPast, parseISO } from "date-fns";
 import { GOBOOK_NOT_SYNCED_LABEL, gobookChangeDecision, gobookSendOutcome, gobookSubmitMode } from "@/lib/bookings/gobook-change";
@@ -179,7 +181,8 @@ function getDateLabel(date: Date) {
 }
 
 // Quick date chips for the club's booking window (default 7 days) (+ admin: 30 days, super-admin: 365 days)
-function DateChips({ selectedDate, onSelect, isAdmin, isSuperAdmin, daysAhead = 7 }: { selectedDate: Date; onSelect: (d: Date) => void; isAdmin?: boolean; isSuperAdmin?: boolean; daysAhead?: number }) {
+// `pickerOnly` leaves the days out: the member design draws its own.
+function DateChips({ selectedDate, onSelect, isAdmin, isSuperAdmin, daysAhead = 7, pickerOnly = false }: { selectedDate: Date; onSelect: (d: Date) => void; isAdmin?: boolean; isSuperAdmin?: boolean; daysAhead?: number; pickerOnly?: boolean }) {
   const today = new Date();
   const days = Array.from({ length: daysAhead }, (_, i) => addDays(today, i));
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -193,7 +196,7 @@ function DateChips({ selectedDate, onSelect, isAdmin, isSuperAdmin, daysAhead = 
 
   return (
     <div className="flex items-center gap-1.5 overflow-x-auto pb-1 px-4 scrollbar-hide">
-      {days.map((day) => {
+      {!pickerOnly && days.map((day) => {
         const isSelected = format(day, "yyyy-MM-dd") === format(selectedDate, "yyyy-MM-dd");
         return (
           <button
@@ -337,6 +340,8 @@ export default function Bookings() {
   const bookingLimitsBypassed = isFullAdmin || canBypassBookingLimits;
   const myClub = myClubData?.club;
   const memberPilot = isRiversideMemberPilot(myClub);
+  // Windows are drawn outside the page, so each needs the member design itself.
+  const memberWindow = memberPilot && "member-pilot member-pilot-window";
   // Reserved "Club Championships" slots: a Champs player taps one to book
   // their own unscheduled match into it (names replace the hold).
   const [champSlotMatch, setChampSlotMatch] = useState<any | null>(null);
@@ -833,7 +838,7 @@ export default function Bookings() {
     enabled: !!manualLightsBookingId,
     refetchInterval: 30000,
   });
-  const { data: champsSaved = [] } = useQuery({
+  const { data: champsSaved = [], isFetched: champsFetched } = useQuery({
     queryKey: ["club-champs-bookings", dateStr, myClub?.id],
     queryFn: async () => {
       const { data, error } = await (supabase as any)
@@ -1063,6 +1068,9 @@ export default function Bookings() {
   });
   const courts = (courtsData || []).map((c: any) => c.id);
   const getCourtName = (id: number) => courtsData?.find((c: any) => c.id === id)?.name || "Court";
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const courtDays = useMemo(() => courtDay(gridLayout, courts, allCourtBookings), [gridLayout, courtsData, allCourtBookings]);
 
   // Court grid sizing: each court column keeps a readable minimum width; on
   // narrow (portrait) screens the grid scrolls horizontally instead of squeezing
@@ -2050,16 +2058,123 @@ export default function Bookings() {
     ? (availablePlayers || []).find((p: any) => p.id === bookingDialog.opponentId) || null
     : null;
 
+  // A tap on the grid: a booking opens its details, a free time the booking form.
+  const openSlot = (courtId: number, time: string, booking?: any) => {
+    if (booking) {
+      if (isChampsReservation(booking as any) && myOpenChampMatches.length > 0) {
+        // Explicit link: one open match opens directly; several → member chooses.
+        if (myOpenChampMatches.length === 1) setChampSlotMatch(myOpenChampMatches[0]);
+        else setChampPickerOpen(true);
+        return;
+      }
+      setBookingDetails(booking);
+      return;
+    }
+    if (champsOnly) {
+      toast.info("Only the reserved Club Championships slots are available right now — tap a Club Championships slot to book your match.");
+      return;
+    }
+    // For non-GoBook external providers, redirect.
+    // GoBook clubs book in-app and silently push to GoBook.
+    if (usesExternalBooking && externalProvider !== "gobook" && externalUrl) {
+      toast.info(`Opening ${externalLabel} to complete your booking…`);
+      openExternalUrl(externalUrl);
+      return;
+    }
+
+    // When in "move" mode, prefill duration from the source booking so we re-book the same length
+    let prefillDuration = slotMinutes;
+    if (moveSource) {
+      const s = String((moveSource as any).start_time || "").slice(0,5);
+      const e = String((moveSource as any).end_time || "").slice(0,5);
+      if (s && e) {
+        const [sh, sm] = s.split(":").map(Number);
+        const [eh, em] = e.split(":").map(Number);
+        const mins = (eh * 60 + em) - (sh * 60 + sm);
+        if (mins > 0) prefillDuration = mins as any;
+      }
+    }
+    setBookingDialog({
+      courtId, time, opponentId: "", guestName: "", ...newBookingPartnerDefaults(lightsIntegrationEnabled),
+      isFriendly: true, duration: prefillDuration,
+      lightsOn: lightsIntegrationEnabled,
+    });
+  };
+
+  // Opened from a court on Home (`?date=…&court=…&time=…`): show that time's form or booking, once.
+  const linkOpenedRef = useRef(false);
+  useEffect(() => {
+    if (linkOpenedRef.current || !memberPilot || isLoading || !champsFetched || !courts.length) return;
+    linkOpenedRef.current = true;
+    const court = Number(searchParams.get("court")), time = searchParams.get("time");
+    if (!court || !time) return;
+    const rest = new URLSearchParams(searchParams);
+    rest.delete("court"); rest.delete("time");
+    setSearchParams(rest, { replace: true });
+    const start = timeToMinutes(time), on = courtDays.find((c) => c.courtId === court);
+    const slot = on?.free.find((f) => f.start === start);
+    if (slot && slot.end > minutesInto(selectedDate)) openSlot(court, slot.time);
+    else {
+      const block = on?.taken.find((t) => t.start <= start && t.end > start);
+      if (block) openSlot(court, time, block.booking);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [memberPilot, isLoading, champsFetched, courts.length]);
+
+  const canGoOn = isMemberAdmin || isSuperAdmin || isWithinBookingWindow(addDays(selectedDate, 1), new Date(), bookingDaysAhead(rulesClub));
+  const courtsDayProps = {
+    day: selectedDate, club: myClub, courts: courtsData || [], courtDays, memberId: activeMember?.id,
+    onFree: (courtId: number, time: string) => openSlot(courtId, time),
+    onBooking: (booking: any) => openSlot(booking.court_id, "", booking),
+  };
+  const describeBooking = (booking: any) => [
+    booking.champ_title || bookingGridLabel(booking).event || [booking.player_name, booking.opponent_name].filter(Boolean).join(" and "),
+    `${String(booking.start_time).slice(0, 5)} to ${String(booking.end_time).slice(0, 5)}`,
+    booking.lights_requested
+      ? `Lights go on automatically. Light fee: ${lightFeePayerText(bookingLightFeePayer(booking, eventSettingsForBooking(booking, bookingEventSettings as any[])))}`
+      : "Lights are switched on by hand",
+  ].join("\n");
+  const adminActions = <>
+          {isFullAdmin && myClub?.id && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs"
+              onClick={() => setBulkLeagueOpen(true)}
+            >
+              <CalendarCheck className="w-3.5 h-3.5 mr-1" />
+              Bulk book league fixtures
+            </Button>
+          )}
+          {canOpsBook && myClub?.id && (courtsData?.length ?? 0) > 0 && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs"
+              onClick={() => setOpsDialogOpen(true)}
+            >
+              <Wrench className="w-3.5 h-3.5 mr-1" />
+              Maintenance / Cleaning
+            </Button>
+          )}
+  </>;
+
   return (
     <div className={cn("bottom-nav-safe", memberPilot && "member-pilot-bookings")}>
+      {memberPilot && (
+        <MemberCourtsTop {...courtsDayProps} onDay={setSelectedDate} daysAhead={bookingDaysAhead(rulesClub)} canGoOn={canGoOn}
+          times={dynamicTimeSlots} slotMinutes={slotMinutes} loading={isLoading} bookable={!champsOnly && !(usesExternalBooking && externalProvider !== "gobook")}
+          champsDays={isSuperAdmin ? [] : champsHoldDates} actions={(isFullAdmin || canOpsBook) && <div className="member-pilot-day-actions">{adminActions}</div>}
+          picker={(isMemberAdmin || isSuperAdmin) && <DateChips pickerOnly selectedDate={selectedDate} onSelect={setSelectedDate} isAdmin={isMemberAdmin} isSuperAdmin={isSuperAdmin} daysAhead={bookingDaysAhead(rulesClub)} />} />
+      )}
       <MemberSuspensionBanner />
       {bookingClubId && <div className="px-4 pt-2"><ClubControlNotice clubId={bookingClubId} editable={false} /></div>}
       {/* Header */}
-      <div className="px-4 pt-[max(1rem,env(safe-area-inset-top,1rem))] pb-2">
+      {!memberPilot && <div className="px-4 pt-[max(1rem,env(safe-area-inset-top,1rem))] pb-2">
         <Button
           variant="outline"
           size="sm"
-          className={cn("mb-2 h-8 px-3 text-xs", memberPilot && "member-pilot-back")}
+          className="mb-2 h-8 px-3 text-xs"
           onClick={() => navigate("/dashboard")}
         >
           <ChevronLeft className="w-3.5 h-3.5 mr-0.5" />
@@ -2067,7 +2182,7 @@ export default function Bookings() {
         </Button>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h1 className="text-xl font-bold font-heading tracking-tight">{memberPilot ? getDateLabel(selectedDate) : "Courts"}</h1>
+            <h1 className="text-xl font-bold font-heading tracking-tight">Courts</h1>
             <p className="text-xs text-muted-foreground mt-0.5">
               {getDateLabel(selectedDate)} · {format(selectedDate, "d MMM")}
             </p>
@@ -2113,14 +2228,14 @@ export default function Bookings() {
               variant="ghost"
               size="icon"
               className="h-8 w-8 rounded-full"
-              disabled={!isMemberAdmin && !isSuperAdmin && !isWithinBookingWindow(addDays(selectedDate, 1), new Date(), bookingDaysAhead(rulesClub))}
+              disabled={!canGoOn}
               onClick={() => setSelectedDate(addDays(selectedDate, 1))}
             >
               <ChevronRight className="w-4 h-4" />
             </Button>
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* External provider selected but setup incomplete — warn members, keep booking usable */}
       {externalSetupIncomplete && (
@@ -2421,38 +2536,17 @@ export default function Bookings() {
       <GoBookBalance clubId={myClub?.id} memberId={activeMember?.id} />
 
       {/* Date chips */}
-      {!isLoading && (
+      {!memberPilot && !isLoading && (
         <div className="px-4 mt-2 flex items-center justify-between gap-2 flex-wrap">
           <div className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/80 backdrop-blur-sm px-3 py-1 text-xs">
             <CalendarCheck className="w-3.5 h-3.5 text-primary" />
             <span className="font-semibold tabular-nums">{dayBookingsCount}</span>
             <span className="text-muted-foreground">bookings</span>
           </div>
-          {isFullAdmin && myClub?.id && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 text-xs"
-              onClick={() => setBulkLeagueOpen(true)}
-            >
-              <CalendarCheck className="w-3.5 h-3.5 mr-1" />
-              Bulk book league fixtures
-            </Button>
-          )}
-          {canOpsBook && myClub?.id && (courtsData?.length ?? 0) > 0 && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 text-xs"
-              onClick={() => setOpsDialogOpen(true)}
-            >
-              <Wrench className="w-3.5 h-3.5 mr-1" />
-              Maintenance / Cleaning
-            </Button>
-          )}
+          {adminActions}
         </div>
       )}
-      <DateChips selectedDate={selectedDate} onSelect={setSelectedDate} isAdmin={isMemberAdmin} isSuperAdmin={isSuperAdmin} daysAhead={bookingDaysAhead(rulesClub)} />
+      {!memberPilot && <DateChips selectedDate={selectedDate} onSelect={setSelectedDate} isAdmin={isMemberAdmin} isSuperAdmin={isSuperAdmin} daysAhead={bookingDaysAhead(rulesClub)} />}
       {isFullAdmin && myClub?.id && (
         <BulkLeagueBookingsDialog open={bulkLeagueOpen} onOpenChange={setBulkLeagueOpen} clubId={myClub.id} />
       )}
@@ -2469,7 +2563,7 @@ export default function Bookings() {
       {/* Court availability stats */}
 
       {/* Time Grid */}
-      <div className="sticky top-0 z-10 bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/70 border-y border-border/50 pt-[env(safe-area-inset-top)]">
+      {!memberPilot && <div className="sticky top-0 z-10 bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/70 border-y border-border/50 pt-[env(safe-area-inset-top)]">
         {/* Selected date headline */}
         <div className="px-4 pt-3 pb-1 text-center">
           <h2 className="text-base font-bold font-heading uppercase tracking-wide text-foreground">
@@ -2507,8 +2601,8 @@ export default function Bookings() {
             style={{ display: "grid", gridTemplateColumns: courtGridTemplate, minWidth: courtGridMinWidth }}
           >
             <div className="sticky left-0 z-10 bg-background flex flex-col items-center justify-center">
-              <span className="text-[11px] font-bold text-foreground">{memberPilot ? "Time" : format(selectedDate, "EEE")}</span>
-              <span className="text-[10px] text-muted-foreground">{memberPilot ? "" : format(selectedDate, "d MMM")}</span>
+              <span className="text-[11px] font-bold text-foreground">{format(selectedDate, "EEE")}</span>
+              <span className="text-[10px] text-muted-foreground">{format(selectedDate, "d MMM")}</span>
             </div>
             {courts.map((c: number) => (
               <div key={c} className="text-center text-[10px] font-bold text-muted-foreground uppercase tracking-widest truncate px-1">
@@ -2517,12 +2611,14 @@ export default function Bookings() {
             ))}
           </div>
         </div>
-      </div>
+      </div>}
 
       {isLoading ? (
         <div className="flex justify-center py-12">
           <Loader2 className="w-6 h-6 animate-spin text-primary" />
         </div>
+      ) : memberPilot ? (
+        <MemberCourtsGrid {...courtsDayProps} userId={user?.id} rows={gridLayout.rows} slotMinutes={slotMinutes} watches={slotWatches} describe={describeBooking} />
       ) : (
         <motion.div
           ref={rowsScrollRef}
@@ -2566,57 +2662,15 @@ export default function Bookings() {
                   return (
                     <div key={courtId} className="min-w-0 space-y-0.5">
                     {(rowBookings.length ? rowBookings : [undefined]).map((booking) => {
-                  // Event bookings are club bookings with a guest_name acting as event title.
-                  // League fixture bookings also use guest_name as the title (e.g. "Round 1 - Baobabs vs Cobras").
-                  const rawGuestName = (booking as any)?.guest_name ? String((booking as any).guest_name) : "";
-                  const isLeagueBooking = /\bleague\b|\bround\s*\d/i.test(rawGuestName);
-                  // Event bookings created by CreateClubEvent use a "Club — Title" guest_name.
-                  // The em-dash separator is our reliable marker since `is_club_booking`
-                  // is not a real column on the bookings table.
-                  const looksLikeEventTitle = rawGuestName.includes(" — ");
-                  const isTournamentBooking = !!(booking as any)?.is_champ || String((booking as any)?.external_id || "").startsWith("champ:");
-                  const isClubEventBooking = (booking as any)?.source === "club_event" && (!!rawGuestName || isTournamentBooking);
-                  const isEventBooking = isClubEventBooking || isTournamentBooking || (!!(booking as any)?.is_club_booking && !!rawGuestName) || isLeagueBooking || looksLikeEventTitle;
-                  // Normalise league fixture titles to a consistent compact format:
-                  //   "<League ordinal> R<round> · Team A vs Team B"
-                  // Source guest_names vary: "League - A vs B", "2nd League round 1 - A vs B", etc.
-                  const formatLeagueLabel = (raw: string): string => {
-                    const dashIdx = raw.indexOf(" - ");
-                    const head = (dashIdx >= 0 ? raw.slice(0, dashIdx) : raw).trim();
-                    const matchup = dashIdx >= 0 ? raw.slice(dashIdx + 3).trim() : "";
-                    // Extract league ordinal (1st/2nd/3rd/Nth or numeric); default to 1st
-                    const ordMatch = head.match(/(\d+)(?:st|nd|rd|th)?/i);
-                    const leagueNum = ordMatch ? parseInt(ordMatch[1], 10) : 1;
-                    const ord = (n: number) => {
-                      const s = ["th", "st", "nd", "rd"];
-                      const v = n % 100;
-                      return n + (s[(v - 20) % 10] || s[v] || s[0]);
-                    };
-                    const roundMatch = head.match(/round\s*(\d+)/i);
-                    const roundPart = roundMatch ? ` R${roundMatch[1]}` : "";
-                    const prefix = `${ord(leagueNum)} League${roundPart}`;
-                    return matchup ? `${prefix} · ${matchup}` : prefix;
-                  };
+                  const { isEvent: isEventBooking, event: eventLabel, player: a, opponent: b } = bookingGridLabel(booking);
                   // Tournament match bookings show the competitors; the
                   // competition name/division moves to secondary text.
-                  const champCompact = (booking as any)?.champ_compact_title as string | undefined;
                   const champFull = (booking as any)?.champ_title as string | undefined;
                   const champContext = (booking as any)?.champ_context as string | undefined;
-                  const eventLabel = isEventBooking
-                    ? (champCompact
-                        || (isLeagueBooking ? formatLeagueLabel(rawGuestName)
-                          // Club events read "Event name – Event", without the club name in front.
-                          : (!isTournamentBooking && rawGuestName && (isClubEventBooking || looksLikeEventTitle)) ? eventBookingLabel(rawGuestName)
-                          : (rawGuestName || (booking as any)?.player_name || "Tournament")))
-                    : null;
                   const activityKind = bookingActivityKind((booking || {}) as any);
                   const eventSettings = eventSettingsForBooking((booking || {}) as any, bookingEventSettings as any[]);
                   const lightFeePayer = bookingLightFeePayer((booking || {}) as any, eventSettings);
 
-                  // Display the full names supplied by the existing scoped booking query.
-                  const nameLabel = (v: unknown) => String(v).trim();
-                  const a = (booking as any)?.player_name ? nameLabel((booking as any).player_name) : null;
-                  const b = !isEventBooking && (booking as any)?.opponent_name ? nameLabel((booking as any).opponent_name) : null;
                   const isMine = booking && ((booking as any).user_id === user?.id || (booking as any).opponent_id === user?.id);
                   const isBlocked = !!(booking as any)?.is_blocked;
                   const blockReason = (booking as any)?.block_reason ? String((booking as any).block_reason) : "";
@@ -2639,7 +2693,6 @@ export default function Bookings() {
                       <TooltipTrigger asChild>
                         <motion.div
                           whileTap={isPastSlot && !booking ? undefined : { scale: 0.97 }}
-                          data-member-pilot-slot={booking ? "booked" : isPastSlot ? "past" : "free"}
                           data-testid={!booking && !isPastSlot ? `booking-open-slot-${courtId}-${time}` : undefined}
                           className={cn(
                             "relative h-10 min-w-0 overflow-hidden rounded-lg flex items-center justify-center text-xs transition-all border",
@@ -2656,45 +2709,7 @@ export default function Bookings() {
                           )}
                           onClick={() => {
                             if (isPastSlot && !booking) return;
-                            if (booking) {
-                              if (isChampsReservation(booking as any) && myOpenChampMatches.length > 0) {
-                                // Explicit link: one open match opens directly; several → member chooses.
-                                if (myOpenChampMatches.length === 1) setChampSlotMatch(myOpenChampMatches[0]);
-                                else setChampPickerOpen(true);
-                                return;
-                              }
-                              setBookingDetails(booking);
-                              return;
-                            }
-                            if (champsOnly) {
-                              toast.info("Only the reserved Club Championships slots are available right now — tap a Club Championships slot to book your match.");
-                              return;
-                            }
-                            // For non-GoBook external providers, redirect.
-                            // GoBook clubs book in-app and silently push to GoBook.
-                            if (usesExternalBooking && externalProvider !== "gobook" && externalUrl) {
-                              toast.info(`Opening ${externalLabel} to complete your booking…`);
-                              openExternalUrl(externalUrl);
-                              return;
-                            }
-
-                            // When in "move" mode, prefill duration from the source booking so we re-book the same length
-                            let prefillDuration = slotMinutes;
-                            if (moveSource) {
-                              const s = String((moveSource as any).start_time || "").slice(0,5);
-                              const e = String((moveSource as any).end_time || "").slice(0,5);
-                              if (s && e) {
-                                const [sh, sm] = s.split(":").map(Number);
-                                const [eh, em] = e.split(":").map(Number);
-                                const mins = (eh * 60 + em) - (sh * 60 + sm);
-                                if (mins > 0) prefillDuration = mins as any;
-                              }
-                            }
-                            setBookingDialog({
-                              courtId, time, opponentId: "", guestName: "", ...newBookingPartnerDefaults(lightsIntegrationEnabled),
-                              isFriendly: true, duration: prefillDuration,
-                              lightsOn: lightsIntegrationEnabled,
-                            });
+                            openSlot(courtId, time, booking);
                           }}
                         >
                           {isPeak && <PeakTimeIndicator />}
@@ -2740,7 +2755,7 @@ export default function Bookings() {
                           ) : isPastSlot ? (
                             <span className="text-muted-foreground/20 text-[10px]">—</span>
                           ) : (
-                            <span className={cn("text-[10px]", memberPilot ? "font-semibold text-primary" : "text-muted-foreground/30")}>{memberPilot ? "Free" : "·"}</span>
+                            <span className="text-[10px] text-muted-foreground/30">·</span>
                           )}
                         </motion.div>
                       </TooltipTrigger>
@@ -2803,7 +2818,7 @@ export default function Bookings() {
 
       {/* Booking Details Dialog */}
       <Dialog open={!!bookingDetails} onOpenChange={() => { setBookingDetails(null); setConfirmManualLights(null); }}>
-        <DialogContent className="max-w-sm max-h-[92dvh] overflow-y-auto">
+        <DialogContent className={cn("max-w-sm max-h-[92dvh] overflow-y-auto", memberWindow)}>
           <DialogHeader>
             <DialogTitle className="font-heading">Booking Details</DialogTitle>
             <DialogDescription className="sr-only">Court booking details, players, time, and light session information.</DialogDescription>
@@ -3004,7 +3019,7 @@ export default function Bookings() {
                             <Users className="w-3.5 h-3.5" /> {savingPartner ? "Saving…" : hasPartner ? `Change ${word}` : `Add ${word}`}
                           </Button>
                         </PopoverTrigger>
-                        <PopoverContent className="w-[min(320px,calc(100vw-2.5rem))] max-h-[var(--radix-popover-content-available-height)] overflow-hidden p-0" align="end" collisionPadding={12}>
+                        <PopoverContent className={cn("w-[min(320px,calc(100vw-2.5rem))] max-h-[var(--radix-popover-content-available-height)] overflow-hidden p-0", memberPilot && "member-pilot")} align="end" collisionPadding={12}>
                           <Command
                             filter={(value, search) => {
                               const q = search.trim().toLowerCase();
@@ -3394,7 +3409,7 @@ export default function Bookings() {
 
       {/* Booking Confirmation Dialog */}
       <Dialog open={!!bookingDialog} onOpenChange={() => setBookingDialog(null)}>
-        <DialogContent className="max-w-sm max-h-[92dvh] overflow-y-auto">
+        <DialogContent className={cn("max-w-sm max-h-[92dvh] overflow-y-auto", memberWindow)}>
           <DialogHeader>
             <DialogTitle className="font-heading">Book Court</DialogTitle>
             <DialogDescription className="sr-only">Confirm the selected court, time, opponent, guest, visitor, and lights options.</DialogDescription>
@@ -3468,7 +3483,7 @@ export default function Bookings() {
                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                       </Button>
                     </PopoverTrigger>
-                    <PopoverContent className="w-[min(320px,calc(100vw-2.5rem))] max-h-[var(--radix-popover-content-available-height)] overflow-hidden p-0" align="start" collisionPadding={12}>
+                    <PopoverContent className={cn("w-[min(320px,calc(100vw-2.5rem))] max-h-[var(--radix-popover-content-available-height)] overflow-hidden p-0", memberPilot && "member-pilot")} align="start" collisionPadding={12}>
                       <Command
                         filter={(value, search) => {
                           const q = search.trim().toLowerCase();
@@ -3556,7 +3571,7 @@ export default function Bookings() {
                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                       </Button>
                     </PopoverTrigger>
-                    <PopoverContent className="w-[min(320px,calc(100vw-2.5rem))] max-h-[var(--radix-popover-content-available-height)] overflow-hidden p-0" align="start" collisionPadding={12}>
+                    <PopoverContent className={cn("w-[min(320px,calc(100vw-2.5rem))] max-h-[var(--radix-popover-content-available-height)] overflow-hidden p-0", memberPilot && "member-pilot")} align="start" collisionPadding={12}>
                       <Command
                         filter={(value, search) => {
                           const q = search.trim().toLowerCase();
@@ -3618,7 +3633,7 @@ export default function Bookings() {
                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                       </Button>
                     </PopoverTrigger>
-                    <PopoverContent className="w-[min(320px,calc(100vw-2.5rem))] max-h-[var(--radix-popover-content-available-height)] overflow-hidden p-0" align="start" collisionPadding={12}>
+                    <PopoverContent className={cn("w-[min(320px,calc(100vw-2.5rem))] max-h-[var(--radix-popover-content-available-height)] overflow-hidden p-0", memberPilot && "member-pilot")} align="start" collisionPadding={12}>
                       <Command className="h-auto max-h-[var(--radix-popover-content-available-height)] [&_[cmdk-input-wrapper]]:shrink-0 [&_[cmdk-item]]:py-2.5">
                         <CommandInput aria-label="Search booking visitor" placeholder="Search visitor..." className="text-base" />
                         <CommandList className="min-h-0 flex-1 max-h-[min(55dvh,420px)] overscroll-contain [touch-action:pan-y] [-webkit-overflow-scrolling:touch]">
@@ -3739,7 +3754,7 @@ export default function Bookings() {
         open={visitorFeePrompt.open}
         onOpenChange={(open) => { if (!visitorFeePrompt.starting) setVisitorFeePrompt((s) => ({ ...s, open })); }}
       >
-        <DialogContent className="max-w-sm max-h-[92dvh] overflow-y-auto">
+        <DialogContent className={cn("max-w-sm max-h-[92dvh] overflow-y-auto", memberWindow)}>
           <DialogHeader>
             <DialogTitle className="font-heading">Pay the visitor fee now</DialogTitle>
             <DialogDescription>
@@ -3780,7 +3795,7 @@ export default function Bookings() {
         open={topUpPrompt.open}
         onOpenChange={(open) => setTopUpPrompt((s) => ({ ...s, open }))}
       >
-        <DialogContent className="max-w-sm max-h-[92dvh] overflow-y-auto">
+        <DialogContent className={cn("max-w-sm max-h-[92dvh] overflow-y-auto", memberWindow)}>
           <DialogHeader>
             <DialogTitle className="font-heading">Top up needed to book</DialogTitle>
             <DialogDescription>
@@ -3857,7 +3872,7 @@ export default function Bookings() {
         open={calendarPrompt.open}
         onOpenChange={(open) => setCalendarPrompt((s) => ({ ...s, open }))}
       >
-        <DialogContent className="max-w-sm max-h-[92dvh] overflow-y-auto">
+        <DialogContent className={cn("max-w-sm max-h-[92dvh] overflow-y-auto", memberWindow)}>
           <DialogHeader>
             <DialogTitle className="font-heading">Add to Calendar?</DialogTitle>
             <DialogDescription className="sr-only">Choose whether to share the booking or add it to Google Calendar.</DialogDescription>
@@ -3963,7 +3978,7 @@ export default function Bookings() {
 
       {/* Transfer Court Dialog */}
       <Dialog open={!!transferDialog} onOpenChange={() => setTransferDialog(null)}>
-        <DialogContent className="max-w-sm max-h-[92dvh] overflow-y-auto">
+        <DialogContent className={cn("max-w-sm max-h-[92dvh] overflow-y-auto", memberWindow)}>
           <DialogHeader>
             <DialogTitle className="font-heading">Transfer to Another Court</DialogTitle>
             <DialogDescription className="sr-only">Select another court and transfer the active light session.</DialogDescription>
@@ -4001,7 +4016,7 @@ export default function Bookings() {
 
       {/* Confirm End Session Dialog */}
       <Dialog open={!!confirmEndSession} onOpenChange={() => setConfirmEndSession(null)}>
-        <DialogContent className="max-w-sm max-h-[92dvh] overflow-y-auto">
+        <DialogContent className={cn("max-w-sm max-h-[92dvh] overflow-y-auto", memberWindow)}>
           <DialogHeader>
             <DialogTitle className="font-heading flex items-center gap-2">
               <ZapOff className="w-4 h-4" /> End Court Session?
@@ -4032,7 +4047,7 @@ export default function Bookings() {
         </DialogContent>
       </Dialog>
       <Dialog open={champPickerOpen} onOpenChange={setChampPickerOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className={cn("max-w-md", memberWindow)}>
           <DialogHeader><DialogTitle>Which tournament match is this booking for?</DialogTitle></DialogHeader>
           <div className="space-y-2">
             {myOpenChampMatches.map((m: any) => {
@@ -4058,7 +4073,7 @@ export default function Bookings() {
         durationMinutes={champSlotMatch?.champ?.match_duration_minutes ?? undefined}
         allowedCourtIds={champSlotMatch?.champ?.court_ids ?? []}
       />
-      <BackToDashboard />
+      {!memberPilot && <BackToDashboard />}
     </div>
   );
 }

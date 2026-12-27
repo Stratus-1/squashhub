@@ -94,7 +94,7 @@ describe("Riverside member visual pilot", () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole("button", { name: "Show courts at 18:00" }));
     expect(screen.getByRole("heading", { level: 1, name: "18:00" })).toBeVisible();
-    expect(screen.getByRole("link", { name: "View Court 1 at 18:00" })).toHaveAttribute("href", expect.stringContaining("/bookings?date="));
+    expect(screen.getByRole("link", { name: "View Court 1 at 18:00" })).toHaveAttribute("href", "/bookings?date=2026-12-23&court=1&time=18:00");
     expect(screen.getAllByRole("link", { name: /^Book Court/ })).toHaveLength(3);
     fireEvent.click(screen.getByRole("button", { name: "Day after" }));
     expect(screen.getByText("Tomorrow", { exact: true, selector: "span" })).toBeVisible();
@@ -113,7 +113,7 @@ describe("Riverside member visual pilot", () => {
     ]));
     for (const text of ["One and Two", "You and Alex", "Closed, New floor", "Free", "You’re on Court 2"]) expect(screen.getByText(text)).toBeVisible();
     // Noon in Johannesburg: the running slot is free, so Play now shows until the member is on court.
-    expect(screen.getByRole("link", { name: "Play now" })).toHaveAttribute("href", "/bookings?date=2026-12-23");
+    expect(screen.getByRole("link", { name: "Play now" })).toHaveAttribute("href", "/bookings?date=2026-12-23&court=1&time=12:00");
     rerender(stage([{ id: "d", court_id: 1, start_time: "12:00", end_time: "12:30", club_member_id: "me" }]));
     expect(screen.queryByRole("link", { name: "Play now" })).toBeNull();
   });
@@ -122,7 +122,7 @@ describe("Riverside member visual pilot", () => {
     const bookings = source("src/pages/Bookings.tsx");
     const account = source("src/pages/MyAccount.tsx");
     expect(bookings).toContain('memberPilot && "member-pilot-bookings"');
-    expect(bookings).toContain('memberPilot ? "Free" : "·"');
+    expect(bookings).toContain("memberPilot ? (\n        <MemberCourtsGrid");
     expect(bookings).toContain("setBookingDialog({");
     expect(account).toContain('memberPilot && "member-pilot-account-page"');
     expect(account).toContain('memberPilot ? "Account" : "My Account"');

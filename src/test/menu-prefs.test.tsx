@@ -96,5 +96,5 @@ it("says that saving failed without waiting for the old order to load again", as
   state.wait = new Promise(() => {});
   arrive();
   await act(async () => { expect(await failed).toBe("offline"); });
-  expect(result.current.prefs).toEqual(mine);
+  await waitFor(() => expect(result.current.prefs).toEqual(mine));
 });

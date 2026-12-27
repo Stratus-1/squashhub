@@ -5,9 +5,9 @@ Willem requested 18 December 2026: from 1 January each year, an active playing m
 ## Required Player app changes
 - Use the existing authenticated `member_league_status` and `set_league_interest` authority through the approved Player bridge; never direct database access or a separate member/person record.
 - Read `interest_season`, `interest_confirmation_due`, `interest_response_season` and `interested` for the selected owned member after login/member switch.
-- When `interest_confirmation_due` is true, show “Would you like to play league in {interest_season}?” with “Yes, I would like to play” and “No, not this year”. No Later/dismiss action; permit sign-out and retry after read/save failures.
+- Updated 27 December: for club members, include “Would you like to play league in {interest_season}?” with Yes/No in the same question pop-up as events, tournaments and weekly league availability. Answer later postpones it for this app opening only; it does not save an answer. Avoid a second annual full-page gate. Association behaviour is unchanged.
 - Yes calls `_interested=true`; No calls `_interested=false`. Both record an answer. A null response season means unanswered; No is not unanswered.
-- Release the gate only after a successful save and refreshed status. Keep the same answer on the Profile toggle and in club team setup. Admin view-as is exempt; visitors/staff/non-playing/pending/resigned members receive `interest_confirmation_due=false` from the server.
+- End the annual question only after a successful save and refreshed status; failed saves keep it unanswered. Keep the same answer on the Profile toggle and in club team setup. Admin view-as is exempt; visitors/staff/non-playing/pending/resigned members receive `interest_confirmation_due=false` from the server.
 - Do not change team placement, active league-player status, league numbers, fees or invoices. The member can change the answer later on Profile.
 
 ## Timing and status
@@ -19,3 +19,6 @@ Database functions and the response-season field are live (0751 and 0752). Web i
 Real Android login and member switching, before/on/after 1 January, early answers, Yes and No, returning years, offline/read/save failure, sign-out, shared-family identities, admin view-as, ineligible member types and Profile-toggle agreement. No physical Android path was tested and no native release has occurred.
 
 Sent to Daniel through Willem’s Slack on 18 December 2026; Slack confirmed delivery. Native implementation, release and device checks remain pending.
+
+## Collected follow-up — 27 December 2026 (not sent)
+PR #26 is merged normally into main, and the web annual question now joins the shared question pop-up. The phone pop-up was checked with simulated answers; 40 focused annual/weekly/invitation checks pass. The annual change is in main; live publication is not yet confirmed. No database, Player bridge or native code changed. Daniel should preserve the existing server answer rules and avoid duplicate annual/weekly questions if implementing the same presentation natively. Physical Android and real annual-answer saving remain untested. Hold this follow-up for Willem's next authorised consolidated batch.

@@ -985,12 +985,13 @@ body:has(.admin-contrast) [role="dialog"] {
 .member-pilot-agenda p { min-width: 0; margin: 0; line-height: 1.3; overflow-wrap: anywhere; }
 .member-pilot-agenda p span { display: block; color: hsl(var(--muted-foreground)); font-size: .94rem; }
 /* The link covers its whole row; the row's own buttons lie on top of it. */
-.member-pilot-agenda p a::after { content: ""; position: absolute; inset: 0; }
+.member-pilot-agenda p :is(a, button)::after { content: ""; position: absolute; inset: 0; }
+.member-pilot-agenda p b { color: hsl(var(--foreground)); font-weight: 600; }
 .member-pilot-agenda p strong { font-weight: 700; }
 .member-pilot-agenda p strong::after { content: " ›" / ""; color: hsl(var(--primary)); }
-@media (hover: hover) { .member-pilot-agenda p a:hover strong { text-decoration: underline; text-underline-offset: 3px; } }
-.member-pilot-answers { position: relative; z-index: 1; display: flex; gap: 8px; }
-.member-pilot-small-button, .member-pilot-answers > * {
+@media (hover: hover) { .member-pilot-agenda p :is(a, button):hover strong { text-decoration: underline; text-underline-offset: 3px; } }
+.member-pilot-hide { position: relative; z-index: 1; }
+.member-pilot-small-button, .member-pilot-hide {
   min-height: 48px;
   display: inline-flex;
   flex: none;
@@ -1005,9 +1006,6 @@ body:has(.admin-contrast) [role="dialog"] {
   font-weight: 600;
   text-decoration: none;
 }
-.member-pilot-answers > :disabled { opacity: .5; }
-.member-pilot-answers:has(.member-pilot-event-answer) { flex-direction: column; width: 108px; }
-.member-pilot-answers:has(.member-pilot-event-answer) > button { padding: 8px; font-size: .85rem; line-height: 1.2; }
 .member-pilot-nothing-on { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 4px; }
 .member-pilot-nothing-on p { margin: 0; color: hsl(var(--muted-foreground)); }
 .member-pilot-text-link { display: flex; width: fit-content; align-items: center; min-height: 44px; padding: 0; color: hsl(var(--primary)); background: none; border: 0; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }

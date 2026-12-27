@@ -1,0 +1,96 @@
+import type { ReactNode } from "react";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { useLeagueWeekAvailability } from "@/hooks/use-league-week-availability";
+
+// Sunday 27 December: the league week runs from Wednesday 23 to Tuesday 29.
+const NOW = "2026-12-27T10:00:00Z", THIS = "2026-12-23", NEXT = "2026-12-30";
+const db = vi.hoisted(() => ({ roster: 1, upcoming: 1, any: 1, messages: [] as string[], yes: [] as string[], no: [] as string[], fails: false, gamesFail: false, read: [] as string[], saved: [] as unknown[] }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/contexts/MemberContext", () => ({ useMemberContext: () => ({ activeMember: { id: "me" } }) }));
+vi.mock("@/contexts/ClubContext", () => ({ useClubContext: () => ({ club: { id: "club", league_week_start_dow: 3 } }) }));
+vi.mock("@/integrations/supabase/client", () => {
+  const from = (table: string) => {
+    let update = false, scheduled = false, week = "";
+    const weeks = (list: string[]) => (db.fails ? { data: null, error: new Error("offline") } : { data: list.map((week_start_date) => ({ week_start_date })), error: null });
+    const result = () => {
+      if (update) { db.read.push(week); return { error: null }; }
+      if (table === "notifications") return { data: db.messages.map((week_start_date) => ({ data: { week_start_date } })), error: null };
+      if (table === "league_week_availability") return weeks(db.yes);
+      if (table === "league_week_unavailability") return weeks(db.no);
+      if (table === "platform_league_fixtures") return db.gamesFail ? { count: null, error: new Error("offline") } : { count: scheduled ? db.upcoming : db.any, error: null };
+      if (table === "member_league_registrations") return { count: db.roster, error: null };
+      if (table === "leagues") return { data: [{ association_id: "a" }], error: null };
+      return { data: [{ id: "a", platform_association_id: "p" }], count: 0, error: null };
+    };
+    const query: object = new Proxy({}, { get: (_, name) => {
+      if (name === "then") return (ok: (value: unknown) => void) => Promise.resolve(result()).then(ok);
+      return (...args: unknown[]) => { if (name === "update") update = true; if (name === "in" && args[0] === "status") scheduled = true; if (name === "filter") week = String(args[2]); return query; };
+    } });
+    return query;
+  };
+  return { supabase: { from, rpc: async (_name: string, args: unknown) => { db.saved.push(args); return { error: null }; } } };
+});
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(NOW));
+  Object.assign(db, { roster: 1, upcoming: 1, any: 1, messages: [], yes: [], no: [], fails: false, gamesFail: false, read: [], saved: [] });
+});
+afterEach(() => vi.useRealTimers());
+
+const open = async (settled = true) => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const { result } = renderHook(() => useLeagueWeekAvailability(), { wrapper });
+  await waitFor(() => expect(client.isFetching()).toBe(0));
+  if (settled) await waitFor(() => expect(result.current.weeks).toHaveLength(2));
+  return result;
+};
+const asked = (result: Awaited<ReturnType<typeof open>>) => result.current.weeks.filter((week) => week.asked).map((week) => week.from);
+
+it("asks about this week while the club still has a game in it", async () => {
+  const result = await open();
+  expect(result.current.weeks.map(({ from, to }) => [from, to])).toEqual([[THIS, "2026-12-29"], [NEXT, "2027-01-05"]]);
+  expect(asked(result)).toEqual([THIS]);
+});
+
+it("asks about next week as soon as the club's message went out", async () => {
+  db.messages = [NEXT];
+  expect(asked(await open())).toEqual([THIS, NEXT]);
+});
+
+it("stops asking once this week's games are over, but follows the message when the games are not in the list", async () => {
+  Object.assign(db, { upcoming: 0, messages: [THIS] });
+  expect(asked(await open())).toEqual([]);
+  db.any = 0;
+  expect(asked(await open())).toEqual([THIS]);
+});
+
+it("does not ask about this week while its games are not known", async () => {
+  Object.assign(db, { gamesFail: true, messages: [THIS] });
+  expect(asked(await open())).toEqual([]);
+});
+
+it("does not ask someone who plays no league", async () => {
+  db.roster = 0;
+  expect(asked(await open())).toEqual([]);
+});
+
+it("keeps the answers of the two weeks apart", async () => {
+  Object.assign(db, { yes: [NEXT], no: [THIS] });
+  expect((await open()).current.weeks.map((week) => week.answer)).toEqual(["unavailable", "available"]);
+});
+
+it("asks nothing while the answers are not known", async () => {
+  db.fails = true;
+  expect((await open(false)).current.weeks).toEqual([]);
+});
+
+it("saves for the week that was asked, and deals with the message that asked", async () => {
+  const result = await open();
+  await act(async () => { await result.current.respond.mutateAsync({ response: "available", week: NEXT }); });
+  expect(db.saved).toEqual([{ _club_member_id: "me", _week_start_date: NEXT, _response: "available" }]);
+  expect(db.read).toEqual([NEXT]);
+});

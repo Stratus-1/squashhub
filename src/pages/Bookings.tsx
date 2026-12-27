@@ -11,6 +11,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { startClubCheckout, readReturnSession, pollStitchPayment, clearPendingClubSession, clearReturnParams } from "@/lib/club-payments";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/PageHeader";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { GoBookBalance } from "@/components/GoBookBalance";
 import { BackToDashboard } from "@/components/BackToDashboard";
 import { Card, CardContent } from "@/components/ui/card";
@@ -330,6 +331,7 @@ export default function Bookings() {
   const bookingLimitsBypassed = isFullAdmin || canBypassBookingLimits;
   const myClub = myClubData?.club;
   const memberPilot = isRiversideMemberPilot(myClub);
+  const isMobile = useIsMobile();
   // Windows are drawn outside the page, so each needs the member design itself.
   const memberWindow = memberPilot && "member-pilot member-pilot-window";
   // Reserved "Club Championships" slots: a Champs player taps one to book
@@ -2168,6 +2170,7 @@ export default function Bookings() {
 
   return (
     <div className={cn("bottom-nav-safe", memberPilot && "member-pilot-bookings")}>
+      {memberPilot && <PageHeader title={myClub?.name || "SquashHub"} oneRow={isMobile ? "phone" : "top-bar"} />}
       {memberPilot && (
         <MemberCourtsTop {...courtsDayProps} onDay={setSelectedDate} daysAhead={bookingDaysAhead(rulesClub)} canGoOn={canGoOn}
           times={dynamicTimeSlots} slotMinutes={slotMinutes} loading={isLoading} bookable={!champsOnly && !(usesExternalBooking && externalProvider !== "gobook")}

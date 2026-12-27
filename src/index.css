@@ -1189,7 +1189,7 @@ body:has(.admin-contrast) [role="dialog"] {
 .member-pilot-waiting svg { width: 12px; height: 12px; }
 .member-pilot-waiting.is-mine { color: hsl(26 90% 20%); background: hsl(43 96% 70%); }
 @media (max-width: 767px) {
-  .member-pilot-day { padding-top: calc(14px + env(safe-area-inset-top, 0px)); }
+  .member-pilot-day { padding-top: 6px; }
   .member-pilot-times-head { top: calc(12px + env(safe-area-inset-top, 0px)); }
 }
 @media (min-width: 768px) {

@@ -1178,8 +1178,9 @@ body:has(.admin-contrast) [role="dialog"] {
 .member-pilot-invites-later { display: block; box-sizing: content-box; width: 100%; min-height: 52px; padding: 0 0 env(safe-area-inset-bottom, 0px); color: hsl(var(--muted-foreground)); border-top: 1px solid hsl(var(--border)); font-weight: 600; }
 .member-pilot-invites button:focus-visible { outline: 3px solid hsl(var(--ring)); outline-offset: -3px; }
 
-/* "Change home order": the link at the bottom of Home, and its sheet. */
-.member-pilot-order-link { min-height: 44px; margin-top: 28px; color: hsl(var(--muted-foreground)); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+/* "Change home order": the button at the bottom of Home, and its sheet. */
+.member-pilot-order-open { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 50px; margin-top: 40px; padding: 0 20px; color: hsl(var(--primary)); background: hsl(var(--card)); border: 1.5px solid hsl(var(--primary)); border-radius: 8px; font-weight: 600; }
+.member-pilot-order-open svg { width: 20px; height: 20px; }
 .member-pilot-order { padding: 18px 18px calc(18px + env(safe-area-inset-bottom, 0px)); color: hsl(var(--popover-foreground)); }
 .member-pilot-order > div { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 4px 12px; margin-bottom: 14px; }
 .member-pilot-order h2 { margin: 0; font-size: 1.4rem; font-weight: 700; line-height: 1.1; }
@@ -1200,8 +1201,10 @@ body:has(.admin-contrast) [role="dialog"] {
 .member-pilot-order li > button svg { width: 20px; height: 20px; stroke-width: 2.4; }
 .member-pilot-order li > button:disabled { opacity: .3; }
 .member-pilot-order-done { width: 100%; min-height: 50px; margin-top: 14px; color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); border-radius: 8px; font-weight: 600; }
-.member-pilot-order :is(button,input):focus-visible, .member-pilot-order-link:focus-visible { outline: 3px solid hsl(var(--ring)); outline-offset: 2px; }
+.member-pilot-order :is(button,input):focus-visible, .member-pilot-order-open:focus-visible { outline: 3px solid hsl(var(--ring)); outline-offset: 2px; }
+@media (hover: hover) { .member-pilot-order-open:hover { background: hsl(var(--secondary)); } }
 @media (min-width: 768px) {
+  .member-pilot-order-open { width: fit-content; }
   .member-pilot-order { inset: 0; width: 440px; height: fit-content; margin: auto; padding-bottom: 18px; border: 1px solid hsl(var(--foreground) / .25); box-shadow: 0 24px 70px rgb(0 0 0 / .5); }
 }
 /* On a computer it floats over the courts, which have the colour of its top: so there it is one plain card with an edge. */

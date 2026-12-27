@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { ChevronDown, ChevronUp, X } from "lucide-react";
+import { ArrowUpDown, ChevronDown, ChevronUp, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { applyOrder, visibleOnly, type MenuPrefs } from "@/lib/menu-order";
@@ -55,7 +55,7 @@ export function ChangeHomeOrder({ available, prefs, onSave }: { available: HomeS
 
   return (
     <Dialog.Root open={!!draft} onOpenChange={(open) => open ? setDraft(saved) : close()}>
-      <Dialog.Trigger className="member-pilot-order-link">Change home order</Dialog.Trigger>
+      <Dialog.Trigger className="member-pilot-order-open"><ArrowUpDown aria-hidden />Change home order</Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="member-pilot-sheet-shade" />
         <Dialog.Content className="member-pilot member-pilot-sheet member-pilot-order">

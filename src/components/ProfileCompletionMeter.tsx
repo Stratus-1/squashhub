@@ -23,7 +23,7 @@ interface ProfileCompletionMeterProps {
  *  - Read the record the form saves (`club_members`). The login's own `profiles` row is only a fallback, as in the form.
  *  - Not the member number or fee category: the database keeps the club's value when a member changes them.
  *  - Not the address or ID number, which the form calls optional. MemberBirthDateGate asks for the date of birth.
- * `notice` shows it as one of the member Home's short notices; hidden, it stays hidden until something else is missing.
+ * `notice` shows it as one of the member Home's short notices; hidden, it stays hidden until what is missing changes.
  */
 export function ProfileCompletionMeter({ profile, onAction, notice = false }: ProfileCompletionMeterProps) {
   const [dismissed, setDismissed] = useState(false);

@@ -8,10 +8,11 @@ import { MemberInvitePopup } from "@/components/MemberInvitePopup";
 import { askLeague, useMemberInvites } from "@/hooks/use-member-invites";
 import { eventInvite, peopleToAsk, tournamentInvite, type TournamentInvite } from "@/lib/member-invites";
 import type { LeagueWeek } from "@/hooks/use-league-week-availability";
+import type { LeagueStatus } from "@/lib/leagues/league-status";
 import { memberAgenda, type HomeInvitation } from "@/lib/member-pilot";
 import { AWAY_MS } from "@/lib/app-opening";
 
-const db = vi.hoisted(() => ({ cancelled: [] as string[], entries: [] as unknown[], replies: [] as unknown[], replyFails: false }));
+const db = vi.hoisted(() => ({ cancelled: [] as string[], entries: [] as unknown[], replies: [] as unknown[], replyFails: false, leagueStatus: null as LeagueStatus | null, interest: [] as unknown[], interestFails: false }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => {
   const from = (table: string) => {
@@ -29,7 +30,18 @@ vi.mock("@/integrations/supabase/client", () => {
     } });
     return query;
   };
-  return { supabase: { from, rpc: async (_name: string, args: unknown) => { if (db.replyFails) return { error: new Error("no") }; db.replies.push(args); return { error: null }; } } };
+  return { supabase: { from, rpc: async (name: string, args: any) => {
+    if (name === "member_league_status") return { data: db.leagueStatus, error: null };
+    if (name === "set_league_interest") {
+      db.interest.push(args);
+      if (db.interestFails) return { error: new Error("no") };
+      if (db.leagueStatus) db.leagueStatus = { ...db.leagueStatus, interested: args._interested, interest_response_season: db.leagueStatus.interest_season, interest_confirmation_due: false };
+      return { data: args._interested ? db.leagueStatus?.interest_season : null, error: null };
+    }
+    if (db.replyFails) return { error: new Error("no") };
+    db.replies.push(args);
+    return { error: null };
+  } } };
 });
 
 const NOW = "2026-12-27T10:00:00Z";
@@ -40,6 +52,10 @@ const event = (over: Partial<HomeInvitation> = {}): HomeInvitation => ({
 const entry = (over: Partial<TournamentInvite> = {}, champ = {}): TournamentInvite => ({
   id: "r1", champ_id: "t1", status: "invited", confirmed_at: null, invite_token: "token",
   champ: { name: "Handicap", start_date: "2027-01-20", entries_locked: false, registration_closes_at: "2027-01-08T10:00:00Z", ...champ }, ...over,
+});
+const annualStatus = (over: Partial<LeagueStatus> = {}): LeagueStatus => ({
+  active: true, season: 2027, teams: [], interest_season: 2027, interested: false,
+  interest_response_season: null, interest_confirmation_due: true, ...over,
 });
 
 describe("Which invitations ask", () => {
@@ -87,20 +103,20 @@ describe("The invitation pop-up", () => {
     comeBackAfter(AWAY_MS); // every test opens the app anew
     vi.setSystemTime(new Date(NOW));
     vi.mocked(toast.error).mockClear();
-    Object.assign(db, { cancelled: [], entries: [], replies: [], replyFails: false });
+    Object.assign(db, { cancelled: [], entries: [], replies: [], replyFails: false, leagueStatus: null, interest: [], interestFails: false });
   });
   afterEach(() => vi.useRealTimers());
 
-  function Home({ events }: { events: HomeInvitation[] }) {
-    const invites = useMemberInvites({ clubId: "club", memberId: "me", events, tournaments: true });
+  function Home({ events, annualLeague = false }: { events: HomeInvitation[]; annualLeague?: boolean }) {
+    const invites = useMemberInvites({ clubId: "club", memberId: "me", events, tournaments: true, annualLeague });
     return <MemberInvitePopup due={invites.due} onAnswer={invites.answer} onLater={invites.later} />;
   }
   const settle = async (steps = 10) => { for (let i = 0; i < steps; i++) await act(async () => { await vi.advanceTimersByTimeAsync(100); }); };
   /** Opening the app: nothing remembered but the database and this device. */
-  const visit = async (events: HomeInvitation[] = [event()]) => {
+  const visit = async (events: HomeInvitation[] = [event()], annualLeague = false) => {
     const view = render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <MemoryRouter><Routes><Route path="/" element={<Home events={events} />} /><Route path="*" element={<p>Entry page</p>} /></Routes></MemoryRouter>
+        <MemoryRouter><Routes><Route path="/" element={<Home events={events} annualLeague={annualLeague} />} /><Route path="*" element={<p>Entry page</p>} /></Routes></MemoryRouter>
       </QueryClientProvider>,
     );
     await settle();
@@ -195,6 +211,39 @@ describe("The invitation pop-up", () => {
     expect(screen.getByText("Handicap")).toBeVisible();
     await press("Answer later");
     expect(later).toHaveBeenCalledWith([socials, handicap]);
+  });
+
+  describe("annual league interest", () => {
+    beforeEach(() => { db.leagueStatus = annualStatus(); });
+
+    it("asks in the same pop-up and saves Yes through the existing interest function", async () => {
+      await visit([], true);
+      expect(screen.getByRole("heading", { name: "League this year" })).toBeVisible();
+      expect(screen.getByText("Would you like to play league in 2027?")).toBeVisible();
+      await press("Yes: Would you like to play league in 2027?");
+      expect(db.interest).toEqual([{ _club_member_id: "me", _interested: true }]);
+      expect(screen.getByRole("status")).toHaveTextContent("You’d like to play");
+    });
+
+    it("saves No as an explicit answer", async () => {
+      await visit([], true);
+      await press("No: Would you like to play league in 2027?");
+      expect(db.interest).toEqual([{ _club_member_id: "me", _interested: false }]);
+      expect(screen.getByRole("status")).toHaveTextContent("Not this year");
+    });
+
+    it("does not ask again after an answer and keeps the question open after a failed save", async () => {
+      db.leagueStatus = annualStatus({ interest_confirmation_due: false });
+      const quiet = await visit([], true);
+      expect(popup()).toBeNull();
+      quiet.unmount();
+      db.leagueStatus = annualStatus();
+      db.interestFails = true;
+      await visit([], true);
+      await press("Yes: Would you like to play league in 2027?");
+      expect(screen.queryByRole("status")).toBeNull();
+      expect(screen.getByRole("button", { name: "Yes: Would you like to play league in 2027?" })).toBeEnabled();
+    });
   });
 
   describe("about league", () => {

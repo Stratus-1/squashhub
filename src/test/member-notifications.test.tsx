@@ -10,7 +10,7 @@ import type { NotificationRow } from "@/components/NotificationsDropdown";
 
 const state = vi.hoisted(() => ({
   messages: [] as unknown[], events: [] as unknown[], entries: [] as unknown[], weeks: [] as unknown[], replies: [] as unknown[], removed: [] as string[], read: [] as string[],
-  fails: false, listFails: false, association: false, mainAddress: false, applicant: false, blocks: [] as string[], modules: ["events", "leagues", "tournaments"], me: "me", respond: vi.fn(),
+  fails: false, listFails: false, association: false, mainAddress: false, applicant: false, blocks: [] as string[], modules: ["events", "leagues", "tournaments"], me: "me", annual: null as unknown, respond: vi.fn(),
   family: false, blocked: "me", switched: vi.fn(),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -50,6 +50,7 @@ vi.mock("@/integrations/supabase/client", () => {
   };
   return { supabase: { from, rpc: async (name: string, args: unknown) => {
     if (name === "my_event_invitations") return { data: state.events, error: null };
+    if (name === "member_league_status") return { data: state.annual, error: null };
     if (state.fails) return { error: new Error("no") };
     state.replies.push(args);
     state.events = [];
@@ -85,7 +86,7 @@ beforeEach(() => {
   home = false;
   state.respond.mockReset().mockResolvedValue(undefined);
   state.switched.mockReset();
-  Object.assign(state, { messages: [], events: [], entries: [], weeks: [], replies: [], removed: [], read: [], fails: false, listFails: false, association: false, mainAddress: false, applicant: false, blocks: [], modules: ["events", "leagues", "tournaments"], me: "me", family: false, blocked: "me" });
+  Object.assign(state, { annual: null, messages: [], events: [], entries: [], weeks: [], replies: [], removed: [], read: [], fails: false, listFails: false, association: false, mainAddress: false, applicant: false, blocks: [], modules: ["events", "leagues", "tournaments"], me: "me", family: false, blocked: "me" });
 });
 
 it("asks every open question on top, and does not repeat it as a message", async () => {
@@ -125,6 +126,15 @@ it("saves an answer, says so, and keeps the question when it was not saved", asy
   expect(state.replies).toEqual([{ _member_id: "me", _event_id: "e1", _instance_id: "i1", _status: "declined" }]);
   expect(within(panel).getByRole("status")).toHaveTextContent("You’re not going");
   expect(within(panel).getByText("All caught up")).toBeVisible();
+});
+
+it("has the yearly league question too, and saves it as interest only", async () => {
+  state.annual = { interest_season: 2027, interest_confirmation_due: true };
+  const panel = await openIt();
+  fireEvent.click(within(panel).getByRole("button", { name: "Yes: Would you like to play league in 2027?" }));
+  await settle();
+  expect(within(panel).getByRole("status")).toHaveTextContent("You’d like to play");
+  expect(state.replies).toEqual([{ _club_member_id: "me", _interested: true }]);
 });
 
 it("shows the dot until everything is read and answered", async () => {
@@ -185,6 +195,16 @@ it.each([
 
 describe("a family on one login", () => {
   beforeEach(() => { state.family = true; });
+
+  it("asks everyone the yearly league question, and saves it for the person it is about", async () => {
+    state.annual = { interest_season: 2027, interest_confirmation_due: true };
+    const panel = await openIt();
+    expect(within(panel).getByRole("button", { name: "Yes: Pat, Would you like to play league in 2027?" })).toBeEnabled();
+    fireEvent.click(within(panel).getByRole("button", { name: "Yes: Kim, Would you like to play league in 2027?" }));
+    await settle();
+    expect(state.replies).toEqual([{ _club_member_id: "child", _interested: true }]);
+    expect(within(panel).getByRole("status")).toHaveTextContent("Kim would like to play");
+  });
 
   it("asks for everyone in one list, by name, and hides each one's own message", async () => {
     Object.assign(state, { weeks: [week], messages: [weekMessage, { ...weekMessage, id: "kim", title: "Kim's week", club_member_id: "child" }, message("Ladder results")] });

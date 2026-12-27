@@ -3,9 +3,11 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { LeagueStatus } from "@/lib/leagues/league-status";
 
-const state = vi.hoisted(() => ({ viewing: false, due: true, rpc: vi.fn(), status: null as LeagueStatus | null }));
+const state = vi.hoisted(() => ({ viewing: false, due: true, rpc: vi.fn(), status: null as LeagueStatus | null, club: null as any }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "user" }, signOut: vi.fn() }) }));
 vi.mock("@/contexts/MemberContext", () => ({ useMemberContext: () => ({ activeMember: { id: "member", name: "Player" }, isViewingAs: state.viewing, isLoading: false }) }));
+vi.mock("@/contexts/ClubContext", () => ({ useClubContext: () => ({ club: state.club }) }));
+vi.mock("@/hooks/use-club", () => ({ useMyClub: () => ({ data: null }) }));
 vi.mock("@/lib/supabase-ext", () => ({ rpcExt: state.rpc }));
 import { MemberLeagueInterestGate } from "@/components/MemberLeagueInterestGate";
 
@@ -13,6 +15,7 @@ const show = () => render(<QueryClientProvider client={new QueryClient({ default
 
 beforeEach(() => {
   state.viewing = false;
+  state.club = null;
   state.due = true;
   state.status = { active: false, season: null, teams: [], interest_season: 2027, interested: false, interest_response_season: null, interest_confirmation_due: true };
   state.rpc.mockReset().mockImplementation(async (fn, args) => {
@@ -25,6 +28,20 @@ beforeEach(() => {
 });
 
 describe("annual league interest confirmation", () => {
+  it("lets club members use the shared pop-up instead of the full-page gate", async () => {
+    state.club = { id: "club", tenant_type: "club" };
+    show();
+    await screen.findByText("Member page");
+    expect(screen.queryByRole("heading", { name: "Would you like to play league in 2027?" })).toBeNull();
+    expect(state.rpc).not.toHaveBeenCalled();
+  });
+
+  it("keeps the original gate for associations", async () => {
+    state.club = { id: "association", tenant_type: "association" };
+    show();
+    expect(await screen.findByRole("heading", { name: "Would you like to play league in 2027?" })).toBeVisible();
+  });
+
   it("asks for the shown season and Yes records the existing interest tick", async () => {
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Yes, I would like to play" }));

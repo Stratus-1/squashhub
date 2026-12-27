@@ -6,6 +6,6 @@ import { useMemberContext } from "@/contexts/MemberContext";
 export function LeagueQuestion() {
   const { activeMember } = useMemberContext();
   return <FamilyQuestions>{({ due, answer, later }) => (
-    <MemberInvitePopup key={activeMember?.id} due={due.filter((invite) => invite.league)} onAnswer={answer} onLater={later} />
+    <MemberInvitePopup key={activeMember?.id} due={due.filter((invite) => invite.league || invite.annualLeague)} onAnswer={answer} onLater={later} />
   )}</FamilyQuestions>;
 }

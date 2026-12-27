@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { AtTheClub, ComingUp } from "@/components/MemberHomeLists";
 import type { LeagueWeek } from "@/hooks/use-league-week-availability";
@@ -141,6 +141,14 @@ describe("Coming up for you and At the club", () => {
     rerender(page({ league: { weeks: weeks() } }));
     expect(screen.queryByRole("button")).toBeNull();
     expect(row("Men 3 vs A").getByRole("link")).toHaveAttribute("href", "/league-games/now");
+  });
+
+  it("opens a row's page from the top", async () => {
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    render(<MemoryRouter><ComingUp rows={games} data={home({})} bookingsEnabled /></MemoryRouter>);
+    fireEvent.click(screen.getAllByRole("link")[0]);
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "instant" }));
+    scrollTo.mockRestore();
   });
 
   it("gives a reserve without a game a row of their own, which asks again", () => {

@@ -8,6 +8,9 @@ import type { MemberHomeData } from "@/hooks/use-member-home";
 
 export type HomeRow = MemberAgendaItem & { onOpen?: () => void; onHide?: () => void };
 
+/** A page opens as far down as Home was, which can put another event's Confirm button on the screen. After the click, so Back still finds the row. */
+const fromTheTop = () => { setTimeout(() => window.scrollTo({ top: 0, behavior: "instant" })); };
+
 /**
  * The rows of Coming up for you and At the club. They only inform: what is on, and what the member answered. Every
  * question is asked in MemberInvitePopup, so never give a row a yes or a no. A tap opens the page, or for league the
@@ -22,7 +25,7 @@ function HomeRows({ rows, limit }: { rows: HomeRow[]; limit: number }) {
         return (
           <li key={row.id}>
             <time dateTime={row.date}>{format(date, "EEE")}<b>{format(date, "d")}</b>{row.date.slice(0, 7) !== southernAfricaToday().slice(0, 7) && format(date, "MMM")}</time>
-            <p>{row.onOpen ? <button type="button" onClick={row.onOpen}>{text}</button> : <Link to={row.to}>{text}</Link>}</p>
+            <p>{row.onOpen ? <button type="button" onClick={row.onOpen}>{text}</button> : <Link to={row.to} onClick={fromTheTop}>{text}</Link>}</p>
             {row.onHide && <button type="button" className="member-pilot-hide" aria-label={`Hide ${row.title}`} onClick={row.onHide}>Hide</button>}
           </li>
         );
@@ -91,7 +94,7 @@ export function AtTheClub({ data, eventsEnabled }: { data: MemberHomeData; event
       {data.failed ? <p className="member-pilot-soft-line" role="alert">Could not load everything at the club. Please try again.</p>
         : rows.length === 0 && !data.loading && <p className="member-pilot-soft-line">Nothing else to show here.</p>}
       {rows.length > 0 && <HomeRows rows={rows} limit={3} />}
-      {eventsEnabled && <Link className="member-pilot-text-link" to="/events">See all club events</Link>}
+      {eventsEnabled && <Link className="member-pilot-text-link" to="/events" onClick={fromTheTop}>See all club events</Link>}
     </section>
   );
 }

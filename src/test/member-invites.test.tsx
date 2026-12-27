@@ -135,6 +135,7 @@ describe("The invitation pop-up", () => {
 
   it("saves an answer, says so and closes", async () => {
     await visit();
+    expect(screen.getByRole("heading", { name: "You’re invited" })).toBeVisible();
     await press("Yes: Socials");
     expect(db.replies).toEqual([{ _member_id: "me", _event_id: "e1", _instance_id: "i1", _status: "confirmed" }]);
     expect(screen.getByRole("status")).toHaveTextContent("You’re going");

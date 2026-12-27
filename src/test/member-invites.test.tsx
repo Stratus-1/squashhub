@@ -169,6 +169,18 @@ describe("The invitation pop-up", () => {
     expect(db.cancelled).toEqual([]);
   });
 
+  it("adds an invitation that loads later to the open list, not to a second pop-up", async () => {
+    const later = vi.fn(), socials = eventInvite(event(), false, "club")!, handicap = tournamentInvite(entry())!;
+    const asking = (due: (typeof socials)[]) => <MemberInvitePopup due={due} onAnswer={async () => {}} onLater={later} />;
+    const view = render(asking([socials]));
+    await settle();
+    expect(screen.queryByText("Handicap")).toBeNull();
+    view.rerender(asking([socials, handicap]));
+    expect(screen.getByText("Handicap")).toBeVisible();
+    await press("Answer later");
+    expect(later).toHaveBeenCalledWith([socials, handicap]);
+  });
+
   it("waits for another dialog to close", async () => {
     const other = document.body.appendChild(document.createElement("div"));
     other.setAttribute("role", "dialog");

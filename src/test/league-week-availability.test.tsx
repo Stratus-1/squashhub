@@ -157,3 +157,10 @@ it("asks on the League page too, where the club's message opens, but only the me
   await page();
   expect(screen.getByRole("dialog")).toBeVisible();
 });
+
+it("asks on the League page of the main address, which names no club", async () => {
+  Object.assign(db, { upcoming: 0, any: 0, messages: [NEXT], noClub: true });
+  askFromMessage({ type: "league_availability", club_member_id: "me", data: { week_start_date: NEXT } });
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><LeagueQuestion /></MemoryRouter></QueryClientProvider>);
+  expect(await screen.findByRole("dialog", {}, { timeout: 3000 })).toBeVisible();
+});

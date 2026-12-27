@@ -89,6 +89,6 @@ export function leagueInvite(week: LeagueWeek, games: MemberAgendaItem[]): Membe
   const own = games.filter((game) => game.date >= week.from && game.date <= week.to);
   return {
     id: `league:${week.from}`, league: week, title: `${leagueWeekName(week)}: can you play?`, when: leagueWeekDays(week),
-    detail: [own.map((game) => `${game.title}, ${shortDay(game.date)}`).join(". ") || "Your captain needs to know who can play", week.answer && `Your answer now: ${leagueAnswer(week)}`].filter(Boolean).join(". "),
+    detail: [own.map((game) => `${game.title}, ${shortDay(game.date)}`).join(". ") || "Your captain needs to know who can play", week.answer && `Answer so far: ${week.answer === "available" ? "can play" : "can’t play"}`].filter(Boolean).join(". "),
   };
 }

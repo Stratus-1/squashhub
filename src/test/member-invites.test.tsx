@@ -247,7 +247,7 @@ describe("The invitation pop-up", () => {
       await settle(20);
       expect(popup()).toBeNull();
       await press("Change");
-      expect(screen.getByText("Men 3 vs A, Mon 28 Dec. Your answer now: You can’t play")).toBeVisible();
+      expect(screen.getByText("Men 3 vs A, Mon 28 Dec. Answer so far: can’t play")).toBeVisible();
       await press("Yes: League this week: can you play?");
       expect(save.mock.calls.map(([vars]) => vars.response)).toEqual(["unavailable", "available"]);
       await settle(20);

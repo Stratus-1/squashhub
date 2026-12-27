@@ -11,8 +11,11 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { toast } from "sonner";
 import { HomeNotice } from "@/components/MemberHomeNotices";
 
-/** `notice` shows the club's note as one of the member Home's short notices, without the editing. */
-export function ClubControlNotice({ clubId, editable: canEdit = true, notice: asNotice = false }: { clubId: string; editable?: boolean; notice?: boolean }) {
+/**
+ * `notice` shows the club's note as one of the member design's short notices, without the editing. Hidden on Home it is hidden on
+ * Courts too, until the club saves a new one; but on Courts (`notice="courts"`) a stop on new bookings stays: it is why booking fails.
+ */
+export function ClubControlNotice({ clubId, editable: canEdit = true, notice: asNotice = false }: { clubId: string; editable?: boolean; notice?: boolean | "courts" }) {
   const editable = canEdit && !asNotice;
   const { user } = useAuth();
   const client = useQueryClient();
@@ -69,6 +72,7 @@ export function ClubControlNotice({ clubId, editable: canEdit = true, notice: as
   };
   const until = active && new Date(active.expires_at).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
   if (asNotice) return active && <HomeNotice id={`club-note:${active.expires_at}`} priority={active.stop_bookings ? 1.5 : 3}
+    fixed={asNotice === "courts" && !!active.stop_bookings}
     title={active.stop_bookings ? "No new court bookings for now" : "Club notice"}
     detail={`${active.message} ${active.stop_bookings ? "Existing bookings are unchanged. " : ""}(Until ${until})`} />;
   return <>

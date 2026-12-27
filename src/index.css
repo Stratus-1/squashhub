@@ -1176,13 +1176,43 @@ body:has(.admin-contrast) [role="dialog"] {
 .member-pilot-invites li > p > svg { width: 22px; height: 22px; color: hsl(var(--primary)); }
 .member-pilot-invites-later { display: block; box-sizing: content-box; width: 100%; min-height: 52px; padding: 0 0 env(safe-area-inset-bottom, 0px); color: hsl(var(--muted-foreground)); border-top: 1px solid hsl(var(--border)); font-weight: 600; }
 .member-pilot-invites button:focus-visible { outline: 3px solid hsl(var(--ring)); outline-offset: -3px; }
+
+/* "Change home order": the button at the bottom of Home, and its sheet. */
+.member-pilot-order-open { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 50px; margin-top: 40px; padding: 0 20px; color: hsl(var(--primary)); background: hsl(var(--card)); border: 1.5px solid hsl(var(--primary)); border-radius: 8px; font-weight: 600; }
+.member-pilot-order-open svg { width: 20px; height: 20px; }
+.member-pilot-order { padding: 18px 18px calc(18px + env(safe-area-inset-bottom, 0px)); color: hsl(var(--popover-foreground)); }
+.member-pilot-order > div { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 4px 12px; margin-bottom: 14px; }
+.member-pilot-order h2 { margin: 0; font-size: 1.4rem; font-weight: 700; line-height: 1.1; }
+.member-pilot-order > div > p { grid-column: 1/-1; margin: 0; color: hsl(var(--muted-foreground)); line-height: 1.35; }
+.member-pilot-order ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.member-pilot-order li { display: flex; align-items: center; gap: 8px; min-height: 60px; padding: 7px 8px 7px 12px; border: 1.5px solid hsl(var(--border)); border-radius: 8px; }
+.member-pilot-order li.is-first { min-height: 88px; color: hsl(var(--member-pilot-ivory)); background: hsl(var(--member-pilot-navy)); border-color: hsl(var(--member-pilot-soft) / .5); }
+.member-pilot-order li.is-off { border-style: dashed; }
+.member-pilot-order label { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; min-height: 44px; cursor: pointer; }
+.member-pilot-order input { flex: none; width: 22px; height: 22px; accent-color: hsl(var(--primary)); cursor: inherit; }
+.member-pilot-order li.is-first input { accent-color: hsl(var(--member-pilot-action)); }
+.member-pilot-order label > span { min-width: 0; color: hsl(var(--muted-foreground)); font-size: .94rem; line-height: 1.3; }
+.member-pilot-order li.is-first label > span { color: hsl(var(--member-pilot-soft)); }
+.member-pilot-order strong { display: block; color: hsl(var(--popover-foreground)); font-size: 1rem; font-weight: 700; }
+.member-pilot-order li.is-off strong { color: inherit; }
+.member-pilot-order li.is-first strong { color: hsl(var(--member-pilot-ivory)); font-size: 1.35rem; line-height: 1.15; }
+.member-pilot-order li > button { display: grid; flex: none; place-content: center; width: 44px; height: 44px; border: 1.5px solid currentColor; border-radius: 50%; }
+.member-pilot-order li > button svg { width: 20px; height: 20px; stroke-width: 2.4; }
+.member-pilot-order li > button:disabled { opacity: .3; }
+.member-pilot-order-done { width: 100%; min-height: 50px; margin-top: 14px; color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); border-radius: 8px; font-weight: 600; }
+.member-pilot-order :is(button,input):focus-visible, .member-pilot-order-open:focus-visible { outline: 3px solid hsl(var(--ring)); outline-offset: 2px; }
+@media (hover: hover) { .member-pilot-order-open:hover { background: hsl(var(--secondary)); } }
+@media (min-width: 768px) {
+  .member-pilot-order-open { width: fit-content; }
+  .member-pilot-order { inset: 0; width: 440px; height: fit-content; margin: auto; padding-bottom: 18px; border: 1px solid hsl(var(--foreground) / .25); box-shadow: 0 24px 70px rgb(0 0 0 / .5); }
+}
 /* On a computer it floats over the courts, which have the colour of its top: so there it is one plain card with an edge. */
 @media (min-width: 768px) {
   .member-pilot-invites-shade { background: rgb(8 18 23 / .65); }
   .member-pilot-invites { inset: 0; width: 440px; height: fit-content; margin: auto; border: 1px solid hsl(var(--foreground) / .25); box-shadow: 0 24px 70px rgb(0 0 0 / .5); }
   .member-pilot-invites > .member-pilot-card { color: hsl(var(--popover-foreground)); background: none; border-bottom: 1px solid hsl(var(--border)); }
   .member-pilot-invites > .member-pilot-card p { color: hsl(var(--muted-foreground)); }
-  .member-pilot-invites .member-pilot-shut:hover { background: hsl(var(--secondary)); }
+  :is(.member-pilot-invites,.member-pilot-order) .member-pilot-shut:hover { background: hsl(var(--secondary)); }
 }
 @media (max-width: 379px) { .member-pilot-bar > div { gap: 6px; } .member-pilot-me > button { width: 42px; } .member-pilot-bar h1 { font-size: 15px; } }
 /* A narrow computer window or a tablet: the words matter more than their icons. */
@@ -1353,6 +1383,9 @@ html:has(.member-pilot-home), body:has(.member-pilot-home) { background-color: h
 .member-pilot-home .member-pilot-time-strip button { cursor: inherit; }
 .member-pilot-home .member-pilot-time-strip h2 { flex: none; align-self: center; margin: 0; padding: 0 14px 0 22px; font-size: 16px; font-weight: 700; white-space: nowrap; }
 .member-pilot-home .member-pilot-time-strip i.is-unknown { opacity: .3; }
+/* A square per court, in the same rows as the courts on a phone. In two columns a third row is taller than the button. */
+.member-pilot-home .member-pilot-time-strip i:has(> :nth-child(5)) { grid-template-columns: repeat(3,9px); }
+.member-pilot-home .member-pilot-time-strip i:has(> :nth-child(7)) { grid-template-columns: repeat(4,9px); }
 .member-pilot-home .member-pilot-button { flex: 1; }
 @media (min-width: 768px) {
   .member-pilot-home .member-pilot-stage { padding-top: 20px; padding-bottom: 32px; }
@@ -1400,6 +1433,8 @@ html:has(.member-pilot-home), body:has(.member-pilot-home) { background-color: h
   .member-pilot-home .member-pilot-stage-actions { margin-top: 8px; }
   .member-pilot-home .member-pilot-button { min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
 }
+/* The courts below another part, when a member moved them there. */
+.member-pilot-home .member-pilot-below + .member-pilot-stage { padding-top: 20px; }
 /* Too short for two rows of courts: put them side by side. */
 @media (max-width: 767px) and (orientation: portrait) and (max-height: 599px) {
   .member-pilot-home .member-pilot-courts { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; min-height: 72px; }

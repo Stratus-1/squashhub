@@ -137,6 +137,7 @@ export function useLeagueWeekAvailability(enabled = true) {
   });
 
   const respond = useMutation({
+    networkMode: "always", // without a connection: say so at once, instead of holding the answer back
     mutationFn: async ({ response, week = weekStartStr }: { response: LeagueAnswer; week?: string; /** The screen itself says what was answered. */ quiet?: boolean }) => {
       const { error } = await supabase.rpc("respond_league_week_availability" as any, {
         _club_member_id: memberId,

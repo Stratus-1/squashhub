@@ -1,7 +1,7 @@
 import { notSaved } from "@/lib/friendly-error";
 import type { ReactNode } from "react";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { LeagueQuestion } from "@/components/LeagueQuestion";
@@ -100,6 +100,12 @@ it("saves for the week that was asked, and deals with the message that asked", a
   await act(async () => { await result.current.respond.mutateAsync({ response: "available", week: NEXT }); });
   expect(db.saved).toEqual([{ _club_member_id: "me", _week_start_date: NEXT, _response: "available" }]);
   expect(db.read).toEqual([NEXT]);
+});
+
+it("tries at once without a connection, so the member hears of it", async () => {
+  const result = await open();
+  onlineManager.setOnline(false);
+  try { act(() => result.current.respond.mutate({ response: "available", week: NEXT })); await waitFor(() => expect(db.saved).toHaveLength(1)); } finally { onlineManager.setOnline(true); }
 });
 
 it("words a lost connection for people, on every browser", () => {

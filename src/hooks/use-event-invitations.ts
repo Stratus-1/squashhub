@@ -24,6 +24,7 @@ export function useEventInvitations({ memberId, eventId, instanceId, refresh = f
 export function useEventReply(memberId?: string | null, { quiet = false }: { /** The screen itself says what was answered. */ quiet?: boolean } = {}) {
   const qc = useQueryClient();
   return useMutation({
+    networkMode: "always", // without a connection: say so at once, instead of holding the answer back
     mutationFn: async ({ event_id, instance_id, status }: { event_id: string; instance_id: string | null; status: string }) => {
       const { error } = await supabase.rpc("my_event_invitation_reply", {
         _member_id: memberId!, _event_id: event_id, _instance_id: instance_id!, _status: status,

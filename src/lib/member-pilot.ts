@@ -22,6 +22,10 @@ export type MemberAgendaItem = {
   title: string;
   subtitle: string;
   to: string;
+  /** What the member answered, or that they still have to. Stands out from the rest of the line. */
+  answer?: string;
+  /** A league game the captain picked this member for. */
+  picked?: boolean;
 };
 
 /**
@@ -33,6 +37,8 @@ export const HOME_PLACEHOLDERS = {
   gameVenue: "Venue to be confirmed", // platform_league_fixtures.venue_name
   closingDate: "Entries are open", // club_champs.registration_closes_at
 };
+
+export const NOT_ANSWERED = "Not answered yet";
 
 const clock = (time?: string | null) => (time ? String(time).slice(0, 5) : null);
 const sentence = (...parts: (string | null | undefined | false)[]) => parts.map((part) => String(part || "").trim().replace(/\.$/, "")).filter(Boolean).join(". ");
@@ -64,6 +70,7 @@ export function memberAgenda(bookings: any[] = [], fixtures: any[] = []): Member
       title: `${fixture.home_team_code || "Your team"} vs ${fixture.away_team_code || "Opponent"}`,
       subtitle: sentence(time || HOME_PLACEHOLDERS.gameTime, fixture.division || "League", fixture.venue_name || HOME_PLACEHOLDERS.gameVenue),
       to: `/league-games/${fixture.id}`,
+      picked: !!fixture.inLineup,
     };
   });
   return inDateOrder([...bookingRows, ...fixtureRows].filter((row) => row.date));
@@ -75,25 +82,27 @@ export type HomeInvitation = {
   attendance?: EventAttendance;
 };
 
-/** An event the member is invited to. "You're going" and "You can't go" are their own answers. */
+/** An event the member is invited to, with their own answer. The answer itself is given in the pop-up or on the event's page. */
 export function eventRow(event: HomeInvitation, clubId: string, memberId: string | null): MemberAgendaItem {
-  const answer = event.status === "confirmed" ? "You’re going" : event.status === "declined" ? "You can’t go" : event.description?.split("\n")[0];
+  const answer = event.status === "confirmed" ? "You’re going" : event.status === "declined" ? "You can’t go"
+    : event.can_reply && event.status !== "left" ? NOT_ANSWERED : undefined;
   return {
     id: `event-${event.event_id}:${event.instance_id}:${event.invitation_member_id}:${event.guest_id || "member"}`,
     date: event.event_date,
     time: clock(event.start_time),
     title: event.title,
-    subtitle: sentence(clock(event.start_time), event.club_id !== clubId && event.club_name, answer, event.guest_id ? null : eventAttendanceText(event.attendance)),
+    subtitle: sentence(clock(event.start_time), event.club_id !== clubId && event.club_name, !["confirmed", "declined"].includes(event.status) && event.description?.split("\n")[0], event.guest_id ? null : eventAttendanceText(event.attendance)),
+    answer,
     to: `/events/${event.event_id}?member=${memberId}${event.instance_id ? `&instance=${event.instance_id}` : ""}`,
   };
 }
 
 export type OpenHomeEvent = { id: string; title: string; description: string | null; date: string; start_time: string; instance_id?: string | null; attendance?: EventAttendance };
 
-/** An event anyone at the club may join without an invitation. */
+/** An event anyone at the club may join without an invitation: on the list of events, its own page has no Join button. */
 export const openEventRow = (event: OpenHomeEvent): MemberAgendaItem => ({
   id: `open-${event.id}:${event.date}`, date: event.date, time: clock(event.start_time), title: event.title,
-  subtitle: sentence(clock(event.start_time), event.description?.split("\n")[0], "Open to everyone", eventAttendanceText(event.attendance)), to: `/events/${event.id}`,
+  subtitle: sentence(clock(event.start_time), event.description?.split("\n")[0], "Open to everyone", eventAttendanceText(event.attendance)), to: "/events",
 });
 
 export type OpenHomeTournament = {

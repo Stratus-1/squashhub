@@ -1,3 +1,9 @@
+## 2026-12-27 — Ryno PR #25 Home order reviewed and merged
+- Reviewed all eight changed files, including shared menu-preference callers in Club Admin and the sidebar. Existing action destinations, booking/payment/permission/device rules remain unchanged.
+- Members may reorder or hide Home parts; notices stay above them and at least one part remains visible. Administrator inspection retains the default layout without editing another member's preferences.
+- Checks: 36 focused tests and full suite 5,670 passed, zero failed, 495 skipped; isolated typecheck passes. Workspace files match the tested copy byte for byte and platform build OK. Real-account preference saving and physical devices not exercised.
+- Merged into main with a merge commit ec3e25dcf; refreshed riverside-ui through a preserving merge 2037c1749. Main deployment pending at last check.
+
 ## 2026-12-27 — Ryno PRs #22, #23 and #24 reviewed and merged
 - Reviewed every changed file and merged each PR directly into main with a merge commit. Refreshed riverside-ui after each merge without overwriting contributor history; no open PRs remain.
 - #22 keeps the time-button court indicators inside their buttons for five to eight courts; Home only, QR courts unchanged. Measured 3–8 indicators at 320px, 384px and 1280px widths.
@@ -7198,3 +7204,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Owner reported the desktop member header showing the club name with an extra "Squash club" line beneath it.
 - `MemberPilotTopNav` now renders only the club's own name; the unused `.member-pilot-brand small` style was removed. No destinations, permissions or other header items changed.
 - Checks: `src/test/member-pilot-admin.test.tsx` and `src/test/member-pilot-home-top.test.tsx` (17 pass); signed-in desktop header shows the club name alone. Build OK. Applies to all clubs using the shared member header.
+
+### 27 Dec 2026 — Annual league interest joins the shared member question pop-up
+- Willem asked that the post-1-January “Would you like to play league this year?” question appear in the same pop-up as event, tournament and league-week questions.
+- Club members now receive the annual question as an item in `MemberInvitePopup` on Home and the League page. Yes/No still calls the existing `set_league_interest` RPC and records the existing season response; no database or fee/team rule changed. Associations retain the original full-page gate, and administrator view-as does not ask or answer for another member.
+- Focused checks cover Yes, No, failed saves, already-answered status, admin view-as and the club/association split. Full-suite and build verification are recorded in the task list when complete.

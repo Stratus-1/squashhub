@@ -732,7 +732,6 @@ export default function Dashboard() {
           tournamentsEnabled={tournamentsEnabled}
           leaguesEnabled={hasLeagues}
           answersEnabled={!isPendingApplicant}
-          readOnly={isViewingAs}
           barEnabled={barEnabled}
           bookings={myBookings || []}
           fixtures={myLeagueFixtures || []}
@@ -753,10 +752,9 @@ export default function Dashboard() {
                 <VisitorPassCard clubId={effectiveClub.id} clubMemberId={myClubMember.id} requiresApproval={!!(effectiveClub as any)?.visitor_pass_requires_approval} />
               </div>
             )}
-            {hasLeagues && <LeagueWeekAvailabilityCard gameDates={isPendingApplicant ? [] : (myLeagueFixtures || []).filter((game) => !game.isTournament).map((game) => game.fixture_date)} />}
             <LinkExistingMembershipCard />
             {familySwitcher}
-            <DashboardTournamentInvitesCard />
+            <DashboardTournamentInvitesCard acceptedOnly />
             {!isVisitorRoleMember && (
               <ProfileCompletionMeter
                 profile={profile}

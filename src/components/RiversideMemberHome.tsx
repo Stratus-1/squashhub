@@ -22,7 +22,7 @@ import { isMatchTerminal, isParticipant, isUnscheduled } from "@/lib/tournaments
  * above `.member-pilot-stage` for `.member-pilot-home` in index.css. Read both before changing what shows here.
  */
 export function RiversideMemberHome({
-  club, clubId, memberId, bookingsEnabled, eventsEnabled = true, tournamentsEnabled = false, readOnly, barEnabled, bookings, fixtures, tournamentMatches = [], data, notices, moreNotices, accountSlot, courtSlot, order = EMPTY_PREFS, onOrder,
+  club, clubId, memberId, bookingsEnabled, eventsEnabled = true, tournamentsEnabled = false, barEnabled, bookings, fixtures, tournamentMatches = [], data, notices, moreNotices, accountSlot, courtSlot, order = EMPTY_PREFS, onOrder,
 }: {
   club: any;
   clubId: string;
@@ -30,13 +30,11 @@ export function RiversideMemberHome({
   bookingsEnabled: boolean;
   eventsEnabled?: boolean;
   tournamentsEnabled?: boolean;
-  /** No joining from here: an administrator is looking at a member's Home, or events are blocked for this member. */
-  readOnly?: boolean;
   barEnabled?: boolean;
   bookings: any[];
   fixtures: any[];
   tournamentMatches?: ReminderMatch[];
-  /** From useMemberHome: partner bookings, events, open tournaments and the league question. */
+  /** From useMemberHome: partner bookings, events, tournaments and league weeks. */
   data?: MemberHomeData;
   /** What the member needs to know now, each as a <HomeNotice>: at most two show above the courts. */
   notices?: ReactNode;
@@ -77,7 +75,7 @@ export function RiversideMemberHome({
   const courts = (before: ReactNode) => courtSlot ? courtSlot(before) : <MemberCourtStage club={club} clubId={clubId} beforeCourts={before} memberId={memberId} />;
   const part = (id: HomeSection) => <Fragment key={id}>
     {id === "agenda" && <ComingUp rows={[...memberAgenda([...bookings, ...(data?.partnerBookings || [])]), ...games]} data={data} bookingsEnabled={bookingsEnabled} />}
-    {id === "club" && data && <AtTheClub key={memberId} data={data} eventsEnabled={eventsEnabled} readOnly={readOnly} />}
+    {id === "club" && data && <AtTheClub key={memberId} data={data} eventsEnabled={eventsEnabled} />}
     {id === "account" && <section aria-labelledby="member-pilot-account">
       <h2 id="member-pilot-account">Account</h2>
       {accountSlot ?? <MemberHomeAccount clubId={clubId} memberId={memberId} club={club} barEnabled={barEnabled ?? !!club?.honesty_bar_enabled} />}
@@ -126,17 +124,18 @@ export function RiversideMemberHomeLive({ leaguesEnabled, answersEnabled, ...hom
     events: answersEnabled && home.eventsEnabled !== false, tournaments: answersEnabled && !!home.tournamentsEnabled, leagues: answersEnabled && leaguesEnabled,
   });
   const gate = useMemberAccessGate();
-  const eventsBlocked = gate.suspended && gate.blocks.includes("events");
+  const eventsBlocked = gate.suspended && gate.blocks.includes("events"), leagueBlocked = gate.suspended && gate.blocks.includes("league");
   // Only your own invitations and your family's: an administrator looking at someone's Home can't answer for them.
   const { linkedMembers } = useMemberContext();
   const family = linkedMembers.some((member) => member.id === home.memberId);
   const mine = answersEnabled && family;
   const invites = useMemberInvites({
     clubId: home.clubId, memberId: home.memberId, events: mine && !eventsBlocked ? data.invitations : [], tournaments: mine && !gate.suspended && !!home.tournamentsEnabled,
+    league: mine && !leagueBlocked ? data.league : undefined, games: memberAgenda([], home.fixtures.filter((fixture) => !fixture.isTournament)), annualLeague: mine,
   });
   return <>
     {/* The order is yours, for your family's Home too, but not for a member you look at as an administrator. */}
-    <RiversideMemberHome {...home} readOnly={home.readOnly || eventsBlocked} data={data} order={family ? home.order : undefined} onOrder={family ? home.onOrder : undefined} />
+    <RiversideMemberHome {...home} data={{ ...data, askLeague: mine && !leagueBlocked ? invites.askLeague : undefined }} order={family ? home.order : undefined} onOrder={family ? home.onOrder : undefined} />
     <MemberInvitePopup key={home.memberId} due={invites.due} onAnswer={invites.answer} onLater={invites.later} />
   </>;
 }

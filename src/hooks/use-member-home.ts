@@ -1,9 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fromExt } from "@/lib/supabase-ext";
-import { useEventInvitations, useEventReply } from "@/hooks/use-event-invitations";
-import { useLeagueWeekAvailability } from "@/hooks/use-league-week-availability";
+import { useEventInvitations } from "@/hooks/use-event-invitations";
+import { useLeagueWeekAvailability, type LeagueWeek } from "@/hooks/use-league-week-availability";
+import { useTournamentInvites } from "@/hooks/use-tournament-invites";
 import { southernAfricaMinutes, southernAfricaToday, tournamentTakesEntries, type HomeInvitation, type OpenHomeEvent, type OpenHomeTournament } from "@/lib/member-pilot";
 import { ownEventInvitations } from "@/lib/events/dashboard-visibility";
 import { eventAttendanceKey, summariseEventAttendance, type EventAttendanceTarget } from "@/lib/events/attendance-counts";
@@ -22,12 +22,11 @@ const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.sl
 
 /**
  * What the member Home's two lists need beyond what the dashboard already loads. It reads the same tables as the
- * Courts, Events and Tournaments pages, and saves answers through the same server functions as those pages.
+ * Courts, Events and Tournaments pages. Answers are saved by useMemberInvites.
  */
 export function useMemberHome({ clubId, memberId, matches, events, tournaments, leagues }: {
   clubId: string; memberId: string | null; matches: ReminderMatch[]; events: boolean; tournaments: boolean; leagues: boolean;
 }) {
-  const qc = useQueryClient();
   const today = southernAfricaToday();
 
   // useMyBookings has only the member's own bookings, not the ones where they are the partner.
@@ -136,19 +135,8 @@ export function useMemberHome({ clubId, memberId, matches, events, tournaments, 
     enabled: tournaments && !!memberId,
   });
 
-  const reply = useEventReply(memberId);
-  // Same function as "Join group" on the Events page: the server checks that the event is open and the member is theirs.
-  const join = useMutation({
-    mutationFn: async (eventId: string) => {
-      const { error } = await supabase.rpc("join_club_event", { _event_id: eventId, _club_member_id: memberId });
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      for (const key of ["player-event-invitations", "club-event-my-rsvps", "club-event-rsvps-data", "club-event-rsvp-counts"]) qc.invalidateQueries({ queryKey: [key] });
-      toast.success("You're in — see you there!");
-    },
-    onError: (error: Error) => toast.error(error?.message || "Could not join this event"),
-  });
+  // Not the ones already accepted: those only still have to be paid, and that has its own card.
+  const tournamentInvites = useTournamentInvites(tournaments && memberId ? [memberId] : []);
   const league = useLeagueWeekAvailability(leagues);
 
   return {
@@ -164,14 +152,16 @@ export function useMemberHome({ clubId, memberId, matches, events, tournaments, 
       return eventAttendance ? { ...event, attendance: eventAttendance } : event;
     }),
     openTournaments: openTournaments.data || [],
+    invitedTournaments: (tournamentInvites.data || []).filter((entry) => !entry.confirmed_at),
     /** Nothing may be called empty before it has loaded. */
-    loading: bookingsLoading || [invitations, openEvents, openTournaments].some((query) => query.isLoading),
-    failed: [invitations, openEvents, openTournaments].some((query) => query.isError),
-    busy: reply.isPending || join.isPending || league.respond.isPending,
-    reply: (event: HomeInvitation, status: "confirmed" | "declined") => reply.mutate({ event_id: event.event_id, instance_id: event.instance_id, status }),
-    join: (eventId: string) => join.mutate(eventId),
-    league: league.asked ? { from: league.weekStartStr, to: league.weekEndStr, answer: league.status ?? null, save: league.respond.mutate } : null,
+    loading: bookingsLoading || [invitations, openEvents, openTournaments, tournamentInvites].some((query) => query.isLoading),
+    failed: [invitations, openEvents, openTournaments, tournamentInvites].some((query) => query.isError),
+    league,
   };
 }
 
-export type MemberHomeData = ReturnType<typeof useMemberHome>;
+export type MemberHomeData = Omit<ReturnType<typeof useMemberHome>, "league"> & {
+  league: { weeks: LeagueWeek[] };
+  /** Opens the question about this league week again. Left out for who may not answer. */
+  askLeague?: (from: string) => void;
+};

@@ -335,6 +335,7 @@ export function UpcomingFixturesTab({ platformAssocIds, clubTeamCodes, myTeamCod
       qc.invalidateQueries({ queryKey: ["my-lwu", clubId, activeMember?.id] });
       qc.invalidateQueries({ queryKey: ["lwa", clubId] });
       qc.invalidateQueries({ queryKey: ["lwu", clubId] });
+      qc.invalidateQueries({ queryKey: ["lwa-status"] });
       toast.success(vars.response === "available" ? "Marked available" : "Marked unavailable");
     },
     onError: (e: any) => toast.error(e?.message || "Failed to update availability"),

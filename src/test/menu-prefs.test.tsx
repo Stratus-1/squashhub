@@ -81,3 +81,20 @@ it("does not let a list that was still loading undo a new order", async () => {
   await act(async () => { await saved; });
   expect(result.current.prefs).toEqual(mine);
 });
+
+it("says that saving failed without waiting for the old order to load again", async () => {
+  state.saved = mine;
+  const { result } = open();
+  await waitFor(() => expect(result.current.prefs).toEqual(mine));
+  let arrive = () => {};
+  state.wait = new Promise((done) => { arrive = done; });
+  state.fails = true;
+  let failed: Promise<unknown>;
+  act(() => { failed = result.current.save.mutateAsync(EMPTY_PREFS).catch((error: Error) => error.message); });
+  await waitFor(() => expect(result.current.prefs).toEqual(EMPTY_PREFS));
+  // From here on, loading never answers.
+  state.wait = new Promise(() => {});
+  arrive();
+  await act(async () => { expect(await failed).toBe("offline"); });
+  expect(result.current.prefs).toEqual(mine);
+});

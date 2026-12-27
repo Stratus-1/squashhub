@@ -36,7 +36,8 @@ export function useMenuPrefs(menuKey: string, clubId?: string | null) {
       await qc.cancelQueries({ queryKey: key });
       qc.setQueryData(key, prefs ?? EMPTY_PREFS);
     },
-    onError: () => qc.resetQueries({ queryKey: key }),
+    // Not returned: the caller must hear of it now, not after the old order has loaded again.
+    onError: () => { void qc.resetQueries({ queryKey: key }); },
     mutationFn: async (prefs: MenuPrefs | null) => {
       if (!user) throw new Error("Not signed in");
       if (!prefs) {

@@ -1,6 +1,7 @@
 import { dashboardAttendanceDue } from "@/lib/events/dashboard-visibility";
 import type { LinkedMember } from "@/contexts/MemberContext";
 import type { LeagueWeek } from "@/hooks/use-league-week-availability";
+import type { LeagueStatus } from "@/lib/leagues/league-status";
 import { inviteePath } from "@/lib/tournaments/invite-link";
 import { NOT_ANSWERED, shortDay, southernAfricaToday, type HomeInvitation, type MemberAgendaItem } from "@/lib/member-pilot";
 
@@ -14,6 +15,8 @@ export type MemberInvite = {
   id: string;
   title: string; when: string; detail: string;
   event?: HomeInvitation; tournament?: TournamentInvite; league?: LeagueWeek;
+  /** The once-a-year interest question, saved by set_league_interest. */
+  annualLeague?: { season: number };
   /** The member tapped to change their answer. */
   again?: boolean;
   /** Whose question it is. */
@@ -77,6 +80,18 @@ export function tournamentInviteRow(entry: TournamentInvite, now = new Date()): 
     id: `invited-${entry.id}`, date: starts && starts > today ? starts : today, title: entry.champ?.name || "Tournament",
     subtitle: ["Tournament", !open ? "Entries have closed" : closesAt && `Enter by ${shortDay(closesAt)}`].filter(Boolean).join(". "),
     answer: open ? NOT_ANSWERED : undefined, to: tournamentEntryPath(entry),
+  };
+}
+
+export function annualLeagueInvite(status: LeagueStatus): MemberInvite | null {
+  if (!status.interest_confirmation_due) return null;
+  const season = status.interest_season;
+  return {
+    id: `annual-league:${season}`,
+    title: `Would you like to play league in ${season}?`,
+    when: `League season ${season}`,
+    detail: "This only records your interest. It does not place you in a team, change your league number or charge a fee. You can change it later on your Profile.",
+    annualLeague: { season },
   };
 }
 

@@ -2,7 +2,8 @@ import { Check } from "lucide-react";
 import type { useQuestionRows } from "@/hooks/use-question-rows";
 import type { MemberInvite } from "@/lib/member-invites";
 
-const answered = ({ who, league, tournament }: MemberInvite, yes: boolean) => {
+const answered = ({ who, league, annualLeague, tournament }: MemberInvite, yes: boolean) => {
+  if (annualLeague) return yes ? `${who || "You"}${who ? " would" : "’d"} like to play` : "Not this year";
   if (league) return `${who || "You"} ${yes ? "can" : "can’t"} play`;
   if (tournament && yes) return "Opening the entry page";
   return `${who ? `${who} is` : "You’re"} ${tournament ? "not playing" : yes ? "going" : "not going"}`;

@@ -1,4 +1,6 @@
-export function PoweredBySquashHub() {
+import squashHubLogo from "@/assets/shub-logo-white.png";
+
+export function PoweredBySquashHub({ showLogo = false }: { showLogo?: boolean }) {
   // Always send users to the SquashHub apex (root), not the current subdomain.
   const host = window.location.hostname;
   const isPreview = host.includes("lovable");
@@ -15,7 +17,7 @@ export function PoweredBySquashHub() {
   }
 
   return (
-    <p className="text-[11px] text-muted-foreground/70 text-center pt-4 pb-2">
+    <p className={`text-[11px] text-muted-foreground/70 text-center pt-4 pb-2 ${showLogo ? "flex items-center justify-center gap-2" : ""}`}>
       Powered by{" "}
       <a
         href={href}
@@ -23,7 +25,7 @@ export function PoweredBySquashHub() {
         target="_blank"
         rel="noopener noreferrer"
       >
-        SquashHub
+        {showLogo ? <img src={squashHubLogo} alt="SquashHub" className="h-7 w-auto max-w-[120px] object-contain" /> : "SquashHub"}
       </a>
     </p>
   );

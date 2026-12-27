@@ -125,7 +125,7 @@ export function JournalEntryDialog({ clubId, open, onOpenChange, accounts, custo
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl max-h-[92dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Journal entry</DialogTitle>
+          <DialogTitle>Journal Entry</DialogTitle>
           <DialogDescription className="text-xs">
             A balanced debit/credit entry between ledger accounts. No bank or cash moves unless you choose a bank or cash account on a line.
             Mistakes are fixed with Reverse, never by editing.

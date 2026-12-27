@@ -7,6 +7,7 @@ import { notSaved } from "@/lib/friendly-error";
 import { fromExt } from "@/lib/supabase-ext";
 import { useMemberContext } from "@/contexts/MemberContext";
 import { useClubContext } from "@/contexts/ClubContext";
+import { useMyClub } from "@/hooks/use-club";
 
 export type LeagueAnswer = "available" | "unavailable";
 export type LeagueWeek = { from: string; to: string; current: boolean; /** The club wants to know, answered or not. */ asked: boolean; answer: LeagueAnswer | null };
@@ -14,7 +15,10 @@ export type LeagueWeek = { from: string; to: string; current: boolean; /** The c
 /** Whether the active member can play league this week and the next: what to ask, their answers so far, and saving them. */
 export function useLeagueWeekAvailability(enabled = true) {
   const { activeMember } = useMemberContext();
-  const { club } = useClubContext();
+  // The main address names no club: then it is the member's own.
+  const { club: contextClub } = useClubContext();
+  const { data: mine } = useMyClub();
+  const club = contextClub || mine?.club;
   const qc = useQueryClient();
 
   const clubId = club?.id;

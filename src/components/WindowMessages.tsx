@@ -3,8 +3,8 @@ import { toast, useSonner } from "sonner";
 /** What was done, or why not, inside the open window: beside the button you tapped, not over the page. */
 export function WindowMessages() {
   useSonner(); // draws again when a message comes or goes
-  // One with a button of its own stays a message on the page; index.css hides the others while a window shows them.
-  const said = toast.getToasts().flatMap((message) => "dismiss" in message || message.action || message.closeButton || message.jsx ? [] : [message]);
+  // The newest only. One with a button of its own stays a message on the page; index.css hides the others while a window is open.
+  const said = toast.getToasts().flatMap((message) => "dismiss" in message || message.action || message.closeButton || message.jsx ? [] : [message]).slice(-1);
   return (
     <div className="member-pilot-said" role="status">
       {said.map(({ id, type, title, description }) => (

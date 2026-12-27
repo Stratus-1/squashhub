@@ -10,12 +10,13 @@ import { useLeagueWeekAvailability } from "@/hooks/use-league-week-availability"
 
 // Sunday 27 December: the league week runs from Wednesday 23 to Tuesday 29.
 const NOW = "2026-12-27T10:00:00Z", THIS = "2026-12-23", NEXT = "2026-12-30";
-const db = vi.hoisted(() => ({ roster: 1, upcoming: 1, any: 1, messages: [] as string[], yes: [] as string[], no: [] as string[], fails: false, gamesFail: false, leaguesFail: false, own: "me", blocked: false, read: [] as string[], saved: [] as unknown[] }));
+const db = vi.hoisted(() => ({ roster: 1, upcoming: 1, any: 1, messages: [] as string[], yes: [] as string[], no: [] as string[], fails: false, gamesFail: false, leaguesFail: false, noClub: false, own: "me", blocked: false, read: [] as string[], saved: [] as unknown[] }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/contexts/MemberContext", () => ({ useMemberContext: () => ({ activeMember: { id: "me" }, linkedMembers: [{ id: db.own }] }) }));
 vi.mock("@/hooks/use-member-access-gate", () => ({ useMemberAccessGate: () => ({ suspended: db.blocked, blocks: ["league"] }) }));
 vi.mock("@/hooks/use-club-capabilities", () => ({ useCapabilities: () => ({ enabled: new Set(["leagues"]) }) }));
-vi.mock("@/contexts/ClubContext", () => ({ useClubContext: () => ({ club: { id: "club", tenant_type: "club", league_week_start_dow: 3 } }) }));
+vi.mock("@/contexts/ClubContext", () => ({ useClubContext: () => ({ club: db.noClub ? null : { id: "club", tenant_type: "club", league_week_start_dow: 3 } }) }));
+vi.mock("@/hooks/use-club", () => ({ useMyClub: () => ({ data: { club: { id: "club", tenant_type: "club", league_week_start_dow: 3 } } }) }));
 vi.mock("@/integrations/supabase/client", () => {
   const from = (table: string) => {
     let update = false, scheduled = false, week = "";
@@ -42,7 +43,7 @@ vi.mock("@/integrations/supabase/client", () => {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(NOW));
-  Object.assign(db, { roster: 1, upcoming: 1, any: 1, messages: [], yes: [], no: [], fails: false, gamesFail: false, leaguesFail: false, own: "me", blocked: false, read: [], saved: [] });
+  Object.assign(db, { roster: 1, upcoming: 1, any: 1, messages: [], yes: [], no: [], fails: false, gamesFail: false, leaguesFail: false, noClub: false, own: "me", blocked: false, read: [], saved: [] });
 });
 afterEach(() => vi.useRealTimers());
 
@@ -60,6 +61,11 @@ it("asks about this week while the club still has a game in it", async () => {
   const result = await open();
   expect(result.current.weeks.map(({ from, to }) => [from, to])).toEqual([[THIS, "2026-12-29"], [NEXT, "2027-01-05"]]);
   expect(asked(result)).toEqual([THIS]);
+});
+
+it("asks on the main address too, which names no club", async () => {
+  db.noClub = true;
+  expect(asked(await open())).toEqual([THIS]);
 });
 
 it("asks about next week as soon as the club's message went out", async () => {

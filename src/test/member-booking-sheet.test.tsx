@@ -122,3 +122,11 @@ it("can't be sent twice or closed while it saves", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
   expect(close).not.toHaveBeenCalled();
 });
+
+it("keeps the length of a booking that is moved, also one the club does not offer", async () => {
+  await show({ lengths: [45] });
+  expect(radio("30 min")).toBeChecked();
+  fireEvent.click(radio("45 min"));
+  fireEvent.click(radio("30 min"));
+  expect(draft.duration).toBe(30);
+});

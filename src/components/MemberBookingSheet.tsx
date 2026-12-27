@@ -86,6 +86,9 @@ export function MemberBookingSheet({
   notes?: ReactNode;
 }) {
   const recent = useRecentPartners(memberId).map((id) => players.find((player) => player.memberId === id)).filter((player): player is Player => !!player).slice(0, 3);
+  // A booking being moved can have a length the club does not offer.
+  const [opened] = useState(draft.duration);
+  const choices = lengths.includes(opened) ? lengths : [...lengths, opened];
   const [searching, setSearching] = useState(false);
   const [changingWho, setChangingWho] = useState(false);
   const [missing, setMissing] = useState("");
@@ -139,11 +142,11 @@ export function MemberBookingSheet({
                   <p>Booking for <b>{bookFor.chosen?.name || bookFor.self}</b>{bookFor.chosen && <small>Their account pays, and their own booking limits apply.</small>}</p>
                   <button type="button" onClick={() => setChangingWho(true)} aria-label="Choose member to book for">Change</button>
                 </div>)}
-              {lengths.length > 1 && (
+              {choices.length > 1 && (
                 <fieldset>
                   <legend>How long?</legend>
                   <div className="member-pilot-pick">
-                    {lengths.map((length, i) => (
+                    {choices.map((length, i) => (
                       <Pick key={length} name="length" value={String(length)} chosen={String(draft.duration)} disabled={i > 0 && !!longer} onPick={() => change({ duration: length })}>
                         {length} min{i > 0 && longer ? ` (${longer})` : ""}
                       </Pick>

@@ -828,3 +828,4 @@
 
 - [x] Member Home At the club event rows show total invited and confirmed members for the current event day; existing replies, permissions and destinations unchanged. 13 focused checks and signed-in CSIR desktop/phone checks pass; live deployment not confirmed.
 - [ ] PR #26 (Ryno, 27 Dec 2026): review and normally merge the shared invitation/league question and information-only Home lists into `main` as well as `riverside-ui`; run the full suite, preserve destinations and refresh the review branch without overwriting later contributor work. Open: full-suite result, merge, branch refresh and the old league-message wording.
+- [ ] Annual league-interest question (Willem, 27 Dec 2026): from 1 January, include the existing “Would you like to play league this year?” Yes/No in the same shared member pop-up as invitations and league weeks; preserve `set_league_interest`, season eligibility, family/view-as rules and association behaviour.

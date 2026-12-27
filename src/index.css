@@ -745,6 +745,12 @@ body:has(.admin-contrast) [role="dialog"] {
   --border: 216 28% 30%;
   --input: 216 28% 30%;
 }
+/* Short messages: the opposite of the page, so they stand out in light and dark. */
+.member-pilot.toaster { background: none; }
+.member-pilot.toaster [data-sonner-toast][data-styled=true] { gap: 10px; padding: 14px 16px; color: hsl(var(--background)); background: hsl(var(--foreground)); border: 0; border-radius: 12px; box-shadow: 0 10px 30px rgb(0 0 0 / .35); font: 600 1rem/1.35 'Barlow', system-ui, sans-serif; }
+.member-pilot.toaster [data-sonner-toast][data-type=error] { color: #fff; background: hsl(0 70% 42%); }
+.member-pilot.toaster [data-styled=true] [data-description] { color: inherit; font-weight: 400; opacity: .85; }
+.member-pilot.toaster [data-styled=true] [data-button] { height: 40px; padding: 0 14px; color: hsl(var(--foreground)); background: hsl(var(--background)); border-radius: 8px; font: inherit; }
 .member-pilot-notification-header {
   color: hsl(var(--member-pilot-ivory));
   background: hsl(var(--member-pilot-navy));

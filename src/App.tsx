@@ -751,15 +751,23 @@ function AppRoutes() {
   );
 }
 
+/** Short messages such as "Court booked!": for clubs in the member look, just above the bottom bar on a phone. */
+function Messages() {
+  const { data } = useMyClub();
+  return isRiversideMemberPilot(data?.club)
+    ? <Sonner className="toaster group member-pilot" position="bottom-center" mobileOffset={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 84px)" }} />
+    : <Sonner />;
+}
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <Toaster />
-      <Sonner />
       <BrowserRouter>
         <AuthProvider>
           <ClubProvider>
             <MemberProvider>
+              <Messages />
               <AppRoutes />
             </MemberProvider>
           </ClubProvider>

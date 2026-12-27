@@ -10,21 +10,15 @@ import {
 import { useTheme } from "next-themes"
 import { Toaster as Sonner } from "sonner"
 
-import { useIsMobile } from "@/hooks/use-mobile"
-
 type ToasterProps = React.ComponentProps<typeof Sonner>
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme()
-  // On a phone the buttons of forms and sheets are at the bottom: a message there covers them.
-  const isMobile = useIsMobile()
 
   return (
     <Sonner
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
-      position={isMobile ? "top-center" : "bottom-right"}
-      mobileOffset={{ top: "calc(env(safe-area-inset-top, 0px) + 12px)" }}
       icons={{
         success: <CircleCheck className="h-4 w-4" />,
         info: <Info className="h-4 w-4" />,

@@ -26,6 +26,10 @@ describe("one day of courts", () => {
     const [court] = courtDay(plain, [1], [book("a", 1, "17:00", "18:00"), book("b", 1, "17:30", "18:30")]);
     expect(court.taken.map(({ booking, lane, lanes }) => [booking.id, lane, lanes])).toEqual([["a", 0, 2], ["b", 1, 2]]);
   });
+  it("keeps chained overlaps apart, reusing a lane only after its game ends", () => {
+    const [court] = courtDay(plain, [1], [book("a", 1, "17:00", "18:00"), book("b", 1, "17:30", "18:30"), book("c", 1, "18:00", "19:00")]);
+    expect(court.taken.map(({ booking, lane, lanes }) => [booking.id, lane, lanes])).toEqual([["a", 0, 2], ["b", 1, 2], ["c", 0, 2]]);
+  });
   it("shows a championship hold only where no game has taken its place", () => {
     const [court] = courtDay(plain, [1], [book("hold", 1, "17:00", "19:00", { guest_name: "Club Championships" }), book("game", 1, "17:30", "18:00", { is_champ: true })]);
     expect(court.taken.map(({ booking, start, end, lanes }) => [booking.id, start, end, lanes])).toEqual([["hold", 1020, 1050, 1], ["game", 1050, 1080, 1], ["hold", 1080, 1140, 1]]);

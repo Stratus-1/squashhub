@@ -17,7 +17,8 @@ const onOrder = vi.fn();
 vi.mock("@/contexts/MemberContext", () => ({ useMemberContext: () => ({ linkedMembers: [{ id: "me" }, { id: "child" }] }) }));
 vi.mock("@/hooks/use-member-access-gate", () => ({ useMemberAccessGate: () => ({ suspended: false, blocks: [] }) }));
 vi.mock("@/hooks/use-member-home", () => ({ useMemberHome: () => data }));
-vi.mock("@/hooks/use-member-invites", () => ({ useMemberInvites: () => ({ due: [], answer: vi.fn(), later: vi.fn() }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "login" } }) }));
+vi.mock("@/components/FamilyQuestions", () => ({ FamilyQuestions: () => null }));
 const home = (order: MenuPrefs = EMPTY_PREFS, bookingsEnabled = true) => (
   <QueryClientProvider client={new QueryClient()}><MemoryRouter>
     <RiversideMemberHome club={{}} clubId="c" memberId="me" bookingsEnabled={bookingsEnabled} bookings={[]} fixtures={[]} data={data} order={order} onOrder={onOrder}

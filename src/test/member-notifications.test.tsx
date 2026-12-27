@@ -1,25 +1,27 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router-dom";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemberInvitePopup } from "@/components/MemberInvitePopup";
 import { NotificationsDropdown } from "@/components/NotificationsDropdown";
-import { useMyQuestions } from "@/hooks/use-my-questions";
+import { FamilyQuestions } from "@/components/FamilyQuestions";
+import { askFromMessage } from "@/hooks/use-member-invites";
 import type { NotificationRow } from "@/components/NotificationsDropdown";
 
 const state = vi.hoisted(() => ({
   messages: [] as unknown[], events: [] as unknown[], entries: [] as unknown[], weeks: [] as unknown[], replies: [] as unknown[], removed: [] as string[], read: [] as string[],
   fails: false, listFails: false, association: false, mainAddress: false, applicant: false, blocks: [] as string[], modules: ["events", "leagues", "tournaments"], me: "me", annual: null as unknown, respond: vi.fn(),
+  family: false, blocked: "me", switched: vi.fn(),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "login" } }) }));
 vi.mock("@/contexts/ClubContext", () => ({ useClubContext: () => ({ club: state.mainAddress ? null : { id: "club", tenant_type: state.association ? "association" : "club" } }) }));
 vi.mock("@/hooks/use-club", () => ({ useMyClub: () => ({ data: { club: { id: "club", tenant_type: "club" } } }) }));
-vi.mock("@/contexts/MemberContext", () => ({ useMemberContext: () => ({ activeMember: { id: state.me }, linkedMembers: [{ id: "me" }, { id: "child" }] }) }));
-vi.mock("@/hooks/use-member-access-gate", () => ({ useMemberAccessGate: () => ({ suspended: state.blocks.length > 0, blocks: state.blocks }) }));
-vi.mock("@/hooks/use-pending-applicant", () => ({ usePendingApplicant: () => state.applicant }));
+vi.mock("@/contexts/MemberContext", () => ({ useMemberContext: () => ({ activeMember: { id: state.me }, switchMember: state.switched, linkedMembers: [{ id: "me", name: "Pat Parent", user_id: "login" }, { id: "child", name: "Kim Parent", user_id: state.family ? "login" : "other" }] }) }));
+vi.mock("@/hooks/use-member-access-gate", () => ({ useMemberAccessGate: (id: string) => ({ suspended: id === state.blocked && state.blocks.length > 0, blocks: state.blocks }) }));
+vi.mock("@/hooks/use-pending-applicant", () => ({ usePendingApplicant: (id: string) => id === state.blocked && state.applicant }));
 vi.mock("@/hooks/use-club-capabilities", () => ({ useCapabilities: () => ({ enabled: new Set(state.modules), hasRows: true }) }));
-vi.mock("@/hooks/use-league-week-availability", () => ({ useLeagueWeekAvailability: () => ({ weeks: state.weeks, respond: { mutateAsync: state.respond } }) }));
+vi.mock("@/hooks/use-league-week-availability", () => ({ useLeagueWeekAvailability: (_on: boolean, id: string) => ({ weeks: state.weeks, respond: { mutateAsync: (vars: object) => state.respond(vars, id) } }) }));
 vi.mock("@/integrations/supabase/client", () => {
   const from = (table: string) => {
     let change = "", id = "", head = false;
@@ -66,8 +68,7 @@ const weekMessage = message("Are you available next week?", { type: "league_avai
 const doublesMessage = message("Tournament invitation", { type: "tournament_invite", data: { registration_id: "r1" } });
 
 function Page() {
-  const { due, answer, later } = useMyQuestions();
-  return <><NotificationsDropdown /><MemberInvitePopup due={due} onAnswer={answer} onLater={later} /><p>At {useLocation().pathname}{useLocation().search}</p></>;
+  return <><NotificationsDropdown /><FamilyQuestions>{({ due, answer, later }) => <MemberInvitePopup due={due} onAnswer={answer} onLater={later} />}</FamilyQuestions><p>At {useLocation().pathname}{useLocation().search}</p></>;
 }
 let home = false;
 const show = () => render(
@@ -84,7 +85,8 @@ const openIt = async () => { show(); await settle(); fireEvent.click(bell()); aw
 beforeEach(() => {
   home = false;
   state.respond.mockReset().mockResolvedValue(undefined);
-  Object.assign(state, { annual: null, messages: [], events: [], entries: [], weeks: [], replies: [], removed: [], read: [], fails: false, listFails: false, association: false, mainAddress: false, applicant: false, blocks: [], modules: ["events", "leagues", "tournaments"], me: "me" });
+  state.switched.mockReset();
+  Object.assign(state, { annual: null, messages: [], events: [], entries: [], weeks: [], replies: [], removed: [], read: [], fails: false, listFails: false, association: false, mainAddress: false, applicant: false, blocks: [], modules: ["events", "leagues", "tournaments"], me: "me", family: false, blocked: "me" });
 });
 
 it("asks every open question on top, and does not repeat it as a message", async () => {
@@ -143,7 +145,7 @@ it("shows the dot until everything is read and answered", async () => {
   fireEvent.click(bell());
   fireEvent.click(await screen.findByRole("button", { name: /^Yes/ }));
   await waitFor(() => expect(dot()).toBeNull());
-  expect(state.respond).toHaveBeenCalledWith({ response: "available", week: week.from, quiet: true });
+  expect(state.respond).toHaveBeenCalledWith({ response: "available", week: week.from, quiet: true }, "me");
 });
 
 it("shows the dot for an unread message and none when there is nothing", async () => {
@@ -189,6 +191,84 @@ it.each([
   const panel = await openIt();
   expect(within(panel).getByText("Ladder results")).toBeVisible();
   expect(within(panel).queryByText("To answer")).toBeNull();
+});
+
+describe("a family on one login", () => {
+  beforeEach(() => { state.family = true; });
+
+  it("asks everyone the yearly league question, and saves it for the person it is about", async () => {
+    state.annual = { interest_season: 2027, interest_confirmation_due: true };
+    const panel = await openIt();
+    expect(within(panel).getByRole("button", { name: "Yes: Pat, Would you like to play league in 2027?" })).toBeEnabled();
+    fireEvent.click(within(panel).getByRole("button", { name: "Yes: Kim, Would you like to play league in 2027?" }));
+    await settle();
+    expect(state.replies).toEqual([{ _club_member_id: "child", _interested: true }]);
+    expect(within(panel).getByRole("status")).toHaveTextContent("Kim would like to play");
+  });
+
+  it("asks for everyone in one list, by name, and hides each one's own message", async () => {
+    Object.assign(state, { weeks: [week], messages: [weekMessage, { ...weekMessage, id: "kim", title: "Kim's week", club_member_id: "child" }, message("Ladder results")] });
+    const panel = await openIt();
+    expect(within(panel).getAllByRole("button", { name: /^Yes/ }).map((button) => button.getAttribute("aria-label"))).toEqual(["Yes: Pat, League next week: can you play?", "Yes: Kim, League next week: can you play?"]);
+    expect(within(panel).getByText("2 to answer, 1 new message")).toBeVisible();
+    for (const title of [weekMessage.title, "Kim's week"]) expect(within(panel).queryByText(title)).toBeNull();
+  });
+
+  it("saves each answer for the right person, and only theirs", async () => {
+    Object.assign(state, { weeks: [week], events: [socials] });
+    const panel = await openIt();
+    fireEvent.click(within(panel).getByRole("button", { name: "No: Kim, League next week: can you play?" }));
+    await settle();
+    expect(state.respond.mock.calls).toEqual([[{ response: "unavailable", week: week.from, quiet: true }, "child"]]);
+    expect(within(panel).getByRole("status")).toHaveTextContent("Kim can’t play");
+    expect(within(panel).getByRole("button", { name: "Yes: Pat, League next week: can you play?" })).toBeEnabled();
+    fireEvent.click(within(panel).getByRole("button", { name: "Yes: Kim, Socials" }));
+    await settle();
+    expect(state.replies).toEqual([{ _member_id: "child", _event_id: "e1", _instance_id: "i1", _status: "confirmed" }]);
+    expect(within(panel).getByText("Kim is going")).toBeVisible();
+  });
+
+  it("comes in one pop-up, and Answer later postpones everyone's", async () => {
+    home = true;
+    state.weeks = [{ ...week, from: "2026-09-02", to: "2026-09-08" }];
+    show();
+    fireEvent.click(await screen.findByText("Answer later", {}, { timeout: 2000 }));
+    await settle(900);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // Kim's own message about it asks Kim's question again, not Pat's.
+    act(() => askFromMessage({ type: "league_availability", club_member_id: "child", data: { week_start_date: "2026-09-02" } }));
+    await screen.findByRole("heading", { name: "Please answer" }, { timeout: 2000 });
+    expect(screen.getAllByRole("button", { name: /^Yes/ }).map((button) => button.getAttribute("aria-label"))).toEqual([expect.stringContaining("Kim")]);
+  });
+
+  it("still asks for the child of a suspended or not yet approved parent", async () => {
+    for (const over of [{ blocks: ["events", "league"] }, { applicant: true }]) {
+      Object.assign(state, { weeks: [week], blocks: [], applicant: false }, over);
+      const view = show();
+      await settle();
+      fireEvent.click(bell());
+      await settle();
+      expect(screen.getAllByRole("button", { name: /^Yes/ }).map((button) => button.getAttribute("aria-label"))).toEqual([expect.stringContaining("Kim")]);
+      view.unmount();
+    }
+  });
+
+  it("opens a child's entry page as the child when the invitation has no link of its own", async () => {
+    state.entries = [{ ...doubles, invite_token: null }];
+    let panel = await openIt();
+    fireEvent.click(within(panel).getByRole("button", { name: "Enter: Kim, Closed Doubles" }));
+    await settle();
+    expect(state.switched).toHaveBeenCalledWith("child");
+    expect(screen.getByText("At /club-champs/t1")).toBeVisible();
+    cleanup();
+    state.switched.mockReset();
+    state.entries = [doubles];
+    panel = await openIt();
+    fireEvent.click(within(panel).getByRole("button", { name: "Enter: Kim, Closed Doubles" }));
+    await settle();
+    expect(state.switched).not.toHaveBeenCalled();
+    expect(screen.getByText("At /i/token")).toBeVisible();
+  });
 });
 
 it("opens a message, removes one, and keeps its buttons", async () => {

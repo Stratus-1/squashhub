@@ -12,7 +12,8 @@ import { useLeagueWeekAvailability } from "@/hooks/use-league-week-availability"
 const NOW = "2026-12-27T10:00:00Z", THIS = "2026-12-23", NEXT = "2026-12-30";
 const db = vi.hoisted(() => ({ roster: 1, upcoming: 1, any: 1, messages: [] as string[], yes: [] as string[], no: [] as string[], fails: false, gamesFail: false, leaguesFail: false, noClub: false, own: "me", blocked: false, read: [] as string[], saved: [] as unknown[] }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/contexts/MemberContext", () => ({ useMemberContext: () => ({ activeMember: { id: "me" }, linkedMembers: [{ id: db.own }] }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "login" } }) }));
+vi.mock("@/contexts/MemberContext", () => ({ useMemberContext: () => ({ activeMember: { id: "me" }, linkedMembers: [{ id: db.own, user_id: "login" }] }) }));
 vi.mock("@/hooks/use-member-access-gate", () => ({ useMemberAccessGate: () => ({ suspended: db.blocked, blocks: ["league"] }) }));
 vi.mock("@/hooks/use-club-capabilities", () => ({ useCapabilities: () => ({ enabled: new Set(["leagues"]) }) }));
 vi.mock("@/contexts/ClubContext", () => ({ useClubContext: () => ({ club: db.noClub ? null : { id: "club", tenant_type: "club", league_week_start_dow: 3 } }) }));
@@ -126,6 +127,13 @@ it("tries at once without a connection, so the member hears of it", async () => 
   const result = await open();
   onlineManager.setOnline(false);
   try { act(() => result.current.respond.mutate({ response: "available", week: NEXT })); await waitFor(() => expect(db.saved).toHaveLength(1)); } finally { onlineManager.setOnline(true); }
+});
+
+it("saves for the person it was asked about, not for the selected one", async () => {
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
+  const { result } = renderHook(() => useLeagueWeekAvailability(true, "child"), { wrapper });
+  await act(() => result.current.respond.mutateAsync({ response: "available", week: NEXT }));
+  expect(db.saved).toEqual([{ _club_member_id: "child", _week_start_date: NEXT, _response: "available" }]);
 });
 
 it("words a lost connection for people, on every browser", () => {

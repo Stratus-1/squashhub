@@ -1,4 +1,5 @@
 import { dashboardAttendanceDue } from "@/lib/events/dashboard-visibility";
+import type { LinkedMember } from "@/contexts/MemberContext";
 import type { LeagueWeek } from "@/hooks/use-league-week-availability";
 import type { LeagueStatus } from "@/lib/leagues/league-status";
 import { inviteePath } from "@/lib/tournaments/invite-link";
@@ -18,7 +19,26 @@ export type MemberInvite = {
   annualLeague?: { season: number };
   /** The member tapped to change their answer. */
   again?: boolean;
+  /** Whose question it is. */
+  memberId?: string;
+  /** Their name, when more than one person uses this login. */
+  who?: string;
 };
+
+/**
+ * Who on this login is asked, the selected person first. The server takes no answer for someone with a login of their own, and an
+ * administrator who is looking at another member answers for nobody. Two profiles of one person are asked once.
+ */
+export function peopleToAsk(linked: Pick<LinkedMember, "id" | "name" | "user_id" | "person_id">[], selectedId?: string, userId?: string): { id: string; who?: string }[] {
+  if (!userId || !linked.some((member) => member.id === selectedId)) return [];
+  const people = linked.filter((member) => member.user_id === userId)
+    .sort((a, b) => Number(b.id === selectedId) - Number(a.id === selectedId))
+    .filter((member, i, all) => !member.person_id || all.findIndex((other) => other.person_id === member.person_id) === i);
+  const first = (name?: string | null) => name?.trim().split(/\s+/)[0] || "Family member";
+  return people.map(({ id, name }) => ({
+    id, who: people.length < 2 ? undefined : people.filter((other) => first(other.name) === first(name)).length > 1 ? name?.trim() || first(name) : first(name),
+  }));
+}
 
 const DAY = 24 * 60 * 60 * 1000;
 const dayName = (date: string, now: Date) => date === southernAfricaToday(now) ? "today"
@@ -84,6 +104,6 @@ export function leagueInvite(week: LeagueWeek, games: MemberAgendaItem[]): Membe
   const own = games.filter((game) => game.date >= week.from && game.date <= week.to);
   return {
     id: `league:${week.from}`, league: week, title: `${leagueWeekName(week)}: can you play?`, when: leagueWeekDays(week),
-    detail: [own.map((game) => `${game.title}, ${shortDay(game.date)}`).join(". ") || "Your captain needs to know who can play", week.answer && `Your answer now: ${leagueAnswer(week)}`].filter(Boolean).join(". "),
+    detail: [own.map((game) => `${game.title}, ${shortDay(game.date)}`).join(". ") || "Your captain needs to know who can play", week.answer && `Answer so far: ${week.answer === "available" ? "can play" : "can’t play"}`].filter(Boolean).join(". "),
   };
 }

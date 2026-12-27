@@ -49,12 +49,12 @@ export interface MemberAccessGate {
   isBlocked: (b: SuspensionBlock) => boolean;
 }
 
-export function useMemberAccessGate(): MemberAccessGate {
+export function useMemberAccessGate(/** Another person than the selected one. */ person?: string): MemberAccessGate {
   const { activeMember } = useMemberContext();
   const { data: clubData } = useMyClub();
   const club = clubData?.club as any;
   const clubId = club?.id;
-  const memberId = activeMember?.id;
+  const memberId = person ?? activeMember?.id;
 
   const rules: SuspensionRules = {
     ...DEFAULTS,

@@ -6,8 +6,8 @@ import { useNavigate } from "react-router-dom";
 import { isEventInviteNotification } from "@/components/EventInviteActions";
 import { MonthlySetupActions } from "@/components/MonthlySetupReminder";
 import type { NotificationRow } from "@/components/NotificationsDropdown";
+import { FamilyQuestions, type Questions } from "@/components/FamilyQuestions";
 import { QuestionRows } from "@/components/QuestionRows";
-import { useMyQuestions } from "@/hooks/use-my-questions";
 import { useQuestionRows } from "@/hooks/use-question-rows";
 import type { MemberInvite } from "@/lib/member-invites";
 import { shortDay, southernAfricaToday } from "@/lib/member-pilot";
@@ -21,24 +21,29 @@ const sent = (at: string) => {
 };
 
 /** The club's message that asks the same as this question. */
-const asksTheSame = (message: NotificationRow, { event, league, tournament }: MemberInvite) => {
+const asksTheSame = (message: NotificationRow, { memberId, event, league, tournament }: MemberInvite) => {
+  if (message.club_member_id !== memberId) return false;
   const about = message.data || {};
   if (league) return message.type === "league_availability" && about.week_start_date === league.from;
   if (event) return isEventInviteNotification(message) && about.event_id === event.event_id && (!about.instance_id || about.instance_id === event.instance_id);
   return message.type === "tournament_invite" && !!tournament && (about.registration_id === tournament.id || about.champ_id === tournament.champ_id);
 };
 
-/** The bell of the member design: what still needs an answer, also after Answer later, and below it the messages. */
-export function MemberNotifications({ trigger, open, setOpen, memberId, list, unread, onMessage, onRemove, onReadAll }: {
+type Props = {
   trigger: (dot: boolean) => ReactElement;
   open: boolean; setOpen: (open: boolean) => void;
-  memberId?: string;
   list: Pick<UseQueryResult<NotificationRow[]>, "data" | "isError" | "refetch">;
   unread: number;
   onMessage: (message: NotificationRow) => void; onRemove: (id: string) => void; /** Left out while it is saving. */ onReadAll?: () => void;
-}) {
+};
+
+/** The bell of the member design: what the family still has to answer, also after Answer later, and below it the messages. */
+export function MemberNotifications(props: Props) {
+  return <FamilyQuestions>{(questions) => <Panel {...props} {...questions} />}</FamilyQuestions>;
+}
+
+function Panel({ trigger, open, setOpen, list, unread, onMessage, onRemove, onReadAll, all, answer, later }: Props & Questions) {
   const navigate = useNavigate();
-  const { all, answer, later } = useMyQuestions();
   const questions = useQuestionRows(async (invite, yes) => {
     await answer(invite, yes);
     if (invite.tournament && yes) setOpen(false); // its entry page opens
@@ -54,7 +59,7 @@ export function MemberNotifications({ trigger, open, setOpen, memberId, list, un
     if (waiting.length) later(waiting); // seen here, so Home does not ask again straight away
     setOpen(false);
   };
-  const repeats = (message: NotificationRow) => message.club_member_id === memberId && rows.some((row) => asksTheSame(message, row));
+  const repeats = (message: NotificationRow) => rows.some((row) => asksTheSame(message, row));
   const messages = list.data?.filter((message) => !repeats(message));
   // Which ones repeat a question is only known once they have loaded.
   const fresh = messages || !rows.length ? Math.max(0, unread - (list.data || []).filter((message) => !message.read && repeats(message)).length) : 0;

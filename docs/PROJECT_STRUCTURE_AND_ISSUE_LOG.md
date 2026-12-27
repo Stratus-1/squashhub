@@ -1,3 +1,10 @@
+## 2026-12-27 — Ryno PRs #22, #23 and #24 reviewed and merged
+- Reviewed every changed file and merged each PR directly into main with a merge commit. Refreshed riverside-ui after each merge without overwriting contributor history; no open PRs remain.
+- #22 keeps the time-button court indicators inside their buttons for five to eight courts; Home only, QR courts unchanged. Measured 3–8 indicators at 320px, 384px and 1280px widths.
+- #23 moves the notification question to a dismissible HomeNotice row and removes duplicate bar/theme introduction overlays for clubs. #24 suppresses the booking toast where Home already displays the same games and Book a court action. Associations retain their existing prompts.
+- Guards: notification subscription service, booking queries, action destinations, payments, office permissions and device authority unchanged. Existing phone court layout stays two per row.
+- Checks: 13 focused tests and full regression suite pass (5,650 passed, zero failed, 495 skipped); signed-in CSIR Home inspected on phone and desktop; merged files exactly match the combined scratch review. Latest platform build OK; final main merge b9a30f178 reports successful Vercel deployment. Real-device notification permission not exercised.
+
 ## 2026-12-27 — Dark default for all users
 - Request: start every user in dark mode, requiring an explicit choice for light mode.
 - Finding: existing users could retain light mode after the previous one-time reset.

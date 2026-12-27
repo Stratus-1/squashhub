@@ -15,7 +15,7 @@ describe("Riverside member visual pilot", () => {
     vi.setSystemTime(new Date("2026-12-23T10:00:00Z"));
   });
   afterEach(() => vi.useRealTimers());
-  it("keeps court-needed and league actions above the booking court section with existing destinations", () => {
+  it("keeps a needed court booking above the courts, and games in Coming up for you", () => {
     render(<MemoryRouter><RiversideMemberHome club={{}} clubId="riverside" memberId="me" bookingsEnabled bookings={[]} fixtures={[
       { id: "later", fixture_date: "2027-01-15", home_team_code: "Riv 1", away_team_code: "Wits 1" },
       { id: "league", fixture_date: "2027-01-01", home_team_code: "Riv 1", away_team_code: "CSIR 1" },
@@ -27,12 +27,13 @@ describe("Riverside member visual pilot", () => {
     const confirmations = screen.getByRole("region", { name: "Attendance confirmations" });
     expect(confirmations.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole("link", { name: "Book a court" })).toHaveAttribute("href", "/club-champs/champs");
-    expect(within(actions).getByRole("link", { name: /^Open$/ })).toHaveAttribute("href", "/league-games/league");
     expect(actions.compareDocumentPosition(screen.getByRole("region", { name: "Booking courts" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByText("Tournament game · court booking needed")).toHaveLength(1);
-    // Later games and the other prompts follow the courts; nothing is dropped.
+    // Games and the other prompts follow the courts; nothing is dropped.
     const courts = screen.getByRole("region", { name: "Booking courts" });
     expect(courts.compareDocumentPosition(screen.getByText("Riv 1 vs Wits 1")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(courts.compareDocumentPosition(screen.getByText("Riv 1 vs CSIR 1")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("Riv 1 vs CSIR 1").closest("a")).toHaveAttribute("href", "/league-games/league");
     expect(courts.compareDocumentPosition(screen.getByRole("region", { name: "Other prompts" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
   it("uses the approved member presentation at every resolved club, not an unresolved landing", () => {

@@ -740,7 +740,6 @@ export default function Dashboard() {
             <MemberSuspensionBanner notice />
             {!isPendingApplicant && <DeviceOfflineWarning clubId={clubId!} notice />}
             {!isPendingApplicant && <ClubControlNotice clubId={clubId!} notice />}
-            {eventsEnabled && !isPendingApplicant && <PlayerEventInvitations memberId={myMemberId} dashboard slim />}
             {isVisitorRoleMember && myClubMember?.id && <VisitorPassNotice clubMemberId={myClubMember.id} />}
           </>}
           moreNotices={<>

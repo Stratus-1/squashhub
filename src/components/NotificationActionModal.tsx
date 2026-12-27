@@ -15,7 +15,8 @@ import { cn } from "@/lib/utils";
 import { Bell, Calendar, CheckCircle, Swords, Trophy, ChevronRight, Check, ExternalLink, ThumbsUp, ThumbsDown, Users } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
-import { getNotificationNavigation, isOneTimeFeatureUpdate } from "@/lib/notification-navigation";
+import { useAppOpening } from "@/lib/app-opening";
+import { getNotificationNavigation } from "@/lib/notification-navigation";
 import { notificationActions, messageWithoutActionLinks, messageWithoutEntryLink, isTournamentEntryNotification } from "@/lib/notification-actions";
 import { TournamentInviteActions, isTournamentInviteNotification } from "@/components/TournamentInviteActions";
 import { EventInviteActions, isEventInviteNotification } from "@/components/EventInviteActions";
@@ -61,10 +62,6 @@ const typeLabel: Record<string, string> = {
   captain_fillup_reminder: "Captain",
 };
 
-/** Tracks when the app was last active to detect "returning" users */
-const LAST_ACTIVE_KEY = "gb_last_active_ts";
-const RETURN_THRESHOLD_MS = 30_000; // 30 seconds away = "returning"
-
 function getActionLabel(notification: { type?: string | null; message?: string | null }): string {
   // An invitation's button opens the entry, so it says what it does instead of "View".
   if (isTournamentEntryNotification(notification)) return "Enter here";
@@ -78,17 +75,30 @@ function getActionLabel(notification: { type?: string | null; message?: string |
   }
 }
 
+/**
+ * In the member design only a question may pop up, and Home asks this member's own invitations itself
+ * (MemberInvitePopup). Left for here: a partner request, league availability, and family members on the same login.
+ * Everything else waits in the envelope.
+ */
+export function asksOutsideHome(n: NotificationRow, memberId?: string | null): boolean {
+  if (!memberId) return false;
+  if (n.type === "tournament_partner_invite" || (n.type === "league_availability" && !!n.data?.week_start_date && !!n.data?.club_member_id)) return true;
+  const invitation = isTournamentInviteNotification(n) || isTournamentEntryNotification(n) || isEventInviteNotification(n);
+  return invitation && !!n.club_member_id && n.club_member_id !== memberId;
+}
+
 export function NotificationActionModal() {
   const { user } = useAuth();
   const { activeMember, linkedMembers } = useMemberContext();
-  const { club: contextClub } = useClubContext();
-  const { data: myClubData } = useMyClub();
+  const { club: contextClub, isLoading: clubLoading } = useClubContext();
+  const { data: myClubData, isLoading: myClubLoading } = useMyClub();
   const memberPilot = isRiversideMemberPilot(contextClub || myClubData?.club);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [monthlyOpen, setMonthlyOpen] = useState(false);
-  const [currentIndex, setCurrentIndex] = useState(0);
+  // Dealt with in this visit. Marking one read also reloads the list, so counting along in it would skip some.
+  const [done, setDone] = useState<string[]>([]);
   const [dismissed, setDismissed] = useState(false);
 
   const linkedMemberIds = Array.from(
@@ -134,29 +144,13 @@ export function NotificationActionModal() {
     refetchOnWindowFocus: true,
   });
 
-  // Detect when user returns to the app
+  // Opened again: look for new ones, and ask what was left for later.
+  const opening = useAppOpening();
   useEffect(() => {
-    if (!user?.id) return;
-
-    const handleVisibility = () => {
-      if (document.visibilityState === "hidden") {
-        localStorage.setItem(LAST_ACTIVE_KEY, String(Date.now()));
-      }
-      if (document.visibilityState === "visible") {
-        const lastActive = Number(localStorage.getItem(LAST_ACTIVE_KEY) || "0");
-        const away = Date.now() - lastActive;
-        if (lastActive > 0 && away >= RETURN_THRESHOLD_MS) {
-          // User is returning — refetch and show modal
-          setDismissed(false);
-          setCurrentIndex(0);
-          queryClient.invalidateQueries({ queryKey: ["unread-notifications-modal"] });
-        }
-      }
-    };
-
-    document.addEventListener("visibilitychange", handleVisibility);
-    return () => document.removeEventListener("visibilitychange", handleVisibility);
-  }, [user?.id, queryClient]);
+    if (!opening) return;
+    setDismissed(false);
+    queryClient.invalidateQueries({ queryKey: ["unread-notifications-modal"] });
+  }, [opening, queryClient]);
 
   // Also show on first mount if there are unread notifications
   useEffect(() => {
@@ -216,24 +210,25 @@ export function NotificationActionModal() {
   // Older ones remain accessible via the bell.
   const PERSISTENT_FRESH_MS = 3 * 24 * 60 * 60 * 1000;
   const notifications = (unreadNotifications || []).filter((n) => {
-    if (n.type === "monthly_setup") return false;
+    if (n.type === "monthly_setup" || done.includes(n.id)) return false;
+    if (clubLoading || myClubLoading) return false;
+    if (memberPilot && !asksOutsideHome(n, activeMember?.id)) return false;
     if (!isPersistentInvite(n)) return true;
     const age = Date.now() - new Date(n.created_at).getTime();
     return age <= PERSISTENT_FRESH_MS;
   });
   
-  const current = notifications[currentIndex] || null;
+  const current = notifications[0] || null;
   const total = notifications.length;
-  const isLast = currentIndex >= total - 1;
+  const isLast = total <= 1;
 
-  const advanceOrClose = useCallback(() => {
-    if (isLast) {
+  const advanceOrClose = (id: string) => {
+    setDone((ids) => [...ids, id]);
+    if (!notifications.some((n) => n.id !== id)) {
       setOpen(false);
       setDismissed(true);
-    } else {
-      setCurrentIndex((i) => i + 1);
     }
-  }, [isLast]);
+  };
 
   const handleAction = useCallback(async () => {
     if (!current) return;
@@ -252,22 +247,21 @@ export function NotificationActionModal() {
     }
   }, [current, markRead, navigate]);
 
-  const handleDismiss = useCallback(async () => {
+  const handleDismiss = async (closeAll = false) => {
     if (!current) return;
+    if (closeAll) {
+      setOpen(false);
+      setDismissed(true);
+    }
     try {
       await markRead.mutateAsync(current.id);
-      if (isLast) {
-        setOpen(false);
-        setDismissed(true);
-      } else {
-        setCurrentIndex((i) => i + 1);
-      }
+      advanceOrClose(current.id);
     } catch (error) {
       toast.error("Could not dismiss notification", {
         description: error instanceof Error ? error.message : "Please try again.",
       });
     }
-  }, [current, isLast, markRead]);
+  };
 
   const handleDismissAll = useCallback(() => {
     // Mark all as read
@@ -289,14 +283,10 @@ export function NotificationActionModal() {
     <Dialog
       open={total > 0 && open && !monthlyOpen}
       onOpenChange={(v) => {
-        if (!v && current && isOneTimeFeatureUpdate(current)) {
-          void handleDismiss();
-          return;
-        }
-        if (!v) {
-          setDismissed(true);
-        }
-        setOpen(v);
+        if (v) return;
+        // The member design only shows questions here, and closing a question means "later". A message counts as read,
+        // or it is back on the next visit. Both stay in the bell.
+        if (memberPilot) { setOpen(false); setDismissed(true); } else void handleDismiss(true);
       }}
     >
       <DialogContent className={cn("max-w-sm p-0 overflow-hidden gap-0 max-h-[85vh] flex flex-col", memberPilot && "member-pilot member-pilot-notification")}>
@@ -312,7 +302,7 @@ export function NotificationActionModal() {
             </p>
           </div>
           <Badge variant="secondary" className="member-pilot-notification-count text-[10px] shrink-0">
-            {currentIndex + 1} / {total}
+            1 / {total}
           </Badge>
         </div>
 
@@ -366,10 +356,10 @@ export function NotificationActionModal() {
                 </Button>
               ))}
               {isTournamentInviteNotification(current) && (
-                <TournamentInviteActions notification={current} compact onResolved={advanceOrClose} />
+                <TournamentInviteActions key={current.id} notification={current} compact onResolved={() => advanceOrClose(current.id)} />
               )}
               {!isTournamentInviteNotification(current) && isEventInviteNotification(current) && (
-                <EventInviteActions notification={current} onResolved={advanceOrClose} />
+                <EventInviteActions key={current.id} notification={current} onResolved={() => advanceOrClose(current.id)} />
               )}
               {current.type === "league_availability" && current.data?.week_start_date && current.data?.club_member_id && (
                 <div className="flex gap-2">
@@ -382,7 +372,7 @@ export function NotificationActionModal() {
                         memberId: String(current.data!.club_member_id),
                         weekStart: String(current.data!.week_start_date),
                         response: "available",
-                      }, { onSuccess: () => advanceOrClose() });
+                      }, { onSuccess: () => advanceOrClose(current.id) });
                     }}
                   >
                     <ThumbsUp className="w-4 h-4 mr-1.5" />
@@ -398,7 +388,7 @@ export function NotificationActionModal() {
                         memberId: String(current.data!.club_member_id),
                         weekStart: String(current.data!.week_start_date),
                         response: "unavailable",
-                      }, { onSuccess: () => advanceOrClose() });
+                      }, { onSuccess: () => advanceOrClose(current.id) });
                     }}
                   >
                     <ThumbsDown className="w-4 h-4 mr-1.5" />
@@ -452,7 +442,7 @@ export function NotificationActionModal() {
                     key={i}
                     className={cn(
                       "member-pilot-notification-dot w-1.5 h-1.5 rounded-full transition-all",
-                      i === currentIndex ? "bg-primary w-3" : i < currentIndex ? "bg-primary/40" : "bg-muted-foreground/20"
+                      i === 0 ? "bg-primary w-3" : "bg-muted-foreground/20"
                     )}
                   />
                 ))}

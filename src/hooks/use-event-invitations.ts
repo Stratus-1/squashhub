@@ -20,7 +20,7 @@ export function useEventInvitations({ memberId, eventId, instanceId, refresh = f
   });
 }
 
-export function useEventReply(memberId?: string | null) {
+export function useEventReply(memberId?: string | null, { quiet = false }: { /** The screen itself says what was answered. */ quiet?: boolean } = {}) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ event_id, instance_id, status }: { event_id: string; instance_id: string | null; status: string }) => {
@@ -28,12 +28,16 @@ export function useEventReply(memberId?: string | null) {
         _member_id: memberId!, _event_id: event_id, _instance_id: instance_id!, _status: status,
       });
       if (error) throw error;
+      // The invitation's own message is dealt with too. If this fails it only stays unread.
+      const message = supabase.from("notifications").update({ read: true }).eq("read", false).eq("type", "booking").eq("club_member_id", memberId!)
+        .filter("data->>event_id", "eq", event_id).filter("data->>rsvp_status", "is", null);
+      await (instance_id ? message.or(`data->>instance_id.is.null,data->>instance_id.eq.${instance_id}`) : message);
     },
     onSuccess: (_data, vars) => {
-      for (const key of ["player-event-invitations", "club-event-rsvps-data", "club-event-my-rsvps", "event-invite-rsvps", "club-event-rsvp-counts", "event-guests"]) {
+      for (const key of ["player-event-invitations", "club-event-rsvps-data", "club-event-my-rsvps", "event-invite-rsvps", "club-event-rsvp-counts", "event-guests", "notifications", "notifications-unread-count", "unread-notifications-modal"]) {
         qc.invalidateQueries({ queryKey: [key] });
       }
-      toast.success(vars.status === "confirmed" ? "You're confirmed — see you there!" : "RSVP declined");
+      if (!quiet) toast.success(vars.status === "confirmed" ? "You're confirmed — see you there!" : "RSVP declined");
     },
     onError: (e: Error) => toast.error(e.message || "Could not update your RSVP"),
   });

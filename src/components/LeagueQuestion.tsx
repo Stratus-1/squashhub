@@ -19,6 +19,6 @@ export function LeagueQuestion() {
   // As on Home: not for an administrator who is looking on, nor while league is blocked.
   const mine = isRiversideMemberPilot(club) && linkedMembers.some((member) => member.id === memberId) && !(gate.suspended && gate.blocks.includes("league"));
   const league = useLeagueWeekAvailability(mine);
-  const invites = useMemberInvites({ clubId: club?.id ?? "", memberId, events: [], tournaments: false, league: mine ? league : undefined });
+  const invites = useMemberInvites({ clubId: club?.id ?? "", memberId, events: [], tournaments: false, league: mine ? league : undefined, annualLeague: mine });
   return <MemberInvitePopup key={memberId} due={invites.due} onAnswer={invites.answer} onLater={invites.later} />;
 }

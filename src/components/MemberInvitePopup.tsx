@@ -25,7 +25,7 @@ export function MemberInvitePopup({ due, onAnswer, onLater }: {
   const open = shown.length > 0;
   const waiting = shown.filter((invite) => !(invite.id in said));
   const done = open && waiting.length === 0;
-  const league = shown.filter((invite) => invite.league).length, invited = league === 0;
+  const league = shown.filter((invite) => invite.league).length, annual = shown.filter((invite) => invite.annualLeague).length, invited = league === 0 && annual === 0;
 
   useEffect(() => {
     if (open) {
@@ -71,7 +71,7 @@ export function MemberInvitePopup({ due, onAnswer, onLater }: {
         <Dialog.Content className="member-pilot member-pilot-sheet member-pilot-invites" aria-describedby={undefined} onOpenAutoFocus={(event) => { event.preventDefault(); heading.current?.focus(); }}>
           <div className="member-pilot-card">
             <div>
-              <Dialog.Title asChild><h2 ref={heading} tabIndex={-1}>{invited ? "You’re invited" : league === shown.length ? "Can you play?" : "Please answer"}</h2></Dialog.Title>
+              <Dialog.Title asChild><h2 ref={heading} tabIndex={-1}>{invited ? "You’re invited" : annual === shown.length ? "League this year" : league === shown.length ? "Can you play?" : "Please answer"}</h2></Dialog.Title>
               <p>{done ? "Thank you" : waiting.length > 1 ? `${waiting.length} ${invited ? "invitations" : "questions"} to answer` : "Please let the club know"}</p>
             </div>
             <Dialog.Close className="member-pilot-shut" aria-label="Answer later"><X aria-hidden /></Dialog.Close>
@@ -83,7 +83,7 @@ export function MemberInvitePopup({ due, onAnswer, onLater }: {
                 <b>{invite.when}</b>
                 {invite.detail && <span>{invite.detail}</span>}
                 {invite.id in said ? (
-                  <p role="status"><Check aria-hidden />{invite.league ? (said[invite.id] ? "You can play" : "You can’t play") : invite.tournament ? (said[invite.id] ? "Opening the entry page" : "You’re not playing") : said[invite.id] ? "You’re going" : "You’re not going"}</p>
+                  <p role="status"><Check aria-hidden />{invite.annualLeague ? (said[invite.id] ? "You’d like to play" : "Not this year") : invite.league ? (said[invite.id] ? "You can play" : "You can’t play") : invite.tournament ? (said[invite.id] ? "Opening the entry page" : "You’re not playing") : said[invite.id] ? "You’re going" : "You’re not going"}</p>
                 ) : sure === invite.id ? (
                   // Declining a tournament is never one tap: it takes the member off the list.
                   <div role="group" aria-label={`Not playing in ${invite.title}?`}>

@@ -131,7 +131,7 @@ export function RiversideMemberHomeLive({ leaguesEnabled, answersEnabled, ...hom
   const mine = answersEnabled && family;
   const invites = useMemberInvites({
     clubId: home.clubId, memberId: home.memberId, events: mine && !eventsBlocked ? data.invitations : [], tournaments: mine && !gate.suspended && !!home.tournamentsEnabled,
-    league: mine && !leagueBlocked ? data.league : undefined, games: memberAgenda([], home.fixtures.filter((fixture) => !fixture.isTournament)),
+    league: mine && !leagueBlocked ? data.league : undefined, games: memberAgenda([], home.fixtures.filter((fixture) => !fixture.isTournament)), annualLeague: mine,
   });
   return <>
     {/* The order is yours, for your family's Home too, but not for a member you look at as an administrator. */}

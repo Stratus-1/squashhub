@@ -35,6 +35,7 @@ export function useMyQuestions() {
     events: asksEvents ? ownEventInvitations((events || []) as HomeInvitation[], memberId) : [],
     tournaments: mine && !gate.suspended && modules.has("tournaments"),
     league: asksLeague ? league : undefined,
+    annualLeague: mine,
     games: memberAgenda([], (games || []).filter((game) => !game.isTournament)),
   });
 }

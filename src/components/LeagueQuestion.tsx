@@ -6,5 +6,5 @@ import { useMyQuestions } from "@/hooks/use-my-questions";
 export function LeagueQuestion() {
   const { activeMember } = useMemberContext();
   const { due, answer, later } = useMyQuestions();
-  return <MemberInvitePopup key={activeMember?.id} due={due.filter((invite) => invite.league)} onAnswer={answer} onLater={later} />;
+  return <MemberInvitePopup key={activeMember?.id} due={due.filter((invite) => invite.league || invite.annualLeague)} onAnswer={answer} onLater={later} />;
 }

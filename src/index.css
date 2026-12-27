@@ -1296,14 +1296,14 @@ html:has(.member-pilot-home), body:has(.member-pilot-home) { background-color: h
 .member-pilot-home .member-pilot-when > div:first-child > span { font-weight: 600; }
 .member-pilot-home .member-pilot-courts { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 10px; }
 .member-pilot-home .member-pilot-court-art { max-height: none; }
-.member-pilot-home .member-pilot-court-art * { transition: fill .3s, stroke .3s, opacity .3s; }
+.member-pilot-home .member-pilot-court-art * { transition: fill .3s, stroke .3s, opacity .3s, transform .45s ease-out; }
 .member-pilot-home .member-pilot-court > span { display: block; padding: 3px 2px 0; font-size: 16px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .member-pilot-home .member-pilot-court:is(.is-free,.is-own) > span { color: hsl(var(--member-pilot-ivory)); font-weight: 700; }
 .member-pilot-home .member-pilot-court:is(.is-free,.is-own) .member-pilot-court-art { box-shadow: 0 0 26px hsl(42 100% 89% / .32); filter: none; }
 .member-pilot-home .member-pilot-court.is-own .member-pilot-court-art { outline: 3px solid hsl(var(--member-pilot-action)); outline-offset: 2px; }
 .member-pilot-home .member-pilot-court:is(.is-closed,.is-checking) .member-pilot-court-art { opacity: .6; }
 .member-pilot-home .member-pilot-court-art text { font-size: 27px; }
-.court-player { color: hsl(var(--member-pilot-booked-players)); transition: transform .45s ease-out; }
+.court-player { color: hsl(var(--member-pilot-booked-players)); }
 .court-player.b { opacity: .75; }
 .is-own .court-player { color: hsl(var(--member-pilot-navy)); }
 .court-player.a { transform: translate(62px,106px) scale(.82); }

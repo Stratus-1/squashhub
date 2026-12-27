@@ -1,16 +1,23 @@
 import { dashboardAttendanceDue } from "@/lib/events/dashboard-visibility";
-import { shortDay, southernAfricaToday, type HomeInvitation } from "@/lib/member-pilot";
+import type { LeagueWeek } from "@/hooks/use-league-week-availability";
+import type { LeagueStatus } from "@/lib/leagues/league-status";
+import { inviteePath } from "@/lib/tournaments/invite-link";
+import { NOT_ANSWERED, shortDay, southernAfricaToday, type HomeInvitation, type MemberAgendaItem } from "@/lib/member-pilot";
 
 export type TournamentInvite = {
   id: string; champ_id: string; status: string; confirmed_at: string | null; invite_token: string | null;
   champ: { name: string; start_date: string | null; entries_locked: boolean | null; registration_closes_at: string | null } | null;
 };
 
-/** An invitation the member has not answered. */
+/** Something the member has not answered: an invitation, or whether they can play league. */
 export type MemberInvite = {
   id: string;
   title: string; when: string; detail: string;
-  event?: HomeInvitation; tournament?: TournamentInvite;
+  event?: HomeInvitation; tournament?: TournamentInvite; league?: LeagueWeek;
+  /** The once-a-year interest question, saved by set_league_interest. */
+  annualLeague?: { season: number };
+  /** The member tapped to change their answer. */
+  again?: boolean;
 };
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -41,5 +48,42 @@ export function tournamentInvite(entry: TournamentInvite, now = new Date()): Mem
     title: champ.name, detail: "Tournament",
     when: [starts && `Starts ${dayName(starts, now)}`, closes && `Enter by ${dayName(closes, now)}`].filter(Boolean).join(". "),
     tournament: entry,
+  };
+}
+
+export const tournamentEntryPath = (entry: TournamentInvite) => entry.invite_token ? inviteePath(entry.invite_token) : `/club-champs/${entry.champ_id}`;
+
+/** The same invitation in At the club, so it can be found again after Answer later. */
+export function tournamentInviteRow(entry: TournamentInvite, now = new Date()): MemberAgendaItem {
+  const open = tournamentInvite(entry, now), today = southernAfricaToday(now), starts = entry.champ?.start_date, closesAt = entry.champ?.registration_closes_at;
+  return {
+    id: `invited-${entry.id}`, date: starts && starts > today ? starts : today, title: entry.champ?.name || "Tournament",
+    subtitle: ["Tournament", !open ? "Entries have closed" : closesAt && `Enter by ${shortDay(closesAt)}`].filter(Boolean).join(". "),
+    answer: open ? NOT_ANSWERED : undefined, to: tournamentEntryPath(entry),
+  };
+}
+
+export function annualLeagueInvite(status: LeagueStatus): MemberInvite | null {
+  if (!status.interest_confirmation_due) return null;
+  const season = status.interest_season;
+  return {
+    id: `annual-league:${season}`,
+    title: `Would you like to play league in ${season}?`,
+    when: `League season ${season}`,
+    detail: "This only records your interest. It does not place you in a team, change your league number or charge a fee. You can change it later on your Profile.",
+    annualLeague: { season },
+  };
+}
+
+export const leagueWeekName = (week: LeagueWeek) => week.current ? "League this week" : "League next week";
+export const leagueWeekDays = (week: LeagueWeek) => `${shortDay(week.from)} to ${shortDay(week.to)}`;
+export const leagueAnswer = (week: LeagueWeek) => week.answer === "available" ? "You can play" : week.answer === "unavailable" ? "You can’t play" : NOT_ANSWERED;
+
+/** One question for the whole week, as the captains plan it. */
+export function leagueInvite(week: LeagueWeek, games: MemberAgendaItem[]): MemberInvite {
+  const own = games.filter((game) => game.date >= week.from && game.date <= week.to);
+  return {
+    id: `league:${week.from}`, league: week, title: `${leagueWeekName(week)}: can you play?`, when: leagueWeekDays(week),
+    detail: [own.map((game) => `${game.title}, ${shortDay(game.date)}`).join(". ") || "Your captain needs to know who can play", week.answer && `Your answer now: ${leagueAnswer(week)}`].filter(Boolean).join(". "),
   };
 }

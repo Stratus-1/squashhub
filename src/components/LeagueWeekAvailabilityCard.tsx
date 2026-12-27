@@ -11,14 +11,13 @@ import { useLeagueWeekAvailability } from "@/hooks/use-league-week-availability"
  *  - member is not on any league roster (member_league_registrations)
  *  - they've already responded for the upcoming week
  *  - club has no leagues
- *  - one of `gameDates` is in that week: the member Home asks in that game's own row
+ * The member design asks in MemberInvitePopup instead.
  */
-export function LeagueWeekAvailabilityCard({ gameDates = [] }: { gameDates?: string[] }) {
+export function LeagueWeekAvailabilityCard() {
   const { asked, status, weekStartStr, weekEndStr, respond } = useLeagueWeekAvailability();
 
   if (!asked) return null;
   if (status === "available") return null;
-  if (gameDates.some((date) => date >= weekStartStr && date <= weekEndStr)) return null;
 
   const niceRange = `${format(new Date(weekStartStr), "EEE d MMM")} – ${format(new Date(weekEndStr), "EEE d MMM")}`;
 
@@ -48,7 +47,7 @@ export function LeagueWeekAvailabilityCard({ gameDates = [] }: { gameDates?: str
               variant="outline"
               className="h-8 text-xs flex-1 disabled:opacity-50"
               disabled={respond.isPending}
-              onClick={() => respond.mutate("available")}
+              onClick={() => respond.mutate({ response: "available" })}
             >
               <ThumbsUp className="w-3.5 h-3.5 mr-1.5" />
               Available
@@ -58,7 +57,7 @@ export function LeagueWeekAvailabilityCard({ gameDates = [] }: { gameDates?: str
               variant={status === "unavailable" ? "default" : "outline"}
               className="h-8 text-xs flex-1 disabled:opacity-50"
               disabled={respond.isPending || status === "unavailable"}
-              onClick={() => respond.mutate("unavailable")}
+              onClick={() => respond.mutate({ response: "unavailable" })}
             >
               <ThumbsDown className="w-3.5 h-3.5 mr-1.5" />
               Not available

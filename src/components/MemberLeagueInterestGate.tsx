@@ -2,6 +2,9 @@ import type { ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMemberContext } from "@/contexts/MemberContext";
+import { useClubContext } from "@/contexts/ClubContext";
+import { useMyClub } from "@/hooks/use-club";
+import { isRiversideMemberPilot } from "@/lib/member-pilot";
 import { useLeagueStatus } from "@/components/LeagueStatusLine";
 import { rpcExt } from "@/lib/supabase-ext";
 import { Button } from "@/components/ui/button";
@@ -11,13 +14,19 @@ import { useState } from "react";
 export function MemberLeagueInterestGate({ children }: { children: ReactNode }) {
   const { user, signOut } = useAuth();
   const { activeMember, isViewingAs, isLoading } = useMemberContext();
+  const { club: contextClub } = useClubContext();
+  const { data: own } = useMyClub();
+  const club = contextClub || own?.club;
+  const sharedMemberHome = isRiversideMemberPilot(club);
   const memberId = user && !isViewingAs ? activeMember?.id : null;
-  const query = useLeagueStatus(memberId);
+  const query = useLeagueStatus(sharedMemberHome ? null : memberId);
   const qc = useQueryClient();
   const [saving, setSaving] = useState<"yes" | "no" | null>(null);
   const [error, setError] = useState("");
 
   if (!user || isViewingAs) return <>{children}</>;
+  // Club members answer in MemberInvitePopup on Home/League; associations keep this original gate.
+  if (sharedMemberHome) return <>{children}</>;
   if (isLoading || (memberId && query.isPending)) return <p className="p-6 text-sm">Checking your league preference…</p>;
   if (!memberId) return <>{children}</>;
   if (query.isError) {

@@ -1,26 +1,32 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { format, parseISO } from "date-fns";
-import { eventRow, inDateOrder, openEventRow, southernAfricaToday, tournamentRow, type HomeInvitation, type MemberAgendaItem } from "@/lib/member-pilot";
+import { leagueAnswer, leagueWeekDays, leagueWeekName, tournamentInviteRow } from "@/lib/member-invites";
+import { eventRow, inDateOrder, openEventRow, southernAfricaToday, tournamentRow, type MemberAgendaItem } from "@/lib/member-pilot";
+import type { LeagueWeek } from "@/hooks/use-league-week-availability";
 import type { MemberHomeData } from "@/hooks/use-member-home";
 
-export type HomeRow = MemberAgendaItem & { actions?: ReactNode };
+export type HomeRow = MemberAgendaItem & { onOpen?: () => void; onHide?: () => void };
+
+/** A page opens as far down as Home was, which can put another event's Confirm button on the screen. After the click, so Back still finds the row. */
+const fromTheTop = () => { setTimeout(() => window.scrollTo({ top: 0, behavior: "instant" })); };
 
 /**
- * The rows of Coming up for you and At the club. The whole row opens its page, so give it buttons only for an
- * answer that is saved from here. Longer lists stay short until the member asks for the rest.
+ * The rows of Coming up for you and At the club. They only inform: what is on, and what the member answered. Every
+ * question is asked in MemberInvitePopup, so never give a row a yes or a no. A tap opens the page, or for league the
+ * question, where the answer can be changed; Hide is for what needs no answer. Longer lists stay short until the member asks for the rest.
  */
 function HomeRows({ rows, limit }: { rows: HomeRow[]; limit: number }) {
   const [all, setAll] = useState(false);
   return <>
     <ul className="member-pilot-agenda">
       {(all ? rows : rows.slice(0, limit)).map((row) => {
-        const date = parseISO(`${row.date}T12:00:00`);
+        const date = parseISO(`${row.date}T12:00:00`), text = <><strong>{row.title}</strong><span>{row.subtitle}{row.answer && <>. <b>{row.answer}</b></>}</span></>;
         return (
           <li key={row.id}>
             <time dateTime={row.date}>{format(date, "EEE")}<b>{format(date, "d")}</b>{row.date.slice(0, 7) !== southernAfricaToday().slice(0, 7) && format(date, "MMM")}</time>
-            <p><Link to={row.to}><strong>{row.title}</strong><span>{row.subtitle}</span></Link></p>
-            {row.actions && <div className="member-pilot-answers">{row.actions}</div>}
+            <p>{row.onOpen ? <button type="button" onClick={row.onOpen}>{text}</button> : <Link to={row.to} onClick={fromTheTop}>{text}</Link>}</p>
+            {row.onHide && <button type="button" className="member-pilot-hide" aria-label={`Hide ${row.title}`} onClick={row.onHide}>Hide</button>}
           </li>
         );
       })}
@@ -32,17 +38,19 @@ function HomeRows({ rows, limit }: { rows: HomeRow[]; limit: number }) {
 }
 
 export function ComingUp({ rows, data, bookingsEnabled }: { rows: MemberAgendaItem[]; data?: MemberHomeData; bookingsEnabled: boolean }) {
-  const league = data?.league;
+  const weeks = (data?.league.weeks || []).filter((week) => week.asked || week.answer), today = southernAfricaToday();
+  const weekOf = (row: MemberAgendaItem) => row.id.startsWith("fixture-") ? weeks.find((week) => row.date >= week.from && row.date <= week.to) : undefined;
+  const ask = (week: LeagueWeek) => week.asked && data?.askLeague ? () => data.askLeague!(week.from) : undefined;
   const all: HomeRow[] = inDateOrder<HomeRow>([
     ...rows.map((row) => {
-      if (!league || !row.id.startsWith("fixture-") || row.date < league.from || row.date > league.to) return row;
-      if (league.answer === "available") return { ...row, subtitle: `${row.subtitle}. You can play` };
-      const yes = <button type="button" disabled={data.busy} onClick={() => league.save("available")} aria-label={`Yes, I can play ${row.title}`}>{league.answer ? "I can play" : "Yes"}</button>;
-      return league.answer
-        ? { ...row, subtitle: `${row.subtitle}. You can’t play`, actions: yes }
-        : { ...row, subtitle: `${row.subtitle}. Can you play?`, actions: <>{yes}
-          <button type="button" disabled={data.busy} onClick={() => league.save("unavailable")} aria-label={`No, I can’t play ${row.title}`}>No</button></> };
+      const week = weekOf(row);
+      // No page can change this answer for every player and week. Once picked and answered, the game itself matters more.
+      return week ? { ...row, answer: leagueAnswer(week), onOpen: row.picked && week.answer ? undefined : ask(week) } : row;
     }),
+    // Asked without a game of their own, such as a reserve.
+    ...weeks.filter((week) => week.asked && !rows.some((row) => weekOf(row) === week)).map((week) => ({
+      id: `league-${week.from}`, date: week.from > today ? week.from : today, title: leagueWeekName(week), subtitle: leagueWeekDays(week), answer: leagueAnswer(week), to: "/league-games", onOpen: ask(week),
+    })),
     ...(data?.invitations || []).filter((event) => event.status === "confirmed").map((event) => eventRow(event, data!.clubId, data!.memberId)),
   ]);
   return (
@@ -64,42 +72,29 @@ const readHidden = (memberId: string | null): string[] => {
 };
 
 /** What the club has on that the member has not said yes to. Give it `key={memberId}`: each member hides their own. */
-export function AtTheClub({ data, eventsEnabled, readOnly }: { data: MemberHomeData; eventsEnabled: boolean; /** No joining from here. */ readOnly?: boolean }) {
+export function AtTheClub({ data, eventsEnabled }: { data: MemberHomeData; eventsEnabled: boolean }) {
   const [hidden, setHidden] = useState(() => readHidden(data.memberId));
-  const hide = (row: MemberAgendaItem) => (
-    <button type="button" aria-label={`Hide ${row.title}`} onClick={() => {
-      const next = [...hidden, row.id].slice(-50);
-      setHidden(next);
-      try { localStorage.setItem(hiddenKey(data.memberId), JSON.stringify(next)); } catch { /* hidden for this visit only */ }
-    }}>Hide</button>
-  );
-  const invited = (event: HomeInvitation): HomeRow => {
-    const row = eventRow(event, data.clubId, data.memberId);
-    if (event.status === "declined") return { ...row, actions: hide(row) };
-    return event.can_reply || readOnly ? { ...row, actions: <>
-      <button type="button" className="member-pilot-event-answer" disabled={data.busy || readOnly || !event.can_reply} onClick={() => data.reply(event, "confirmed")} aria-label={`Confirm attendance for ${event.title}`}>Confirm attendance</button>
-      <button type="button" disabled={data.busy || readOnly || !event.can_reply} onClick={() => data.reply(event, "declined")} aria-label={`No, I can’t go to ${event.title}`}>No</button>
-    </> } : row;
-  };
+  const canHide = (row: MemberAgendaItem): HomeRow => ({ ...row, onHide: () => {
+    const next = [...hidden, row.id].slice(-50);
+    setHidden(next);
+    try { localStorage.setItem(hiddenKey(data.memberId), JSON.stringify(next)); } catch { /* hidden for this visit only */ }
+  } });
   const rows = inDateOrder<HomeRow>([
-    ...data.invitations.filter((event) => event.status !== "confirmed").map(invited),
-    ...data.openEvents.map((event) => ({ ...openEventRow(event), actions:
-      <button type="button" className="member-pilot-event-answer" disabled={data.busy || readOnly} onClick={() => data.join(event.id)} aria-label={`Join group for ${event.title}`}>Join group</button> })),
-    ...data.openTournaments.map((champ) => {
-      const row = tournamentRow(champ, southernAfricaToday());
-      return { ...row, actions: <><Link to={row.to} aria-label={`Enter ${row.title}`}>Enter</Link>{hide(row)}</> };
+    ...data.invitations.filter((event) => event.status !== "confirmed").map((event) => {
+      const row = eventRow(event, data.clubId, data.memberId);
+      return event.status === "declined" ? canHide(row) : row;
     }),
+    ...data.invitedTournaments.map((entry) => tournamentInviteRow(entry)),
+    ...data.openEvents.map((event) => canHide(openEventRow(event))),
+    ...data.openTournaments.map((champ) => canHide(tournamentRow(champ, southernAfricaToday()))),
   ]).filter((row) => !hidden.includes(row.id));
-  const asks = data.invitations.some((event) => event.can_reply && event.status !== "confirmed" && event.status !== "declined");
   return (
     <section aria-labelledby="member-pilot-at-the-club">
       <h2 id="member-pilot-at-the-club">At the club</h2>
-      {readOnly && rows.length > 0 && <p className="member-pilot-soft-line">Only the member being viewed can respond or join a group.</p>}
       {data.failed ? <p className="member-pilot-soft-line" role="alert">Could not load everything at the club. Please try again.</p>
-        : asks ? <p className="member-pilot-soft-line">Are you going?</p>
-        : rows.length === 0 && !data.loading && <p className="member-pilot-soft-line">Nothing else needs your answer.</p>}
+        : rows.length === 0 && !data.loading && <p className="member-pilot-soft-line">Nothing else to show here.</p>}
       {rows.length > 0 && <HomeRows rows={rows} limit={3} />}
-      {eventsEnabled && <Link className="member-pilot-text-link" to="/events">See all club events</Link>}
+      {eventsEnabled && <Link className="member-pilot-text-link" to="/events" onClick={fromTheTop}>See all club events</Link>}
     </section>
   );
 }

@@ -76,20 +76,21 @@ function getActionLabel(notification: { type?: string | null; message?: string |
 }
 
 /**
- * In the member design only a question may pop up, and Home asks this member's own invitations itself
- * (MemberInvitePopup). Left for here: a partner request, league availability, and family members on the same login.
+ * In the member design only a question may pop up, and Home asks this member's own invitations
+ * and league weeks itself (MemberInvitePopup). Left for here: a partner request, and family members on the same login.
  * Everything else waits in the envelope.
  */
 export function asksOutsideHome(n: NotificationRow, memberId?: string | null): boolean {
   if (!memberId) return false;
-  if (n.type === "tournament_partner_invite" || (n.type === "league_availability" && !!n.data?.week_start_date && !!n.data?.club_member_id)) return true;
+  if (n.type === "tournament_partner_invite") return true;
+  if (n.type === "league_availability") return !!n.data?.week_start_date && !!n.data?.club_member_id && n.club_member_id !== memberId;
   const invitation = isTournamentInviteNotification(n) || isTournamentEntryNotification(n) || isEventInviteNotification(n);
   return invitation && !!n.club_member_id && n.club_member_id !== memberId;
 }
 
 /** The same for the database, so messages that wait in the envelope never crowd a question out of the 20 newest. */
 export const questionsOutsideHome = (memberId: string) =>
-  `type.in.(tournament_partner_invite,league_availability),and(club_member_id.neq.${memberId},or(type.eq.tournament_invite,data->>event_id.not.is.null,message.ilike.%enter here%))`;
+  `type.eq.tournament_partner_invite,and(club_member_id.neq.${memberId},or(type.in.(tournament_invite,league_availability),data->>event_id.not.is.null,message.ilike.%enter here%))`;
 
 export function NotificationActionModal() {
   const { user } = useAuth();
@@ -192,6 +193,7 @@ export function NotificationActionModal() {
       queryClient.invalidateQueries({ queryKey: ["unread-notifications-modal"] });
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
       queryClient.invalidateQueries({ queryKey: ["league-week-unavailability"] });
+      queryClient.invalidateQueries({ queryKey: ["lwa-status"] });
     },
     onError: (e: any) => toast.error(e?.message || "Could not save your response"),
   });

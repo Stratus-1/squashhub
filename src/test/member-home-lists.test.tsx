@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { AtTheClub, ComingUp } from "@/components/MemberHomeLists";
+import type { LeagueWeek } from "@/hooks/use-league-week-availability";
 import type { MemberHomeData } from "@/hooks/use-member-home";
 import { HOME_PLACEHOLDERS, memberAgenda, tournamentTakesEntries, type HomeInvitation, type OpenHomeTournament } from "@/lib/member-pilot";
 
@@ -15,7 +16,7 @@ const champ = (over: Partial<OpenHomeTournament>): OpenHomeTournament => ({
 });
 const home = (over: Partial<MemberHomeData> = {}): MemberHomeData => ({
   clubId: "club", memberId: "me", partnerBookings: [], matchInfo: undefined, invitations: [], openEvents: [], openTournaments: [],
-  loading: false, failed: false, busy: false, reply: vi.fn(), join: vi.fn(), league: null, ...over,
+  invitedTournaments: [], loading: false, failed: false, league: { weeks: [] }, ...over,
 });
 const show = (ui: React.ReactNode) => render(<MemoryRouter>{ui}</MemoryRouter>);
 const row = (name: string) => within(screen.getByText(name).closest("li")!);
@@ -42,20 +43,20 @@ describe("Coming up for you and At the club", () => {
     ]);
   });
 
-  it("puts an event under the heading its answer belongs to, and saves the answer", () => {
+  it("puts an event under the heading its answer belongs to, and asks nothing", () => {
     const data = home({ invitations: [event({}), event({ event_id: "e2", title: "Club night", status: "confirmed" }), event({ event_id: "e3", title: "Away day", club_id: "other", club_name: "Other club", can_reply: false })] });
     show(<><ComingUp rows={[]} data={data} bookingsEnabled /><AtTheClub data={data} eventsEnabled /></>);
     const mine = within(screen.getByRole("region", { name: "Coming up for you" }));
-    expect(mine.getByText("16:00. You’re going")).toBeVisible();
+    expect(mine.getByText("You’re going")).toBeVisible();
     expect(mine.queryByText("Socials")).toBeNull();
     const club = within(screen.getByRole("region", { name: "At the club" }));
     expect(club.queryByText("Club night")).toBeNull();
-    expect(club.getByText("Are you going?")).toBeVisible();
-    fireEvent.click(club.getByRole("button", { name: "Confirm attendance for Socials" }));
-    fireEvent.click(club.getByRole("button", { name: "No, I can’t go to Socials" }));
-    expect(vi.mocked(data.reply).mock.calls.map(([to, status]) => [to.event_id, status])).toEqual([["e1", "confirmed"], ["e1", "declined"]]);
-    expect(row("Away day").queryByRole("button")).toBeNull();
+    expect(club.getByRole("link", { name: /Socials.*16:00. Bring a plate. Not answered yet/ })).toBeVisible();
+    expect(club.getByRole("link", { name: /Socials/ })).toHaveAttribute("href", "/events/e1?member=me&instance=i1");
+    // The question itself is in the pop-up.
+    expect(screen.queryByRole("button")).toBeNull();
     expect(row("Away day").getByText("16:00. Other club. Bring a plate")).toBeVisible();
+    expect(row("Away day").queryByText("Not answered yet")).toBeNull();
   });
 
   it("shows total invited and confirmed members on event rows", () => {
@@ -67,17 +68,17 @@ describe("Coming up for you and At the club", () => {
       openEvents: [{ id: "o1", title: "Open social", description: null, date: "2027-01-02", start_time: "08:00:00", attendance: { invited: 8, confirmed: 2 } }],
     });
     show(<><ComingUp rows={[]} data={data} bookingsEnabled /><AtTheClub data={data} eventsEnabled /></>);
-    expect(screen.getByText("16:00. Bring a plate. 19 invited · 4 confirmed")).toBeVisible();
-    expect(screen.getByText("16:00. You’re going. 19 invited · 5 confirmed")).toBeVisible();
+    expect(row("Socials").getByText(/^16:00. Bring a plate. 19 invited · 4 confirmed/)).toBeVisible();
+    expect(row("Confirmed social").getByText(/^16:00. 19 invited · 5 confirmed/)).toBeVisible();
     expect(screen.getByText("08:00. Open to everyone. 8 invited · 2 confirmed")).toBeVisible();
   });
 
   it("keeps a declined event until the member hides it, and hides it for that member only", () => {
     const data = home({ invitations: [event({ status: "declined" })] });
     const { unmount } = show(<AtTheClub data={data} eventsEnabled />);
-    expect(screen.getByText("16:00. You can’t go")).toBeVisible();
+    expect(screen.getByText("You can’t go")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Hide Socials" }));
-    expect(screen.getByText("Nothing else needs your answer.")).toBeVisible();
+    expect(screen.getByText("Nothing else to show here.")).toBeVisible();
     unmount();
     show(<AtTheClub data={{ ...data, memberId: "child" }} eventsEnabled />);
     expect(screen.getByText("Socials")).toBeVisible();
@@ -85,38 +86,28 @@ describe("Coming up for you and At the club", () => {
 
   it("never calls the club empty while it loads or after it failed", () => {
     const { rerender } = show(<AtTheClub data={home({ loading: true })} eventsEnabled />);
-    expect(screen.queryByText("Nothing else needs your answer.")).toBeNull();
+    expect(screen.queryByText("Nothing else to show here.")).toBeNull();
     rerender(<MemoryRouter><AtTheClub data={home({ failed: true })} eventsEnabled /></MemoryRouter>);
     expect(screen.getByRole("alert")).toHaveTextContent("Could not load everything at the club.");
-    expect(screen.queryByText("Nothing else needs your answer.")).toBeNull();
+    expect(screen.queryByText("Nothing else to show here.")).toBeNull();
   });
 
-  it("offers open events and tournaments, but an administrator looking on cannot join for the member", () => {
-    const data = home({ openEvents: [{ id: "o1", title: "Ladder", description: null, date: "2027-01-02", start_time: "08:00:00" }], openTournaments: [champ({})] });
-    const { rerender } = show(<AtTheClub data={data} eventsEnabled />);
-    fireEvent.click(screen.getByRole("button", { name: "Join group for Ladder" }));
-    expect(data.join).toHaveBeenCalledWith("o1");
-    expect(screen.getByText("Tournament. Enter by Fri 8 Jan")).toBeVisible();
-    expect(screen.getByRole("link", { name: "Enter Handicap" })).toHaveAttribute("href", "/club-champs/t1");
-    rerender(<MemoryRouter><AtTheClub data={data} eventsEnabled readOnly /></MemoryRouter>);
-    const joinButton = screen.getByRole("button", { name: "Join group for Ladder" });
-    expect(joinButton).toBeDisabled();
-    vi.mocked(data.join).mockClear();
-    fireEvent.click(joinButton);
-    expect(data.join).not.toHaveBeenCalled();
-  });
-
-  it("shows attendance actions during member inspection without allowing replies", () => {
-    const data = home({ invitations: [event({ can_reply: false })] });
-    show(<AtTheClub data={data} eventsEnabled readOnly />);
-    const confirm = screen.getByRole("button", { name: "Confirm attendance for Socials" });
-    const decline = screen.getByRole("button", { name: "No, I can’t go to Socials" });
-    expect(confirm).toBeDisabled();
-    expect(decline).toBeDisabled();
-    fireEvent.click(confirm);
-    fireEvent.click(decline);
-    expect(data.reply).not.toHaveBeenCalled();
-    expect(screen.getByText("Only the member being viewed can respond or join a group.")).toBeVisible();
+  it("leads to where you can join or enter, and lets you hide what you were not asked", () => {
+    const entry = { id: "r1", champ_id: "t2", status: "invited", confirmed_at: null, invite_token: "token", champ: { name: "Doubles", status: "draft", start_date: "2027-01-20", entries_locked: false, registration_closes_at: "2027-01-08T10:00:00Z" }, fee_status: null, fee_settled_via: null };
+    const data = home({ openEvents: [{ id: "o1", title: "Ladder", description: null, date: "2027-01-02", start_time: "08:00:00" }], openTournaments: [champ({})], invitedTournaments: [entry, { ...entry, id: "r2", champ: { ...entry.champ, name: "Closed cup", entries_locked: true } }] });
+    show(<AtTheClub data={data} eventsEnabled />);
+    fireEvent.click(screen.getByRole("button", { name: "Show 1 more" }));
+    const links = Object.fromEntries(["Ladder", "Handicap", "Doubles", "Closed cup"].map((name) => [name, row(name).getByRole("link").getAttribute("href")]));
+    // An event's own page has no Join button, the list of events does.
+    expect(links).toEqual({ Ladder: "/events", Handicap: "/club-champs/t1", Doubles: "/i/token", "Closed cup": "/i/token" });
+    expect(row("Handicap").getByText("Tournament. Enter by Fri 8 Jan")).toBeVisible();
+    expect(row("Doubles").getByText(/^Tournament. Enter by Fri 8 Jan/)).toBeVisible();
+    expect(row("Doubles").getByText("Not answered yet")).toBeVisible();
+    expect(row("Closed cup").getByText("Tournament. Entries have closed")).toBeVisible();
+    // An invitation stays until it is answered.
+    expect(row("Doubles").queryByRole("button")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Hide Ladder" }));
+    expect(screen.queryByText("Ladder")).toBeNull();
   });
 
   it("only offers tournaments that take entries now", () => {
@@ -127,18 +118,55 @@ describe("Coming up for you and At the club", () => {
       expect(tournamentTakesEntries(champ(over), now)).toBe(false);
   });
 
-  it("asks about league only for a game in the week the club is planning", () => {
-    const save = vi.fn();
-    const rows = memberAgenda([], [{ id: "now", fixture_date: "2026-12-28", home_team_code: "Men 3", away_team_code: "A" }, { id: "later", fixture_date: "2027-01-04", home_team_code: "Men 3", away_team_code: "B" }]);
-    const league = { from: "2026-12-23", to: "2026-12-29", answer: null, save } as MemberHomeData["league"];
-    const { rerender } = show(<ComingUp rows={rows} data={home({ league })} bookingsEnabled />);
-    fireEvent.click(screen.getByRole("button", { name: "Yes, I can play Men 3 vs A" }));
-    fireEvent.click(screen.getByRole("button", { name: "No, I can’t play Men 3 vs A" }));
-    expect(save.mock.calls).toEqual([["available"], ["unavailable"]]);
-    expect(row("Men 3 vs B").queryByRole("button")).toBeNull();
-    rerender(<MemoryRouter><ComingUp rows={rows} data={home({ league: { ...league!, answer: "unavailable" } })} bookingsEnabled /></MemoryRouter>);
-    expect(row("Men 3 vs A").getAllByRole("button")).toHaveLength(1);
-    expect(row("Men 3 vs A").getByText(/You can’t play$/)).toBeVisible();
+  const weeks = (over: Partial<LeagueWeek> = {}, next: Partial<LeagueWeek> = {}): LeagueWeek[] => [
+    { from: "2026-12-23", to: "2026-12-29", current: true, asked: true, answer: null, ...over }, { from: "2026-12-30", to: "2027-01-05", current: false, asked: false, answer: null, ...next },
+  ];
+  it("says next to a league game whether you can play that week, and where a tap can change it", () => {
+    const games = memberAgenda([], [{ id: "now", fixture_date: "2026-12-28", home_team_code: "Men 3", away_team_code: "A" }, { id: "next", fixture_date: "2027-01-04", home_team_code: "Men 3", away_team_code: "B" }, { id: "picked", fixture_date: "2026-12-27", home_team_code: "Men 3", away_team_code: "C", inLineup: true }]);
+    const askLeague = vi.fn(), page = (over: Partial<MemberHomeData>) => <MemoryRouter><ComingUp rows={games} data={home(over)} bookingsEnabled /></MemoryRouter>;
+    const { rerender } = render(page({ askLeague, league: { weeks: weeks() } }));
+    expect(row("Men 3 vs A").getByText("Not answered yet")).toBeVisible();
+    fireEvent.click(row("Men 3 vs A").getByRole("button"));
+    fireEvent.click(row("Men 3 vs C").getByRole("button"));
+    expect(askLeague.mock.calls).toEqual([["2026-12-23"], ["2026-12-23"]]);
+    expect(row("Men 3 vs B").queryByText("Not answered yet")).toBeNull();
+    expect(row("Men 3 vs B").getByRole("link")).toHaveAttribute("href", "/league-games/next");
+    rerender(page({ askLeague, league: { weeks: weeks({ answer: "unavailable" }, { asked: true, answer: "available" }) } }));
+    expect(row("Men 3 vs A").getByText("You can’t play")).toBeVisible();
+    expect(row("Men 3 vs A").getByRole("button")).toBeVisible();
+    expect(row("Men 3 vs B").getByText("You can play")).toBeVisible();
+    // Picked and answered: the game itself.
+    expect(row("Men 3 vs C").getByRole("link")).toHaveAttribute("href", "/league-games/picked");
+    // An administrator looking on can't answer.
+    rerender(page({ league: { weeks: weeks() } }));
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(row("Men 3 vs A").getByRole("link")).toHaveAttribute("href", "/league-games/now");
+  });
+
+  it("opens a row's page from the top", () => {
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    render(<MemoryRouter><AtTheClub data={home({})} eventsEnabled /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("link", { name: "See all club events" }));
+    vi.runAllTimers();
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "instant" });
+    scrollTo.mockClear();
+    cleanup();
+    render(<MemoryRouter><ComingUp rows={[{ id: "b", date: "2026-12-28", title: "Court 1", subtitle: "", to: "/bookings" }]} data={home({})} bookingsEnabled /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("link", { name: /Court 1/ }));
+    vi.runAllTimers();
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "instant" });
+    scrollTo.mockRestore();
+  });
+
+  it("gives a reserve without a game a row of their own, which asks again", () => {
+    const askLeague = vi.fn();
+    const { rerender } = show(<ComingUp rows={[]} data={home({ league: { weeks: weeks({ answer: "unavailable" }, { asked: true }) }, askLeague })} bookingsEnabled />);
+    expect(row("League next week").getByText("Not answered yet")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /League this week.*You can’t play/ }));
+    expect(askLeague).toHaveBeenCalledWith("2026-12-23");
+    // An administrator looking on can't answer.
+    rerender(<MemoryRouter><ComingUp rows={[]} data={home({ league: { weeks: weeks() } })} bookingsEnabled /></MemoryRouter>);
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("shows five games and the rest on request", () => {

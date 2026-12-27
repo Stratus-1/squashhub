@@ -12,7 +12,7 @@ import { EMPTY_PREFS, type MenuPrefs } from "@/lib/menu-order";
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 const all = ["courts", "agenda", "club", "account"] as const;
 const prefs = (sections: string[], hidden: string[] = []): MenuPrefs => ({ groups: { sections }, hidden });
-const data = { clubId: "c", memberId: "me", matchInfo: undefined, partnerBookings: [], invitations: [], openEvents: [], openTournaments: [], reply: vi.fn(), join: vi.fn(), league: null } as unknown as MemberHomeData;
+const data = { clubId: "c", memberId: "me", matchInfo: undefined, partnerBookings: [], invitations: [], openEvents: [], openTournaments: [], invitedTournaments: [], league: { weeks: [] } } as unknown as MemberHomeData;
 const onOrder = vi.fn();
 vi.mock("@/contexts/MemberContext", () => ({ useMemberContext: () => ({ linkedMembers: [{ id: "me" }, { id: "child" }] }) }));
 vi.mock("@/hooks/use-member-access-gate", () => ({ useMemberAccessGate: () => ({ suspended: false, blocks: [] }) }));

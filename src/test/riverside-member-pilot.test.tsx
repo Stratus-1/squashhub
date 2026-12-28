@@ -8,6 +8,7 @@ import { isRiversideMemberPilot, memberAgenda, southernAfricaMinutes } from "@/l
 import { MemberCourtStageView, type StageBooking } from "@/components/MemberCourtStage";
 import type { MemberHomeData } from "@/hooks/use-member-home";
 import { RiversideMemberHome } from "@/components/RiversideMemberHome";
+import { MEMBER_BOOKING_RULES_KEY } from "@/hooks/use-booking-category-rules";
 
 const member = vi.hoisted(() => ({ role: "member" }));
 vi.mock("@/contexts/MemberContext", async (original) => ({ ...(await original<object>()), useMemberContext: () => ({ activeMember: member }) }));
@@ -96,6 +97,18 @@ describe("Riverside member visual pilot", () => {
     expect(stage).not.toContain(".update(");
     expect(shell).toContain("if (isRiversideMemberPilot(clubData?.club))");
     expect(shell).toContain("<AppSidebar");
+  });
+
+  it.each([
+    ["starts", { peak_weekday_start: "12:15", peak_weekday_end: "19:00" }, false],
+    ["ends", { peak_weekday_start: "08:00", peak_weekday_end: "12:15" }, true],
+  ])("goes by the start of the booking for the lights when peak time %s while it runs", (_, peak, pays) => {
+    vi.setSystemTime(new Date("2026-12-23T10:20:00Z")); // 12:20 in Johannesburg, in the time of 12:00
+    const client = new QueryClient();
+    client.setQueryData([MEMBER_BOOKING_RULES_KEY, "me"], { normal_light_fee_per_hour: 0, peak_light_fee_per_hour: 40 });
+    render(<QueryClientProvider client={client}><MemoryRouter><MemberCourtStageView club={{ booking_slot_minutes: 30, lights_integration_enabled: true, ...peak }} memberId="me"
+      courts={[{ id: 1, name: "Court 1" }]} bookings={[]} dayOffset={0} onDayOffsetChange={() => {}} /></MemoryRouter></QueryClientProvider>);
+    expect(!!screen.queryByText(/You pay only for the lights you use/)).toBe(pays);
   });
 
   it("changes times and days while retaining the existing booking destinations", () => {

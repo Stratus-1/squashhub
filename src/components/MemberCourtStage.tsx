@@ -133,12 +133,12 @@ const StripDay = memo(function StripDay({ day, label, times, courts, bookings, s
   </>;
 });
 
-/** Only where this member pays for lights at this hour. A visitor can pay for the booking too, so nothing is promised there. */
-function PaysOnlyLights({ club, memberId }: Pick<Parameters<typeof MemberCourtStage>[0], "club" | "memberId">) {
+/** Only where this member pays for lights in the time that is on: its start decides, as in the booking form. A visitor can pay for the booking too, so nothing is promised there. */
+function PaysOnlyLights({ club, memberId, time }: Pick<Parameters<typeof MemberCourtStage>[0], "club" | "memberId"> & { time: string }) {
   const { activeMember } = useMemberContext();
   const { data: rules } = useMemberBookingRules(memberId);
   const pays = !!activeMember && activeMember.role !== "visitor"
-    && memberLightFeePerHour(rules, club, isPeakSlot(new Date(), toHHMM(southernAfricaMinutes()), club)) > 0;
+    && memberLightFeePerHour(rules, club, isPeakSlot(new Date(), time, club)) > 0;
   return pays ? <> You pay only for the lights you use.</> : null;
 }
 
@@ -323,7 +323,7 @@ export function MemberCourtStageView({
         </div>
 
         <div className="member-pilot-stage-actions">
-          {playNowCourt && <p>{playNowCourt.name} is free until {playNowUntil}.{club?.lights_integration_enabled && <PaysOnlyLights club={club} memberId={memberId} />}</p>}
+          {playNowCourt && <p>{playNowCourt.name} is free until {playNowUntil}.{club?.lights_integration_enabled && <PaysOnlyLights club={club} memberId={memberId} time={nowSlot!} />}</p>}
           {playNowCourt && <Link className="member-pilot-button primary" to={`/bookings?date=${format(new Date(), "yyyy-MM-dd")}&court=${playNowCourt.id}&time=${nowSlot}`}>Play now</Link>}
           <Link className="member-pilot-button secondary" to={`/bookings?${dateQuery}`}>See whole day</Link>
         </div>

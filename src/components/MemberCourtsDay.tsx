@@ -5,7 +5,7 @@ import { addDays, format, isSameDay, startOfDay } from "date-fns";
 import { ChevronLeft, ChevronRight, Mail } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAppOpening } from "@/lib/app-opening";
-import { bookingGridLabel, countFree, isClosed, isGame, type CourtDay, type DayBooking, type FreeSlot, type TakenBlock } from "@/lib/bookings/court-day";
+import { bookingGridLabel, countFree, isClosed, type CourtDay, type DayBooking, type FreeSlot, type TakenBlock } from "@/lib/bookings/court-day";
 import type { SlotWatch } from "@/lib/bookings/slot-watch";
 import { watchForBooking } from "@/lib/bookings/slot-watch";
 import { isPeakSlot, toHHMM, toMin } from "@/lib/peak-hours";
@@ -34,7 +34,7 @@ type Shared = {
 
 /** The member plays in it, whether they booked it or their partner did. */
 export const playsIn = (booking: DayBooking, memberId?: string | null) =>
-  !!memberId && isGame(booking) && [booking.club_member_id, booking.opponent_member_id].includes(memberId);
+  !!memberId && !isClosed(booking) && booking.source !== "club_event" && [booking.club_member_id, booking.opponent_member_id].includes(memberId);
 
 /** Every booking in the days you can choose, only to count free evenings and mark your own days. */
 function useDaysAhead(clubId: string | undefined, days: Date[]) {

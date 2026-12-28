@@ -99,7 +99,7 @@ describe("The order of the member Home", () => {
 
   it("has You're playing in under the courts, also for who moved things before it was there, and only while they play in something", () => {
     const fixtures = [{ id: "f", fixture_date: southernAfricaToday(), home_team_code: "A", away_team_code: "B", division: "Men 3", association_id: "nr" }];
-    const playing = { ready: true, field: new Map(), live: [], leagues: new Map(), liveFixtures: new Set<string>() };
+    const playing = { ready: true, field: new Map(), live: [], winners: new Map(), leagues: new Map(), liveFixtures: new Set<string>() };
     const show = (order: MenuPrefs, games = fixtures) => <QueryClientProvider client={new QueryClient()}><MemoryRouter>
       <RiversideMemberHome club={{}} clubId="c" memberId="me" bookingsEnabled bookings={[]} fixtures={games} data={{ ...data, playing }} order={order} onOrder={onOrder} accountSlot={<p>Balance</p>} courtSlot={() => <h2>Courts</h2>} />
     </MemoryRouter></QueryClientProvider>;

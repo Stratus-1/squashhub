@@ -175,8 +175,8 @@ export default function Dashboard() {
         : `Give your member number (shown at the top of your dashboard) at the bar to put items on your account. If you're logged in, you can simply tap items and select "Add to My Account".`,
     });
   }, [barEnabled, clubId, myMemberId, isPendingApplicant, effectiveClub]);
-  // Nightly knockout round-up toast ("Well done with your wins" / "Sorry to see you go").
-  useChampDailyToast(clubId, tournamentsEnabled);
+  // Nightly knockout round-up toast ("Well done with your wins" / "Sorry to see you go"). The member design has a line on Home instead.
+  useChampDailyToast(clubId, tournamentsEnabled && !!effectiveClub && !isRiversideMemberPilot(effectiveClub));
   // "Please make your court booking for your next upcoming game" nudge. The member design shows a notice on Home instead.
   const myTournamentReminderMatches = useChampBookingReminder(clubId, myMemberId, tournamentsEnabled, !isRiversideMemberPilot(effectiveClub));
   // Sticky reminder for finance staff when EFT payments await approval.

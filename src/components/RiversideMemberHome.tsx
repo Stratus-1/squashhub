@@ -23,7 +23,7 @@ import { homeHorizon, memberAgenda, southernAfricaMinutes, southernAfricaToday }
 import { toMin } from "@/lib/peak-hours";
 import { matchesNeedingBooking, type ReminderMatch } from "@/lib/tournaments/booking-reminder";
 import { isCourtOf, tournamentAgenda } from "@/lib/tournaments/member-agenda";
-import { liveElsewhere, playingIn } from "@/lib/playing-in";
+import { playingIn, tournamentNews } from "@/lib/playing-in";
 
 /**
  * The member Home. Phone first: the rules for the first screen are in MemberHomeNotices.tsx and, for the layout,
@@ -83,7 +83,7 @@ export function RiversideMemberHome({
     : { competitions: [], moved: new Set<string>() };
   // Still loading: wait with tournament games, so that they don't jump from one part to the other.
   if (data?.playing && (data.loading || !data.playing.ready)) tournaments.rows.forEach((row) => moved.add(row.id));
-  const live = liveElsewhere(data?.playing?.ready ? data.playing.live : [], competitions, today);
+  const news = data?.playing?.ready ? tournamentNews(data.playing, competitions, today) : [];
   const available = offered.filter((id) => id !== "playing" || competitions.length > 0);
   const { shown } = homeSections(available, order);
   const courts = (before: ReactNode) => courtSlot ? courtSlot(before) :
@@ -92,7 +92,7 @@ export function RiversideMemberHome({
   const part = (id: HomeSection) => <Fragment key={id}>
     {id === "playing" && data && <PlayingIn competitions={competitions} data={data} />}
     {id === "agenda" && <ComingUp rows={agenda} moved={moved} data={data} bookingsEnabled={bookingsEnabled} />}
-    {id === "club" && data && <AtTheClub key={memberId} data={data} live={live} eventsEnabled={eventsEnabled} />}
+    {id === "club" && data && <AtTheClub key={memberId} data={data} news={news} eventsEnabled={eventsEnabled} />}
     {id === "account" && <section aria-labelledby="member-pilot-account">
       <h2 id="member-pilot-account">Account</h2>
       {accountSlot ?? <MemberHomeAccount clubId={clubId} memberId={memberId} club={club} barEnabled={barEnabled ?? !!club?.honesty_bar_enabled} />}

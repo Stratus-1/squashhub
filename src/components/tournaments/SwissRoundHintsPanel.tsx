@@ -67,7 +67,7 @@ export function SwissRoundHintsPanel({ players, rounds, saved, onDraft, onSave }
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" disabled={busy || anyIssue || !dirty} onClick={async () => { setBusy(true); try { await onSave(hints); } finally { setBusy(false); } }}>{busy ? "Saving…" : "Save hints"}</Button>
           <Button size="sm" variant="outline" disabled={busy || !dirty} onClick={() => setRows(toRows(saved, rounds))}>Undo changes</Button>
-          <span className="text-muted-foreground">Preview only for now: no games are created here, and Generate draw still uses the standard pairing.</span>
+          <span className="text-muted-foreground">No games are created here. Generate draw follows a saved hint for the round it is drawing, as long as the hint still fits the field.</span>
         </div>
       </div>
     </details>

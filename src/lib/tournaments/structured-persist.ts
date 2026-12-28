@@ -11,6 +11,7 @@ import { confirmPlayoffs, generateFromSpec, mappedFixtures, nextStageFixtures, p
 import { effectiveTransition, transitionIssues } from "./transition";
 import { seedPools } from "./mapping";
 import { swissTable } from "./swiss-standings";
+import { readRoundHints } from "./swiss-round-hints";
 import type { TournamentDefinition } from "../smart-builder/definition";
 import { engineVerdicts } from "../smart-builder/engine-support";
 import { definedOnly, deferredStages } from "../smart-builder/deferred";
@@ -334,16 +335,22 @@ export async function loadEntrants(db: Db, tid: string, rawSpec: TournamentSpec)
   if (dateErr) throw new IntegrityError(dateErr.code, dateErr.message);
   const spec = resolveSpecDates(rawSpec, tw);
   const rows = await db.select("club_champs_entries", { champ_id: tid });
+  // Organiser round hints live on beta_lifecycle, keyed by the category's game group.
+  const hintBook = ((tour?.beta_lifecycle as any)?.round_hints ?? {}) as Record<string, unknown>;
   return {
     ...spec,
-    divisions: spec.divisions.map((d) => ({
-      ...d,
-      // Division override → tournament tie-break rule (absent = documented default at ranking time).
-      tieBreaks: d.tieBreaks ?? spec.tieBreaks,
-      entrants: rows.filter((r) => divisionEntryGroups(spec, d).includes(r.group_number)).sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0))
-        .map((r, k) => ({ id: r.partner_member_id ? `${r.club_member_id}+${r.partner_member_id}` : r.club_member_id, rank: r.order_index != null ? k + 1 : null })),
-      expectedEntrants: d.expectedEntrants ?? rows.filter((r) => divisionEntryGroups(spec, d).includes(r.group_number)).length,
-    })),
+    divisions: spec.divisions.map((d) => {
+      const hints = readRoundHints(hintBook[String(divisionGroup(spec, d))]);
+      return {
+        ...d,
+        ...(Object.keys(hints).length ? { roundHints: hints } : {}),
+        // Division override → tournament tie-break rule (absent = documented default at ranking time).
+        tieBreaks: d.tieBreaks ?? spec.tieBreaks,
+        entrants: rows.filter((r) => divisionEntryGroups(spec, d).includes(r.group_number)).sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0))
+          .map((r, k) => ({ id: r.partner_member_id ? `${r.club_member_id}+${r.partner_member_id}` : r.club_member_id, rank: r.order_index != null ? k + 1 : null })),
+        expectedEntrants: d.expectedEntrants ?? rows.filter((r) => divisionEntryGroups(spec, d).includes(r.group_number)).length,
+      };
+    }),
   };
 }
 

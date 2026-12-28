@@ -1,8 +1,9 @@
 /**
- * Organiser round hints for a Swiss category (pure, preview only).
+ * Organiser round hints for a Swiss category.
  * The system proposes its standard format first; a hint replaces ONE round's proposed position pairings.
- * Stored at `tournaments.beta_lifecycle.round_hints[<game group>][<round>]`. Nothing here creates games, and
- * the draw generator does not read hints. Positions are the standings going into the round (Round 1 = seeding).
+ * Stored at `tournaments.beta_lifecycle.round_hints[<game group>][<round>]`. Nothing here creates games:
+ * the preview and the draw generator both ask `resolveHintRound` for the round they are showing or drawing.
+ * Positions are the standings going into the round (Round 1 = seeding).
  */
 import type { GridBlock, GridRound, GridRow, SwissProgressionModel } from "@/lib/tournaments/swiss-progression-view";
 
@@ -160,5 +161,31 @@ export function applyRoundHints(model: SwissProgressionModel, proposed: GridRoun
     ].sort((x, y) => (x.rows[0].pos ?? 999) - (y.rows[0].pos ?? 999));
     out.push({ round, created: false, blocks, ...(base?.schedule ? { schedule: base.schedule } : {}) });
   }
+  return out;
+}
+
+const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+
+/**
+ * One round's hint resolved to real matchups. `order` is the player ids in the position order the hint was
+ * written against (Round 1 = the seeding; later rounds = the standings going into the round, or the order a
+ * parts hint's run was formed from). Returns null when the round has no hint, the field no longer fits it,
+ * or it would repeat an opponent — the caller then keeps its own standard pairing.
+ */
+export function resolveHintRound(opts: {
+  order: string[];
+  round: number;
+  hints: SwissRoundHints;
+  totalRounds: number;
+  played?: Set<string>;
+}): Array<[string, string | null]> | null {
+  const { order, round, hints, totalRounds, played } = opts;
+  const plan = planHintRound(order.length, round, hints, totalRounds);
+  if (!plan || plan.issues.length) return null;
+  const at = (pos: number) => order[pos - 1];
+  if ([...plan.pairs.flat(), ...plan.byes].some((p) => !Number.isInteger(p) || p < 1 || p > order.length || !at(p))) return null;
+  const out: Array<[string, string | null]> = plan.pairs.map(([a, b]) => [at(a), at(b)] as [string, string]);
+  for (const p of plan.byes) out.push([at(p), null]);
+  if (played?.size && out.some(([a, b]) => b && played.has(pairKey(a, b)))) return null;
   return out;
 }

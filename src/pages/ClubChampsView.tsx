@@ -90,7 +90,7 @@ import { topRowLabel, downloadStandingsLogPdf, downloadStandingsLogExcel, type S
 import { getPrintBranding } from "@/lib/tournaments/print-branding";
 import { ReplacePlayerDialog } from "@/components/tournaments/ReplacePlayerDialog";
 
-import { assignPools, poolsFromGames, poolStandings, pairNextRound, entityIdForEntry, type Entry as SwissEntry, type Match as SwissMatch } from "@/lib/swiss-pairing";
+import { assignPools, poolsFromGames, poolStandings, pairNextRound, hintedPairProposals, entityIdForEntry, type Entry as SwissEntry, type Match as SwissMatch } from "@/lib/swiss-pairing";
 import { plannedStandingsPools, standingsPoolCount } from "@/lib/tournaments/planned-standings-pools";
 import { preDrawEntryOrder } from "@/lib/tournaments/pre-draw-entry-order";
 import { isProvisionalSwissSlot, splitFixtures, tabFromParam, type TournamentTab } from "@/lib/tournaments/fixture-split";
@@ -2271,7 +2271,10 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
       if (entityRows.length < 2) throw new Error("Pool needs at least 2 players.");
 
       const standings = poolStandings(entityRows, matches as SwissMatch[], groupNumber, poolNumber, isDoubles);
-      const proposals = pairNextRound(standings);
+      // The organiser's saved hint for this round wins over the score-based pairing while it still fits
+      // the pool and avoids every rematch; otherwise the standard pairing stays.
+      const hints = readRoundHints((arch?.beta_lifecycle as any)?.round_hints?.[String(groupNumber)]);
+      const proposals = hintedPairProposals(standings, roundNumber, hints, Math.max(1, Number(swissRounds[String(groupNumber)]) || 0)) ?? pairNextRound(standings);
 
       const byMember = new Map(entityRows.map((r) => [r.entityId, r]));
       const rows = proposals.map((p) => {
@@ -2674,7 +2677,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
           })}
         </div>
         <p className="text-[10px] text-muted-foreground">
-          Current live Swiss engine (score-based): pairs each round by current score and avoids rematches. This is not the new fixed-position Swiss. Slots created as TBD — use “Reschedule TBD” above to place courts and times.
+          Current live Swiss engine (score-based): pairs each round by current score and avoids rematches. A saved round hint for this round is used instead while it still fits the pool. This is not the new fixed-position Swiss. Slots created as TBD — use “Reschedule TBD” above to place courts and times.
         </p>
       </div>
     );

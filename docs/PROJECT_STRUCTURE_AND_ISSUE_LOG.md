@@ -7426,3 +7426,17 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Hilton Fisher (INV-2027-00353) and Carin Pretorius (INV-2027-00314) were moved to Pensioner 60+ after the 2027 batch was generated. Their invoices were unsent but already on the member account, so Generate / Regenerate skips them (`invoice_issued_at` set).
 - Data correction on Willem's instruction: amount R2,650 → R1,325 and label → Pensioner 60+ with exact-prior-value guards; one "Fee category corrected" journal pair per invoice (original lines kept); `audit_events` action `renewal_invoice_category_corrected`. Both emailed through the club mailbox at 21:47 UTC by a one-off schedule that was deleted afterwards.
 - Not changed: Generate / Regenerate still does not re-price an unsent invoice that is already on the member account when the member's category changes afterwards.
+
+### 28 Dec 2026 — Swiss draw now follows the organiser's saved round hints
+- Question: "will the draws now follow the progression log?" They did not: hints were preview only.
+- `swiss-round-hints.ts` gains `resolveHintRound` (positions -> real player ids, refuses an out-of-range
+  field or a repeat opponent). `engine-service.ts` reads `SpecDivision.roundHints` in `swissFirstRound`
+  and `nextSwissRound`; `structured-persist.ts` `loadEntrants` attaches them from
+  `beta_lifecycle.round_hints[<game group>]`.
+- CSIR's 2027 Club Champs is `builder_architecture = 'legacy'`, so its "Pool A · Pair round N" button uses
+  `swiss-pairing.ts` instead. `hintedPairProposals` applies the same hint there, ahead of `pairNextRound`.
+- A hint that no longer fits the field or would repeat an opponent leaves the standard pairing in place.
+- Checked with CSIR's own saved hints (R1 1 v 5, R2 1 v 3, R3 1 v 2): with today's 3 entrants the hint
+  cannot apply and the standard pairing stays; with 5 entrants Round 1 becomes 1v5, 2v4, 3 bye.
+- 13 new tests in `src/test/swiss-round-hints-draw.test.ts`; full suite 5,912 passed / 507 skipped; build OK.
+- No fixtures, results, bookings or round counts changed. Not published.

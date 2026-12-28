@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+import { memberAgenda } from "@/lib/member-pilot";
+import { liveElsewhere, playingIn, type LiveGame, type PlayingInData } from "@/lib/playing-in";
+import type { ReminderMatch } from "@/lib/tournaments/booking-reminder";
+import type { EnteredTournament } from "@/lib/tournaments/member-agenda";
+
+const today = "2026-12-28";
+const cup = (over: Partial<EnteredTournament> = {}): EnteredTournament => ({ id: "cup", name: "Summer Cup", start_date: "2027-01-09", end_date: "2027-01-10", entry: "in", ...over });
+const game = (date: string | null, over = {}): ReminderMatch => ({ id: "m1", champ_id: "cup", player_a_member_id: "me", player_b_member_id: "other", status: "scheduled", scheduled_date: date, scheduled_time: date && "18:00:00", court_id: 2, ...over });
+const live = (id: string, champId = "cup"): LiveGame => ({ id, champId, tournament: "Summer Cup", title: id, detail: "Court 1", to: `/tournament-live/${id}` });
+const data = (over: Partial<PlayingInData> = {}): PlayingInData => ({ ready: true, field: new Map(), live: [], leagues: new Map([["nr", "club-nr"]]), liveFixtures: new Set(), ...over });
+const list = (over: Partial<Parameters<typeof playingIn>[0]>) => playingIn({ rows: [], fixtures: [], matches: [], entered: [], memberId: "me", today, data: data(), ...over });
+const running = { start_date: "2026-12-20", end_date: "2027-01-20" };
+
+describe("You're playing in", () => {
+  it("starts two weeks before a tournament, and leaves an earlier one to Coming up for you", () => {
+    expect(list({ entered: [cup({ start_date: "2027-01-11" })] }).competitions).toHaveLength(1);
+    const early = list({ entered: [cup({ start_date: "2027-01-12" })] });
+    expect([early.competitions, early.moved.size]).toEqual([[], 0]);
+  });
+
+  it("says who entered until there is a draw, then leads to the fixtures and the log", () => {
+    const show = (drawn: boolean, players: number) => list({ entered: [cup()], data: data({ field: new Map([["cup", { drawn, players }]]) }) }).competitions[0];
+    expect(show(false, 6)).toMatchObject({ text: "6 players have entered", detail: "Starts Sat 9 Jan. No draw yet", links: [{ label: "See who entered", to: "/club-champs/cup" }] });
+    expect(show(false, 0)).toMatchObject({ text: "No draw yet", detail: "Starts Sat 9 Jan" });
+    expect(show(true, 6)).toMatchObject({ text: "No next game for you yet", links: [{ label: "Fixtures", to: "/tournaments?champ=cup" }, { label: "Log", to: "/club-champs/cup" }] });
+  });
+
+  it("shows the member's own games, with a later one only when it is the next", () => {
+    const info = new Map([["m1", { opponent: "Alex", court: "Court 2" }]]);
+    const { competitions: [one], moved } = list({ entered: [cup(running)], matches: [game("2026-12-29"), game("2027-01-18", { id: "m2" })], info });
+    expect(one.games.map((own) => [own.title, own.detail])).toEqual([["You vs Alex", "Tomorrow, 18:00. Court 2"]]);
+    expect([...moved]).toEqual(["entered-cup", "m1", "m2"]);
+    expect(list({ entered: [cup(running)], matches: [game("2027-01-18")] }).competitions[0].games).toHaveLength(1);
+  });
+
+  it("ends for who is knocked out only with the tournament, and does not keep one that nobody closed", () => {
+    const lost = game("2026-12-21", { status: "completed", winner_member_id: "other", stage: "ko" });
+    expect(list({ entered: [cup(running)], matches: [lost] }).competitions[0].text).toBe("No more games for you");
+    const open = { start_date: "2026-01-20", end_date: null };
+    expect(list({ entered: [cup(open)] }).competitions).toEqual([]);
+    expect(list({ entered: [cup(open)], matches: [game(null, { play_by: "2027-01-05" })] }).competitions[0]).toMatchObject({ text: "Your next game has no time yet", detail: "Play it by Tue 5 Jan" });
+  });
+
+  it("shows a game that is being scored once, the member's own first", () => {
+    const one = list({ entered: [cup(running)], matches: [game(today)], data: data({ live: [live("a"), live("m1"), live("b", "other")] }) }).competitions[0];
+    expect([one.live.map(({ id }) => id), one.games, one.text]).toEqual([["m1", "a"], [], undefined]);
+    // A tournament the member is not in is one line in At the club.
+    expect(liveElsewhere([live("a"), live("b", "other"), live("c", "other")], [one], today).map((row) => [row.id, row.subtitle])).toEqual([["live-other", "2 games live now"]]);
+  });
+
+  it("has one block for each league, with the club's own pages", () => {
+    const fixture = (id: string, date: string, division = "Men 3") => ({ id, fixture_date: date, start_time: "18:45:00", home_team_code: id, away_team_code: "Wits", venue_name: "Riverside", division, association_id: "nr" });
+    const fixtures = [fixture("f1", today), fixture("f2", "2026-12-29"), fixture("f3", "2026-12-30", "Men 5")];
+    const { competitions, moved } = list({ rows: memberAgenda([], fixtures), fixtures, data: data({ liveFixtures: new Set(["f1"]) }) });
+    expect(competitions.map((league) => [league.name, league.games.map((own) => own.detail), league.live.map((own) => own.to)])).toEqual([
+      ["League, Men 3", ["Tomorrow, 18:45. Riverside"], ["/league-games/f1"]],
+      ["League, Men 5", ["Wed 30 Dec, 18:45. Riverside"], []],
+    ]);
+    expect(competitions[0].links.map((link) => link.to)).toEqual(["/league-games?tab=fixtures&assoc=club-nr", "/league-games?tab=standings&assoc=club-nr"]);
+    expect(moved.size).toBe(3);
+  });
+});

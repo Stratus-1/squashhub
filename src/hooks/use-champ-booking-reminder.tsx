@@ -11,6 +11,7 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { fromExt } from "@/lib/supabase-ext";
 import { splitTournamentsByLifecycle } from "@/lib/tournaments/lifecycle";
+import { hiddenFromPlayers } from "@/lib/tournaments/daily-schedule";
 import { matchesNeedingBooking, bookingReminderMessage } from "@/lib/tournaments/booking-reminder";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -37,16 +38,21 @@ export function useChampBookingReminder(
       if (cErr) throw cErr;
       const ids = splitTournamentsByLifecycle((champs || []) as any[]).current.map((c: any) => c.id);
       if (!ids.length) return [] as any[];
-      const { data, error } = await fromExt("club_champs_matches")
-        .select(
-          "id, champ_id, status, stage, group_number, is_bye, winner_member_id, scheduled_date, scheduled_time, court_id, play_by, player_a_member_id, player_b_member_id, partner_a_member_id, partner_b_member_id",
-        )
-        .in("champ_id", ids)
-        .or(
-          `player_a_member_id.eq.${memberId},player_b_member_id.eq.${memberId},partner_a_member_id.eq.${memberId},partner_b_member_id.eq.${memberId}`,
-        );
-      if (error) throw error;
-      return (data || []) as any[];
+      const [{ data, error }, { data: plans, error: pErr }] = await Promise.all([
+        fromExt("club_champs_matches")
+          .select(
+            "id, champ_id, status, stage, group_number, is_bye, winner_member_id, scheduled_date, scheduled_time, court_id, play_by, player_a_member_id, player_b_member_id, partner_a_member_id, partner_b_member_id",
+          )
+          .in("champ_id", ids)
+          .or(
+            `player_a_member_id.eq.${memberId},player_b_member_id.eq.${memberId},partner_a_member_id.eq.${memberId},partner_b_member_id.eq.${memberId}`,
+          ),
+        // An organiser can keep the games of a day to themselves until they release it.
+        fromExt("tournaments").select("id, daily_schedule:beta_lifecycle->daily_schedule").in("id", ids),
+      ]);
+      if (error || pErr) throw error || pErr;
+      const daily = new Map(((plans || []) as { id: string; daily_schedule: { enabled?: boolean; released?: Record<string, string> } | null }[]).map((plan) => [plan.id, plan.daily_schedule]));
+      return ((data || []) as any[]).filter((m) => !hiddenFromPlayers(m, daily.get(m.champ_id)?.enabled === true, daily.get(m.champ_id)?.released ?? {}));
     },
     enabled: !!clubId && !!memberId && enabled,
     staleTime: 5 * 60 * 1000,

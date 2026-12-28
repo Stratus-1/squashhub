@@ -9,7 +9,7 @@ import type { MemberHomeData } from "@/hooks/use-member-home";
 export type HomeRow = MemberAgendaItem & { onOpen?: () => void; onHide?: () => void };
 
 /** A page opens as far down as Home was, which can put another event's Confirm button on the screen. After the click, so Back still finds the row. */
-const fromTheTop = () => { setTimeout(() => window.scrollTo({ top: 0, behavior: "instant" })); };
+export const fromTheTop = () => { setTimeout(() => window.scrollTo({ top: 0, behavior: "instant" })); };
 
 /**
  * The rows of Coming up for you and At the club. They only inform: what is on, and what the member answered. Every
@@ -37,19 +37,24 @@ function HomeRows({ rows, limit }: { rows: HomeRow[]; limit: number }) {
   </>;
 }
 
-export function ComingUp({ rows, data, bookingsEnabled }: { rows: MemberAgendaItem[]; data?: MemberHomeData; bookingsEnabled: boolean }) {
-  const weeks = (data?.league.weeks || []).filter((week) => week.asked || week.answer), today = southernAfricaToday();
-  const weekOf = (row: MemberAgendaItem) => row.id.startsWith("fixture-") ? weeks.find((week) => row.date >= week.from && row.date <= week.to) : undefined;
-  const ask = (week: LeagueWeek) => week.asked && data?.askLeague ? () => data.askLeague!(week.from) : undefined;
+const leagueWeeks = (data?: MemberHomeData) => (data?.league.weeks || []).filter((week) => week.asked || week.answer);
+const weekOf = (row: MemberAgendaItem, data?: MemberHomeData) => row.id.startsWith("fixture-") ? leagueWeeks(data).find((week) => row.date >= week.from && row.date <= week.to) : undefined;
+const ask = (week: LeagueWeek, data?: MemberHomeData) => week.asked && data?.askLeague ? () => data.askLeague!(week.from) : undefined;
+/** A league game with the member's answer for its week. */
+export function answeredRow(row: MemberAgendaItem, data?: MemberHomeData): HomeRow {
+  const week = weekOf(row, data);
+  // No page can change this answer for every player and week. Once picked and answered, the game itself matters more.
+  return week ? { ...row, answer: leagueAnswer(week), onOpen: row.picked && week.answer ? undefined : ask(week, data) } : row;
+}
+
+/** `moved` are the rows that show in You're playing in instead. */
+export function ComingUp({ rows, moved, data, bookingsEnabled }: { rows: MemberAgendaItem[]; moved?: Set<string>; data?: MemberHomeData; bookingsEnabled: boolean }) {
+  const today = southernAfricaToday();
   const all: HomeRow[] = inDateOrder<HomeRow>([
-    ...rows.map((row) => {
-      const week = weekOf(row);
-      // No page can change this answer for every player and week. Once picked and answered, the game itself matters more.
-      return week ? { ...row, answer: leagueAnswer(week), onOpen: row.picked && week.answer ? undefined : ask(week) } : row;
-    }),
+    ...rows.filter((row) => !moved?.has(row.id)).map((row) => answeredRow(row, data)),
     // Asked without a game of their own, such as a reserve.
-    ...weeks.filter((week) => week.asked && !rows.some((row) => weekOf(row) === week)).map((week) => ({
-      id: `league-${week.from}`, date: week.from > today ? week.from : today, title: leagueWeekName(week), subtitle: leagueWeekDays(week), answer: leagueAnswer(week), to: "/league-games", onOpen: ask(week),
+    ...leagueWeeks(data).filter((week) => week.asked && !rows.some((row) => weekOf(row, data) === week)).map((week) => ({
+      id: `league-${week.from}`, date: week.from > today ? week.from : today, title: leagueWeekName(week), subtitle: leagueWeekDays(week), answer: leagueAnswer(week), to: "/league-games", onOpen: ask(week, data),
     })),
     ...(data?.invitations || []).filter((event) => event.status === "confirmed").map((event) => eventRow(event, data!.clubId, data!.memberId)),
   ]);
@@ -71,8 +76,11 @@ const readHidden = (memberId: string | null): string[] => {
   try { return JSON.parse(localStorage.getItem(hiddenKey(memberId)) || "[]"); } catch { return []; }
 };
 
-/** What the club has on that the member has not said yes to. Give it `key={memberId}`: each member hides their own. */
-export function AtTheClub({ data, eventsEnabled }: { data: MemberHomeData; eventsEnabled: boolean }) {
+/**
+ * What the club has on that the member has not said yes to, and `live`: tournaments being scored now that don't show in
+ * You're playing in. Give it `key={memberId}`: each member hides their own.
+ */
+export function AtTheClub({ data, live = [], eventsEnabled }: { data: MemberHomeData; live?: MemberAgendaItem[]; eventsEnabled: boolean }) {
   const [hidden, setHidden] = useState(() => readHidden(data.memberId));
   const canHide = (row: MemberAgendaItem): HomeRow => ({ ...row, onHide: () => {
     const next = [...hidden, row.id].slice(-50);
@@ -80,6 +88,7 @@ export function AtTheClub({ data, eventsEnabled }: { data: MemberHomeData; event
     try { localStorage.setItem(hiddenKey(data.memberId), JSON.stringify(next)); } catch { /* hidden for this visit only */ }
   } });
   const rows = inDateOrder<HomeRow>([
+    ...live.map(canHide),
     ...data.invitations.filter((event) => event.status !== "confirmed").map((event) => {
       const row = eventRow(event, data.clubId, data.memberId);
       return event.status === "declined" ? canHide(row) : row;

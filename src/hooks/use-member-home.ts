@@ -9,9 +9,10 @@ import { ownEventInvitations } from "@/lib/events/dashboard-visibility";
 import { eventAttendanceKey, summariseEventAttendance, type EventAttendanceTarget } from "@/lib/events/attendance-counts";
 import { isCurrentTournament } from "@/lib/tournaments/lifecycle";
 import type { ReminderMatch } from "@/lib/tournaments/booking-reminder";
+import type { PlayingInData } from "@/lib/playing-in";
 import { tournamentEntry, type EnteredTournament } from "@/lib/tournaments/member-agenda";
 
-type Row = Record<string, any>;
+export type Row = Record<string, any>;
 const orThrow = <T,>({ data, error }: { data: T | null; error: unknown }) => {
   if (error) throw error;
   return (data || []) as T;
@@ -122,7 +123,7 @@ export function useMemberHome({ clubId, memberId, matches, events, tournaments, 
     queryKey: ["member-home-tournaments", clubId, memberId],
     queryFn: async () => {
       const champs = orThrow<OpenHomeTournament[]>(await fromExt("club_champs")
-        .select("id, name, status, start_date, end_date, entries_locked, registration_mode, registration_opens_at, registration_closes_at").eq("club_id", clubId))
+        .select("id, name, status, start_date, end_date, scoring_mode, entries_locked, registration_mode, registration_opens_at, registration_closes_at").eq("club_id", clubId))
         .filter((champ) => isCurrentTournament(champ));
       if (!champs.length) return [];
       const mine = `club_member_id.eq.${memberId},partner_member_id.eq.${memberId}`;
@@ -163,6 +164,8 @@ export function useMemberHome({ clubId, memberId, matches, events, tournaments, 
     enteredTournaments: (clubTournaments.data || []).filter((champ) => !invitedTournaments.some((entry) => entry.champ_id === champ.id)
       && (champ.entry === "in" || champ.entry === "pending" || (!champ.entry && matches.some((match) => match.champ_id === champ.id)))) as EnteredTournament[],
     invitedTournaments,
+    /** Every current tournament of the club, also those the member is not in. */
+    clubTournaments: clubTournaments.data || [],
     /** Nothing may be called empty before it has loaded. */
     loading: bookingsLoading || [invitations, openEvents, clubTournaments, tournamentInvites].some((query) => query.isLoading),
     failed: [invitations, openEvents, clubTournaments, tournamentInvites].some((query) => query.isError),
@@ -170,7 +173,9 @@ export function useMemberHome({ clubId, memberId, matches, events, tournaments, 
   };
 }
 
-export type MemberHomeData = Omit<ReturnType<typeof useMemberHome>, "league"> & {
+export type MemberHomeData = Omit<ReturnType<typeof useMemberHome>, "league" | "clubTournaments"> & {
+  /** From usePlayingIn. Left out where the club has no tournaments and no league. */
+  playing?: PlayingInData;
   league: { weeks: LeagueWeek[] };
   /** Opens the question about this league week again. Left out for who may not answer. */
   askLeague?: (from: string) => void;

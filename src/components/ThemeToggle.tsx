@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { setThemeChoice, shouldUseDarkTheme, subscribeTheme } from "@/lib/theme-preference";
 
 /**
- * The person's own switch wins; otherwise the app follows the light or dark
- * setting saved on their phone or computer. Opening the app never saves a
+ * The person's own switch wins; otherwise a computer starts light and a phone
+ * follows the light or dark setting saved on it. Opening the app never saves a
  * choice, so someone who has not switched keeps following their device.
  */
 export function useDarkTheme() {

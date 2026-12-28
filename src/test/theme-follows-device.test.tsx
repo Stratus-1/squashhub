@@ -3,10 +3,11 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useDarkTheme } from "@/components/ThemeToggle";
 
 let systemDark = false;
+let desktop = false;
 const changeListeners = new Set<() => void>();
 
 vi.stubGlobal("matchMedia", (query: string) => ({
-  matches: systemDark,
+  matches: query.includes("prefers-color-scheme") ? systemDark : desktop,
   media: query,
   onchange: null,
   addListener: () => {},
@@ -40,6 +41,7 @@ describe("the theme switch follows the device until the person chooses", () => {
     localStorage.clear();
     changeListeners.clear();
     systemDark = false;
+    desktop = false;
   });
 
   it("saves nothing just by opening the app", () => {
@@ -48,14 +50,22 @@ describe("the theme switch follows the device until the person chooses", () => {
     expect(localStorage.getItem("theme")).toBeNull();
   });
 
-  it("starts on the device's own setting when the person has not chosen", () => {
+  it("starts on the phone's own setting when the person has not chosen", () => {
     systemDark = true;
     render(<Probe />);
     expect(screen.getByRole("button", { name: "probe" })).toHaveTextContent("dark");
     expect(localStorage.getItem("theme")).toBeNull();
   });
 
-  it("follows the device when it changes and nothing was chosen", () => {
+  it("starts light on a computer even when the computer itself is dark", () => {
+    systemDark = true;
+    desktop = true;
+    render(<Probe />);
+    expect(screen.getByRole("button", { name: "probe" })).toHaveTextContent("light");
+    expect(localStorage.getItem("theme")).toBeNull();
+  });
+
+  it("follows the phone when it changes and nothing was chosen", () => {
     render(<Probe />);
     systemDark = true;
     deviceChanged();

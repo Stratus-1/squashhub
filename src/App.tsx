@@ -497,8 +497,8 @@ function AppRoutes() {
     if (hintShown || readThemeChoice(localStorage) !== null) return;
     const t = setTimeout(() => {
       import("sonner").then(({ toast }) => {
-        toast("The app follows your phone's light or dark setting", {
-          description: "Prefer it the other way? Tap the sun/moon icon any time and your choice is kept.",
+        toast("Light or dark is your choice", {
+          description: "On a phone the app follows your phone's own setting. Tap the sun/moon icon any time and your choice is kept.",
           duration: 6000,
         });
       });

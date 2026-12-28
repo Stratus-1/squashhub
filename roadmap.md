@@ -849,3 +849,6 @@
 - [x] PR #32 Home Coming up for you: reviewed all 15 files, restored the existing Courts ownership rule and added regression coverage. 44 focused tests and full suite 5,770 passed / 495 skipped; production build and GitHub reviews pass. Merged into riverside-ui only as b14aaca199cc32b458b9d3f2f5c6c04ec9ee4a67; not main or published. No database writes or destination changes. Include in day-end Slack; physical Android untested.
 - [ ] Day-end Android handover (Willem, 28 Dec 2026): send Daniel one consolidated Slack update for the day's merged PRs, including PR #32, with branch/release status and untested paths.
 - [x] PR #33 booking days ahead (28 Dec 2026): merged into `riverside-ui` only; days-ahead limit now also enforced where bookings are saved (migration 0804, live). Include the Player app refusal message in the day-end Android handover.
+
+- [x] Verify PR #32 weekly event Home rule (28 Dec 2026): GitHub riverside-ui excludes event court rows and ComingUp includes confirmed occurrence invitations only. Current main still groups one event court per date, matching the screenshot; PR not released. No app changes requested.
+- [x] Casey Daniels (CSIR): changed CSI0125 to next available club number 6001 on owner request; verified unique and audited. Pretoria Boys High School number PBHS20011 unchanged.

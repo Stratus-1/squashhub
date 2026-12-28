@@ -8,7 +8,7 @@ export function ClubLogoPreview({ src, back, clubId, name }: { src: string; back
     <div className="grid gap-4 md:grid-cols-2">
       <figure className="min-w-0 max-w-[400px]">
         <figcaption className="mb-1 text-xs text-muted-foreground">On a phone</figcaption>
-        <div className="overflow-hidden rounded-lg shadow" aria-hidden="true">
+        <div className="member-pilot overflow-hidden rounded-lg shadow" aria-hidden="true">
           <div className="member-pilot-bar !z-0" style={style}>
             <div><img src={src} alt="" /><h1>{name}</h1><Bell className="h-5 w-5 shrink-0" /></div>
           </div>
@@ -16,7 +16,7 @@ export function ClubLogoPreview({ src, back, clubId, name }: { src: string; back
       </figure>
       <figure className="min-w-0">
         <figcaption className="mb-1 text-xs text-muted-foreground">On a computer</figcaption>
-        <div className="overflow-hidden rounded-lg shadow" aria-hidden="true">
+        <div className="member-pilot overflow-hidden rounded-lg shadow" aria-hidden="true">
           <div className="member-pilot-top-nav !static !z-0" style={style}>
             <div className="flex w-max items-center gap-6">
               <span className="member-pilot-brand [&_b]:!text-xl [&_img]:!h-[52px] [&_img]:!max-w-[78px]"><img src={src} alt="" /><span><b>{name}</b></span></span>

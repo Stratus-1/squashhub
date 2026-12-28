@@ -23,7 +23,20 @@ export type EnteredTournament = { id: string; name: string; start_date: string |
   /** `group_number` of each division the member was put in. */
   divisions?: number[];
 };
-type MatchInfo = Map<string, { opponent?: string; tournament?: string; court?: string }>;
+export type MatchInfo = Map<string, { opponent?: string; tournament?: string; court?: string }>;
+
+/** Where the member stands in one tournament: what they still play, what comes next, and whether they are knocked out. */
+export function tournamentStanding(matches: ReminderMatch[], champ: Pick<EnteredTournament, "id" | "divisions">, memberId: string | null, today: string) {
+  const played = matches.filter((match) => match.champ_id === champ.id && isParticipant(match, memberId));
+  const open = played.filter((match) => !isMatchTerminal(match) && (!match.scheduled_date || match.scheduled_date >= today));
+  const timed = open.filter((match) => !isUnscheduled(match)).sort((a, b) => `${a.scheduled_date} ${a.scheduled_time}`.localeCompare(`${b.scheduled_date} ${b.scheduled_time}`));
+  // Out: nothing left to play, and knocked out in every division they are in. Losing a group game is not the end, and a new game brings them back.
+  const divisions = [...new Set([...(champ.divisions || []), ...played.map((match) => match.group_number)])];
+  const knockedOut = (match: ReminderMatch) => eliminatedSide(match) !== null && eliminatedSide(match) === mySide(match as FixtureLike, [memberId]);
+  const out = !open.length && divisions.length > 0 && divisions.every((division) => played.some((match) => match.group_number === division && knockedOut(match)));
+  const playBy = open.map((match) => String(match.play_by || "").slice(0, 10)).filter((day) => day >= today).sort()[0] as string | undefined;
+  return { played, open, timed, out, playBy };
+}
 
 /**
  * Tournaments in Coming up for you: one line for each tournament the member is in, until their own games are within two
@@ -50,17 +63,13 @@ export function tournamentAgenda({ matches, entered, info, memberId, today }: {
   const lines = entered.flatMap((champ): MemberAgendaItem[] => {
     const here = (match: ReminderMatch) => match.champ_id === champ.id;
     if (soon.some(here)) return [];
-    // Out: nothing left to play, and knocked out in every division they are in. Losing a group game is not the end, and a new game brings the line back.
-    const played = mine.filter(here), divisions = [...new Set([...(champ.divisions || []), ...played.map((match) => match.group_number)])];
-    const knockedOut = (match: ReminderMatch) => eliminatedSide(match) !== null && eliminatedSide(match) === mySide(match as FixtureLike, [memberId]);
-    if (!open.some(here) && divisions.length && divisions.every((division) => played.some((match) => match.group_number === division && knockedOut(match)))) return [];
-    const next = timed.find(here);
+    const { open: left, timed: [next], out, playBy } = tournamentStanding(matches, champ, memberId, today);
+    if (out) return [];
     if (next) shown.push(next);
-    const playBy = open.filter(here).map((match) => String(match.play_by || "").slice(0, 10)).filter((day) => day >= today).sort()[0];
     const [date, detail] = next ? [next.scheduled_date, `Your next game, ${String(next.scheduled_time).slice(0, 5)}`]
       : champ.start_date && champ.start_date > today ? [champ.start_date, "Starts this day. Your games have no times yet"]
       : playBy ? [playBy, "Play your next game by this day"]
-      : champ.end_date && champ.end_date >= today ? [champ.end_date, open.some(here) ? "Ends this day. Your next game has no time yet" : "Ends this day. No next game for you yet"] : [];
+      : champ.end_date && champ.end_date >= today ? [champ.end_date, left.length ? "Ends this day. Your next game has no time yet" : "Ends this day. No next game for you yet"] : [];
     return date && detail ? [{
       id: `entered-${champ.id}`, date, title: champ.name, subtitle: detail, to: `/club-champs/${champ.id}`,
       answer: champ.entry === "pending" ? "Payment pending" : next || champ.start_date! <= today ? undefined : "You’ve entered",

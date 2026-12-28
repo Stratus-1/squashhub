@@ -9,9 +9,11 @@ import { FamilyQuestions } from "@/components/FamilyQuestions";
 import { MemberInvitePopup } from "@/components/MemberInvitePopup";
 import { MemberHomeAccount } from "@/components/MemberHomeAccount";
 import { AtTheClub, ComingUp } from "@/components/MemberHomeLists";
+import { PlayingIn } from "@/components/MemberHomePlaying";
 import { useMemberAccessGate } from "@/hooks/use-member-access-gate";
 import { useMemberHome, type MemberHomeData } from "@/hooks/use-member-home";
 import { askLeague } from "@/hooks/use-member-invites";
+import { usePlayingIn } from "@/hooks/use-playing-in";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAppOpening } from "@/lib/app-opening";
 import { peopleToAsk } from "@/lib/member-invites";
@@ -21,6 +23,7 @@ import { homeHorizon, memberAgenda, southernAfricaMinutes, southernAfricaToday }
 import { toMin } from "@/lib/peak-hours";
 import { matchesNeedingBooking, type ReminderMatch } from "@/lib/tournaments/booking-reminder";
 import { isCourtOf, tournamentAgenda } from "@/lib/tournaments/member-agenda";
+import { liveElsewhere, playingIn } from "@/lib/playing-in";
 
 /**
  * The member Home. Phone first: the rules for the first screen are in MemberHomeNotices.tsx and, for the layout,
@@ -73,14 +76,23 @@ export function RiversideMemberHome({
       ))}
     </section>}
   </>;
-  const available: HomeSection[] = [...(bookingsEnabled ? ["courts" as const] : []), "agenda", ...(data && (eventsEnabled || tournamentsEnabled) ? ["club" as const] : []), "account"];
+  // Can always be moved or hidden, also when the member plays in nothing now. Hidden, its games go back to Coming up for you.
+  const offered: HomeSection[] = [...(bookingsEnabled ? ["courts" as const] : []), ...(data?.playing ? ["playing" as const] : []), "agenda", ...(data && (eventsEnabled || tournamentsEnabled) ? ["club" as const] : []), "account"];
+  const { competitions, moved } = data?.playing && homeSections(offered, order).shown.includes("playing")
+    ? playingIn({ rows: agenda, fixtures, matches: tournamentMatches, entered: data.playing.ready ? data.enteredTournaments : [], finished: data.finishedTournaments, info: data.matchInfo, memberId, today, data: data.playing })
+    : { competitions: [], moved: new Set<string>() };
+  // Still loading: wait with tournament games, so that they don't jump from one part to the other.
+  if (data?.playing && (data.loading || !data.playing.ready)) tournaments.rows.forEach((row) => moved.add(row.id));
+  const live = liveElsewhere(data?.playing?.ready ? data.playing.live : [], competitions, today);
+  const available = offered.filter((id) => id !== "playing" || competitions.length > 0);
   const { shown } = homeSections(available, order);
   const courts = (before: ReactNode) => courtSlot ? courtSlot(before) :
     // A new day starts the courts again at today.
     <MemberCourtStage key={format(new Date(), "yyyy-MM-dd")} club={club} clubId={clubId} beforeCourts={before} memberId={memberId} />;
   const part = (id: HomeSection) => <Fragment key={id}>
-    {id === "agenda" && <ComingUp rows={agenda} data={data} bookingsEnabled={bookingsEnabled} />}
-    {id === "club" && data && <AtTheClub key={memberId} data={data} eventsEnabled={eventsEnabled} />}
+    {id === "playing" && data && <PlayingIn competitions={competitions} data={data} />}
+    {id === "agenda" && <ComingUp rows={agenda} moved={moved} data={data} bookingsEnabled={bookingsEnabled} />}
+    {id === "club" && data && <AtTheClub key={memberId} data={data} live={live} eventsEnabled={eventsEnabled} />}
     {id === "account" && <section aria-labelledby="member-pilot-account">
       <h2 id="member-pilot-account">Account</h2>
       {accountSlot ?? <MemberHomeAccount clubId={clubId} memberId={memberId} club={club} barEnabled={barEnabled ?? !!club?.honesty_bar_enabled} />}
@@ -110,7 +122,7 @@ export function RiversideMemberHome({
         {at <= 0 && more}
         <div className="member-pilot-parts">
           {below.map(part)}
-          {onOrder && <ChangeHomeOrder available={available} prefs={order} onSave={onOrder} />}
+          {onOrder && <ChangeHomeOrder available={offered} prefs={order} onSave={onOrder} />}
         </div>
       </div>
     </div>
@@ -135,6 +147,8 @@ export function RiversideMemberHomeLive({ leaguesEnabled, answersEnabled, ...hom
     clubId: home.clubId, memberId: home.memberId, matches: home.tournamentMatches || [],
     events: answersEnabled && home.eventsEnabled !== false, tournaments: answersEnabled && !!home.tournamentsEnabled, leagues: answersEnabled && leaguesEnabled,
   });
+  const tournamentsOn = answersEnabled && !!home.tournamentsEnabled, leaguesOn = answersEnabled && leaguesEnabled;
+  const playing = usePlayingIn({ clubId: home.clubId, entered: data.enteredTournaments, tournaments: data.clubTournaments, matches: home.tournamentMatches || [], fixtures: leaguesOn ? home.fixtures : [] });
   const gate = useMemberAccessGate();
   const leagueBlocked = gate.suspended && gate.blocks.includes("league");
   // Only your own invitations and your family's: an administrator looking at someone's Home can't answer for them.
@@ -144,7 +158,7 @@ export function RiversideMemberHomeLive({ leaguesEnabled, answersEnabled, ...hom
   const mine = answersEnabled && peopleToAsk(linkedMembers, home.memberId ?? undefined, user?.id)[0]?.id === home.memberId;
   return <>
     {/* The order is yours, for your family's Home too, but not for a member you look at as an administrator. */}
-    <RiversideMemberHome {...home} data={{ ...data, askLeague: mine && !leagueBlocked ? (from) => askLeague(home.memberId, from) : undefined }} order={family ? home.order : undefined} onOrder={family ? home.onOrder : undefined} />
+    <RiversideMemberHome {...home} data={{ ...data, playing: tournamentsOn || leaguesOn ? playing : undefined, askLeague: mine && !leagueBlocked ? (from) => askLeague(home.memberId, from) : undefined }} order={family ? home.order : undefined} onOrder={family ? home.onOrder : undefined} />
     <FamilyQuestions>{({ due, answer, later }) => <MemberInvitePopup key={home.memberId} due={due} onAnswer={answer} onLater={later} />}</FamilyQuestions>
   </>;
 }

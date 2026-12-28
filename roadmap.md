@@ -882,3 +882,5 @@
 - [x] Auto-enter admin selections (28 Dec 2026): existing choice now below the player board before Save/Next; toggling alone enables Save players. 24 focused tests pass; CSIR desktop/phone checked without saving live entries.
 
 - [x] Club logo PRs #36–#39 (Willem, 28 Dec 2026): reviewed incl. the 16:00 UTC commits; full suite 5,847 passed / 496 skipped, typecheck and build OK, signed-in checks at four clubs. Merged in order into riverside-ui (f6845b38a, 697315012, a866729a9, cb43b850e) and saved to main (f2919af0f); publication requested. CSIR logo too small and Uitsig logo too long for an icon until replaced. Real upload and real-phone install untested. Held for Daniel's next batch (handover section 17).
+- [x] Swiss round hints (Willem, 28 Dec 2026): example pairings (up to 4 per round) and divide-into-parts on the progression page; organiser preview + save, all clubs, categories with no games; rounds stay as set.
+- [ ] Swiss round hints, next step (waits on Willem): make Generate draw and later rounds follow the saved hints, and show the hinted rounds to members.

@@ -109,6 +109,7 @@ import { usesUitsigMensCChart } from "@/lib/tournaments/swiss-uitsig-mens-c-char
 import { usesAabbEighteenChart, usesAabbSixteenChart, RIVERSIDE_CLUB_ID } from "@/lib/tournaments/swiss-riverside-aabb-charts";
 import { usesUitsigLadiesAChart } from "@/lib/tournaments/swiss-uitsig-ladies-a-chart";
 import { SwissProgressionPilotView } from "@/components/tournaments/SwissProgressionPilotView";
+import { readRoundHints, type SwissRoundHints } from "@/lib/tournaments/swiss-round-hints";
 import { SwissRrFinishStandings } from "@/components/tournaments/SwissRrFinishStandings";
 import { rrFinishStandings } from "@/lib/tournaments/swiss-rr-standings";
 import { swissRrDisplay } from "@/lib/tournaments/swiss-rr-display";
@@ -219,6 +220,28 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
     enabled: !!champId && !inlineStandings,
   });
   const arch = inlineStandings?.arch ?? fetchedArch;
+  // Organiser round hints: preview only. Saved beside the other Step-by-Step settings; never creates or changes games.
+  const saveRoundHints = async (gn: number, hints: SwissRoundHints) => {
+    if (!champId) return;
+    try {
+      const { count, error: countError } = await fromExt("club_champs_matches").select("id", { count: "exact", head: true }).eq("champ_id", champId).eq("group_number", gn);
+      if (countError) throw countError;
+      if (count) throw new Error("This category already has games, so its rounds can no longer be changed by hints.");
+      const { data: t, error: readError } = await fromExt("tournaments").select("beta_lifecycle").eq("id", champId).maybeSingle();
+      if (readError) throw readError;
+      const bl = (t as any)?.beta_lifecycle;
+      if (!bl || typeof bl !== "object") throw new Error("Round hints are not available for this tournament.");
+      const all = { ...(bl.round_hints ?? {}) };
+      if (Object.keys(hints).length) all[String(gn)] = hints; else delete all[String(gn)];
+      const { data: saved, error } = await fromExt("tournaments").update({ beta_lifecycle: { ...bl, round_hints: all } } as any).eq("id", champId).select("id");
+      if (error) throw error;
+      if (!saved?.length) throw new Error("The hints were not saved. Please check that you may manage this tournament.");
+      await qc.invalidateQueries({ queryKey: ["club-champ-arch", champId] });
+      toast.success("Round hints saved");
+    } catch (e: any) {
+      toast.error(e?.message || "Could not save the round hints");
+    }
+  };
   const isStructured = arch?.builder_architecture === "structured";
   // Organiser contact shown under the tournament name — display only.
   // The club_champs view has no beta_lifecycle; category renames (e.g. "Mixed 2" → "Mixed") live there.
@@ -1541,7 +1564,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
         matches: swissMatches.map((m: any) => ({ a: m.player_a_member_id, b: m.player_b_member_id, winner: m.winner_member_id, round: Number(m.round_number), status: m.status, score: m.score, game_scores: m.game_scores })) })
         .map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, name: names[r.id] ?? "Unknown player" })) })) : [];
       const rrStandings = rrGroups.length ? <SwissRrFinishStandings compact groups={rrGroups} fromRound={RR_FINISH_FROM_ROUND} /> : null;
-      return <SwissPilotBoundary fallback={classic}>{!riversidePreview && classic}<div className="mt-4"><SwissProgressionPilotView key={gn} clubId={champ.club_id} infoTournamentId={champId} title={getGroupLabel(labelChamp, gn)} model={model} positionalPreview={riversidePreview || exactMensCChart || exactLadiesAChart || exactSixteenChart} exactMensCChart={exactMensCChart} exactSixteenChart={exactSixteenChart} exactLadiesAChart={exactLadiesAChart} stageSchedule={swissSt.schedule ?? null} appliedPlayBy={appliedPlayByFor(gn)} slots={riversidePreview ? pilotSlotsFor(gn) : undefined} calendar={renderCategoryCalendar(gn)} classicStandings={riversidePreview || exactMensCChart || exactLadiesAChart ? classic : undefined} rrStandings={rrStandings} />{laterIsRR ? (
+      return <SwissPilotBoundary fallback={classic}>{!riversidePreview && classic}<div className="mt-4"><SwissProgressionPilotView key={gn} clubId={champ.club_id} infoTournamentId={champId} title={getGroupLabel(labelChamp, gn)} model={model} positionalPreview={riversidePreview || exactMensCChart || exactLadiesAChart || exactSixteenChart} exactMensCChart={exactMensCChart} exactSixteenChart={exactSixteenChart} exactLadiesAChart={exactLadiesAChart} stageSchedule={swissSt.schedule ?? null} appliedPlayBy={appliedPlayByFor(gn)} slots={riversidePreview ? pilotSlotsFor(gn) : undefined} calendar={renderCategoryCalendar(gn)} classicStandings={riversidePreview || exactMensCChart || exactLadiesAChart ? classic : undefined} rrStandings={rrStandings} roundHints={readRoundHints(arch?.beta_lifecycle?.round_hints?.[String(gn)])} onSaveRoundHints={canManage && arch?.beta_lifecycle && !inlineStandings ? (hints) => saveRoundHints(gn, hints) : undefined} />{laterIsRR ? (
           <div className="mt-6 space-y-4" data-testid={`stage2-progression-${gn}`}>
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="font-semibold">{getGroupLabel(labelChamp, gn)} · {laterLabel}</span>

@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider, MutationCache } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { friendlyError } from "@/lib/friendly-error";
+import { readThemeChoice, shouldUseDarkTheme, subscribeTheme } from "@/lib/theme-preference";
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { ClubProvider, useClubContext } from "@/contexts/ClubContext";
@@ -454,8 +455,8 @@ function AppRoutes() {
   const isMobileCheckout = routeLocation.pathname === "/mobile-checkout";
 
   // Marketing / public-facing routes keep the dark navy+amber brand theme.
-  // The in-app experience now defaults to DARK; users can opt into light
-  // via the theme toggle in the header / Settings.
+  // Everywhere else the app follows the person's own switch, and falls back to
+  // the light or dark setting saved on their phone or computer.
   useEffect(() => {
     const p = routeLocation.pathname || "/";
     const isMarketingRoute =
@@ -476,27 +477,28 @@ function AppRoutes() {
       // theme preference, so force dark to match the venue screens.
       p.startsWith("/md");
 
-    const root = document.documentElement;
-    const userPref = localStorage.getItem("theme"); // "dark" | "light" | null
-    if (isMarketingRoute) {
-      root.classList.add("dark");
-    } else if (userPref === "light") {
-      root.classList.remove("dark");
-    } else {
-      root.classList.add("dark");
-    }
+    const apply = () => {
+      const root = document.documentElement;
+      if (isMarketingRoute) {
+        root.classList.add("dark");
+      } else {
+        root.classList.toggle("dark", shouldUseDarkTheme(localStorage));
+      }
+    };
+    apply();
+    // Re-apply when the person switches, or when the device changes its own setting.
+    return subscribeTheme(apply);
   }, [routeLocation.pathname, user]);
 
-  // One-time hint after login letting users know they can switch to light mode.
+  // One-time hint after login letting users know they can switch the app themselves.
   useEffect(() => {
     if (!user || !themeHintNeeded) return;
-    const userPref = localStorage.getItem("theme");
     const hintShown = localStorage.getItem("theme-hint-shown");
-    if (hintShown || userPref === "light") return;
+    if (hintShown || readThemeChoice(localStorage) !== null) return;
     const t = setTimeout(() => {
       import("sonner").then(({ toast }) => {
-        toast("Dark mode is on by default", {
-          description: "Prefer light? Tap the sun/moon icon in the header any time.",
+        toast("The app follows your phone's light or dark setting", {
+          description: "Prefer it the other way? Tap the sun/moon icon any time and your choice is kept.",
           duration: 6000,
         });
       });

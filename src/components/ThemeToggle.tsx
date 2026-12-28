@@ -1,24 +1,22 @@
 import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
+import { setThemeChoice, shouldUseDarkTheme, subscribeTheme } from "@/lib/theme-preference";
 
+/**
+ * The person's own switch wins; otherwise the app follows the light or dark
+ * setting saved on their phone or computer. Opening the app never saves a
+ * choice, so someone who has not switched keeps following their device.
+ */
 export function useDarkTheme() {
-  const [dark, setDark] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return localStorage.getItem("theme") !== "light";
-  });
+  const [dark, setDark] = useState(() => shouldUseDarkTheme(localStorage));
 
-  useEffect(() => {
-    const root = document.documentElement;
-    if (dark) {
-      root.classList.add("dark");
-      localStorage.setItem("theme", "dark");
-    } else {
-      root.classList.remove("dark");
-      localStorage.setItem("theme", "light");
-    }
-  }, [dark]);
-  return [dark, () => setDark((d) => !d)] as const;
+  useEffect(
+    () => subscribeTheme(() => setDark(shouldUseDarkTheme(localStorage))),
+    [],
+  );
+
+  return [dark, () => setThemeChoice(!shouldUseDarkTheme(localStorage))] as const;
 }
 
 export function ThemeToggle() {

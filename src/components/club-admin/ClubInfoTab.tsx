@@ -79,7 +79,7 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
   const isEditing = (k: string) => !!editing[k];
   const startEdit = (k: string) => setEditing(p => ({ ...p, [k]: true }));
   const cancelEdit = (k: string) => {
-    if (k === "identity") { setLogoFile(null); setLogoBack(logoBackOf(club.id, club.logo_url)); }
+    setLogoFile(null); setLogoBack(logoBackOf(club.id, club.logo_url)); // for every part: the whole form goes back
     setForm(initial()); setEditing(p => ({ ...p, [k]: false })); };
 
   const chooseLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {

@@ -69,3 +69,14 @@ it("keeps the club on its old logo when the upload fails", async () => {
   expect(update).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
 });
+
+it("forgets the chosen file when Cancel in another part puts the old logo back", async () => {
+  await choose();
+  fireEvent.click(screen.getAllByRole("button", { name: /Contact details/ })[0]);
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.click(screen.getAllByRole("button", { name: /Identity/ })[0]);
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(update).toHaveBeenCalled());
+  expect(upload).not.toHaveBeenCalled();
+});

@@ -1195,7 +1195,7 @@ export default function Bookings() {
   const { data: memberRules, isLoading: rulesLoading } = useMemberBookingRules(bookingMemberId);
   const rulesClub: any = clubForMember(myClub as any, memberRules);
   // A link can open any day, also one past the club's limit: it shows what is on, but only an administrator may book there.
-  // Not before the member's own rules are in: their type may book further ahead, and a visitor paid by card is booked on return.
+  // Not before the member's own rules are in: their type may book further ahead. Links, Book and a paid visitor's booking wait for them.
   const opensOn = rulesLoading || isMemberAdmin || isSuperAdmin ? null : bookingOpensOn(selectedDate, new Date(), bookingDaysAhead(rulesClub));
   const notOpenYet = opensOn && `This day opens for booking on ${format(opensOn, "EEEE d MMMM")}.`;
   const lightFeeDate = bookingDialog ? selectedDate : bookingDetails?.date ? new Date(`${bookingDetails.date}T12:00:00`) : selectedDate;
@@ -1251,6 +1251,10 @@ export default function Bookings() {
 
   const handleBook = async () => {
     if (!bookingDialog) return;
+    if (rulesLoading) {
+      toast.info("Still loading your booking rules. Please try again in a moment.");
+      return;
+    }
     if (notOpenYet) {
       toast.error(notOpenYet);
       return;
@@ -1935,10 +1939,10 @@ export default function Bookings() {
   const handleBookRef = useRef(handleBook);
   handleBookRef.current = handleBook;
   useEffect(() => {
-    if (!visitorFeePaidRef.current || !bookingDialog || submittingBooking) return;
+    if (!visitorFeePaidRef.current || !bookingDialog || submittingBooking || rulesLoading) return;
     visitorFeePaidRef.current = false;
     void handleBookRef.current();
-  }, [visitorFeePaidTick, bookingDialog, submittingBooking]);
+  }, [visitorFeePaidTick, bookingDialog, submittingBooking, rulesLoading]);
 
   const payVisitorFee = async () => {
     if (!bookingDialog || !myClub?.id || !activeMember?.id) return;
@@ -2129,7 +2133,7 @@ export default function Bookings() {
   // Opened from a court on Home (`?date=…&court=…&time=…`): show that time's form or booking, once.
   const linkOpenedRef = useRef(false);
   useEffect(() => {
-    if (linkOpenedRef.current || !memberPilot || isLoading || !champsFetched || !courts.length) return;
+    if (linkOpenedRef.current || !memberPilot || isLoading || rulesLoading || !champsFetched || !courts.length) return;
     linkOpenedRef.current = true;
     const court = Number(searchParams.get("court")), time = searchParams.get("time");
     if (!court || !time) return;
@@ -2144,7 +2148,7 @@ export default function Bookings() {
       if (block) openSlot(court, time, block.booking);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [memberPilot, isLoading, champsFetched, courts.length]);
+  }, [memberPilot, isLoading, rulesLoading, champsFetched, courts.length]);
 
   const canGoOn = isMemberAdmin || isSuperAdmin || isWithinBookingWindow(addDays(selectedDate, 1), new Date(), bookingDaysAhead(rulesClub));
   const courtsDayProps = {

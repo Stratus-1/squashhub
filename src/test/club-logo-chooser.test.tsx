@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ClubInfoTab } from "@/components/club-admin/ClubInfoTab";
@@ -15,6 +15,7 @@ beforeEach(() => {
   upload.mockResolvedValue({ error: null });
   update.mockResolvedValue({});
   URL.createObjectURL = () => "blob:chosen";
+  URL.revokeObjectURL = () => {};
   Image.prototype.decode = () => Promise.resolve();
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
@@ -63,4 +64,15 @@ it("forgets the chosen file when Cancel in another part puts the old logo back",
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(update).toHaveBeenCalled());
   expect(upload).not.toHaveBeenCalled();
+});
+
+it("ignores a picture that finishes loading after Cancel", async () => {
+  let loaded = () => {};
+  Image.prototype.decode = () => new Promise((done) => { loaded = done; });
+  const { container } = render(<QueryClientProvider client={new QueryClient()}><ClubInfoTab club={{ id: "c1", name: "Test club", logo_url: OLD } as never} clubId="c1" /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  fireEvent.change(container.querySelector("input[type=file]")!, { target: { files: [new File(["x"], "new.png", { type: "image/png" })] } });
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  await act(async () => loaded());
+  expect(screen.getByAltText("Club logo")).toHaveAttribute("src", OLD);
 });

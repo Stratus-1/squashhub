@@ -18,7 +18,22 @@ const installed = (migration: string, name: string) => {
   return `${source.slice(start, source.indexOf(quote, body) + quote.length)};`;
 };
 
+/** The rules for making a booking that also run when its end time changes, with the triggers as they were made. */
+const rules = [
+  ["supabase/migrations/20260825133000_booking_conflict_participant_guard", "prevent_booking_participant_overlaps_trigger"],
+  ["supabase/migrations/20260509183316_78a346bd-6059-4b5d-ab4c-57fd3e02b8ff", "trg_enforce_peak_booking_cap"],
+  ["supabase/migrations/20260907212743_1f3d1be8-895f-4a8f-a87b-3dc3505356db", "trg_prevent_overlapping_bookings"],
+  ["drizzle/migrations/0163_member_credit_eligibility_allowances", "zz_enforce_booking_credit_allowance"],
+  ["drizzle/migrations/0193_protect_scheduled_championship_slots", "trg_guard_scheduled_championship_booking"],
+  ["drizzle/migrations/0318_prevent_player_double_booking", "trg_guard_player_double_booking"],
+  ["drizzle/migrations/0586_enforce_no_back_to_back_bookings", "trg_enforce_no_back_to_back_booking"],
+].map(([file, trigger]) => {
+  const made = readFileSync(`${file}.sql`, "utf8").match(new RegExp(`CREATE TRIGGER ${trigger}\\s[^;]*EXECUTE (?:FUNCTION|PROCEDURE) (?:public\\.)?(\\w+)\\(\\);`))!;
+  return { trigger, sql: made[0], check: made[1] };
+});
+
 suite("ending a game that is on (isolated)", () => {
+  let startOnly = "";
   const sql = postgres({ host: "127.0.0.1", port: Number(port), username: "lovable", database: "postgres", max: 1 });
 
   beforeAll(async () => {
@@ -36,7 +51,8 @@ suite("ending a game that is on (isolated)", () => {
       CREATE TABLE bookings(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), club_id uuid, club_member_id uuid, user_id uuid,
         opponent_id uuid, opponent_member_id uuid, court_id integer DEFAULT 1, date date NOT NULL, start_time time NOT NULL,
         end_time time NOT NULL, status text NOT NULL DEFAULT 'active', source text DEFAULT 'squashhub', external_id text, event_id uuid,
-        booking_type text DEFAULT 'match', lights_requested boolean DEFAULT true, light_fee_split text DEFAULT 'booker', no_show_at timestamptz);
+        booking_type text DEFAULT 'match', lights_requested boolean DEFAULT true, light_fee_split text DEFAULT 'booker', no_show_at timestamptz, guest_name text,
+        CONSTRAINT bookings_time_boundaries CHECK (end_time > start_time AND EXTRACT(minute FROM start_time) IN (0, 30) AND EXTRACT(minute FROM end_time) IN (0, 30)));
       CREATE TABLE booking_arrivals(booking_id uuid);
       CREATE TABLE light_sessions(id uuid DEFAULT gen_random_uuid(), booking_id uuid, user_id uuid, status text, started_at timestamptz,
         fee_per_hour numeric, opponent_fee_per_hour numeric);
@@ -51,7 +67,14 @@ suite("ending a game that is on (isolated)", () => {
         INSERT INTO booking_penalties(booking_id, club_member_id, kind, amount) VALUES ((_b).id, (_b).club_member_id, _kind, _amount) $$;`);
     await sql.unsafe(installed("0598_lights_arrival_check_geofence", "_booking_arrival_checked"));
     await sql.unsafe(installed("0638_arrival_no_show_penalty_scope", "_arrival_penalty_applies"));
-    await sql.unsafe(readFileSync("drizzle/migrations/0808_end_game.sql", "utf8"));
+    for (const rule of rules) {
+      await sql.unsafe(`CREATE FUNCTION public.${rule.check}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+        IF current_setting('test.rules', true) = '1' THEN RAISE EXCEPTION 'refused by ${rule.trigger}'; END IF; RETURN NEW; END $$; ${rule.sql}`);
+    }
+    // Twice: running it again must change nothing.
+    for (let i = 0; i < 2; i++) await sql.unsafe(readFileSync("drizzle/migrations/0808_end_game.sql", "utf8"));
+    [{ limit: startOnly }] = await sql`SELECT pg_get_constraintdef(oid) AS limit FROM pg_constraint WHERE conname = 'bookings_time_boundaries'`;
+    await sql.unsafe("ALTER TABLE bookings DROP CONSTRAINT bookings_time_boundaries"); // the games here start at any minute
   });
 
   beforeEach(async () => {
@@ -90,6 +113,23 @@ suite("ending a game that is on (isolated)", () => {
     expect(await end(game)).toMatchObject({ ended: true });
     expect(await row(game)).toEqual({ status: "active", no_show_at: null, lights_requested: false, over: true, lasts: true });
     expect(await end(game)).toEqual({ ended: true, already: true });
+  });
+
+  it("is not stopped by the rules for making a booking, which hold for every other change", async () => {
+    const game = await book(-20, 25);
+    await as(alex);
+    await sql`SELECT set_config('test.rules', '1', false)`;
+    try {
+      expect(await end(game)).toMatchObject({ ended: true });
+      expect(await row(game)).toMatchObject({ status: "active", over: true });
+      for (const { trigger } of rules) {
+        await sql.unsafe(`ALTER TABLE bookings DISABLE TRIGGER USER; ALTER TABLE bookings ENABLE TRIGGER ${trigger}`);
+        await expect(sql`UPDATE bookings SET end_time = end_time + interval '1 minute'`).rejects.toThrow(`refused by ${trigger}`);
+      }
+    } finally { await sql.unsafe("SELECT set_config('test.rules', '', false); ALTER TABLE bookings ENABLE TRIGGER USER"); }
+    // The old limit of whole and half hours holds for the start only.
+    expect(startOnly).toContain("start_time");
+    expect(startOnly).not.toMatch(/minute FROM end_time/i);
   });
 
   it("splits shared lights, and asks nothing of a partner who does not pay", async () => {

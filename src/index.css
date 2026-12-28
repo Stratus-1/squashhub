@@ -1183,8 +1183,8 @@ body:has(.admin-contrast) [role="dialog"] {
 [data-member-day-slot="own"] { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); }
 [data-member-day-slot="own"] small { color: inherit; }
 [data-member-day-slot="closed"] { color: hsl(var(--muted-foreground)); background: repeating-linear-gradient(135deg, hsl(var(--muted)) 0 8px, hsl(var(--background)) 8px 16px); }
-/* Saved here, but not (yet) at GoBook. */
 [data-member-day-slot="ended"] { color: hsl(var(--muted-foreground)); background: none; }
+/* Saved here, but not (yet) at GoBook. */
 [data-member-day-slot][data-sync="pending"] { border-color: hsl(38 92% 50%); }
 [data-member-day-slot][data-sync="failed"] { border-color: hsl(var(--destructive)); }
 @media (hover: hover) { [data-member-day-slot="free"]:hover { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); } }

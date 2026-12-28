@@ -14,6 +14,31 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION public._booking_can_be_ended(public.bookings) FROM PUBLIC, anon, authenticated;
 
+-- The rules for making or moving a booking also run when only its end time changes. They would refuse the partner who
+-- ends the game, or a player who owes money. end_booking_game alone skips them, for its one update. Each trigger keeps
+-- its own definition; a migration that makes one of these again must keep this condition.
+DO $$
+DECLARE t record;
+BEGIN
+  FOR t IN
+    SELECT tgname, pg_get_triggerdef(oid) AS def FROM pg_trigger
+     WHERE tgrelid = 'public.bookings'::regclass AND tgqual IS NULL AND tgname IN (
+       'prevent_booking_participant_overlaps_trigger', 'trg_enforce_no_back_to_back_booking', 'trg_enforce_peak_booking_cap',
+       'trg_guard_player_double_booking', 'trg_guard_scheduled_championship_booking', 'trg_prevent_overlapping_bookings',
+       'zz_enforce_booking_credit_allowance')
+  LOOP
+    EXECUTE format('DROP TRIGGER %I ON public.bookings', t.tgname);
+    EXECUTE replace(t.def, ' FOR EACH ROW EXECUTE ', ' FOR EACH ROW WHEN (COALESCE(current_setting(''app.ending_game'', true), '''') <> ''1'') EXECUTE ');
+  END LOOP;
+
+  -- An old limit let bookings end only on the hour or half hour. Where it still exists, it now holds for the start only.
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.bookings'::regclass AND conname = 'bookings_time_boundaries') THEN
+    ALTER TABLE public.bookings DROP CONSTRAINT bookings_time_boundaries;
+    ALTER TABLE public.bookings ADD CONSTRAINT bookings_time_boundaries
+      CHECK (end_time > start_time AND EXTRACT(minute FROM start_time) IN (0, 30));
+  END IF;
+END $$;
+
 -- Without _confirm it changes nothing and only says what ending the game costs the person asking.
 CREATE OR REPLACE FUNCTION public.end_booking_game(_booking_id uuid, _confirm boolean DEFAULT false)
  RETURNS jsonb
@@ -73,11 +98,13 @@ BEGIN
   END IF;
 
   IF _confirm THEN
+    PERFORM set_config('app.ending_game', '1', true);
     UPDATE public.bookings
        SET end_time = LEAST(b.end_time, GREATEST(b.start_time + interval '1 minute', date_trunc('minute', v_now)::time)),
            lights_requested = false,
            no_show_at = CASE WHEN v_no_show THEN now() ELSE no_show_at END
      WHERE id = b.id;
+    PERFORM set_config('app.ending_game', '', true);
     IF v_penalty > 0 THEN
       PERFORM public._post_booking_penalty(b, 'no_show', v_penalty, 'Game ended before anyone was seen at the club');
     END IF;

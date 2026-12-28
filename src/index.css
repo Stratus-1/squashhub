@@ -1192,6 +1192,8 @@ body:has(.admin-contrast) [role="dialog"] {
 /* The booking form: only its middle scrolls, the title and the buttons stay. */
 .member-pilot-book { display: flex; flex-direction: column; flex: 0 1 auto !important; min-height: 0; }
 .member-pilot-invites:has(> .member-pilot-book) { max-height: 92dvh; }
+/* An association keeps the bar for your lights over every page: it would cover this window's title and cross. */
+body:has(.member-pilot-invites > .member-pilot-book) .live-session-banner { display: none; }
 .member-pilot-book-body { display: grid; gap: 22px; min-height: 0; padding: 20px 18px; overflow-y: auto; overscroll-behavior: contain; line-height: 1.4; }
 .member-pilot-book-body:focus { outline: 0; }
 .member-pilot-book-body p { margin: 0; }

@@ -1149,6 +1149,9 @@ body:has(.admin-contrast) [role="dialog"] {
 [data-member-day-slot] :is(b, small, em) { display: block; }
 [data-member-day-slot] small { color: hsl(var(--muted-foreground)); font-size: .75rem; }
 [data-member-day-slot="free"] { color: hsl(var(--primary)); background: hsl(var(--card)); border-color: hsl(var(--primary) / .55); font-size: .94rem; font-weight: 600; }
+@media (min-width: 768px) {
+  .member-pilot-times-court > [data-member-day-slot="free"] { width: 100%; }
+}
 [data-member-day-slot="own"] { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); }
 [data-member-day-slot="own"] small { color: inherit; }
 [data-member-day-slot="closed"] { color: hsl(var(--muted-foreground)); background: repeating-linear-gradient(135deg, hsl(var(--muted)) 0 8px, hsl(var(--background)) 8px 16px); }

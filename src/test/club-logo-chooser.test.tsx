@@ -67,7 +67,7 @@ it("forgets the chosen file when Cancel in another part puts the old logo back",
 });
 
 it("ignores a picture that finishes loading after Cancel", async () => {
-  let loaded = () => {};
+  let loaded: (value?: void) => void = () => {};
   Image.prototype.decode = () => new Promise((done) => { loaded = done; });
   const { container } = render(<QueryClientProvider client={new QueryClient()}><ClubInfoTab club={{ id: "c1", name: "Test club", logo_url: OLD } as never} clubId="c1" /></QueryClientProvider>);
   fireEvent.click(screen.getByRole("button", { name: "Edit" }));

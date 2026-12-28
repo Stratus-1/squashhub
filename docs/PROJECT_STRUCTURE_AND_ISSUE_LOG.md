@@ -7383,3 +7383,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - No longer shown on Home: knocked-out names and the first-visit "all winners so far" list; fixtures still show both.
 - Applied to `main` by hand for two hunks (context differed from the review branch). Not seen with live data: no running tournament had knockout results on 27 Dec. Android Player: display-only web Home; no native work unless Daniel mirrors Home.
 - PR #40 merged into `riverside-ui` as `33cc048b2` after the full suite passed (5,849 passed, 496 skipped); publication requested.
+
+### 2026-12-28 — PR #41 End game (migration 0808)
+- Reviewed: NOT display-only. New `end_booking_game`; `cancel_booking_checked` and `mobile_booking_cancel_preview` refuse a member's cancel of a started ordinary game (live definitions matched the PR's base exactly apart from that rule); six booking triggers recreated with an `app.ending_game` condition (all still enabled; `prevent_booking_participant_overlaps_trigger` and `bookings_time_boundaries` do not exist live, so those parts did nothing).
+- Checks: 8 isolated PostgreSQL tests (`nix shell nixpkgs#postgresql`, `END_GAME_TEST_PORT`), 49 focused tests, full suite 5,860 passed with one unrelated timing failure in `menu-prefs.test.tsx` that passes alone (3/3). Sweep in `court-lights` compares HH:MM, so a mid-slot end closes the session on the next run.
+- Open for Willem: End-game no-show has no grace wait and charges the booker even when the partner ends it; dormant (no court has `arrival_check_enabled`). Player app has no End game. Not tested with real lights or a live game.
+- Merged into riverside-ui (8a242c2b4), migration applied live, publication requested.

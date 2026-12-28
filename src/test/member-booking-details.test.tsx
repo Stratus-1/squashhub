@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { MemberBookingDetails } from "@/components/MemberBookingDetails";
 
@@ -29,6 +29,26 @@ describe("a booking you tapped on Courts", () => {
     tap("Cancel booking");
     tap("Cancel booking");
     expect(run).toHaveBeenCalledOnce();
+  });
+
+  it("says what a late cancellation costs before the last tap, and waits until that is known", () => {
+    const run = vi.fn();
+    show({ cancel: { label: "Cancel booking", busy: false, run, penalty: "R50.00", note: "It’s peak time." } });
+    tap("Cancel booking");
+    expect(screen.getAllByRole("status")[0]).toHaveTextContent("It’s peak time.Late-cancellation penaltyR50.00");
+    cleanup();
+    show({ cancel: { label: "Cancel booking", busy: false, run, checking: true } });
+    tap("Cancel booking");
+    expect(screen.getByRole("button", { name: "Cancel booking" })).toBeDisabled();
+  });
+
+  it("only ends a game that is on: its lights can move, not be switched off on their own", () => {
+    const endGame = vi.fn();
+    show({ endGame, lights: { text: "On for 18 min", busy: false, transfer: vi.fn() } });
+    expect(screen.queryByRole("button", { name: "Switch off" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Move to another court" })).toBeVisible();
+    tap("End game");
+    expect(endGame).toHaveBeenCalledOnce();
   });
 
   it("stays open while a cancellation is running", () => {

@@ -5,11 +5,14 @@ import { FindMember, type Player } from "@/components/MemberBookingSheet";
 import { WindowMessages } from "@/components/WindowMessages";
 
 /** One of the ways out of a booking: cancelling, or for GoBook clearing it here only. */
-type Cancel = { label: string; busy: boolean; run: () => void; /** What else to know before the last tap. */ note?: string };
+type Cancel = { label: string; busy: boolean; run: () => void; /** What else to know before the last tap. */ note?: string; /** The club's penalty for cancelling now. */ penalty?: string; /** Still looking that up. */ checking?: boolean };
+
+export const Costs = ({ rows }: { rows: [what: string, cost: string][] }) =>
+  <dl className="member-pilot-costs">{rows.map(([what, cost]) => <div key={what}><dt>{what}</dt><dd>{cost}</dd></div>)}</dl>;
 
 /** A booking in the member design. It only shows: who may do what, and doing it, is in Bookings.tsx, the same for every club. */
 export function MemberBookingDetails({
-  title, court, until, who, about, warning, partner, champs, watch, lights, adminLights, share, result, move, cancel, cannotCancel, close,
+  title, court, until, who, about, warning, partner, champs, watch, lights, adminLights, share, result, move, cancel, cannotCancel, endGame, close,
 }: {
   title: string; court: string; until: string;
   /** The players, the event, or why the court is closed. */ who: string;
@@ -18,9 +21,10 @@ export function MemberBookingDetails({
   /** Changing the other player. */ partner?: { word: "partner" | "opponent"; has: boolean; players: Player[]; busy: boolean; save: (id: string | null) => void };
   champs?: { matches: { id: string; name: string }[]; link: (id: string) => void; unlink?: () => void };
   /** Waiting for a court that is taken. */ watch?: { mine: boolean; others: number; busy: boolean; set: (on: boolean) => void };
-  /** Lights this member is paying for now. */ lights?: { text: string; busy: boolean; end: () => void; transfer: () => void };
+  /** Lights this member is paying for now. */ lights?: { text: string; busy: boolean; /** Not while End game does it. */ end?: () => void; transfer: () => void };
   adminLights?: { text: ReactNode; on: boolean; asking: boolean; busy: boolean; ask: (asking: boolean) => void; turn: () => void };
   share?: () => void; result?: () => void; move?: () => void; cancel?: Cancel; cannotCancel?: string | null;
+  /** The member's own game is on: it is ended, not cancelled. */ endGame?: () => void;
   close: () => void;
 }) {
   const [searching, setSearching] = useState(false);
@@ -42,11 +46,14 @@ export function MemberBookingDetails({
           </div>
           {sure ? (
             <div className="member-pilot-book">
-              <div className="member-pilot-book-body"><p role="status">{cancel.note || "The court becomes free for other members."}</p></div>
+              <div className="member-pilot-book-body" role="status">
+                <p>{cancel.checking ? "One moment…" : cancel.note || "The court becomes free for other members."}</p>
+                {cancel.penalty && <Costs rows={[["Late-cancellation penalty", cancel.penalty]]} />}
+              </div>
               <WindowMessages />
               <div className="member-pilot-book-foot">
                 <button type="button" disabled={cancel.busy} onClick={() => setCancelling(false)}>Keep it</button>
-                <button type="button" autoFocus className="is-stop" disabled={cancel.busy} onClick={cancel.run}>{cancel.busy ? "One moment…" : cancel.label}</button>
+                <button type="button" autoFocus className="is-stop" disabled={cancel.busy || cancel.checking} onClick={cancel.run}>{cancel.busy ? "One moment…" : cancel.label}</button>
               </div>
             </div>
           ) : (
@@ -88,7 +95,7 @@ export function MemberBookingDetails({
                     <h3>Your lights are on</h3>
                     <p>{lights.text}</p>
                     <div className="member-pilot-acts">
-                      <button type="button" disabled={lights.busy} onClick={lights.end}>{lights.busy ? "One moment…" : "Switch off"}</button>
+                      {lights.end && <button type="button" disabled={lights.busy} onClick={lights.end}>{lights.busy ? "One moment…" : "Switch off"}</button>}
                       <button type="button" disabled={lights.busy} onClick={lights.transfer}>Move to another court</button>
                     </div>
                   </section>
@@ -117,11 +124,12 @@ export function MemberBookingDetails({
                 )}
               </div>
               <WindowMessages />
-              {(cancel || move || result) && (
+              {(cancel || move || result || endGame) && (
                 <div className="member-pilot-book-foot">
                   {cancel && <button type="button" className={move ? "is-stop-soft" : "is-stop-soft is-wide"} disabled={cancel.busy} onClick={() => setCancelling(true)}>{cancel.label}</button>}
                   {move && <button type="button" className="is-yes" onClick={move}>Move</button>}
                   {result && <button type="button" className="is-yes" onClick={result}>Enter your result</button>}
+                  {endGame && <button type="button" className="is-stop" onClick={endGame}>End game</button>}
                 </div>
               )}
             </div>

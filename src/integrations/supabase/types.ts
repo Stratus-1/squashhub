@@ -3809,12 +3809,14 @@ export type Database = {
           user_id: string | null
           visitor_fee_charged_at: string | null
           _booking_arrival_checked: boolean | null
+          _booking_can_be_ended: boolean | null
           _booking_observation_enabled: boolean | null
           booking_notice_data: Json | null
           mobile_booking_row_payload: Json | null
         }
         ComputedFields:
           | "_booking_arrival_checked"
+          | "_booking_can_be_ended"
           | "_booking_observation_enabled"
           | "booking_notice_data"
           | "mobile_booking_row_payload"
@@ -26134,6 +26136,15 @@ export type Database = {
         }
         Returns: boolean
       }
+      _booking_can_be_ended: {
+        Args: {
+          _b: Omit<
+            Database["public"]["Tables"]["bookings"]["Row"],
+            Database["public"]["Tables"]["bookings"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
       _booking_category_rule: {
         Args: { _member: string }
         Returns: {
@@ -29753,6 +29764,10 @@ export type Database = {
         Returns: Json
       }
       early_payment_bonus_settings: { Args: { _club: string }; Returns: Json }
+      end_booking_game: {
+        Args: { _booking_id: string; _confirm?: boolean }
+        Returns: Json
+      }
       ensure_invite_short_code: { Args: { p_token: string }; Returns: string }
       ensure_office_role_templates: {
         Args: { p_club_id: string }

@@ -5657,6 +5657,13 @@
       "when": 1798469261589,
       "tag": "0807_event_lights_always_automatic",
       "breakpoints": true
+    },
+    {
+      "idx": 808,
+      "version": "7",
+      "when": 1798482379958,
+      "tag": "0808_end_game",
+      "breakpoints": true
     }
   ]
 }

@@ -183,3 +183,11 @@ Sent via Willem's Slack to #squashhub-player-android-public, Slack ok=true, mess
 ## 18. HELD for the next batch — tournament winners on Home (PR #40), 28 December
 - Web/PWA Home only, display only: club members no longer get the "Championship round-up" pop-up. Entrants see "Won yesterday: …" (from 22:00 "Won today") under You're playing in; others one hideable line under At the club. Knocked-out names are no longer listed on Home; fixtures unchanged. Associations keep the pop-up.
 - Android: no API or data change. Only relevant if the Player app mirrors Home or shows its own round-up pop-up: then match this (one line, no pop-up). Not tested natively or with a live tournament.
+
+## 19. HELD for the next batch — End game (PR #41, migration 0808), 28 December
+- LIVE server rule: once an ordinary SquashHub game has started (source `squashhub`, no `external_id`, no `event_id`, `booking_type = match`, not linked to a tournament game), a member can no longer cancel it. `mobile_booking_cancel_preview` answers `canCancel: false` with reason "This game has already started and can no longer be cancelled. End it in SquashHub instead"; `mobile_booking_cancel` raises "This game has already started and can no longer be cancelled. End the game instead" (from `cancel_booking_checked`). Admins / booking managers still cancel. Show the reason; do not treat it as a connection error.
+- New web RPC `end_booking_game(_booking_id, _confirm)` (signed-in booker or partner only): without `_confirm` it returns the cost preview; with it the booking's `end_time` becomes the current minute, the booking stays `active`, `lights_requested` becomes false. There is no `mobile_` wrapper yet: the Player app has no End game. Say if one is wanted.
+- A booking's `end_time` may now be any minute (e.g. 18:17), not only a slot boundary: check the native grid, booked cards and "Past slot" logic cope. The rest of that slot cannot be rebooked; the web shows "Game ended" there.
+- Bluetooth light stop: `terminate` is unchanged; after End game the server closes an open session within about a minute.
+- Dormant: ending before anyone was seen is a no-show (club penalty to the booker, no grace wait) only on courts with arrival checks on; no court has that today.
+- Not tested: real lights, a real game in progress, anything natively.

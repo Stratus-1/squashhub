@@ -75,7 +75,7 @@ export function RiversideMemberHome({
   // Can always be moved or hidden, also when the member plays in nothing now. Hidden, its games go back to Coming up for you.
   const offered: HomeSection[] = [...(bookingsEnabled ? ["courts" as const] : []), ...(data?.playing ? ["playing" as const] : []), "agenda", ...(data && (eventsEnabled || tournamentsEnabled) ? ["club" as const] : []), "account"];
   const { competitions, moved } = data?.playing && homeSections(offered, order).shown.includes("playing")
-    ? playingIn({ rows: agenda, fixtures, matches: tournamentMatches, entered: data.playing.ready ? data.enteredTournaments : [], info: data.matchInfo, memberId, today, data: data.playing })
+    ? playingIn({ rows: agenda, fixtures, matches: tournamentMatches, entered: data.playing.ready ? data.enteredTournaments : [], finished: data.finishedTournaments, info: data.matchInfo, memberId, today, data: data.playing })
     : { competitions: [], moved: new Set<string>() };
   // Still loading: wait with tournament games, so that they don't jump from one part to the other.
   if (data?.playing && (data.loading || !data.playing.ready)) tournaments.rows.forEach((row) => moved.add(row.id));

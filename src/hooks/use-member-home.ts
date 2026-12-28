@@ -7,9 +7,9 @@ import { useTournamentInvites } from "@/hooks/use-tournament-invites";
 import { southernAfricaMinutes, southernAfricaToday, tournamentTakesEntries, type HomeInvitation, type OpenHomeEvent, type OpenHomeTournament } from "@/lib/member-pilot";
 import { ownEventInvitations } from "@/lib/events/dashboard-visibility";
 import { eventAttendanceKey, summariseEventAttendance, type EventAttendanceTarget } from "@/lib/events/attendance-counts";
-import { isCurrentTournament } from "@/lib/tournaments/lifecycle";
+import { isCurrentTournament, isPastTournament } from "@/lib/tournaments/lifecycle";
 import type { ReminderMatch } from "@/lib/tournaments/booking-reminder";
-import type { PlayingInData } from "@/lib/playing-in";
+import { finishedOn, resultsSince, type FinishedTournament, type PlayingInData } from "@/lib/playing-in";
 import { tournamentEntry, type EnteredTournament } from "@/lib/tournaments/member-agenda";
 
 export type Row = Record<string, any>;
@@ -142,6 +142,33 @@ export function useMemberHome({ clubId, memberId, matches, events, tournaments, 
     enabled: tournaments && !!memberId,
   });
 
+  // Tournaments the member was in that ended a few days ago, to see the results.
+  const finishedTournaments = useQuery({
+    queryKey: ["member-home-finished-tournaments", clubId, memberId, today],
+    queryFn: async (): Promise<FinishedTournament[]> => {
+      const since = resultsSince(today);
+      const past = orThrow<OpenHomeTournament[]>(await fromExt("club_champs").select("id, name, status, start_date, end_date")
+        .eq("club_id", clubId).or(`end_date.gte.${since},end_date.is.null`)).filter((champ) => isPastTournament(champ, today));
+      if (!past.length) return [];
+      const champIds = past.map((champ) => champ.id), mine = `club_member_id.eq.${memberId},partner_member_id.eq.${memberId}`;
+      const [registrations, entries, own, last] = await Promise.all([
+        fromExt("club_champs_registrations").select("champ_id, club_member_id, partner_confirmed, status, registration_status, fee_status, confirmed_at, paid_at, fee_paid_cents").in("champ_id", champIds).or(mine).then(orThrow<Row[]>),
+        fromExt("club_champs_entries").select("champ_id").in("champ_id", champIds).or(mine).then(orThrow<Row[]>),
+        fromExt("club_champs_matches").select("champ_id").in("champ_id", champIds)
+          .or(["player_a", "player_b", "partner_a", "partner_b"].map((side) => `${side}_member_id.eq.${memberId}`).join(",")).then(orThrow<Row[]>),
+        fromExt("club_champs_matches").select("champ_id, scheduled_date").in("champ_id", champIds).eq("status", "completed")
+          .gte("scheduled_date", since).lte("scheduled_date", today).order("scheduled_date", { ascending: false }).then(orThrow<Row[]>),
+      ]);
+      const here = (champ: { id: string }) => (row: Row) => row.champ_id === champ.id;
+      return past.flatMap((champ) => {
+        const date = finishedOn(champ, last.find(here(champ))?.scheduled_date, today);
+        const wasIn = own.some(here(champ)) || tournamentEntry(registrations.filter(here(champ)), entries.some(here(champ)), memberId!) === "in";
+        return date && wasIn ? [{ id: champ.id, name: champ.name, date }] : [];
+      });
+    },
+    enabled: tournaments && !!memberId,
+  });
+
   // Not the ones already accepted: those only still have to be paid, and that has its own card.
   const tournamentInvites = useTournamentInvites(tournaments && memberId ? [memberId] : []);
   const league = useLeagueWeekAvailability(leagues);
@@ -163,11 +190,12 @@ export function useMemberHome({ clubId, memberId, matches, events, tournaments, 
     // Someone put straight into the draw has games, but no registration.
     enteredTournaments: (clubTournaments.data || []).filter((champ) => !invitedTournaments.some((entry) => entry.champ_id === champ.id)
       && (champ.entry === "in" || champ.entry === "pending" || (!champ.entry && matches.some((match) => match.champ_id === champ.id)))) as EnteredTournament[],
+    finishedTournaments: finishedTournaments.data || [],
     invitedTournaments,
     /** Every current tournament of the club, also those the member is not in. */
     clubTournaments: clubTournaments.data || [],
     /** Nothing may be called empty before it has loaded. */
-    loading: bookingsLoading || [invitations, openEvents, clubTournaments, tournamentInvites].some((query) => query.isLoading),
+    loading: bookingsLoading || [invitations, openEvents, clubTournaments, finishedTournaments, tournamentInvites].some((query) => query.isLoading),
     failed: [invitations, openEvents, clubTournaments, tournamentInvites].some((query) => query.isError),
     league,
   };

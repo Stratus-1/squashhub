@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { memberAgenda } from "@/lib/member-pilot";
-import { liveElsewhere, playingIn, type LiveGame, type PlayingInData } from "@/lib/playing-in";
+import { finishedOn, liveElsewhere, playingIn, type LiveGame, type PlayingInData } from "@/lib/playing-in";
 import type { ReminderMatch } from "@/lib/tournaments/booking-reminder";
 import type { EnteredTournament } from "@/lib/tournaments/member-agenda";
 
@@ -40,6 +40,17 @@ describe("You're playing in", () => {
     const open = { start_date: "2026-01-20", end_date: null };
     expect(list({ entered: [cup(open)] }).competitions).toEqual([]);
     expect(list({ entered: [cup(open)], matches: [game(null, { play_by: "2027-01-05" })] }).competitions[0]).toMatchObject({ text: "Your next game has no time yet", detail: "Play it by Tue 5 Jan" });
+  });
+
+  it("keeps the results for three days after the end, below what is still to be played", () => {
+    const ended = (end_date: string | null, status = "in_progress", lastGame?: string) => finishedOn({ status, start_date: "2026-12-01", end_date }, lastGame, today);
+    expect(["2026-12-28", "2026-12-27", "2026-12-25", "2026-12-24"].map((date) => ended(date))).toEqual([null, "2026-12-27", "2026-12-25", null]);
+    // Closed on its last day, before it, or without an end date: then the last game counts.
+    expect([ended(today, "completed"), ended("2027-01-20", "completed", "2026-12-26"), ended(null, "completed", "2026-12-26"), ended(null, "completed")]).toEqual([today, "2026-12-26", "2026-12-26", null]);
+    expect(ended("2026-12-27", "cancelled")).toBeNull();
+    const { competitions } = list({ entered: [cup()], finished: [{ id: "old", name: "Old Cup", date: "2026-12-27" }] });
+    expect(competitions.map((one) => [one.name, one.links.at(-1)])).toEqual([["Summer Cup", { label: "Log", to: "/club-champs/cup" }], ["Old Cup", { label: "See the results", to: "/club-champs/old" }]]);
+    expect(competitions[1].text).toBe("Ended Sun 27 Dec");
   });
 
   it("shows a game that is being scored once, the member's own first", () => {

@@ -21,7 +21,7 @@ function OneCompetition({ competition: { name, to, games, text, detail, answer, 
   return (
     <li>
       <h3><Link to={to} onClick={fromTheTop}>{name}</Link></h3>
-      {text && <p><strong>{text}</strong><span>{detail}</span></p>}
+      {text && <p><strong>{text}</strong>{detail && <span>{detail}</span>}</p>}
       {(all ? games : games.slice(0, GAMES)).map((game) => {
         // A league game also carries the answer to "can you play?", which a tap can change.
         const row = game.row && answeredRow(game.row, data), words = <><strong>{game.title}</strong><span>{game.detail}{row?.answer && <>. <b>{row.answer}</b></>}</span></>;

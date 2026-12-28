@@ -1,6 +1,7 @@
 import { addDays, format, parseISO } from "date-fns";
 import { HOME_PLACEHOLDERS, homeHorizon, type MemberAgendaItem } from "@/lib/member-pilot";
 import type { ReminderMatch } from "@/lib/tournaments/booking-reminder";
+import { isCancelledTournament, isPastTournament, type TournamentLike } from "@/lib/tournaments/lifecycle";
 import { tournamentStanding, type EnteredTournament, type MatchInfo } from "@/lib/tournaments/member-agenda";
 import { myFixturesHref } from "@/lib/tournaments/my-fixtures";
 
@@ -26,13 +27,27 @@ export type PlayingInData = {
 const day = (date: string, today: string) => date === today ? "Today" : date === format(addDays(parseISO(today), 1), "yyyy-MM-dd") ? "Tomorrow" : format(parseISO(date), "EEE d MMM");
 const players = (count: number) => count === 1 ? "1 player has entered" : `${count} players have entered`;
 
+/** A tournament the member was in that ended on this day. */
+export type FinishedTournament = { id: string; name: string; date: string };
+/** The first day of which the results still show: three days ago. */
+export const resultsSince = (today: string) => format(addDays(parseISO(today), -3), "yyyy-MM-dd");
+/**
+ * The day a tournament ended, while its results still show, or null. One the organiser closed before its end date, or
+ * without one, ended with its last game: the day it was closed is not kept.
+ */
+export function finishedOn(champ: TournamentLike, lastGame: string | undefined, today: string): string | null {
+  if (!isPastTournament(champ, today) || isCancelledTournament(champ)) return null;
+  const date = champ.end_date && champ.end_date <= today ? champ.end_date : lastGame;
+  return date && date >= resultsSince(today) && date <= today ? date : null;
+}
+
 /**
  * You're playing in: the tournaments and leagues of this member, from two weeks before (`homeHorizon`) until they are
- * over. `moved` are the rows of Coming up for you that show here instead, so nothing shows twice.
+ * over, and a tournament's results three days longer. `moved` are the rows of Coming up for you that show here instead, so nothing shows twice.
  */
-export function playingIn({ rows, fixtures, matches, entered, info, memberId, today, data }: {
+export function playingIn({ rows, fixtures, matches, entered, finished = [], info, memberId, today, data }: {
   rows: MemberAgendaItem[]; fixtures: { id: string; association_id?: string | null; division?: string | null; venue_name?: string | null }[];
-  matches: ReminderMatch[]; entered: EnteredTournament[]; info?: MatchInfo; memberId: string | null; today: string; data: PlayingInData;
+  matches: ReminderMatch[]; entered: EnteredTournament[]; finished?: FinishedTournament[]; info?: MatchInfo; memberId: string | null; today: string; data: PlayingInData;
 }): { competitions: Competition[]; moved: Set<string> } {
   const horizon = homeHorizon(today), moved = new Set<string>();
 
@@ -81,7 +96,12 @@ export function playingIn({ rows, fixtures, matches, entered, info, memberId, to
     else here.games.push({ id: row.id, title: row.title, detail: `${day(row.date, today)}, ${row.time || HOME_PLACEHOLDERS.gameTime}. ${fixture.venue_name || HOME_PLACEHOLDERS.gameVenue}`, to: row.to, row });
   }
 
-  return { competitions: [...tournaments, ...leagues.values()].sort((a, b) => a.first.localeCompare(b.first)), moved };
+  // Last: what is still to be played matters more.
+  const over = finished.map((champ): Competition => ({
+    id: champ.id, name: champ.name, to: `/club-champs/${champ.id}`, games: [], live: [],
+    text: champ.date === today ? "Ended today" : `Ended ${day(champ.date, today)}`, links: [{ label: "See the results", to: `/club-champs/${champ.id}` }],
+  }));
+  return { competitions: [...[...tournaments, ...leagues.values()].sort((a, b) => a.first.localeCompare(b.first)), ...over], moved };
 }
 
 /** For At the club: one line for each tournament with live games that does not show in You're playing in. */

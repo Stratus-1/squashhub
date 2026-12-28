@@ -1,8 +1,8 @@
 # Android Player handover for Daniel: member design and functions, 23 to 28 December 2026
 
-Status: PREPARED 28 Dec 2026, NOT SENT. Sending to #squashhub-player-android-public waits for Willem's OK.
+Status: SENT 28 December 2026 after Willem's approval via Willem's Slack to #squashhub-player-android-public. Slack confirmed ok=true; message timestamp 1798442726.720419. Android implementation and verification await Daniel.
 
-From Willem. Repo `Stratus-1/squashhub`, branch `main`. Everything below is live on the web/PWA at every club (Vercel deployment of `main` confirmed up to merge `23c367be6`). Associations, zones and provincial bodies keep their old screens.
+From Willem. Repo `Stratus-1/squashhub`, branch `main`. Release reference: the reviewed Home/notifications/Courts work was merged into `main`; the previous deployment check confirmed Vercel through `23c367be6`. This send does not constitute a fresh deployment check. The QR addendum below is preview-only, not published. Associations, zones and provincial bodies keep their old screens.
 
 Aim: the Android Player must look and behave like the PWA member screens. Please do not add native-only rules, prices or settings. Reuse the server functions named below, and where the Player service has no route for one, add a thin authenticated route to the same function instead of a second writer.
 
@@ -136,3 +136,16 @@ Tested: one real GoBook booking and immediate cancellation at Durbanville throug
 - Each change was reviewed file by file before merging; the full web test suite passes (5,760 passed, 495 skipped) and the build is clean.
 - Screens were checked on simulated phone and desktop sizes with made-up members.
 - NOT checked: anything in the native Android app, saving of answers with real member accounts for the yearly league question and the Home order, real lights hardware, and whether the Player service already has routes for sections 2 to 5.
+
+
+## 12. Latest court QR parity — preview only, 28 December
+
+The external court QR page now defaults to the same member day summary, day chooser and six-court grid, using the club-local clock. Now view and its one-minute idle return remain available. QR sign-in and booking/change/cancel run in a member-themed window over the courts; confirmations and the latest success/error appear inside that window.
+
+Preserve the special QR contract: member number + last four saved cell digits, court-booking-only session, no persistent login and no access to accounts or payments. Public browsing stays today plus seven days, while the authenticated member's own booking window still decides what they may book. Only public board data is displayed before sign-in; never query private member booking history from the QR screen. No anonymous waiting-list offer, no assumption that the viewer has no bookings.
+
+Reference commit ca2e910ab; src/pages/CourtsDisplay.tsx, src/pages/CourtQrBooking.tsx and src/components/MemberCourtsDay.tsx. Existing QR RPCs, fees, sharing, lights, GoBook eligibility and Bookings.tsx were not changed. This does NOT implement the proposed light-sharing consent change.
+
+Checks: 38 focused web tests; fictional six-court phone/desktop slot selection, court-only sign-in, confirmation/Not now and cancellation feedback passed; build OK. Not tested on native Android, real member bookings, live GoBook or light hardware. Not published yet.
+
+Android action: retain the native member Courts contract in section 6. If Android opens the external QR court link, verify its new window/date/court deep links and back/close behaviour without replacing QR identity with a broader app session. No separate Android QR booking writer or settings.

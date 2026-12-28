@@ -5,7 +5,7 @@ import { addDays, format, isSameDay, startOfDay } from "date-fns";
 import { ChevronLeft, ChevronRight, Mail } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAppOpening } from "@/lib/app-opening";
-import { bookingGridLabel, countFree, type CourtDay, type DayBooking, type FreeSlot, type TakenBlock } from "@/lib/bookings/court-day";
+import { bookingGridLabel, countFree, isClosed, type CourtDay, type DayBooking, type FreeSlot, type TakenBlock } from "@/lib/bookings/court-day";
 import type { SlotWatch } from "@/lib/bookings/slot-watch";
 import { watchForBooking } from "@/lib/bookings/slot-watch";
 import { isPeakSlot, toHHMM, toMin } from "@/lib/peak-hours";
@@ -15,7 +15,6 @@ const NOON = 12 * 60, EVENING = 17 * 60, AFTER_WORK = 18 * 60;
 const dayKey = (day: Date) => format(day, "yyyy-MM-dd");
 const dayTitle = (day: Date, today: Date) =>
   isSameDay(day, today) ? "Today" : isSameDay(day, addDays(today, 1)) ? "Tomorrow" : isSameDay(day, addDays(today, -1)) ? "Yesterday" : format(day, "EEEE");
-export const isClosed = (booking: DayBooking) => !!booking.is_blocked || booking.booking_type === "ops";
 
 /** Minutes since midnight on the chosen day: a day that has passed is all over, one to come has not begun. */
 export function minutesInto(day: Date, now = new Date()): number {
@@ -31,6 +30,8 @@ type Court = { id: number; name: string };
 type Shared = {
   day: Date; club: any; courts: Court[]; courtDays: CourtDay[]; memberId?: string | null;
   onFree: (courtId: number, time: string) => void; onBooking: (booking: DayBooking) => void;
+  /** Set on a day past the club's limit: says when it opens, and no time can be booked. */
+  notOpenYet?: string | null;
 };
 
 /** The member plays in it, whether they booked it or their partner did. */
@@ -61,7 +62,7 @@ function useDaysAhead(clubId: string | undefined, days: Date[]) {
 
 /** The chosen day: your own games, a time to book, where the gaps are, and the days to choose from. */
 export function MemberCourtsTop({
-  day, club, courts, courtDays, memberId, onFree, onBooking, onDay, daysAhead, canGoOn, times, slotMinutes, loading, bookable, champsDays, notice, picker, actions, publicBoard, nowMinutes,
+  day, club, courts, courtDays, memberId, onFree, onBooking, onDay, daysAhead, canGoOn, times, slotMinutes, loading, bookable, champsDays, notice, picker, actions, publicBoard, nowMinutes, notOpenYet,
 }: Shared & {
   onDay: (day: Date) => void; daysAhead: number; canGoOn: boolean; times: string[]; slotMinutes: number; loading: boolean;
   /** False where a free time cannot be booked from this page. */
@@ -133,13 +134,14 @@ export function MemberCourtsTop({
                 : over ? <><p>No more court times today.</p>{canGoOn && <button type="button" className="member-pilot-button primary" onClick={() => onDay(addDays(day, 1))}>See tomorrow</button>}</>
                 : <>
                   <p>{publicBoard ? "Sign in to book or change your own booking." : "You have nothing booked."}</p>
-                  {bookable && next && <button type="button" className="member-pilot-button primary" onClick={() => onFree(next.courtId, next.time)}>
+                  {bookable && !notOpenYet && next && <button type="button" className="member-pilot-button primary" onClick={() => onFree(next.courtId, next.time)}>
                     {playNow ? `Play now, ${courtName(next.courtId)}` : `Book ${next.time}, ${courtName(next.courtId)}`}
                   </button>}
                 </>}
+              {!loading && notOpenYet && <p>{notOpenYet}</p>}
             </div>}
           </div>
-          {courts.length > 0 && !loading && parts.length > 0 && (
+          {courts.length > 0 && !loading && !notOpenYet && parts.length > 0 && (
             <div className="member-pilot-day-parts" role="group" aria-label="Go to a part of the day">
               {parts.map((part) => (
                 <button key={part.name} type="button" onClick={() => jumpTo(part.times[0])}>
@@ -185,7 +187,7 @@ const Name = ({ children }: { children: string }) => {
 
 /** Every time of the day, a column per court. A long game or closing is one block, as tall as it lasts. */
 export function MemberCourtsGrid({
-  day, club, courts, courtDays, memberId, userId, onFree, onBooking, rows, slotMinutes, watches, describe, hint, nowMinutes,
+  day, club, courts, courtDays, memberId, userId, onFree, onBooking, rows, slotMinutes, watches, describe, hint, nowMinutes, notOpenYet,
 }: Shared & {
   userId?: string | null; rows: string[]; slotMinutes: number; watches: SlotWatch[];
   /** What a mouse shows on a booking. */
@@ -239,7 +241,7 @@ export function MemberCourtsGrid({
 
   return (
     <div className="member-pilot-times">
-      {now !== Infinity && <p className="member-pilot-soft-line">{hint ?? "Tap a free time to book it. Tap a taken one, and we can email you if it opens up."}</p>}
+      {now !== Infinity && !notOpenYet && <p className="member-pilot-soft-line">{hint ?? "Tap a free time to book it. Tap a taken one, and we can email you if it opens up."}</p>}
       {starts > opens && <button type="button" className="member-pilot-text-link" onClick={() => setEarlier(!earlier)}>{earlier ? "Hide" : "Show"} earlier today</button>}
       <div className="member-pilot-times-head" ref={head} onScroll={(e) => slide(body.current, e.currentTarget)}>
         <div style={columns}><span>Time</span>{courts.map((court) => <span key={court.id}>{court.name}</span>)}</div>
@@ -257,7 +259,7 @@ export function MemberCourtsGrid({
           </div>
           {courtDays.map((court) => (
             <div key={court.courtId} className="member-pilot-times-court">
-              {[...court.free.filter((slot) => slot.end > Math.max(now, from)), ...court.taken.filter((slot) => slot.end > from)]
+              {[...(notOpenYet ? [] : court.free.filter((slot) => slot.end > Math.max(now, from))), ...court.taken.filter((slot) => slot.end > from)]
                 .sort((a, b) => a.start - b.start)
                 .map((slot) => ("booking" in slot ? block(slot) : (
                   <button key={slot.time} type="button" data-member-day-slot="free" data-testid={`booking-open-slot-${court.courtId}-${slot.time}`} style={at(slot.start, slot.end)}

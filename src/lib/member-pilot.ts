@@ -1,3 +1,5 @@
+import { addDays, format, parseISO } from "date-fns";
+import { isGame } from "@/lib/bookings/court-day";
 import { eventAttendanceText, type EventAttendance } from "@/lib/events/attendance-counts";
 
 export const RIVERSIDE_MEMBER_PILOT_CLUB_ID = "11111111-1111-1111-1111-111111111111";
@@ -45,15 +47,12 @@ const sentence = (...parts: (string | null | undefined | false)[]) => parts.map(
 export const inDateOrder = <T extends { id: string; date: string; time?: string | null }>(rows: T[]): T[] =>
   [...rows].sort((a, b) => a.date.localeCompare(b.date) || String(a.time || "99:99").localeCompare(String(b.time || "99:99")) || a.id.localeCompare(b.id));
 
-/** Bookings and league games in one list, from the dashboard's existing real data. */
+/** The last day Coming up for you looks at. Only a court the member booked and a tournament's one line may be later. */
+export const homeHorizon = (today: string) => format(addDays(parseISO(today), 14), "yyyy-MM-dd");
+
+/** Bookings and league games in one list, from the dashboard's existing real data. An event is listed by its own invitation, never by its courts. */
 export function memberAgenda(bookings: any[] = [], fixtures: any[] = []): MemberAgendaItem[] {
-  const eventDays = new Set<string>();
-  const bookingRows: MemberAgendaItem[] = bookings.filter((booking) => {
-    // An event on four courts is four bookings, but one evening.
-    if (!booking.event_id) return true;
-    const day = `${booking.event_id}:${booking.date}`;
-    return !eventDays.has(day) && !!eventDays.add(day);
-  }).map((booking) => ({
+  const bookingRows: MemberAgendaItem[] = bookings.filter(isGame).map((booking) => ({
     id: `booking-${booking.id}`,
     date: String(booking.date || ""),
     time: clock(booking.start_time),

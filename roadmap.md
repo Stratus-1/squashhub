@@ -854,3 +854,5 @@
 - [x] Casey Daniels (CSIR): changed CSI0125 to next available club number 6001 on owner request; verified unique and audited. Pretoria Boys High School number PBHS20011 unchanged.
 
 - [ ] All-club release (Willem, 28 Dec 2026): integrate outstanding reviewed PRs into main, preserve main fixes, verify and publish; refresh riverside-ui without overwriting work.
+
+- [x] CSIR number-series correction: Piet Pompies 6000 → 3560, Casey Daniels 6001 → 3561; audited and verified, no 6000-series left, next number 3562. Members and other clubs unchanged.

@@ -16,9 +16,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { peopleToAsk } from "@/lib/member-invites";
 import { useMemberContext } from "@/contexts/MemberContext";
 import { EMPTY_PREFS, type MenuPrefs } from "@/lib/menu-order";
-import { inDateOrder, memberAgenda, southernAfricaToday } from "@/lib/member-pilot";
+import { homeHorizon, memberAgenda, southernAfricaToday } from "@/lib/member-pilot";
 import { matchesNeedingBooking, type ReminderMatch } from "@/lib/tournaments/booking-reminder";
-import { isMatchTerminal, isParticipant, isUnscheduled } from "@/lib/tournaments/self-schedule";
+import { isCourtOf, tournamentAgenda } from "@/lib/tournaments/member-agenda";
 
 /**
  * The member Home. Phone first: the rules for the first screen are in MemberHomeNotices.tsx and, for the layout,
@@ -51,17 +51,13 @@ export function RiversideMemberHome({
   onOrder?: (order: MenuPrefs) => Promise<unknown>;
 }) {
   const needCourt = matchesNeedingBooking(tournamentMatches, memberId);
-  const games = inDateOrder([
-    ...memberAgenda([], fixtures.filter((fixture) => !fixture.isTournament)),
-    ...tournamentMatches.filter((match) => isParticipant(match, memberId) && !isMatchTerminal(match) && !isUnscheduled(match) && String(match.scheduled_date) >= southernAfricaToday()).map((match) => {
-      const time = String(match.scheduled_time).slice(0, 5);
-      const { opponent, tournament, court } = data?.matchInfo?.get(match.id) || {};
-      return {
-        id: match.id, date: String(match.scheduled_date), time, title: opponent ? `Tournament game vs ${opponent}` : "Tournament game",
-        subtitle: [time, tournament, court || "Court booking arranged"].filter(Boolean).join(". "), to: match.champ_id ? `/club-champs/${match.champ_id}` : "/tournaments",
-      };
-    }),
-  ]);
+  const today = southernAfricaToday();
+  const tournaments = tournamentAgenda({ matches: tournamentMatches, entered: data?.enteredTournaments || [], info: data?.matchInfo, memberId, today });
+  const agenda = [
+    ...memberAgenda([...bookings, ...(data?.partnerBookings || [])].filter((booking) => !isCourtOf(tournaments.shown, booking)),
+      fixtures.filter((fixture) => !fixture.isTournament && fixture.fixture_date <= homeHorizon(today))),
+    ...tournaments.rows,
+  ];
   const beforeCourts = <>
     {notices}
     {needCourt.length > 0 && <section aria-label="Upcoming game actions">
@@ -77,7 +73,7 @@ export function RiversideMemberHome({
   const { shown } = homeSections(available, order);
   const courts = (before: ReactNode) => courtSlot ? courtSlot(before) : <MemberCourtStage club={club} clubId={clubId} beforeCourts={before} memberId={memberId} />;
   const part = (id: HomeSection) => <Fragment key={id}>
-    {id === "agenda" && <ComingUp rows={[...memberAgenda([...bookings, ...(data?.partnerBookings || [])]), ...games]} data={data} bookingsEnabled={bookingsEnabled} />}
+    {id === "agenda" && <ComingUp rows={agenda} data={data} bookingsEnabled={bookingsEnabled} />}
     {id === "club" && data && <AtTheClub key={memberId} data={data} eventsEnabled={eventsEnabled} />}
     {id === "account" && <section aria-labelledby="member-pilot-account">
       <h2 id="member-pilot-account">Account</h2>

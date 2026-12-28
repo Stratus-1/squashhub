@@ -3,7 +3,8 @@ import { MemberBirthDateField, type MemberBirthDateHandle } from "@/components/M
 import { toTitleCase, formatPhoneNumber, validatePhoneNumber } from "@/lib/input-formatting";
 
 import { SEO } from "@/components/SEO";
-import { PlayerAvatar } from "@/components/PlayerAvatar";
+import { PersonOutline, PlayerAvatar } from "@/components/PlayerAvatar";
+import { isRiversideMemberPilot } from "@/lib/member-pilot";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -561,7 +562,8 @@ export default function Profile() {
                   {displayAvatar ? (
                     <img src={displayAvatar} alt="Profile" className="w-full h-full object-cover" />
                   ) : (
-                    <span className="text-xl font-bold font-heading text-muted-foreground">{initialsFor(name)}</span>
+                    isRiversideMemberPilot(clubData?.club) ? <PersonOutline gender={gender} className="w-3/5 h-3/5 text-muted-foreground" />
+                      : <span className="text-xl font-bold font-heading text-muted-foreground">{initialsFor(name)}</span>
                   )}
                   {uploading && (
                     <div className="absolute inset-0 rounded-full bg-background/60 flex items-center justify-center">
@@ -823,7 +825,7 @@ function ViewMode({
       <Card className="border-border/60">
         <CardContent className="p-4 flex items-start gap-4">
           <div className="shrink-0">
-            <PlayerAvatar initials={initialsFor(profile.name)} rank={rank} avatarUrl={profile.avatar_url || null} size="lg" />
+            <PlayerAvatar initials={initialsFor(profile.name)} gender={isRiversideMemberPilot(club?.club) ? clubMember?.gender ?? null : undefined} rank={rank} avatarUrl={profile.avatar_url || null} size="lg" />
           </div>
           <div className="min-w-0 flex-1 space-y-0.5">
             <p className="text-base font-semibold font-heading truncate">{profile.name || "—"}</p>

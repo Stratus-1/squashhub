@@ -20,6 +20,7 @@ import { useProfile } from "@/hooks/use-data";
 import { useMyClub, useMyClubMember } from "@/hooks/use-club";
 import { fromExt } from "@/lib/supabase-ext";
 import { MemberAccountMenu } from "@/components/MemberAccountMenu";
+import { isRiversideMemberPilot } from "@/lib/member-pilot";
 import { MemberPilotTopBarSlot } from "@/components/MemberPilotTopNav";
 import { TenantSwitcher } from "@/components/TenantSwitcher";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -133,7 +134,7 @@ export function PageHeader({
   // The member Home has one top row and nothing below it: notifications, then everything about you in one menu.
   const me = user && <div className="member-pilot-me">{showNotifications && <NotificationsDropdown />}
     <MemberAccountMenu
-      name={playerName} initials={initials} memberNumber={activeMember?.club_member_number}
+      name={playerName} gender={activeMember?.gender ?? null} memberNumber={activeMember?.club_member_number}
       // Switched to a family member: never your own picture or membership under their name.
       avatarUrl={isSwitched ? switchedMember?.avatar_url : avatarUrl} membership={isSwitched ? undefined : myClubMember?.fee_category?.name}
       club={clubData?.club} memberId={activeMember?.id ?? null} withTheme={oneRow === "phone"}
@@ -228,7 +229,7 @@ export function PageHeader({
                   className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-ring flex items-center gap-1.5 shrink-0"
                   aria-label="Account menu"
                 >
-                  <PlayerAvatar initials={initials} avatarUrl={avatarUrl} size="sm" />
+                  <PlayerAvatar initials={initials} gender={isRiversideMemberPilot(clubData?.club) ? activeMember?.gender ?? null : undefined} avatarUrl={avatarUrl} size="sm" />
                   <span className="hidden md:inline text-xs font-medium text-muted-foreground max-w-[120px] truncate">
                     {playerName}
                   </span>

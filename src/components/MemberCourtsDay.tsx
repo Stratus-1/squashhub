@@ -62,7 +62,7 @@ function useDaysAhead(clubId: string | undefined, days: Date[]) {
 
 /** The chosen day: your own games, a time to book, where the gaps are, and the days to choose from. */
 export function MemberCourtsTop({
-  day, club, courts, courtDays, memberId, onFree, onBooking, onDay, daysAhead, canGoOn, times, slotMinutes, loading, bookable, champsDays, notice, picker, actions, notOpenYet,
+  day, club, courts, courtDays, memberId, onFree, onBooking, onDay, daysAhead, canGoOn, times, slotMinutes, loading, bookable, champsDays, notice, picker, actions, publicBoard, nowMinutes, notOpenYet,
 }: Shared & {
   onDay: (day: Date) => void; daysAhead: number; canGoOn: boolean; times: string[]; slotMinutes: number; loading: boolean;
   /** False where a free time cannot be booked from this page. */
@@ -70,9 +70,11 @@ export function MemberCourtsTop({
   /** Days on which only the championship's reserved times can be booked. */
   champsDays: string[];
   notice?: ReactNode; picker?: ReactNode; actions?: ReactNode;
+  /** Anonymous QR board: no claim about this viewer’s own bookings. */ publicBoard?: boolean;
+  /** Public board supplies the club-local clock. */ nowMinutes?: number;
 }) {
   const today = startOfDay(new Date());
-  const now = minutesInto(day);
+  const now = nowMinutes ?? minutesInto(day);
   const days = Array.from({ length: daysAhead }, (_, offset) => addDays(today, offset));
   const bookingsOn = useDaysAhead(club?.id, days);
   const courtIds = courts.map((court) => court.id);
@@ -113,7 +115,7 @@ export function MemberCourtsTop({
             <div className="member-pilot-day-title">
               <h1><span>{format(day, "EEEE d MMMM")}</span>{dayTitle(day, today)}</h1>
               <div className="member-pilot-day-arrows">
-                <button type="button" aria-label="Day before" onClick={() => onDay(addDays(day, -1))}><ChevronLeft /></button>
+                <button type="button" aria-label="Day before" disabled={publicBoard && day <= today} onClick={() => onDay(addDays(day, -1))}><ChevronLeft /></button>
                 <button type="button" aria-label="Day after" disabled={!canGoOn} onClick={() => onDay(addDays(day, 1))}><ChevronRight /></button>
               </div>
             </div>
@@ -131,7 +133,7 @@ export function MemberCourtsTop({
                 })}</ul>
                 : over ? <><p>No more court times today.</p>{canGoOn && <button type="button" className="member-pilot-button primary" onClick={() => onDay(addDays(day, 1))}>See tomorrow</button>}</>
                 : <>
-                  <p>You have nothing booked.</p>
+                  <p>{publicBoard ? "Sign in to book or change your own booking." : "You have nothing booked."}</p>
                   {bookable && !notOpenYet && next && <button type="button" className="member-pilot-button primary" onClick={() => onFree(next.courtId, next.time)}>
                     {playNow ? `Play now, ${courtName(next.courtId)}` : `Book ${next.time}, ${courtName(next.courtId)}`}
                   </button>}
@@ -185,15 +187,16 @@ const Name = ({ children }: { children: string }) => {
 
 /** Every time of the day, a column per court. A long game or closing is one block, as tall as it lasts. */
 export function MemberCourtsGrid({
-  day, club, courts, courtDays, memberId, userId, onFree, onBooking, rows, slotMinutes, watches, describe, notOpenYet,
+  day, club, courts, courtDays, memberId, userId, onFree, onBooking, rows, slotMinutes, watches, describe, hint, nowMinutes, notOpenYet,
 }: Shared & {
   userId?: string | null; rows: string[]; slotMinutes: number; watches: SlotWatch[];
   /** What a mouse shows on a booking. */
   describe: (booking: DayBooking) => string;
+  /** Public QR boards do not offer the signed-in waiting list. */ hint?: string; nowMinutes?: number;
 }) {
   const [earlier, setEarlier] = useState(false);
   const head = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null);
-  const shown = dayKey(day), now = minutesInto(day), opening = useAppOpening();
+  const shown = dayKey(day), now = nowMinutes ?? minutesInto(day), opening = useAppOpening();
   useEffect(() => setEarlier(false), [shown, opening]); // never remembered
   const all = courtDays.flatMap((court) => [...court.free, ...court.taken]);
   const opens = Math.min(...all.map((slot) => slot.start)), closes = Math.max(...all.map((slot) => slot.end));
@@ -238,7 +241,7 @@ export function MemberCourtsGrid({
 
   return (
     <div className="member-pilot-times">
-      {now !== Infinity && !notOpenYet && <p className="member-pilot-soft-line">Tap a free time to book it. Tap a taken one, and we can email you if it opens up.</p>}
+      {now !== Infinity && !notOpenYet && <p className="member-pilot-soft-line">{hint ?? "Tap a free time to book it. Tap a taken one, and we can email you if it opens up."}</p>}
       {starts > opens && <button type="button" className="member-pilot-text-link" onClick={() => setEarlier(!earlier)}>{earlier ? "Hide" : "Show"} earlier today</button>}
       <div className="member-pilot-times-head" ref={head} onScroll={(e) => slide(body.current, e.currentTarget)}>
         <div style={columns}><span>Time</span>{courts.map((court) => <span key={court.id}>{court.name}</span>)}</div>

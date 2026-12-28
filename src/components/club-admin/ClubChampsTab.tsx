@@ -1129,6 +1129,7 @@ export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = nu
     const champ = (existingChamps as any[]).find((c: any) => c.id === id);
     if (!champ || !tournamentExtras?.[champ.id]) return; // setup details must be loaded first
     try { window.sessionStorage.removeItem("champs.openSetup"); } catch { /* ignore */ }
+    if (onManageBeta && tournamentExtras[champ.id].beta_lifecycle) return; // a Step-by-Step tournament never opens in the older setup
     void loadChampForEdit(champ);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [champIdsKey, tournamentExtras]);
@@ -11158,7 +11159,8 @@ export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = nu
                       </Button>
                       <Button variant="outline" size="sm" className="w-full justify-center sm:w-auto" data-testid={`manage-${c.id}`} onClick={() => {
                         // Step-by-Step tournaments reopen their own management; Diamond and legacy events keep the existing setup.
-                        if (onManageBeta && tournamentExtras?.[c.id]?.beta_lifecycle) onManageBeta(c.id);
+                        // Setup details not loaded yet: let the Step-by-Step management decide from the server (it hands older setups back here), never guess "older".
+                        if (onManageBeta && (!tournamentExtras?.[c.id] || tournamentExtras[c.id].beta_lifecycle)) onManageBeta(c.id);
                         else loadChampForEdit(c);
                       }}>
                         <Pencil className="w-4 h-4 mr-1" /> Manage

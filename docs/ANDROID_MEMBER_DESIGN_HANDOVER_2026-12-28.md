@@ -1,0 +1,151 @@
+# Android Player handover for Daniel: member design and functions, 23 to 28 December 2026
+
+Status: SENT 28 December 2026 after Willem's approval via Willem's Slack to #squashhub-player-android-public. Slack confirmed ok=true; message timestamp 1798442726.720419. Android implementation and verification await Daniel.
+
+From Willem. Repo `Stratus-1/squashhub`, branch `main`. Release reference: the reviewed Home/notifications/Courts work was merged into `main`; the previous deployment check confirmed Vercel through `23c367be6`. This send does not constitute a fresh deployment check. The QR addendum below is preview-only, not published. Associations, zones and provincial bodies keep their old screens.
+
+Aim: the Android Player must look and behave like the PWA member screens. Please do not add native-only rules, prices or settings. Reuse the server functions named below, and where the Player service has no route for one, add a thin authenticated route to the same function instead of a second writer.
+
+Please reply per item: done / not applicable / question.
+
+---
+
+## 0. What did NOT change (do not rebuild)
+
+- Booking rules, limits, peak rules, fees, light charging, GoBook, door and device rules, permissions, payments.
+- Menu item names. Every name stays exactly as in the existing app (e.g. Tournaments, never Club champs). No shortcut or function may be dropped or hidden.
+- No database changes came with the design work (PRs #21 to #30). The only server changes in this period are in sections 8 and 9.
+
+## 1. Look and feel (reference: `src/index.css` block `.member-pilot`, `src/lib/club-theme.ts`)
+
+- Dark is the default for every member; light is the member's own choice and is remembered.
+- SquashHub colours (HSL): navy `223 74% 12%`, raised navy `219 55% 19%`, ivory `42 50% 97%`, soft `207 22% 80%`, pink (attention) `342 75% 57%`, amber (the Yes / main action) `44 91% 58%`. No green in the SquashHub theme.
+- Club colours: a club may have its own colours, colour only, never layout or rules. Today Uitsig has a green theme and every other club uses SquashHub's. Read the values from `CLUB_THEMES` in `src/lib/club-theme.ts`; do not hardcode a second copy.
+- Phone first: over 90% of use is members on phones. Compact text, nothing cut off by the bottom bar.
+- Buttons: amber = yes / go on; soft red = stop / cancel; plain = back / leave it.
+
+## 2. Member Home (reference: `src/components/RiversideMemberHome.tsx`, `MemberHomeOrder.tsx`, `MemberHomeNotices.tsx`, `MemberHomeLists.tsx`)
+
+Order from the top:
+1. Date and time, and how many courts are open.
+2. Club controls (doors, geyser and so on), equal-sized buttons, always visible to those who may use them. Existing location and PIN rules unchanged.
+3. Notices: at most TWO short notices above the courts. Each is one title plus one line, and can be hidden with one tap. The rest wait in one closed line below the courts. No cards or banners over the page.
+4. Four parts the member can reorder or hide: **Court bookings**, **Coming up for you**, **At the club**, **Account**. A part the club does not use is left out. At least one part always shows.
+
+Details:
+- Courts on Home: two courts per phone row (Willem's decision, 27 Dec). Court squares size themselves for 3 to 8 courts.
+- "Change home order" sits at the bottom of Home. The order is saved per login in `user_menu_preferences` under the key `member-home` (display only). Android should read and write the same record so a member's order is the same on both.
+- Coming up for you and At the club only INFORM: what is on and what the member answered. They have no Yes/No buttons. A tap on a row opens the place where the answer can be changed. Event rows show how many were invited and how many confirmed for that day.
+- Help & support is under More, not a floating bubble.
+- Club Admin shows in the menu only for members who really have Club Admin access. On desktop, More is the last menu item.
+
+## 3. One pop-up for every question (reference: `MemberInvitePopup.tsx`, `FamilyQuestions.tsx`, `src/lib/member-invites.ts`, `src/hooks/use-person-questions.ts`)
+
+Rule: in the member design only a QUESTION may pop up. Messages never pop up; they go to the bell.
+
+- The pop-up shows at every opening of the app until each question has a Yes or a No. Closing it ("Answer later") only postpones.
+- Questions collected in the one pop-up:
+  - Event invitation: Yes / No per event day. Read `my_event_invitations`, answer with `my_event_invitation_reply`. A repeating event asks again for each date, from four days before.
+  - Tournament invitation: button **Enter here**, which opens the member's entry link (`/club-champs/<tournament id>` or the personal invite link). Shown only while entries are open and the entry is not confirmed.
+  - League, this week and next week: "can you play?" Yes / No, one question per week. Saved with `respond_league_week_availability`.
+  - Yearly league interest, from 1 January: "Would you like to play league in <year>?" Yes / No. Saved with `set_league_interest(_club_member_id, _interested)`. It records interest only: no team placement, league number or fee. Due state comes from the member's league status (`interest_confirmation_due`, `interest_season`).
+- A question is left out when the club does not use that module, when the member is a pending applicant, or when a suspension blocks that area.
+- Family on one login: every person on the login gets their questions in the SAME pop-up, each with the person's first name on it, and each answer is saved for that person's member ID. The selected person comes first. Nobody is asked on behalf of someone who has a login of their own, and an administrator viewing another member answers for nobody (buttons visible but disabled).
+- The only other pop-up left is a doubles partner request.
+- Once an event day is confirmed, show "You have confirmed" with Withdraw, not Confirm again (unchanged from 21 Dec).
+
+## 4. The bell (reference: `MemberNotifications.tsx`, `QuestionRows.tsx`, `src/lib/notification-actions.ts`)
+
+- The bell opens one panel: every open question first (also the postponed ones, with the same Yes/No as the pop-up), then the messages.
+- A message that asks the same thing as a question above it is not shown twice.
+- The dot stays until everything is read AND answered.
+- A raw web address is never shown as text in a message: a link becomes a button. The tournament invitation button says **Enter here**, not View.
+- Known small gap: the unread count can be off for some older invitations.
+- Push permission is asked once as a Home notice row, never as a card over the page.
+
+## 5. "Complete your profile" reminder (reference: `ProfileCompletionMeter.tsx`)
+
+- Ask only for what the member can fix in the profile form: name, mobile number, gender group. Say which one is missing ("Missing: mobile number").
+- Read name and mobile from the member record (`club_members`), with the login profile only as a fallback, the same as the form.
+- Do NOT ask for member number or fee category (the club sets those), address or ID number.
+- Where the club requires face enrolment and nothing else is missing, the reminder becomes "Enrol your face. Needed for court access".
+- It disappears once saved. Date of birth keeps its own separate prompt.
+
+## 6. Courts page (reference: `MemberCourtsDay.tsx`, `MemberBookingSheet.tsx`, `MemberBookingDetails.tsx`, `src/lib/bookings/court-day.ts`, `WindowMessages.tsx`)
+
+Look only. Who may book, limits, fees, lights and GoBook are unchanged and stay with the existing server functions.
+
+Day view:
+- Day tabs for as many days ahead as the club's booking window. Titles: Today, Tomorrow, then the weekday.
+- Top of the page: your own games that day, where the free times are, and the day chooser.
+- All courts side by side in ONE row that fits a phone, also with six courts. The whole day scrolls down.
+- Two bookings on one court that overlap stand beside each other, never one hiding the other.
+- Names on a block: an event, league or tournament shows its own name ("Thursday Socials – Event", "2nd League R1 · A vs B"), never the person who created it; an ordinary game shows the two players. Court names as the club calls them. No end time on the booked card.
+- A championship evening hold shows only where no game has taken its place.
+- An envelope on a taken slot means players are waiting for it (count only, never names).
+- A link to one court and time carries `?date=…&court=…&time=…` and opens that day.
+
+Booking window (tap a free time):
+- Heading: the time; under it "<Court>, until <end>" and ", peak time" when it applies. "Booking as <name>" when several people share the login.
+- "Booking for" (only for those allowed to book for others): "Their account pays, and their own booking limits apply."
+- "How long?": the lengths the club offers; a longer one that does not fit says why.
+- "Who are you playing?": Decide later (hidden where the club requires a partner) / up to three people last played with / Another member (search by name or surname) / Visitor (name, with the visitor fee line).
+- "Who pays for the lights?" (only with a member partner and a light fee): **Half each** / **I'll pay**.
+- "Messages": the confirmation and reminder choices of section 8, closed by default, with the price beside it when the member pays.
+- Lights line: "Lights: about R… from your account. You only pay for the minutes used." For a slot already in progress it says "up to", because the fee is pro-rata for the minutes left, not the full slot. The outside court link (QR) says the same.
+- Buttons: Back, and amber "Book <Court>".
+
+Booking details window (tap a booking):
+- Who plays or what the event is, the kind of game, who booked it.
+- Actions as the member is allowed: Add / Change / Remove partner, Share, "Yes, email me when it opens" (waiting for a taken court), Switch off lights / Move to another court (own lights), administrator's Switch on / off lights, link or unlink a Club Champs match, Enter your result, Move, Cancel.
+- Cancel asks once more inside the same window: "Keep it" or the red cancel button, with the note of what happens.
+- What happened, or why not, is said INSIDE the open window beside the button, not as a message over the page. Only the newest message shows.
+
+Tested: one real GoBook booking and immediate cancellation at Durbanville through these windows worked. Not tested: Android, real lights hardware and fees, legacy GoBook website mode.
+
+## 7. Landing, sign-in and wording
+
+- Club landing and sign-in are compact on a phone: navy sign-in, squash background kept, no NSA league promotion.
+- Nobody signs in from the main SquashHub page: the button says **Login** and takes the person to find their club (or register an international club). Only SquashHub/association administrators keep a sign-in there.
+- Landing: OFFICE BEARERS and SCAN CODES are the same closed dropdowns as Fees and Rules; **Log in / register** and **Sign up as a new member** are amber; the SquashHub logo sits beside "Powered by".
+- Wording: the member account receipt is called **Top-up**. (Admin screens: Member Billing is now Member Transactions.)
+- Event on the court grid: "Event name – Event", never with the club name in front.
+
+## 8. Booking message choices (held since 23 Dec; server live, migrations 0786 to 0789)
+
+- Normal and outside-link bookings offer separate ticks for **confirmation** and **reminder**: in-app, email, SMS, WhatsApp.
+- Email and in-app are free. For SMS and WhatsApp the CLUB chooses whether the club or the member pays.
+- Where the member pays: show the price, the booking holder pays for both players' messages at the club's rate, even if his account goes negative. A paid channel needs an explicit tick. A message charge never blocks the booking. A failed send is not charged, and a repeated job cannot charge twice.
+- Hide both choices for a booking now or within the next three court slots (use the club's slot interval), and send explicit empty choices then.
+- Android: read the club's options and rates from the server; never hardcode prices or debit the account from the app. `mobile_booking_create` has NO message-choice parameter yet, so today's Player bookings keep the old default messages and are not charged to the member. Let us agree an additive parameter before you forward choices.
+- Not tested: real provider sends, real debits, delayed reminders, the native app.
+
+## 9. Server changes that need no native work (for your information)
+
+- Office bearers: choosing a Chairman, Secretary, Manager and so on in club setup now gives that person the permission role set for the office, and removes it when they leave office; hand-given permissions are kept (migrations 0801 to 0803). The Player app should simply follow the permissions the server returns.
+- Tournament setup, fees and member finance fixes (0791 to 0800) are admin/web only.
+
+## 10. Open points, not built, please do not act yet
+
+- **"split" versus "shared" light fee.** The Player app's booking functions and the court QR function save a shared booking as `split`; the website saves `shared`, and only `shared` is halved when the lights are charged. So a Player-app "shared" booking leaves the booker paying everything. Checked against the live functions, not on a device. Nothing has been changed. Please confirm what the app sends, so we fix it in one place.
+- Proposal under discussion (Willem has not approved it): the other player must say Yes before half the light fee goes on his account. If approved, the Player app will need to ask the same question. Events stay as they are.
+- Still waiting for your answer on: Cloudflare Turnstile in place of reCAPTCHA, and the report of a possibly public Android signing key and member details (sent 24 Dec).
+
+## 11. Checked and not checked
+
+- Each change was reviewed file by file before merging; the full web test suite passes (5,760 passed, 495 skipped) and the build is clean.
+- Screens were checked on simulated phone and desktop sizes with made-up members.
+- NOT checked: anything in the native Android app, saving of answers with real member accounts for the yearly league question and the Home order, real lights hardware, and whether the Player service already has routes for sections 2 to 5.
+
+
+## 12. Latest court QR parity — preview only, 28 December
+
+The external court QR page now defaults to the same member day summary, day chooser and six-court grid, using the club-local clock. Now view and its one-minute idle return remain available. QR sign-in and booking/change/cancel run in a member-themed window over the courts; confirmations and the latest success/error appear inside that window.
+
+Preserve the special QR contract: member number + last four saved cell digits, court-booking-only session, no persistent login and no access to accounts or payments. Public browsing stays today plus seven days, while the authenticated member's own booking window still decides what they may book. Only public board data is displayed before sign-in; never query private member booking history from the QR screen. No anonymous waiting-list offer, no assumption that the viewer has no bookings.
+
+Reference commit ca2e910ab; src/pages/CourtsDisplay.tsx, src/pages/CourtQrBooking.tsx and src/components/MemberCourtsDay.tsx. Existing QR RPCs, fees, sharing, lights, GoBook eligibility and Bookings.tsx were not changed. This does NOT implement the proposed light-sharing consent change.
+
+Checks: 38 focused web tests; fictional six-court phone/desktop slot selection, court-only sign-in, confirmation/Not now and cancellation feedback passed; build OK. Not tested on native Android, real member bookings, live GoBook or light hardware. Not published yet.
+
+Android action: retain the native member Courts contract in section 6. If Android opens the external QR court link, verify its new window/date/court deep links and back/close behaviour without replacing QR identity with a broader app session. No separate Android QR booking writer or settings.

@@ -10,10 +10,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { BookingMessageChoices } from "@/components/BookingMessageChoices";
 import { courtSlotMinutes, isQuickBooking, quickBookingChoices, type MessageChoices, type MessageOptions } from "@/lib/bookings/message-choices";
 import { closedDayReason, counterBookingDates, openCourtSlots, type CounterDay } from "@/lib/bookings/counter-bookings";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import CourtsDisplay from "./CourtsDisplay";
+import { MemberCourtsGrid } from "@/components/MemberCourtsDay";
+import { courtDay, type DayBooking } from "@/lib/bookings/court-day";
+import { toMin, toHHMM } from "@/lib/peak-hours";
 import { isSlotInProgress } from "@/lib/bookings/light-fee-display";
 
 type Session = { token: string; name: string; hasLogin: boolean; daysAhead: number; today: string };
@@ -73,7 +77,7 @@ function SignIn({ displayToken, onDone }: { displayToken: string; onDone: (s: Se
     } finally { setBusy(false); }
   }
   return (
-    <form onSubmit={submit} className="space-y-3 lg:mx-auto lg:max-w-xl">
+    <form onSubmit={submit} className="court-qr-sign-in space-y-3 lg:mx-auto lg:max-w-xl">
       <div role="group" aria-label="Sign-in details" className="space-y-4 rounded-xl border border-border bg-card p-4 lg:space-y-2 lg:p-3">
         <div className="grid grid-cols-[80px_1fr] items-center gap-2 lg:grid-cols-[112px_80px_1fr]">
           <Label htmlFor="court-qr-number" className="col-span-2 lg:col-span-1 lg:whitespace-nowrap">Member number</Label>
@@ -128,7 +132,7 @@ type QrDay = CounterDay & { rules?: { soloAllowed: boolean }; account?: { balanc
 type Ask = { title: string; body: string; confirm: string; run: () => Promise<void> };
 const RETURN_SECONDS = 5;
 
-function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBooked }: { session: Session; picked: Picked | null; manageTime: string | null; targetDate: string | null; onSignOut: () => void; onBooked: () => void }) {
+function BookingPanel({ displayToken, session, picked, manageTime, targetDate, onSignOut, onBooked }: { displayToken: string; session: Session; picked: Picked | null; manageTime: string | null; targetDate: string | null; onSignOut: () => void; onBooked: () => void }) {
   const qc = useQueryClient();
   const token = session.token;
   const dates = counterBookingDates(session.today, session.daysAhead);
@@ -147,6 +151,8 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
   const messageOptions = useQuery({ queryKey: ["court-qr-message-options", token], queryFn: async () => { const { data, error } = await rpcExt("booking_message_options", { _club: null, _qr_token: token }); if (error) throw error; return data as MessageOptions; }, retry: false });
   const pickPartner = (member: Partner) => { setPartner(member); setShareLightFees(true); };
   const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<{ error: boolean; text: string } | null>(null);
+  const notify = (text: string, error = false) => setFeedback({ text, error });
   // On-page confirmation: a browser pop-up can be blocked silently, leaving the member thinking he booked.
   const [ask, setAsk] = useState<Ask | null>(null);
   const [changing, setChanging] = useState<Upcoming | null>(null);
@@ -186,6 +192,16 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
     queryFn: async () => { const { data, error } = await rpcExt("court_qr_booking_day", { _token: token, _date: date }); if (error) throw error; return data as QrDay; },
     enabled: !!date,
   });
+  // Labels come only from the same public board already visible behind this window.
+  const board = useQuery({
+    queryKey: ["courts-display", displayToken, date],
+    queryFn: async () => {
+      const { data, error } = await rpcExt("court_display_board", { _token: displayToken, _date: date });
+      if (error) throw error;
+      return data as { club: object; bookings: Array<{ court_id: number; start: string; end: string; label: string }> } | null;
+    },
+    enabled: !!date,
+  });
   const slotMinutes = courtSlotMinutes((day.data?.courts ?? []).flatMap(c => (c.slots ?? []).map(s => s.startTime)));
   const startedSlotExplanation = "This slot has already started. Light fees are pro rata for the minutes used, based on the normal per-slot rate.";
   const pickedSlotStarted = !!picked && isSlotInProgress(date, picked.time, slotMinutes, displayNow);
@@ -209,10 +225,10 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
         try {
           await courtChange.mutateAsync({ bookingId: b.id, courtId: court.id, fromCourt });
           setChanging(null);
-          toast.success(`Booking changed to ${court.name}. Time unchanged.`);
+          notify(`Booking changed to ${court.name}. Time unchanged.`);
           await refresh();
         } catch (e: unknown) {
-          if (!expired(e)) toast.error(errorMessage(e) || "Court change failed. Your original booking is unchanged.");
+          if (!expired(e)) notify(errorMessage(e) || "Court change failed. Your original booking is unchanged.", true);
           await refresh();
         } finally { setBusy(false); }
       },
@@ -222,7 +238,7 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
   function book(courtId: number, courtName: string, time: string) {
     if (busy) return;
     if (!partner && day.data?.rules?.soloAllowed === false) {
-      toast.error("Select a partner. Your club does not allow solo bookings for your membership type.");
+      notify("Select a partner. Your club does not allow solo bookings for your membership type.", true);
       return;
     }
     const who = partner ? ` with ${partner.display_name}` : "";
@@ -245,7 +261,7 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
           await refresh();
           setLeft(RETURN_SECONDS);
           setDone(`${courtName}, ${dayLabel(bookDate)} at ${time}${who}`);
-        } catch (e: unknown) { if (!expired(e)) toast.error(errorMessage(e) || "Could not make the booking"); }
+        } catch (e: unknown) { if (!expired(e)) notify(errorMessage(e) || "Could not make the booking", true); }
         finally { setBusy(false); }
       },
     });
@@ -263,9 +279,9 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
         try {
           const { error } = await rpcExt("court_qr_booking_cancel", { _token: token, _booking_id: b.id });
           if (error) throw error;
-          toast.success("Booking cancelled");
+          notify("Booking cancelled");
           await refresh();
-        } catch (e: unknown) { if (!expired(e)) toast.error(errorMessage(e) || "Could not cancel the booking"); }
+        } catch (e: unknown) { if (!expired(e)) notify(errorMessage(e) || "Could not cancel the booking", true); }
         finally { setBusy(false); }
       },
     });
@@ -282,6 +298,27 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
   const sessionGone = [upcoming.error, day.error, changes.error].some((e) => /sign in again/i.test(errorMessage(e) || ""));
   useEffect(() => { if (sessionGone) onSignOut(); }, [sessionGone, onSignOut]);
 
+  const scheduleCourts = (day.data?.courts ?? []).map(c => ({ id: Number(c.courtId), name: day.data?.courtNames?.[String(c.courtId)] || `Court ${c.courtId}` }));
+  const scheduleRows = [...new Set((day.data?.courts ?? []).flatMap(c => (c.slots ?? []).map(slot => slot.startTime)))].sort();
+  const scheduleBookings: DayBooking[] = (day.data?.courts ?? []).flatMap(c => (c.slots ?? []).filter(slot => !slot.available).map(slot => {
+    const publicBooking = board.data?.bookings?.find(b => b.court_id === Number(c.courtId) && toMin(b.start) < toMin(slot.startTime) + slotMinutes && toMin(b.end) > toMin(slot.startTime));
+    return { id: `unavailable-${c.courtId}-${slot.startTime}`, court_id: Number(c.courtId), start_time: slot.startTime,
+      end_time: toHHMM(toMin(slot.startTime) + slotMinutes), player_name: publicBooking?.label,
+      is_blocked: !publicBooking, block_reason: publicBooking ? undefined : slot.reason || "Not available" };
+  }));
+  const schedule = courtDay({ rows: scheduleRows, cell: (courtId, time) => day.data?.courts?.some(c => Number(c.courtId) === courtId && c.slots?.some(slot => slot.startTime === time)) ? slotMinutes : null }, scheduleCourts.map(c => c.id), scheduleBookings);
+
+  // Confirmation replaces the long form, so its buttons can never be above the scroll position.
+  if (ask) return (
+    <section aria-label="Confirm booking action" className="space-y-3 rounded-lg border border-accent/60 bg-accent/10 p-3">
+      <h2 className="font-bold">{ask.title}</h2><p className="text-sm">{ask.body}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" disabled={busy} onClick={() => setAsk(null)}>Not now</Button>
+        <Button disabled={busy} onClick={() => { const a = ask; setFeedback(null); void a.run().finally(() => setAsk(null)); }}>{busy ? "Working…" : ask.confirm}</Button>
+      </div>
+    </section>
+  );
+
   if (done) return (
     <div role="status" className="space-y-3 rounded-xl border-2 border-success/60 bg-success/10 p-4 text-center">
       <CheckCircle2 aria-hidden className="mx-auto h-10 w-10 text-success" />
@@ -296,19 +333,8 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
   );
 
   return (
-    <div className="space-y-5">
-      <AlertDialog open={!!ask} onOpenChange={(o) => { if (!o) setAsk(null); }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{ask?.title}</AlertDialogTitle>
-            <AlertDialogDescription>{ask?.body}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Not now</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { const a = ask; setAsk(null); void a?.run(); }}>{ask?.confirm}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+    <div className="member-pilot-book-body space-y-5 !overflow-visible !p-0">
+      {feedback && <p role={feedback.error ? "alert" : "status"} className={feedback.error ? "is-warning" : "rounded-lg border border-accent/50 bg-accent/10 p-3 text-sm"}>{feedback.text}</p>}
       <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card p-3">
         <span className="min-w-0 truncate text-sm font-semibold">{session.name}</span>
         <Button size="sm" variant="outline" className="shrink-0 gap-1.5" disabled={busy} onClick={onSignOut}><LogOut className="h-4 w-4" /> Log out</Button>
@@ -411,16 +437,19 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
         {day.isLoading && <p className="text-xs text-muted-foreground">Loading open slots…</p>}
         {day.error && !sessionGone && <p className="text-xs text-destructive">{errorMessage(day.error)}</p>}
         {day.data && !open.length && <p className="text-xs text-muted-foreground">{closedWhy ? `Nothing to book on this day: ${closedWhy}.` : "No open slots on this day."}</p>}
-        {open.map((c) => (
-          <div key={c.courtId} className="space-y-1.5">
-            <p className="text-xs font-medium">{c.name}</p>
-            <div className="flex flex-wrap gap-1.5">
-              {c.times.map((t) => (
-                <Button key={t} size="sm" variant="outline" className="h-9 px-3 tabular-nums" disabled={busy} onClick={() => book(c.courtId, c.name, t)}>{t}</Button>
-              ))}
-            </div>
-          </div>
-        ))}
+        {day.data && <section aria-label="Choose from the court schedule">
+          <MemberCourtsGrid day={parseISO(date)} club={board.data?.club ?? {}} courts={scheduleCourts} courtDays={schedule}
+            rows={scheduleRows} slotMinutes={slotMinutes} watches={[]} nowMinutes={-1}
+            hint="Tap a free court time to book. Taken times show the court schedule."
+            describe={booking => booking.player_name || booking.block_reason || "Not available"}
+            onFree={(courtId, time) => { if (!busy) book(courtId, scheduleCourts.find(c => c.id === courtId)!.name, time); }}
+            onBooking={booking => {
+              if (busy) return;
+              const own = upcoming.data?.find(b => b.date === date && b.start_time === booking.start_time && b.court === scheduleCourts.find(c => c.id === booking.court_id)?.name);
+              if (own) setChanging(own);
+              else notify(booking.player_name ? "This booking is not in your name. Choose a free court time." : String(booking.block_reason));
+            }} />
+        </section>}
         {busy && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> Working…</p>}
       </section>
     </div>
@@ -455,18 +484,23 @@ export default function CourtQrBooking() {
   const backToSchedule = () => { signOut(); navigate(`/courts-display/${token}`); };
 
   return (
-    <div className="court-brand min-h-screen bg-background text-foreground">
-      <div className="mx-auto max-w-xl space-y-4 p-4">
+    <>
+      <CourtsDisplay embedded />
+      <Dialog open onOpenChange={open => { if (!open) backToSchedule(); }}>
+      <DialogContent className="member-pilot member-pilot-window z-[80] w-[calc(100%-1rem)] sm:!w-[min(760px,calc(100%-2rem))] sm:!max-w-[760px] max-h-[92dvh] overflow-y-auto" onInteractOutside={e => e.preventDefault()}>
+      <DialogTitle className="sr-only">Make a booking</DialogTitle>
+      <DialogDescription className="sr-only">Court-only member sign-in, booking and booking changes.</DialogDescription>
+      <div className="space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h1 className="flex items-center gap-2 text-xl font-extrabold"><CalendarDays className="h-5 w-5 text-accent" /> Make a booking</h1>
           <div className="flex items-center gap-1">
-            <Button asChild size="sm" variant="ghost" className="gap-1.5"><Link to={`/courts-display/${token}`}><ArrowLeft className="h-4 w-4" /> Court schedule</Link></Button>
+            <Button asChild size="sm" variant="ghost" className="gap-1.5 mr-6"><Link to={`/courts-display/${token}`}><ArrowLeft className="h-4 w-4" /> Court schedule</Link></Button>
           </div>
         </div>
         {isLoading ? null : !state?.enabled ? (
           <p className="rounded-xl border border-border bg-card p-4 text-sm">Bookings from this page are not available. Please book in the SquashHub app.</p>
         ) : session ? (
-          <BookingPanel key={session.token} session={session} picked={picked} manageTime={manageTime} targetDate={targetDate} onSignOut={signOut} onBooked={backToSchedule} />
+          <BookingPanel key={session.token} displayToken={token} session={session} picked={picked} manageTime={manageTime} targetDate={targetDate} onSignOut={signOut} onBooked={backToSchedule} />
         ) : (
           <>
             {picked && <p className="text-sm text-muted-foreground">Log in to book the slot you chose at <span className="font-semibold text-foreground">{picked.time}{onDay}</span>.</p>}
@@ -475,6 +509,8 @@ export default function CourtQrBooking() {
           </>
         )}
       </div>
-    </div>
+      </DialogContent>
+      </Dialog>
+    </>
   );
 }

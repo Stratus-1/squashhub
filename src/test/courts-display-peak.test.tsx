@@ -6,7 +6,7 @@ import { PeakTimeIndicator } from "@/components/PeakTimeIndicator";
 import { isPeakSlot } from "@/lib/peak-hours";
 
 const state = vi.hoisted(() => ({ data: {} as Record<string, unknown> }));
-vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: state.data, isLoading: false }) }));
+vi.mock("@tanstack/react-query", () => ({ useQuery: ({ queryKey }: { queryKey: string[] }) => ({ data: queryKey[0] === "bookings" ? undefined : state.data, isLoading: false }) }));
 vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
 afterEach(cleanup);
 
@@ -31,9 +31,9 @@ describe("shared court display peak indicator", () => {
       let expected = 0;
       for (let minutes = 480; minutes <= 660; minutes += slot) {
         const time = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-        if (isPeakSlot(new Date(`${date}T12:00:00`), time, club)) expected += 4;
+        if (isPeakSlot(new Date(`${date}T12:00:00`), time, club)) expected += 1;
       }
-      expect(screen.queryAllByTitle("Peak time")).toHaveLength(expected);
+      expect(screen.queryAllByText("Peak", { exact: true })).toHaveLength(expected);
       cleanup();
     }
   });

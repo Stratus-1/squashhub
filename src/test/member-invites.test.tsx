@@ -22,6 +22,7 @@ vi.mock("@/integrations/supabase/client", () => {
         if (change) { db.cancelled.push(id); return { data: [{ id }], error: null }; }
         return { data: db.entries, error: null };
       }
+      if (table === "club_champs") return { data: (db.entries as TournamentInvite[]).map((entry) => ({ id: entry.champ_id, registration_closes_at: entry.champ?.registration_closes_at ?? null })), error: null };
       return { data: [], error: null };
     };
     const query: object = new Proxy({}, { get: (_, name) => {

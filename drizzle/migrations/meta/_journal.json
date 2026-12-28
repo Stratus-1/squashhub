@@ -5629,6 +5629,13 @@
       "when": 1798304910300,
       "tag": "0803_office_bearers_inherit_permission_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 804,
+      "version": "7",
+      "when": 1798449240428,
+      "tag": "0804_enforce_booking_days_ahead_on_save",
+      "breakpoints": true
     }
   ]
 }

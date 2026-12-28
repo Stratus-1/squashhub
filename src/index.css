@@ -717,6 +717,25 @@ body:has(.admin-contrast) [role="dialog"] {
   --member-account: 44 91% 58%;
   --member-profile: 342 82% 70%;
 }
+/* Court-only sign-in stands apart from the navy schedule in both themes. */
+.court-qr-sign-in {
+  --background: 42 50% 99%;
+  --foreground: var(--member-pilot-navy);
+  --card: 43 85% 88%;
+  --card-foreground: var(--member-pilot-navy);
+  --primary: var(--member-pilot-navy);
+  --primary-foreground: var(--member-pilot-ivory);
+  --accent: 30 90% 25%;
+  --accent-foreground: 42 50% 99%;
+  --muted: 43 50% 83%;
+  --muted-foreground: 223 30% 30%;
+  --border: 39 47% 63%;
+  --input: 39 47% 63%;
+  --ring: 30 90% 25%;
+  --destructive: 0 72% 37%;
+  color: hsl(var(--foreground));
+}
+
 /* Riverside notification pop-up: presentation only; actions and destinations stay shared. */
 .member-pilot-notification {
   --background: var(--member-pilot-ivory);
@@ -1139,6 +1158,9 @@ body:has(.admin-contrast) [role="dialog"] {
 [data-member-day-slot] :is(b, small, em) { display: block; }
 [data-member-day-slot] small { color: hsl(var(--muted-foreground)); font-size: .75rem; }
 [data-member-day-slot="free"] { color: hsl(var(--primary)); background: hsl(var(--card)); border-color: hsl(var(--primary) / .55); font-size: .94rem; font-weight: 600; }
+@media (min-width: 768px) {
+  .member-pilot-times-court > [data-member-day-slot="free"] { width: 100%; }
+}
 [data-member-day-slot="own"] { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); }
 [data-member-day-slot="own"] small { color: inherit; }
 [data-member-day-slot="closed"] { color: hsl(var(--muted-foreground)); background: repeating-linear-gradient(135deg, hsl(var(--muted)) 0 8px, hsl(var(--background)) 8px 16px); }

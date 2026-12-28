@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import {
   LIFECYCLE, blockersFor, finalisePrereqs, isOutstanding, lifecycleIndex, loadHandover, loadLifecycle, loadRegistrations,
-  nextAction, loadConfirmNeedsPay, rebuildHandoverFromServer, paymentWarning, regLabel, saveHandover, saveLifecycle, type BetaLifecycle, type Handover, type LifecycleKey, type RegRow, type EntryGroup,
+  nextAction, loadConfirmNeedsPay, rebuildHandoverFromServer, loadLifecycleStrict, paymentWarning, regLabel, saveHandover, saveLifecycle, type BetaLifecycle, type Handover, type LifecycleKey, type RegRow, type EntryGroup,
 } from "@/lib/smart-builder/step-handover";
 import { StepInformPanel } from "./StepInformPanel";
 import { StepInvitePanel } from "./StepInvitePanel";
@@ -61,7 +61,7 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
     if (h || rebuilding || diamond !== false) return;
     let active = true;
     // A Step-by-Step tournament that still cannot be opened here belongs to another club (stale link): show this club's list.
-    loadLifecycle(tournamentId).then((l) => { if (!active) return; if (!l) onUnavailable?.(); else onBack(); }).catch(() => {});
+    loadLifecycleStrict(tournamentId).then((l) => { if (!active) return; if (!l) onUnavailable?.(); else onBack(); }).catch(() => { if (active) onBack(); });
     return () => { active = false; };
   }, [h, rebuilding, diamond, tournamentId]); // eslint-disable-line react-hooks/exhaustive-deps
   const clubParam = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("club") : null;

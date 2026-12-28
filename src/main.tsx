@@ -4,7 +4,7 @@ import App from "./App.tsx";
 import "./index.css";
 import { initDeepLinks } from "@/lib/deep-links";
 import { consumeSessionHandoff } from "@/lib/session-handoff";
-import { initializeDarkDefault } from "@/lib/theme-preference";
+import { migrateToFollowDevice, shouldUseDarkTheme } from "@/lib/theme-preference";
 
 void consumeSessionHandoff();
 import { installBlankScreenRecovery } from "@/lib/pwa-recovery";
@@ -29,11 +29,13 @@ if (isStandalone()) markInstalled();
 
 
 // Initialize theme from localStorage before render.
-// Default to DARK mode; users can opt into light via the theme toggle.
-// Marketing/landing routes force dark via AppRoutes below.
-// One-time migration: clear any previously-saved "light" preference so all
-// existing users start on the new dark default. They can still toggle back.
-document.documentElement.classList.toggle("dark", initializeDarkDefault(localStorage));
+// The person's own switch wins; otherwise the app follows the light or dark
+// setting saved on their phone or computer. Marketing/landing routes force
+// dark via AppRoutes below.
+// One-time migration: the previous build pinned everyone to dark, so clear
+// that saved value and let people start following their device again.
+migrateToFollowDevice(localStorage);
+document.documentElement.classList.toggle("dark", shouldUseDarkTheme(localStorage));
 
 // Self-heal white screens caused by a stale cached index.html referencing
 // chunks that no longer exist after a deploy (installed desktop PWAs).

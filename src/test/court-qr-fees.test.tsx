@@ -10,6 +10,7 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 beforeEach(() => {
   mock.solo = true;
   mock.rpc.mockReset().mockImplementation(async (name: string) => ({ error: null, data: {
+    court_display_board: null,
     court_qr_booking_state: { enabled: true },
     court_qr_booking_sign_in: { ok: true, token: "session", name: "Test member", today: "2026-12-22", daysAhead: 0 },
     booking_message_options: { confirmationEnabled: true, reminderEnabled: true, confirmation: ["inapp"], reminder: [], hours: 3, smsEnabled: true, whatsappEnabled: true, smsPayer: "member", whatsappPayer: "member", smsRate: .3, whatsappRate: .45, currency: "ZAR" },
@@ -25,14 +26,14 @@ async function open(path = "/courts-display/display/book") {
   fireEvent.change(await screen.findByLabelText("Member number"), { target: { value: "123" } });
   fireEvent.change(screen.getByLabelText("Password", { exact: true }), { target: { value: "1234" } });
   fireEvent.click(screen.getByRole("button", { name: /^Log in$/ }));
-  await screen.findByRole("button", { name: /^18:00$/ });
+  await screen.findByTestId("booking-open-slot-1-18:00");
 }
 async function partner() {
   fireEvent.change(screen.getByPlaceholderText("Search for your partner"), { target: { value: "Test" } });
   fireEvent.click(await screen.findByRole("button", { name: /^Test partner$/ }));
 }
 async function book() {
-  fireEvent.click(screen.getByRole("button", { name: /^18:00$/ }));
+  fireEvent.click(screen.getByTestId("booking-open-slot-1-18:00"));
   fireEvent.click(await screen.findByRole("button", { name: /^Confirm booking$/ }));
   await waitFor(() => expect(mock.rpc).toHaveBeenCalledWith("court_qr_booking_book", expect.any(Object)));
   return mock.rpc.mock.calls.find(([name]) => name === "court_qr_booking_book")![1];
@@ -74,7 +75,7 @@ describe("external booking fee choice", () => {
   });
   it("requires a partner when the effective solo rule says no", async () => {
     mock.solo = false; await open();
-    fireEvent.click(screen.getByRole("button", { name: /^18:00$/ }));
+    fireEvent.click(screen.getByTestId("booking-open-slot-1-18:00"));
     expect(screen.queryByRole("button", { name: "Confirm booking" })).not.toBeInTheDocument();
     expect(mock.rpc.mock.calls.some(([name]) => name === "court_qr_booking_book")).toBe(false);
   });

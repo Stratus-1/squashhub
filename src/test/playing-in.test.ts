@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { memberAgenda } from "@/lib/member-pilot";
-import { finishedOn, liveElsewhere, playingIn, type LiveGame, type PlayingInData } from "@/lib/playing-in";
+import { finishedOn, playingIn, tournamentNews, type LiveGame, type PlayingInData } from "@/lib/playing-in";
 import type { ReminderMatch } from "@/lib/tournaments/booking-reminder";
 import type { EnteredTournament } from "@/lib/tournaments/member-agenda";
 
@@ -8,7 +8,7 @@ const today = "2026-12-28";
 const cup = (over: Partial<EnteredTournament> = {}): EnteredTournament => ({ id: "cup", name: "Summer Cup", start_date: "2027-01-09", end_date: "2027-01-10", entry: "in", ...over });
 const game = (date: string | null, over = {}): ReminderMatch => ({ id: "m1", champ_id: "cup", player_a_member_id: "me", player_b_member_id: "other", status: "scheduled", scheduled_date: date, scheduled_time: date && "18:00:00", court_id: 2, ...over });
 const live = (id: string, champId = "cup"): LiveGame => ({ id, champId, tournament: "Summer Cup", title: id, detail: "Court 1", to: `/tournament-live/${id}` });
-const data = (over: Partial<PlayingInData> = {}): PlayingInData => ({ ready: true, field: new Map(), live: [], leagues: new Map([["nr", "club-nr"]]), liveFixtures: new Set(), ...over });
+const data = (over: Partial<PlayingInData> = {}): PlayingInData => ({ ready: true, field: new Map(), live: [], winners: new Map(), leagues: new Map([["nr", "club-nr"]]), liveFixtures: new Set(), ...over });
 const list = (over: Partial<Parameters<typeof playingIn>[0]>) => playingIn({ rows: [], fixtures: [], matches: [], entered: [], memberId: "me", today, data: data(), ...over });
 const running = { start_date: "2026-12-20", end_date: "2027-01-20" };
 
@@ -57,7 +57,18 @@ describe("You're playing in", () => {
     const one = list({ entered: [cup(running)], matches: [game(today)], data: data({ live: [live("a"), live("m1"), live("b", "other")] }) }).competitions[0];
     expect([one.live.map(({ id }) => id), one.games, one.text]).toEqual([["m1", "a"], [], undefined]);
     // A tournament the member is not in is one line in At the club.
-    expect(liveElsewhere([live("a"), live("b", "other"), live("c", "other")], [one], today).map((row) => [row.id, row.subtitle])).toEqual([["live-other", "2 games live now"]]);
+    expect(tournamentNews(data({ live: [live("a"), live("b", "other"), live("c", "other")] }), [one], today).map((row) => [row.id, row.subtitle])).toEqual([["live-other", "2 games live now"]]);
+  });
+
+  it("says who won yesterday, once for each tournament", () => {
+    const won = (name: string, ...players: string[]) => ({ name, date: "2026-12-27", players });
+    const winners = new Map([["cup", won("Summer Cup", "Ada", "Kim")], ["other", won("Other Cup", "Alex", "Lee", "Pat", "Sam", "Tess")], ["busy", won("Busy Cup", "Vic")]]);
+    const { competitions } = list({ entered: [cup(running)], data: data({ winners }) });
+    expect(competitions[0].won).toBe("Won yesterday: Ada, Kim");
+    // Live games come before results, and never two lines for one tournament.
+    expect(tournamentNews(data({ winners, live: [live("a", "busy")] }), competitions, today).map((row) => [row.id, row.date, row.subtitle])).toEqual([
+      ["won-other-2026-12-27", "2026-12-27", "Won: Alex, Lee, Pat and 2 more"], ["live-busy", today, "1 game live now"],
+    ]);
   });
 
   it("has one block for each league, with the club's own pages", () => {

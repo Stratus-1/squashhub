@@ -16,7 +16,7 @@ export function PlayingIn({ competitions, data }: { competitions: Competition[];
 
 const GAMES = 2, LIVE = 3;
 
-function OneCompetition({ competition: { name, to, games, text, detail, answer, live, links }, data }: { competition: Competition; data: MemberHomeData }) {
+function OneCompetition({ competition: { name, to, games, text, detail, answer, won, live, links }, data }: { competition: Competition; data: MemberHomeData }) {
   const [all, setAll] = useState(false);
   return (
     <li>
@@ -29,6 +29,7 @@ function OneCompetition({ competition: { name, to, games, text, detail, answer, 
       })}
       {games.length > GAMES && <button type="button" className="member-pilot-text-link" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show ${games.length - GAMES} more`}</button>}
       {answer && <p><b>{answer}</b></p>}
+      {won && <p><span>{won}</span></p>}
       {live.slice(0, LIVE).map((game) => (
         <Link key={game.id} className="member-pilot-live" to={game.to} onClick={fromTheTop}>
           <i>Live</i><span><strong>{game.title}</strong>{game.detail && <small>{game.detail}</small>}</span>{game.score && <b>{game.score}</b>}

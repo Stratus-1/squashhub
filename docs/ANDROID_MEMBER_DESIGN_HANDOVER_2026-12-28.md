@@ -179,3 +179,7 @@ Sent via Willem's Slack to #squashhub-player-android-public, Slack ok=true, mess
 - PWA shows the whole logo, never cropped: white behind it for `white` or no choice, the bar's own colour for `none` (Uitsig defaults to `none`). Match this where the Player app shows a club logo on a dark bar.
 - Browser tab icon and home-screen icons are web/PWA only; no native change.
 - Not tested: anything in the native app.
+
+## 18. HELD for the next batch — tournament winners on Home (PR #40), 28 December
+- Web/PWA Home only, display only: club members no longer get the "Championship round-up" pop-up. Entrants see "Won yesterday: …" (from 22:00 "Won today") under You're playing in; others one hideable line under At the club. Knocked-out names are no longer listed on Home; fixtures unchanged. Associations keep the pop-up.
+- Android: no API or data change. Only relevant if the Player app mirrors Home or shows its own round-up pop-up: then match this (one line, no pop-up). Not tested natively or with a live tournament.

@@ -77,10 +77,10 @@ const readHidden = (memberId: string | null): string[] => {
 };
 
 /**
- * What the club has on that the member has not said yes to, and `live`: tournaments being scored now that don't show in
+ * What the club has on that the member has not said yes to, and `news`: live games and new results of tournaments that don't show in
  * You're playing in. Give it `key={memberId}`: each member hides their own.
  */
-export function AtTheClub({ data, live = [], eventsEnabled }: { data: MemberHomeData; live?: MemberAgendaItem[]; eventsEnabled: boolean }) {
+export function AtTheClub({ data, news = [], eventsEnabled }: { data: MemberHomeData; news?: MemberAgendaItem[]; eventsEnabled: boolean }) {
   const [hidden, setHidden] = useState(() => readHidden(data.memberId));
   const canHide = (row: MemberAgendaItem): HomeRow => ({ ...row, onHide: () => {
     const next = [...hidden, row.id].slice(-50);
@@ -88,7 +88,7 @@ export function AtTheClub({ data, live = [], eventsEnabled }: { data: MemberHome
     try { localStorage.setItem(hiddenKey(data.memberId), JSON.stringify(next)); } catch { /* hidden for this visit only */ }
   } });
   const rows = inDateOrder<HomeRow>([
-    ...live.map(canHide),
+    ...news.map(canHide),
     ...data.invitations.filter((event) => event.status !== "confirmed").map((event) => {
       const row = eventRow(event, data.clubId, data.memberId);
       return event.status === "declined" ? canHide(row) : row;

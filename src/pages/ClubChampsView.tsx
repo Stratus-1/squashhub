@@ -92,6 +92,7 @@ import { ReplacePlayerDialog } from "@/components/tournaments/ReplacePlayerDialo
 
 import { assignPools, poolsFromGames, poolStandings, pairNextRound, entityIdForEntry, type Entry as SwissEntry, type Match as SwissMatch } from "@/lib/swiss-pairing";
 import { plannedStandingsPools, standingsPoolCount } from "@/lib/tournaments/planned-standings-pools";
+import { preDrawEntryOrder } from "@/lib/tournaments/pre-draw-entry-order";
 import { isProvisionalSwissSlot, splitFixtures, tabFromParam, type TournamentTab } from "@/lib/tournaments/fixture-split";
 import { computeFinalPlacements, placementSlotLabel } from "@/lib/tournaments/final-standings";
 import { StructuredEnginePanel } from "@/components/smart-builder/StructuredEnginePanel";
@@ -507,8 +508,8 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
 
   // Entry list used for standings display only (real entries + accepted registrations).
   const standingsEntries = useMemo(
-    () => [...(displayEntries as any[]), ...provisionalEntries],
-    [displayEntries, provisionalEntries],
+    () => preDrawEntryOrder([...(displayEntries as any[]), ...provisionalEntries], arch?.beta_lifecycle?.answers, matches as any[]),
+    [displayEntries, provisionalEntries, arch?.beta_lifecycle?.answers, matches],
   );
 
   // Use the same regional league index as Allocate players for tied standings.
@@ -937,6 +938,14 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
         name: info.names.join(" & "),
       } as any);
     });
+
+    // Before any fixture exists, the organiser's saved player board is the Log's ranking.
+    if (rows.some((r: any) => r.setupRanked)) {
+      const planned = plannedPoolProjection(groupNum, poolCountFor(groupNum), isDoubles);
+      return rows.sort((a: any, b: any) => planned
+        ? planned.orderOf(a) - planned.orderOf(b)
+        : (a.order_index ?? 0) - (b.order_index ?? 0));
+    }
 
     // Swiss stages (structured or legacy): the SAME shared table the next-round pairing uses —
     // match wins, then Buchholz → Sonneborn-Berger (or the stage's configured order), then seed.
@@ -1463,7 +1472,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
       const classic = renderStandingsTable(rows, { poolLabels, historical: !!specDivision && !swissStageFor(gn) && divisionDone, statuses, complete: logComplete(gn, null) });
       const swissSt = swissStageFor(gn);
       if (!swissSt || !pilotViewerOn || !pilotSwissOn || isDoublesLeague(gn)) return classic;
-      const gEntries = (entries as any[]).filter((e: any) => e.group_number === gn).sort((a: any, b: any) => (a.order_index ?? 0) - (b.order_index ?? 0));
+      const gEntries = ((rows.some((r: any) => r.setupRanked) ? standingsEntries : entries) as any[]).filter((e: any) => e.group_number === gn).sort((a: any, b: any) => (a.order_index ?? 0) - (b.order_index ?? 0));
       const names: Record<string, string> = {};
       const withdrawnIds = new Set((registrations as any[]).filter((r: any) => r.withdrawn_keep_position).map((r: any) => r.club_member_id));
       rows.forEach((r: any) => { names[r.club_member_id] = withdrawnIds.has(r.club_member_id) ? `${r.name} (withdrawn – bye)` : r.name; });
@@ -1785,7 +1794,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
       const withdrawnIds = new Set((registrations as any[]).filter((r: any) => r.withdrawn_keep_position).map((r: any) => r.club_member_id));
       const names: Record<string, string> = {};
       rows.forEach((r: any) => { names[r.club_member_id] = withdrawnIds.has(r.club_member_id) ? `${r.name} (withdrawn – bye)` : r.name; });
-      const gEntries = (entries as any[]).filter((e: any) => Number(e.group_number) === gn).sort((a: any, b: any) => (a.order_index ?? 0) - (b.order_index ?? 0));
+      const gEntries = ((rows.some((r: any) => r.setupRanked) ? standingsEntries : entries) as any[]).filter((e: any) => Number(e.group_number) === gn).sort((a: any, b: any) => (a.order_index ?? 0) - (b.order_index ?? 0));
       const isLaterStage = (m: any) => m.stage_id && stageKindById.has(m.stage_id) && stageKindById.get(m.stage_id) !== "swiss";
       const seedOrder = [...new Set([...gEntries.map((e: any) => e.club_member_id), ...rows.map((r: any) => r.club_member_id)])].filter(Boolean);
       const model = buildSwissProgression({

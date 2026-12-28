@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Event light-fee attendance is organiser + Super Admin only; apply, test and publish the change for every club.
 - [x] Previous tournament builder retired except Diamond League (29 Dec): Manage / Set up / Copy / Template in Club Admin and Association open the step-by-step builder or a notice; hidden old address removed. 6 new tests, full suite 5,922 passed / 512 skipped, build OK; signed-in desktop check on the Caledon tournament. Phone check blocked by an unrelated membership prompt. Not published.
 - [ ] Super Admin platform tournaments list still offers the previous builder (no step-by-step builder there): waits on Willem.
 - [x] CSIR auto-entered players on the draw list (28 Dec): migration 0811 applied live, CSIR list 3/3/1 → 20/22/9 with audit; 3 isolated DB tests + 9 related tests pass. Not opened on screen.

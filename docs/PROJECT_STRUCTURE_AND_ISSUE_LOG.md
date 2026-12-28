@@ -7482,3 +7482,11 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Reversal (owner approved "Yes, reverse it"): removed the two charges (R9.92, R22.17) and their two "Free court lights – paid by the club" offsets from `member_credit_transactions`, the eight matching `club_journal_entries` lines, and the two `light_fee_sponsorships` rows that had drawn R32.09 from the free-lights allowance. Audit event `event_light_charge_reversed_from_admin`.
 - Verified after the reversal: the Events prompt still shows "Confirm who played — Maandae squash · Mon 28 Dec 2026 · Court lights R32.09"; the account page no longer lists the 17min/38min Court 2 lines. The only manual switch-on left on the account is his own personal 22:00 Court 12 booking (R0.58, offset by free lights) — not an event.
 - Not done: the attendance was not submitted, so no player has been charged yet.
+
+## 29 Dec 2026 — Event light-fee attendance limited to organiser and Super Admin
+- Willem's decision: the post-event "Confirm who played" prompt is for the event organiser and Super Admin only, not every club admin.
+- Migration 0813 narrows `event_lights_pending`, `event_lights_attendance` and `event_lights_settle` together. Other club admins no longer see the prompt, open its attendance list or submit it; organisers and Super Admin retain access.
+- Fee splitting, visiting-player charges, event timing, the once-per-day settlement guard and the Chairman financial-write restriction are unchanged. The Maandae squash R32.09 attendance remains unsettled.
+- Test: `src/test/event-light-attendance-access-db.test.ts` on disposable PostgreSQL verifies organiser and Super Admin access, and club-admin/stranger refusal for the prompt, attendance list and submission.
+- Signed-in browser check: Willem (CSIR club admin + Super Admin) still sees the Maandae R32.09 prompt, opens the three-player attendance list and closes it with Later; no attendance or charges submitted.
+- Android handover (hold for the next consolidated batch): no native code changed; Daniel should check the organiser event-attendance flow opened from Android still follows this backend rule. Backend live; Android/PWA-on-device path untested.

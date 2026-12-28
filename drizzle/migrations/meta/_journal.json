@@ -5692,6 +5692,13 @@
       "when": 1798496498279,
       "tag": "0812_entered_players_on_draw_list",
       "breakpoints": true
+    },
+    {
+      "idx": 813,
+      "version": "7",
+      "when": 1798499567313,
+      "tag": "0813_event_light_attendance_organiser_only",
+      "breakpoints": true
     }
   ]
 }

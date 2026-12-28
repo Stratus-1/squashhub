@@ -111,12 +111,7 @@ export function MemberCourtStage({ club, clubId, beforeCourts, memberId }: { clu
       return (data || []) as Court[];
     },
   });
-  // What this member pays for lights at this hour. A visitor can pay for the booking too, so nothing is promised there.
-  const { activeMember } = useMemberContext();
-  const { data: rules } = useMemberBookingRules(club?.lights_integration_enabled ? memberId : null);
-  const paysOnlyLights = !!club?.lights_integration_enabled && !!activeMember && activeMember.role !== "visitor"
-    && memberLightFeePerHour(rules, club, isPeakSlot(new Date(), toHHMM(southernAfricaMinutes()), club)) > 0;
-  return <MemberCourtStageView club={club} paysOnlyLights={paysOnlyLights} courts={courts} bookings={bookings} otherDays={{ [dayOffset - 1]: before, [dayOffset + 1]: after, 0: today }}
+  return <MemberCourtStageView club={club} courts={courts} bookings={bookings} otherDays={{ [dayOffset - 1]: before, [dayOffset + 1]: after, 0: today }}
     courtsLoading={courtsLoading} bookingsLoading={bookingsLoading} dayOffset={dayOffset} onDayOffsetChange={setDayOffset}
     beforeCourts={beforeCourts} memberId={memberId} startAt={ownToday?.start_time} />;
 }
@@ -138,8 +133,17 @@ const StripDay = memo(function StripDay({ day, label, times, courts, bookings, s
   </>;
 });
 
+/** Only where this member pays for lights at this hour. A visitor can pay for the booking too, so nothing is promised there. */
+function PaysOnlyLights({ club, memberId }: Pick<Parameters<typeof MemberCourtStage>[0], "club" | "memberId">) {
+  const { activeMember } = useMemberContext();
+  const { data: rules } = useMemberBookingRules(memberId);
+  const pays = !!activeMember && activeMember.role !== "visitor"
+    && memberLightFeePerHour(rules, club, isPeakSlot(new Date(), toHHMM(southernAfricaMinutes()), club)) > 0;
+  return pays ? <> You pay only for the lights you use.</> : null;
+}
+
 export function MemberCourtStageView({
-  club, courts, bookings, otherDays = {}, courtsLoading = false, bookingsLoading = false, dayOffset, onDayOffsetChange, beforeCourts, memberId, startAt, paysOnlyLights,
+  club, courts, bookings, otherDays = {}, courtsLoading = false, bookingsLoading = false, dayOffset, onDayOffsetChange, beforeCourts, memberId, startAt,
 }: {
   club: any;
   courts: Court[];
@@ -152,7 +156,6 @@ export function MemberCourtStageView({
   beforeCourts?: ReactNode;
   memberId?: string | null;
   startAt?: string | null;
-  paysOnlyLights?: boolean;
 }) {
   const [chosenTime, setChosenTime] = useState<string | null>(null);
   const railRef = useRef<HTMLDivElement>(null);
@@ -320,7 +323,7 @@ export function MemberCourtStageView({
         </div>
 
         <div className="member-pilot-stage-actions">
-          {playNowCourt && <p>{playNowCourt.name} is free until {playNowUntil}.{paysOnlyLights && " You pay only for the lights you use."}</p>}
+          {playNowCourt && <p>{playNowCourt.name} is free until {playNowUntil}.{club?.lights_integration_enabled && <PaysOnlyLights club={club} memberId={memberId} />}</p>}
           {playNowCourt && <Link className="member-pilot-button primary" to={`/bookings?date=${format(new Date(), "yyyy-MM-dd")}&court=${playNowCourt.id}&time=${nowSlot}`}>Play now</Link>}
           <Link className="member-pilot-button secondary" to={`/bookings?${dateQuery}`}>See whole day</Link>
         </div>

@@ -9,6 +9,9 @@ import { MemberCourtStageView, type StageBooking } from "@/components/MemberCour
 import type { MemberHomeData } from "@/hooks/use-member-home";
 import { RiversideMemberHome } from "@/components/RiversideMemberHome";
 
+const member = vi.hoisted(() => ({ role: "member" }));
+vi.mock("@/contexts/MemberContext", async (original) => ({ ...(await original<object>()), useMemberContext: () => ({ activeMember: member }) }));
+
 const source = (path: string) => readFileSync(path, "utf8");
 
 describe("Riverside member visual pilot", () => {
@@ -119,8 +122,8 @@ describe("Riverside member visual pilot", () => {
 
   it("tells free, own, closed and other members' courts apart", () => {
     const at = { start_time: "18:00", end_time: "18:30" };
-    const stage = (bookings: StageBooking[], paysOnlyLights = false) => <MemoryRouter><MemberCourtStageView club={{ booking_slot_minutes: 30 }} memberId="me" startAt="18:00:00" paysOnlyLights={paysOnlyLights}
-      courts={[1, 2, 3, 4].map((id) => ({ id, name: `Court ${id}` }))} bookings={bookings} dayOffset={0} onDayOffsetChange={() => {}} /></MemoryRouter>;
+    const stage = (bookings: StageBooking[], lights?: number) => <QueryClientProvider client={new QueryClient()}><MemoryRouter><MemberCourtStageView club={{ booking_slot_minutes: 30, lights_integration_enabled: lights != null, light_fee_per_hour: lights }} memberId="me" startAt="18:00:00"
+      courts={[1, 2, 3, 4].map((id) => ({ id, name: `Court ${id}` }))} bookings={bookings} dayOffset={0} onDayOffsetChange={() => {}} /></MemoryRouter></QueryClientProvider>;
     const { rerender } = render(stage([
       { id: "a", court_id: 1, ...at, club_member_id: "x", player_name: "One", opponent_name: "Two" },
       { id: "b", court_id: 2, ...at, club_member_id: "x", opponent_member_id: "me", player_name: "Alex", opponent_name: "Me" },
@@ -130,8 +133,14 @@ describe("Riverside member visual pilot", () => {
     // Noon in Johannesburg: the running slot is free, so Play now shows until the member is on court.
     expect(screen.getByRole("link", { name: "Play now" })).toHaveAttribute("href", "/bookings?date=2026-12-23&court=1&time=12:00");
     expect(screen.getByText("Court 1 is free until 18:00.")).toBeVisible(); // no word about lights where they are free
-    rerender(stage([], true));
+    rerender(stage([], 40));
     expect(screen.getByText(/^Court 1 is free until \d\d:\d\d\. You pay only for the lights you use\.$/)).toBeVisible();
+    for (const [fee, role] of [[0, "member"], [40, "visitor"]] as const) {
+      member.role = role;
+      rerender(stage([], fee));
+      expect(screen.getByText(/^Court 1 is free until \d\d:\d\d\.$/)).toBeVisible();
+    }
+    member.role = "member";
     rerender(stage([{ id: "d", court_id: 1, start_time: "12:00", end_time: "12:30", club_member_id: "me" }]));
     expect(screen.queryByRole("link", { name: "Play now" })).toBeNull();
   });

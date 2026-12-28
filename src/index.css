@@ -1449,7 +1449,7 @@ body:has(.member-pilot-said) [data-sonner-toast]:not(:has(button, a)) { visibili
 .member-pilot-messages > header + ul > li > div > button.is-yes { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); border-color: hsl(var(--primary)); }
 @media (hover: hover) { .member-pilot-messages > header + ul > li > button:hover { background: hsl(var(--secondary)); } }
 
-/* "Change home order": the button at the bottom of Home, and its sheet. */
+/* "Customize Home": the button at the bottom of Home, and its sheet. */
 .member-pilot-order-open { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 50px; margin-top: 40px; padding: 0 20px; color: hsl(var(--primary)); background: hsl(var(--card)); border: 1.5px solid hsl(var(--primary)); border-radius: 8px; font-weight: 600; }
 .member-pilot-order-open svg { width: 20px; height: 20px; }
 .member-pilot-order { padding: 18px 18px calc(18px + env(safe-area-inset-bottom, 0px)); color: hsl(var(--popover-foreground)); }
@@ -1460,10 +1460,10 @@ body:has(.member-pilot-said) [data-sonner-toast]:not(:has(button, a)) { visibili
 .member-pilot-order li { display: flex; align-items: center; gap: 8px; min-height: 60px; padding: 7px 8px 7px 12px; border: 1.5px solid hsl(var(--border)); border-radius: 8px; }
 .member-pilot-order li.is-first { min-height: 88px; color: hsl(var(--member-pilot-ivory)); background: hsl(var(--member-pilot-navy)); border-color: hsl(var(--member-pilot-soft) / .5); }
 .member-pilot-order li.is-off { border-style: dashed; }
-.member-pilot-order label { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; min-height: 44px; cursor: pointer; }
-.member-pilot-order input { flex: none; width: 22px; height: 22px; accent-color: hsl(var(--primary)); cursor: inherit; }
+.member-pilot-order li label { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; min-height: 44px; cursor: pointer; }
+.member-pilot-order li input { flex: none; width: 22px; height: 22px; accent-color: hsl(var(--primary)); cursor: inherit; }
 .member-pilot-order li.is-first input { accent-color: hsl(var(--member-pilot-action)); }
-.member-pilot-order label > span { min-width: 0; color: hsl(var(--muted-foreground)); font-size: .94rem; line-height: 1.3; }
+.member-pilot-order li label > span { min-width: 0; color: hsl(var(--muted-foreground)); font-size: .94rem; line-height: 1.3; }
 .member-pilot-order li.is-first label > span { color: hsl(var(--member-pilot-soft)); }
 .member-pilot-order strong { display: block; color: hsl(var(--popover-foreground)); font-size: 1rem; font-weight: 700; }
 .member-pilot-order li.is-off strong { color: inherit; }
@@ -1471,6 +1471,9 @@ body:has(.member-pilot-said) [data-sonner-toast]:not(:has(button, a)) { visibili
 .member-pilot-order li > button { display: grid; flex: none; place-content: center; width: 44px; height: 44px; border: 1.5px solid currentColor; border-radius: 50%; }
 .member-pilot-order li > button svg { width: 20px; height: 20px; stroke-width: 2.4; }
 .member-pilot-order li > button:disabled { opacity: .3; }
+.member-pilot-order fieldset { margin-top: 18px; }
+.member-pilot-order fieldset label { flex: 1; text-align: center; cursor: pointer; }
+.member-pilot-order legend { margin-bottom: 8px; padding: 0; font-weight: 700; }
 .member-pilot-order-done { width: 100%; min-height: 50px; margin-top: 14px; color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); border-radius: 8px; font-weight: 600; }
 .member-pilot-order :is(button,input):focus-visible, .member-pilot-order-open:focus-visible { outline: 3px solid hsl(var(--ring)); outline-offset: 2px; }
 @media (hover: hover) { .member-pilot-order-open:hover { background: hsl(var(--secondary)); } }
@@ -1705,6 +1708,14 @@ html:has(.member-pilot-home, .member-pilot-bookings), body:has(.member-pilot-hom
   .member-pilot-home .member-pilot-stage-actions { margin-top: 8px; }
   .member-pilot-home .member-pilot-button { min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
 }
+/* The courts as plain squares: free ones light, the others part of the page. */
+.member-pilot-home .member-pilot-courts.is-simple { flex: none; min-height: 0; gap: 8px; }
+.member-pilot-home .is-simple > .member-pilot-court { display: flex; flex-direction: column; justify-content: center; min-height: 66px; padding: 8px 12px; color: hsl(var(--member-pilot-soft)); background: hsl(var(--member-pilot-navy-raised)); border-radius: 8px; }
+.member-pilot-home .is-simple b { font-size: 17px; font-weight: 700; line-height: 1.2; }
+.member-pilot-home .is-simple > .member-pilot-court > span { display: -webkit-box; flex: none; padding: 0; color: inherit; font-size: 15px; font-weight: 500; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.member-pilot-home .is-simple > .is-free { color: hsl(var(--member-pilot-navy)); background: hsl(var(--member-pilot-ivory)); }
+.member-pilot-home .is-simple > .is-own { color: hsl(var(--member-pilot-ivory)); box-shadow: inset 0 0 0 3px hsl(var(--member-pilot-action)); }
+.member-pilot-home .is-simple > :is(.is-closed,.is-checking) { opacity: .7; }
 /* The courts below another part, when a member moved them there. */
 .member-pilot-home .member-pilot-below + .member-pilot-stage { padding-top: 20px; }
 /* Too short for two rows of courts: put them side by side. */

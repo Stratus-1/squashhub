@@ -143,6 +143,14 @@ describe("Riverside member visual pilot", () => {
     expect(screen.getByRole("link", { name: "Play now" })).toHaveAttribute("href", "/bookings?date=2026-12-23&court=2&time=12:00");
   });
 
+  it("shows plain courts without players when the member chose that", () => {
+    const { container } = render(<MemoryRouter><MemberCourtStageView simple club={{ booking_slot_minutes: 30 }} memberId="me" startAt="18:00:00" courts={[{ id: 1, name: "Court 1" }, { id: 2, name: "Court 2" }]}
+      bookings={[{ id: "a", court_id: 1, start_time: "18:00", end_time: "18:30", club_member_id: "x", player_name: "One", opponent_name: "Two" }]} dayOffset={0} onDayOffsetChange={() => {}} /></MemoryRouter>);
+    expect(container.querySelector(".member-pilot-court-art")).toBeNull();
+    expect(screen.getByRole("link", { name: "View Court 1 at 18:00" })).toHaveTextContent("Court 1One and Two");
+    expect(screen.getByRole("link", { name: "Book Court 2 at 18:00" })).toHaveTextContent("Court 2Free");
+  });
+
   it("scopes the Courts and Account presentation without changing their actions", () => {
     const bookings = source("src/pages/Bookings.tsx");
     const account = source("src/pages/MyAccount.tsx");

@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { format, parseISO } from "date-fns";
 import { MemberCourtStage } from "@/components/MemberCourtStage";
 import { HomeNotice, MemberHomeNotices, MoreHomeNotices } from "@/components/MemberHomeNotices";
-import { ChangeHomeOrder, homeSections, type HomeSection } from "@/components/MemberHomeOrder";
+import { CustomizeHome, homeSections, type HomeSection, simpleCourts } from "@/components/MemberHomeOrder";
 import { FamilyQuestions } from "@/components/FamilyQuestions";
 import { MemberInvitePopup } from "@/components/MemberInvitePopup";
 import { MemberHomeAccount } from "@/components/MemberHomeAccount";
@@ -88,7 +88,7 @@ export function RiversideMemberHome({
   const { shown } = homeSections(available, order);
   const courts = (before: ReactNode) => courtSlot ? courtSlot(before) :
     // A new day starts the courts again at today.
-    <MemberCourtStage key={format(new Date(), "yyyy-MM-dd")} club={club} clubId={clubId} beforeCourts={before} memberId={memberId} />;
+    <MemberCourtStage key={format(new Date(), "yyyy-MM-dd")} club={club} clubId={clubId} beforeCourts={before} memberId={memberId} simple={simpleCourts(order)} />;
   const part = (id: HomeSection) => <Fragment key={id}>
     {id === "playing" && data && <PlayingIn competitions={competitions} data={data} />}
     {id === "agenda" && <ComingUp rows={agenda} moved={moved} data={data} bookingsEnabled={bookingsEnabled} />}
@@ -122,7 +122,7 @@ export function RiversideMemberHome({
         {at <= 0 && more}
         <div className="member-pilot-parts">
           {below.map(part)}
-          {onOrder && <ChangeHomeOrder available={offered} prefs={order} onSave={onOrder} />}
+          {onOrder && <CustomizeHome available={offered} prefs={order} onSave={onOrder} />}
         </div>
       </div>
     </div>

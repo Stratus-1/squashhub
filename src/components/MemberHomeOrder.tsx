@@ -80,18 +80,18 @@ export function CustomizeHome({ available, prefs, onSave }: { available: HomeSec
                   </label>
                   <button type="button" data-move={`${id}-1`} disabled={at === 0} onClick={() => move(id, -1)} aria-label={`Move ${name} up`}><ChevronUp aria-hidden /></button>
                   <button type="button" data-move={`${id}1`} disabled={at === order.length - 1} onClick={() => move(id, 1)} aria-label={`Move ${name} down`}><ChevronDown aria-hidden /></button>
+                  {id === "courts" && on && <fieldset>
+                    <legend className="sr-only">Show the courts</legend>
+                    <div className="member-pilot-pick">
+                      {[false, true].map((value) => (
+                        <label key={String(value)}><input type="radio" name="courts-look" checked={simple === value} onChange={() => setDraft({ order, shown, simple: value })} /><span>{value ? "Simple" : "With players"}</span></label>
+                      ))}
+                    </div>
+                  </fieldset>}
                 </li>
               );
             })}
           </ol>
-          {shown.includes("courts") && <fieldset>
-            <legend>Show the courts</legend>
-            <div className="member-pilot-pick">
-              {[false, true].map((value) => (
-                <label key={String(value)}><input type="radio" name="courts-look" checked={simple === value} onChange={() => setDraft({ order, shown, simple: value })} /><span>{value ? "Simple" : "With players"}</span></label>
-              ))}
-            </div>
-          </fieldset>}
           <Dialog.Close className="member-pilot-order-done">Done</Dialog.Close>
         </Dialog.Content>
       </Dialog.Portal>

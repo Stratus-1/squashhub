@@ -1457,23 +1457,24 @@ body:has(.member-pilot-said) [data-sonner-toast]:not(:has(button, a)) { visibili
 .member-pilot-order h2 { margin: 0; font-size: 1.4rem; font-weight: 700; line-height: 1.1; }
 .member-pilot-order > div > p { grid-column: 1/-1; margin: 0; color: hsl(var(--muted-foreground)); line-height: 1.35; }
 .member-pilot-order ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.member-pilot-order li { display: flex; align-items: center; gap: 8px; min-height: 60px; padding: 7px 8px 7px 12px; border: 1.5px solid hsl(var(--border)); border-radius: 8px; }
+.member-pilot-order li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 60px; padding: 7px 8px 7px 12px; border: 1.5px solid hsl(var(--border)); border-radius: 8px; }
 .member-pilot-order li.is-first { min-height: 88px; color: hsl(var(--member-pilot-ivory)); background: hsl(var(--member-pilot-navy)); border-color: hsl(var(--member-pilot-soft) / .5); }
 .member-pilot-order li.is-off { border-style: dashed; }
-.member-pilot-order li label { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; min-height: 44px; cursor: pointer; }
-.member-pilot-order li input { flex: none; width: 22px; height: 22px; accent-color: hsl(var(--primary)); cursor: inherit; }
-.member-pilot-order li.is-first input { accent-color: hsl(var(--member-pilot-action)); }
-.member-pilot-order li label > span { min-width: 0; color: hsl(var(--muted-foreground)); font-size: .94rem; line-height: 1.3; }
-.member-pilot-order li.is-first label > span { color: hsl(var(--member-pilot-soft)); }
+.member-pilot-order li > label { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; min-height: 44px; cursor: pointer; }
+.member-pilot-order li > label input { flex: none; width: 22px; height: 22px; accent-color: hsl(var(--primary)); cursor: inherit; }
+.member-pilot-order li.is-first > label input { accent-color: hsl(var(--member-pilot-action)); }
+.member-pilot-order li > label > span { min-width: 0; color: hsl(var(--muted-foreground)); font-size: .94rem; line-height: 1.3; }
+.member-pilot-order li.is-first > label > span { color: hsl(var(--member-pilot-soft)); }
 .member-pilot-order strong { display: block; color: hsl(var(--popover-foreground)); font-size: 1rem; font-weight: 700; }
 .member-pilot-order li.is-off strong { color: inherit; }
 .member-pilot-order li.is-first strong { color: hsl(var(--member-pilot-ivory)); font-size: 1.35rem; line-height: 1.15; }
 .member-pilot-order li > button { display: grid; flex: none; place-content: center; width: 44px; height: 44px; border: 1.5px solid currentColor; border-radius: 50%; }
 .member-pilot-order li > button svg { width: 20px; height: 20px; stroke-width: 2.4; }
 .member-pilot-order li > button:disabled { opacity: .3; }
-.member-pilot-order fieldset { margin-top: 18px; }
+.member-pilot-order fieldset { flex: 1 0 100%; min-width: 0; margin: 2px 0 5px; padding-right: 4px; }
 .member-pilot-order fieldset label { flex: 1; text-align: center; cursor: pointer; }
-.member-pilot-order legend { margin-bottom: 8px; padding: 0; font-weight: 700; }
+.member-pilot-order li.is-first .member-pilot-pick span { border-color: hsl(var(--member-pilot-soft) / .7); }
+.member-pilot-order li.is-first .member-pilot-pick input:checked + span { color: hsl(var(--member-pilot-navy)); background: hsl(var(--member-pilot-ivory)); border-color: hsl(var(--member-pilot-ivory)); }
 .member-pilot-order-done { width: 100%; min-height: 50px; margin-top: 14px; color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); border-radius: 8px; font-weight: 600; }
 .member-pilot-order :is(button,input):focus-visible, .member-pilot-order-open:focus-visible { outline: 3px solid hsl(var(--ring)); outline-offset: 2px; }
 @media (hover: hover) { .member-pilot-order-open:hover { background: hsl(var(--secondary)); } }

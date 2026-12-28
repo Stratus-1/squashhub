@@ -40,6 +40,28 @@ describe("one day of courts", () => {
     expect(court.free.map((slot) => [slot.time, slot.end - slot.start])).toEqual([["17:00", 30], ["17:30", 30], ["18:35", 35]]);
     expect(other.free.map((slot) => slot.time)).toEqual(times);
   });
+  it("frees the rest of the time that is on once its game was ended, from where that game stopped", () => {
+    const ended = book("a", 1, "18:00", "18:12"), now = 18 * 60 + 14;
+    const day = (bookings: Parameters<typeof courtDay>[2], at?: number) => courtDay(plain, [1], bookings, at)[0];
+    expect(day([ended], now).free.find((slot) => slot.time === "18:00")).toEqual({ time: "18:00", start: 1080, end: 1110, from: 1092 });
+    expect(day([ended], now).taken).toEqual([]);
+    // Taken again: the new game has the whole height, and no strip of the old one stays.
+    expect(day([ended, book("b", 1, "18:12", "18:30")], now).taken.map(({ booking, start, drawn }) => [booking.id, start, drawn])).toEqual([["b", 1092, [1080, 1110]]]);
+    // Still on by this clock, a tournament game, or a place where the rest can't be booked: the time stays taken.
+    for (const [booking, at] of [[ended, 18 * 60 + 11], [{ ...ended, is_champ: true }, now], [ended, undefined]] as const) {
+      expect(day([booking], at).free.some((slot) => slot.time === "18:00")).toBe(false);
+      expect(day([booking], at).taken[0].drawn).toEqual([1080, 1110]);
+    }
+  });
+  it("keeps the time before in a longer game that was ended", () => {
+    const [court] = courtDay(plain, [1], [book("a", 1, "17:30", "18:12")], 18 * 60 + 14);
+    expect(court.taken.map(({ start, end, drawn }) => [start, end, drawn])).toEqual([[1050, 1080, [1050, 1080]]]);
+    expect(court.free.find((slot) => slot.from)).toMatchObject({ time: "18:00", from: 1092 });
+  });
+  it("keeps every game of a time that has passed, sharing its height so each can be read", () => {
+    const [court] = courtDay(plain, [1], [book("a", 1, "18:00", "18:12"), book("b", 1, "18:12", "18:30"), book("c", 1, "18:30", "19:00")], 19 * 60 + 5);
+    expect(court.taken.map(({ booking, drawn }) => [booking.id, drawn])).toEqual([["a", [1080, 1095]], ["b", [1095, 1110]], ["c", [1110, 1140]]]);
+  });
   it("counts what is free over all courts", () => {
     expect(countFree([book("a", 1, "17:00", "18:00")], [1, 2], times, 30)).toBe(8);
   });
@@ -91,7 +113,7 @@ describe("the Courts day in the member design", () => {
   });
   it("shows a game that was ended early as over until its time has passed, and frees the later times", () => {
     const { onBooking } = draw([book("over", 1, "17:00", "17:35", { club_member_id: "me" })]); // it is 17:40
-    fireEvent.click(screen.getByRole("button", { name: "Court 1, 17:00 to 18:00, game ended" }));
+    fireEvent.click(screen.getByRole("button", { name: "Court 1, 17:00 to 17:35, game ended" }));
     expect(onBooking).toHaveBeenCalledOnce();
     expect(screen.getByRole("button", { name: /^Court 1, 18:00, free/ })).toBeVisible();
     expect(screen.queryByRole("button", { name: /^Court 1, 17:30, free/ })).toBeNull();

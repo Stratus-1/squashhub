@@ -22,7 +22,7 @@ vi.mock("@/integrations/supabase/client", () => ({supabase: {
 }}));
 
 describe("family booking submission", () => {
-  const request = {bookingId:"new-booking",courtId:1,date:"2026-11-01",startTime:"10:45:00",endTime:"11:30:00",clubMemberId:"child-member"};
+  const request = {bookingId:"new-booking",courtId:1,date:"2099-11-01",startTime:"10:45:00",endTime:"11:30:00",clubMemberId:"child-member"};
   beforeEach(() => {mocks.adjacent=[];mocks.upsert.mockClear();mocks.update.mockClear();});
   it("keeps the signed-in parent as booker and child as playing member", async () => {
     const result = await useCreateBooking().mutateAsync(request);

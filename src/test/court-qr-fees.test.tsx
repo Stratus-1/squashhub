@@ -10,6 +10,7 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 beforeEach(() => {
   mock.solo = true;
   mock.rpc.mockReset().mockImplementation(async (name: string) => ({ error: null, data: {
+    court_display_board: null,
     court_qr_booking_state: { enabled: true },
     court_qr_booking_sign_in: { ok: true, token: "session", name: "Test member", today: "2026-12-22", daysAhead: 0 },
     booking_message_options: { confirmationEnabled: true, reminderEnabled: true, confirmation: ["inapp"], reminder: [], hours: 3, smsEnabled: true, whatsappEnabled: true, smsPayer: "member", whatsappPayer: "member", smsRate: .3, whatsappRate: .45, currency: "ZAR" },

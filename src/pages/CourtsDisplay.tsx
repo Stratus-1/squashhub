@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, ChevronLeft, ChevronRight, Clock3, Grid2X2, Maximize, RefreshCw } from "lucide-react";
 import { rpcExt } from "@/lib/supabase-ext";
 import { isPeakSlot, type PeakOverrides } from "@/lib/peak-hours";
 import { PilotCourtArtwork } from "@/components/MemberCourtStage";
-import { PeakTimeIndicator } from "@/components/PeakTimeIndicator";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { applyPendingUpdate, hasPendingUpdate, SW_UPDATE_EVENT } from "@/lib/pwa-update";
 import { cn } from "@/lib/utils";
+import { MemberCourtsGrid, MemberCourtsTop } from "@/components/MemberCourtsDay";
+import { courtDay, type DayBooking } from "@/lib/bookings/court-day";
 
 type Board = {
   club: {
@@ -25,8 +26,6 @@ type Board = {
   bookings: { court_id: number; start: string; end: string; type: string | null; label: string }[];
 };
 
-/** Smallest readable slot row; shorter screens scroll inside the board instead of hiding rows. */
-const MIN_ROW_PX = 22;
 const toMin = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const nowSast = () => { const d = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Johannesburg" })); return d.getHours() * 60 + d.getMinutes(); };
@@ -154,7 +153,7 @@ function CourtNowView({ data, token, now, slot, slots, bookingEnabled, onWholeDa
   const chooseTime = (value: number | null) => {
     setSearchParams((previous) => {
       const next = new URLSearchParams(previous);
-      next.delete("view");
+      next.set("view", "now");
       // "Now" always means today, right now.
       if (value == null) next.delete("date");
       if (value == null || value === currentSlot) next.delete("time");
@@ -257,18 +256,12 @@ function CourtNowView({ data, token, now, slot, slots, bookingEnabled, onWholeDa
 }
 
 /** Public full-screen court schedule for today; booking only through the opt-in "Make a booking" sign-in page. */
-export default function CourtsDisplay() {
+export default function CourtsDisplay({ embedded = false }: { embedded?: boolean }) {
   const { token = "" } = useParams();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [now, setNow] = useState(nowSast());
   useEffect(() => { const prevOverflow = document.body.style.overflow; document.body.style.overflow = "hidden"; const i = setInterval(() => setNow(nowSast()), 30000); return () => { clearInterval(i); document.body.style.overflow = prevOverflow; }; }, []);
-  const gridRef = useRef<HTMLDivElement>(null);
-  const [gridH, setGridH] = useState(0);
-  useEffect(() => {
-    const el = gridRef.current; if (!el) return;
-    const ro = new ResizeObserver(() => setGridH(el.clientHeight)); ro.observe(el); setGridH(el.clientHeight);
-    return () => ro.disconnect();
-  });
   const requestedDate = validDate(searchParams.get("date"));
   const { data, isLoading, isFetching: fetchingBoard, refetch: refetchBoard } = useQuery({
     queryKey: ["courts-display", token, requestedDate],
@@ -312,7 +305,7 @@ export default function CourtsDisplay() {
 
   // The Now view is the resting state: after a minute without a touch, click, key or scroll
   // on the whole-day schedule, another chosen time or another day, the display returns to Now.
-  const awayFromNow = searchParams.get("view") === "day" || searchParams.has("time") || searchParams.has("date");
+  const awayFromNow = searchParams.get("view") !== "now" || searchParams.has("time") || searchParams.has("date");
   // Public court screens hide the update banner; apply a waiting published update once resting on Now.
   useEffect(() => {
     if (awayFromNow) return;
@@ -322,33 +315,29 @@ export default function CourtsDisplay() {
     return () => window.removeEventListener(SW_UPDATE_EVENT, apply);
   }, [awayFromNow]);
   useEffect(() => {
-    if (!awayFromNow) return;
+    if (!awayFromNow || embedded) return;
     let timer: ReturnType<typeof setTimeout>;
     const restart = () => {
       clearTimeout(timer);
       timer = setTimeout(() => setSearchParams((previous) => {
-        const next = new URLSearchParams(previous); next.delete("view"); next.delete("time"); next.delete("date"); return next;
+        const next = new URLSearchParams(previous); next.set("view", "now"); next.delete("time"); next.delete("date"); return next;
       }, { replace: true }), IDLE_RETURN_MS);
     };
     const events = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"] as const;
     events.forEach((e) => window.addEventListener(e, restart, { passive: true }));
     restart();
     return () => { clearTimeout(timer); events.forEach((e) => window.removeEventListener(e, restart)); };
-  }, [awayFromNow, searchParams, setSearchParams]);
+  }, [awayFromNow, embedded, searchParams, setSearchParams]);
 
   if (isLoading) return <div className="min-h-screen bg-background" />;
   if (!data) return <div className="min-h-screen bg-background text-foreground grid place-items-center text-xl">This display link is not valid or has been disabled.</div>;
 
   // Grid follows the club's real booking slots: any slot length, aligned to the club's opening
   // time, running through the END of the last configured slot (e.g. 21:45 slot -> 22:30).
-  const { slot, start, end, slots } = displayGrid(data);
-  const span = end - start;
-  // Room for the closing-time label only when rows are tall enough not to overlap the last start label.
-  const showEnd = gridH > 0 && (gridH - 44) / Math.max(slots.length, 1) >= 36;
-  const pct = (m: number) => `${((m - start) / span) * 100}%`;
+  const { slot, slots } = displayGrid(data);
   const boardDate = new Date(data.date + "T12:00:00");
   const dateLabel = boardDate.toLocaleDateString("en-ZA", { weekday: "long", day: "numeric", month: "long" });
-  const nowView = searchParams.get("view") !== "day";
+  const nowView = searchParams.get("view") === "now";
   const today = data.today ?? data.date, isToday = data.date === today;
   const liveNow = isToday ? now : -1;
   const dateQuery = isToday ? "" : `&date=${data.date}`;
@@ -356,8 +345,30 @@ export default function CourtsDisplay() {
     const next = new URLSearchParams(previous); next.set("view", "day"); next.delete("time"); return next;
   });
   const showNow = () => setSearchParams((previous) => {
-    const next = new URLSearchParams(previous); next.delete("view"); next.delete("time"); next.delete("date"); return next;
+    const next = new URLSearchParams(previous); next.set("view", "now"); next.delete("time"); next.delete("date"); return next;
   });
+  const rows = slots.map(hhmm);
+  // Only the already-public board is projected; no member roster or private bookings are fetched.
+  const bookings: DayBooking[] = data.bookings.map((b, index) => ({
+    id: `public-${index}`, court_id: b.court_id, start_time: b.start, end_time: b.end,
+    player_name: b.label || "Booked", date: data.date,
+  }));
+  const courtDays = courtDay({ rows, cell: () => slot }, data.courts.map(c => c.id), bookings);
+  const chooseDay = (day: Date) => setSearchParams(previous => {
+    const next = new URLSearchParams(previous);
+    const date = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+    next.set("view", "day"); next.delete("time");
+    if (date === today) next.delete("date"); else next.set("date", date);
+    return next;
+  });
+  const openPublicSlot = (court: number, time: string) => {
+    if (bookingState?.enabled) navigate(`/courts-display/${token}/book?court=${court}&time=${time}${dateQuery}`);
+  };
+  const openPublicBooking = (booking: DayBooking) => {
+    if (bookingState?.enabled && toMin(booking.end_time) > liveNow)
+      navigate(`/courts-display/${token}/book?manage=1&court=${booking.court_id}&time=${booking.start_time.slice(0, 5)}${dateQuery}`);
+  };
+  const sharedDay = { day: boardDate, club: data.club, courts: data.courts, courtDays, nowMinutes: data.today ? liveNow : undefined, onFree: openPublicSlot, onBooking: openPublicBooking };
   const refreshing = fetchingBoard || fetchingBookingState;
   const refreshDisplay = () => {
     setNow(nowSast());
@@ -369,20 +380,10 @@ export default function CourtsDisplay() {
       <RefreshCw className={cn("h-4 w-4 text-accent", refreshing && "animate-spin")} /> Refresh
     </button>
   );
-  const dayControls = (
-    <div className="flex min-w-0 items-center gap-2">
-      <button type="button" onClick={showNow} className="inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-accent/60 px-2 py-1 text-xs font-bold text-primary-foreground lg:px-3 lg:text-sm">
-        <Clock3 className="h-4 w-4 text-accent" /> Now view
-      </button>
-      <span className="ml-auto text-sm font-semibold">{dateLabel}</span>
-      <DayRail today={today} selected={data.date} />
-      {refreshControl}
-    </div>
-  );
 
   return (
     <div className={cn("member-pilot external-court-display fixed inset-0 z-[60] flex select-none flex-col gap-1.5 overflow-hidden p-1.5 lg:gap-3 lg:p-4", "bg-landing-navy text-primary-foreground")}>
-      <header className={cn("relative flex flex-col gap-1 overflow-hidden rounded-xl border px-2 py-1.5 lg:px-5 lg:py-3", "border-primary-foreground/10 bg-landing-navy text-primary-foreground")}>
+      <header className={cn("relative flex shrink-0 flex-col gap-1 overflow-hidden rounded-xl border px-2 py-1.5 lg:px-5 lg:py-3", "border-primary-foreground/10 bg-landing-navy text-primary-foreground")}>
         <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-accent" />
         <div className="flex items-center gap-1.5 lg:gap-4">
           <ClubMark logoUrl={data.club.logo_url} name={data.club.name} />
@@ -426,62 +427,15 @@ export default function CourtsDisplay() {
       {nowView ? (
         <CourtNowView data={data} token={token} now={now} slot={slot} slots={slots} bookingEnabled={!!bookingState?.enabled} onWholeDay={showWholeDay} refreshControl={refreshControl} />
       ) : (
-      <>
-      <div className="px-3 py-1 sm:px-5 lg:px-8">{dayControls}</div>
-      <div ref={gridRef} role="region" aria-label="Court schedule grid" tabIndex={0} className="min-h-0 flex-1 overflow-auto rounded-xl border border-border bg-background text-foreground">
-      <div className="flex h-full min-h-[var(--grid-height)] min-w-0" style={{ "--grid-height": `calc(1.75rem + ${slots.length * MIN_ROW_PX}px)` } as React.CSSProperties}>
-        <div className="sticky left-0 z-30 flex w-10 shrink-0 flex-col border-r border-border bg-background lg:w-16">
-          {/* Spacer matching the court header row so hour labels line up with the booking grid. */}
-          <div aria-hidden className="sticky top-0 z-20 h-7 border-b border-border bg-card lg:h-11">&nbsp;</div>
-          <div className="relative flex-1">
-            {slots.map((h) => <div key={h} className="absolute left-0 right-0 px-1 pt-1 text-[10px] leading-none text-muted-foreground lg:text-sm" style={{ top: pct(h) }}>{hhmm(h)}</div>)}
-            {/* End of the final slot, kept inside the frame so it's never clipped. */}
-            {showEnd && <div className="absolute bottom-0 left-0 right-0 px-1 pb-1 text-[10px] leading-none text-muted-foreground lg:text-sm">{hhmm(end)}</div>}
-          </div>
-        </div>
-        {data.courts.map((c) => (
-          <div key={c.id} className="flex min-w-[64px] flex-1 flex-col border-r border-border last:border-r-0 lg:min-w-0">
-            <div className="sticky top-0 z-20 flex h-7 items-center justify-center truncate border-b border-border bg-card px-2 text-center text-[11px] font-semibold lg:h-11 lg:text-xl" title={c.name}>{c.name}</div>
-            <div className="relative flex-1">
-              {data.bookings.filter((b) => b.court_id === c.id).map((b, i) => {
-                const s = toMin(b.start), e = toMin(b.end), live = liveNow >= s && liveNow < e, past = liveNow >= e;
-                const cls = `absolute left-1 right-1 rounded-md px-1 py-0.5 overflow-hidden border flex items-center ${live ? "bg-primary text-primary-foreground border-primary" : past ? "bg-muted text-muted-foreground border-border opacity-60" : "bg-accent text-accent-foreground border-border"}`;
-                const style = { top: pct(s), height: `calc(${((e - s) / span) * 100}% - 2px)` };
-                const name = <div className="truncate text-[10px] font-medium leading-tight lg:line-clamp-none lg:truncate lg:text-base">{b.label || "Booked"}</div>;
-                // With bookings switched on, a booking that has not ended opens the member login; only its own member can then move or cancel it.
-                return bookingState?.enabled && !past ? (
-                  <Link key={i} to={`/courts-display/${token}/book?manage=1&court=${c.id}&time=${b.start.slice(0, 5)}${dateQuery}`}
-                    aria-label={`Move or cancel the ${b.start.slice(0, 5)} booking on ${c.name}`} title={`${b.label || "Booked"} — your booking? Click to move or cancel it`}
-                    className={`${cls} z-[5] cursor-pointer hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`} style={style}>{name}</Link>
-                ) : (
-                  <div key={i} title={b.label || "Booked"} className={cls} style={style}>{name}</div>
-                );
-              })}
-              {slots.map((h) => {
-                const cls = `absolute left-0 right-0 border-t ${h % 60 === 0 ? "border-border" : "border-border/40"}`;
-                const style = { top: pct(h), height: `${(slot / span) * 100}%` };
-                const peak = isPeakSlot(boardDate, hhmm(h), data.club) && <PeakTimeIndicator />;
-                // With bookings switched on, an open slot that has not ended opens the member login for that court and time.
-                return bookingState?.enabled && isOpenSlot(data.bookings, c.id, h, slot, liveNow) ? (
-                  <Link key={h} to={`/courts-display/${token}/book?court=${c.id}&time=${hhmm(h)}${dateQuery}`} aria-label={`Book ${c.name} at ${hhmm(h)}`}
-                    title={`Open slot — click to book ${c.name} at ${hhmm(h)}`}
-                    className={cn(cls, "group cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset", "border-accent/50 bg-accent/15 text-accent-foreground hover:bg-accent/25 focus-visible:bg-accent/25 focus-visible:ring-accent")} style={style}>
-                    {peak}
-                    <span className="absolute inset-0 flex items-center justify-center gap-1 overflow-hidden px-1 text-[10px] font-semibold text-foreground lg:text-xs">
-                      <CalendarDays aria-hidden className="hidden h-3 w-3 shrink-0 lg:block" /> Open
-                    </span>
-                  </Link>
-                ) : (
-                  <div key={h} className={`${cls} pointer-events-none`} style={style}>{peak}</div>
-                );
-              })}
-              {isToday && now >= start && now <= end && <div className="absolute left-0 right-0 z-10 h-0.5 bg-destructive" style={{ top: pct(now) }} />}
-            </div>
-          </div>
-        ))}
-      </div>
-      </div>
-      </>
+      <main role="region" className="member-pilot member-pilot-bookings min-h-0 flex-1 overflow-y-auto" aria-label="Court schedule grid">
+        <MemberCourtsTop {...sharedDay} publicBoard onDay={chooseDay} daysAhead={DISPLAY_DAYS_AHEAD + 1}
+          canGoOn={data.date < displayDays(today).at(-1)!} times={rows} slotMinutes={slot}
+          loading={!!refreshing} bookable={!!bookingState?.enabled} champsDays={[]}
+          actions={<>{refreshControl}<button type="button" className="member-pilot-button secondary" onClick={showNow}>Now view</button></>} />
+        <MemberCourtsGrid {...sharedDay} rows={rows} slotMinutes={slot} watches={[]}
+          hint={bookingState?.enabled ? "Tap a free time to book it. Tap your booking to switch courts or cancel." : "Court availability. Book or change your booking in the SquashHub app."}
+          describe={b => `${b.player_name} · ${b.start_time}–${b.end_time}`} />
+      </main>
       )}
     </div>
   );

@@ -10,10 +10,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { BookingMessageChoices } from "@/components/BookingMessageChoices";
 import { courtSlotMinutes, isQuickBooking, quickBookingChoices, type MessageChoices, type MessageOptions } from "@/lib/bookings/message-choices";
 import { closedDayReason, counterBookingDates, openCourtSlots, type CounterDay } from "@/lib/bookings/counter-bookings";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import CourtsDisplay from "./CourtsDisplay";
 import { isSlotInProgress } from "@/lib/bookings/light-fee-display";
 
 type Session = { token: string; name: string; hasLogin: boolean; daysAhead: number; today: string };
@@ -147,6 +148,8 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
   const messageOptions = useQuery({ queryKey: ["court-qr-message-options", token], queryFn: async () => { const { data, error } = await rpcExt("booking_message_options", { _club: null, _qr_token: token }); if (error) throw error; return data as MessageOptions; }, retry: false });
   const pickPartner = (member: Partner) => { setPartner(member); setShareLightFees(true); };
   const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<{ error: boolean; text: string } | null>(null);
+  const notify = (text: string, error = false) => setFeedback({ text, error });
   // On-page confirmation: a browser pop-up can be blocked silently, leaving the member thinking he booked.
   const [ask, setAsk] = useState<Ask | null>(null);
   const [changing, setChanging] = useState<Upcoming | null>(null);
@@ -209,10 +212,10 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
         try {
           await courtChange.mutateAsync({ bookingId: b.id, courtId: court.id, fromCourt });
           setChanging(null);
-          toast.success(`Booking changed to ${court.name}. Time unchanged.`);
+          notify(`Booking changed to ${court.name}. Time unchanged.`);
           await refresh();
         } catch (e: unknown) {
-          if (!expired(e)) toast.error(errorMessage(e) || "Court change failed. Your original booking is unchanged.");
+          if (!expired(e)) notify(errorMessage(e) || "Court change failed. Your original booking is unchanged.", true);
           await refresh();
         } finally { setBusy(false); }
       },
@@ -222,7 +225,7 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
   function book(courtId: number, courtName: string, time: string) {
     if (busy) return;
     if (!partner && day.data?.rules?.soloAllowed === false) {
-      toast.error("Select a partner. Your club does not allow solo bookings for your membership type.");
+      notify("Select a partner. Your club does not allow solo bookings for your membership type.", true);
       return;
     }
     const who = partner ? ` with ${partner.display_name}` : "";
@@ -245,7 +248,7 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
           await refresh();
           setLeft(RETURN_SECONDS);
           setDone(`${courtName}, ${dayLabel(bookDate)} at ${time}${who}`);
-        } catch (e: unknown) { if (!expired(e)) toast.error(errorMessage(e) || "Could not make the booking"); }
+        } catch (e: unknown) { if (!expired(e)) notify(errorMessage(e) || "Could not make the booking", true); }
         finally { setBusy(false); }
       },
     });
@@ -263,9 +266,9 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
         try {
           const { error } = await rpcExt("court_qr_booking_cancel", { _token: token, _booking_id: b.id });
           if (error) throw error;
-          toast.success("Booking cancelled");
+          notify("Booking cancelled");
           await refresh();
-        } catch (e: unknown) { if (!expired(e)) toast.error(errorMessage(e) || "Could not cancel the booking"); }
+        } catch (e: unknown) { if (!expired(e)) notify(errorMessage(e) || "Could not cancel the booking", true); }
         finally { setBusy(false); }
       },
     });
@@ -296,19 +299,15 @@ function BookingPanel({ session, picked, manageTime, targetDate, onSignOut, onBo
   );
 
   return (
-    <div className="space-y-5">
-      <AlertDialog open={!!ask} onOpenChange={(o) => { if (!o) setAsk(null); }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{ask?.title}</AlertDialogTitle>
-            <AlertDialogDescription>{ask?.body}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Not now</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { const a = ask; setAsk(null); void a?.run(); }}>{ask?.confirm}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+    <div className="member-pilot-book-body space-y-5 !overflow-visible !p-0">
+      {feedback && <p role={feedback.error ? "alert" : "status"} className={feedback.error ? "is-warning" : "rounded-lg border border-accent/50 bg-accent/10 p-3 text-sm"}>{feedback.text}</p>}
+      {ask && <section aria-label="Confirm booking action" className="space-y-3 rounded-lg border border-accent/60 bg-accent/10 p-3">
+        <h2 className="font-bold">{ask.title}</h2><p className="text-sm">{ask.body}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" disabled={busy} onClick={() => setAsk(null)}>Not now</Button>
+          <Button disabled={busy} onClick={() => { const a = ask; setFeedback(null); void a.run().finally(() => setAsk(null)); }}>{busy ? "Working…" : ask.confirm}</Button>
+        </div>
+      </section>}
       <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card p-3">
         <span className="min-w-0 truncate text-sm font-semibold">{session.name}</span>
         <Button size="sm" variant="outline" className="shrink-0 gap-1.5" disabled={busy} onClick={onSignOut}><LogOut className="h-4 w-4" /> Log out</Button>
@@ -455,8 +454,13 @@ export default function CourtQrBooking() {
   const backToSchedule = () => { signOut(); navigate(`/courts-display/${token}`); };
 
   return (
-    <div className="court-brand min-h-screen bg-background text-foreground">
-      <div className="mx-auto max-w-xl space-y-4 p-4">
+    <>
+      <CourtsDisplay embedded />
+      <Dialog open onOpenChange={open => { if (!open) backToSchedule(); }}>
+      <DialogContent className="member-pilot member-pilot-window z-[80] max-w-xl max-h-[92dvh] overflow-y-auto" onInteractOutside={e => e.preventDefault()}>
+      <DialogTitle className="sr-only">Make a booking</DialogTitle>
+      <DialogDescription className="sr-only">Court-only member sign-in, booking and booking changes.</DialogDescription>
+      <div className="space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h1 className="flex items-center gap-2 text-xl font-extrabold"><CalendarDays className="h-5 w-5 text-accent" /> Make a booking</h1>
           <div className="flex items-center gap-1">
@@ -475,6 +479,8 @@ export default function CourtQrBooking() {
           </>
         )}
       </div>
-    </div>
+      </DialogContent>
+      </Dialog>
+    </>
   );
 }

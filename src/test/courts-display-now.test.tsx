@@ -41,7 +41,7 @@ vi.mock("@tanstack/react-query", () => ({
         isLoading: false,
         refetch: state.refetchBoard,
       }
-    : { data: { enabled: state.bookingEnabled }, isLoading: false, refetch: state.refetchBookingState },
+    : queryKey[0] === "bookings" ? { data: undefined, isLoading: false } : { data: { enabled: state.bookingEnabled }, isLoading: false, refetch: state.refetchBookingState },
 }));
 
 vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
@@ -63,15 +63,22 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function renderDisplay() {
+function renderDisplay(path = "/courts-display/test-token?view=now") {
   return render(
-    <MemoryRouter initialEntries={["/courts-display/test-token"]}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes><Route path="/courts-display/:token" element={<CourtsDisplay />} /></Routes>
     </MemoryRouter>,
   );
 }
 
 describe("court display Now view", () => {
+  it("opens the shared member day layout by default without offering a private waiting list", () => {
+    renderDisplay("/courts-display/test-token");
+    expect(screen.getByRole("region", { name: "Court schedule grid" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Court 2, 19:00, free" })).toBeVisible();
+    expect(screen.queryByText(/we can email you if it opens/)).not.toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Choose a day" }).querySelectorAll("button")).toHaveLength(8);
+  });
   it("shows full booking names and preserves free-court and manage-booking destinations", () => {
     renderDisplay();
     const region = screen.getByRole("region", { name: "Courts at 18:00" });
@@ -142,9 +149,7 @@ describe("court display Now view", () => {
       .toHaveAttribute("href", "/courts-display/test-token/book?court=1&time=17:00&date=2026-12-24");
 
     fireEvent.click(screen.getByRole("button", { name: "See whole day" }));
-    expect(screen.getByRole("button", { name: "Previous day" })).toBeEnabled();
-    expect(screen.getByRole("link", { name: "Book Court 2 at 19:00" }))
-      .toHaveAttribute("href", "/courts-display/test-token/book?court=2&time=19:00&date=2026-12-24");
+    expect(screen.getByRole("button", { name: "Court 2, 19:00, free" })).toBeVisible();
 
     act(() => { vi.advanceTimersByTime(60_000); });
     expect(screen.getByRole("button", { name: "Previous day" })).toBeDisabled();
@@ -190,6 +195,6 @@ describe("court display Now view", () => {
     expect(state.refetchBoard).toHaveBeenCalledTimes(2);
     expect(state.refetchBookingState).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("region", { name: "Court schedule grid" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Previous day" })).toBeEnabled();
+    expect(screen.getByRole("group", { name: "Choose a day" })).toBeVisible();
   });
 });

@@ -164,10 +164,14 @@ describe("Riverside member visual pilot", () => {
     expect(screen.getByText("Until 13:00")).toBeVisible();
   });
 
-  it("shows an empty court once a game was ended early, and offers another one to play on", () => {
+  it("frees the court once a game was ended early, but not where bookings are kept in another system", () => {
     vi.setSystemTime(new Date("2026-12-23T10:20:00Z")); // 12:20 in Johannesburg
-    render(<MemoryRouter><MemberCourtStageView club={{ booking_slot_minutes: 30 }} memberId="me" startAt="12:00:00" courts={[1, 2].map((id) => ({ id, name: `Court ${id}` }))}
-      bookings={[{ id: "d", court_id: 1, start_time: "12:00", end_time: "12:18", club_member_id: "me", player_name: "Me" }]} dayOffset={0} onDayOffsetChange={() => {}} /></MemoryRouter>);
+    const stage = (club = {}) => <MemoryRouter><MemberCourtStageView club={{ booking_slot_minutes: 30, ...club }} memberId="me" startAt="12:00:00" courts={[1, 2].map((id) => ({ id, name: `Court ${id}` }))}
+      bookings={[{ id: "d", court_id: 1, start_time: "12:00", end_time: "12:18", club_member_id: "me", player_name: "Me" }]} dayOffset={0} onDayOffsetChange={() => {}} /></MemoryRouter>;
+    const { rerender } = render(stage());
+    expect(screen.queryByText("Game ended")).toBeNull();
+    expect(screen.getByText("2 courts free")).toBeVisible();
+    rerender(stage({ uses_gobook: true }));
     expect(screen.getByText("Game ended")).toBeVisible();
     expect(screen.getByText("1 court free")).toBeVisible();
     expect(screen.getByRole("link", { name: "View Court 1 at 12:00" }).querySelector(".court-player")).toBeNull();

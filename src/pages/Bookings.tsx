@@ -2,7 +2,7 @@ import { hasPlayingMembership } from "@/lib/non-playing-staff";
 import { buildTimeSlots } from "@/lib/bookings/court-slots";
 import { functionErrorMessage } from "@/lib/function-error";
 import { bookingsForGridRow, champsGridLayout, championshipGridMinutes } from "@/lib/booking-grid";
-import { isPeakSlot as isPeakSlotShared } from "@/lib/peak-hours";
+import { isPeakSlot as isPeakSlotShared, toHHMM } from "@/lib/peak-hours";
 import { PeakTimeIndicator } from "@/components/PeakTimeIndicator";
 import { ClubControlNotice } from "@/components/ClubControlNotice";
 import { MemberHomeNotices } from "@/components/MemberHomeNotices";
@@ -57,6 +57,7 @@ import { format, addDays, subDays, getISODay, isToday, isTomorrow, isPast, parse
 import { GOBOOK_NOT_SYNCED_LABEL, gobookChangeDecision, gobookSendOutcome, gobookSubmitMode } from "@/lib/bookings/gobook-change";
 import { canSetGobookPartner, gobookPartnerCandidates } from "@/lib/bookings/gobook-partner";
 import { canChangeBookingOpponent } from "@/lib/bookings/booking-opponent";
+import { useMinute } from "@/hooks/use-minute";
 import { useBookings, useCancelBooking, useCreateBooking, useCreateChallenge, useProfile } from "@/hooks/use-data";
 import {
   availableChannels,
@@ -1070,8 +1071,11 @@ export default function Bookings() {
   const courts = (courtsData || []).map((c: any) => c.id);
   const getCourtName = (id: number) => courtsData?.find((c: any) => c.id === id)?.name || "Court";
 
+  // A club that keeps its bookings in another system can't take the rest of an ended game.
+  useMinute();
+  const restFrom = memberPilot && !bookingProviderActive ? minutesInto(selectedDate) : -1;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const courtDays = useMemo(() => courtDay(gridLayout, courts, allCourtBookings), [gridLayout, courtsData, allCourtBookings]);
+  const courtDays = useMemo(() => courtDay(gridLayout, courts, allCourtBookings, restFrom), [gridLayout, courtsData, allCourtBookings, restFrom]);
 
   // Court grid sizing: each court column keeps a readable minimum width; on
   // narrow (portrait) screens the grid scrolls horizontally instead of squeezing
@@ -1363,13 +1367,14 @@ export default function Bookings() {
           return (h || 0) * 60 + (m || 0);
         };
         const newStart = toMin(bookingDialog.time);
-        const newEnd = newStart + slotMinutes;
+        const newEnd = newStart + bookingDialog.duration;
         const adjacent = (memberId?: string | null, userId?: string | null) =>
           bookingsFor(memberId, userId).some((b: any) => {
             if (b.date && b.date !== dateStr) return false;
             const s = toMin(String(b.start_time || ""));
             const e = b.end_time ? toMin(String(b.end_time)) : s + slotMinutes;
-            return e === newStart || s === newEnd;
+            // The rest of a game that was ended is still the same slot.
+            return (e === newStart && !bookingDialog.rest) || s === newEnd;
           });
         if (adjacent(bookingMemberId, bookingUserId)) {
           toast.error("Back-to-back slots aren't allowed — pick a slot later in the day.");
@@ -2121,6 +2126,9 @@ export default function Bookings() {
         if (mins > 0) prefillDuration = mins as any;
       }
     }
+    // The rest of a game that was ended: it starts where that game stopped, and ends with this time.
+    const rest = courtDays.find((c) => c.courtId === courtId)?.free.find((f) => f.time === time && f.from);
+    if (rest) { time = toHHMM(rest.from!); prefillDuration = (rest.end - rest.from!) as typeof prefillDuration; }
     // The member's form also keeps who plays, so that a move does not drop the partner.
     const moved: any = memberPilot ? moveSource : null;
     const movedFor = moved && canBookForMembers && ![moved.club_member_id, moved.opponent_member_id].includes(activeMember?.id)
@@ -2131,7 +2139,7 @@ export default function Bookings() {
       courtId, time, opponentId: "", guestName: "", ...newBookingPartnerDefaults(lightsIntegrationEnabled),
       ...(movedFor && { bookForId: movedFor.id }),
       ...(movedWith ? { playerMode: "member", opponentId: movedWith.id } : moved?.guest_name ? { playerMode: "visitor", guestName: moved.guest_name } : {}),
-      isFriendly: true, duration: prefillDuration,
+      isFriendly: true, duration: prefillDuration, rest: !!rest,
       lightsOn: lightsIntegrationEnabled,
     });
   };
@@ -2465,7 +2473,7 @@ export default function Bookings() {
           text: `On for ${details.lights.elapsedMin} min, ${money(details.lights.currentCost)} so far. ${money(details.lights.feePerHour)} an hour, charged when they go off.`, busy: terminatingSession,
           end: details.canEnd ? undefined : () => setConfirmEndSession(details.lights!.session.id), transfer: () => setTransferDialog({ sessionId: details.lights!.session.id, currentCourtId: bd.court_id }),
         } : undefined}
-        adminLights={manualLightsBookingId && !details.lights ? {
+        adminLights={manualLightsBookingId && !details.lights && (bookingLightSession || !details.isPast) ? {
           on: !!bookingLightSession, asking: !!confirmManualLights, busy: manualLightsBusy,
           ask: (asking) => setConfirmManualLights(asking ? (bookingLightSession ? "off" : "on") : null), turn: () => handleManualLights(confirmManualLights!),
           text: confirmManualLights === "off" ? "Switch the lights off now? The time used so far is charged to the account that pays for this session."
@@ -3566,7 +3574,7 @@ export default function Bookings() {
           title={bookingSlotInProgress ? "Play now" : `${isToday(selectedDate) ? "Today" : isTomorrow(selectedDate) ? "Tomorrow" : format(selectedDate, "EEE d MMM")}, ${bookingDialog.time}`}
           court={getCourtName(bookingDialog.courtId)} until={addMinutesToTime(bookingDialog.time, bookingDialog.duration)} started={bookingSlotInProgress}
           peak={isPeakSlot(selectedDate, bookingDialog.time, myClub)}
-          lengths={slotMinutes === 30 ? [30, 60] : slotMinutes === 45 ? [45, 90] : [slotMinutes]} longer={moveSource ? undefined : longerTaken}
+          lengths={bookingDialog.rest ? [bookingDialog.duration] : slotMinutes === 30 ? [30, 60] : slotMinutes === 45 ? [45, 90] : [slotMinutes]} longer={moveSource ? undefined : longerTaken}
           memberId={bookingMemberId} players={eligibleOpponents.filter((p: any) => p.id !== bookFor?.id)} visitors={clubVisitors} showVisitorClub={showVisitorHomeClub}
           needsPartner={secondPlayerRequired && String((activeMember as any)?.role || "").toLowerCase() !== "visitor"} clash={bookingClash}
           bookingAs={isViewingAs || linkedMembers.length > 1 ? activeMember?.name : undefined}

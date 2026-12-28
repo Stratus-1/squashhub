@@ -1,12 +1,13 @@
 import { bookingsForGridRow } from "@/lib/booking-grid";
 import { eventBookingLabel } from "@/lib/bookings/booking-presentation";
+import { hasLeftCourt } from "@/lib/bookings/end-game";
 import { toMin } from "@/lib/peak-hours";
 
 /** Presentation only: how one day of court bookings is drawn. Nothing here decides who may book. */
 export type DayBooking = { id: string; court_id: number; start_time: string; end_time: string; [key: string]: any };
-export type FreeSlot = { time: string; start: number; end: number };
+export type FreeSlot = { time: string; start: number; end: number; /** A game was ended in this time: a booking starts where it stopped. */ from?: number };
 /** `lane` of `lanes`: bookings of one court that overlap stand beside each other, so none is hidden. */
-export type TakenBlock = { booking: DayBooking; start: number; end: number; lane: number; lanes: number };
+export type TakenBlock = { booking: DayBooking; start: number; end: number; lane: number; lanes: number; /** Where a game is drawn: it fills the times it uses, also when it starts or stops partway. */ drawn?: [number, number] };
 export type CourtDay = { courtId: number; free: FreeSlot[]; taken: TakenBlock[] };
 
 export const isClosed = (booking: Partial<DayBooking>) => !!booking.is_blocked || booking.booking_type === "ops";
@@ -20,10 +21,13 @@ export const isChampionshipHold = (booking: any) =>
 export function courtDay(
   layout: { rows: string[]; cell: (courtId: number, time: string) => number | null },
   courtIds: number[], bookings: DayBooking[],
+  /** Give the time only where the rest of an ended game can be booked: that game then leaves the time that is on now. */ now = -1,
 ): CourtDay[] {
   return courtIds.map((courtId) => {
     const free: FreeSlot[] = [];
     const holds: Omit<TakenBlock, "lane" | "lanes">[] = [];
+    // Games that left the time that is on now, with when it began; and where games are drawn that start or stop between two times.
+    const left = new Map<DayBooking, number>(), top = new Map<DayBooking, number>(), bottom = new Map<DayBooking, number>();
     let opens = Infinity, closes = 0;
     for (const time of layout.rows) {
       const minutes = layout.cell(courtId, time);
@@ -31,17 +35,30 @@ export function courtDay(
       const start = toMin(time), end = start + minutes;
       opens = Math.min(opens, start);
       closes = Math.max(closes, end);
-      const here = bookingsForGridRow(bookings, courtId, time, minutes);
-      if (!here.length) free.push({ time, start, end });
+      const all = bookingsForGridRow(bookings, courtId, time, minutes);
+      const here = start <= now && now < end ? all.filter((booking) => !hasLeftCourt(booking, now)) : all;
+      const gone = all.filter((booking) => !here.includes(booking));
+      gone.forEach((booking) => left.set(booking, start));
+      if (!here.length) free.push({ time, start, end, ...(gone.length && { from: Math.max(...gone.map((booking) => toMin(booking.end_time))) }) });
       // A hold shows only where no game has taken its place.
       else if (here.every(isChampionshipHold)) {
         const last = holds[holds.length - 1];
         if (last?.booking === here[0] && last.end === start) last.end = end;
         else holds.push({ booking: here[0], start, end });
       }
+      // Games that use a part of this time (one that was ended, the rest of it) share its height, or nobody can read them.
+      else if (here.every((booking, i) => isGame(booking) && (!i || toMin(here[i - 1].end_time) <= toMin(booking.start_time)))) {
+        here.forEach((booking, i) => {
+          if (toMin(booking.start_time) >= start) top.set(booking, start + (i * minutes) / here.length);
+          if (toMin(booking.end_time) <= end) bottom.set(booking, start + ((i + 1) * minutes) / here.length);
+        });
+      }
     }
     const games = bookings.filter((booking) => booking.court_id === courtId && !isChampionshipHold(booking))
-      .map((booking) => ({ booking, start: Math.max(opens, toMin(booking.start_time)), end: Math.min(closes, toMin(booking.end_time)) }))
+      .map((booking) => {
+        const start = Math.max(opens, toMin(booking.start_time)), end = Math.min(closes, left.get(booking) ?? toMin(booking.end_time));
+        return { booking, start, end, drawn: [top.get(booking) ?? start, bottom.get(booking) ?? end] as [number, number] };
+      })
       .filter((block) => block.end > block.start);
     const blocks = [...games, ...holds].sort((a, b) => a.start - b.start);
     // Give each overlapping group consistent lanes. A overlaps B and B overlaps

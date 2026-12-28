@@ -19,7 +19,7 @@ export type BookingDraft = {
   guestName: string;
   playerMode: "none" | "member" | "guest" | "visitor";
   isFriendly: boolean;
-  duration: 30 | 40 | 45 | 60 | 90;
+  duration: 30 | 40 | 45 | 60 | 90; /** What is left of a game that was ended: its length is fixed. */ rest?: boolean;
   lightsOn: boolean;
   lightFeeSplit: "booker" | "shared";
 };

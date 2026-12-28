@@ -7305,3 +7305,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Willem: the CSIR "Tournament entry confirmed" email's "View tournament & score match" button opened the signed-in page. Cause: 2027 Club Champs was created 18 Dec, before the 21 Dec automatic-link trigger (0762), so it had no Match Day link when the email left (09:08 UTC); its link was only created at 10:20 UTC.
 - Migration 0805: service-role-only `ensure_tournament_link(champ_id)` returns the active link and creates it (audited) when a not-completed tournament has no link row; revoked links and completed tournaments return nothing. `email-notifications` `resolveTournamentDestination` now calls it (entry-confirmed and round-draw emails), deployed.
 - Backfill: no open tournament was left without a link (39 completed ones untouched). Not verified: a real email send after the change.
+
+## 28 Dec 2026 — Tournament link before contacting players
+- Moved the always-available Tournament link & QR tab before Invite / Inform players. Existing lifecycle, later draw continuation, link controls and messaging remain unchanged.
+- CSIR 2027 Club Champs has one active outside link; automatic creation remains the existing tournament-create rule, not an action required in this tab.

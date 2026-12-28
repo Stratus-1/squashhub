@@ -1,5 +1,3 @@
-import { RIVERSIDE_MEMBER_PILOT_CLUB_ID } from "@/lib/member-pilot";
-
 /** HSL channels for the colour variables that `.member-pilot` in index.css already reads. */
 type Colours = Record<`--${string}`, string>;
 
@@ -28,6 +26,8 @@ export const CLUB_THEMES = {
       "--member-pilot-pink": "354 72% 44%",
       "--member-pilot-mark": "355 100% 85%",
       "--member-pilot-action": "0 0% 100%",
+      // The bar's own green: this club's emblem is drawn for a dark bar.
+      "--member-pilot-logo-back": "155 59% 15%",
       "--member-pilot-booked-roof": "156 48% 17%",
       "--member-pilot-booked-wall": "154 44% 25%",
       "--member-pilot-booked-left": "153 47% 20%",
@@ -61,7 +61,6 @@ export const CLUB_THEMES = {
 
 // shortcut: fixed club ids, until a club can save its own theme.
 const THEME_BY_CLUB: Record<string, keyof typeof CLUB_THEMES> = {
-  [RIVERSIDE_MEMBER_PILOT_CLUB_ID]: "squashhub",
   "d8397b8a-60d3-4c4b-afee-25dab218bf19": "uitsig",
 };
 
@@ -77,8 +76,36 @@ function homeBackdrop(colours: Colours): string {
   return colour ? `html:has(.member-pilot-home,.member-pilot-bookings),body:has(.member-pilot-home,.member-pilot-bookings){background-color:hsl(${colour});}` : "";
 }
 
+/** SquashHub's own bar, the same as `--member-pilot-navy` in index.css. */
+const NAVY = "223 74% 12%";
+
+/** What stands behind a club's logo on the dark top bar: a white block, or nothing. */
+export type LogoBack = "white" | "none";
+
+const themeOf = (clubId?: string | null): Colours => CLUB_THEMES[THEME_BY_CLUB[clubId ?? ""] ?? "squashhub"].light;
+
+/**
+ * The club's own choice, which its logo carries in its address: `logo.png?back=none`. Without one, its theme decides.
+ * shortcut: in the address, so it needs no column; give it one when clubs can save their own theme.
+ */
+export function logoBackOf(clubId?: string | null, logoUrl?: string | null): LogoBack {
+  const chosen = /[?&]back=(white|none)$/.exec(logoUrl ?? "")?.[1] as LogoBack | undefined;
+  return chosen ?? (themeOf(clubId)["--member-pilot-logo-back"] ? "none" : "white");
+}
+
+export function withLogoBack(logoUrl: string, back: LogoBack): string {
+  const plain = logoUrl.replace(/[?&]back=\w+$/, "");
+  return `${plain}${plain.includes("?") ? "&" : "?"}back=${back}`;
+}
+
+/** HSL channels, for `--member-pilot-logo-back`. */
+export const clubLogoColour = (clubId: string | null | undefined, back: LogoBack): string =>
+  back === "white" ? "0 0% 100%" : themeOf(clubId)["--member-pilot-navy"] ?? NAVY;
+
 /** Styles for a club's theme; empty for SquashHub's own colours. */
-export function clubThemeCss(clubId?: string | null): string {
+export function clubThemeCss(clubId?: string | null, logoUrl?: string | null): string {
   const { light, dark } = CLUB_THEMES[THEME_BY_CLUB[clubId ?? ""] ?? "squashhub"];
-  return block("", light) + block(".dark ", dark) + homeBackdrop(light);
+  const back = logoBackOf(clubId, logoUrl);
+  const logo = back === logoBackOf(clubId) ? "" : block("", { "--member-pilot-logo-back": clubLogoColour(clubId, back) });
+  return block("", light) + block(".dark ", dark) + logo + homeBackdrop(light);
 }

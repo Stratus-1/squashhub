@@ -13,6 +13,7 @@ import { EMPTY_PREFS, type MenuPrefs } from "@/lib/menu-order";
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 const all = ["courts", "playing", "agenda", "club", "account"] as const;
 const prefs = (sections: string[], hidden: string[] = []): MenuPrefs => ({ groups: { sections }, hidden });
+const saved = (sections: string[], hidden: string[] = [], courts: string[] = []) => ({ groups: { sections, courts }, hidden });
 const data = { clubId: "c", memberId: "me", matchInfo: undefined, partnerBookings: [], invitations: [], openEvents: [], openTournaments: [], enteredTournaments: [], finishedTournaments: [], clubTournaments: [], invitedTournaments: [], league: { weeks: [] } } as unknown as MemberHomeData;
 const onOrder = vi.fn();
 vi.mock("@/contexts/MemberContext", () => ({ useMemberContext: () => ({ linkedMembers: [{ id: "me" }, { id: "child" }] }) }));
@@ -56,7 +57,7 @@ describe("The order of the member Home", () => {
 
   it("keeps the choice when it closes, with one save", async () => {
     render(home());
-    press("Change home order");
+    press("Customize Home");
     expect(rows()).toEqual(["Court bookings", "Coming up for you", "At the club", "Account"]);
     expect(screen.getByRole("button", { name: "Move Court bookings up" })).toBeDisabled();
     press("Move Account up");
@@ -68,17 +69,29 @@ describe("The order of the member Home", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Show At the club" }));
     expect(onOrder).not.toHaveBeenCalled();
     press("Done");
-    expect(onOrder.mock.calls).toEqual([[prefs(["account", "courts", "agenda", "club"], ["club"])]]);
+    expect(onOrder.mock.calls).toEqual([[saved(["account", "courts", "agenda", "club"], ["club"])]]);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("offers simple courts while the courts are on Home, and keeps that choice", () => {
+    render(home());
+    press("Customize Home");
+    expect(screen.getByRole("radio", { name: "With players" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "Simple" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show Court bookings" }));
+    expect(screen.queryByRole("radio")).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show Court bookings" }));
+    press("Done");
+    expect(onOrder.mock.calls).toEqual([[saved(["courts", "agenda", "club", "account"], [], ["simple"])]]);
   });
 
   it("saves nothing when nothing changed, and says so when saving fails", async () => {
     render(home());
-    press("Change home order");
+    press("Customize Home");
     press("Done");
     expect(onOrder).not.toHaveBeenCalled();
     onOrder.mockRejectedValue(new Error("offline"));
-    press("Change home order");
+    press("Customize Home");
     press("Move Account up");
     press("Close");
     await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
@@ -87,14 +100,14 @@ describe("The order of the member Home", () => {
 
   it("does not let the last part be hidden, and offers only what the club uses", () => {
     render(home(prefs([], ["courts", "agenda", "club"]), false));
-    press("Change home order");
+    press("Customize Home");
     expect(rows()).toEqual(["Coming up for you", "At the club", "Account"]);
     expect(screen.getByRole("checkbox", { name: "Show Account" })).toBeDisabled();
     fireEvent.click(screen.getByRole("checkbox", { name: "Show At the club" }));
     expect(within(screen.getByRole("dialog")).getByRole("checkbox", { name: "Show Account" })).toBeEnabled();
     press("Done");
     // The courts are switched off at this club, and stay hidden for if they come back.
-    expect(onOrder).toHaveBeenCalledWith(prefs(["agenda", "club", "account"], ["courts", "agenda"]));
+    expect(onOrder).toHaveBeenCalledWith(saved(["agenda", "club", "account"], ["courts", "agenda"]));
   });
 
   it("has You're playing in under the courts, also for who moved things before it was there, and only while they play in something", () => {
@@ -112,7 +125,7 @@ describe("The order of the member Home", () => {
     expect(screen.getAllByText("A vs B")).toHaveLength(1);
     rerender(show(EMPTY_PREFS, []));
     expect(parts()).toEqual(["Courts", "Coming up for you", "At the club", "Account"]);
-    press("Change home order");
+    press("Customize Home");
     expect(rows()[1]).toBe("You’re playing in");
   });
 
@@ -124,6 +137,6 @@ describe("The order of the member Home", () => {
       </MemoryRouter></QueryClientProvider>,
     );
     expect(parts()).toEqual(yours ? ["Courts", "Coming up for you", "Account"] : ["Courts", "Coming up for you", "At the club", "Account"]);
-    expect(!!screen.queryByRole("button", { name: "Change home order" })).toBe(yours);
+    expect(!!screen.queryByRole("button", { name: "Customize Home" })).toBe(yours);
   });
 });

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { ArrowUpDown, ChevronDown, ChevronUp, X } from "lucide-react";
+import { ChevronDown, ChevronUp, SlidersHorizontal, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { applyOrder, visibleOnly, type MenuPrefs } from "@/lib/menu-order";
@@ -22,13 +22,16 @@ export function homeSections(available: HomeSection[], prefs: MenuPrefs) {
   return { order, shown: shown.length ? shown : order.slice(0, 1) };
 }
 
-/** "Change home order", at the bottom of Home. Every way of closing it keeps the choice. */
-export function ChangeHomeOrder({ available, prefs, onSave }: { available: HomeSection[]; prefs: MenuPrefs; onSave: (prefs: MenuPrefs) => Promise<unknown> }) {
-  const saved = homeSections(available, prefs);
+/** The courts as plain squares, without the drawings and the players. Kept with the order, so it needs nothing new in the database. */
+export const simpleCourts = (prefs: MenuPrefs) => !!prefs.groups.courts?.includes("simple");
+
+/** "Customize Home", at the bottom of Home. Every way of closing it keeps the choice. */
+export function CustomizeHome({ available, prefs, onSave }: { available: HomeSection[]; prefs: MenuPrefs; onSave: (prefs: MenuPrefs) => Promise<unknown> }) {
+  const saved = { ...homeSections(available, prefs), simple: simpleCourts(prefs) };
   const [draft, setDraft] = useState<typeof saved | null>(null);
   const moved = useRef<{ id: HomeSection; by: 1 | -1 } | null>(null);
   const list = useRef<HTMLOListElement>(null);
-  const { order, shown } = draft ?? saved;
+  const { order, shown, simple } = draft ?? saved;
 
   // A row that moves takes the keyboard along. At the end of the list its other arrow is the one left.
   useLayoutEffect(() => {
@@ -43,25 +46,25 @@ export function ChangeHomeOrder({ available, prefs, onSave }: { available: HomeS
     const next = [...order], at = next.indexOf(id);
     [next[at], next[at + by]] = [next[at + by], next[at]];
     moved.current = { id, by };
-    setDraft({ order: next, shown: next.filter((other) => shown.includes(other)) });
+    setDraft({ order: next, shown: next.filter((other) => shown.includes(other)), simple });
   };
-  const toggle = (id: HomeSection) => setDraft({ order, shown: order.filter((other) => (other === id) !== shown.includes(other)) });
+  const toggle = (id: HomeSection) => setDraft({ order, simple, shown: order.filter((other) => (other === id) !== shown.includes(other)) });
   const close = () => {
     setDraft(null);
-    if (order.join() === saved.order.join() && shown.join() === saved.shown.join()) return;
+    if (order.join() === saved.order.join() && shown.join() === saved.shown.join() && simple === saved.simple) return;
     // What the club does not use now keeps its own choice for later.
     const hidden = [...prefs.hidden.filter((id) => !order.some((other) => other === id)), ...order.filter((id) => !shown.includes(id))];
-    onSave({ groups: { ...prefs.groups, sections: order }, hidden }).catch(() => toast.error("Your Home order was not saved. Please try again."));
+    onSave({ groups: { ...prefs.groups, sections: order, courts: simple ? ["simple"] : [] }, hidden }).catch(() => toast.error("Your choices for Home were not saved. Please try again."));
   };
 
   return (
     <Dialog.Root open={!!draft} onOpenChange={(open) => open ? setDraft(saved) : close()}>
-      <Dialog.Trigger className="member-pilot-order-open"><ArrowUpDown aria-hidden />Change home order</Dialog.Trigger>
+      <Dialog.Trigger className="member-pilot-order-open"><SlidersHorizontal aria-hidden />Customize Home</Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="member-pilot-sheet-shade" />
         <Dialog.Content className="member-pilot member-pilot-sheet member-pilot-order">
           <div>
-            <Dialog.Title>Home page</Dialog.Title>
+            <Dialog.Title>Customize Home</Dialog.Title>
             <Dialog.Close className="member-pilot-shut" aria-label="Close"><X aria-hidden /></Dialog.Close>
             <Dialog.Description>Move the parts up or down, or untick what you don’t want on Home.</Dialog.Description>
           </div>
@@ -77,6 +80,14 @@ export function ChangeHomeOrder({ available, prefs, onSave }: { available: HomeS
                   </label>
                   <button type="button" data-move={`${id}-1`} disabled={at === 0} onClick={() => move(id, -1)} aria-label={`Move ${name} up`}><ChevronUp aria-hidden /></button>
                   <button type="button" data-move={`${id}1`} disabled={at === order.length - 1} onClick={() => move(id, 1)} aria-label={`Move ${name} down`}><ChevronDown aria-hidden /></button>
+                  {id === "courts" && on && <fieldset>
+                    <legend className="sr-only">Show the courts</legend>
+                    <div className="member-pilot-pick">
+                      {[false, true].map((value) => (
+                        <label key={String(value)}><input type="radio" name="courts-look" checked={simple === value} onChange={() => setDraft({ order, shown, simple: value })} /><span>{value ? "Simple" : "With players"}</span></label>
+                      ))}
+                    </div>
+                  </fieldset>}
                 </li>
               );
             })}

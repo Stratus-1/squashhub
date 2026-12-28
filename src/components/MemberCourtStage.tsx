@@ -87,7 +87,7 @@ function StageCourtArt({ courtName, state, pose }: { courtName: string; state: C
   );
 }
 
-export function MemberCourtStage({ club, clubId, beforeCourts, memberId }: { club: any; clubId: string; beforeCourts?: ReactNode; memberId?: string | null }) {
+export function MemberCourtStage({ club, clubId, beforeCourts, memberId, simple }: { club: any; clubId: string; beforeCourts?: ReactNode; memberId?: string | null; simple?: boolean }) {
   // Until the member picks a day, show today: at their own booking if they still play, else this evening. Tomorrow once today has no times left.
   const [pickedDay, setDayOffset] = useState<number | null>(null);
   const days = useMemo(() => Array.from({ length: DAYS }, (_, day) => format(addDays(new Date(), day), "yyyy-MM-dd")), []);
@@ -113,7 +113,7 @@ export function MemberCourtStage({ club, clubId, beforeCourts, memberId }: { clu
   });
   return <MemberCourtStageView club={club} courts={courts} bookings={bookings} otherDays={{ [dayOffset - 1]: before, [dayOffset + 1]: after, 0: today }}
     courtsLoading={courtsLoading} bookingsLoading={bookingsLoading} dayOffset={dayOffset} onDayOffsetChange={setDayOffset}
-    beforeCourts={beforeCourts} memberId={memberId} startAt={ownToday?.start_time} />;
+    beforeCourts={beforeCourts} memberId={memberId} simple={simple} startAt={ownToday?.start_time} />;
 }
 
 /** One day's times in the strip, each with a square per court. */
@@ -143,7 +143,7 @@ function PaysOnlyLights({ club, memberId, time }: Pick<Parameters<typeof MemberC
 }
 
 export function MemberCourtStageView({
-  club, courts, bookings, otherDays = {}, courtsLoading = false, bookingsLoading = false, dayOffset, onDayOffsetChange, beforeCourts, memberId, startAt,
+  club, courts, bookings, otherDays = {}, courtsLoading = false, bookingsLoading = false, dayOffset, onDayOffsetChange, beforeCourts, memberId, startAt, simple = false,
 }: {
   club: any;
   courts: Court[];
@@ -156,6 +156,8 @@ export function MemberCourtStageView({
   beforeCourts?: ReactNode;
   memberId?: string | null;
   startAt?: string | null;
+  /** Plain squares instead of the drawings: the member's choice in Customize Home. */
+  simple?: boolean;
 }) {
   const [chosenTime, setChosenTime] = useState<string | null>(null);
   const railRef = useRef<HTMLDivElement>(null);
@@ -292,7 +294,7 @@ export function MemberCourtStageView({
           </div>
         </div>
 
-        <div className="member-pilot-courts">
+        <div className={cn("member-pilot-courts", simple && "is-simple")}>
           {courts.map((court, index) => {
             const booking = loading ? null : bookingAt(court.id, selected);
             const state: CourtState = loading ? "checking" : !booking ? (ended ? "taken" : "free") : booking.is_blocked ? "closed" : isNow && isOver(booking) ? "ended" : isOwn(booking) ? "own" : "taken";
@@ -305,7 +307,7 @@ export function MemberCourtStageView({
             return (
               <Link key={court.id} to={`/bookings?${dateQuery}${ended ? "" : `&court=${court.id}&time=${selected}`}`} className={cn("member-pilot-court", `is-${state}`)}
                 aria-label={`${state === "free" ? "Book" : "View"} ${court.name} at ${selected}`}>
-                <StageCourtArt courtName={court.name} state={ended ? "closed" : state} pose={(Math.floor(toMin(selected) / slotMinutes) + index * 3 + dayOffset) % 4} />
+                {simple ? <b>{court.name}</b> : <StageCourtArt courtName={court.name} state={ended ? "closed" : state} pose={(Math.floor(toMin(selected) / slotMinutes) + index * 3 + dayOffset) % 4} />}
                 <span>{names}</span>
               </Link>
             );

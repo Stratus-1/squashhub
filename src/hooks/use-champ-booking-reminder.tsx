@@ -39,7 +39,7 @@ export function useChampBookingReminder(
       if (!ids.length) return [] as any[];
       const { data, error } = await fromExt("club_champs_matches")
         .select(
-          "id, champ_id, status, is_bye, winner_member_id, scheduled_date, scheduled_time, court_id, play_by, player_a_member_id, player_b_member_id, partner_a_member_id, partner_b_member_id",
+          "id, champ_id, status, stage, is_bye, winner_member_id, scheduled_date, scheduled_time, court_id, play_by, player_a_member_id, player_b_member_id, partner_a_member_id, partner_b_member_id",
         )
         .in("champ_id", ids)
         .or(

@@ -1,7 +1,8 @@
 import { homeHorizon, type MemberAgendaItem } from "@/lib/member-pilot";
 import type { ReminderMatch } from "./booking-reminder";
+import { eliminatedSide } from "./elimination";
 import { classifyEntrant, type EntrantRowLike } from "./entrant-status";
-import { myRecord, type FixtureLike } from "./my-fixtures";
+import { mySide, type FixtureLike } from "./my-fixtures";
 import { isMatchTerminal, isParticipant, isUnscheduled } from "./self-schedule";
 
 type Registration = EntrantRowLike & { partner_confirmed?: boolean | null };
@@ -46,15 +47,15 @@ export function tournamentAgenda({ matches, entered, info, memberId, today }: {
   const lines = entered.flatMap((champ): MemberAgendaItem[] => {
     const here = (match: ReminderMatch) => match.champ_id === champ.id;
     if (soon.some(here)) return [];
-    // Lost, and nothing left to play: out, as far as anyone can tell. A new game brings the tournament back.
-    if (!open.some(here) && myRecord(mine.filter(here) as FixtureLike[], [memberId]).l > 0) return [];
+    // Knocked out, and nothing left to play. Losing a group game is not the end, and a new game brings the line back.
+    if (!open.some(here) && mine.filter(here).some((match) => eliminatedSide(match) !== null && eliminatedSide(match) === mySide(match as FixtureLike, [memberId]))) return [];
     const next = timed.find(here);
     if (next) shown.push(next);
     const playBy = open.filter(here).map((match) => String(match.play_by || "").slice(0, 10)).filter((day) => day >= today).sort()[0];
     const [date, detail] = next ? [next.scheduled_date, `Your next game, ${String(next.scheduled_time).slice(0, 5)}`]
       : champ.start_date && champ.start_date > today ? [champ.start_date, "Starts this day. Your games have no times yet"]
       : playBy ? [playBy, "Play your next game by this day"]
-      : champ.end_date && champ.end_date >= today ? [champ.end_date, "Ends this day. Your next game has no time yet"] : [];
+      : champ.end_date && champ.end_date >= today ? [champ.end_date, open.some(here) ? "Ends this day. Your next game has no time yet" : "Ends this day. No next game for you yet"] : [];
     return date && detail ? [{
       id: `entered-${champ.id}`, date, title: champ.name, subtitle: detail, to: `/club-champs/${champ.id}`,
       answer: champ.entry === "pending" ? "Payment pending" : next || champ.start_date! <= today ? undefined : "You’ve entered",

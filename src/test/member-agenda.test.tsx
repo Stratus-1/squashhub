@@ -7,7 +7,7 @@ const today = "2026-12-28";
 const cup = (over: Partial<EnteredTournament> = {}): EnteredTournament => ({ id: "cup", name: "Summer Cup", start_date: "2027-03-20", end_date: "2027-03-22", entry: "in", ...over });
 const match = (over = {}) => ({ id: "m1", champ_id: "cup", player_a_member_id: "me", player_b_member_id: "other", status: "scheduled", ...over });
 const timed = (date: string, over = {}) => match({ scheduled_date: date, scheduled_time: "18:00:00", court_id: 2, ...over });
-const played = (winner: string) => timed("2026-12-20", { id: "m0", status: "completed", winner_member_id: winner });
+const played = (winner: string, stage = "ko") => timed("2026-12-20", { id: "m0", status: "completed", winner_member_id: winner, stage });
 const running = { start_date: "2026-12-01", end_date: "2027-01-20" };
 const list = (entered: EnteredTournament[], matches: ReminderMatch[] = []) => tournamentAgenda({ matches, entered, memberId: "me", today });
 const lines = (entered: EnteredTournament[], matches: ReminderMatch[] = []) => list(entered, matches).rows.map((row) => [row.date, row.title, row.subtitle, row.answer]);
@@ -39,8 +39,10 @@ describe("Tournaments in Coming up for you", () => {
   });
 
   it("comes back between rounds, and goes when the member is out", () => {
-    expect(lines([cup(running)], [played("me")])).toEqual([["2027-01-20", "Summer Cup", "Ends this day. Your next game has no time yet", undefined]]);
+    expect(lines([cup(running)], [played("me")])).toEqual([["2027-01-20", "Summer Cup", "Ends this day. No next game for you yet", undefined]]);
+    expect(lines([cup(running)], [played("me"), match()])[0][2]).toBe("Ends this day. Your next game has no time yet");
     expect(lines([cup(running)], [played("other")])).toEqual([]);
+    expect(lines([cup(running)], [played("other", "group")])).toHaveLength(1); // may still go through
     expect(lines([cup(running)], [played("other"), match({ play_by: "2027-01-05" })])).toEqual([["2027-01-05", "Summer Cup", "Play your next game by this day", undefined]]);
     // Nothing to say, so no line.
     expect(lines([cup({ start_date: "2026-12-01", end_date: null })])).toEqual([]);

@@ -10,6 +10,7 @@ import { isMatchTerminal, isParticipant, isUnscheduled, type SelfScheduleMatchLi
 
 export interface ReminderMatch extends SelfScheduleMatchLike {
   champ_id?: string | null;
+  stage?: string | null;
 }
 
 /** Matches where this member still has to arrange a court/date/time. */

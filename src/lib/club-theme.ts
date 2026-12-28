@@ -79,6 +79,12 @@ function homeBackdrop(colours: Colours): string {
   return colour ? `html:has(.member-pilot-home,.member-pilot-bookings),body:has(.member-pilot-home,.member-pilot-bookings){background-color:hsl(${colour});}` : "";
 }
 
+/** What stands behind a club's logo: white, unless its theme says otherwise. */
+export function clubLogoBack(clubId?: string | null): string {
+  const light: Colours = CLUB_THEMES[THEME_BY_CLUB[clubId ?? ""] ?? "squashhub"].light;
+  return `hsl(${light["--member-pilot-logo-back"] ?? "0 0% 100%"})`;
+}
+
 /** Styles for a club's theme; empty for SquashHub's own colours. */
 export function clubThemeCss(clubId?: string | null): string {
   const { light, dark } = CLUB_THEMES[THEME_BY_CLUB[clubId ?? ""] ?? "squashhub"];

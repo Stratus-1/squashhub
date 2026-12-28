@@ -7472,3 +7472,11 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Web: Confirm all, the confirm toggle and the Registrations window refresh the entries list.
 - Test: `src/test/entered-players-draw-list-db.test.ts` (isolated PostgreSQL, 9 cases, migration run twice; `nix shell nixpkgs#postgresql_17`, port in `ENTRY_LIST_TEST_PORT`).
 - Not exercised: the real screens, a real member entry and a real online payment.
+
+## 29 Dec 2026 — Maandae squash light fees handed back to the organiser (data correction)
+- Report: Willem switched the event's court lights on by hand for the 28 Dec Maandae squash occurrence and said it was his mistake; Christiaan (the organiser) should allocate the fees.
+- Cause: `light_sessions.manual_by_member_id` names the switching admin as sole payer and `_event_instance_light_sessions` excludes those rows, so the event's shared total was R0 and `event_lights_pending` never offered the "Confirm who played" prompt.
+- Fix (data only, no rule change): cleared `manual_by_member_id` on the two completed sessions of the event's own Court 13 booking (`86a009a0…`), so R32.09 now counts towards the event split. Audit event `event_light_sessions_reassigned_to_event`.
+- Checked: no other club/event has an unsettled attendees-split day whose only lights were switched on by hand.
+- Verified: signed-in Events page shows "Confirm who played — Maandae squash · Mon 28 Dec 2026 · Court lights R32.09"; the dialog lists Christiaan (confirmed), Kobus and Mario (no reply) with equal shares. Not submitted.
+- Held for the owner's answer: the R32.09 charge pair already posted to Willem's account (credit + free-lights offset, net R0) and its journal entries. If Christiaan settles without that reversal, the club books R64.18 light income for R32.09 of lights.

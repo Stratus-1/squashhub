@@ -43,9 +43,12 @@ import { isSlotInProgress, lightFeePerSlot as lightFeeAmountPerSlot } from "@/li
 import { useMemberBookingRules } from "@/hooks/use-booking-category-rules";
 import { canWatchSlot, dayFromSearch, watchForBooking, type SlotWatch } from "@/lib/bookings/slot-watch";
 import { bookingActivityKind, bookingLightFeePayer, eventSettingsForBooking, newBookingPartnerDefaults, bookingLightSplitForPartner } from "@/lib/bookings/booking-presentation";
+import { isGameOn } from "@/lib/bookings/end-game";
+import { lateCancelRule } from "@/lib/peak-cancel-rules";
 import { bookingGridLabel, courtDay, isClosed } from "@/lib/bookings/court-day";
 import { MemberBookingSheet, type BookingDraft } from "@/components/MemberBookingSheet";
 import { MemberBookingDetails } from "@/components/MemberBookingDetails";
+import { EndGameSheet } from "@/components/EndGameSheet";
 import { WindowMessages } from "@/components/WindowMessages";
 import { MemberCourtsGrid, MemberCourtsTop, minutesInto, playsIn } from "@/components/MemberCourtsDay";
 import { motion, AnimatePresence } from "framer-motion";
@@ -626,6 +629,7 @@ export default function Bookings() {
   const [terminatingSession, setTerminatingSession] = useState(false);
   const [transferDialog, setTransferDialog] = useState<{ sessionId: string; currentCourtId: number } | null>(null);
   const [confirmEndSession, setConfirmEndSession] = useState<string | null>(null);
+  const [endingGame, setEndingGame] = useState<string | null>(null); // the booking of the "End game?" window
   const [confirmManualLights, setConfirmManualLights] = useState<"on" | "off" | null>(null);
   const [manualLightsBusy, setManualLightsBusy] = useState(false);
   const [syncingGobook, setSyncingGobook] = useState(false);
@@ -2236,14 +2240,30 @@ export default function Bookings() {
     const session = (myActiveLightSessions as any[]).find((s: any) => s.booking_id === bd.id);
     const elapsedMin = session ? Math.round((Date.now() - new Date(session.started_at).getTime()) / 60000) : 0;
     const feePerHour = Number(session?.fee_per_hour) || 0;
+    // A player's own game that is on is ended, not cancelled or moved. Others who manage bookings still can.
+    const canEnd = (isBooker || isOpponent) && isGameOn(bd);
     return {
-      isBooker, isOpponent, isGoBookBooking, isPast, canManageBooking, watch, canWatch, partner,
+      isBooker, isOpponent, isGoBookBooking, isPast, canManageBooking, watch, canWatch, partner, canEnd,
+      mayChange: !isPast && !canEnd && (canManageBooking || isGoBookBooking), managesOthers: canManageOthers,
       canEnterResult: isPast && !bd.is_blocked && (isBooker || isOpponent || isMemberAdmin),
       canLinkChamp: !bd.is_champ && !String(bd.id || "").startsWith("champ-") && !isChampsReservation(bd) && myOpenChampMatches.length > 0,
       canUnlinkChamp: !!bd.is_champ && !!bd.booking_id && String(bd.booking_id) === String(bd.id),
       lights: session ? { session, elapsedMin, feePerHour, currentCost: Math.round(((elapsedMin / 60) * feePerHour) * 100) / 100 } : null,
     };
   })() : null;
+  // What cancelling costs right now, from the club's own rules, to show before the last tap.
+  const lateCancelId = memberPilot && details?.mayChange && !details.isGoBookBooking && /^[0-9a-f-]{36}$/i.test(String((bookingDetails as any).id)) ? String((bookingDetails as any).id) : null;
+  const { data: lateCancel, isLoading: lateCancelLoading, isError: lateCancelUnknown } = useQuery({
+    queryKey: ["booking-late-cancel", lateCancelId],
+    enabled: !!lateCancelId,
+    refetchInterval: 30_000,
+    retry: 1,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("booking_peak_late_status", { _booking_id: lateCancelId! });
+      if (error) throw error;
+      return lateCancelRule(data as any, details!.managesOthers);
+    },
+  });
   const linkChampMatch = async (matchId: string) => {
     const { error } = await (supabase as any).rpc("link_booking_to_champ_match", { p_match_id: matchId, p_booking_id: bookingDetails.id });
     if (error) { toast.error(error.message); return; }
@@ -2407,10 +2427,16 @@ export default function Bookings() {
       : label.isEvent || closed ? null : bd.club_member_id === activeMember?.id ? "you" : label.player;
     const made = bd.created_at && format(new Date(bd.created_at), "d MMM, HH:mm");
     const permission = details.isGoBookBooking ? gobookRowPermission(bd) : null;
-    const mayChange = !details.isPast && (details.canManageBooking || details.isGoBookBooking);
+    const mayChange = details.mayChange;
+    const noCancel = lateCancel?.action === "block" ? lateCancel.reason === "started" ? "This peak booking has already started, so it can’t be cancelled."
+      : `In peak time you can’t cancel in the last ${lateCancel.minutes} minutes before the start. Please contact the club.` : null;
+    const lateNote = lateCancelUnknown ? "We couldn’t check whether cancelling now costs a penalty."
+      : lateCancel?.action === "allow_with_fee" ? `It’s peak time and less than ${lateCancel.minutes} minutes before the start.`
+      : lateCancel?.action === "allow_admin_waiver" ? "This is a late cancellation in peak time. You manage bookings, so it costs nothing, but we ask you for a reason." : undefined;
+    const when = `${isToday(day) ? "Today" : isTomorrow(day) ? "Tomorrow" : format(day, "EEE d MMM")}, ${String(bd.start_time || "").slice(0, 5)}`;
     return (
       <MemberBookingDetails key={bd.id} close={() => { setBookingDetails(null); setConfirmManualLights(null); }}
-        title={`${isToday(day) ? "Today" : isTomorrow(day) ? "Tomorrow" : format(day, "EEE d MMM")}, ${String(bd.start_time || "").slice(0, 5)}`}
+        title={details.canEnd ? "You’re playing now" : when}
         court={getCourtName(bd.court_id)} until={String(bd.end_time || "").slice(0, 5)}
         who={closed ? `Closed${reason ? `: ${reason}` : ""}` : bd.champ_title || label.event || (own ? (other ? `You and ${other}` : "You, no partner yet") : [first, second].filter(Boolean).join(" and ") || "Booked")}
         about={[
@@ -2435,7 +2461,7 @@ export default function Bookings() {
         watch={details.canWatch ? { mine: !!details.watch?.mine, others: (details.watch?.waiting ?? 0) - (details.watch?.mine ? 1 : 0), busy: slotWatchBusy, set: (on) => setSlotWatch(bd, on) } : undefined}
         lights={details.lights ? {
           text: `On for ${details.lights.elapsedMin} min, ${money(details.lights.currentCost)} so far. ${money(details.lights.feePerHour)} an hour, charged when they go off.`, busy: terminatingSession,
-          end: () => setConfirmEndSession(details.lights!.session.id), transfer: () => setTransferDialog({ sessionId: details.lights!.session.id, currentCourtId: bd.court_id }),
+          end: details.canEnd ? undefined : () => setConfirmEndSession(details.lights!.session.id), transfer: () => setTransferDialog({ sessionId: details.lights!.session.id, currentCourtId: bd.court_id }),
         } : undefined}
         adminLights={manualLightsBookingId && !details.lights ? {
           on: !!bookingLightSession, asking: !!confirmManualLights, busy: manualLightsBusy,
@@ -2447,13 +2473,22 @@ export default function Bookings() {
         } : undefined}
         result={details.canEnterResult ? enterResult : undefined} share={details.isBooker ? shareBooking : undefined}
         move={mayChange && (!permission || permission.allowed) ? startMove : undefined}
-        cannotCancel={mayChange && permission && !permission.canClearLocally ? permission.reason : undefined}
-        cancel={!mayChange ? undefined
-          : !permission ? { label: "Cancel booking", busy: cancelBooking.isPending, run: cancelHere }
+        endGame={details.canEnd ? () => setEndingGame(String(bd.id)) : undefined}
+        cannotCancel={mayChange && permission && !permission.canClearLocally ? permission.reason : noCancel}
+        cancel={!mayChange || noCancel ? undefined
+          : !permission ? { label: "Cancel booking", busy: cancelBooking.isPending, run: cancelHere, checking: lateCancelLoading, note: lateNote,
+            penalty: lateCancel?.action === "allow_with_fee" && lateCancel.fee > 0 ? money(lateCancel.fee) : undefined }
           : permission.canClearLocally ? { label: "Clear in SquashHub", busy: cancellingGobook, run: clearGobookLocally, note: "GoBook does not allow a cancel this close to the start. This opens the court here only: GoBook will still show the booking." }
           : permission.reason ? undefined : { label: "Cancel booking", busy: cancellingGobook || syncingGobook, run: cancelOnGobook, note: "It is cancelled on GoBook too. That can take a few seconds." }}
       />
     );
+  })();
+
+  const endGame = details?.canEnd && endingGame === String((bookingDetails as any).id) && (() => {
+    const bd: any = bookingDetails, label = bookingGridLabel(bd);
+    const other = details.isBooker ? label.opponent : label.player;
+    return <EndGameSheet bookingId={endingGame} about={`Today, ${String(bd.start_time).slice(0, 5)}, ${getCourtName(bd.court_id)}`} players={other ? `you or ${other}` : "you"}
+      close={() => setEndingGame(null)} ended={() => setBookingDetails(null)} />;
   })();
 
   return (
@@ -3115,10 +3150,11 @@ export default function Bookings() {
         </motion.div>
       )}
 
-      {memberPilot && memberDetails}
+      {memberPilot && !endGame && memberDetails}
+      {endGame}
 
       {/* Booking Details Dialog */}
-      <Dialog open={!memberPilot && !!bookingDetails} onOpenChange={() => { setBookingDetails(null); setConfirmManualLights(null); }}>
+      <Dialog open={!memberPilot && !!bookingDetails && !endGame} onOpenChange={() => { setBookingDetails(null); setConfirmManualLights(null); }}>
         <DialogContent className="max-w-sm max-h-[92dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-heading">Booking Details</DialogTitle>
@@ -3329,7 +3365,7 @@ export default function Bookings() {
                       <p>{money(feePerHour)}/hr — charged when session ends</p>
                     </div>
                     <div className="flex gap-2 pt-1">
-                      <Button
+                      {!details.canEnd && <Button
                         size="sm"
                         variant="destructive"
                         className="gap-1.5 flex-1"
@@ -3338,7 +3374,7 @@ export default function Bookings() {
                       >
                         <ZapOff className="w-3.5 h-3.5" />
                         {terminatingSession ? "Ending..." : "End Session"}
-                      </Button>
+                      </Button>}
                       <Button
                         size="sm"
                         variant="outline"
@@ -3415,9 +3451,10 @@ export default function Bookings() {
           )}
           <DialogFooter className="flex-col sm:flex-row gap-2">
             {details && (() => {
-              const { isBooker, isPast: isPastBooking, isGoBookBooking, canManageBooking, canEnterResult } = details;
+              const { isBooker, isGoBookBooking, canEnterResult, canEnd, mayChange } = details;
               return (
                 <>
+                  {canEnd && <Button variant="destructive" size="sm" onClick={() => setEndingGame(String((bookingDetails as any).id))}>End game</Button>}
                   {canEnterResult && (
                     <Button
                       size="sm"
@@ -3437,7 +3474,7 @@ export default function Bookings() {
                         <Mail className="w-3.5 h-3.5" /> Share
                       </Button>
                   )}
-                  {(canManageBooking || isGoBookBooking) && !isPastBooking && (() => {
+                  {mayChange && (() => {
                     const bd: any = bookingDetails;
                     if (isGoBookBooking && !gobookRowPermission(bd).allowed) return null;
                     return (
@@ -3451,7 +3488,7 @@ export default function Bookings() {
                       </Button>
                     );
                   })()}
-                  {(canManageBooking || isGoBookBooking) && !isPastBooking && (
+                  {mayChange && (
                     <>
                       {isGoBookBooking ? (() => {
                         const bd: any = bookingDetails;

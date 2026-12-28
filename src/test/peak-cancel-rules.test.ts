@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { decideCancel, inLateWindow, bookingHoursSummary } from "@/lib/peak-cancel-rules";
+import { decideCancel, inLateWindow, lateCancelRule, bookingHoursSummary } from "@/lib/peak-cancel-rules";
 
 const base = { restrictEnabled: true, penaltiesEnabled: true, squashhubLighting: true, lateCancelAllowed: false,
   lateCancelFee: 50, slotMinutes: 45, isPeak: true, isAdmin: false, minutesToStart: 30, createdAfterEnabled: true };
@@ -35,5 +35,17 @@ describe("peak cancel rules", () => {
   });
   it("booking hours summary for Uitsig", () => {
     expect(bookingHoursSummary(45, "05:15", "21:45")).toEqual({ first: "05:15", last: "21:45", close: "22:30", step: 45 });
+  });
+});
+
+describe("the club's rule for one booking, as the server tells it", () => {
+  const late = { restrict_enabled: true, peak: true, in_late_window: true, started: false, penalties_active: true, late_cancel_allowed: true, late_cancel_fee: 50, slot_minutes: 45 };
+  it("gives the penalty, the refusal or neither", () => {
+    expect(lateCancelRule(late, false)).toEqual({ action: "allow_with_fee", fee: 50, minutes: 45 });
+    expect(lateCancelRule(late, true).action).toBe("allow_admin_waiver");
+    expect(lateCancelRule({ ...late, late_cancel_allowed: false }, false)).toMatchObject({ action: "block", reason: "late_window" });
+    expect(lateCancelRule({ ...late, started: true }, false)).toMatchObject({ action: "block", reason: "started" });
+    expect(lateCancelRule({ ...late, in_late_window: false }, false).action).toBe("allow");
+    expect(lateCancelRule({ ...late, peak: false }, false).action).toBe("allow");
   });
 });

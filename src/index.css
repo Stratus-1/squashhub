@@ -1184,6 +1184,7 @@ body:has(.admin-contrast) [role="dialog"] {
 [data-member-day-slot="own"] { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); }
 [data-member-day-slot="own"] small { color: inherit; }
 [data-member-day-slot="closed"] { color: hsl(var(--muted-foreground)); background: repeating-linear-gradient(135deg, hsl(var(--muted)) 0 8px, hsl(var(--background)) 8px 16px); }
+[data-member-day-slot="ended"] { color: hsl(var(--muted-foreground)); background: none; }
 /* Saved here, but not (yet) at GoBook. */
 [data-member-day-slot][data-sync="pending"] { border-color: hsl(38 92% 50%); }
 [data-member-day-slot][data-sync="failed"] { border-color: hsl(var(--destructive)); }
@@ -1192,8 +1193,8 @@ body:has(.admin-contrast) [role="dialog"] {
 /* The booking form: only its middle scrolls, the title and the buttons stay. */
 .member-pilot-book { display: flex; flex-direction: column; flex: 0 1 auto !important; min-height: 0; }
 .member-pilot-invites:has(> .member-pilot-book) { max-height: 92dvh; }
-/* The bar that shows your lights are on lies over every page: stay below it, or it covers the cross. */
-body:has(.live-session-banner) .member-pilot-invites:has(> .member-pilot-book) { max-height: calc(100dvh - 92px - env(safe-area-inset-top, 0px)); }
+/* The bar that shows your lights are on lies over every page: it would cover this window's title and cross. */
+body:has(.member-pilot-invites > .member-pilot-book) .live-session-banner { display: none; }
 .member-pilot-book-body { display: grid; gap: 22px; min-height: 0; padding: 20px 18px; overflow-y: auto; overscroll-behavior: contain; line-height: 1.4; }
 .member-pilot-book-body:focus { outline: 0; }
 .member-pilot-book-body p { margin: 0; }
@@ -1240,10 +1241,13 @@ body:has(.live-session-banner) .member-pilot-invites:has(> .member-pilot-book) {
 body:has(.member-pilot-said) [data-sonner-toast]:not(:has(button, a)) { visibility: hidden; }
 /* A booking you tapped. */
 .member-pilot-book-body h3 { margin: 0; font-size: 1.1rem; font-weight: 700; line-height: 1.25; }
-@media (min-width: 768px) { body:has(.live-session-banner) .member-pilot-invites:has(> .member-pilot-book) { max-height: calc(100dvh - 184px); } }
 .member-pilot-booked h3 { font-size: 1.4rem; overflow-wrap: anywhere; }
 .member-pilot-booked p, .member-pilot-book-body section > p { margin-top: 4px; color: hsl(var(--muted-foreground)); }
 .member-pilot-book-body > section { padding-top: 18px; border-top: 1px solid hsl(var(--border)); }
+.member-pilot-costs { margin: 0; font-variant-numeric: tabular-nums; }
+.member-pilot-costs div { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid hsl(var(--border)); }
+.member-pilot-costs :is(dt, dd) { margin: 0; font-size: 1.1rem; }
+.member-pilot-costs dd, .member-pilot-costs div:last-child:not(:first-child) { font-weight: 700; }
 .member-pilot-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .member-pilot-book-body section > .member-pilot-acts { margin-top: 12px; }
 .member-pilot-acts button { min-height: 46px; padding: 4px 15px; border: 1.5px solid hsl(var(--foreground) / .35); border-radius: 8px; font-weight: 600; text-align: left; }

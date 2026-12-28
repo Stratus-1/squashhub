@@ -50,3 +50,15 @@ export function decideCancel(i: CancelRuleInput): CancelDecision {
   }
   return { action: "block", fee: 0, reason: "late_window" };
 }
+
+/** The same decision from the server's own answer (`booking_peak_late_status`), for one booking, now. */
+export function lateCancelRule(
+  s: { restrict_enabled: boolean; peak: boolean; in_late_window: boolean; started: boolean; penalties_active: boolean; late_cancel_allowed: boolean; late_cancel_fee: number; slot_minutes: number },
+  isAdmin: boolean,
+): CancelDecision & { minutes: number; reason?: string } {
+  return { minutes: Number(s.slot_minutes) || 30, ...decideCancel({
+    restrictEnabled: s.restrict_enabled, isPeak: s.peak, isAdmin, lateCancelAllowed: s.late_cancel_allowed, lateCancelFee: Number(s.late_cancel_fee), slotMinutes: 1,
+    minutesToStart: s.started ? 0 : s.in_late_window ? 1 : 2,
+    penaltiesEnabled: s.penalties_active, squashhubLighting: true, createdAfterEnabled: true,
+  }) };
+}

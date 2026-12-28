@@ -980,7 +980,8 @@ body:has(.admin-contrast) [role="dialog"] {
 .member-pilot-time-strip u.taken { background: hsl(var(--member-pilot-navy-raised)); }
 .member-pilot-time-strip [aria-pressed="true"] u { background: hsl(var(--member-pilot-navy)); }
 .member-pilot-time-strip [aria-pressed="true"] u.taken { background: hsl(var(--member-pilot-navy) / .25); }
-.member-pilot-stage-actions { display: flex; gap: 8px; margin-top: 10px; }
+.member-pilot-stage-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.member-pilot-stage-actions p { flex-basis: 100%; margin: 0; font-size: 1rem; line-height: 1.35; }
 .member-pilot-button {
   min-height: 48px;
   display: inline-flex;

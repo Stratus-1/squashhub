@@ -119,7 +119,7 @@ describe("Riverside member visual pilot", () => {
 
   it("tells free, own, closed and other members' courts apart", () => {
     const at = { start_time: "18:00", end_time: "18:30" };
-    const stage = (bookings: StageBooking[]) => <MemoryRouter><MemberCourtStageView club={{ booking_slot_minutes: 30 }} memberId="me" startAt="18:00:00"
+    const stage = (bookings: StageBooking[], paysOnlyLights = false) => <MemoryRouter><MemberCourtStageView club={{ booking_slot_minutes: 30 }} memberId="me" startAt="18:00:00" paysOnlyLights={paysOnlyLights}
       courts={[1, 2, 3, 4].map((id) => ({ id, name: `Court ${id}` }))} bookings={bookings} dayOffset={0} onDayOffsetChange={() => {}} /></MemoryRouter>;
     const { rerender } = render(stage([
       { id: "a", court_id: 1, ...at, club_member_id: "x", player_name: "One", opponent_name: "Two" },
@@ -129,6 +129,9 @@ describe("Riverside member visual pilot", () => {
     for (const text of ["One and Two", "You and Alex", "Closed, New floor", "Free", "You’re on Court 2"]) expect(screen.getByText(text)).toBeVisible();
     // Noon in Johannesburg: the running slot is free, so Play now shows until the member is on court.
     expect(screen.getByRole("link", { name: "Play now" })).toHaveAttribute("href", "/bookings?date=2026-12-23&court=1&time=12:00");
+    expect(screen.getByText("Court 1 is free until 18:00.")).toBeVisible(); // no word about lights where they are free
+    rerender(stage([], true));
+    expect(screen.getByText(/^Court 1 is free until \d\d:\d\d\. You pay only for the lights you use\.$/)).toBeVisible();
     rerender(stage([{ id: "d", court_id: 1, start_time: "12:00", end_time: "12:30", club_member_id: "me" }]));
     expect(screen.queryByRole("link", { name: "Play now" })).toBeNull();
   });

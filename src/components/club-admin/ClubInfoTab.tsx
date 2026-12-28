@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { CURRENCY_OPTIONS, getCurrencyOption } from "@/lib/currency";
 
 const FY_MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
-import { fitsTab } from "@/lib/club-favicon";
+import { iconProblem, isSvgUrl, SMALLEST_LOGO } from "@/lib/club-icon";
 import { logoBackOf, withLogoBack, type LogoBack } from "@/lib/club-theme";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ClubLogoPreview } from "./ClubLogoPreview";
@@ -25,6 +25,9 @@ import { SetupSteps, SetupStepNav, type SetupStep } from "./setup/SetupSteps";
 import { FreeLightsFeesNote } from "./FreeLightsControls";
 import { CommitteeTypeCheck } from "./CommitteeTypeCheck";
 import { useQueryClient } from "@tanstack/react-query";
+
+/** Pictures every browser and the icon maker can read. An iPhone turns its own photos into a JPG when it sees this list. */
+const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"];
 
 export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
   const updateClub = useUpdateClub();
@@ -37,7 +40,7 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
   const choice = useRef(0); // goes up with each choice, Cancel, Remove and Save: a picture still loading then comes too late
   const dropFile = () => { choice.current++; setLogoFile(null); };
   const [logoBack, setLogoBack] = useState<LogoBack>(() => logoBackOf(club.id, club.logo_url));
-  const [longLogo, setLongLogo] = useState(false);
+  const [noIcon, setNoIcon] = useState<ReturnType<typeof iconProblem>>(null);
 
   const initial = () => ({
     name: club.name || "",
@@ -85,7 +88,7 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
     const file = e.target.files?.[0];
     e.target.value = ""; // so the same file can be chosen again
     if (!file) return;
-    if (!file.type.startsWith("image/")) { toast.error("Please select an image file"); return; }
+    if (!LOGO_TYPES.includes(file.type)) { toast.error("Please choose a JPG or PNG file"); return; }
     if (file.size > 2 * 1024 * 1024) { toast.error("Image must be under 2MB"); return; }
     const url = URL.createObjectURL(file), mine = ++choice.current;
     let shown = true;
@@ -229,7 +232,7 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
                   <div className="relative">
                     <img
                       src={form.logo_url} alt="Club logo" className="w-20 h-20 object-contain rounded-md border bg-white p-1"
-                      onLoad={(e) => setLongLogo(!fitsTab(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight))}
+                      onLoad={(e) => setNoIcon(iconProblem(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight, logoFile?.type === "image/svg+xml" || isSvgUrl(form.logo_url)))}
                     />
                     {isEditing("identity") && (
                       <Button variant="ghost" size="icon" aria-label="Remove the logo" className="absolute -top-2 -right-2 h-6 w-6 bg-destructive text-destructive-foreground rounded-full" onClick={() => { dropFile(); setForm(p => ({ ...p, logo_url: "" })); }}>
@@ -244,7 +247,7 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
                 )}
                 {isEditing("identity") && (
                   <div>
-                    <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={chooseLogo} />
+                    <input ref={fileRef} type="file" accept={LOGO_TYPES.join()} className="hidden" onChange={chooseLogo} />
                     <Button size="sm" variant="outline" onClick={() => fileRef.current?.click()} disabled={uploading}>
                       <Upload className="w-4 h-4 mr-1" />Choose a file
                     </Button>
@@ -256,9 +259,12 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
           </div>
           {form.logo_url && (
             <div className="mt-4 space-y-4">
-              {longLogo && isEditing("identity") && (
-                <p className="rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-950">
-                  This logo is long, so it shows small, and the browser tab keeps SquashHub's icon. A logo without the club's name works better: the app already writes the name next to it.
+              {noIcon && isEditing("identity") && (
+                <p role="status" className="rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-950">
+                  <b className="block">SquashHub's icon will be used on phones and in the browser tab, not this logo.</b>
+                  {noIcon === "long"
+                    ? "It is too long to be an icon, and shows small in the app. A logo without the club's name works better: the app already writes the name next to it."
+                    : `It is too small to be a sharp icon. Choose a picture of at least ${SMALLEST_LOGO} pixels.`}
                 </p>
               )}
               {isEditing("identity") && (
@@ -276,9 +282,9 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
               )}
               <div>
                 <Label className="text-xs">{isEditing("identity") ? "Preview" : "In the app now"}</Label>
-                <ClubLogoPreview src={form.logo_url} back={logoBack} clubId={club.id} name={form.name || "Your club"} />
+                <ClubLogoPreview src={form.logo_url} back={logoBack} clubId={club.id} name={form.name || "Your club"} noIcon={!!noIcon} />
               </div>
-              {isEditing("identity") && <p className="text-sm font-medium">Members see no change until you press Save.</p>}
+              {isEditing("identity") && <p className="text-sm font-medium">Members see no change until you press Save. The icon on a phone follows with the next app update, for members who save the app again.</p>}
             </div>
           )}
         </SetupSection>

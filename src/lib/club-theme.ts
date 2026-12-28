@@ -1,5 +1,3 @@
-import { RIVERSIDE_MEMBER_PILOT_CLUB_ID } from "@/lib/member-pilot";
-
 /** HSL channels for the colour variables that `.member-pilot` in index.css already reads. */
 type Colours = Record<`--${string}`, string>;
 
@@ -63,7 +61,6 @@ export const CLUB_THEMES = {
 
 // shortcut: fixed club ids, until a club can save its own theme.
 const THEME_BY_CLUB: Record<string, keyof typeof CLUB_THEMES> = {
-  [RIVERSIDE_MEMBER_PILOT_CLUB_ID]: "squashhub",
   "d8397b8a-60d3-4c4b-afee-25dab218bf19": "uitsig",
 };
 

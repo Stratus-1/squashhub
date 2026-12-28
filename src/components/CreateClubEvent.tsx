@@ -262,9 +262,8 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent, showDashb
     booking_member_ids: [] as string[],
     reserve_courts: "" as "" | "yes" | "no",
     court_ids: [] as number[],
-    lights_auto_on: false,
   });
-  const lightsAutoOn = clubLightsAuto || form.lights_auto_on;
+  const lightsAutoOn = clubLightsAuto;
 
   const { data: slotSettings, isLoading: slotSettingsLoading } = useQuery({
     queryKey: ["event-court-slot-settings", clubId],
@@ -1400,7 +1399,6 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent, showDashb
       booking_member_ids: [],
       reserve_courts: courtIds.length > 0 ? "yes" : "no",
       court_ids: courtIds,
-      lights_auto_on: e.lights_auto_on ?? false,
     });
     setStep(1);
     setCreateOpen(true);
@@ -1851,7 +1849,6 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent, showDashb
       booking_member_ids: selfId ? [selfId] : [],
       reserve_courts: "",
       court_ids: [],
-      lights_auto_on: false,
     });
     setStep(1);
   };
@@ -2812,21 +2809,10 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent, showDashb
                   </p>
                 )}
 
-                {clubLightsAuto ? (
+                {clubLightsAuto && (
                   <p className="pt-2 border-t border-border text-[11px] text-muted-foreground" data-testid="event-lights-auto-note">
                     The court lights switch on automatically at the event start time.
                   </p>
-                ) : (
-                  <div className="flex items-center justify-between pt-2 border-t border-border">
-                    <div>
-                      <p className="text-xs font-medium">Auto switch on lights</p>
-                      <p className="text-[11px] text-muted-foreground">Automatically turn on court lights at event start time</p>
-                    </div>
-                    <Switch
-                      checked={form.lights_auto_on}
-                      onCheckedChange={(v) => setForm((f) => ({ ...f, lights_auto_on: v }))}
-                    />
-                  </div>
                 )}
               </div>
 

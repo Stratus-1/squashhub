@@ -149,3 +149,9 @@ Reference commit ca2e910ab; src/pages/CourtsDisplay.tsx, src/pages/CourtQrBookin
 Checks: 38 focused web tests; fictional six-court phone/desktop slot selection, court-only sign-in, confirmation/Not now and cancellation feedback passed; build OK. Not tested on native Android, real member bookings, live GoBook or light hardware. Not published yet.
 
 Android action: retain the native member Courts contract in section 6. If Android opens the external QR court link, verify its new window/date/court deep links and back/close behaviour without replacing QR identity with a broader app session. No separate Android QR booking writer or settings.
+
+## 13. Collected, not sent — automatic event lights, 28 December
+
+Willem removed the organiser's automatic-light choice. PWA Create/Edit Event no longer offers that switch; integrated clubs display the automatic-start note. The live server now forces automatic lighting on new active event bookings and event saves, scoped to the club's lighting integration. Cancelled bookings, manual switch-off and event light-fee sharing keep their existing behaviour. Maandae squash's active CSIR bookings from today onward were corrected without altering its manual light sessions.
+
+Android check: continue opening the PWA for organiser event management; do not offer an independent auto-lights setting or create a second lighting controller. Verify cancelled event courts do not request switch-on. Web phone/desktop and 16 focused tests passed; native Android and physical Shelly actuation untested. Server rule and data correction are live; UI release will be recorded once publication is requested. HOLD for Willem's consolidated end-of-day Slack batch, not sent separately.

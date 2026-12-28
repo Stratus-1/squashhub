@@ -748,6 +748,7 @@ export default function Dashboard() {
             {!isVisitorRoleMember && !isViewingAs && (
               <ProfileCompletionMeter notice profile={profile} onAction={(action) => action === "face" ? setShowFaceEnrolment(true) : openProfile("/profile?edit=1")} />
             )}
+            <DebitOrderPromptCard notice clubMemberId={myMemberId} />
           </>}
           moreNotices={<>
             {isVisitorRoleMember && effectiveClub?.id && myClubMember?.id && (
@@ -759,7 +760,6 @@ export default function Dashboard() {
             {familySwitcher}
             <DashboardTournamentInvitesCard acceptedOnly />
             {!isPendingApplicant && !isViewingAs && <BirthDatePromptCard clubMemberId={myMemberId} />}
-            <DebitOrderPromptCard clubMemberId={myMemberId} />
             <DashboardRouterCard />
             {myClubMember?.id && <LeagueStatusLine clubMemberId={myClubMember.id} />}
             {clubId && <SlaOutstandingPrompt clubId={clubId} />}

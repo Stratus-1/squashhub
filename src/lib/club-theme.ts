@@ -28,8 +28,8 @@ export const CLUB_THEMES = {
       "--member-pilot-pink": "354 72% 44%",
       "--member-pilot-mark": "355 100% 85%",
       "--member-pilot-action": "0 0% 100%",
-      // A whole colour, not channels. This club's emblem is drawn for a dark bar, so no white back.
-      "--member-pilot-logo-back": "transparent",
+      // The bar's own green: this club's emblem is drawn for a dark bar.
+      "--member-pilot-logo-back": "155 59% 15%",
       "--member-pilot-booked-roof": "156 48% 17%",
       "--member-pilot-booked-wall": "154 44% 25%",
       "--member-pilot-booked-left": "153 47% 20%",

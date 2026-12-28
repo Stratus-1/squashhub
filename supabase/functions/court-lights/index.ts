@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sponsorFreeLights } from "./free-lights.ts";
 import { bluetoothSwitchOnRefusal, bookingInProgress, manualLightCharge, manualLightPayer, manualSwitchOnRefusal, mayEndSession } from "./manual-lights.ts";
-import { endedBookingCloseAt, lightSessionHandover } from "./session-handover.ts";
+import { confirmLightHandoverOff, endedBookingCloseAt, lightSessionHandover } from "./session-handover.ts";
 import { readRelayState, relayConfirmAction, relayTimerNeedsExtending, relayTimerOffAt } from "./relay-confirm.ts";
 import { createCommandPacer, sendWhileBusy } from "./shelly-pace.ts";
 import { bookingLightRates, lightSessionCharges } from "./light-fees.ts";
@@ -361,6 +361,18 @@ Deno.serve(async (req) => {
           });
         }
         manualMemberId = payer.id;
+      }
+
+      // Do not bypass the sweep's confirmed OFF + visible handover gap by
+      // switching on while a different booking still owns this court's session.
+      if (!manual) {
+        const { data: previousSessions, error: previousError } = await supabase.from("light_sessions")
+          .select("id").eq("court_id", booking.court_id).eq("status", "active").neq("booking_id", bookingId).limit(1);
+        if (previousError || previousSessions?.length) {
+          return new Response(JSON.stringify({ error: previousError ? "Could not check the previous booking lights. Please try again." : "Please wait for the previous booking's light handover before switching on." }), {
+            status: previousError ? 500 : 409, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
       }
 
       // Capture each player's category rate before operating the relay. Shared
@@ -869,12 +881,18 @@ Deno.serve(async (req) => {
       let existingSession = activeSessionMap.get(court.id);
       const deviceId = court.relay_device_id;
 
-      const closeSession = async (session: any, closeAt: Date, switchOff: boolean) => {
+      const closeSession = async (session: any, closeAt: Date, switchOff: boolean, visibleHandover = false) => {
         let shellyResult = "no-relay";
         const moved = (bookings || []).some((b: any) => b.id === session.booking_id && b.court_id !== court.id);
         if (moved && switchOff && deviceId && !authKey) throw new Error("The club light connection must be restored before transferring courts");
+        if (visibleHandover && deviceId && !authKey) throw new Error("The club light connection must be restored before handing over bookings");
         if (hasRelay && switchOff) {
           shellyResult = await setShellyRelay({ server: court.relay_server, authKey: authKey!, deviceId: deviceId!, channel: (court as any).relay_channel, turn: "off" });
+          if (visibleHandover) {
+            await confirmLightHandoverOff({
+              readState: () => readRelayState({ server: normalizeShellyServer(court.relay_server), authKey: authKey!, deviceId: deviceId!, channel: Number((court as any).relay_channel ?? 0), pace: paceShellyCommand }),
+            });
+          }
           if (moved) {
             const state = await readRelayState({ server: normalizeShellyServer(court.relay_server), authKey: authKey!, deviceId: deviceId!, channel: Number((court as any).relay_channel ?? 0), pace: paceShellyCommand });
             if (!courtMoveOffConfirmed(state)) throw new Error("Waiting for the old court lights to confirm off before changing courts");
@@ -1004,7 +1022,7 @@ Deno.serve(async (req) => {
 
       try {
         if (handover && existingSession) {
-          const closed = await closeSession(existingSession, handover.closeAt, !autoOnWanted);
+          const closed = await closeSession(existingSession, handover.closeAt, true, autoOnWanted);
           results.push({
             court: court.name,
             action: "handover",

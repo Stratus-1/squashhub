@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemberCourtsGrid, MemberCourtsTop, playsIn } from "@/components/MemberCourtsDay";
+import { MemberCourtsGrid, MemberCourtsTop, playsIn, minutesInto } from "@/components/MemberCourtsDay";
 import { champsGridLayout } from "@/lib/booking-grid";
 import { bookingGridLabel, countFree, courtDay } from "@/lib/bookings/court-day";
 
@@ -62,6 +62,10 @@ describe("one day of courts", () => {
     const [court] = courtDay(plain, [1], [book("a", 1, "18:00", "18:12"), book("b", 1, "18:12", "18:30"), book("c", 1, "18:30", "19:00")], 19 * 60 + 5);
     expect(court.taken.map(({ booking, drawn }) => [booking.id, drawn])).toEqual([["a", [1080, 1095]], ["b", [1095, 1110]], ["c", [1110, 1140]]]);
   });
+  it("reads the club's clock, not the one of the device", () => {
+    const now = new Date("2026-12-23T16:20:00Z");
+    expect([22, 23, 24].map((day) => minutesInto(new Date(2026, 11, day), now))).toEqual([Infinity, 18 * 60 + 20, -1]);
+  });
   it("counts what is free over all courts", () => {
     expect(countFree([book("a", 1, "17:00", "18:00")], [1, 2], times, 30)).toBe(8);
   });
@@ -78,7 +82,7 @@ describe("one day of courts", () => {
 });
 
 describe("the Courts day in the member design", () => {
-  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(2026, 11, 23, 17, 40)); });
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-23T15:40:00Z")); /* 17:40 at the club */ });
   afterEach(() => vi.useRealTimers());
   const courts = [{ id: 1, name: "Court 1" }, { id: 2, name: "Court 2" }];
   const bookings = [

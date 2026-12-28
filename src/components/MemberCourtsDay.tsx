@@ -5,6 +5,7 @@ import { addDays, format, isSameDay, startOfDay } from "date-fns";
 import { ChevronLeft, ChevronRight, Mail } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAppOpening } from "@/lib/app-opening";
+import { southernAfricaMinutes, southernAfricaToday } from "@/lib/member-pilot";
 import { bookingGridLabel, countFree, isClosed, type CourtDay, type DayBooking, type FreeSlot, type TakenBlock } from "@/lib/bookings/court-day";
 import type { SlotWatch } from "@/lib/bookings/slot-watch";
 import { watchForBooking } from "@/lib/bookings/slot-watch";
@@ -16,10 +17,11 @@ const dayKey = (day: Date) => format(day, "yyyy-MM-dd");
 const dayTitle = (day: Date, today: Date) =>
   isSameDay(day, today) ? "Today" : isSameDay(day, addDays(today, 1)) ? "Tomorrow" : isSameDay(day, addDays(today, -1)) ? "Yesterday" : format(day, "EEEE");
 
-/** Minutes since midnight on the chosen day: a day that has passed is all over, one to come has not begun. */
+/** Minutes since midnight at the club, also on a device set to another country: a day that has passed is all over, one to come has not begun. */
 export function minutesInto(day: Date, now = new Date()): number {
-  if (isSameDay(day, now)) return now.getHours() * 60 + now.getMinutes();
-  return day < now ? Infinity : -1;
+  const today = southernAfricaToday(now);
+  if (dayKey(day) === today) return southernAfricaMinutes(now);
+  return dayKey(day) < today ? Infinity : -1;
 }
 const jumpTo = (time: string) => {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

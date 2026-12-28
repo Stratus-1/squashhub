@@ -14,8 +14,9 @@ import { cn } from "@/lib/utils";
 let place: HTMLElement | null = null;
 const watchers = new Set<() => void>();
 const setPlace = (next: HTMLElement | null) => { place = next; watchers.forEach((tell) => tell()); };
+const watchPlace = (tell: () => void) => { watchers.add(tell); return () => { watchers.delete(tell); }; };
 /** Where the card goes on this page, or null when this page has no place for it. */
-export const usePlayingCardPlace = () => useSyncExternalStore((tell) => { watchers.add(tell); return () => { watchers.delete(tell); }; }, () => place, () => null);
+export const usePlayingCardPlace = () => useSyncExternalStore(watchPlace, () => place, () => null);
 
 /** The place on a page, first above the notices. While the card shows, it takes the room of one notice. */
 export function PlayingCardPlace() {

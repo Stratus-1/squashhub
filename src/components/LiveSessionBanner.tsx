@@ -365,6 +365,12 @@ export function LiveSessionBanner() {
   const handleOpenDoor = async () => {
     if (!currentBooking || !club?.id) return;
     setDoorLoading(true);
+    // The bar goes away. The member's card only loses its door button: the lights and End game are still needed.
+    const opened = () => {
+      markDoorOpened(currentBooking.id);
+      if (memberPilot) setNow(new Date());
+      else setDismissedKey(promptKey);
+    };
     try {
       if (shellyEnabled) {
         const s: any = clubSecrets || {};
@@ -390,13 +396,8 @@ export function LiveSessionBanner() {
         if (resp.error) throw resp.error;
         toast.success("Door opening… 🚪");
       }
-      markDoorOpened(currentBooking.id);
-      setDismissedKey(promptKey);
+      opened();
     } catch (e) {
-      const opened = () => {
-        markDoorOpened(currentBooking.id);
-        setDismissedKey(promptKey);
-      };
       if (!offerBleRetry(e, "Door opened over Bluetooth 🚪", opened)) {
         toast.error(errorMessage(e, "Failed to open door"));
       }

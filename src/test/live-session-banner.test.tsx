@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { LiveSessionBanner } from "@/components/LiveSessionBanner";
 import { PlayingCardPlace } from "@/components/PlayingCard";
 
-const { answers, asked, bookings, club } = vi.hoisted(() => ({ club: { id: "c1", lights_integration_enabled: true, light_fee_per_hour: 40, tenant_type: "club" }, answers: {} as Record<string, unknown>, asked: [] as string[], bookings: [] as object[] }));
+const { answers, asked, bookings, club, door } = vi.hoisted(() => ({ door: { on: false }, club: { id: "c1", lights_integration_enabled: true, light_fee_per_hour: 40, tenant_type: "club" }, answers: {} as Record<string, unknown>, asked: [] as string[], bookings: [] as object[] }));
 vi.mock("@/lib/supabase-ext", () => ({ rpcExt: vi.fn(), fromExt: (table: string) => {
   asked.push(table);
   const query: object = new Proxy({}, { get: (_, key) => (key === "then" ? (done: (answer: unknown) => void) => done(answers[table]) : () => query) });
@@ -20,10 +20,11 @@ vi.mock("@/contexts/MemberContext", () => ({ useMemberContext: () => ({ activeMe
 vi.mock("@/hooks/use-data", () => ({ useMyBookings: () => ({ data: bookings }) }));
 vi.mock("@/hooks/use-club", () => ({ useMyClub: () => ({ data: { club } }), useIsClubAdmin: () => false }));
 vi.mock("@/hooks/use-offline-devices", () => ({ useOfflineDevices: () => ({ data: [] }) }));
-vi.mock("@/hooks/use-door-proximity", () => ({ useDoorProximity: () => ({ allowed: false }) }));
-vi.mock("@/hooks/use-club-secrets", () => ({ useClubSecrets: () => ({ data: null }) }));
+vi.mock("@/hooks/use-door-proximity", () => ({ useDoorProximity: () => ({ allowed: door.on }) }));
+vi.mock("@/hooks/use-club-secrets", () => ({ useClubSecrets: () => ({ data: door.on ? { access_control_type: "shelly_relay" } : null }) }));
 vi.mock("@/hooks/use-member-access-gate", () => ({ useMemberAccessGate: () => ({ isBlocked: () => false }) }));
-vi.mock("@/hooks/use-club-capabilities", () => ({ useHasCapability: () => false }));
+vi.mock("@/hooks/use-club-capabilities", () => ({ useHasCapability: () => door.on }));
+vi.mock("@/lib/shelly-door", async (original) => ({ ...(await original<object>()), triggerShellyDoor: async () => ({ message: "Opening" }) }));
 vi.mock("@/hooks/use-booking-category-rules", () => ({ useMemberBookingRules: () => ({ data: null }) }));
 vi.mock("@/hooks/use-currency", () => ({ useClubCurrency: () => ({ format: (amount: number) => `R${amount.toFixed(2)}` }) }));
 vi.mock("@/components/EndGameSheet", () => ({ EndGameSheet: () => null }));
@@ -38,6 +39,8 @@ beforeEach(() => {
   bookings.splice(0, bookings.length, { id: "b1", court_id: 1, date: day, start_time: "00:00:00", end_time: "23:59:00", status: "active", source: "squashhub", booking_type: "match" });
   answers.light_sessions = { data: [{ id: "l1", booking_id: "b1", court_id: 1, started_at: new Date().toISOString(), fee_per_hour: 40, status: "active" }], error: null };
   club.tenant_type = "club";
+  door.on = false;
+  localStorage.clear();
   asked.length = 0;
   return () => vi.useRealTimers();
 });
@@ -96,4 +99,15 @@ it("offers the other courts", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Change court" }));
   expect(await screen.findByRole("button", { name: "Court 2" })).toBeVisible();
   expect(screen.queryByRole("button", { name: "Court 1" })).toBeNull();
+});
+
+it("keeps the lights and End game after the door was opened from the card", async () => {
+  answers.club_champs_matches = { data: [], error: null };
+  door.on = true;
+  startedAgo(3);
+  show();
+  await screen.findByRole("button", { name: "End game" });
+  fireEvent.click(screen.getByRole("button", { name: "Open door" }));
+  await vi.waitFor(() => expect(screen.queryByRole("button", { name: /door|opening/i })).toBeNull());
+  expect(screen.getByRole("button", { name: "End game" })).toBeVisible();
 });

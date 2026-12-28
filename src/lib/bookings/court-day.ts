@@ -9,6 +9,10 @@ export type FreeSlot = { time: string; start: number; end: number };
 export type TakenBlock = { booking: DayBooking; start: number; end: number; lane: number; lanes: number };
 export type CourtDay = { courtId: number; free: FreeSlot[]; taken: TakenBlock[] };
 
+export const isClosed = (booking: Partial<DayBooking>) => !!booking.is_blocked || booking.booking_type === "ops";
+/** Two people playing. An event's courts and a closing are saved in the name of whoever made them, but are no game of theirs. */
+export const isGame = (booking: Partial<DayBooking>) => !isClosed(booking) && booking.source !== "club_event" && !booking.event_id;
+
 /** The organiser's block for a championship evening, as opposed to a game in it. */
 export const isChampionshipHold = (booking: any) =>
   !booking.is_champ && /^\s*club\s+championship/i.test(String(booking.external_booker_name || booking.guest_name || ""));

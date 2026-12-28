@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
@@ -5,6 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 import { useState } from "react";
 import { isRiversideMemberPilot, memberAgenda, southernAfricaMinutes } from "@/lib/member-pilot";
 import { MemberCourtStageView, type StageBooking } from "@/components/MemberCourtStage";
+import type { MemberHomeData } from "@/hooks/use-member-home";
 import { RiversideMemberHome } from "@/components/RiversideMemberHome";
 
 const source = (path: string) => readFileSync(path, "utf8");
@@ -31,10 +33,23 @@ describe("Riverside member visual pilot", () => {
     expect(screen.getAllByText("Tournament game · court booking needed")).toHaveLength(1);
     // Games and the other prompts follow the courts; nothing is dropped.
     const courts = screen.getByRole("region", { name: "Booking courts" });
-    expect(courts.compareDocumentPosition(screen.getByText("Riv 1 vs Wits 1")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText("Riv 1 vs Wits 1")).toBeNull(); // more than two weeks away
     expect(courts.compareDocumentPosition(screen.getByText("Riv 1 vs CSIR 1")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText("Riv 1 vs CSIR 1").closest("a")).toHaveAttribute("href", "/league-games/league");
     expect(courts.compareDocumentPosition(screen.getByRole("region", { name: "Other prompts" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+  it("lists an event once for whoever made it, and not the courts of every week to come", () => {
+    const week = (i: number) => new Date(Date.UTC(2026, 11, 24 + 7 * i)).toISOString().slice(0, 10);
+    const socials = Array.from({ length: 48 }, (_, i) => ({ id: `s${i}`, date: week(i), start_time: "17:00:00", court_id: 2, court_name: "Court 2", opponent_name: "Club — Socials", source: "club_event", event_id: "e1" }));
+    const cup = { id: "g1", champ_id: "cup", status: "scheduled", player_a_member_id: "me", player_b_member_id: "other", scheduled_date: "2026-12-29", scheduled_time: "18:00:00", court_id: 1 };
+    const data = { clubId: "riverside", memberId: "me", partnerBookings: [], openEvents: [], openTournaments: [], enteredTournaments: [], invitedTournaments: [], league: { weeks: [] },
+      invitations: [{ event_id: "e1", instance_id: "i1", club_id: "riverside", title: "Socials", event_date: "2026-12-24", start_time: "17:00:00", status: "confirmed", invitation_member_id: "me", can_reply: true }] } as unknown as MemberHomeData;
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><RiversideMemberHome club={{}} clubId="riverside" memberId="me" bookingsEnabled fixtures={[]} data={data} tournamentMatches={[cup]}
+      bookings={[...socials, { id: "own", date: "2027-02-02", start_time: "18:00:00", court_id: 1, court_name: "Court 1" }, { id: "cup-court", date: "2026-12-29", start_time: "18:00:00", court_id: 1, court_name: "Court 1" }]}
+      courtSlot={(before) => before} accountSlot={<p>Account</p>} /></MemoryRouter></QueryClientProvider>);
+    const mine = within(screen.getByRole("region", { name: "Coming up for you" }));
+    expect(mine.getAllByRole("listitem").map((row) => row.querySelector("strong")!.textContent)).toEqual(["Socials", "Tournament game", "Court 1, 18:00"]);
+    expect(mine.queryByRole("button")).toBeNull();
   });
   it("uses the approved member presentation at every resolved club, not an unresolved landing", () => {
     expect(isRiversideMemberPilot("11111111-1111-1111-1111-111111111111")).toBe(true);

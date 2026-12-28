@@ -5,7 +5,7 @@ import { addDays, format, isSameDay, startOfDay } from "date-fns";
 import { ChevronLeft, ChevronRight, Mail } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAppOpening } from "@/lib/app-opening";
-import { bookingGridLabel, countFree, type CourtDay, type DayBooking, type FreeSlot, type TakenBlock } from "@/lib/bookings/court-day";
+import { bookingGridLabel, countFree, isClosed, type CourtDay, type DayBooking, type FreeSlot, type TakenBlock } from "@/lib/bookings/court-day";
 import type { SlotWatch } from "@/lib/bookings/slot-watch";
 import { watchForBooking } from "@/lib/bookings/slot-watch";
 import { isPeakSlot, toHHMM, toMin } from "@/lib/peak-hours";
@@ -15,7 +15,6 @@ const NOON = 12 * 60, EVENING = 17 * 60, AFTER_WORK = 18 * 60;
 const dayKey = (day: Date) => format(day, "yyyy-MM-dd");
 const dayTitle = (day: Date, today: Date) =>
   isSameDay(day, today) ? "Today" : isSameDay(day, addDays(today, 1)) ? "Tomorrow" : isSameDay(day, addDays(today, -1)) ? "Yesterday" : format(day, "EEEE");
-export const isClosed = (booking: DayBooking) => !!booking.is_blocked || booking.booking_type === "ops";
 
 /** Minutes since midnight on the chosen day: a day that has passed is all over, one to come has not begun. */
 export function minutesInto(day: Date, now = new Date()): number {

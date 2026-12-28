@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemberCourtsGrid, MemberCourtsTop } from "@/components/MemberCourtsDay";
+import { MemberCourtsGrid, MemberCourtsTop, playsIn } from "@/components/MemberCourtsDay";
 import { champsGridLayout } from "@/lib/booking-grid";
 import { bookingGridLabel, countFree, courtDay } from "@/lib/bookings/court-day";
 
@@ -48,6 +48,10 @@ describe("one day of courts", () => {
     expect(bookingGridLabel({ source: "club_event", guest_name: "Club — Social" }).isEvent).toBe(true);
     expect(bookingGridLabel({ player_name: "Anna", opponent_name: "Ben" })).toEqual({ isEvent: false, event: null, player: "Anna", opponent: "Ben" });
     expect(bookingGridLabel(undefined).isEvent).toBe(false);
+  });
+  it("keeps the existing Courts ownership rule for event-linked bookings", () => {
+    expect(playsIn(book("event", 1, "17:00", "18:00", { event_id: "e1", source: "squashhub" }), "x")).toBe(true);
+    expect(playsIn(book("club", 1, "17:00", "18:00", { event_id: "e1", source: "club_event" }), "x")).toBe(false);
   });
 });
 

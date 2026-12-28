@@ -129,12 +129,13 @@ export function useMemberHome({ clubId, memberId, matches, events, tournaments, 
       const champIds = champs.map((champ) => champ.id);
       const [registrations, entries] = await Promise.all([
         fromExt("club_champs_registrations").select("champ_id, club_member_id, partner_confirmed, status, registration_status, fee_status, confirmed_at, paid_at, fee_paid_cents").in("champ_id", champIds).or(mine).then(orThrow<Row[]>),
-        fromExt("club_champs_entries").select("champ_id").in("champ_id", champIds).or(mine).then(orThrow<Row[]>),
+        fromExt("club_champs_entries").select("champ_id, group_number").in("champ_id", champIds).or(mine).then(orThrow<Row[]>),
       ]);
       const inIt = new Set([...registrations.filter((row) => row.status !== "cancelled"), ...entries].map((row) => row.champ_id));
       return champs.map((champ) => ({
         ...champ, asked: inIt.has(champ.id),
         entry: tournamentEntry(registrations.filter((row) => row.champ_id === champ.id), entries.some((row) => row.champ_id === champ.id), memberId!),
+        divisions: entries.filter((row) => row.champ_id === champ.id).map((row) => row.group_number as number),
       }));
     },
     enabled: tournaments && !!memberId,

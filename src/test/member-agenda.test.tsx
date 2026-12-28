@@ -48,6 +48,14 @@ describe("Tournaments in Coming up for you", () => {
     expect(lines([cup({ start_date: "2026-12-01", end_date: null })])).toEqual([]);
   });
 
+  it("stays while the member is still in another division", () => {
+    const lost = { ...played("other"), group_number: 1 }, won = { ...played("me"), id: "m9", group_number: 2 };
+    expect(lines([cup(running)], [lost, won])).toHaveLength(1);
+    expect(lines([cup({ ...running, divisions: [1, 2] })], [lost])).toHaveLength(1); // the other draw is not made yet
+    expect(lines([cup({ ...running, divisions: [1] })], [lost])).toEqual([]);
+    expect(lines([cup({ ...running, divisions: [1, 2] })], [lost, { ...lost, id: "m8", group_number: 2 }])).toEqual([]);
+  });
+
   it("knows who is in", () => {
     const me = { club_member_id: "me" }, partner = { club_member_id: "lead" };
     expect(tournamentEntry([{ ...me, registration_status: "registered", status: "paid" }], false, "me")).toBe("in");

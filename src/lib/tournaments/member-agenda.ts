@@ -19,7 +19,10 @@ export function tournamentEntry(registrations: Registration[], placed: boolean, 
   return placed ? "in" : null;
 }
 
-export type EnteredTournament = { id: string; name: string; start_date: string | null; end_date: string | null; entry?: TournamentEntry };
+export type EnteredTournament = { id: string; name: string; start_date: string | null; end_date: string | null; entry?: TournamentEntry;
+  /** `group_number` of each division the member was put in. */
+  divisions?: number[];
+};
 type MatchInfo = Map<string, { opponent?: string; tournament?: string; court?: string }>;
 
 /**
@@ -47,8 +50,10 @@ export function tournamentAgenda({ matches, entered, info, memberId, today }: {
   const lines = entered.flatMap((champ): MemberAgendaItem[] => {
     const here = (match: ReminderMatch) => match.champ_id === champ.id;
     if (soon.some(here)) return [];
-    // Knocked out, and nothing left to play. Losing a group game is not the end, and a new game brings the line back.
-    if (!open.some(here) && mine.filter(here).some((match) => eliminatedSide(match) !== null && eliminatedSide(match) === mySide(match as FixtureLike, [memberId]))) return [];
+    // Out: nothing left to play, and knocked out in every division they are in. Losing a group game is not the end, and a new game brings the line back.
+    const played = mine.filter(here), divisions = [...new Set([...(champ.divisions || []), ...played.map((match) => match.group_number)])];
+    const knockedOut = (match: ReminderMatch) => eliminatedSide(match) !== null && eliminatedSide(match) === mySide(match as FixtureLike, [memberId]);
+    if (!open.some(here) && divisions.length && divisions.every((division) => played.some((match) => match.group_number === division && knockedOut(match)))) return [];
     const next = timed.find(here);
     if (next) shown.push(next);
     const playBy = open.filter(here).map((match) => String(match.play_by || "").slice(0, 10)).filter((day) => day >= today).sort()[0];

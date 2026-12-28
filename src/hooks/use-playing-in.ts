@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { fromExt, rpcExt } from "@/lib/supabase-ext";
+import { digestDate } from "@/components/tournaments/DailyDigestCard";
 import { useChampMarkerLocks } from "@/hooks/use-champ-marker-lock";
 import { useFixtureLiveMarkers } from "@/hooks/use-fixture-live-markers";
 import type { Row } from "@/hooks/use-member-home";
@@ -8,6 +9,7 @@ import type { LiveGame, PlayingInData } from "@/lib/playing-in";
 import { fixtureScoreDetails } from "@/lib/tournaments/club-fixtures";
 import { countEntries } from "@/lib/tournaments/entry-counts";
 import type { ReminderMatch } from "@/lib/tournaments/booking-reminder";
+import { winnersOn, type KoMatchLike } from "@/lib/tournaments/survivors";
 
 type Champ = { id: string; name: string; start_date: string | null; end_date: string | null; scoring_mode?: string | null };
 const orThrow = ({ data, error }: { data: unknown; error: unknown }) => {
@@ -79,6 +81,25 @@ export function usePlayingIn({ clubId, entered, tournaments, fixtures, matches }
     };
   });
 
+  // Who went through in a knockout: yesterday, and from 22:00 today.
+  const resultsDay = digestDate(new Date());
+  const { data: winners } = useQuery({
+    queryKey: ["member-home-winners", runningIds, resultsDay],
+    queryFn: async () => {
+      const results = await fromExt("club_champs_matches")
+        .select("id, champ_id, group_number, scheduled_date, updated_at, status, stage, is_bye, winner_member_id, player_a_member_id, player_b_member_id, partner_a_member_id, partner_b_member_id")
+        .in("champ_id", runningIds).in("status", ["completed", "walkover"]).or(`scheduled_date.eq.${resultsDay},and(scheduled_date.is.null,updated_at.gte.${resultsDay})`).then(orThrow);
+      const days = await Promise.all(running.map(async (champ) => {
+        const won = winnersOn(results.filter((match) => match.champ_id === champ.id) as KoMatchLike[], resultsDay);
+        const members = won.size ? await rpcExt("tournament_member_names", { p_champ_id: champ.id }).then(orThrow) : [];
+        return [champ.id, { name: champ.name, date: resultsDay, players: members.filter((row) => won.has(row.id)).map((row) => row.name as string).sort() }] as const;
+      }));
+      return new Map(days.filter(([, { players }]) => players.length));
+    },
+    enabled: runningIds.length > 0,
+    staleTime: 5 * 60_000,
+  });
+
   const league = fixtures.filter((fixture) => !fixture.isTournament && fixture.fixture_date && fixture.fixture_date <= horizon);
   const { data: leagues } = useQuery({
     queryKey: ["member-home-league-pages", clubId],
@@ -88,5 +109,5 @@ export function usePlayingIn({ clubId, entered, tournaments, fixtures, matches }
   });
   const { freshFixtureIds } = useFixtureLiveMarkers(league.filter((fixture) => fixture.fixture_date === today).map((fixture) => fixture.id));
 
-  return { ready: !field.isLoading, field: new Map((field.data || []).map((row) => [row.id, row])), live, leagues: leagues || new Map(), liveFixtures: freshFixtureIds };
+  return { ready: !field.isLoading, field: new Map((field.data || []).map((row) => [row.id, row])), live, winners: winners || new Map(), leagues: leagues || new Map(), liveFixtures: freshFixtureIds };
 }

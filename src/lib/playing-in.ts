@@ -9,7 +9,7 @@ import { myFixturesHref } from "@/lib/tournaments/my-fixtures";
 export type LiveGame = { id: string; champId?: string; tournament?: string; title: string; detail: string; score?: string; to: string };
 type OwnGame = { id: string; title: string; detail: string; to: string; row?: MemberAgendaItem };
 /** One tournament or league the member plays in. */
-export type Competition = { id: string; name: string; to: string; games: OwnGame[]; text?: string; detail?: string; answer?: string; live: LiveGame[]; links: { label: string; to: string }[] };
+export type Competition = { id: string; name: string; to: string; games: OwnGame[]; text?: string; detail?: string; answer?: string; won?: string; live: LiveGame[]; links: { label: string; to: string }[] };
 
 /** What Home has to look up for this: from usePlayingIn. */
 export type PlayingInData = {
@@ -18,6 +18,8 @@ export type PlayingInData = {
   /** For each tournament: whether members can see a draw, and how many people entered. */
   field: Map<string, { drawn: boolean; players: number }>;
   live: LiveGame[];
+  /** For each tournament with knockout results of the last day: that day, and who won. */
+  winners: Map<string, { name: string; date: string; players: string[] }>;
   /** The club's own number for a league, from the number its games carry. */
   leagues: Map<string, string>;
   /** League games being scored now. */
@@ -25,6 +27,7 @@ export type PlayingInData = {
 };
 
 const day = (date: string, today: string) => date === today ? "Today" : date === format(addDays(parseISO(today), 1), "yyyy-MM-dd") ? "Tomorrow" : format(parseISO(date), "EEE d MMM");
+const wonBy = (names: string[]) => names.length > 4 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", ");
 const players = (count: number) => count === 1 ? "1 player has entered" : `${count} players have entered`;
 
 /** A tournament the member was in that ended on this day. */
@@ -69,12 +72,14 @@ export function playingIn({ rows, fixtures, matches, entered, finished = [], inf
     const starts = champ.start_date && champ.start_date > today && `Starts ${day(champ.start_date, today)}`, ends = champ.end_date && `Ends ${day(champ.end_date, today)}`;
     const text = games.length ? undefined : !drawn ? (count ? players(count) : "No draw yet") : out ? "No more games for you" : open.length ? "Your next game has no time yet" : "No next game for you yet";
     const detail = games.length ? undefined : [playBy ? `Play it by ${day(playBy, today)}` : starts || ends, !drawn && count && "No draw yet"].filter(Boolean).join(". ");
+    const winners = data.winners.get(champ.id);
     const page = `/club-champs/${champ.id}`, mine = (game: { id: string }) => played.some((match) => match.id === game.id);
     // Your own game first: only the first few show.
     const live = data.live.filter((game) => game.champId === champ.id).sort((a, b) => Number(mine(b)) - Number(mine(a)));
     return [{
       id: champ.id, name: champ.name, to: page, games: games.filter((game) => !live.some((one) => one.id === game.id)), text, detail, first: next?.scheduled_date || playBy || (champ.start_date && champ.start_date > today ? champ.start_date : champ.end_date || horizon),
       answer: champ.entry === "pending" ? "Payment pending" : undefined, live,
+      won: winners && `Won ${winners.date === today ? "today" : "yesterday"}: ${wonBy(winners.players)}`,
       links: drawn ? [{ label: "Fixtures", to: `/tournaments?champ=${champ.id}` }, { label: "Log", to: page }] : [{ label: "See who entered", to: page }],
     }];
   });
@@ -104,11 +109,13 @@ export function playingIn({ rows, fixtures, matches, entered, finished = [], inf
   return { competitions: [...[...tournaments, ...leagues.values()].sort((a, b) => a.first.localeCompare(b.first)), ...over], moved };
 }
 
-/** For At the club: one line for each tournament with live games that does not show in You're playing in. */
-export function liveElsewhere(live: LiveGame[], competitions: Competition[], today: string): MemberAgendaItem[] {
-  const others = live.filter((game) => !competitions.some((competition) => competition.id === game.champId));
-  return [...new Set(others.map((game) => game.champId))].map((id) => {
+/** For At the club: one line for each tournament with live games or new results that does not show in You're playing in. */
+export function tournamentNews({ live, winners }: Pick<PlayingInData, "live" | "winners">, competitions: Competition[], today: string): MemberAgendaItem[] {
+  const shown = (id?: string) => competitions.some((competition) => competition.id === id);
+  const others = live.filter((game) => !shown(game.champId));
+  const results = [...winners].filter(([id]) => !shown(id) && !others.some((game) => game.champId === id));
+  return [...results.map(([id, { name, date, players }]) => ({ id: `won-${id}-${date}`, date, title: name, subtitle: `Won: ${wonBy(players)}`, to: `/club-champs/${id}` })), ...[...new Set(others.map((game) => game.champId))].map((id) => {
     const games = others.filter((game) => game.champId === id);
     return { id: `live-${id}`, date: today, title: games[0].tournament || "Tournament", subtitle: games.length === 1 ? "1 game live now" : `${games.length} games live now`, to: `/tournaments?champ=${id}` };
-  });
+  })];
 }

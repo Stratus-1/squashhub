@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { clubRecurringAvailable, recurringGatewayFor } from "@/lib/recurring-payments";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fromExt } from "@/lib/supabase-ext";
+import { HomeNotice } from "@/components/MemberHomeNotices";
+import { useClubCurrency } from "@/hooks/use-currency";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Banknote, X } from "lucide-react";
@@ -19,9 +21,12 @@ const DISMISS_KEY = "sh.debit.prompt.dismissedUntil";
  *
  * Members who owe nothing — and non-eligible fees (once/off, EFT-only, etc.) —
  * never trigger the prompt.
+ *
+ * `notice` is one row on the member Home, under its rules in MemberHomeNotices.
  */
-export default function DebitOrderPromptCard({ clubMemberId }: { clubMemberId: string | null | undefined }) {
+export default function DebitOrderPromptCard({ clubMemberId, notice = false }: { clubMemberId: string | null | undefined; notice?: boolean }) {
   const navigate = useNavigate();
+  const { format } = useClubCurrency();
   const [hidden, setHidden] = useState(false);
 
   useEffect(() => {
@@ -111,6 +116,14 @@ export default function DebitOrderPromptCard({ clubMemberId }: { clubMemberId: s
     localStorage.setItem(DISMISS_KEY, String(until));
     setHidden(true);
   };
+
+  if (notice) return (
+    // Put away for 30 days, like the card. The id then differs, so it can come back.
+    <HomeNotice id={`card-payment:${localStorage.getItem(DISMISS_KEY) ?? ""}`} priority={4.5} title="Pay monthly by card?" onHide={dismiss}
+      detail={`${format(data!.outstanding, 2)} is due. Set it up once.`}>
+      <Link className="is-yes" to="/my-account#recurring-payments">Set up</Link>
+    </HomeNotice>
+  );
 
   return (
     <Card className="p-3 border-sky-500/40 bg-sky-500/5">

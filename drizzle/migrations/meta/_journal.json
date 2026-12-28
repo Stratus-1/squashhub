@@ -5685,6 +5685,13 @@
       "when": 1798495538722,
       "tag": "0811_auto_entered_players_on_draw_list",
       "breakpoints": true
+    },
+    {
+      "idx": 812,
+      "version": "7",
+      "when": 1798496498279,
+      "tag": "0812_entered_players_on_draw_list",
+      "breakpoints": true
     }
   ]
 }

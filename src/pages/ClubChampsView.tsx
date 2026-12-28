@@ -2899,6 +2899,8 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
             if (error) { toast.error(error.message); return; }
             toast.success(`Confirmed ${ids.length} player${ids.length === 1 ? "" : "s"}`);
             qc.invalidateQueries({ queryKey: ["club-champ-registrations-all", champId] });
+            // Confirmed players join the list the draw is made from straight away.
+            qc.invalidateQueries({ queryKey: ["club-champ-entries", champId] });
           };
           const toggleConfirmed = async (r: any) => {
             const patch: any = r.confirmed_at
@@ -2907,6 +2909,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
             const { error } = await fromExt("club_champs_registrations").update(patch).eq("id", r.id);
             if (error) { toast.error(error.message); return; }
             qc.invalidateQueries({ queryKey: ["club-champ-registrations-all", champId] });
+            qc.invalidateQueries({ queryKey: ["club-champ-entries", champId] });
           };
           const toggleWithdrawnKeep = async (r: any) => {
             const on = !r.withdrawn_keep_position;

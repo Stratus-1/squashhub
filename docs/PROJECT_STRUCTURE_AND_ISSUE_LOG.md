@@ -7463,3 +7463,12 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Not changed: Super Admin platform list (`SuperAdminTournaments` → `TournamentPlanner mode="platform"`) still offers the previous builder.
 - Tests: `src/test/copy-tournament.test.ts` (4), two added to `step-landing-routing.test.tsx`; signed-in desktop check on the Caledon tournament (Manage → notice → copy → new builder at Type with 7 categories).
 
+## 29 Dec 2026 — Every way of entering reaches the draw list at once (migration 0812)
+- Request: close the remaining paths listed under 0811 (Confirm all, Invite player, members' own entry alone or with a partner, online-paid entries).
+- Fix: one rule in the database instead of one per path. `trg_registration_sync_draw_list` (AFTER INSERT OR UPDATE on `club_champs_registrations`) calls `_champ_sync_entered_registration` when a row becomes entered or its categories/partners change. "Entered" = `_champ_registration_is_entered`, the SQL mirror of `isEnteredRegistration` (confirmed, registered, organiser source, paid/waived, on account; never cancelled/declined/withdrawn).
+- Scope guards: step-by-step tournaments only (`beta_lifecycle` set), no games yet, never Diamond League. A pair is listed once and only when both players are entered and name each other; a category change follows. A failure while listing is a warning and never blocks the entry or its payment. Helpers are service-only.
+- Found by the test: the first version returned NULL (not false) for an unanswered invitation and listed it; fixed with `coalesce(..., false)` before applying.
+- Backfill: entered players at tournaments without games (live effect: one Gordons Bay test tournament; CSIR already complete).
+- Web: Confirm all, the confirm toggle and the Registrations window refresh the entries list.
+- Test: `src/test/entered-players-draw-list-db.test.ts` (isolated PostgreSQL, 9 cases, migration run twice; `nix shell nixpkgs#postgresql_17`, port in `ENTRY_LIST_TEST_PORT`).
+- Not exercised: the real screens, a real member entry and a real online payment.

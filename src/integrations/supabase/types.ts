@@ -6611,8 +6611,9 @@ export type Database = {
           whatsapp_group_opt_in: boolean
           withdrawn_keep_position: boolean
           withdrawn_reason: string | null
+          _champ_registration_is_entered: boolean | null
         }
-        ComputedFields: never
+        ComputedFields: "_champ_registration_is_entered"
         Insert: {
           champ_id: string
           club_member_id: string
@@ -26248,6 +26249,15 @@ export type Database = {
         }
         Returns: string
       }
+      _champ_registration_is_entered: {
+        Args: {
+          r: Omit<
+            Database["public"]["Tables"]["club_champs_registrations"]["Row"],
+            Database["public"]["Tables"]["club_champs_registrations"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
       _champ_row_unlocked: {
         Args: {
           m: Omit<
@@ -26256,6 +26266,10 @@ export type Database = {
           >
         }
         Returns: boolean
+      }
+      _champ_sync_entered_registration: {
+        Args: { p_registration_id: string }
+        Returns: undefined
       }
       _champ_unavailability_allowed: {
         Args: { p_champ_id: string }

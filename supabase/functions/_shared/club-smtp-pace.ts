@@ -34,6 +34,15 @@ export function clubSmtpHasRoom(host: string, saved: unknown, sentLastHour: numb
 }
 
 /**
+ * Emails the club mailbox may still send this hour, or null when the club has no
+ * hourly cap. A campaign stops at zero and reschedules itself for the next hour.
+ */
+export function clubSmtpRoomLeft(host: string, saved: unknown, sentLastHour: number): number | null {
+  const limit = clubSmtpHourlyLimit(host, saved);
+  return limit === null ? null : Math.max(0, limit - sentLastHour);
+}
+
+/**
  * Emails the club mailbox handled in the last hour, whichever function sent them:
  * notification rows (template "club-smtp") plus template emails such as invoices
  * (metadata.via = "club-smtp"). One shared count keeps one allowance per club.

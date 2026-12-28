@@ -7309,3 +7309,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ## 28 Dec 2026 — Tournament link before contacting players
 - Moved the always-available Tournament link & QR tab before Invite / Inform players. Existing lifecycle, later draw continuation, link controls and messaging remain unchanged.
 - CSIR 2027 Club Champs has one active outside link; automatic creation remains the existing tournament-create rule, not an action required in this tab.
+
+## 28 Dec 2026 — Club campaigns paced to the mailbox hourly allowance
+- CSIR 2027 Club Champs invitation: 108 emails, 91 sent, 16 refused by Google ("454 4.7.0 Too many login attempts"), 1 skipped. Cause: the campaign pushed 108 logins through the club's Gmail in about two minutes with no hourly allowance applied.
+- send-comms-campaign now counts the club mailbox's emails for the hour (notifications, invoices and earlier campaign sends) and stops at the club's allowance, rescheduling the campaign for the next hour instead of continuing. Clubs choosing No limit stay uncapped. 11 focused pace tests pass.
+- Failed delivery rows now record the recipient address; they were previously written without it, so the delivery log's Recipient column was blank.
+- Resend: campaign put back in the queue on Willem's approval; it rescheduled to 11:40 UTC because the hour's allowance was already used. Only the 16 unsent members will receive it. Not yet verified: the actual 11:40 send.

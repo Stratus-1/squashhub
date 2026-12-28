@@ -859,3 +859,4 @@
 
 - [x] CSIR remaining CSI numbers (28 Dec 2026): 13 members corrected to 3562–3574, audited, no duplicates; next 3575. Member records and league identities unchanged.
 - [x] Alouise Campher: on Willem’s approval, CSI0010 replaced with next available 3575; audited and verified unique. No CSIR CSI numbers remain; next allocation 3576.
+- [x] CSIR 2027 Club Champs invitation resend (28 Dec 2026): on Willem's approval the campaign went back into the send queue; the club mailbox had already used its hour, so it rescheduled itself to 11:40 UTC and will send only the 16 who did not receive it. Campaign sending now respects the club's hourly mailbox allowance.

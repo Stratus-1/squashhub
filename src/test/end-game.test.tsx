@@ -54,8 +54,9 @@ describe("End game?", () => {
     expect(success).toHaveBeenCalledWith("Game ended. The lights go off within a minute.");
   });
 
-  it("offers it only for an ordinary game that is on", () => {
-    const now = new Date("2026-12-28T18:20").getTime(), game = { date: "2026-12-28", start_time: "18:00:00", end_time: "18:45:00", source: "squashhub", booking_type: "match" };
+  // Also when the device is set to another country: this test runs in UTC.
+  it("offers it only for an ordinary game that is on, in South African time", () => {
+    const now = new Date("2026-12-28T18:20+02:00").getTime(), game = { date: "2026-12-28", start_time: "18:00:00", end_time: "18:45:00", source: "squashhub", booking_type: "match" };
     expect(isGameOn(game, now)).toBe(true);
     for (const other of [{ start_time: "18:30:00" }, { end_time: "18:20:00" }, { source: "gobook" }, { event_id: "e" }, { external_id: "champ:1" }, { booking_type: "ops" }, { is_champ: true }, { status: "cancelled" }]) {
       expect(isGameOn({ ...game, ...other }, now)).toBe(false);

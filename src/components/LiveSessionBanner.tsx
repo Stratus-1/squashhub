@@ -177,6 +177,16 @@ export function LiveSessionBanner() {
   const activeSession = activeSessions.find(
     (s) => currentBooking && s.booking_id === currentBooking.id
   );
+  // An ordinary booking can be linked to a tournament game, which can't be ended early. Until that is known, or when it can't be read, the lights can still be switched off.
+  const { data: isTournamentGame = true } = useQuery({
+    queryKey: ["booking-has-champ-match", currentBooking?.id],
+    queryFn: async () => {
+      const { data, error } = await fromExt("club_champs_matches").select("id").eq("booking_id", currentBooking!.id).limit(1);
+      if (error) throw error;
+      return (data || []).length > 0;
+    },
+    enabled: !!activeSession && !!currentBooking,
+  });
 
   // If there's an active session without a matching current booking (orphan), still show it
   const orphanSession = !activeSession && activeSessions.length > 0 ? activeSessions[0] : null;
@@ -405,8 +415,8 @@ export function LiveSessionBanner() {
   // opened via the dashboard tile), don't render at all.
   if (!displaySession && !lightsNotOn && !doorPromptActive) return null;
 
-  // Other sessions (GoBook, an event, a court moved to) keep the switch-off below.
-  const gameOn = !!activeSession && !!currentBooking && isGameOn(currentBooking, now.getTime());
+  // Other sessions (GoBook, an event, a tournament game, a court moved to) keep the switch-off below.
+  const gameOn = !!activeSession && !!currentBooking && isGameOn({ ...currentBooking, is_champ: isTournamentGame }, now.getTime());
 
   return (
     <>

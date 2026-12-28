@@ -205,6 +205,8 @@ export function useChampMarkerLocks(matchIds: string[]) {
     let cancelled = false;
     const ids = idsKey.split("|").filter(Boolean);
     const refresh = async () => {
+      // Nobody is looking: ask again when the page comes back.
+      if (document.visibilityState === "hidden") return;
       const { data } = await table().select("*").in("match_id", ids);
       if (cancelled) return;
       const next: Record<string, ChampMarkerLock> = {};
@@ -213,6 +215,7 @@ export function useChampMarkerLocks(matchIds: string[]) {
     };
     refresh();
     const poll = setInterval(refresh, 20_000);
+    document.addEventListener("visibilitychange", refresh);
     const ch = supabase
       .channel(`champ-marker-locks:${idsKey.slice(0, 60)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "champ_marker_locks" }, (payload: any) => {
@@ -220,7 +223,7 @@ export function useChampMarkerLocks(matchIds: string[]) {
         if (id && ids.includes(id)) refresh();
       })
       .subscribe();
-    return () => { cancelled = true; clearInterval(poll); supabase.removeChannel(ch); };
+    return () => { cancelled = true; clearInterval(poll); document.removeEventListener("visibilitychange", refresh); supabase.removeChannel(ch); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idsKey]);
 

@@ -98,6 +98,7 @@ export function usePlayingIn({ clubId, entered, tournaments, fixtures, matches }
     },
     enabled: runningIds.length > 0,
     staleTime: 5 * 60_000,
+    refetchInterval: 5 * 60_000, // Home can stay open while results come in
   });
 
   const league = fixtures.filter((fixture) => !fixture.isTournament && fixture.fixture_date && fixture.fixture_date <= horizon);

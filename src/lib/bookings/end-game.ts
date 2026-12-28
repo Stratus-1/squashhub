@@ -20,6 +20,9 @@ export const isGameOn = (booking: Game, now = Date.now()) =>
   && (booking.booking_type || "match") === "match" && !booking.is_blocked && !booking.is_champ
   && at(booking.date, booking.start_time) <= now && now < at(booking.date, booking.end_time);
 
+/** A game that is over does not stop its players from booking the time that is on now. Mirrors migration 0809. */
+export const isGameOver = (day: string, booking: { end_time: string }, now = Date.now()) => at(day, booking.end_time) <= now;
+
 export function lightsCost(cost: EndGameCost, now = Date.now()) {
   if (!cost.lights_since) return null;
   const minutes = Math.max(1, Math.round((now - new Date(cost.lights_since).getTime()) / 60000));

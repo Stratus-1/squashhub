@@ -8,6 +8,10 @@ import { isRiversideMemberPilot, memberAgenda, southernAfricaMinutes } from "@/l
 import { MemberCourtStageView, type StageBooking } from "@/components/MemberCourtStage";
 import type { MemberHomeData } from "@/hooks/use-member-home";
 import { RiversideMemberHome } from "@/components/RiversideMemberHome";
+import { MEMBER_BOOKING_RULES_KEY } from "@/hooks/use-booking-category-rules";
+
+const member = vi.hoisted(() => ({ role: "member" }));
+vi.mock("@/contexts/MemberContext", async (original) => ({ ...(await original<object>()), useMemberContext: () => ({ activeMember: member }) }));
 
 const source = (path: string) => readFileSync(path, "utf8");
 
@@ -95,6 +99,18 @@ describe("Riverside member visual pilot", () => {
     expect(shell).toContain("<AppSidebar");
   });
 
+  it.each([
+    ["starts", { peak_weekday_start: "12:15", peak_weekday_end: "19:00" }, false],
+    ["ends", { peak_weekday_start: "08:00", peak_weekday_end: "12:15" }, true],
+  ])("goes by the start of the booking for the lights when peak time %s while it runs", (_, peak, pays) => {
+    vi.setSystemTime(new Date("2026-12-23T10:20:00Z")); // 12:20 in Johannesburg, in the time of 12:00
+    const client = new QueryClient();
+    client.setQueryData([MEMBER_BOOKING_RULES_KEY, "me"], { normal_light_fee_per_hour: 0, peak_light_fee_per_hour: 40 });
+    render(<QueryClientProvider client={client}><MemoryRouter><MemberCourtStageView club={{ booking_slot_minutes: 30, lights_integration_enabled: true, ...peak }} memberId="me"
+      courts={[{ id: 1, name: "Court 1" }]} bookings={[]} dayOffset={0} onDayOffsetChange={() => {}} /></MemoryRouter></QueryClientProvider>);
+    expect(!!screen.queryByText(/You pay only for the lights you use/)).toBe(pays);
+  });
+
   it("changes times and days while retaining the existing booking destinations", () => {
     function Harness() {
       const [day, setDay] = useState(0);
@@ -119,8 +135,8 @@ describe("Riverside member visual pilot", () => {
 
   it("tells free, own, closed and other members' courts apart", () => {
     const at = { start_time: "18:00", end_time: "18:30" };
-    const stage = (bookings: StageBooking[]) => <MemoryRouter><MemberCourtStageView club={{ booking_slot_minutes: 30 }} memberId="me" startAt="18:00:00"
-      courts={[1, 2, 3, 4].map((id) => ({ id, name: `Court ${id}` }))} bookings={bookings} dayOffset={0} onDayOffsetChange={() => {}} /></MemoryRouter>;
+    const stage = (bookings: StageBooking[], lights?: number) => <QueryClientProvider client={new QueryClient()}><MemoryRouter><MemberCourtStageView club={{ booking_slot_minutes: 30, lights_integration_enabled: lights != null, light_fee_per_hour: lights }} memberId="me" startAt="18:00:00"
+      courts={[1, 2, 3, 4].map((id) => ({ id, name: `Court ${id}` }))} bookings={bookings} dayOffset={0} onDayOffsetChange={() => {}} /></MemoryRouter></QueryClientProvider>;
     const { rerender } = render(stage([
       { id: "a", court_id: 1, ...at, club_member_id: "x", player_name: "One", opponent_name: "Two" },
       { id: "b", court_id: 2, ...at, club_member_id: "x", opponent_member_id: "me", player_name: "Alex", opponent_name: "Me" },
@@ -129,6 +145,15 @@ describe("Riverside member visual pilot", () => {
     for (const text of ["One and Two", "You and Alex", "Closed, New floor", "Free", "You’re on Court 2"]) expect(screen.getByText(text)).toBeVisible();
     // Noon in Johannesburg: the running slot is free, so Play now shows until the member is on court.
     expect(screen.getByRole("link", { name: "Play now" })).toHaveAttribute("href", "/bookings?date=2026-12-23&court=1&time=12:00");
+    expect(screen.getByText("Court 1 is free until 18:00.")).toBeVisible(); // no word about lights where they are free
+    rerender(stage([], 40));
+    expect(screen.getByText(/^Court 1 is free until \d\d:\d\d\. You pay only for the lights you use\.$/)).toBeVisible();
+    for (const [fee, role] of [[0, "member"], [40, "visitor"]] as const) {
+      member.role = role;
+      rerender(stage([], fee));
+      expect(screen.getByText(/^Court 1 is free until \d\d:\d\d\.$/)).toBeVisible();
+    }
+    member.role = "member";
     rerender(stage([{ id: "d", court_id: 1, start_time: "12:00", end_time: "12:30", club_member_id: "me" }]));
     expect(screen.queryByRole("link", { name: "Play now" })).toBeNull();
   });
@@ -147,6 +172,14 @@ describe("Riverside member visual pilot", () => {
     expect(screen.getByText("1 court free")).toBeVisible();
     expect(screen.getByRole("link", { name: "View Court 1 at 12:00" }).querySelector(".court-player")).toBeNull();
     expect(screen.getByRole("link", { name: "Play now" })).toHaveAttribute("href", "/bookings?date=2026-12-23&court=2&time=12:00");
+  });
+
+  it("shows plain courts without players when the member chose that", () => {
+    const { container } = render(<MemoryRouter><MemberCourtStageView simple club={{ booking_slot_minutes: 30 }} memberId="me" startAt="18:00:00" courts={[{ id: 1, name: "Court 1" }, { id: 2, name: "Court 2" }]}
+      bookings={[{ id: "a", court_id: 1, start_time: "18:00", end_time: "18:30", club_member_id: "x", player_name: "One", opponent_name: "Two" }]} dayOffset={0} onDayOffsetChange={() => {}} /></MemoryRouter>);
+    expect(container.querySelector(".member-pilot-court-art")).toBeNull();
+    expect(screen.getByRole("link", { name: "View Court 1 at 18:00" })).toHaveTextContent("Court 1One and Two");
+    expect(screen.getByRole("link", { name: "Book Court 2 at 18:00" })).toHaveTextContent("Court 2Free");
   });
 
   it("scopes the Courts and Account presentation without changing their actions", () => {

@@ -723,7 +723,7 @@ function AppRoutes() {
           </SuspendedMemberGate>
         </Suspense>
       </DesktopShell>
-      {showFooter && <SiteFooter compact={!!user} withBottomNav={!!user} />}
+      {showFooter && <SiteFooter compact={!!user} />}
       {user && !isAdminRoute && !isTvRoute && !isMobileCheckout && <MobileOnlyBottomNav />}
       {user && !isTvRoute && !isMobileCheckout && <OfflineBanner />}
       {user && !isTvRoute && !isMobileCheckout && <LiveSessionBanner />}

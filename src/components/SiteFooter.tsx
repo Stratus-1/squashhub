@@ -1,5 +1,4 @@
 import { Link, useLocation } from "react-router-dom";
-import { cn } from "@/lib/utils";
 import { useMyClub } from "@/hooks/use-club";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -7,7 +6,7 @@ function getPrivacyContactEmail() {
   return (import.meta.env.VITE_PRIVACY_CONTACT_EMAIL as string | undefined)?.trim() || "";
 }
 
-export function SiteFooter({ compact = false, withBottomNav = false }: { compact?: boolean; withBottomNav?: boolean }) {
+export function SiteFooter({ compact = false }: { compact?: boolean }) {
   const email = getPrivacyContactEmail();
   const year = new Date().getFullYear();
   const location = useLocation();
@@ -20,10 +19,7 @@ export function SiteFooter({ compact = false, withBottomNav = false }: { compact
     : clubData?.club?.name || "SquashHub";
 
   return (
-    <footer className={cn(
-      "border-t border-border/60 bg-background/80 backdrop-blur",
-      withBottomNav && "pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))]"
-    )}>
+    <footer className="site-footer border-t border-border/60 bg-background/80 backdrop-blur">
       <div className="px-4 sm:px-6 lg:px-[5%] py-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="text-xs text-muted-foreground">

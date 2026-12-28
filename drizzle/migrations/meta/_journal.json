@@ -5664,6 +5664,13 @@
       "when": 1798482379958,
       "tag": "0808_end_game",
       "breakpoints": true
+    },
+    {
+      "idx": 809,
+      "version": "7",
+      "when": 1798488917987,
+      "tag": "0809_play_again_after_end_game",
+      "breakpoints": true
     }
   ]
 }

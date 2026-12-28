@@ -37,6 +37,8 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
   const [editing, setEditing] = useState<Record<string, boolean>>({});
   const fileRef = useRef<HTMLInputElement>(null);
   const [logoFile, setLogoFile] = useState<File | null>(null);
+  const choice = useRef(0); // goes up with each choice, Cancel, Remove and Save: a picture still loading then comes too late
+  const dropFile = () => { choice.current++; setLogoFile(null); };
   const [logoBack, setLogoBack] = useState<LogoBack>(() => logoBackOf(club.id, club.logo_url));
   const [noIcon, setNoIcon] = useState<ReturnType<typeof iconProblem>>(null);
 
@@ -68,7 +70,7 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
 
   useEffect(() => {
     setForm(initial());
-    setLogoFile(null);
+    dropFile();
     setLogoBack(logoBackOf(club.id, club.logo_url));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [club.id]);
@@ -79,7 +81,7 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
   const isEditing = (k: string) => !!editing[k];
   const startEdit = (k: string) => setEditing(p => ({ ...p, [k]: true }));
   const cancelEdit = (k: string) => {
-    setLogoFile(null); setLogoBack(logoBackOf(club.id, club.logo_url)); // for every part: the whole form goes back
+    dropFile(); setLogoBack(logoBackOf(club.id, club.logo_url)); // for every part: the whole form goes back
     setForm(initial()); setEditing(p => ({ ...p, [k]: false })); };
 
   const chooseLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -88,14 +90,16 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
     if (!file) return;
     if (!LOGO_TYPES.includes(file.type)) { toast.error("Please choose a JPG or PNG file"); return; }
     if (file.size > 2 * 1024 * 1024) { toast.error("Image must be under 2MB"); return; }
-    const url = URL.createObjectURL(file);
+    const url = URL.createObjectURL(file), mine = ++choice.current;
+    let shown = true;
     try {
       const picture = new Image();
       picture.src = url;
       await picture.decode();
-    } catch {
+    } catch { shown = false; }
+    if (!shown || mine !== choice.current) {
       URL.revokeObjectURL(url);
-      toast.error("This picture can't be shown in the app. Choose a JPG or PNG.");
+      if (mine === choice.current) toast.error("This picture can't be shown in the app. Choose a JPG or PNG.");
       return;
     }
     setLogoFile(file);
@@ -104,6 +108,7 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
 
   /** Nothing leaves this page before Save. A new file gets its own name, so the logo in use is never overwritten. */
   const saveIdentity = async () => {
+    choice.current++;
     setUploading(true);
     try {
       let logo = form.logo_url;
@@ -230,7 +235,7 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
                       onLoad={(e) => setNoIcon(iconProblem(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight, logoFile?.type === "image/svg+xml" || isSvgUrl(form.logo_url)))}
                     />
                     {isEditing("identity") && (
-                      <Button variant="ghost" size="icon" aria-label="Remove the logo" className="absolute -top-2 -right-2 h-6 w-6 bg-destructive text-destructive-foreground rounded-full" onClick={() => { setLogoFile(null); setForm(p => ({ ...p, logo_url: "" })); }}>
+                      <Button variant="ghost" size="icon" aria-label="Remove the logo" className="absolute -top-2 -right-2 h-6 w-6 bg-destructive text-destructive-foreground rounded-full" onClick={() => { dropFile(); setForm(p => ({ ...p, logo_url: "" })); }}>
                         <X className="w-3 h-3" />
                       </Button>
                     )}

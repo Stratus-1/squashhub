@@ -69,7 +69,7 @@ describe("the Courts day in the member design", () => {
     const shared = { day: new Date(), club: { id: "c" }, courts, courtDays: courtDay(plain, [1, 2], list), memberId: "me", onFree, onBooking };
     render(<QueryClientProvider client={new QueryClient()}>
       <MemberCourtsTop {...shared} onDay={onDay} daysAhead={7} canGoOn times={times} slotMinutes={30} loading={false} bookable champsDays={[]} {...extra} />
-      <MemberCourtsGrid {...shared} rows={times} slotMinutes={30} watches={[{ court_id: 2, start_time: "18:30", end_time: "19:30", waiting: 2, mine: false }]} describe={() => ""} />
+      <MemberCourtsGrid {...shared} rows={times} slotMinutes={30} watches={[{ court_id: 2, start_time: "18:30", end_time: "19:30", waiting: 2, mine: false }]} describe={() => ""} {...extra} />
     </QueryClientProvider>);
     return { onFree, onBooking, onDay };
   };
@@ -115,5 +115,14 @@ describe("the Courts day in the member design", () => {
     draw([], { bookable: false, champsDays: ["2026-12-23"] });
     expect(screen.queryByRole("button", { name: /^Play now/ })).toBeNull();
     expect(screen.getByRole("button", { name: /^Wednesday 23 December, evening: Champs/ })).toBeInTheDocument();
+  });
+  it("offers no time on a day that is not open yet, but still opens your own booking", () => {
+    const { onBooking } = draw(bookings, { notOpenYet: "This day opens for booking on Saturday 13 February." });
+    expect(screen.getByText("This day opens for booking on Saturday 13 February.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /, free|^Play now|^Book / })).toBeNull();
+    expect(screen.queryByText(/Tap a free time/)).toBeNull();
+    expect(screen.queryByRole("group", { name: "Go to a part of the day" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /your booking with Ben Jones/ }));
+    expect(onBooking).toHaveBeenCalledWith(expect.objectContaining({ id: "own" }));
   });
 });

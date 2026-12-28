@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookingDaysAhead, isWithinBookingWindow } from "@/lib/bookings/booking-window";
+import { bookingDaysAhead, bookingOpensOn, isWithinBookingWindow } from "@/lib/bookings/booking-window";
 
 describe("booking days ahead", () => {
   it("defaults to 7 days when the club has not set it", () => {
@@ -18,5 +18,13 @@ describe("booking days ahead", () => {
     expect(isWithinBookingWindow(new Date(2026, 11, 17), today, 8)).toBe(true);
     expect(isWithinBookingWindow(new Date(2026, 11, 18), today, 8)).toBe(false);
     expect(isWithinBookingWindow(new Date(2026, 11, 17), today, 7)).toBe(false);
+  });
+  it("says when a later day opens, on the same limit as the days on the page", () => {
+    const today = new Date(2026, 11, 10, 21, 15);
+    expect(bookingOpensOn(new Date(2026, 11, 17), today, 8)).toBeNull();
+    expect(bookingOpensOn(new Date(2026, 11, 18), today, 8)).toEqual(new Date(2026, 11, 11));
+    expect(bookingOpensOn(new Date(2027, 1, 20), today, 8)).toEqual(new Date(2027, 1, 13));
+    expect(bookingOpensOn(today, today, 1)).toBeNull();
+    expect(bookingOpensOn(new Date(2026, 11, 1), today, 8)).toBeNull(); // over, and refused elsewhere
   });
 });

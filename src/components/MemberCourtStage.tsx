@@ -177,8 +177,8 @@ export function MemberCourtStageView({
   const count = loading ? "Checking courts…" : ended ? "No more times today" : ownCourt ? `You’re on ${ownCourt.name}` : freeCount ? `${freeCount} ${freeCount === 1 ? "court" : "courts"} free` : "All taken";
 
   const today = bookingsOn(0);
-  const canPlayNow = !!nowSlot && !!today && !today.some((booking) => isOwn(booking) && covers(booking, nowSlot, slotMinutes))
-    && courts.some((court) => !bookingAt(court.id, nowSlot, today));
+  const playNowCourt = !!nowSlot && !!today && !today.some((booking) => isOwn(booking) && covers(booking, nowSlot, slotMinutes))
+    && courts.find((court) => !bookingAt(court.id, nowSlot, today));
 
   // Always the newest version, so the strip's days needn't be drawn again for each slide.
   const pickRef = useRef<(day: number, time: string) => void>(() => {});
@@ -282,7 +282,7 @@ export function MemberCourtStageView({
               : state === "own" ? ["You", other].filter(Boolean).join(" and ")
               : booking ? [booking.player_name, booking.opponent_name].filter(Boolean).join(" and ") || "Booked" : "Ended";
             return (
-              <Link key={court.id} to={`/bookings?${dateQuery}`} className={cn("member-pilot-court", `is-${state}`)}
+              <Link key={court.id} to={`/bookings?${dateQuery}${ended ? "" : `&court=${court.id}&time=${selected}`}`} className={cn("member-pilot-court", `is-${state}`)}
                 aria-label={`${state === "free" ? "Book" : "View"} ${court.name} at ${selected}`}>
                 <StageCourtArt courtName={court.name} state={ended ? "closed" : state} pose={(Math.floor(toMin(selected) / slotMinutes) + index * 3 + dayOffset) % 4} />
                 <span>{names}</span>
@@ -302,7 +302,7 @@ export function MemberCourtStageView({
         </div>
 
         <div className="member-pilot-stage-actions">
-          {canPlayNow && <Link className="member-pilot-button primary" to={`/bookings?date=${format(new Date(), "yyyy-MM-dd")}`}>Play now</Link>}
+          {playNowCourt && <Link className="member-pilot-button primary" to={`/bookings?date=${format(new Date(), "yyyy-MM-dd")}&court=${playNowCourt.id}&time=${nowSlot}`}>Play now</Link>}
           <Link className="member-pilot-button secondary" to={`/bookings?${dateQuery}`}>See whole day</Link>
         </div>
       </div>

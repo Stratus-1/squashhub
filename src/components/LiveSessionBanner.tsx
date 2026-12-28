@@ -408,7 +408,7 @@ export function LiveSessionBanner() {
           initial={{ y: -60, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: -60, opacity: 0 }}
-          className="fixed top-0 left-0 right-0 z-[60] safe-area-top"
+          className="live-session-banner fixed top-0 left-0 right-0 z-[60] safe-area-top"
         >
           <div className={cn(
             "mx-2 mt-[max(0.5rem,env(safe-area-inset-top))] rounded-xl border shadow-lg backdrop-blur-md p-3",

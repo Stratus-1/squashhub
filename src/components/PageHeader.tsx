@@ -53,7 +53,7 @@ interface PageHeaderProps {
   /** With `oneRow`: the control at the end of the row, such as the door. */
   titleAction?: ReactNode;
   /**
-   * The member Home: one row and never a second one. On a phone it is this header; on a computer it is the end
+   * The member design, on Home and Courts: one row and never a second one. On a phone it is this header; on a computer it is the end
    * of the top bar. Switching clubs, help and (on a phone) the theme are in the account menu.
    */
   oneRow?: "phone" | "top-bar";

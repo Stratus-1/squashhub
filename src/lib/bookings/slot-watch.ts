@@ -28,9 +28,10 @@ export function canWatchSlot(args: { booking: any; dateStr: string; userId?: str
   return start.getTime() > (args.now ?? new Date()).getTime();
 }
 
-/** The day an email link asks the booking screen to open (`?day=2026-12-12`); past or invalid days fall back to today. */
+/** The day a link asks the booking screen to open: `?day=2026-12-12` in emails, `?date=` on Home and in reminders; past or invalid days fall back to today. */
 export function dayFromSearch(search: string, today: Date = new Date()): Date {
-  const raw = new URLSearchParams(search).get("day") || "";
+  const params = new URLSearchParams(search);
+  const raw = params.get("day") || params.get("date") || "";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return today;
   const d = new Date(`${raw}T00:00:00`);
   const t = new Date(today); t.setHours(0, 0, 0, 0);

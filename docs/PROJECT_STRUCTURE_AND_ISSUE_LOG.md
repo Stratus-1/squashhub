@@ -7416,3 +7416,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Built: pure `src/lib/tournaments/swiss-round-hints.ts`, `SwissRoundHintsPanel` inside `SwissProgressionPilotView`, save in `ClubChampsView` to `tournaments.beta_lifecycle.round_hints` (refused when the category has games or the tournament has no `beta_lifecycle`).
 - Not changed: draw generation, round counts, fixtures, bookings, member view. Hints are a saved proposal only.
 - Checks: 17 tests in `src/test/swiss-round-hints.test.tsx`; signed-in CSIR page at 1280 and 384 px with saving blocked (nothing written).
+
+### 28 Dec 2026 — Tournament structure page on a phone
+- Report (Willem, screenshot): settings squeezed to about 100px wide; "recommended" text and category badges wrapped one letter per line.
+- Cause: ten nested boxes each with side padding; the category heading used `min-w-fit` beside its buttons while the setup page allows wrapping anywhere.
+- Fix (display only, phone widths under 640px): side padding reduced in `tournament-setup.css`; category heading takes the full width under the Collapse/Duplicate buttons; the Swiss rounds line wraps. Content width 107px → 243px at a 384px screen. Desktop unchanged; no setting, save or rule touched.

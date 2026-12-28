@@ -9422,8 +9422,9 @@ export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = nu
                             </div>}
                             <fieldset disabled={categoryLocked} className="min-w-0 border-0 p-0" aria-label={`${poolGroup?.label ?? groupLabels[key] ?? `Category ${gn}`} settings`}>
                             <div className="absolute -left-[3px] top-3 bottom-3 w-1 bg-amber-500 rounded-full" />
-                            <div className={cn("flex flex-wrap items-start justify-between gap-2", !collapsed && "mb-2")}>
-                              <div className="flex-1 min-w-fit">
+                            <div className={cn("flex flex-wrap items-start justify-end gap-2 sm:justify-between", !collapsed && "mb-2")}>
+                              {/* Phone: the heading takes the full width under the buttons; side by side it shrank to one letter per line. */}
+                              <div className="order-last min-w-0 flex-1 basis-full sm:order-none sm:min-w-fit sm:basis-0">
 
                                 <div
                                   data-category-heading
@@ -9887,7 +9888,7 @@ export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = nu
                                      <div className="text-[10px] font-bold uppercase tracking-wider text-teal-700 dark:text-teal-400">
                                        Swiss settings
                                      </div>
-                                     <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+                                     <p className="text-[11px] text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-1">
                                        <span className="whitespace-nowrap">Swiss rounds</span>
                                        <Input
                                          type="number"
@@ -9907,7 +9908,7 @@ export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = nu
                                          }}
                                          className={cn("h-7 w-16 text-xs", rounds <= 0 && "border-amber-500")}
                                        />
-                                       <span>
+                                       <span className="min-w-[9rem] flex-1">
                                         (recommended: {suggested}
                                         {entrants > 0 ? ` for ${perPool} players per ${pools > 1 ? "pool" : "draw"}` : ""}
                                         {rounds <= 0 ? "; required" : ""})

@@ -57,7 +57,7 @@ export function EndGameSheet({ bookingId, about, players, close, ended }: {
       ended?.();
       close();
     },
-    onError: (problem: any) => toast.error(problem?.message || "Could not end the game"),
+    onError: (problem: Error) => toast.error(problem?.message || "Could not end the game"),
   });
 
   const lights = cost && lightsCost(cost), penalty = Number(cost?.penalty) || 0;

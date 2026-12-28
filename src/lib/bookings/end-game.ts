@@ -7,13 +7,17 @@ export type EndGameCost = {
   /** Their own lights. Otherwise the club's schedule switches them off within a minute. */ may_switch_off?: boolean;
 };
 
-const at = (booking: any, time: string) => new Date(`${booking.date}T${String(booking[time] || "").slice(0, 5)}`).getTime();
+type Game = {
+  date: string; start_time: string; end_time: string; status?: string | null; source?: string | null; external_id?: string | null; event_id?: string | null;
+  booking_type?: string | null; is_blocked?: boolean | null; is_champ?: boolean | null;
+};
+const at = (day: string, time: string) => new Date(`${day}T${String(time || "").slice(0, 5)}`).getTime();
 
 /** An ordinary game booked in SquashHub that is on now. Mirrors `_booking_can_be_ended`. */
-export const isGameOn = (booking: any, now = Date.now()) =>
+export const isGameOn = (booking: Game, now = Date.now()) =>
   (booking.status || "active") === "active" && (booking.source || "squashhub") === "squashhub" && !booking.external_id && !booking.event_id
   && (booking.booking_type || "match") === "match" && !booking.is_blocked && !booking.is_champ
-  && at(booking, "start_time") <= now && now < at(booking, "end_time");
+  && at(booking.date, booking.start_time) <= now && now < at(booking.date, booking.end_time);
 
 export function lightsCost(cost: EndGameCost, now = Date.now()) {
   if (!cost.lights_since) return null;

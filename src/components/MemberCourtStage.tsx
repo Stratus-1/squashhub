@@ -4,8 +4,11 @@ import { Link } from "react-router-dom";
 import { addDays, format } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useMemberContext } from "@/contexts/MemberContext";
+import { useMemberBookingRules } from "@/hooks/use-booking-category-rules";
 import { useBookings } from "@/hooks/use-data";
 import { bookingsForGridRow } from "@/lib/booking-grid";
+import { memberLightFeePerHour } from "@/lib/bookings/category-rules";
 import { clubSlotStarts, isPeakSlot, toHHMM, toMin } from "@/lib/peak-hours";
 import { southernAfricaMinutes } from "@/lib/member-pilot";
 import { cn } from "@/lib/utils";
@@ -130,6 +133,15 @@ const StripDay = memo(function StripDay({ day, label, times, courts, bookings, s
   </>;
 });
 
+/** Only where this member pays for lights in the time that is on: its start decides, as in the booking form. A visitor can pay for the booking too, so nothing is promised there. */
+function PaysOnlyLights({ club, memberId, time }: Pick<Parameters<typeof MemberCourtStage>[0], "club" | "memberId"> & { time: string }) {
+  const { activeMember } = useMemberContext();
+  const { data: rules } = useMemberBookingRules(memberId);
+  const pays = !!activeMember && activeMember.role !== "visitor"
+    && memberLightFeePerHour(rules, club, isPeakSlot(new Date(), time, club)) > 0;
+  return pays ? <> You pay only for the lights you use.</> : null;
+}
+
 export function MemberCourtStageView({
   club, courts, bookings, otherDays = {}, courtsLoading = false, bookingsLoading = false, dayOffset, onDayOffsetChange, beforeCourts, memberId, startAt,
 }: {
@@ -183,6 +195,10 @@ export function MemberCourtStageView({
   const today = bookingsOn(0);
   const playNowCourt = !!nowSlot && !!today && !today.some((booking) => isOwn(booking) && !isOver(booking) && covers(booking, nowSlot, slotMinutes))
     && courts.find((court) => !bookingAt(court.id, nowSlot, today));
+
+  // Until the next booking on that court, else until the club's last time ends.
+  const playNowUntil = playNowCourt && toHHMM(Math.min(...today!.filter((booking) => booking.court_id === playNowCourt.id && toMin(booking.start_time) > nowMinutes)
+    .map((booking) => toMin(booking.start_time)), toMin(todaySlots[todaySlots.length - 1]) + slotMinutes));
 
   // Always the newest version, so the strip's days needn't be drawn again for each slide.
   const pickRef = useRef<(day: number, time: string) => void>(() => {});
@@ -307,6 +323,7 @@ export function MemberCourtStageView({
         </div>
 
         <div className="member-pilot-stage-actions">
+          {playNowCourt && <p>{playNowCourt.name} is free until {playNowUntil}.{club?.lights_integration_enabled && <PaysOnlyLights club={club} memberId={memberId} time={nowSlot!} />}</p>}
           {playNowCourt && <Link className="member-pilot-button primary" to={`/bookings?date=${format(new Date(), "yyyy-MM-dd")}&court=${playNowCourt.id}&time=${nowSlot}`}>Play now</Link>}
           <Link className="member-pilot-button secondary" to={`/bookings?${dateQuery}`}>See whole day</Link>
         </div>

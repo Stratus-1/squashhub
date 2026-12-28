@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EndGameSheet } from "@/components/EndGameSheet";
-import { isGameOn, lightsCost, type EndGameCost } from "@/lib/bookings/end-game";
+import { isGameOn, isGameOver, lightsCost, type EndGameCost } from "@/lib/bookings/end-game";
 
 const { rpc, invoke, success } = vi.hoisted(() => ({ rpc: vi.fn(), invoke: vi.fn(), success: vi.fn() }));
 vi.mock("@/lib/supabase-ext", () => ({ rpcExt: rpc }));
@@ -55,6 +55,14 @@ describe("End game?", () => {
   });
 
   // Also when the device is set to another country: this test runs in UTC.
+  it("counts a game as over from the minute it was ended, in South African time", () => {
+    const now = Date.parse("2026-12-28T20:53:00+02:00");
+    expect(isGameOver("2026-12-28", { end_time: "20:52:00" }, now)).toBe(true);
+    expect(isGameOver("2026-12-28", { end_time: "20:53:00" }, now)).toBe(true);
+    expect(isGameOver("2026-12-28", { end_time: "21:30:00" }, now)).toBe(false);
+    expect(isGameOver("2026-12-29", { end_time: "20:52:00" }, now)).toBe(false);
+  });
+
   it("offers it only for an ordinary game that is on, in South African time", () => {
     const now = new Date("2026-12-28T18:20+02:00").getTime(), game = { date: "2026-12-28", start_time: "18:00:00", end_time: "18:45:00", source: "squashhub", booking_type: "match" };
     expect(isGameOn(game, now)).toBe(true);

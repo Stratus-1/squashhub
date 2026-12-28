@@ -835,7 +835,8 @@ body:has(.admin-contrast) [role="dialog"] {
   gap: 28px;
 }
 .member-pilot-brand { display: flex; align-items: center; gap: 10px; margin-right: auto; color: inherit; text-decoration: none; }
-.member-pilot-brand img { width: 52px; height: 52px; object-fit: contain; border-radius: 50%; }
+/* The whole logo, never cropped. Many are dark on see-through, so they get a white back on the dark bar. */
+.member-pilot-brand img, .member-pilot-bar > div > img { flex: none; width: auto; min-width: 40px; height: 52px; max-width: 78px; padding: 2px; object-fit: contain; background: var(--member-pilot-logo-back, #fff); border-radius: 6px; }
 .member-pilot-brand span { display: flex; flex-direction: column; line-height: 1.1; }
 .member-pilot-brand b { color: hsl(var(--accent)); font-size: 20px; }
 .member-pilot-top-nav nav { display: flex; align-self: stretch; gap: 4px; }
@@ -1322,7 +1323,7 @@ body:has(.member-pilot-said) [data-sonner-toast]:not(:has(button, a)) { visibili
 /* The one row at the top of Home on a phone. */
 .member-pilot-bar { position: relative; z-index: 30; padding: max(8px, env(safe-area-inset-top, 0px)) 16px 8px; color: hsl(var(--member-pilot-ivory)); background: hsl(var(--member-pilot-navy)); }
 .member-pilot-bar > div { display: flex; align-items: center; gap: 8px; }
-.member-pilot-bar > div > img { flex: none; width: 40px; height: 40px; object-fit: contain; border-radius: 4px; }
+.member-pilot-bar > div > img { height: 40px; max-width: 60px; }
 .member-pilot-bar h1 { display: -webkit-box; flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: 16px; font-weight: 700; line-height: 1.15; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 #member-pilot-top-bar-slot { display: flex; align-items: center; gap: 8px; }
 .member-pilot-me { display: flex; flex: none; align-items: center; }
@@ -1460,14 +1461,14 @@ body:has(.member-pilot-said) [data-sonner-toast]:not(:has(button, a)) { visibili
   .member-pilot-invites > .member-pilot-card p { color: hsl(var(--muted-foreground)); }
   :is(.member-pilot-invites,.member-pilot-order) .member-pilot-shut:hover { background: hsl(var(--secondary)); }
 }
-@media (max-width: 379px) { .member-pilot-bar > div { gap: 6px; } .member-pilot-me > button { width: 42px; } .member-pilot-bar h1 { font-size: 15px; } }
+@media (max-width: 379px) { .member-pilot-bar > div { gap: 6px; } .member-pilot-me > button { width: 42px; } .member-pilot-bar h1 { font-size: 15px; } .member-pilot-bar > div > img { max-width: 40px; } }
 /* A narrow computer window or a tablet: the words matter more than their icons. */
 @media (max-width: 1099px) {
   .member-pilot-top-nav-inner { gap: 10px; padding: 12px 16px; }
   .member-pilot-top-nav nav { gap: 0; }
   .member-pilot-top-nav nav a { padding: 0 8px; white-space: nowrap; }
   .member-pilot-top-nav nav a svg { display: none; }
-  .member-pilot-brand img { width: 40px; height: 40px; }
+  .member-pilot-brand img { height: 40px; max-width: 60px; }
   .member-pilot-brand b { font-size: 17px; }
 }
 

@@ -211,7 +211,12 @@ export function MemberCourtsGrid({
   const columns = { gridTemplateColumns: `44px repeat(${courts.length}, minmax(0, 1fr))` };
   const slide = (to: HTMLDivElement | null, by: HTMLDivElement) => { if (to && to.scrollLeft !== by.scrollLeft) to.scrollLeft = by.scrollLeft; };
 
-  const block = ({ booking, start, end, lane, lanes }: TakenBlock) => {
+  // A game ended early leaves the rest of the time now playing empty, but it can't be booked again: one quiet block says so.
+  const rowEnd = current && now !== Infinity ? toMin(current) + slotMinutes : 0;
+  const isOver = (block: TakenBlock) => block.end <= now && block.end > toMin(current || "00:00") && block.end < rowEnd && !isClosed(block.booking);
+
+  const block = (taken: TakenBlock, next?: { start: number }) => {
+    const { booking, start, lane, lanes } = taken, over = isOver(taken), end = over ? Math.min(rowEnd, next?.start ?? rowEnd) : taken.end;
     const { event, player, opponent } = bookingGridLabel(booking);
     const closed = isClosed(booking), own = playsIn(booking, memberId);
     const mine = own || (!!userId && !closed && [booking.user_id, booking.opponent_id].includes(userId));
@@ -222,13 +227,14 @@ export function MemberCourtsGrid({
     const court = courts.find((c) => c.id === booking.court_id)?.name;
     return (
       <button key={booking.id + start} type="button" title={describe(booking)} onClick={() => onBooking(booking)}
-        data-member-day-slot={closed ? "closed" : mine ? "own" : "taken"} data-sync={booking.gobook_sync_status || undefined}
+        data-member-day-slot={closed ? "closed" : over ? "ended" : mine ? "own" : "taken"} data-sync={booking.gobook_sync_status || undefined}
         style={{ ...at(start, end), ...(lanes > 1 && { left: `${(lane / lanes) * 100}%`, right: `${100 - ((lane + 1) / lanes) * 100}%` }) }}
-        aria-label={[court, `${toHHMM(start)} to ${toHHMM(end)}`, own ? `your booking${partner ? ` with ${partner}` : ""}` : who,
+        aria-label={[court, `${toHHMM(start)} to ${toHHMM(end)}`, over ? "game ended" : own ? `your booking${partner ? ` with ${partner}` : ""}` : who,
           watch?.mine ? "you will be emailed if it opens" : watch && `${watch.waiting} waiting`].filter(Boolean).join(", ")}>
         <div>
           {!rows.includes(toHHMM(start)) && <small>{toHHMM(start)}</small>}
           {closed ? <><b>Closed</b>{reason && <em>{reason}</em>}</>
+            : over ? "Game ended"
             : event ? <em>{event}</em>
             : own ? <><b>You</b>{partner && <Name>{partner}</Name>}</>
             : <>{player ? <Name>{player}</Name> : "Booked"}{opponent && <Name>{opponent}</Name>}</>}
@@ -261,7 +267,7 @@ export function MemberCourtsGrid({
             <div key={court.courtId} className="member-pilot-times-court">
               {[...(notOpenYet ? [] : court.free.filter((slot) => slot.end > Math.max(now, from))), ...court.taken.filter((slot) => slot.end > from)]
                 .sort((a, b) => a.start - b.start)
-                .map((slot) => ("booking" in slot ? block(slot) : (
+                .map((slot, index, all) => ("booking" in slot ? block(slot, all[index + 1]) : (
                   <button key={slot.time} type="button" data-member-day-slot="free" data-testid={`booking-open-slot-${court.courtId}-${slot.time}`} style={at(slot.start, slot.end)}
                     aria-label={`${courts.find((c) => c.id === court.courtId)?.name}, ${slot.time}, free${isPeakSlot(day, slot.time, club) ? ", peak time" : ""}`}
                     onClick={() => onFree(court.courtId, slot.time)}>Free</button>

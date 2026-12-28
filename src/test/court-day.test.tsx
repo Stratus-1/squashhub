@@ -89,6 +89,14 @@ describe("the Courts day in the member design", () => {
     expect(screen.queryByRole("button", { name: /^Court 2, 17:00 to 17:30/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Show earlier today" })).toBeInTheDocument();
   });
+  it("shows a game that was ended early as over until its time has passed, and frees the later times", () => {
+    const { onBooking } = draw([book("over", 1, "17:00", "17:35", { club_member_id: "me" })]); // it is 17:40
+    fireEvent.click(screen.getByRole("button", { name: "Court 1, 17:00 to 18:00, game ended" }));
+    expect(onBooking).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: /^Court 1, 18:00, free/ })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Court 1, 17:30, free/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "See booking" })).toBeNull();
+  });
   it("draws each part of the day as the grid in small: a numbered column per court, a row per time", () => {
     draw();
     const evening = screen.getByRole("button", { name: /^Evening/ });

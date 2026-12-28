@@ -1192,10 +1192,11 @@ export default function Bookings() {
   const bookingMemberId = party.memberId;
   const bookingUserId = party.userId;
   // Rules per membership type: the booking member's type decides (club standard with his type's changes).
-  const { data: memberRules } = useMemberBookingRules(bookingMemberId);
+  const { data: memberRules, isLoading: rulesLoading } = useMemberBookingRules(bookingMemberId);
   const rulesClub: any = clubForMember(myClub as any, memberRules);
   // A link can open any day, also one past the club's limit: it shows what is on, but only an administrator may book there.
-  const opensOn = isMemberAdmin || isSuperAdmin ? null : bookingOpensOn(selectedDate, new Date(), bookingDaysAhead(rulesClub));
+  // Not before the member's own rules are in: their type may book further ahead, and a visitor paid by card is booked on return.
+  const opensOn = rulesLoading || isMemberAdmin || isSuperAdmin ? null : bookingOpensOn(selectedDate, new Date(), bookingDaysAhead(rulesClub));
   const notOpenYet = opensOn && `This day opens for booking on ${format(opensOn, "EEEE d MMMM")}.`;
   const lightFeeDate = bookingDialog ? selectedDate : bookingDetails?.date ? new Date(`${bookingDetails.date}T12:00:00`) : selectedDate;
   const lightFeeTime = bookingDialog?.time || bookingDetails?.start_time || "12:00";

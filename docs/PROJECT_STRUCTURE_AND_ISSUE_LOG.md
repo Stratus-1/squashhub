@@ -7421,3 +7421,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Report (Willem, screenshot): settings squeezed to about 100px wide; "recommended" text and category badges wrapped one letter per line.
 - Cause: ten nested boxes each with side padding; the category heading used `min-w-fit` beside its buttons while the setup page allows wrapping anywhere.
 - Fix (display only, phone widths under 640px): side padding reduced in `tournament-setup.css`; category heading takes the full width under the Collapse/Duplicate buttons; the Swiss rounds line wraps. Content width 107px → 243px at a 384px screen. Desktop unchanged; no setting, save or rule touched.
+
+### 28 Dec 2026 — CSIR: two renewal invoices re-priced after a late move to Pensioner 60+
+- Hilton Fisher (INV-2027-00353) and Carin Pretorius (INV-2027-00314) were moved to Pensioner 60+ after the 2027 batch was generated. Their invoices were unsent but already on the member account, so Generate / Regenerate skips them (`invoice_issued_at` set).
+- Data correction on Willem's instruction: amount R2,650 → R1,325 and label → Pensioner 60+ with exact-prior-value guards; one "Fee category corrected" journal pair per invoice (original lines kept); `audit_events` action `renewal_invoice_category_corrected`. Both emailed through the club mailbox at 21:47 UTC by a one-off schedule that was deleted afterwards.
+- Not changed: Generate / Regenerate still does not re-price an unsent invoice that is already on the member account when the member's category changes afterwards.

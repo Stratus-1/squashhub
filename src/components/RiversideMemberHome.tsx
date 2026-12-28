@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { format, parseISO } from "date-fns";
 import { MemberCourtStage } from "@/components/MemberCourtStage";
 import { HomeNotice, MemberHomeNotices, MoreHomeNotices } from "@/components/MemberHomeNotices";
+import { PlayingCardPlace } from "@/components/PlayingCard";
 import { ChangeHomeOrder, homeSections, type HomeSection } from "@/components/MemberHomeOrder";
 import { FamilyQuestions } from "@/components/FamilyQuestions";
 import { MemberInvitePopup } from "@/components/MemberInvitePopup";
@@ -66,6 +67,7 @@ export function RiversideMemberHome({
     ...tournaments.rows,
   ];
   const beforeCourts = <>
+    <PlayingCardPlace />
     {notices}
     {needCourt.length > 0 && <section aria-label="Upcoming game actions">
       {needCourt.map((match) => (

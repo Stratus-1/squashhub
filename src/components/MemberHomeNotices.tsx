@@ -1,4 +1,4 @@
-import { createContext, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { X } from "lucide-react";
@@ -26,6 +26,7 @@ type Notices = {
   register: (entry: Entry) => () => void;
   isOnTop: (id: string) => boolean;
   hide: (id: string) => void;
+  takeRoom: () => void;
   waiting: number;
   drawer: HTMLElement | null;
   setDrawer: (element: HTMLElement | null) => void;
@@ -42,18 +43,20 @@ export function MemberHomeNotices({ memberId, children }: { memberId: string | n
   const [entries, setEntries] = useState<Entry[]>([]);
   const [hidden, setHidden] = useState(() => readHidden(memberId));
   const [hiddenNow, setHiddenNow] = useState(0);
+  const [taken, setTaken] = useState(false);
   const [drawer, setDrawer] = useState<HTMLElement | null>(null);
 
   const value = useMemo<Notices>(() => {
     // Hiding one must make room, so the next in line does not take its place until the next visit.
     const top = entries.filter((entry) => !hidden.includes(entry.id)).sort((a, b) => a.priority - b.priority)
-      .slice(0, Math.max(0, MAX_HOME_NOTICES - hiddenNow)).map((entry) => entry.id);
+      .slice(0, Math.max(0, MAX_HOME_NOTICES - hiddenNow - (taken ? 1 : 0))).map((entry) => entry.id);
     return {
       register: (entry) => {
         setEntries((all) => [...all, entry]);
         return () => setEntries((all) => all.filter((other) => other !== entry));
       },
       isOnTop: (id) => top.includes(id),
+      takeRoom: () => setTaken(true),
       hide: (id) => {
         const next = [...hidden.filter((other) => other !== id), id].slice(-50);
         setHidden(next);
@@ -64,9 +67,16 @@ export function MemberHomeNotices({ memberId, children }: { memberId: string | n
       drawer,
       setDrawer,
     };
-  }, [entries, hidden, hiddenNow, drawer, memberId]);
+  }, [entries, hidden, hiddenNow, taken, drawer, memberId]);
 
   return <NoticesContext.Provider value={value}>{children}</NoticesContext.Provider>;
+}
+
+/** The card of a game that is on counts as one notice. Its room stays free after it goes, so nothing jumps into its place. */
+export function useNoticeRoom(taken: boolean) {
+  const takeRoom = useContext(NoticesContext)?.takeRoom;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- it only sets state, so any version of it does.
+  useEffect(() => { if (taken) takeRoom?.(); }, [taken]);
 }
 
 /** The closed line below the courts, with the notices that were hidden or did not fit. Nothing is lost. */

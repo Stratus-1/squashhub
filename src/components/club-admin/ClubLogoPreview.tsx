@@ -37,7 +37,7 @@ export function ClubLogoPreview({ src, back, clubId, name, noIcon }: { src: stri
         <div className="flex h-[82px] items-center gap-6 rounded-lg border bg-slate-200 px-4" aria-hidden="true">
           {["h-[60px] w-[60px] rounded-[14px]", "h-5 w-5 rounded-[3px]"].map((shape) => (
             <span key={shape} className={`grid shrink-0 place-items-center overflow-hidden shadow ${shape}`} style={{ background: `hsl(${clubLogoColour(clubId, back)})` }}>
-              <img src={noIcon ? "/apple-touch-icon.png" : src} alt="" className={noIcon ? "h-full w-full" : "h-4/5 w-4/5 object-contain"} />
+              <img src={noIcon ? "/apple-touch-icon.png" : src} alt="" className={noIcon ? "h-full w-full" : "h-[85%] w-[85%] object-contain"} />
             </span>
           ))}
         </div>

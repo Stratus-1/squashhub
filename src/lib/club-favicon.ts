@@ -1,9 +1,6 @@
-import { clubLogoBack } from "@/lib/club-theme";
+import { clubIconColour, iconProblem, isSvgUrl, placeLogo } from "@/lib/club-icon";
 
 const SIZE = 64;
-
-/** Whether a logo can still be read in a browser tab. A long one, with the club's name in it, is only a smudge there. */
-export const fitsTab = (width: number, height: number) => width > 0 && height > 0 && Math.max(width / height, height / width) <= 2;
 
 /** The club's logo as the icon of the browser tab. Without a logo that fits, SquashHub's own icon stays. */
 export async function applyClubFavicon(club: { id: string; logo_url: string | null }): Promise<void> {
@@ -12,18 +9,17 @@ export async function applyClubFavicon(club: { id: string; logo_url: string | nu
   logo.crossOrigin = "anonymous"; // or the canvas may not be read
   logo.src = club.logo_url;
   await logo.decode();
-  const { naturalWidth: width, naturalHeight: height } = logo;
-  if (!fitsTab(width, height)) return;
+  if (iconProblem(logo.naturalWidth, logo.naturalHeight, isSvgUrl(club.logo_url))) return;
 
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = SIZE;
   const draw = canvas.getContext("2d")!;
-  draw.fillStyle = clubLogoBack(club.id);
+  draw.fillStyle = clubIconColour(club.id, club.logo_url);
   draw.roundRect(0, 0, SIZE, SIZE, 10);
   draw.fill();
-  const scale = (SIZE - 6) / Math.max(width, height);
   draw.imageSmoothingQuality = "high";
-  draw.drawImage(logo, (SIZE - width * scale) / 2, (SIZE - height * scale) / 2, width * scale, height * scale);
+  const { x, y, w, h } = placeLogo(SIZE, logo.naturalWidth, logo.naturalHeight);
+  draw.drawImage(logo, x, y, w, h);
   const icon = canvas.toDataURL("image/png");
   document.querySelectorAll<HTMLLinkElement>('link[rel="icon"]').forEach((link) => { link.href = icon; });
 }

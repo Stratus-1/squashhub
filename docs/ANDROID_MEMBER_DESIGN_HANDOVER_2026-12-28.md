@@ -173,9 +173,9 @@ Android check: keep the existing single server lighting authority; do not pre-em
 
 Sent via Willem's Slack to #squashhub-player-android-public, Slack ok=true, message timestamp 1798472165.972179. Covered sections 12–15 plus PR #32–#35 (Home lists and You're playing in), the saved days-ahead booking check (0804), automatic tournament link, device light/dark default and the still-open points. Release check at send time: main = published commit f749fa423 (15:11 UTC), no unpublished changes; shared member screens apply to every club, associations excluded. Android implementation and device checks await Daniel.
 
-## 17. HELD for the next batch — club logo in the top bar and browser tab (PRs #36, #37), 28 December
+## 17. HELD for the next batch — club logo (PRs #36–#39), 28 December
 
-- PWA now shows the whole club logo in the top bar, never cropped, with white behind it (Uitsig: the bar's own green). Match this where the Player app shows a club logo on a dark bar. No address or data change.
-- Browser tab icon is web only; no native change.
-- PRs #38/#39 (logo preview in Club Admin, `?back=` on the logo address, home-screen icons) are NOT merged; nothing for Android yet.
+- A club's `logo_url` may now end with `?back=white` or `?back=none` (what stands behind the logo on the dark top bar) and new uploads are named `logo-<time>.<ext>` instead of `logo.<ext>`. Load the address exactly as returned; do not add a second `?` and do not rebuild the address from the club id.
+- PWA shows the whole logo, never cropped: white behind it for `white` or no choice, the bar's own colour for `none` (Uitsig defaults to `none`). Match this where the Player app shows a club logo on a dark bar.
+- Browser tab icon and home-screen icons are web/PWA only; no native change.
 - Not tested: anything in the native app.

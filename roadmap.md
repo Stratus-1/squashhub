@@ -873,4 +873,4 @@
 
 - [x] Auto-enter admin selections (28 Dec 2026): existing choice now below the player board before Save/Next; toggling alone enables Save players. 24 focused tests pass; CSIR desktop/phone checked without saving live entries.
 
-- [ ] Club logo PRs (Willem, 28 Dec 2026): #36 top bar and #37 browser tab being checked for merge; #38 (Club Admin preview) and #39 (phone icon, changes the build) HELD on Willem's instruction because of a Vercel issue. Wait for his go-ahead, then re-review the newer commits before merging.
+- [ ] Club logo PRs #36–#39 (Willem, 28 Dec 2026; hold on #38/#39 lifted 16:05 UTC): reviewed incl. the 16:00 UTC commits; merge in order into riverside-ui, save to main and publish once the full suite passes. Then remind Willem: CSIR logo too small and Uitsig logo too long for an icon; phone icons appear only after publishing. Include in Daniel's next batch (handover section 17).

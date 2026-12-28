@@ -142,7 +142,8 @@ export function LiveSessionBanner() {
   // Courts list
   const clubId = club?.id;
   const { data: courtsData } = useQuery({
-    queryKey: ["courts-list", clubId],
+    // Under its own key: the pages keep the same list without the light switches, and either one would replace the other.
+    queryKey: ["courts-list", clubId, "lights"],
     queryFn: async () => {
       let q = supabase.from("courts").select("id, name, relay_device_id, relay_ble_mac, relay_channel").eq("is_external", false).order("id");
       if (clubId) q = q.eq("club_id", clubId);
@@ -293,8 +294,7 @@ export function LiveSessionBanner() {
 
       toast.success(`Session ended. R${(result?.fee_charged || 0).toFixed(2)} charged for ${result?.duration_minutes || 0} min`);
       refetchSessions();
-      queryClient.invalidateQueries({ queryKey: ["my-active-light-sessions"] });
-      queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
+      for (const key of ["my-active-light-sessions", "bookings", "my-bookings"]) queryClient.invalidateQueries({ queryKey: [key] });
       queryClient.invalidateQueries({ queryKey: ["credit-transactions"] });
       setDismissedKey(`session:${sessionId}`);
     } catch (e) {
@@ -314,7 +314,7 @@ export function LiveSessionBanner() {
       const result = resp.data;
       toast.success(`Transferred! R${(result?.fee_charged || 0).toFixed(2)} charged. Lights on at ${getCourtName(targetCourtId)}.`);
       refetchSessions();
-      queryClient.invalidateQueries({ queryKey: ["my-active-light-sessions"] });
+      for (const key of ["my-active-light-sessions", "bookings", "my-bookings"]) queryClient.invalidateQueries({ queryKey: [key] });
       setTransferOpen(null);
     } catch (e) {
       toast.error(await functionErrorMessage(e, "Could not move the lights"));

@@ -19,6 +19,8 @@
 - Event time selection and the booking grid share `src/lib/bookings/court-slots.ts`; events select first/last inclusive slots and show the complete range, while saved events never auto-align on viewing. Why: court setup is the time authority and viewing must not reschedule events.
 - In clubs the Courts page shows `MemberCourtsTop` and `MemberCourtsGrid`, one row of courts that fits a phone; associations keep the grid in `Bookings.tsx`. Both open a time through `openSlot`, so booking rules, forms and waiting lists stay in one place, and labels come from `src/lib/bookings/court-day.ts`. Links to one court carry `?date=…&court=…&time=…`. Why: two grids with their own rules would drift apart.
 - "Lights Active" lookups (`LiveSessionBanner`, Courts page) filter `light_sessions` by the club in view as well as the login; why: a login with memberships at several clubs must not see or end another club's lights.
+- A game that is about to start or is on is one card (`PlayingCard`), in the `PlayingCardPlace` of Home and Courts and on no other page; it takes the room of one Home notice. `LiveSessionBanner` stays mounted on every page and decides what shows; why: a bar fixed over the page hid the club, the profile and the notices, and it also switches the lights on over Bluetooth. Associations keep the bar.
+- "Your lights are off" waits two minutes after the start; why: the lights go on by themselves, and it would flash at every game.
 
 - Dashboard event cards use the shared pure visibility helper with the selected club member and effective user; open self-join, non-left invitations and organiser ownership qualify, never admin status. Why: personal dashboards must not inherit the club-wide Events management audience.
 

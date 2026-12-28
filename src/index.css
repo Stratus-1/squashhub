@@ -1575,8 +1575,8 @@ html:has(.member-pilot-home, .member-pilot-bookings), body:has(.member-pilot-hom
 .member-pilot-doors .member-device-push.ring-4 { box-shadow: var(--tw-ring-shadow); }
 
 /* The card of a game that is about to start or is on, first on Home and Courts. */
-.member-pilot-playing:empty { display: none; }
-.member-pilot-day > .member-pilot-playing { max-width: 1080px; margin: 0 auto; }
+.member-pilot-play-place:empty { display: none; }
+.member-pilot-day > .member-pilot-play-place { max-width: 1080px; margin: 0 auto; }
 .member-pilot-play { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 12px 14px; margin: 0 0 8px; padding: 14px; color: hsl(var(--member-pilot-navy)); background: hsl(var(--member-pilot-ivory)); border-radius: 12px; }
 .member-pilot-play-lamp { width: 44px; height: 44px; padding: 10px; background: hsl(var(--member-pilot-navy) / .1); border-radius: 50%; }
 .member-pilot-play.is-on .member-pilot-play-lamp { color: hsl(45 100% 12%); background: hsl(47 100% 72%); }

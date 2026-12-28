@@ -29,7 +29,7 @@ export function PlayingCardPlace() {
     return () => { watch.disconnect(); if (place === element) setPlace(null); };
   }, [element]);
   useNoticeRoom(filled);
-  return <div ref={setElement} className="member-pilot-playing" />;
+  return <div ref={setElement} className="member-pilot-play-place" />;
 }
 
 export type PlayingCardProps = {

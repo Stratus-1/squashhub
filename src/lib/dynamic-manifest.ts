@@ -18,9 +18,12 @@
  *  - the iOS home-screen label (`apple-mobile-web-app-title`), which iOS
  *    reads from the document, not the manifest;
  *  - the document title;
- *  - the icon of the browser tab (`club-favicon.ts`), never the icons in the manifest.
+ *  - the icon of the browser tab (`club-favicon.ts`);
+ *  - the iPhone home-screen icon, which iOS reads from the document too. The build draws it
+ *    (`vite-plugin-club-manifests.ts`), for clubs whose logo can be an icon.
  */
 import { applyClubFavicon } from "@/lib/club-favicon";
+import { clubShortName } from "@/lib/club-icon";
 import { getClubSubdomain } from "@/lib/subdomain";
 import { getPublicClubBySubdomain } from "@/lib/public-clubs";
 
@@ -71,7 +74,11 @@ export async function applyDynamicManifest(): Promise<void> {
         const type = res.headers.get("content-type") || "";
         if (!res.ok || type.includes("text/html")) {
           setManifestHref(`${BASE_MANIFEST_URL}?club=${encodeURIComponent(sub)}`);
+          return;
         }
+        const { icons } = (await res.json()) as { icons?: { src: string; sizes: string }[] };
+        const iphone = icons?.find((icon) => icon.sizes === "180x180");
+        if (iphone) document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')!.href = iphone.src;
       } catch {
         /* keep the club manifest; a transient network error is not a 404 */
       }
@@ -82,7 +89,7 @@ export async function applyDynamicManifest(): Promise<void> {
     if (!clubName) return;
 
     // iOS reads its home-screen label from the document, not the manifest.
-    setAppleTitle(clubName.length > 12 ? clubName.slice(0, 12).trim() : clubName);
+    setAppleTitle(clubShortName(clubName));
     document.title = clubName;
     await applyClubFavicon(club!);
   } catch (err) {

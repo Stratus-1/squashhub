@@ -1,13 +1,20 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { fitsTab } from "@/lib/club-favicon";
+import { clubShortName, iconProblem, isSvgUrl, placeLogo } from "@/lib/club-icon";
 import { clubLogoColour, clubThemeCss, logoBackOf, withLogoBack } from "@/lib/club-theme";
 
-it("keeps SquashHub's icon for a logo that can't be read in a tab", () => {
-  expect(fitsTab(324, 264)).toBe(true);
-  expect(fitsTab(100, 200)).toBe(true);
-  expect(fitsTab(300, 90)).toBe(false);
-  expect(fitsTab(0, 0)).toBe(false);
+it("keeps SquashHub's icon for a logo that is too long or too small", () => {
+  expect(iconProblem(324, 264)).toBeNull();
+  expect(iconProblem(150, 300)).toBeNull();
+  expect(iconProblem(300, 90)).toBe("long");
+  expect(iconProblem(100, 100)).toBe("small");
+  expect(iconProblem(100, 100, isSvgUrl("https://x/logo.svg?back=none"))).toBeNull();
+  expect(iconProblem(0, 0)).toBe("small");
+});
+
+it("keeps every corner of the logo inside the circle Android may cut", () => {
+  const { x, y } = placeLogo(512, 300, 300, true);
+  expect(Math.hypot(256 - x, 256 - y)).toBeLessThanOrEqual(0.4 * 512 + 0.001);
 });
 
 const UITSIG = "d8397b8a-60d3-4c4b-afee-25dab218bf19";
@@ -32,4 +39,9 @@ it("gives nothing the colour of the club's own bar, and only then adds a style",
   expect(clubThemeCss("another club", "https://x/logo.png?back=white")).toBe("");
   expect(clubThemeCss("another club", "https://x/logo.png?back=none")).toContain("--member-pilot-logo-back:223 74% 12%;");
   expect(clubThemeCss(UITSIG, "https://x/logo.png?back=white")).toContain("{--member-pilot-logo-back:0 0% 100%;}");
+});
+
+it("never cuts the name under the icon in the middle of a word when it can drop \"Squash Club\"", () => {
+  expect(clubShortName("Uitsig Squash Club")).toBe("Uitsig");
+  expect(clubShortName("Riverside")).toBe("Riverside");
 });

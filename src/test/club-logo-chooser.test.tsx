@@ -36,6 +36,22 @@ it("shows a chosen logo without sending it, also in the QR code, and Cancel brin
   expect(update).not.toHaveBeenCalled();
 });
 
+it("warns that SquashHub's icon will be used for a logo that is too long or too small", async () => {
+  await choose();
+  const logo = screen.getByAltText("Club logo");
+  const size = (width: number, height: number) => {
+    Object.defineProperty(logo, "naturalWidth", { value: width, configurable: true });
+    Object.defineProperty(logo, "naturalHeight", { value: height, configurable: true });
+    fireEvent.load(logo);
+  };
+  size(300, 90);
+  expect(screen.getByRole("status")).toHaveTextContent(/SquashHub's icon will be used.*too long/);
+  size(100, 100);
+  expect(screen.getByRole("status")).toHaveTextContent(/too small/);
+  size(324, 264);
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+});
+
 it("saves the logo beside the old one, with what stands behind it", async () => {
   await choose();
   fireEvent.click(screen.getByRole("radio", { name: /Nothing/ }));

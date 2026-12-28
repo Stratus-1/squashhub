@@ -7253,3 +7253,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 28 Dec 2026 — Desktop free-slot width
 - Owner screenshot showed narrow Free buttons despite wide court columns. Explicit desktop-only width now fills each court column; booked overlap lanes and phone styles are unchanged.
 - Fictional four-court browser checks at 384×820, 1198×676 and 1280×1800 confirm full-column widths and tapping opens court sign-in. Platform build OK. No booking writes or native changes; preview only.
+
+### 28 Dec 2026 — PR #31 short messages review
+- Reviewed six original files; only message look/placement, provider placement and explicit close controls change. Found phone tap-through applied globally in shared Sonner; corrected on ui/messages to club-only CSS, preserving association interactions and using semantic error/shadow colours. Five final changed files match the tested review. No booking/payment/permission/server writer, route, message text or duration change.
+- Thirty focused tests pass (messages, invitation, QR booking and bottom navigation). Six fictional browser scenarios at 384/402/700/1280 widths cover SquashHub/Uitsig themes, light/dark, association fallback, menu clearance, automatic dismissal, action buttons and long-warning close. Full suite was cancelled without final result; physical Android and real safe-area devices untested.
+- PR #31 merged into riverside-ui as 52653341f5b61e87889696fd2ea4f6dbeb150b46, not main and not published. Temporary review source restored on main; only review records retained.
+- Daniel update sent with Willem's approval through Willem's Slack to #squashhub-player-android-public, Slack ok=true, timestamp 1798444806.823729. States review-only status, native parity/checks and full-suite status at sending.

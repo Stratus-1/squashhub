@@ -872,3 +872,5 @@
 - [x] Admin deregistration (Willem, 28 Dec 2026): existing Registrations Pull out control retained; withdrawal helpers preserve played results and close only unplayed games. 22 focused tests pass; no real player withdrawn during checks.
 
 - [x] Auto-enter admin selections (28 Dec 2026): existing choice now below the player board before Save/Next; toggling alone enables Save players. 24 focused tests pass; CSIR desktop/phone checked without saving live entries.
+
+- [ ] Club logo PRs (Willem, 28 Dec 2026): #36 top bar and #37 browser tab being checked for merge; #38 (Club Admin preview) and #39 (phone icon, changes the build) HELD on Willem's instruction because of a Vercel issue. Wait for his go-ahead, then re-review the newer commits before merging.

@@ -28,6 +28,8 @@ export const CLUB_THEMES = {
       "--member-pilot-pink": "354 72% 44%",
       "--member-pilot-mark": "355 100% 85%",
       "--member-pilot-action": "0 0% 100%",
+      // The bar's own green: this club's emblem is drawn for a dark bar.
+      "--member-pilot-logo-back": "155 59% 15%",
       "--member-pilot-booked-roof": "156 48% 17%",
       "--member-pilot-booked-wall": "154 44% 25%",
       "--member-pilot-booked-left": "153 47% 20%",
@@ -75,6 +77,12 @@ function block(scope: string, colours: Colours): string {
 function homeBackdrop(colours: Colours): string {
   const colour = colours["--member-pilot-navy"];
   return colour ? `html:has(.member-pilot-home,.member-pilot-bookings),body:has(.member-pilot-home,.member-pilot-bookings){background-color:hsl(${colour});}` : "";
+}
+
+/** What stands behind a club's logo: white, unless its theme says otherwise. */
+export function clubLogoBack(clubId?: string | null): string {
+  const light: Colours = CLUB_THEMES[THEME_BY_CLUB[clubId ?? ""] ?? "squashhub"].light;
+  return `hsl(${light["--member-pilot-logo-back"] ?? "0 0% 100%"})`;
 }
 
 /** Styles for a club's theme; empty for SquashHub's own colours. */

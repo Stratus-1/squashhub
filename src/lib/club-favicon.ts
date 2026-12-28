@@ -1,4 +1,4 @@
-import { clubLogoBack } from "@/lib/club-theme";
+import { clubLogoColour, logoBackOf } from "@/lib/club-theme";
 
 const SIZE = 64;
 
@@ -18,7 +18,7 @@ export async function applyClubFavicon(club: { id: string; logo_url: string | nu
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = SIZE;
   const draw = canvas.getContext("2d")!;
-  draw.fillStyle = clubLogoBack(club.id);
+  draw.fillStyle = `hsl(${clubLogoColour(club.id, logoBackOf(club.id, club.logo_url))})`;
   draw.roundRect(0, 0, SIZE, SIZE, 10);
   draw.fill();
   const scale = (SIZE - 6) / Math.max(width, height);

@@ -79,14 +79,36 @@ function homeBackdrop(colours: Colours): string {
   return colour ? `html:has(.member-pilot-home,.member-pilot-bookings),body:has(.member-pilot-home,.member-pilot-bookings){background-color:hsl(${colour});}` : "";
 }
 
-/** What stands behind a club's logo: white, unless its theme says otherwise. */
-export function clubLogoBack(clubId?: string | null): string {
-  const light: Colours = CLUB_THEMES[THEME_BY_CLUB[clubId ?? ""] ?? "squashhub"].light;
-  return `hsl(${light["--member-pilot-logo-back"] ?? "0 0% 100%"})`;
+/** SquashHub's own bar, the same as `--member-pilot-navy` in index.css. */
+const NAVY = "223 74% 12%";
+
+/** What stands behind a club's logo on the dark top bar: a white block, or nothing. */
+export type LogoBack = "white" | "none";
+
+const themeOf = (clubId?: string | null): Colours => CLUB_THEMES[THEME_BY_CLUB[clubId ?? ""] ?? "squashhub"].light;
+
+/**
+ * The club's own choice, which its logo carries in its address: `logo.png?back=none`. Without one, its theme decides.
+ * shortcut: in the address, so it needs no column; give it one when clubs can save their own theme.
+ */
+export function logoBackOf(clubId?: string | null, logoUrl?: string | null): LogoBack {
+  const chosen = /[?&]back=(white|none)$/.exec(logoUrl ?? "")?.[1] as LogoBack | undefined;
+  return chosen ?? (themeOf(clubId)["--member-pilot-logo-back"] ? "none" : "white");
 }
 
+export function withLogoBack(logoUrl: string, back: LogoBack): string {
+  const plain = logoUrl.replace(/[?&]back=\w+$/, "");
+  return `${plain}${plain.includes("?") ? "&" : "?"}back=${back}`;
+}
+
+/** HSL channels, for `--member-pilot-logo-back`. */
+export const clubLogoColour = (clubId: string | null | undefined, back: LogoBack): string =>
+  back === "white" ? "0 0% 100%" : themeOf(clubId)["--member-pilot-navy"] ?? NAVY;
+
 /** Styles for a club's theme; empty for SquashHub's own colours. */
-export function clubThemeCss(clubId?: string | null): string {
+export function clubThemeCss(clubId?: string | null, logoUrl?: string | null): string {
   const { light, dark } = CLUB_THEMES[THEME_BY_CLUB[clubId ?? ""] ?? "squashhub"];
-  return block("", light) + block(".dark ", dark) + homeBackdrop(light);
+  const back = logoBackOf(clubId, logoUrl);
+  const logo = back === logoBackOf(clubId) ? "" : block("", { "--member-pilot-logo-back": clubLogoColour(clubId, back) });
+  return block("", light) + block(".dark ", dark) + logo + homeBackdrop(light);
 }

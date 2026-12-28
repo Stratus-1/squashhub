@@ -5678,6 +5678,13 @@
       "when": 1798495101752,
       "tag": "0810_book_the_rest_after_end_game",
       "breakpoints": true
+    },
+    {
+      "idx": 811,
+      "version": "7",
+      "when": 1798495538722,
+      "tag": "0811_auto_entered_players_on_draw_list",
+      "breakpoints": true
     }
   ]
 }

@@ -27015,6 +27015,10 @@ export type Database = {
         }
         Returns: number
       }
+      _step_sync_entry_rows: {
+        Args: { p_registration_id: string }
+        Returns: undefined
+      }
       _tournament_entry_pilot: { Args: { p_champ: string }; Returns: boolean }
       _tournament_join_can_activate: {
         Args: { p_member_id: string }

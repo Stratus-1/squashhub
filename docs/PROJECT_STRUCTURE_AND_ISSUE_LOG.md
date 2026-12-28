@@ -7447,3 +7447,11 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Database 0810 (applied live, identical to the PR file): `enforce_no_back_to_back_booking` treats a booking that starts between two club times as the same slot; verified one occurrence of the patched condition live beforehand, SECURITY DEFINER/search_path kept, 36 booking triggers on. `bookings_time_boundaries` does not exist live, so that part did nothing. Blocking clubs: Nelspruit, Meyerton, Durbanville (GoBook, unaffected on screen).
 - Also in the PR: the back-to-back check in the form uses the chosen length; manual admin lights are not offered on a past booking without a session.
 - Checks: 5 isolated database tests on a throwaway PostgreSQL; full suite and build recorded in roadmap. Not tried on a real court or with real lights.
+
+## 28 Dec 2026 — Auto-entered players were missing from the list the draw reads (migration 0811)
+- Report: CSIR 2027 Club Champs showed 3 players per category to the draw while the logs showed all selected players. My earlier statement that the categories "have only 3 players" was wrong: it read `club_champs_entries`.
+- Cause: `step_sync_admin_entrants` confirmed registrations but never wrote `club_champs_entries`; only the invitation-link paths (`apply_registration_division_choices`) did. Step-by-Step Generate draw rewrites the list from all active registrations, but the legacy "Pair round" button and pre-draw lists read the table directly.
+- Fix: `_step_sync_entry_rows(registration)` (service-only helper; singles row per category, pairs through `champ_sync_pair_entries`, follows a category change, does nothing once games exist), called from every entering branch of `step_sync_admin_entrants`. Backfilled auto-entered players at tournaments without games: CSIR draw list 3/3/1 → 20/22/9, audit event `auto_entered_players_added_to_draw_list`.
+- Test: `src/test/auto-enter-draw-list-db.test.ts` (isolated PostgreSQL, 3 cases, migration run twice).
+- Still not writing the list before the draw (listed to Willem, not changed): organiser "Confirm all" in ClubChampsView, "Invite player" in TournamentRegistrationsDialog, members' own entry from the app (`register_players_for_champ`, `register_doubles_pair`, register card) and payment settlements.
+

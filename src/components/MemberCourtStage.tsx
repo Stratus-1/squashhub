@@ -272,7 +272,7 @@ export function MemberCourtStageView({
               <button type="button" aria-label="Day after" disabled={dayOffset >= DAYS - 1} onClick={() => shiftDay(1)}><ChevronRight /></button>
             </div>
             <p aria-live="polite">{count}</p>
-            {!ended && <span>{isNow ? `Until ${toHHMM(toMin(selected) + slotMinutes)}` : isPeakSlot(date, selected, club) ? "Peak time" : "Off-peak"}</span>}
+            {!ended && <span>{isNow ? `Until ${ownCourt ? bookingAt(ownCourt.id, selected).end_time.slice(0, 5) : toHHMM(toMin(selected) + slotMinutes)}` : isPeakSlot(date, selected, club) ? "Peak time" : "Off-peak"}</span>}
           </div>
         </div>
 

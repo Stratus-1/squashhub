@@ -133,6 +133,12 @@ describe("Riverside member visual pilot", () => {
     expect(screen.queryByRole("link", { name: "Play now" })).toBeNull();
   });
 
+  it("says until when you play, also when you booked more than one time", () => {
+    render(<MemoryRouter><MemberCourtStageView club={{ booking_slot_minutes: 30 }} memberId="me" startAt="12:00:00" courts={[{ id: 1, name: "Court 1" }]}
+      bookings={[{ id: "d", court_id: 1, start_time: "12:00:00", end_time: "13:00:00", club_member_id: "me", player_name: "Me" }]} dayOffset={0} onDayOffsetChange={() => {}} /></MemoryRouter>);
+    expect(screen.getByText("Until 13:00")).toBeVisible();
+  });
+
   it("shows an empty court once a game was ended early, and offers another one to play on", () => {
     vi.setSystemTime(new Date("2026-12-23T10:20:00Z")); // 12:20 in Johannesburg
     render(<MemoryRouter><MemberCourtStageView club={{ booking_slot_minutes: 30 }} memberId="me" startAt="12:00:00" courts={[1, 2].map((id) => ({ id, name: `Court ${id}` }))}

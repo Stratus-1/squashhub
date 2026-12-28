@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Capacitor } from "@capacitor/core";
 import { resolveBleMac } from "@/lib/shelly-ble-mac";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -13,6 +14,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { fromExt } from "@/lib/supabase-ext";
 import { isGameOn } from "@/lib/bookings/end-game";
 import { EndGameSheet } from "@/components/EndGameSheet";
+import { ChangeCourtSheet, LightsOffSheet, PlayingCard, usePlayingCardPlace } from "@/components/PlayingCard";
+import { useClubCurrency } from "@/hooks/use-currency";
+import { useMemberBookingRules } from "@/hooks/use-booking-category-rules";
+import { memberLightFeePerHour } from "@/lib/bookings/category-rules";
+import { isRiversideMemberPilot } from "@/lib/member-pilot";
+import { isPeakSlot } from "@/lib/peak-hours";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -54,6 +61,7 @@ type BookingForLights = {
   start_time: string;
   end_time: string;
   status: string;
+  club_member_id?: string | null;
   guest_name?: string | null;
   opponent_name?: string | null;
 };
@@ -66,6 +74,9 @@ type LightSession = {
   fee_per_hour: number | null;
   status: string;
 };
+
+/** The club's lights go on by themselves when a booking starts, within a minute or so. Only after this long are they really off. */
+const LIGHTS_COME_ON_MS = 2 * 60 * 1000;
 
 const errorMessage = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
 
@@ -131,7 +142,8 @@ export function LiveSessionBanner() {
   // Courts list
   const clubId = club?.id;
   const { data: courtsData } = useQuery({
-    queryKey: ["courts-list", clubId],
+    // Under its own key: the pages keep the same list without the light switches, and either one would replace the other.
+    queryKey: ["courts-list", clubId, "lights"],
     queryFn: async () => {
       let q = supabase.from("courts").select("id, name, relay_device_id, relay_ble_mac, relay_channel").eq("is_external", false).order("id");
       if (clubId) q = q.eq("club_id", clubId);
@@ -192,7 +204,22 @@ export function LiveSessionBanner() {
   const orphanSession = !activeSession && activeSessions.length > 0 ? activeSessions[0] : null;
   // Clubs without lights integration (e.g. Nelspruit) never show a lights session.
   const displaySession = lightsIntegrationEnabled ? (activeSession || orphanSession) : null;
-  const promptKey = displaySession ? `session:${displaySession.id}` : currentBooking ? `booking:${currentBooking.id}` : null;
+  const memberPilot = isRiversideMemberPilot(club as Parameters<typeof isRiversideMemberPilot>[0]);
+  // Only when this specific court has a configured light relay, and once the lights have had time to go on by themselves.
+  const courtHasLights = !!currentBooking && courtHasLightDevice(
+    lightsIntegrationEnabled,
+    courtsData?.find((c) => c.id === currentBooking.court_id),
+  );
+  const lightsNotOn = !!currentBooking && !displaySession && courtHasLights
+    && now.getTime() >= new Date(`${currentBooking.date}T${currentBooking.start_time}`).getTime() + (memberPilot ? LIGHTS_COME_ON_MS : 0);
+  // Hiding it before the game must not hide that the lights stayed off.
+  const promptKey = displaySession ? `session:${displaySession.id}` : currentBooking ? `${lightsNotOn ? "booking" : "soon"}:${currentBooking.id}` : null;
+
+  const cardPlace = usePlayingCardPlace();
+  const { format: money } = useClubCurrency();
+  // Leaving the page closes its windows, so they don't open again on the next one.
+  useEffect(() => { if (memberPilot && !cardPlace) { setEndingGame(false); setTransferOpen(null); setConfirmEndOpen(null); } }, [memberPilot, cardPlace]);
+  const { data: memberRules } = useMemberBookingRules(memberPilot && lightsNotOn ? currentBooking?.club_member_id : null);
 
   // Phone apps only: when the booking asked for lights, the court's switch is
   // reported offline and nothing is lit, switch on over Bluetooth once, quietly.
@@ -241,7 +268,8 @@ export function LiveSessionBanner() {
 
       // Also end the booking early so the "Turn On Lights" prompt stops reappearing.
       // We shorten end_time to "now" (rounded up to the next 5 minutes) without cancelling.
-      if (currentBooking) {
+      // Only the booking these lights belong to: an administrator can have lights on at another court.
+      if (currentBooking && activeSession?.id === sessionId) {
         try {
           const n = new Date();
           n.setSeconds(0, 0);
@@ -266,8 +294,7 @@ export function LiveSessionBanner() {
 
       toast.success(`Session ended. R${(result?.fee_charged || 0).toFixed(2)} charged for ${result?.duration_minutes || 0} min`);
       refetchSessions();
-      queryClient.invalidateQueries({ queryKey: ["my-active-light-sessions"] });
-      queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
+      for (const key of ["my-active-light-sessions", "bookings", "my-bookings"]) queryClient.invalidateQueries({ queryKey: [key] });
       queryClient.invalidateQueries({ queryKey: ["credit-transactions"] });
       setDismissedKey(`session:${sessionId}`);
     } catch (e) {
@@ -287,7 +314,7 @@ export function LiveSessionBanner() {
       const result = resp.data;
       toast.success(`Transferred! R${(result?.fee_charged || 0).toFixed(2)} charged. Lights on at ${getCourtName(targetCourtId)}.`);
       refetchSessions();
-      queryClient.invalidateQueries({ queryKey: ["my-active-light-sessions"] });
+      for (const key of ["my-active-light-sessions", "bookings", "my-bookings"]) queryClient.invalidateQueries({ queryKey: [key] });
       setTransferOpen(null);
     } catch (e) {
       toast.error(await functionErrorMessage(e, "Could not move the lights"));
@@ -338,6 +365,12 @@ export function LiveSessionBanner() {
   const handleOpenDoor = async () => {
     if (!currentBooking || !club?.id) return;
     setDoorLoading(true);
+    // The bar goes away. The member's card only loses its door button: the lights and End game are still needed.
+    const opened = () => {
+      markDoorOpened(currentBooking.id);
+      if (memberPilot) setNow(new Date());
+      else setDismissedKey(promptKey);
+    };
     try {
       if (shellyEnabled) {
         const s: any = clubSecrets || {};
@@ -363,13 +396,8 @@ export function LiveSessionBanner() {
         if (resp.error) throw resp.error;
         toast.success("Door opening… 🚪");
       }
-      markDoorOpened(currentBooking.id);
-      setDismissedKey(promptKey);
+      opened();
     } catch (e) {
-      const opened = () => {
-        markDoorOpened(currentBooking.id);
-        setDismissedKey(promptKey);
-      };
       if (!offerBleRetry(e, "Door opened over Bluetooth 🚪", opened)) {
         toast.error(errorMessage(e, "Failed to open door"));
       }
@@ -387,14 +415,6 @@ export function LiveSessionBanner() {
   const currentCost = displaySession
     ? Math.round(((elapsedMin / 60) * Number(displaySession.fee_per_hour || 0)) * 100) / 100
     : 0;
-
-  // Lights UI only makes sense once the booking has actually started, and only
-  // when this specific court has a configured light relay.
-  const courtHasLights = !!currentBooking && courtHasLightDevice(
-    lightsIntegrationEnabled,
-    courtsData?.find((c) => c.id === currentBooking.court_id),
-  );
-  const lightsNotOn = currentBooking && bookingHasStarted && !displaySession && courtHasLights;
 
   // "Open Door" prompt rules (per user spec):
   //  • Show from 15 min before start until pressed.
@@ -418,12 +438,40 @@ export function LiveSessionBanner() {
   // Other sessions (GoBook, an event, a tournament game, a court moved to) keep the switch-off below.
   const gameOn = !!activeSession && !!currentBooking && isGameOn({ ...currentBooking, is_champ: isTournamentGame }, now.getTime());
 
+  const endGame = endingGame && gameOn && currentBooking && (
+    <EndGameSheet bookingId={currentBooking.id} about={`Today, ${currentBooking.start_time.slice(0, 5)}, ${getCourtName(currentBooking.court_id)}`}
+      players={currentBooking.opponent_name ? `you or ${currentBooking.opponent_name}` : "you"} close={() => setEndingGame(false)} />
+  );
+
+  // In the member design it is a card on Home and Courts, part of the page. Every other page stays clear.
+  if (memberPilot) {
+    if (!cardPlace) return null;
+    // Lights at another court than the booking of now are not that game's.
+    const booking = orphanSession ? undefined : currentBooking;
+    const courtName = getCourtName((displaySession || currentBooking)!.court_id);
+    const until = booking?.end_time.slice(0, 5);
+    const about = ["Today", booking?.start_time.slice(0, 5), courtName].filter(Boolean).join(", ");
+    const perHour = lightsNotOn && currentBooking
+      ? memberLightFeePerHour(memberRules, club, isPeakSlot(new Date(`${currentBooking.date}T12:00:00`), currentBooking.start_time, club)) : 0;
+    const soFar = currentCost > 0 ? money(currentCost, 2) : null;
+    return <>
+      {createPortal(
+        <PlayingCard moment={displaySession ? "on" : lightsNotOn ? "off" : "soon"} court={courtName} start={currentBooking?.start_time.slice(0, 5)} until={until}
+          other={currentBooking?.opponent_name || currentBooking?.guest_name} minutes={elapsedMin} cost={displaySession ? soFar : perHour > 0 ? money(perHour, 2) : null}
+          door={doorPromptActive ? { open: handleOpenDoor, busy: doorLoading, notConnected: doorNotConnected } : null} busy={actionLoading}
+          lightsOn={() => handleTurnOnLights()} changeCourt={() => setTransferOpen(displaySession!.id)} game={gameOn}
+          end={() => (gameOn ? setEndingGame(true) : setConfirmEndOpen(displaySession!.id))} hide={() => setDismissedKey(promptKey)} />, cardPlace)}
+      {endGame}
+      {displaySession && transferOpen === displaySession.id && <ChangeCourtSheet about={about} busy={actionLoading} close={() => setTransferOpen(null)}
+        courts={(courtsData || []).filter((court) => court.id !== displaySession.court_id)} choose={(courtId) => handleTransfer(displaySession.id, courtId)} />}
+      {displaySession && confirmEndOpen === displaySession.id && <LightsOffSheet about={about} endsBooking={!!activeSession} minutes={elapsedMin} cost={soFar} busy={actionLoading}
+        close={() => setConfirmEndOpen(null)} off={() => { void handleTerminate(displaySession.id).then(() => setConfirmEndOpen(null)); }} />}
+    </>;
+  }
+
   return (
     <>
-      {endingGame && gameOn && currentBooking && (
-        <EndGameSheet bookingId={currentBooking.id} about={`Today, ${currentBooking.start_time.slice(0, 5)}, ${getCourtName(currentBooking.court_id)}`}
-          players={currentBooking.opponent_name ? `you or ${currentBooking.opponent_name}` : "you"} close={() => setEndingGame(false)} />
-      )}
+      {endGame}
       <AnimatePresence>
         <motion.div
           initial={{ y: -60, opacity: 0 }}

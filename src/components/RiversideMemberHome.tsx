@@ -8,6 +8,7 @@ import { ChangeHomeOrder, homeSections, type HomeSection } from "@/components/Me
 import { FamilyQuestions } from "@/components/FamilyQuestions";
 import { MemberInvitePopup } from "@/components/MemberInvitePopup";
 import { MemberHomeAccount } from "@/components/MemberHomeAccount";
+import { PlayingCardPlace } from "@/components/PlayingCard";
 import { AtTheClub, ComingUp } from "@/components/MemberHomeLists";
 import { PlayingIn } from "@/components/MemberHomePlaying";
 import { useMemberAccessGate } from "@/hooks/use-member-access-gate";
@@ -66,6 +67,7 @@ export function RiversideMemberHome({
     ...tournaments.rows,
   ];
   const beforeCourts = <>
+    <PlayingCardPlace />
     {notices}
     {needCourt.length > 0 && <section aria-label="Upcoming game actions">
       {needCourt.map((match) => (

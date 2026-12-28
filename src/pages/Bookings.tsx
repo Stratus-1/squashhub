@@ -49,6 +49,7 @@ import { bookingGridLabel, courtDay, isClosed } from "@/lib/bookings/court-day";
 import { MemberBookingSheet, type BookingDraft } from "@/components/MemberBookingSheet";
 import { MemberBookingDetails } from "@/components/MemberBookingDetails";
 import { EndGameSheet } from "@/components/EndGameSheet";
+import { PlayingCardPlace } from "@/components/PlayingCard";
 import { WindowMessages } from "@/components/WindowMessages";
 import { MemberCourtsGrid, MemberCourtsTop, minutesInto, playsIn } from "@/components/MemberCourtsDay";
 import { motion, AnimatePresence } from "framer-motion";
@@ -2497,7 +2498,7 @@ export default function Bookings() {
       {memberPilot && (
         <MemberCourtsTop {...courtsDayProps} onDay={setSelectedDate} daysAhead={bookingDaysAhead(rulesClub)} canGoOn={canGoOn}
           times={dynamicTimeSlots} slotMinutes={slotMinutes} loading={isLoading} bookable={!champsOnly && !(usesExternalBooking && externalProvider !== "gobook")}
-          notice={bookingClubId && <MemberHomeNotices key={activeMember?.id} memberId={activeMember?.id ?? null}><ClubControlNotice clubId={bookingClubId} notice="courts" /></MemberHomeNotices>}
+          notice={bookingClubId && <MemberHomeNotices key={activeMember?.id} memberId={activeMember?.id ?? null}><PlayingCardPlace /><ClubControlNotice clubId={bookingClubId} notice="courts" /></MemberHomeNotices>}
           champsDays={isSuperAdmin ? [] : champsHoldDates} actions={(isFullAdmin || canOpsBook) && <div className="member-pilot-day-actions">{adminActions}</div>}
           picker={(isMemberAdmin || isSuperAdmin) && <DateChips pickerOnly selectedDate={selectedDate} onSelect={setSelectedDate} isAdmin={isMemberAdmin} isSuperAdmin={isSuperAdmin} daysAhead={bookingDaysAhead(rulesClub)} />} />
       )}

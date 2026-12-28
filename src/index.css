@@ -717,6 +717,25 @@ body:has(.admin-contrast) [role="dialog"] {
   --member-account: 44 91% 58%;
   --member-profile: 342 82% 70%;
 }
+/* Court-only sign-in stands apart from the navy schedule in both themes. */
+.court-qr-sign-in {
+  --background: 42 50% 99%;
+  --foreground: var(--member-pilot-navy);
+  --card: 43 85% 88%;
+  --card-foreground: var(--member-pilot-navy);
+  --primary: var(--member-pilot-navy);
+  --primary-foreground: var(--member-pilot-ivory);
+  --accent: 30 90% 25%;
+  --accent-foreground: 42 50% 99%;
+  --muted: 43 50% 83%;
+  --muted-foreground: 223 30% 30%;
+  --border: 39 47% 63%;
+  --input: 39 47% 63%;
+  --ring: 30 90% 25%;
+  --destructive: 0 72% 37%;
+  color: hsl(var(--foreground));
+}
+
 /* Riverside notification pop-up: presentation only; actions and destinations stay shared. */
 .member-pilot-notification {
   --background: var(--member-pilot-ivory);

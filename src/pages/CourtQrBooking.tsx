@@ -77,7 +77,7 @@ function SignIn({ displayToken, onDone }: { displayToken: string; onDone: (s: Se
     } finally { setBusy(false); }
   }
   return (
-    <form onSubmit={submit} className="space-y-3 lg:mx-auto lg:max-w-xl">
+    <form onSubmit={submit} className="court-qr-sign-in space-y-3 lg:mx-auto lg:max-w-xl">
       <div role="group" aria-label="Sign-in details" className="space-y-4 rounded-xl border border-border bg-card p-4 lg:space-y-2 lg:p-3">
         <div className="grid grid-cols-[80px_1fr] items-center gap-2 lg:grid-cols-[112px_80px_1fr]">
           <Label htmlFor="court-qr-number" className="col-span-2 lg:col-span-1 lg:whitespace-nowrap">Member number</Label>

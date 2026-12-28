@@ -56,7 +56,7 @@ export function RiversideMemberHome({
   const today = southernAfricaToday();
   const tournaments = tournamentAgenda({ matches: tournamentMatches, entered: data?.enteredTournaments || [], info: data?.matchInfo, memberId, today });
   // Checked here and not only when they load: Home stays open for hours. An end of 00:00 is midnight.
-  const over = (booking: any) => booking.date < today || (booking.date === today && (toMin(booking.end_time) || 24 * 60) <= southernAfricaMinutes());
+  const over = (booking: { date?: string; end_time?: string }) => booking.date! < today || (booking.date === today && (toMin(booking.end_time!) || 24 * 60) <= southernAfricaMinutes());
   const agenda = [
     ...memberAgenda([...bookings, ...(data?.partnerBookings || [])].filter((booking) => !over(booking) && !isCourtOf(tournaments.shown, booking)),
       fixtures.filter((fixture) => !fixture.isTournament && fixture.fixture_date >= today && fixture.fixture_date <= homeHorizon(today))),

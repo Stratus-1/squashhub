@@ -7295,3 +7295,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Owner clarified 6000-series CSIR numbers are wrong: audited data-only correction Piet Pompies 6000 → 3560, Casey Daniels 6001 → 3561. Both verified; no CSIR 6000-series remains, next allocation 3562. Member records and other clubs preserved.
 
 - Combined release validation: 772 test files / 5,792 tests passed, 66 files / 495 tests skipped; latest platform build OK. Basic security checks returned no findings; deep code analysis not run. Review branch refreshed with a history-preserving resolved integration as a9ab9b47a3207345614f0e23ece732a49dd6accd; publication requested next.
+
+### 28 Dec 2026 — Remaining CSIR CSI-number correction
+- Compared both original Members Details spreadsheets: Alouise Campher and the remaining CSI-numbered members have no individual name match; Riley’s email matches Grantham, not Riley, so his father’s 3200 was not reused.
+- On Willem’s request, corrected 13 remaining members to unused plain club numbers 3562–3574 using an audited, club-scoped data update. Verified all 13, no duplicate CSIR numbers, next allocation 3575. No birth dates, memberships, accounts or league numbers changed.
+- Alouise Campher remains CSI0010 pending her existing number or permission to allocate a new one. No app code change or publication required.

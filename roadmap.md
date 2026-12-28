@@ -856,3 +856,6 @@
 - [ ] All-club release (Willem, 28 Dec 2026): PRs #31–33 integrated on main, 5,792 tests pass / 495 skipped, build OK, signed-in CSIR phone/desktop Home checked; riverside-ui refreshed preserving history as a9ab9b47. Publication pending.
 
 - [x] CSIR number-series correction: Piet Pompies 6000 → 3560, Casey Daniels 6001 → 3561; audited and verified, no 6000-series left, next number 3562. Members and other clubs unchanged.
+
+- [x] CSIR remaining CSI numbers (28 Dec 2026): 13 members corrected to 3562–3574, audited, no duplicates; next 3575. Member records and league identities unchanged.
+- [ ] Alouise Campher: only remaining CSI number (CSI0010); absent from both imported lists. Awaiting Willem’s existing club number or approval to allocate the next number.

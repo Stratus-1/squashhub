@@ -9,6 +9,7 @@ import { ownEventInvitations } from "@/lib/events/dashboard-visibility";
 import { eventAttendanceKey, summariseEventAttendance, type EventAttendanceTarget } from "@/lib/events/attendance-counts";
 import { isCurrentTournament } from "@/lib/tournaments/lifecycle";
 import type { ReminderMatch } from "@/lib/tournaments/booking-reminder";
+import { tournamentEntry, type EnteredTournament } from "@/lib/tournaments/member-agenda";
 
 type Row = Record<string, any>;
 const orThrow = <T,>({ data, error }: { data: T | null; error: unknown }) => {
@@ -116,21 +117,25 @@ export function useMemberHome({ clubId, memberId, matches, events, tournaments, 
   });
   const attendanceFor = (eventId: string, instanceId?: string | null) => attendance.data?.[eventAttendanceKey(eventId, instanceId)];
 
-  const openTournaments = useQuery({
-    queryKey: ["member-home-open-tournaments", clubId, memberId],
+  // Every current tournament of the club, and whether the member is in it.
+  const clubTournaments = useQuery({
+    queryKey: ["member-home-tournaments", clubId, memberId],
     queryFn: async () => {
       const champs = orThrow<OpenHomeTournament[]>(await fromExt("club_champs")
         .select("id, name, status, start_date, end_date, entries_locked, registration_mode, registration_opens_at, registration_closes_at").eq("club_id", clubId))
-        .filter((champ) => isCurrentTournament(champ) && tournamentTakesEntries(champ));
+        .filter((champ) => isCurrentTournament(champ));
       if (!champs.length) return [];
       const mine = `club_member_id.eq.${memberId},partner_member_id.eq.${memberId}`;
       const champIds = champs.map((champ) => champ.id);
       const [registrations, entries] = await Promise.all([
-        fromExt("club_champs_registrations").select("champ_id, status").in("champ_id", champIds).or(mine).then(orThrow<Row[]>),
+        fromExt("club_champs_registrations").select("champ_id, club_member_id, partner_confirmed, status, registration_status, fee_status, confirmed_at, paid_at, fee_paid_cents").in("champ_id", champIds).or(mine).then(orThrow<Row[]>),
         fromExt("club_champs_entries").select("champ_id").in("champ_id", champIds).or(mine).then(orThrow<Row[]>),
       ]);
       const inIt = new Set([...registrations.filter((row) => row.status !== "cancelled"), ...entries].map((row) => row.champ_id));
-      return champs.filter((champ) => !inIt.has(champ.id));
+      return champs.map((champ) => ({
+        ...champ, asked: inIt.has(champ.id),
+        entry: tournamentEntry(registrations.filter((row) => row.champ_id === champ.id), entries.some((row) => row.champ_id === champ.id), memberId!),
+      }));
     },
     enabled: tournaments && !!memberId,
   });
@@ -139,6 +144,7 @@ export function useMemberHome({ clubId, memberId, matches, events, tournaments, 
   const tournamentInvites = useTournamentInvites(tournaments && memberId ? [memberId] : []);
   const league = useLeagueWeekAvailability(leagues);
 
+  const invitedTournaments = (tournamentInvites.data || []).filter((entry) => !entry.confirmed_at);
   return {
     clubId, memberId,
     partnerBookings: partnerBookings || [],
@@ -151,11 +157,14 @@ export function useMemberHome({ clubId, memberId, matches, events, tournaments, 
       const eventAttendance = attendanceFor(event.id, event.instance_id);
       return eventAttendance ? { ...event, attendance: eventAttendance } : event;
     }),
-    openTournaments: openTournaments.data || [],
-    invitedTournaments: (tournamentInvites.data || []).filter((entry) => !entry.confirmed_at),
+    openTournaments: (clubTournaments.data || []).filter((champ) => !champ.asked && tournamentTakesEntries(champ)) as OpenHomeTournament[],
+    // Someone put straight into the draw has games, but no registration.
+    enteredTournaments: (clubTournaments.data || []).filter((champ) => !invitedTournaments.some((entry) => entry.champ_id === champ.id)
+      && (champ.entry === "in" || champ.entry === "pending" || (!champ.entry && matches.some((match) => match.champ_id === champ.id)))) as EnteredTournament[],
+    invitedTournaments,
     /** Nothing may be called empty before it has loaded. */
-    loading: bookingsLoading || [invitations, openEvents, openTournaments, tournamentInvites].some((query) => query.isLoading),
-    failed: [invitations, openEvents, openTournaments, tournamentInvites].some((query) => query.isError),
+    loading: bookingsLoading || [invitations, openEvents, clubTournaments, tournamentInvites].some((query) => query.isLoading),
+    failed: [invitations, openEvents, clubTournaments, tournamentInvites].some((query) => query.isError),
     league,
   };
 }

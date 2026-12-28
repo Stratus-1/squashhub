@@ -15,7 +15,7 @@ const champ = (over: Partial<OpenHomeTournament>): OpenHomeTournament => ({
   registration_mode: "open", registration_opens_at: null, registration_closes_at: "2027-01-08T10:00:00Z", ...over,
 });
 const home = (over: Partial<MemberHomeData> = {}): MemberHomeData => ({
-  clubId: "club", memberId: "me", partnerBookings: [], matchInfo: undefined, invitations: [], openEvents: [], openTournaments: [],
+  clubId: "club", memberId: "me", partnerBookings: [], matchInfo: undefined, invitations: [], openEvents: [], openTournaments: [], enteredTournaments: [],
   invitedTournaments: [], loading: false, failed: false, league: { weeks: [] }, ...over,
 });
 const show = (ui: React.ReactNode) => render(<MemoryRouter>{ui}</MemoryRouter>);
@@ -29,16 +29,17 @@ describe("Coming up for you and At the club", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it("says who booked, counts an event on several courts once, and fills gaps with a placeholder", () => {
+  it("says who booked, leaves out courts of an event and closings, and fills gaps with a placeholder", () => {
     const rows = memberAgenda([
       { id: "a", date: "2026-12-25", start_time: "18:00:00", court_name: "Court 1", opponent_name: "Alex" },
       { id: "b", date: "2026-12-24", start_time: "20:30:00", court_name: "Court 2", opponent_name: "Ada", booked_by_partner: true },
       { id: "c", date: "2026-12-26", start_time: "09:00:00", court_name: "Court 3" },
       { id: "d", date: "2026-12-27", start_time: "09:00:00", court_name: "Court 1", event_id: "ladder" },
-      { id: "e", date: "2026-12-27", start_time: "09:00:00", court_name: "Court 2", event_id: "ladder" },
+      { id: "e", date: "2026-12-27", start_time: "09:00:00", court_name: "Court 2", source: "club_event" },
+      { id: "m", date: "2026-12-27", start_time: "10:00:00", court_name: "Court 2", booking_type: "ops" },
     ], [{ id: "f", fixture_date: "2026-12-28", start_time: "18:45:00", home_team_code: "Men 3", away_team_code: "Wits", venue_name: "Riverside" }, { id: "g", fixture_date: "2026-12-29" }]);
     expect(rows.map((item) => [item.title, item.subtitle])).toEqual([
-      ["Court 2, 20:30", "Ada booked it"], ["Court 1, 18:00", "With Alex"], ["Court 3, 09:00", "No partner yet"], ["Court 1, 09:00", "No partner yet"],
+      ["Court 2, 20:30", "Ada booked it"], ["Court 1, 18:00", "With Alex"], ["Court 3, 09:00", "No partner yet"],
       ["Men 3 vs Wits", "18:45. League. Riverside"], ["Your team vs Opponent", `${HOME_PLACEHOLDERS.gameTime}. League. ${HOME_PLACEHOLDERS.gameVenue}`],
     ]);
   });

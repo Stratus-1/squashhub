@@ -116,7 +116,7 @@ export function useMemberInvites({ clubId, memberId, who, events, tournaments, l
     }
     later([invite]);
     await supabase.from("notifications").update({ read: true }).eq("read", false).eq("club_member_id", memberId!).filter("data->>registration_id", "eq", entry.id);
-    for (const key of ["dashboard-tournament-invites", "tournament-invite-registration", "member-home-open-tournaments", "notifications", "notifications-unread-count", "unread-notifications-modal"]) qc.invalidateQueries({ queryKey: [key] });
+    for (const key of ["dashboard-tournament-invites", "tournament-invite-registration", "member-home-tournaments", "notifications", "notifications-unread-count", "unread-notifications-modal"]) qc.invalidateQueries({ queryKey: [key] });
   };
 
   return {

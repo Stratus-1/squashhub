@@ -208,6 +208,9 @@
      internal scroll-into-view visible as a page lurch — force instant. */
   html:has(body[data-scroll-locked]) {
     scroll-behavior: auto;
+    /* The lock keeps the width of the scrollbar free itself. Both together moved
+       the page, and left a strip at the right that the grey layer didn't cover. */
+    scrollbar-gutter: auto;
   }
 
   body {

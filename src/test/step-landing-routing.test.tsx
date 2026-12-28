@@ -63,6 +63,24 @@ describe("Tournament landing: creation choices only; management lives on the nor
     expect(JSON.parse(localStorage.getItem(tournamentKey(RIV))!)).toMatchObject(rivPlan);
   });
 
+  it("Copy on a tournament from the previous builder starts a new step-by-step draft, never the previous builder", async () => {
+    seed();
+    render(<MemoryRouter><ClubTournamentBeta clubId="c1" clubName="Riverside"
+      renderList={(_manage, copy) => <button onClick={() => copy({ id: "old-1", name: "Champs 2025", num_groups: 1, group_labels: { "1": "Mens A" } }, false)}>Copy old</button>} /></MemoryRouter>, { wrapper: QC });
+    fireEvent.click(screen.getByRole("button", { name: "Copy old" }));
+    await vi.waitFor(() => expect(draft().name).toBe("Champs 2025 (copy)"));
+    expect(draft()).toMatchObject({ categories: ["Mens A"] });
+    expect(draft().createdTournamentId).toBeUndefined();
+    expect(screen.queryByTestId("diamond-setup")).toBeNull();
+    expect(JSON.parse(localStorage.getItem(tournamentKey(RIV)) || "null")?.createdTournamentId ?? RIV).toBe(RIV);
+  });
+
+  it("no longer offers the previous builder through the old address", () => {
+    render(<MemoryRouter initialEntries={["/club-admin?tab=champs&legacy=1"]}><ClubTournamentBeta clubId="c1" clubName="Riverside" /></MemoryRouter>, { wrapper: QC });
+    expect(screen.queryByRole("button", { name: "Current builder" })).toBeNull();
+    expect(screen.getByText("Build your tournament step by step")).toBeVisible();
+  });
+
   it("a new draft gets its own plan identity and never alters Riverside", async () => {
     seed(); ui();
     fireEvent.click(screen.getByText("Build your tournament step by step"));

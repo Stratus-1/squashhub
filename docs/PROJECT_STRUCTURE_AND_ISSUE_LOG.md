@@ -7455,3 +7455,11 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Test: `src/test/auto-enter-draw-list-db.test.ts` (isolated PostgreSQL, 3 cases, migration run twice).
 - Still not writing the list before the draw (listed to Willem, not changed): organiser "Confirm all" in ClubChampsView, "Invite player" in TournamentRegistrationsDialog, members' own entry from the app (`register_players_for_champ`, `register_doubles_pair`, register card) and payment settlements.
 
+## 29 Dec 2026 — Previous tournament builder retired except for Diamond League
+- Owner rule: the old builder is not used; only the Diamond League template keeps it; copied or re-used old tournaments open in the step-by-step builder.
+- Entry points found and changed (Club Admin + Association hosts): card Manage, the next-action "Set up" button and the `champs.openSetup` hand-back (all via `openSetupFor`/`openOlderSetup` in `ClubChampsTab`), Copy / Template (`copyChamp`), and the hidden `?legacy=1` host in `ClubTournamentBeta` (removed).
+- Conversion: `src/lib/smart-builder/copy-tournament.ts` builds a new draft either like a template (step-by-step source) or from the old saved columns through `answersFromOriginalStructure`; players and pairs only when asked. Nothing is written to the source tournament or the database.
+- Live data at the time: one open tournament without a step-by-step record (Caledon "Jhb club champs", no games).
+- Not changed: Super Admin platform list (`SuperAdminTournaments` → `TournamentPlanner mode="platform"`) still offers the previous builder.
+- Tests: `src/test/copy-tournament.test.ts` (4), two added to `step-landing-routing.test.tsx`; signed-in desktop check on the Caledon tournament (Manage → notice → copy → new builder at Type with 7 categories).
+

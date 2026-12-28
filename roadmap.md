@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Previous tournament builder retired except Diamond League (29 Dec): Manage / Set up / Copy / Template in Club Admin and Association open the step-by-step builder or a notice; hidden old address removed. 6 new tests, full suite 5,922 passed / 512 skipped, build OK; signed-in desktop check on the Caledon tournament. Phone check blocked by an unrelated membership prompt. Not published.
+- [ ] Super Admin platform tournaments list still offers the previous builder (no step-by-step builder there): waits on Willem.
 - [x] CSIR auto-entered players on the draw list (28 Dec): migration 0811 applied live, CSIR list 3/3/1 → 20/22/9 with audit; 3 isolated DB tests + 9 related tests pass. Not opened on screen.
 - [ ] Other ways of entering a tournament still do not add the player to the draw list before Generate draw (organiser Confirm all / Invite player, members entering in the app, payments): waits on Willem's yes.
 - [x] PR #47 rest of an ended game (28 Dec): all 14 files reviewed; rule change for clubs without back-to-back bookings. Migration 0810 applied live identical to the PR file (function patched, definer/search path kept, 36 booking triggers on); 5 isolated DB tests, full suite 5,916 passed / 509 skipped. Daniel note held (handover section 22). Not tried on a real court/lights; QR board and Player app still show the time as taken.

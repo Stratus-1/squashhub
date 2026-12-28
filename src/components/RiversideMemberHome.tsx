@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useEffect, useReducer, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { format, parseISO } from "date-fns";
@@ -13,10 +13,12 @@ import { useMemberAccessGate } from "@/hooks/use-member-access-gate";
 import { useMemberHome, type MemberHomeData } from "@/hooks/use-member-home";
 import { askLeague } from "@/hooks/use-member-invites";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAppOpening } from "@/lib/app-opening";
 import { peopleToAsk } from "@/lib/member-invites";
 import { useMemberContext } from "@/contexts/MemberContext";
 import { EMPTY_PREFS, type MenuPrefs } from "@/lib/menu-order";
-import { homeHorizon, memberAgenda, southernAfricaToday } from "@/lib/member-pilot";
+import { homeHorizon, memberAgenda, southernAfricaMinutes, southernAfricaToday } from "@/lib/member-pilot";
+import { toMin } from "@/lib/peak-hours";
 import { matchesNeedingBooking, type ReminderMatch } from "@/lib/tournaments/booking-reminder";
 import { isCourtOf, tournamentAgenda } from "@/lib/tournaments/member-agenda";
 
@@ -53,9 +55,11 @@ export function RiversideMemberHome({
   const needCourt = matchesNeedingBooking(tournamentMatches, memberId);
   const today = southernAfricaToday();
   const tournaments = tournamentAgenda({ matches: tournamentMatches, entered: data?.enteredTournaments || [], info: data?.matchInfo, memberId, today });
+  // Checked here and not only when they load: Home stays open for hours. An end of 00:00 is midnight.
+  const over = (booking: { date?: string; end_time?: string }) => booking.date! < today || (booking.date === today && (toMin(booking.end_time!) || 24 * 60) <= southernAfricaMinutes());
   const agenda = [
-    ...memberAgenda([...bookings, ...(data?.partnerBookings || [])].filter((booking) => !isCourtOf(tournaments.shown, booking)),
-      fixtures.filter((fixture) => !fixture.isTournament && fixture.fixture_date <= homeHorizon(today))),
+    ...memberAgenda([...bookings, ...(data?.partnerBookings || [])].filter((booking) => !over(booking) && !isCourtOf(tournaments.shown, booking)),
+      fixtures.filter((fixture) => !fixture.isTournament && fixture.fixture_date >= today && fixture.fixture_date <= homeHorizon(today))),
     ...tournaments.rows,
   ];
   const beforeCourts = <>
@@ -71,7 +75,9 @@ export function RiversideMemberHome({
   </>;
   const available: HomeSection[] = [...(bookingsEnabled ? ["courts" as const] : []), "agenda", ...(data && (eventsEnabled || tournamentsEnabled) ? ["club" as const] : []), "account"];
   const { shown } = homeSections(available, order);
-  const courts = (before: ReactNode) => courtSlot ? courtSlot(before) : <MemberCourtStage club={club} clubId={clubId} beforeCourts={before} memberId={memberId} />;
+  const courts = (before: ReactNode) => courtSlot ? courtSlot(before) :
+    // A new day starts the courts again at today.
+    <MemberCourtStage key={format(new Date(), "yyyy-MM-dd")} club={club} clubId={clubId} beforeCourts={before} memberId={memberId} />;
   const part = (id: HomeSection) => <Fragment key={id}>
     {id === "agenda" && <ComingUp rows={agenda} data={data} bookingsEnabled={bookingsEnabled} />}
     {id === "club" && data && <AtTheClub key={memberId} data={data} eventsEnabled={eventsEnabled} />}
@@ -118,6 +124,13 @@ export function RiversideMemberHomeLive({ leaguesEnabled, answersEnabled, ...hom
   /** False while a membership waits for approval. */
   answersEnabled: boolean;
 }) {
+  // An installed app is seldom loaded again, so Home looks at the clock itself: every minute, and when the app is opened again.
+  useAppOpening();
+  const [, lookAgain] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => {
+    const timer = setInterval(lookAgain, 60_000);
+    return () => clearInterval(timer);
+  }, []);
   const data = useMemberHome({
     clubId: home.clubId, memberId: home.memberId, matches: home.tournamentMatches || [],
     events: answersEnabled && home.eventsEnabled !== false, tournaments: answersEnabled && !!home.tournamentsEnabled, leagues: answersEnabled && leaguesEnabled,

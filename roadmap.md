@@ -1,5 +1,5 @@
 # Roadmap
-- [x] PRs #44/#45/#46 (28 Dec): reviewed; #44 rule change approved under owner delegation, corrected migration 0809 applied live and pushed to the PR branch (6a2ebba5d); full suite 5,880 passed / 507 skipped, build OK; signed-in phone/desktop check. Daniel note held (handover section 21).
+- [x] PRs #44/#45/#46 (28 Dec): reviewed; #44 rule change approved under owner delegation, corrected migration 0809 applied live and pushed to the PR branch (6a2ebba5d); full suite 5,880 passed / 507 skipped, build OK; signed-in phone/desktop check. Merged into riverside-ui (#44 272e4f9c5, #45 36e06b85a, #46 4a1e642da), on main f1014b7b9, publication requested. Daniel note held (handover section 21).
 - [ ] Player app still refuses rebooking the running time after End game (`mobile_booking_assert_ready` unchanged): waits on Willem/Daniel.
 - [x] PRs #42/#43: all 15 files reviewed; 42 focused checks including extra booking/notice guards; full suite 5,871 passed / 504 skipped, build OK; signed-in fictional phone/desktop checks pass. Merged into riverside-ui (6109fd846, 603aa4cf3), source saved on main 7d20779b4; Daniel handover collected in held section 20.
 - [ ] PRs #42/#43 publication requested for https://squashhub.lovable.app; completion and real lights/doors/native Android unverified.

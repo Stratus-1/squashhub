@@ -1612,7 +1612,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
   const conflicts = setupConflicts(a);
   const setupComplete = !rowStructure && !rowStructureDirty && steps.slice(0, -1).every((k) => okFor[k]) && conflicts.length === 0;
   // ---- Pick players: explicit save state + safe removal ----
-  const curPickSig = picksSignature(a.picks, a.removedPicks);
+  const curPickSig = picksSignature(a.picks, a.removedPicks, autoEnter);
   const [savedPickSig, setSavedPickSig] = useState<string | null>(null);
   useEffect(() => { if (serverReady && savedPickSig === null) setSavedPickSig(curPickSig); }, [serverReady, savedPickSig, curPickSig]);
   const playersUnsaved = !!a.createdTournamentId && savedPickSig !== null && savedPickSig !== curPickSig;
@@ -2042,12 +2042,6 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
               {knownField && <div className="rounded-lg border border-primary/40 bg-primary/10 p-2 text-xs">You've picked {pickIds.length} player{pickIds.length === 1 ? "" : "s"}{pairMode ? ` (${entryCount} entr${entryCount === 1 ? "y" : "ies"} — each pair counts as one)` : ""}. Because the field is known, SquashHub will plan with this exact number instead of your estimate.</div>}
               {!showPick && <div className="text-xs text-muted-foreground">Players enter themselves. Everyone who has entered appears here, so you can allocate them to categories and set the seeding.</div>}
               {a.source === "both" && <div className="text-xs text-muted-foreground">Other eligible {isJuniorBody ? "junior players" : "members"} can still enter themselves, so the total stays provisional until entries close.</div>}
-              {selfEntry && (
-                <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-border p-2 text-xs" data-testid="auto-enter-picks">
-                  <input type="checkbox" className="mt-0.5" checked={autoEnter} onChange={(e) => setA({ ...a, autoEnterPicks: e.target.checked })} />
-                  <span><span className="font-medium">Enter selected players straight away, without their confirmation</span><br /><span className="text-muted-foreground">{autoEnter ? `Players you select are entered when you save${fee.has ? ", and their entry fee goes onto their account at once" : ""}.` : `Players you select are only invited. Each one is entered when they confirm${fee.has ? ", and the entry fee is raised only then" : ""}.`}</span></span>
-                </label>
-              )}
               {units.some((u) => u.disc === "doubles" && !adminPairKeys.has(u.key)) && <div className="text-xs text-muted-foreground">{pairMode ? "In doubles groups where players choose their own partner, picked players are paired by the players themselves." : "Doubles groups take players who will be paired up — partners are matched later."} A player placed in a Singles group is not counted as a doubles entry.</div>}
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border px-2.5 py-1.5 font-medium hover:bg-muted">
@@ -2386,6 +2380,16 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                 );
               })}
               {pairMode && pickIds.some((id) => placesFor(id).length === 0) && <div className="text-xs text-destructive">Place every picked player in a group (or pair them above) before continuing.</div>}
+              <div className="rounded-lg border border-primary/40 bg-primary/10 p-3 text-xs" data-testid="auto-enter-picks">
+                <label className="flex items-start gap-2 font-medium" htmlFor="sbs-auto-enter-picks">
+                  <input id="sbs-auto-enter-picks" type="checkbox" className="mt-0.5" checked={autoEnter} disabled={!selfEntry} aria-describedby="sbs-auto-enter-help" onChange={(e) => setA({ ...a, autoEnterPicks: e.target.checked })} />
+                  Auto-enter all those selected by admin
+                </label>
+                <p id="sbs-auto-enter-help" className="ml-5 mt-1 text-muted-foreground">
+                  {!selfEntry ? "Automatic entry is already on because the admin selects the whole field. " : ""}
+                  {autoEnter ? `Selected players placed in a category are entered when you save the completed setup, without needing to confirm${fee.has ? "; their entry fee is raised but they are not marked paid" : ""}.` : `Selected players are only invited. They enter when they confirm${fee.has ? ", and their entry fee is raised then" : ""}. Already-entered players stay entered.`}
+                </p>
+              </div>
             </>
           )}
 

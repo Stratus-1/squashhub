@@ -860,3 +860,7 @@
 - [x] CSIR remaining CSI numbers (28 Dec 2026): 13 members corrected to 3562–3574, audited, no duplicates; next 3575. Member records and league identities unchanged.
 - [x] Alouise Campher: on Willem’s approval, CSI0010 replaced with next available 3575; audited and verified unique. No CSIR CSI numbers remain; next allocation 3576.
 - [x] CSIR 2027 Club Champs invitation resend (28 Dec 2026): on Willem's approval the campaign went back into the send queue; the club mailbox had already used its hour, so it rescheduled itself to 11:40 UTC and will send only the 16 who did not receive it. Campaign sending now respects the club's hourly mailbox allowance.
+
+- [x] Admin deregistration (Willem, 28 Dec 2026): existing Registrations Pull out control retained; withdrawal helpers preserve played results and close only unplayed games. 22 focused tests pass; no real player withdrawn during checks.
+
+- [x] Auto-enter admin selections (28 Dec 2026): existing choice now below the player board before Save/Next; toggling alone enables Save players. 24 focused tests pass; CSIR desktop/phone checked without saving live entries.

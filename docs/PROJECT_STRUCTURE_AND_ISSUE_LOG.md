@@ -7315,3 +7315,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - send-comms-campaign now counts the club mailbox's emails for the hour (notifications, invoices and earlier campaign sends) and stops at the club's allowance, rescheduling the campaign for the next hour instead of continuing. Clubs choosing No limit stay uncapped. 11 focused pace tests pass.
 - Failed delivery rows now record the recipient address; they were previously written without it, so the delivery log's Recipient column was blank.
 - Resend: campaign put back in the queue on Willem's approval; it rescheduled to 11:40 UTC because the hour's allowance was already used. Only the 16 unsent members will receive it. Not yet verified: the actual 11:40 send.
+
+## 28 Dec 2026 — Visible admin-selected automatic entry
+- Moved the existing auto-entry choice below the player-selection board, before Save/Next, and named it “Auto-enter all those selected by admin”. Admin-only fields show the existing automatic-entry rule read-only.
+- Included the effective auto-entry choice in the saved/unsaved player-list signature, so changing only this choice enables Save players. Existing confirmation, fee and entrant-writing rules remain unchanged.
+- Verification: 24 auto-entry/player-save/management tests passed; signed-in CSIR desktop and phone showed the option below the board, and changing only the tick enabled Save players. Original tick restored; no live setup save. Existing admin Pull out action retained; 22 withdrawal/removal checks passed, no real withdrawal exercised.

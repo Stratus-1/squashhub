@@ -29774,6 +29774,7 @@ export type Database = {
           registration_id: string
         }[]
       }
+      ensure_tournament_link: { Args: { _champ_id: string }; Returns: string }
       event_court_release_options: {
         Args: { _event_id: string }
         Returns: Json

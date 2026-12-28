@@ -5636,6 +5636,13 @@
       "when": 1798449240428,
       "tag": "0804_enforce_booking_days_ahead_on_save",
       "breakpoints": true
+    },
+    {
+      "idx": 805,
+      "version": "7",
+      "when": 1798453418540,
+      "tag": "0805_ensure_tournament_link_for_emails",
+      "breakpoints": true
     }
   ]
 }

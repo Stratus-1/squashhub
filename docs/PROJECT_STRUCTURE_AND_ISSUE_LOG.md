@@ -7300,3 +7300,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Compared both original Members Details spreadsheets: Alouise Campher and the remaining CSI-numbered members have no individual name match; Riley’s email matches Grantham, not Riley, so his father’s 3200 was not reused.
 - On Willem’s request, corrected 13 remaining members to unused plain club numbers 3562–3574 using an audited, club-scoped data update. Verified all 13, no duplicate CSIR numbers, next allocation 3575. No birth dates, memberships, accounts or league numbers changed.
 - Alouise Campher remains CSI0010 pending her existing number or permission to allocate a new one. No app code change or publication required.
+
+## 28 Dec 2026 — Tournament emails must carry the outside tournament link
+- Willem: the CSIR "Tournament entry confirmed" email's "View tournament & score match" button opened the signed-in page. Cause: 2027 Club Champs was created 18 Dec, before the 21 Dec automatic-link trigger (0762), so it had no Match Day link when the email left (09:08 UTC); its link was only created at 10:20 UTC.
+- Migration 0805: service-role-only `ensure_tournament_link(champ_id)` returns the active link and creates it (audited) when a not-completed tournament has no link row; revoked links and completed tournaments return nothing. `email-notifications` `resolveTournamentDestination` now calls it (entry-confirmed and round-draw emails), deployed.
+- Backfill: no open tournament was left without a link (39 completed ones untouched). Not verified: a real email send after the change.

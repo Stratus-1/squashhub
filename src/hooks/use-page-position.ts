@@ -26,9 +26,11 @@ export function usePagePosition({ key, pathname }: Pick<Location, "key" | "pathn
     shown.current = { key, pathname };
     // Another tab or filter on the same page: stay there.
     if (samePage) { positions.current.set(key, position()); return; }
-    if (action !== "POP") { moveTo(0); return; }
+    // Remembered here too: a page that nobody moves never reports a scroll.
+    if (action !== "POP") { moveTo(0); positions.current.set(key, 0); return; }
     const before = positions.current.get(key);
-    if (before === undefined) return;
+    // Unknown after a reload. The browser restores the window itself, but not #root.
+    if (before === undefined) { root()?.scrollTo?.({ top: 0, behavior: "instant" }); return; }
 
     // The page may still be loading and too short: try again until it fits, or the person moves it.
     const giveUp = Date.now() + 3000, stop = new AbortController();

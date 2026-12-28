@@ -4,7 +4,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { usePagePosition } from "@/hooks/use-page-position";
 
 let go: NavigateFunction, top = 0, longest = 5000;
-const scroll = (to: number) => { top = Math.min(to, longest); window.dispatchEvent(new Event("scroll")); };
+// Like a browser: no event when nothing moves.
+const scroll = (to: number) => { const next = Math.min(to, longest); if (next !== top) { top = next; window.dispatchEvent(new Event("scroll")); } };
 function Page() { go = useNavigate(); usePagePosition(useLocation()); return null; }
 const to = (where: string | number) => act(() => { go(where as string); });
 
@@ -24,6 +25,13 @@ it("opens a new page at the top, and goes back to where the person was", () => {
   to(-1); expect(top).toBe(120);
   to(-1); expect(top).toBe(1800);
   to(1); expect(top).toBe(120);
+});
+
+it("goes back to the top of a page that nobody scrolled", () => {
+  to("/my-account");
+  to("/events");
+  scroll(700);
+  to(-1); expect(top).toBe(0);
 });
 
 it("stays where it is when only a tab or filter on the page changes", () => {

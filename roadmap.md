@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Review/test/merge/publish PRs #42 booking card and #43 member portrait for all clubs; collect Daniel handover.
 - [x] PR #41 End game (28 Dec): reviewed (rule change, not display only), migration 0808 applied live, merged into riverside-ui (8a242c2b4), publication requested. Daniel note held (handover section 19).
 - [ ] End game no-show: decide on a grace wait / who is charged before any club switches arrival checks on for a court (waits on Willem). Try End game once on a real court.
 - [x] PR #40 tournament winners on Home (28 Dec): reviewed, display only; full suite 5,849 passed / 496 skipped; merged into riverside-ui (33cc048b2), on main 55d6c5e34, publication requested. Daniel note held (handover section 18). Not seen with live results.

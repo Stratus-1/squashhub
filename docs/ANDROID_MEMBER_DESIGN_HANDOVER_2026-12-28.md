@@ -191,3 +191,9 @@ Sent via Willem's Slack to #squashhub-player-android-public, Slack ok=true, mess
 - Bluetooth light stop: `terminate` is unchanged; after End game the server closes an open session within about a minute.
 - Dormant: ending before anyone was seen is a no-show (club penalty to the booker, no grace wait) only on courts with arrival checks on; no court has that today.
 - Not tested: real lights, a real game in progress, anything natively.
+
+## 20. HELD for next consolidated batch — PRs #42/#43, 28 December
+- All-club web/PWA: own booking/lights is a card only on Home/Courts, not a fixed bar over every page. Door, Change court, Lights on/off and End game retain existing service calls; associations keep the banner. Home reserves one of its two notices. Native Bluetooth watcher remains mounted globally, independent of where the card appears.
+- Narrow web fixes: relay court cache isolated; lights-off prompt after two minutes; door opening does not hide lights/end-game; terminating another court’s session cannot shorten the current booking; bookings refresh after transfer/off. Full booking end is displayed. No server contract, migration or native code changed.
+- Own header/menu/profile without a photo uses a gender-based person outline (selected family member); uploaded photo wins; unknown gender uses man; other-player lists and associations retain initials. No additional data query.
+- Android: mirror presentation if applicable, preserve current caller/permission/fee authority; verify real light/door commands and Bluetooth, including card absent on other pages. Screen checks used fictional intercepted data on phone/desktop; physical hardware/native paths not tested. Review branch merge and all-club publication pending.

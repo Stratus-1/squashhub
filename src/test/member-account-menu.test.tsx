@@ -17,7 +17,7 @@ vi.mock("@/components/TenantSwitcher", () => ({ useWorkspaces: () => {
 
 const actions = { onProfile: vi.fn(), onSignOut: vi.fn(), onRefresh: vi.fn() };
 const open = (props: Partial<Parameters<typeof MemberAccountMenu>[0]> = {}) => {
-  render(<MemoryRouter><Routes><Route path="*" element={<MemberAccountMenu name="Sam Example" initials="SE" membership="Adult" memberNumber="M0042" club={{ id: "c0" }} memberId="me" {...actions} {...props} />} /></Routes></MemoryRouter>);
+  render(<MemoryRouter><Routes><Route path="*" element={<MemberAccountMenu name="Sam Example" membership="Adult" memberNumber="M0042" club={{ id: "c0" }} memberId="me" {...actions} {...props} />} /></Routes></MemoryRouter>);
   const asked = state.asked;
   fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
   return { asked, sheet: within(screen.getByRole("dialog", { name: "Sam Example" })) };
@@ -44,13 +44,18 @@ describe("The menu under your picture", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("shows an uploaded picture in the top bar and in the menu, and the initials when it cannot load", () => {
+  it("shows an uploaded picture in the top bar and in the menu, and a person when it cannot load", () => {
     open({ avatarUrl: "https://example.test/me.jpg" });
     const pictures = document.querySelectorAll('img[src="https://example.test/me.jpg"]');
     expect(pictures).toHaveLength(2);
-    expect(screen.queryByText("SE")).toBeNull();
+    expect(document.querySelector("[data-person]")).toBeNull();
     pictures.forEach((picture) => fireEvent.error(picture));
-    expect(screen.getAllByText("SE")).toHaveLength(2);
+    expect(document.querySelectorAll("[data-person=man]")).toHaveLength(2);
+  });
+
+  it.each([["Female", "woman"], ["male", "man"], [null, "man"], ["", "man"]])("draws a person without a picture by the gender in the record: %s", (gender, person) => {
+    open({ gender });
+    expect(document.querySelectorAll(`[data-person=${person}]`)).toHaveLength(2);
   });
 
   it("opens the profile and closes itself", () => {

@@ -1192,7 +1192,7 @@ body:has(.admin-contrast) [role="dialog"] {
 /* The booking form: only its middle scrolls, the title and the buttons stay. */
 .member-pilot-book { display: flex; flex-direction: column; flex: 0 1 auto !important; min-height: 0; }
 .member-pilot-invites:has(> .member-pilot-book) { max-height: 92dvh; }
-/* The bar that shows your lights are on lies over every page: it would cover this window's title and cross. */
+/* An association keeps the bar for your lights over every page: it would cover this window's title and cross. */
 body:has(.member-pilot-invites > .member-pilot-book) .live-session-banner { display: none; }
 .member-pilot-book-body { display: grid; gap: 22px; min-height: 0; padding: 20px 18px; overflow-y: auto; overscroll-behavior: contain; line-height: 1.4; }
 .member-pilot-book-body:focus { outline: 0; }
@@ -1575,6 +1575,32 @@ html:has(.member-pilot-home, .member-pilot-bookings), body:has(.member-pilot-hom
 .member-pilot-door-list [data-device-control] > span { font-size: 13px; text-align: left; }
 .member-pilot-door-list .member-device-name { display: none; }
 .member-pilot-doors .member-device-push.ring-4 { box-shadow: var(--tw-ring-shadow); }
+
+/* The card of a game that is about to start or is on, first on Home and Courts. */
+.member-pilot-play-place:empty { display: none; }
+.member-pilot-day > .member-pilot-play-place { max-width: 1080px; margin: 0 auto; }
+.member-pilot-play { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 12px 14px; margin: 0 0 8px; padding: 14px; color: hsl(var(--member-pilot-navy)); background: hsl(var(--member-pilot-ivory)); border-radius: 12px; }
+.member-pilot-play-lamp { width: 44px; height: 44px; padding: 10px; background: hsl(var(--member-pilot-navy) / .1); border-radius: 50%; }
+.member-pilot-play.is-on .member-pilot-play-lamp { color: hsl(45 100% 12%); background: hsl(47 100% 72%); }
+.member-pilot-play h2 { margin: 0; font-size: 1.25rem; font-weight: 700; line-height: 1.2; }
+.member-pilot-play:not(.is-on) h2 { padding-right: 34px; }
+.member-pilot-play p { margin: 3px 0 0; font-size: 1rem; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.member-pilot-play p span { display: block; }
+.member-pilot-play-acts { display: flex; flex-wrap: wrap; grid-column: 1 / -1; gap: 8px; }
+.member-pilot-play-acts button { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 4px 12px; border: 1.5px solid hsl(var(--member-pilot-navy) / .4); border-radius: 8px; font-size: 1rem; font-weight: 600; }
+.member-pilot-play-acts .is-yes { color: hsl(var(--member-pilot-ivory)); background: hsl(var(--member-pilot-navy)); border-color: transparent; }
+.member-pilot-play-acts button:disabled { opacity: .6; }
+.member-pilot-play-acts svg { width: 19px; height: 19px; }
+.member-pilot-play-hide { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 44px; height: 44px; }
+.member-pilot-play-hide svg { width: 20px; height: 20px; }
+@media (max-width: 767px) { .member-pilot-play-acts .is-door { flex-basis: 100%; } }
+@media (min-width: 768px) {
+  .member-pilot-play { grid-template-columns: auto 1fr auto; align-items: center; padding: 14px 18px; }
+  .member-pilot-play-acts { grid-column: auto; }
+  .member-pilot-play-acts button { flex: none; padding: 4px 20px; }
+  .member-pilot-play:not(.is-on) .member-pilot-play-acts { margin-right: 36px; }
+  .member-pilot-play p span { display: inline; margin-right: 18px; }
+}
 
 /* A <HomeNotice>: one title, one line of detail, two buttons at most and a cross to hide it. */
 .member-pilot-nudge {

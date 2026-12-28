@@ -88,7 +88,7 @@ function WorkspaceRows() {
 type Club = NonNullable<Parameters<typeof useAccountAmounts>[0]["club"]> & { id?: string };
 
 /** Mounted only while the menu is open, so a closed menu asks the server nothing. */
-function MenuContent({ club, memberId, withTheme, onProfile, onRefresh, onSignOut }: Omit<MenuProps, "name" | "initials" | "avatarUrl" | "membership" | "memberNumber">) {
+function MenuContent({ club, memberId, withTheme, onProfile, onRefresh, onSignOut }: Omit<MenuProps, "name" | "gender" | "avatarUrl" | "membership" | "memberNumber">) {
   const { honestyBarEnabled, hasAnyAdminAccess, isAssociation } = useSidebarFlags();
   const { fees } = accountLines(useAccountAmounts({ clubId: club?.id, memberId, club, barEnabled: honestyBarEnabled }));
   return <>
@@ -110,7 +110,7 @@ function MemberPurse({ club, memberId }: Pick<MenuProps, "club" | "memberId">) {
 
 interface MenuProps {
   name: string;
-  initials: string;
+  gender?: string | null;
   avatarUrl?: string | null;
   /** Leave out when the menu is for another member of the family: only your own is known here. */
   membership?: string | null;
@@ -124,10 +124,10 @@ interface MenuProps {
   onSignOut: () => void;
 }
 
-export function MemberAccountMenu({ name, initials, avatarUrl, membership, memberNumber, ...rest }: MenuProps) {
+export function MemberAccountMenu({ name, gender = null, avatarUrl, membership, memberNumber, ...rest }: MenuProps) {
   return (
-    <AccountSheet name={name} membership={membership} memberNumber={memberNumber} avatar={<PlayerAvatar initials={initials} avatarUrl={avatarUrl} />}
-      trigger={<button type="button" aria-label="Account menu"><PlayerAvatar initials={initials} avatarUrl={avatarUrl} size="sm" /></button>}
+    <AccountSheet name={name} membership={membership} memberNumber={memberNumber} avatar={<PlayerAvatar gender={gender} avatarUrl={avatarUrl} />}
+      trigger={<button type="button" aria-label="Account menu"><PlayerAvatar gender={gender} avatarUrl={avatarUrl} size="sm" /></button>}
       purse={rest.memberId && <MemberPurse club={rest.club} memberId={rest.memberId} />}>
       <MenuContent {...rest} />
     </AccountSheet>

@@ -43,7 +43,7 @@ import { isSlotInProgress, lightFeePerSlot as lightFeeAmountPerSlot } from "@/li
 import { useMemberBookingRules } from "@/hooks/use-booking-category-rules";
 import { canWatchSlot, dayFromSearch, watchForBooking, type SlotWatch } from "@/lib/bookings/slot-watch";
 import { bookingActivityKind, bookingLightFeePayer, eventSettingsForBooking, newBookingPartnerDefaults, bookingLightSplitForPartner } from "@/lib/bookings/booking-presentation";
-import { isGameOn } from "@/lib/bookings/end-game";
+import { isGameOn, isGameOver } from "@/lib/bookings/end-game";
 import { lateCancelRule } from "@/lib/peak-cancel-rules";
 import { bookingGridLabel, courtDay, isClosed } from "@/lib/bookings/court-day";
 import { MemberBookingSheet, type BookingDraft } from "@/components/MemberBookingSheet";
@@ -2075,7 +2075,8 @@ export default function Bookings() {
   const longerTaken = !bookingDialog || courtDays.find((c) => c.courtId === bookingDialog.courtId)?.free.some((f) => f.start === bookingStart + slotMinutes)
     ? undefined : dynamicTimeSlots.some((slot) => timeToMinutes(slot) === bookingStart + slotMinutes) ? "next slot taken" : "last slot of the day";
   const clashing = bookingDialog && bookingMemberId ? courtDays.flatMap((c) => c.taken).find(({ start, end, booking }) =>
-    start < bookingStart + bookingDialog.duration && end > bookingStart && booking.id !== moveSource?.id && playsIn(booking, bookingMemberId)) : undefined;
+    start < bookingStart + bookingDialog.duration && end > bookingStart && booking.id !== moveSource?.id && playsIn(booking, bookingMemberId)
+    && !(bookingSlotInProgress && isGameOver(format(selectedDate, "yyyy-MM-dd"), booking))) : undefined;
   const bookingClash = clashing && `${bookFor ? `${bookFor.name} already plays` : "You already play"} on ${getCourtName(Number(clashing.booking.court_id))} at ${String(clashing.booking.start_time).slice(0, 5)}.`;
 
   // A tap on the grid: a booking opens its details, a free time the booking form.

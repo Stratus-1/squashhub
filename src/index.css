@@ -311,6 +311,9 @@
   .bottom-nav-safe {
     padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
   }
+  /* With a footer below the page, the footer keeps the room for the bottom bar. Kept twice, it is a hole in the page. */
+  body:has(.site-footer) .bottom-nav-safe { padding-bottom: 1rem; }
+  body:has(nav[aria-label="Primary shortcuts"]) .site-footer { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)); }
 
   /* QR controls must sit above the member navigation when it is present. */
   body:has(nav[aria-label="Primary shortcuts"]) .public-tournament-bar {

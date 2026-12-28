@@ -46,7 +46,7 @@ export type StageBooking = {
   club_member_id?: string | null; opponent_member_id?: string | null; player_name?: string | null; opponent_name?: string | null;
   is_blocked?: boolean | null; block_reason?: string | null;
 };
-type CourtState = "checking" | "free" | "taken" | "own" | "closed";
+type CourtState = "checking" | "free" | "taken" | "own" | "closed" | "ended";
 
 const covers = (booking: StageBooking, time: string, slotMinutes: number) =>
   toMin(booking.start_time) < toMin(time) + slotMinutes && toMin(booking.end_time) > toMin(time);
@@ -59,7 +59,7 @@ const isOwnBooking = (booking: StageBooking, memberId?: string | null) =>
 function StageCourtArt({ courtName, state, pose }: { courtName: string; state: CourtState; pose: number }) {
   const number = courtName.match(/\d+/)?.[0] || courtName.trim().slice(0, 1).toUpperCase();
   return (
-    <svg className={cn("member-pilot-court-art", state !== "free" && state !== "own" && "is-occupied")} viewBox="0 13 176 121" preserveAspectRatio="xMidYMid slice" aria-hidden>
+    <svg className={cn("member-pilot-court-art", state !== "free" && state !== "own" && state !== "ended" && "is-occupied")} viewBox="0 13 176 121" preserveAspectRatio="xMidYMid slice" aria-hidden>
       <path className="court-roof" d="M0 0H176L128 24H48z" />
       <path className="court-lamp" d="M58 13H80L82 20H64zM96 13H118L112 20H94z" />
       <path className="court-left" d="M0 0L48 24V92L0 150z" />
@@ -93,7 +93,9 @@ export function MemberCourtStage({ club, clubId, beforeCourts, memberId }: { clu
   const { data: bookings = [], isLoading: bookingsLoading } = useBookings(days[dayOffset], clubId);
   // The days beside the chosen one, so their times are filled in before you slide to them. Today is for Play now.
   const today = useBookings(days[0], clubId).data;
-  const ownToday = (today || []).filter((booking) => isOwnBooking(booking, memberId) && toMin(booking.end_time) > southernAfricaMinutes())
+  // A game ended early still counts until its time has passed: the member sees the court is empty now.
+  const nowSlot = slotStarts(club).filter((time) => toMin(time) <= southernAfricaMinutes()).pop();
+  const ownToday = (today || []).filter((booking) => isOwnBooking(booking, memberId) && (toMin(booking.end_time) > southernAfricaMinutes() || (!!nowSlot && covers(booking, nowSlot, slotLength(club)))))
     .sort((a, b) => toMin(a.start_time) - toMin(b.start_time))[0];
   const before = useBookings(days[Math.max(0, dayOffset - 1)], clubId).data;
   const after = useBookings(days[Math.min(DAYS - 1, dayOffset + 1)], clubId).data;
@@ -160,6 +162,8 @@ export function MemberCourtStageView({
   const dateQuery = `date=${dateStr}`;
   const loading = courtsLoading || bookingsLoading;
   const bookingsOn = (day: number) => (day === dayOffset ? (bookingsLoading ? undefined : bookings) : otherDays[day]);
+  // A game ended early leaves an empty court. The rest of its time can't be booked again: it still fills the first part.
+  const isOver = (booking: StageBooking) => toMin(booking.end_time) <= nowMinutes;
   const bookingAt = (courtId: number, time: string, list: StageBooking[] = bookings) => bookingsForGridRow(list, courtId, time, slotMinutes)[0];
   const isOwn = (booking: StageBooking) => isOwnBooking(booking, memberId);
 
@@ -173,11 +177,11 @@ export function MemberCourtStageView({
 
   const dayName = (day: number) => (day === 0 ? "Today" : day === 1 ? "Tomorrow" : format(addDays(new Date(), day), "EEEE d MMMM"));
   const freeCount = ended ? 0 : courts.filter((court) => !bookingAt(court.id, selected)).length;
-  const ownCourt = courts.find((court) => { const booking = bookingAt(court.id, selected); return booking && isOwn(booking); });
+  const ownCourt = courts.find((court) => { const booking = bookingAt(court.id, selected); return booking && isOwn(booking) && !(isNow && isOver(booking)); });
   const count = loading ? "Checking courts…" : ended ? "No more times today" : ownCourt ? `You’re on ${ownCourt.name}` : freeCount ? `${freeCount} ${freeCount === 1 ? "court" : "courts"} free` : "All taken";
 
   const today = bookingsOn(0);
-  const playNowCourt = !!nowSlot && !!today && !today.some((booking) => isOwn(booking) && covers(booking, nowSlot, slotMinutes))
+  const playNowCourt = !!nowSlot && !!today && !today.some((booking) => isOwn(booking) && !isOver(booking) && covers(booking, nowSlot, slotMinutes))
     && courts.find((court) => !bookingAt(court.id, nowSlot, today));
 
   // Always the newest version, so the strip's days needn't be drawn again for each slide.
@@ -275,9 +279,10 @@ export function MemberCourtStageView({
         <div className="member-pilot-courts">
           {courts.map((court, index) => {
             const booking = loading ? null : bookingAt(court.id, selected);
-            const state: CourtState = loading ? "checking" : !booking ? (ended ? "taken" : "free") : booking.is_blocked ? "closed" : isOwn(booking) ? "own" : "taken";
+            const state: CourtState = loading ? "checking" : !booking ? (ended ? "taken" : "free") : booking.is_blocked ? "closed" : isNow && isOver(booking) ? "ended" : isOwn(booking) ? "own" : "taken";
             const other = booking && (booking.club_member_id === memberId ? booking.opponent_name : booking.player_name);
             const names = state === "checking" ? "…" : state === "free" ? "Free"
+              : state === "ended" ? "Game ended"
               : state === "closed" ? ["Closed", booking.block_reason].filter(Boolean).join(", ")
               : state === "own" ? ["You", other].filter(Boolean).join(" and ")
               : booking ? [booking.player_name, booking.opponent_name].filter(Boolean).join(" and ") || "Booked" : "Ended";

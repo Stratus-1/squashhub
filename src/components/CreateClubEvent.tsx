@@ -105,11 +105,12 @@ function reportBookingFailures(
   const description = [...lines, fix].join("\n");
 
   if (allFailed) {
-    toast.error("No court bookings could be made", { description, duration: 30000 });
+    toast.error("No court bookings could be made", { description, duration: 30000, closeButton: true });
   } else {
     toast.warning(`${failures.length} of ${total} court slots could not be booked`, {
       description,
       duration: 30000,
+      closeButton: true,
     });
   }
 }

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { CapabilityRoute } from "@/components/CapabilityRoute";
 import { Toaster } from "@/components/ui/toaster";
-import { Toaster as Sonner } from "@/components/ui/sonner";
+import { Messages } from "@/components/Messages";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider, MutationCache } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -749,14 +749,6 @@ function AppRoutes() {
       
     </div>
   );
-}
-
-/** Short messages such as "Court booked!": for clubs in the member look, just above the bottom bar on a phone. */
-function Messages() {
-  const { data } = useMyClub();
-  return isRiversideMemberPilot(data?.club)
-    ? <Sonner className="toaster group member-pilot" position="bottom-center" mobileOffset={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 84px)" }} />
-    : <Sonner />;
 }
 
 const App = () => (

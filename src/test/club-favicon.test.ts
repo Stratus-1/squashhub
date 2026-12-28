@@ -41,7 +41,10 @@ it("gives nothing the colour of the club's own bar, and only then adds a style",
   expect(clubThemeCss(UITSIG, "https://x/logo.png?back=white")).toContain("{--member-pilot-logo-back:0 0% 100%;}");
 });
 
-it("never cuts the name under the icon in the middle of a word when it can drop \"Squash Club\"", () => {
-  expect(clubShortName("Uitsig Squash Club")).toBe("Uitsig");
+it("puts as much of the club's name under the icon as fits", () => {
+  expect(clubShortName("Uitsig Squash Club")).toBe("Uitsig Squash");
+  expect(clubShortName("Riverside Squash Club")).toBe("Riverside");
+  expect(clubShortName("Highveld Sports Club")).toBe("Highveld");
   expect(clubShortName("Riverside")).toBe("Riverside");
+  expect(clubShortName("Constantiaberg")).toBe("Constantiaberg");
 });

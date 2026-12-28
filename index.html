@@ -18,14 +18,16 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
     <!-- PWA -->
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <!-- No application-name or apple-mobile-web-app-title here: an iPhone keeps the first name it finds, so every
-         club's app was called SquashHub. The name comes from the manifest, and from src/lib/dynamic-manifest.ts. -->
+    <!-- Never write a manifest link, application-name or apple-mobile-web-app-title in this page. An iPhone fetches
+         the first manifest it sees and keeps that name, so every club's app was called SquashHub. -->
     <script>
-      /* Point the manifest at the club-specific one BEFORE the browser parses
-         the rest of the document, so an install started immediately on load
-         captures the club name instead of the generic "SquashHub". */
+      /* Add the manifest, the club's own on a club's address, BEFORE the browser
+         parses the rest of the document, so an install started immediately on
+         load captures the club name instead of the generic "SquashHub". */
       (function () {
+        var link = document.createElement("link");
+        link.rel = "manifest";
+        link.href = "/manifest.webmanifest";
         try {
           var host = location.hostname.toLowerCase();
           var roots = ["squashhub.co.za", "squashhub.app"];
@@ -40,10 +42,11 @@
           }
           if (!sub && q) sub = q.toLowerCase().trim();
           if (!sub || sub === "www" || !/^[a-z0-9][a-z0-9-]{1,31}$/.test(sub)) return;
-          var link = document.querySelector('link[rel="manifest"]');
-          if (link) link.setAttribute("href", "/club-manifests/" + sub + ".webmanifest");
+          link.href = "/club-manifests/" + sub + ".webmanifest";
         } catch (e) {
           /* keep the default manifest */
+        } finally {
+          document.head.appendChild(link);
         }
       })();
     </script>

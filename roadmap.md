@@ -852,3 +852,5 @@
 
 - [x] Verify PR #32 weekly event Home rule (28 Dec 2026): GitHub riverside-ui excludes event court rows and ComingUp includes confirmed occurrence invitations only. Current main still groups one event court per date, matching the screenshot; PR not released. No app changes requested.
 - [x] Casey Daniels (CSIR): changed CSI0125 to next available club number 6001 on owner request; verified unique and audited. Pretoria Boys High School number PBHS20011 unchanged.
+
+- [ ] All-club release (Willem, 28 Dec 2026): integrate outstanding reviewed PRs into main, preserve main fixes, verify and publish; refresh riverside-ui without overwriting work.

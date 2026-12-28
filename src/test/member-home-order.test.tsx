@@ -7,12 +7,13 @@ import { homeSections } from "@/components/MemberHomeOrder";
 import { HomeNotice } from "@/components/MemberHomeNotices";
 import { RiversideMemberHome, RiversideMemberHomeLive } from "@/components/RiversideMemberHome";
 import type { MemberHomeData } from "@/hooks/use-member-home";
+import { southernAfricaToday } from "@/lib/member-pilot";
 import { EMPTY_PREFS, type MenuPrefs } from "@/lib/menu-order";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
-const all = ["courts", "agenda", "club", "account"] as const;
+const all = ["courts", "playing", "agenda", "club", "account"] as const;
 const prefs = (sections: string[], hidden: string[] = []): MenuPrefs => ({ groups: { sections }, hidden });
-const data = { clubId: "c", memberId: "me", matchInfo: undefined, partnerBookings: [], invitations: [], openEvents: [], openTournaments: [], invitedTournaments: [], league: { weeks: [] } } as unknown as MemberHomeData;
+const data = { clubId: "c", memberId: "me", matchInfo: undefined, partnerBookings: [], invitations: [], openEvents: [], openTournaments: [], enteredTournaments: [], finishedTournaments: [], clubTournaments: [], invitedTournaments: [], league: { weeks: [] } } as unknown as MemberHomeData;
 const onOrder = vi.fn();
 vi.mock("@/contexts/MemberContext", () => ({ useMemberContext: () => ({ linkedMembers: [{ id: "me" }, { id: "child" }] }) }));
 vi.mock("@/hooks/use-member-access-gate", () => ({ useMemberAccessGate: () => ({ suspended: false, blocks: [] }) }));
@@ -25,7 +26,7 @@ const home = (order: MenuPrefs = EMPTY_PREFS, bookingsEnabled = true) => (
       notices={<HomeNotice id="n" priority={1} title="Notice" />} moreNotices={<p>More prompts</p>} accountSlot={<p>Balance</p>} courtSlot={(before) => <section aria-label="Court bookings">{before}<h2>Courts</h2></section>} />
   </MemoryRouter></QueryClientProvider>
 );
-const parts = () => screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent).filter((name) => ["Courts", "Coming up for you", "At the club", "Account"].includes(name!));
+const parts = () => screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent).filter((name) => ["Courts", "You’re playing in", "Coming up for you", "At the club", "Account"].includes(name!));
 const rows = () => screen.getAllByRole("listitem").map((row) => row.querySelector("strong")!.textContent);
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
@@ -94,6 +95,25 @@ describe("The order of the member Home", () => {
     press("Done");
     // The courts are switched off at this club, and stay hidden for if they come back.
     expect(onOrder).toHaveBeenCalledWith(prefs(["agenda", "club", "account"], ["courts", "agenda"]));
+  });
+
+  it("has You're playing in under the courts, also for who moved things before it was there, and only while they play in something", () => {
+    const fixtures = [{ id: "f", fixture_date: southernAfricaToday(), home_team_code: "A", away_team_code: "B", division: "Men 3", association_id: "nr" }];
+    const playing = { ready: true, field: new Map(), live: [], leagues: new Map(), liveFixtures: new Set<string>() };
+    const show = (order: MenuPrefs, games = fixtures) => <QueryClientProvider client={new QueryClient()}><MemoryRouter>
+      <RiversideMemberHome club={{}} clubId="c" memberId="me" bookingsEnabled bookings={[]} fixtures={games} data={{ ...data, playing }} order={order} onOrder={onOrder} accountSlot={<p>Balance</p>} courtSlot={() => <h2>Courts</h2>} />
+    </MemoryRouter></QueryClientProvider>;
+    const { rerender } = render(show(prefs(["account", "courts", "agenda", "club"])));
+    expect(parts()).toEqual(["Account", "Courts", "You’re playing in", "Coming up for you", "At the club"]);
+    expect(screen.getAllByText("A vs B")).toHaveLength(1);
+    // Hidden: the game goes back to Coming up for you, so nothing gets lost.
+    rerender(show(prefs([], ["playing"])));
+    expect(parts()).toEqual(["Courts", "Coming up for you", "At the club", "Account"]);
+    expect(screen.getAllByText("A vs B")).toHaveLength(1);
+    rerender(show(EMPTY_PREFS, []));
+    expect(parts()).toEqual(["Courts", "Coming up for you", "At the club", "Account"]);
+    press("Change home order");
+    expect(rows()[1]).toBe("You’re playing in");
   });
 
   it.each([["me", true], ["child", true], ["someone an administrator looks at", false]])("uses your order on the Home of %s: %s", (memberId, yours) => {

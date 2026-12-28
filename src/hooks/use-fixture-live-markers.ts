@@ -29,6 +29,8 @@ export function useFixtureLiveMarkers(fixtureIds: string[]) {
     }
     let cancelled = false;
     const refresh = async () => {
+      // Nobody is looking: ask again when the page comes back.
+      if (document.visibilityState === "hidden") return;
       const { data } = await (supabase as any)
         .from("league_marker_locks")
         .select("fixture_id, position, user_id, user_name, heartbeat_at")
@@ -42,6 +44,7 @@ export function useFixtureLiveMarkers(fixtureIds: string[]) {
     // always see the LIVE button within ~20s of a marker starting, even
     // if no realtime event ever arrived.
     const pollId = setInterval(refresh, 20_000);
+    document.addEventListener("visibilitychange", refresh);
     const ch = supabase
       .channel(`fixtures-live-markers:${idsKey.slice(0, 60)}`)
       .on(
@@ -53,7 +56,7 @@ export function useFixtureLiveMarkers(fixtureIds: string[]) {
         }
       )
       .subscribe();
-    return () => { cancelled = true; clearInterval(pollId); supabase.removeChannel(ch); };
+    return () => { cancelled = true; clearInterval(pollId); document.removeEventListener("visibilitychange", refresh); supabase.removeChannel(ch); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idsKey]);
 

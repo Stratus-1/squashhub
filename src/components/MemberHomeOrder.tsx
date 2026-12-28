@@ -8,6 +8,7 @@ import { applyOrder, visibleOnly, type MenuPrefs } from "@/lib/menu-order";
 /** The parts of the member Home, in the order everyone starts with. A new part goes in this list, where it should first show. */
 export const HOME_SECTIONS = [
   { id: "courts", name: "Court bookings", about: "Free courts, by time" },
+  { id: "playing", name: "You’re playing in", about: "Tournaments and league, from 2 weeks before" },
   { id: "agenda", name: "Coming up for you", about: "Your games and events" },
   { id: "club", name: "At the club", about: "Events you can join" },
   { id: "account", name: "Account", about: "Your balance and lights" },

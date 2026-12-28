@@ -15,7 +15,7 @@ const champ = (over: Partial<OpenHomeTournament>): OpenHomeTournament => ({
   registration_mode: "open", registration_opens_at: null, registration_closes_at: "2027-01-08T10:00:00Z", ...over,
 });
 const home = (over: Partial<MemberHomeData> = {}): MemberHomeData => ({
-  clubId: "club", memberId: "me", partnerBookings: [], matchInfo: undefined, invitations: [], openEvents: [], openTournaments: [], enteredTournaments: [],
+  clubId: "club", memberId: "me", partnerBookings: [], matchInfo: undefined, invitations: [], openEvents: [], openTournaments: [], enteredTournaments: [], finishedTournaments: [],
   invitedTournaments: [], loading: false, failed: false, league: { weeks: [] }, ...over,
 });
 const show = (ui: React.ReactNode) => render(<MemoryRouter>{ui}</MemoryRouter>);

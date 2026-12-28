@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { MemberHomeData } from "@/hooks/use-member-home";
 
-const data = { clubId: "c", memberId: "me", matchInfo: undefined, invitations: [], openEvents: [], openTournaments: [], enteredTournaments: [], invitedTournaments: [], league: { weeks: [] },
+const data = { clubId: "c", memberId: "me", matchInfo: undefined, invitations: [], openEvents: [], openTournaments: [], enteredTournaments: [], finishedTournaments: [], clubTournaments: [], invitedTournaments: [], league: { weeks: [] },
   partnerBookings: [
     { id: "over", date: "2026-12-23", start_time: "16:00:00", end_time: "16:30:00", court_name: "Court 1", booked_by_partner: true },
     { id: "busy", date: "2026-12-23", start_time: "17:00:00", end_time: "18:00:00", court_name: "Court 2", booked_by_partner: true },

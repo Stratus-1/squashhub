@@ -7330,3 +7330,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - The Log mixed real entry insertion order with accepted invitations (all provisional rows had the same order), ignoring `answers.seedOrder` from Pick / Allocate players.
 - Display-only projection now applies the saved category/unit ranking to entered players before fixtures exist, including provisional registrations and folded doubles teams. Unranked entrants follow the ranked ones; existing pool placement remains authoritative. Categories with fixtures retain their original standings and seed handling; no draw, entry or result writes.
 - Verified the actual CSIR 2027 Club Champs Log in all three categories and at phone width against saved positions. 23 focused ranking/Swiss display tests pass; platform build OK. Physical Android not tested; PWA Log change collected for the day-end Daniel handover.
+
+## 28 Dec 2026 — PR #34: Home day rollover and ended partner bookings
+- Reviewed Ryno's PR #34 (`ui/home-day` → `riverside-ui`, 3 files: `src/components/RiversideMemberHome.tsx`, `src/components/AGENTS.md`, `src/test/member-home-day.test.tsx`). Display only on club member Home; associations, bookings, payments, permissions and database unchanged.
+- `RiversideMemberHomeLive` now checks the clock every minute and on app reopening (`useAppOpening`), drops ended bookings (including partner-booked games and midnight-ending games) and past league fixtures from Coming up for you, and keys `MemberCourtStage` by date so Today moves to the new day overnight.
+- Verified with 24 focused tests (`member-home-day`, `member-home-lists`, `member-home-order`) and build OK. Applied to `main` for all-club release and collected for Daniel's end-of-day Android Slack handover.

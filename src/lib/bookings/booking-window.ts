@@ -1,3 +1,5 @@
+import { addDays, differenceInCalendarDays, startOfDay } from "date-fns";
+
 /** How many days (today included) members can see and book on the court booking screen. */
 export const DEFAULT_BOOKING_DAYS_AHEAD = 7;
 export const MIN_BOOKING_DAYS_AHEAD = 1;
@@ -15,4 +17,10 @@ export function isWithinBookingWindow(day: Date, today: Date, daysAhead: number)
   const t = new Date(today); t.setHours(0, 0, 0, 0);
   const diff = Math.round((d.getTime() - t.getTime()) / 86_400_000);
   return diff >= 0 && diff <= daysAhead - 1;
+}
+
+/** The date from which a member may book this day, or null when it is open already. */
+export function bookingOpensOn(day: Date, today: Date, daysAhead: number): Date | null {
+  const opens = addDays(startOfDay(day), 1 - daysAhead);
+  return differenceInCalendarDays(opens, today) > 0 ? opens : null;
 }

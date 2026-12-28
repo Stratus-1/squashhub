@@ -203,3 +203,9 @@ Sent via Willem's Slack to #squashhub-player-android-public, Slack ok=true, mess
 - **Android check needed:** `mobile_booking_assert_ready` still has its own overlap check ("You already have a booking that overlaps this time") and was NOT changed. A member who ends a game on the web cannot rebook the running time from the Player app until the original time passes. Decide with Willem whether the server check should follow the web rule; no native code change is needed either way.
 - **Web only, no Android work:** "Court N is free until HH:MM. You pay only for the lights you use." above Play now; "Customize Home" (was "Change home order") with a Simple courts choice saved in the existing menu preferences; monthly card payment prompt as one Home notice row.
 - **Not tested:** native app; rebooking after End game on a real court; Play now line and monthly row with live data.
+
+## 22. HELD for next consolidated batch — PR #47 (migration 0810), 28 December
+- **Rest of an ended game (web/PWA, all clubs that book in SquashHub):** once an ordinary game is ended early, Courts and Home show that court free again and anyone can book from the minute it stopped to the end of that time (a booking with an off-grid start, e.g. 20:52–21:30). The played minutes stay with the ended game; it is never merged.
+- **Live database (0810):** at clubs without back-to-back bookings, a booking that starts between two of the club's times is the same slot as the game before it; the slot after still counts. No other rule changed.
+- **Android check needed:** the Player app and the QR court board still show that time as taken, and `mobile_booking_assert_ready` is unchanged. Bookings with an off-grid start now exist: check that lists, cards and the court grid draw them correctly.
+- **Not tested:** native app; real court, lights or door with a booking that starts partway through a time.

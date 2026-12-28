@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { clubBooksThroughGobook } from "@/lib/bookings/gobook-change";
+import { isGameOver } from "@/lib/bookings/end-game";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMemberContext } from "@/contexts/MemberContext";
@@ -371,6 +372,7 @@ export function useCreateBooking() {
 
         const existingMerge = (adjacent || []).find((b: any) =>
           (b.end_time === startTime || b.start_time === endTime) && sameOpponent(b)
+          && !isGameOver(date, b) // a game that was played stays as it was
         );
 
         if (existingMerge) {

@@ -7,7 +7,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { useMemberContext } from "@/contexts/MemberContext";
 import { useMemberBookingRules } from "@/hooks/use-booking-category-rules";
 import { useBookings } from "@/hooks/use-data";
+import { useMinute } from "@/hooks/use-minute";
 import { bookingsForGridRow } from "@/lib/booking-grid";
+import { hasLeftCourt } from "@/lib/bookings/end-game";
 import { memberLightFeePerHour } from "@/lib/bookings/category-rules";
 import { clubSlotStarts, isPeakSlot, toHHMM, toMin } from "@/lib/peak-hours";
 import { southernAfricaMinutes } from "@/lib/member-pilot";
@@ -88,6 +90,7 @@ function StageCourtArt({ courtName, state, pose }: { courtName: string; state: C
 }
 
 export function MemberCourtStage({ club, clubId, beforeCourts, memberId, simple }: { club: any; clubId: string; beforeCourts?: ReactNode; memberId?: string | null; simple?: boolean }) {
+  useMinute();
   // Until the member picks a day, show today: at their own booking if they still play, else this evening. Tomorrow once today has no times left.
   const [pickedDay, setDayOffset] = useState<number | null>(null);
   const days = useMemo(() => Array.from({ length: DAYS }, (_, day) => format(addDays(new Date(), day), "yyyy-MM-dd")), []);
@@ -143,7 +146,7 @@ function PaysOnlyLights({ club, memberId, time }: Pick<Parameters<typeof MemberC
 }
 
 export function MemberCourtStageView({
-  club, courts, bookings, otherDays = {}, courtsLoading = false, bookingsLoading = false, dayOffset, onDayOffsetChange, beforeCourts, memberId, startAt, simple = false,
+  club, courts, bookings: dayBookings, otherDays = {}, courtsLoading = false, bookingsLoading = false, dayOffset, onDayOffsetChange, beforeCourts, memberId, startAt, simple = false,
 }: {
   club: any;
   courts: Court[];
@@ -170,13 +173,19 @@ export function MemberCourtStageView({
   const todaySlots = useMemo(() => slots.slice(slots.length - slotsLeft), [slots, slotsLeft]);
   const timesOn = (day: number) => (day === 0 ? todaySlots : slots);
   const nowSlot = todaySlots.find((time) => toMin(time) <= nowMinutes) || null;
+  // A game that was ended leaves its court free for the rest of its time, except where bookings are kept in another system.
+  const booksElsewhere = !!club?.uses_gobook || (!!club?.external_booking_provider && club.external_booking_provider !== "none");
+  const bookings = useMemo(() => (dayOffset || booksElsewhere ? dayBookings : dayBookings.filter((booking) => !hasLeftCourt(booking, nowMinutes))),
+    [dayBookings, dayOffset, booksElsewhere, nowMinutes]);
+  const todayList = otherDays[0], todayBookings = useMemo(() => (booksElsewhere ? todayList : todayList?.filter((booking) => !hasLeftCourt(booking, nowMinutes))),
+    [todayList, booksElsewhere, nowMinutes]);
 
   const date = addDays(new Date(), dayOffset);
   const dateStr = format(date, "yyyy-MM-dd");
   const dateQuery = `date=${dateStr}`;
   const loading = courtsLoading || bookingsLoading;
-  const bookingsOn = (day: number) => (day === dayOffset ? (bookingsLoading ? undefined : bookings) : otherDays[day]);
-  // A game ended early leaves an empty court. The rest of its time can't be booked again: it still fills the first part.
+  const bookingsOn = (day: number) => (day === dayOffset ? (bookingsLoading ? undefined : bookings) : day === 0 ? todayBookings : otherDays[day]);
+  // What is left here ended early but can't be booked again: a tournament game, or a club that books elsewhere.
   const isOver = (booking: StageBooking) => toMin(booking.end_time) <= nowMinutes;
   const bookingAt = (courtId: number, time: string, list: StageBooking[] = bookings) => bookingsForGridRow(list, courtId, time, slotMinutes)[0];
   const isOwn = (booking: StageBooking) => isOwnBooking(booking, memberId);

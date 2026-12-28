@@ -7440,3 +7440,10 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
   cannot apply and the standard pairing stays; with 5 entrants Round 1 becomes 1v5, 2v4, 3 bye.
 - 13 new tests in `src/test/swiss-round-hints-draw.test.ts`; full suite 5,912 passed / 507 skipped; build OK.
 - No fixtures, results, bookings or round counts changed. Not published.
+
+## 28 Dec 2026 — PR #47: book the rest of a game that was ended (migration 0810)
+- Fault: after End game the court stayed closed until the next time, and Courts drew a cut-off "You" block.
+- Web: `courtDay(..., now)` and Home leave an ended ordinary game (`hasLeftCourt`) out of the time that is on; `FreeSlot.from` starts the new booking where the game stopped; `useCreateBooking` never merges into a game that is over; `minutesInto` reads the club's clock. GoBook/external clubs, tournament games, the QR board and the Player app still show the time as taken.
+- Database 0810 (applied live, identical to the PR file): `enforce_no_back_to_back_booking` treats a booking that starts between two club times as the same slot; verified one occurrence of the patched condition live beforehand, SECURITY DEFINER/search_path kept, 36 booking triggers on. `bookings_time_boundaries` does not exist live, so that part did nothing. Blocking clubs: Nelspruit, Meyerton, Durbanville (GoBook, unaffected on screen).
+- Also in the PR: the back-to-back check in the form uses the chosen length; manual admin lights are not offered on a past booking without a session.
+- Checks: 5 isolated database tests on a throwaway PostgreSQL; full suite and build recorded in roadmap. Not tried on a real court or with real lights.

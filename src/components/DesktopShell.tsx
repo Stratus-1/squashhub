@@ -40,7 +40,7 @@ export function DesktopShell({
   }
 
   if (isRiversideMemberPilot(clubData?.club)) {
-    const themeCss = clubThemeCss(clubData?.club?.id);
+    const themeCss = clubThemeCss(clubData?.club?.id, clubLogoUrl);
     return (
       <div className="member-pilot member-pilot-app">
         {themeCss && <style>{themeCss}</style>}

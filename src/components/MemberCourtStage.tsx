@@ -93,7 +93,9 @@ export function MemberCourtStage({ club, clubId, beforeCourts, memberId }: { clu
   const { data: bookings = [], isLoading: bookingsLoading } = useBookings(days[dayOffset], clubId);
   // The days beside the chosen one, so their times are filled in before you slide to them. Today is for Play now.
   const today = useBookings(days[0], clubId).data;
-  const ownToday = (today || []).filter((booking) => isOwnBooking(booking, memberId) && toMin(booking.end_time) > southernAfricaMinutes())
+  // A game ended early still counts until its time has passed: the member sees the court is empty now.
+  const nowSlot = slotStarts(club).filter((time) => toMin(time) <= southernAfricaMinutes()).pop();
+  const ownToday = (today || []).filter((booking) => isOwnBooking(booking, memberId) && (toMin(booking.end_time) > southernAfricaMinutes() || (!!nowSlot && covers(booking, nowSlot, slotLength(club)))))
     .sort((a, b) => toMin(a.start_time) - toMin(b.start_time))[0];
   const before = useBookings(days[Math.max(0, dayOffset - 1)], clubId).data;
   const after = useBookings(days[Math.min(DAYS - 1, dayOffset + 1)], clubId).data;

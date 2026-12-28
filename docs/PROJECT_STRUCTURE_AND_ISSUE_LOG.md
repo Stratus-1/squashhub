@@ -7320,3 +7320,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Moved the existing auto-entry choice below the player-selection board, before Save/Next, and named it “Auto-enter all those selected by admin”. Admin-only fields show the existing automatic-entry rule read-only.
 - Included the effective auto-entry choice in the saved/unsaved player-list signature, so changing only this choice enables Save players. Existing confirmation, fee and entrant-writing rules remain unchanged.
 - Verification: 24 auto-entry/player-save/management tests passed; signed-in CSIR desktop and phone showed the option below the board, and changing only the tick enabled Save players. Original tick restored; no live setup save. Existing admin Pull out action retained; 22 withdrawal/removal checks passed, no real withdrawal exercised.
+
+## 28 Dec 2026 — Auto-enter skipped players who were already invited
+- Cause: `step_sync_admin_entrants` entered a selected player only when he had no registration or a cancelled one; a player with an unanswered invitation only had his category updated, so ticking “Auto-enter all those selected by admin” after invitations went out entered nobody.
+- Fix (migration 0806): with auto-enter on, an unanswered invitation (`status = invited`, `confirmed_at` null) for a selected, placed player becomes an organiser entry; never marked paid, fee rules as for other organiser entries. Answered, paid, declined and withdrawn rows unchanged.
+- CSIR 2027 Club Champs: the 47 selected, placed, unanswered invitations were entered with an audit row (`auto_enter_selected_players`); 50 entered in total, 58 unselected invitations and one unplaced selected player left as they were; no fee, no notification.

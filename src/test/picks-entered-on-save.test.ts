@@ -28,3 +28,16 @@ describe("selected players are invitations until they confirm", () => {
     expect(notFound).toContain("IF NOT coalesce(p_confirm, true) THEN CONTINUE; END IF;");
   });
 });
+
+describe("auto-enter covers players already invited (migration 0806)", () => {
+  it("promotes an unanswered invitation to an organiser entry without marking it paid", async () => {
+    const { readFileSync } = await import("node:fs");
+    const sql = readFileSync("drizzle/migrations/0806_auto_enter_unanswered_invitations.sql", "utf8");
+    const branch = sql.slice(sql.indexOf("r.confirmed_at IS NULL"), sql.indexOf("ELSIF r.partner_member_id IS DISTINCT FROM v_legacy"));
+    expect(branch).toContain("coalesce(r.status,'')) = 'invited'");
+    expect(branch).toContain("confirmed_at = now(), confirmation_source = 'admin'");
+    expect(branch).toContain("registration_source = 'admin'");
+    expect(branch).toContain("WHEN p_fee_due THEN 'pending_payment' ELSE 'invited'");
+    expect(sql).toMatch(/ELSIF coalesce\(p_confirm, true\) AND r\.confirmed_at IS NULL/);
+  });
+});

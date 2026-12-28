@@ -5643,6 +5643,13 @@
       "when": 1798453418540,
       "tag": "0805_ensure_tournament_link_for_emails",
       "breakpoints": true
+    },
+    {
+      "idx": 806,
+      "version": "7",
+      "when": 1798457794617,
+      "tag": "0806_auto_enter_unanswered_invitations",
+      "breakpoints": true
     }
   ]
 }

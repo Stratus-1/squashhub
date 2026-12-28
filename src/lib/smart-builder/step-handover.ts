@@ -430,6 +430,12 @@ export type BetaLifecycle = {
 };
 
 /** Lifecycle is persisted on the tournament (tournaments.beta_lifecycle), not just this device. */
+/** As loadLifecycle, but a failed read throws: "could not read" must never be mistaken for "no Step-by-Step setup". */
+export async function loadLifecycleStrict(tournamentId: string): Promise<BetaLifecycle | null> {
+  const { data, error } = await fromExt("tournaments").select("beta_lifecycle").eq("id", tournamentId).maybeSingle();
+  if (error) throw error;
+  return ((data as any)?.beta_lifecycle as BetaLifecycle) ?? null;
+}
 export async function loadLifecycle(tournamentId: string): Promise<BetaLifecycle | null> {
   const { data } = await fromExt("tournaments").select("beta_lifecycle").eq("id", tournamentId).maybeSingle();
   return ((data as any)?.beta_lifecycle as BetaLifecycle) ?? null;

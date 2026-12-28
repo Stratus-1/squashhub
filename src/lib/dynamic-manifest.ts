@@ -17,8 +17,10 @@
  *    file, still installable, but a distinct manifest URL per tenant);
  *  - the iOS home-screen label (`apple-mobile-web-app-title`), which iOS
  *    reads from the document, not the manifest;
- *  - the document title.
+ *  - the document title;
+ *  - the icon of the browser tab (`club-favicon.ts`), never the icons in the manifest.
  */
+import { applyClubFavicon } from "@/lib/club-favicon";
 import { getClubSubdomain } from "@/lib/subdomain";
 import { getPublicClubBySubdomain } from "@/lib/public-clubs";
 
@@ -82,6 +84,7 @@ export async function applyDynamicManifest(): Promise<void> {
     // iOS reads its home-screen label from the document, not the manifest.
     setAppleTitle(clubName.length > 12 ? clubName.slice(0, 12).trim() : clubName);
     document.title = clubName;
+    await applyClubFavicon(club!);
   } catch (err) {
     console.warn("Dynamic manifest failed:", err);
   }

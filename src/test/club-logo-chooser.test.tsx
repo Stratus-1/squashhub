@@ -8,7 +8,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: { storage: { from: () => ({ upload, getPublicUrl: (path: string) => ({ data: { publicUrl: `https://files/${path}` } }) }) } },
 }));
 vi.mock("@/hooks/use-club", () => ({ useUpdateClub: () => ({ isPending: false, mutateAsync: update }), useClubMembers: () => ({ data: [] }) }));
-vi.mock("@/components/club-admin/ClubQrShareCard", () => ({ ClubQrShareCard: () => null }));
+vi.mock("@/components/club-admin/ClubQrShareCard", () => ({ ClubQrShareCard: ({ logoUrl }: { logoUrl: string }) => <img alt="QR code" src={logoUrl} /> }));
 
 const OLD = "https://files/c1/logo.png?t=1";
 beforeEach(() => {
@@ -26,10 +26,12 @@ async function choose() {
   await waitFor(() => expect(screen.getByAltText("Club logo")).toHaveAttribute("src", "blob:chosen"));
 }
 
-it("shows a chosen logo without sending it, and Cancel brings the old one back", async () => {
+it("shows a chosen logo without sending it, also in the QR code, and Cancel brings the old one back", async () => {
   await choose();
+  expect(screen.getByAltText("QR code")).toHaveAttribute("src", "blob:chosen");
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(screen.getByAltText("Club logo")).toHaveAttribute("src", OLD);
+  expect(screen.getByAltText("QR code")).toHaveAttribute("src", OLD);
   expect(upload).not.toHaveBeenCalled();
   expect(update).not.toHaveBeenCalled();
 });

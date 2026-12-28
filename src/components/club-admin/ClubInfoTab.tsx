@@ -284,7 +284,7 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
           clubId={clubId}
           clubName={club.name || "Club"}
           subdomain={club.subdomain || ""}
-          logoUrl={club.logo_url}
+          logoUrl={form.logo_url || null}
           posterContact={[form.contact_person_name, form.phone, form.email].filter(Boolean).join(" · ")}
           sameDayBooking={!!(club as any).court_qr_booking_enabled && !(club as any).uses_gobook && (!(club as any).external_booking_provider || (club as any).external_booking_provider === "none")}
         />

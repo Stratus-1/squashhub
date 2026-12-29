@@ -160,7 +160,8 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
 
   // The member's own membership fee rows: once the fee is paid in full there is nothing to pay monthly.
   const { data: membershipFees, isLoading: membershipFeesLoading } = useQuery({
-    queryKey: ["membership-fees-paid-check", clubMemberId],
+    // Under the fees' own key, so that every payment that refreshes them refreshes this too.
+    queryKey: ["club-member-fee-payments", "membership", clubMemberId],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("club_member_fee_payments")

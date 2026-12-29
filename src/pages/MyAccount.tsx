@@ -134,9 +134,15 @@ export default function MyAccount() {
   const [topUpAmount, setTopUpAmount] = useState("100");
   const [topUpFromGate, setTopUpFromGate] = useState(false);
   const [payingDue, setPayingDue] = useState(false);
+  /** Invoices that are not due yet, paid as themselves instead of by a top-up. */
+  const [payInvoices, setPayInvoices] = useState<DueLine[]>([]);
   const [topUpMethod, setTopUpMethod] = useState<"eft" | "card">("eft");
   const [topUpProof, setTopUpProof] = useState<File | null>(null);
   const proofRef = useRef<HTMLInputElement>(null);
+  // However the window closes, the next one starts clean: a top-up must never pay an invoice.
+  useEffect(() => {
+    if (!topUpOpen) { setTopUpFromGate(false); setPayingDue(false); setPayInvoices([]); }
+  }, [topUpOpen]);
   const [payFeeId, setPayFeeId] = useState<string | null>(null);
   const [selectedFeeIds, setSelectedFeeIds] = useState<string[]>([]);
   const [payMethod, setPayMethod] = useState<"eft" | "card" | "credit">("credit");
@@ -624,6 +630,11 @@ export default function MyAccount() {
         }
       }
 
+      const invoiceNames = payInvoices.map((line) => line.label).join(", ");
+      if (method === "card" && payInvoices.length) {
+        await startOnlineCheckout({ amount, purpose: "fee", fee_ids: payInvoices.map((line) => line.id), description: `Card payment: ${invoiceNames}` });
+        return;
+      }
       if (method === "card") {
         await startOnlineCheckout({
           amount,
@@ -649,7 +660,7 @@ export default function MyAccount() {
         amount,
         type: "debit",
         method,
-        description: `Top-up via ${method.toUpperCase()}${paidByTag}`,
+        description: `Top-up via ${method.toUpperCase()}${invoiceNames && ` for ${invoiceNames}`}${paidByTag}`,
         status: "pending",
         proof_url: proofPath,
       }).select("id").single();
@@ -904,11 +915,11 @@ export default function MyAccount() {
   const dialogs = (
     <>
       {/* Top Up Dialog */}
-      <Dialog open={topUpOpen} onOpenChange={(o) => { setTopUpOpen(o); if (!o) { setTopUpFromGate(false); setPayingDue(false); } }}>
+      <Dialog open={topUpOpen} onOpenChange={setTopUpOpen}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>{isAccountPayment ? "Pay your account" : "Top up"}</DialogTitle>
-            <DialogDescription>{isAccountPayment ? "This is what you owe. You can pay another amount too." : "Add money to your account."}</DialogDescription>
+            <DialogTitle>{payInvoices.length ? "Pay your invoice" : isAccountPayment ? "Pay your account" : "Top up"}</DialogTitle>
+            <DialogDescription>{payInvoices.length ? payInvoices.map((line) => line.label).join(", ") : isAccountPayment ? "This is what you owe. You can pay another amount too." : "Add money to your account."}</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 mt-2">
@@ -920,10 +931,11 @@ export default function MyAccount() {
                 type="number"
                 min="10"
                 value={topUpAmount}
+                readOnly={payInvoices.length > 0}
                 onChange={(e) => setTopUpAmount(e.target.value)}
               />
               <p className="text-sm text-muted-foreground">
-                {topUpFromGate ? "This is the least you need for your booking. With more, for example R100 or R200, you don't have to top up again soon." : isAccountPayment ? "Any amount from R10." : "Any amount from R10. With more, you pay less often."}
+                {payInvoices.length ? `The whole invoice. ${byCard ? "By card it is paid straight away." : "The club confirms an EFT first."}` : topUpFromGate ? "This is the least you need for your booking. With more, for example R100 or R200, you don't have to top up again soon." : isAccountPayment ? "Any amount from R10." : "Any amount from R10. With more, you pay less often."}
               </p>
             </div>
 
@@ -1143,10 +1155,11 @@ export default function MyAccount() {
     const monthName = (back: number) => new Date(thisMonth.getFullYear(), thisMonth.getMonth() - back, 1).toLocaleDateString("en-ZA", { month: "long" });
     // Invoices that were sent, but don't count in the balance until their last day to pay.
     const comingLines = selectedStatementPeriod === "previous-month" ? [] : futureDueInvoices;
-    const once = (total: number) => (
+    const once = ({ total, invoices, later }: ReturnType<typeof accountDue>) => (
       <>
-        <p>By card{clubSecrets?.bank_name ? " or EFT" : ""}. Bar, lights and fees are all paid from your account.</p>
-        <button type="button" className="member-due-pay" onClick={() => { setPayingDue(true); topUp(total); }}>Pay {money(total)}</button>
+        <p>By card{clubSecrets?.bank_name ? " or EFT" : ""}. {!invoices.length ? "Bar, lights and fees are all paid from your account." : creditBalance > 0 ? `The ${money(creditBalance)} in your account stays there, for courts and the bar.` : `${clubSecrets?.bank_name ? "A card pays the invoice" : "The invoice is paid"} straight away.`}</p>
+        <button type="button" className="member-due-pay" onClick={() => { setPayingDue(true); setPayInvoices(invoices); topUp(total); }}>Pay {money(total)}</button>
+        {later.map((line) => <p key={line.id}>After this you can pay {line.label}, {money(line.amount)}, due by {shortDate(line.due)}.</p>)}
       </>
     );
     const dueLines = (lines: DueLine[]) => (
@@ -1212,8 +1225,8 @@ export default function MyAccount() {
                 }
               }}>
                 <PaymentMethodsCard clubId={clubId} clubMemberId={clubMemberId} paymentGateway={recurringGatewayFor(club as any)} memberFeeCategoryId={feeCategoryId} due={(byMonth) => {
-                  const { lines, total } = dueWith(!byMonth);
-                  if (total > 0) return { lines: dueLines(lines), once: once(total) };
+                  const due = dueWith(!byMonth);
+                  if (due.total > 0) return { lines: dueLines(due.lines), once: once(due) };
                   if (byMonth || isPayingForOther) return null;
                   return { idle: true, lines: <p>Nothing to pay now.</p>, once: (
                     <>

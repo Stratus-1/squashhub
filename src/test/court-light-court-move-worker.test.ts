@@ -4,7 +4,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { courtMoveOffConfirmed, courtMoveOrder, courtMovePending } from "../../supabase/functions/court-lights/court-move";
 import { confirmLightHandoverOff, endedBookingCloseAt, lightSessionHandover } from "../../supabase/functions/court-lights/session-handover";
-import { lightSessionCharges } from "../../supabase/functions/court-lights/light-fees";
+import { canonicalLightFeeSplit, lightSessionCharges } from "../../supabase/functions/court-lights/light-fees";
 import { relayConfirmAction, relayTimerNeedsExtending, relayTimerOffAt } from "../../supabase/functions/court-lights/relay-confirm";
 
 function worker(offConfirmed = true, refuseOn = false, mode: "move" | "handover" | "extended" = "move", failPreviousRead = false) {
@@ -51,7 +51,7 @@ function worker(offConfirmed = true, refuseOn = false, mode: "move" | "handover"
     createCommandPacer: () => async () => {}, sendWhileBusy: async (send: any) => send(),
     courtMoveOffConfirmed, courtMoveOrder, courtMovePending, endedBookingCloseAt, lightSessionHandover,
     confirmLightHandoverOff: (args: Parameters<typeof confirmLightHandoverOff>[0]) => confirmLightHandoverOff({ ...args, sleep: async (ms) => { moves.push(`off-gap:${ms}`); } }),
-    lightSessionCharges, relayConfirmAction, relayTimerNeedsExtending, relayTimerOffAt,
+    canonicalLightFeeSplit, lightSessionCharges, relayConfirmAction, relayTimerNeedsExtending, relayTimerOffAt,
     bookingLightRates: async () => ({ booker: 60, opponent: 120 }), sponsorFreeLights: async () => {},
     readRelayState: async () => { moves.push("read-old-off"); return { online: true, output: !offConfirmed }; },
     fetch: async (_url: string, args: any) => {

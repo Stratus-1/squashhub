@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lightSessionCharges } from "../../supabase/functions/court-lights/light-fees";
+import { canonicalLightFeeSplit, lightSessionCharges } from "../../supabase/functions/court-lights/light-fees";
 import { memberLightFeePerHour, rulesForCategory, emptyRule } from "@/lib/bookings/category-rules";
 
 const club = { light_fee_per_hour: 42, uses_gobook: false };
@@ -80,5 +80,24 @@ describe("shared light charges use each player's own rate", () => {
       feeSplit: "shared",
       hasOpponent: true,
     })).toEqual({ booker: 20, opponent: 20, total: 40 });
+  });
+});
+
+describe("bookings saved with the older 'split' value settle as shared", () => {
+  it("reads 'split' and 'shared' as shared, and leaves every other saved choice alone", () => {
+    expect(["split", "shared", "booker", "attendees", null, undefined].map(canonicalLightFeeSplit))
+      .toEqual(["shared", "shared", "booker", "attendees", "booker", "booker"]);
+  });
+
+  it("charges each player half at his own rate for a legacy 'split' booking with an opponent", () => {
+    expect(lightSessionCharges({
+      durationMinutes: 60, bookerFeePerHour: 40, opponentFeePerHour: 10, feeSplit: "split", hasOpponent: true,
+    })).toEqual({ booker: 20, opponent: 5, total: 25 });
+  });
+
+  it("charges the booker alone when a legacy 'split' booking has no opponent member", () => {
+    expect(lightSessionCharges({
+      durationMinutes: 60, bookerFeePerHour: 40, opponentFeePerHour: 10, feeSplit: "split", hasOpponent: false,
+    })).toEqual({ booker: 40, opponent: 0, total: 40 });
   });
 });

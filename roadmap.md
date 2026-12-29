@@ -898,3 +898,4 @@
 - [x] Swiss round hints (Willem, 28 Dec 2026): example pairings (up to 4 per round) and divide-into-parts on the progression page; organiser preview + save, all clubs, categories with no games; rounds stay as set.
 - [ ] Swiss round hints, next step (waits on Willem): make Generate draw and later rounds follow the saved hints, and show the hinted rounds to members.
 - [x] Maandae squash light fees (Willem, 29 Dec 2026): the 28 Dec event's R32.09 moved from the admin who switched the lights on by hand to the event, so Christiaan now gets the "Confirm who played" prompt; his R32.09 charge, its free-lights offset, eight bookkeeping lines and two allowance records reversed on his approval. Attendance not submitted.
+- Player app shared light fee (`split` → stored `shared`): migration file, settlement read and tests written; waiting on Willem's go-ahead to run tests, apply the migration and deploy court-lights.

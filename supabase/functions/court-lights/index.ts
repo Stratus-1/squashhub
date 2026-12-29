@@ -4,7 +4,7 @@ import { bluetoothSwitchOnRefusal, bookingInProgress, manualLightCharge, manualL
 import { confirmLightHandoverOff, endedBookingCloseAt, lightSessionHandover } from "./session-handover.ts";
 import { readRelayState, relayConfirmAction, relayTimerNeedsExtending, relayTimerOffAt } from "./relay-confirm.ts";
 import { createCommandPacer, sendWhileBusy } from "./shelly-pace.ts";
-import { bookingLightRates, lightSessionCharges } from "./light-fees.ts";
+import { bookingLightRates, canonicalLightFeeSplit, lightSessionCharges } from "./light-fees.ts";
 import { courtMoveOffConfirmed, courtMoveOrder, courtMovePending } from "./court-move.ts";
 
 // One pacer per run of this function: commands to the same Shelly account are spaced out.
@@ -563,7 +563,7 @@ Deno.serve(async (req) => {
       .select("light_fee_split, club_member_id, opponent_member_id, user_id, opponent_id, date, start_time, court_id")
       .eq("id", session.booking_id)
       .maybeSingle();
-    const feeSplit = (bookingData as any)?.light_fee_split || "booker";
+    const feeSplit = canonicalLightFeeSplit((bookingData as any)?.light_fee_split);
     const opponentMemberId = (bookingData as any)?.opponent_member_id;
     const charges = lightSessionCharges({
       durationMinutes,
@@ -912,7 +912,7 @@ Deno.serve(async (req) => {
           .select("light_fee_split, club_member_id, opponent_member_id, user_id, opponent_id, start_time, court_id")
           .eq("id", session.booking_id)
           .maybeSingle();
-        const feeSplit = (bookingData as any)?.light_fee_split || "booker";
+        const feeSplit = canonicalLightFeeSplit((bookingData as any)?.light_fee_split);
         const opponentMemberId = (bookingData as any)?.opponent_member_id;
         const charges = lightSessionCharges({
           durationMinutes,

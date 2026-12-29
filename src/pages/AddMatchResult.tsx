@@ -154,7 +154,7 @@ function PlayerSelector({
     <div className="space-y-3">
       <h3 className="text-sm font-semibold font-heading">{label}</h3>
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {showMyself && (
           <Button
             variant={player.mode === "myself" ? "default" : "outline"}

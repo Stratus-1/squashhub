@@ -1,3 +1,12 @@
+## 2026-12-29 — Monthly payments hidden once the fee is paid in full; 1 January fee line in "This month"
+
+- Report (Willem, Alexander Frow at CSIR): after paying the 2027 renewal in full, My Account still offered "Set up monthly card payment", and the statement did not show the fee itself.
+- Cause 1: `PaymentMethodsCard` offered the member's category whenever it had a fee, without looking at whether the membership fee was already paid.
+- Fix 1: `membershipPaidInFull` (`src/lib/recurring-payments.ts`): no unpaid `renewal`/`club` fee and a paid one whose fee year still runs. The section is hidden then, unless a monthly payment is active/pending or the club's outstanding-balance offer is open. Offered again three months before the next renewal, or when a new membership invoice is unpaid. My Account only; emails, links and the server writers unchanged.
+- Cause 2: the fee line exists (Dr debtors R2,650, dated on the 1 January 2027 renewal date by design); the default "This month" view dropped lines dated after the month, so the last line showed R2,998.01 credit instead of the real R348.01.
+- Fix 2: `filterStatementPeriod` "this-month" keeps lines dated ahead. Balances and the other periods unchanged. No data changed.
+- Tests: `recurring-payments.test.ts`, `statement-period.test.ts` (19 pass).
+
 ## 2026-12-29 — PR #54 club page and login in the club's own colours
 
 - PR #54 (`ui/club-entry`, 10 files): `ClubLanding` and `ClubAuth` use the club theme (Uitsig green, SquashHub navy otherwise) through the new `ClubTheme`/`ClubEntry`; associations keep the old look. Same in light and dark (`.dark .member-pilot` skips `.club-entry-own`/`.club-entry-window`). Phone: bar colour page and list; computer: club panel left, form right, fees and scan codes open.

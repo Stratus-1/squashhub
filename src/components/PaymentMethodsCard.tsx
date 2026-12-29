@@ -21,7 +21,9 @@ import { toast } from "sonner";
 import {
   allowedPeriods, arrearsOfferOpen, clubRecurringAvailable, monthlyInstalment, recurringYearTotal,
   hasMonthlyMembershipFee, needsReapprovalToIncrease, useClubRecurringSettings,
+  membershipPaidInFull, MEMBERSHIP_FEE_TYPES,
 } from "@/lib/recurring-payments";
+import { todayJohannesburg } from "@/lib/invoices/invoice-date";
 
 type Mandate = {
   id: string;
@@ -150,6 +152,22 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
 
 
 
+  // The member's own membership fee rows: once the fee is paid in full there is nothing to pay monthly.
+  const { data: membershipFees, isLoading: membershipFeesLoading } = useQuery({
+    queryKey: ["membership-fees-paid-check", clubMemberId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("club_member_fee_payments")
+        .select("fee_type, amount, paid, season_year, invoice_renewal_date")
+        .eq("club_member_id", clubMemberId)
+        .in("fee_type", MEMBERSHIP_FEE_TYPES);
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: !!clubMemberId,
+  });
+  const paidInFull = membershipPaidInFull(membershipFees as any, todayJohannesburg());
+
   // Fallback annual amount: the member's own fee category (even if it isn't
   // flagged debit-order eligible) and, failing that, their outstanding fees.
   const { data: fallbackAnnual = 0 } = useQuery({
@@ -238,11 +256,11 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
     // Only ever offer the fee that actually applies to this member. If the club
     // hasn't assigned them a category, fall back to the generic monthly row —
     // never list every category in the club's fee structure.
-    if (!hasMonthlyMembershipFee(myCategory, fallbackAnnual)) return [];
+    if (paidInFull || !hasMonthlyMembershipFee(myCategory, fallbackAnnual)) return [];
     if (myCategory) return [myCategory];
     return [GENERAL_CATEGORY];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [myCategory, fallbackAnnual]);
+  }, [myCategory, fallbackAnnual, paidInFull]);
 
 
 
@@ -389,6 +407,10 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
     || !hasMonthlyMembershipFee(myCategory, fallbackAnnual)) return null;
   const periods = allowedPeriods(recurring, arrearsMode);
   const arrearsOpen = arrearsOfferOpen(recurring, outstanding);
+  // Membership fee paid in full: nothing to set up. A running or unfinished monthly payment and
+  // the club's outstanding-balance offer still show.
+  if (membershipFeesLoading || mandatesLoading) return null;
+  if (paidInFull && mandates.every((m) => m.status !== "active" && m.status !== "pending") && !arrearsOpen) return null;
   const arrearsPeriods = allowedPeriods(recurring, true);
 
 
@@ -770,13 +792,17 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
           </div>
         ) : (
           <p className="text-xs text-muted-foreground">
-            No recurring card payment set up yet. Choose a fee category below to pay automatically from your card each month.
+            {paidInFull
+              ? "Your membership fee is paid in full."
+              : "No recurring card payment set up yet. Choose a fee category below to pay automatically from your card each month."}
           </p>
         )}
 
-        <p className="text-xs text-muted-foreground">
-          If you want to pay your membership fee once-off, just select Top-up above and make the payment.
-        </p>
+        {!paidInFull && (
+          <p className="text-xs text-muted-foreground">
+            If you want to pay your membership fee once-off, just select Top-up above and make the payment.
+          </p>
+        )}
 
         {activeMandates.filter((m) => m.status === "active").length === 0 && arrearsOpen && (
           <div className="border-t pt-2 flex items-center justify-between gap-2">

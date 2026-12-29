@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_RECURRING_SETTINGS, allowedPeriods, arrearsOfferOpen, clubRecurringAvailable,
-  hasMonthlyMembershipFee, monthlyInstalment, planChargeExtra, recurringGatewayFor, supportsRecurring,
+  hasMonthlyMembershipFee, membershipPaidInFull, monthlyInstalment, planChargeExtra, recurringGatewayFor, supportsRecurring,
 } from "@/lib/recurring-payments";
 
 const s = { ...DEFAULT_RECURRING_SETTINGS("c"), allowed_months: [3, 6, 12], arrears_enabled: true,
@@ -20,6 +20,24 @@ describe("recurring payments", () => {
   it("does not offer generic setup without payable fees", () => {
     expect(hasMonthlyMembershipFee(null, 0)).toBe(false);
     expect(hasMonthlyMembershipFee(null, 1200)).toBe(true);
+  });
+  it("stops offering monthly setup once the membership fee is paid in full", () => {
+    const paid2027 = { fee_type: "renewal", amount: 2650, paid: true, season_year: 2027, invoice_renewal_date: "2027-01-01" };
+    expect(membershipPaidInFull([paid2027], "2026-12-29")).toBe(true);
+    expect(membershipPaidInFull([paid2027], "2027-06-15")).toBe(true);
+  });
+  it("keeps offering monthly setup while a membership fee is unpaid or before any invoice", () => {
+    expect(membershipPaidInFull([], "2026-12-29")).toBe(false);
+    expect(membershipPaidInFull([{ fee_type: "renewal", amount: 2650, paid: false, season_year: 2027, invoice_renewal_date: "2027-01-01" }], "2026-12-29")).toBe(false);
+    // Last year paid, the new year's invoice not out yet: still offered.
+    expect(membershipPaidInFull([{ fee_type: "renewal", amount: 2500, paid: true, season_year: 2026, invoice_renewal_date: "2026-01-01" }], "2026-12-29")).toBe(false);
+    // Paid court lights or tournament entries are not the membership fee.
+    expect(membershipPaidInFull([{ fee_type: "tournament_entry", amount: 310, paid: true, season_year: 2027 }], "2026-12-29")).toBe(false);
+  });
+  it("offers monthly setup again three months before the next renewal", () => {
+    const paid2027 = { fee_type: "renewal", amount: 2650, paid: true, season_year: 2027, invoice_renewal_date: "2027-01-01" };
+    expect(membershipPaidInFull([paid2027], "2027-09-30")).toBe(true);
+    expect(membershipPaidInFull([paid2027], "2027-10-01")).toBe(false);
   });
   it("gateway capability comes from one list", () => {
     expect(supportsRecurring("payfast")).toBe(true);

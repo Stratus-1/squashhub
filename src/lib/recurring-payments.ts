@@ -116,3 +116,16 @@ export function useClubRecurringSettings(clubId?: string | null) {
     },
   });
 }
+
+/** The next time the card is charged on this day of the month, with today in UTC, as the server counts. Never today, because the first payment is taken today; a short month uses its last day. */
+export function nextDebitDate(day: number, today = new Date()): Date {
+  const year = today.getUTCFullYear(), month = today.getUTCMonth();
+  const inMonth = (m: number) => new Date(year, m, Math.min(day, new Date(year, m + 1, 0).getDate()));
+  return inMonth(month) > new Date(year, month, today.getUTCDate()) ? inMonth(month) : inMonth(month + 1);
+}
+
+/**
+ * The charge day to start with: today, so that the second payment comes a month after the first one, also from a long month into a short one.
+ * In UTC, as the server counts. Only for PayFast, which never charges again on the day of approval; for Stitch that isn't known, so it stays the 1st.
+ */
+export const firstDebitDay = (gateway: string | null | undefined, today = new Date()) => gateway === "payfast" ? today.getUTCDate() : 1;

@@ -20,7 +20,7 @@ import { useClubCurrency } from "@/hooks/use-currency";
 import { toast } from "sonner";
 import {
   allowedPeriods, arrearsOfferOpen, clubRecurringAvailable, monthlyInstalment, recurringYearTotal,
-  hasMonthlyMembershipFee, needsReapprovalToIncrease, useClubRecurringSettings,
+  hasMonthlyMembershipFee, firstDebitDay, needsReapprovalToIncrease, nextDebitDate, useClubRecurringSettings,
 } from "@/lib/recurring-payments";
 
 type Mandate = {
@@ -429,7 +429,7 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
     setAmount(annual > 0 ? (annual / defaultMonths).toFixed(2) : "");
 
     setAmountTouched(false);
-    setDebitDay("1");
+    setDebitDay(String(firstDebitDay(paymentGateway)));
     setSetupOpen(true);
   }
 
@@ -442,7 +442,7 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
     setMonths(String(m));
     setAmount(monthlyInstalment(outstanding, m).toFixed(2));
     setAmountTouched(true);
-    setDebitDay("1");
+    setDebitDay(String(firstDebitDay(paymentGateway)));
     setSetupOpen(true);
   }
 
@@ -583,25 +583,6 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
     } catch {
       return raw;
     }
-  }
-
-  function nextDebitDate(day: number): Date {
-    const today = new Date();
-    const currentYear = today.getFullYear();
-    const currentMonth = today.getMonth();
-
-    function makeDate(year: number, month: number, dayOfMonth: number): Date {
-      const d = new Date(year, month, dayOfMonth);
-      if (d.getMonth() !== month) {
-        return new Date(year, month + 1, 0);
-      }
-      return d;
-    }
-
-    const candidate = makeDate(currentYear, currentMonth, day);
-    const startOfToday = new Date(currentYear, currentMonth, today.getDate());
-    if (candidate >= startOfToday) return candidate;
-    return makeDate(currentYear, currentMonth + 1, day);
   }
 
   function formatDate(d: Date): string {

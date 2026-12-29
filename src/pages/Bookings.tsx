@@ -1,3 +1,4 @@
+import { DashboardDeviceControls } from "@/components/DashboardDeviceControls";
 import { hasPlayingMembership } from "@/lib/non-playing-staff";
 import { buildTimeSlots } from "@/lib/bookings/court-slots";
 import { functionErrorMessage } from "@/lib/function-error";
@@ -2503,7 +2504,7 @@ export default function Bookings() {
 
   return (
     <div className={cn("bottom-nav-safe", memberPilot && "member-pilot-bookings")}>
-      {memberPilot && <PageHeader title={myClub?.name || "SquashHub"} oneRow={isMobile ? "phone" : "top-bar"} />}
+      {memberPilot && <PageHeader title={myClub?.name || "SquashHub"} oneRow={isMobile ? "phone" : "top-bar"} titleAction={isPendingApplicant === false && <DashboardDeviceControls menu />} />}
       {memberPilot && (
         <MemberCourtsTop {...courtsDayProps} onDay={setSelectedDate} daysAhead={bookingDaysAhead(rulesClub)} canGoOn={canGoOn}
           times={dynamicTimeSlots} slotMinutes={slotMinutes} loading={isLoading} bookable={!champsOnly && !(usesExternalBooking && externalProvider !== "gobook")}

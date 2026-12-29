@@ -477,3 +477,28 @@ homeNotices: {
 - `visitorPass`: `null` unless the member's role is visitor. `pass` is the newest pass (any state: `pending_payment`, `pending_approval`, `active`, `cancelled`, `expired`); `live` = active and inside its validity window; the web shows the notice when not live (web `VisitorPassNotice` / `isPassLive`).
 - `profileCompletion`: `null` for visitors. Member record first, the login profile as fallback for name and phone; the phone number itself is not returned (this RPC has no account id) — use `mobile_player_profile_completion` for values. Name/phone/gender stay read-only. `faceEnrolmentDue` only when nothing else is missing, the club requires it and no picture is saved (web `ProfileCompletionMeter`).
 - Not included: device-offline, account/suspension, monthly-payment and tournament court-booking notices; nothing from generic notifications. Push permission stays client-local Android state. Hiding a notice stays device-local (web keys: `club-note:<expiresAt>`, `visitor-pass:<id|none>:<status>`, `profile:<missing joined by comma|face>`).
+
+## Visitor pass options and purchase (29 Dec 2026 — source only, NOT applied)
+
+Migration `supabase/migrations/20261229160000_mobile_player_visitor_pass_purchase.sql` (apply after `20261229150000`). No table, column, web change or second charge writer.
+
+`homeNotices.visitorPass` on `mobile_player_home_payload` (same signature and grants) gains four read-only fields:
+
+```
+visitorPass: null | {
+  noticeDue, live, pass,                                   // unchanged
+  options: [{ feeCategoryId, kind: "day"|"three_day"|"month", name, amount, free }],
+  requiresApproval: boolean,
+  purchaseInProgress: boolean,
+  canPurchase: boolean
+}
+```
+
+- `options`: the club's **active** `member_fee_categories` rows with `visitor_pass_kind`, price = `annual_fee`, ordered day / 3-day / month (web `useVisitorPassOptions` + `VisitorPassCard` `offered`). Empty = the club sells no pass ("This club hasn't set up visitor passes yet"). `free` = active with amount 0 (web "Get pass").
+- `requiresApproval`: `clubs.visitor_pass_requires_approval`. `purchaseInProgress`: the same test `visitor_purchase_pass` uses (a `pending_payment` / `pending_approval` pass, or an `active` one not yet past `valid_until`). `canPurchase` is display only; the purchase call decides again.
+
+Purchase: `mobile_player_visitor_pass_purchase(p_sync_secret text, p_account_user_id uuid, p_club_id uuid, p_member_id uuid, p_pass_kind text, p_start_date date DEFAULT NULL) RETURNS jsonb`. Execute: `anon` and `service_role` only (`PUBLIC`, `authenticated` revoked). Suggested Player API route: `POST /api/mobile/player/visitor-pass/purchase` with body `{ passKind, startDate? }`; club, member and account come from the verified session, never the body. No amount is accepted.
+
+- Checks the secret, `p_pass_kind` in `day|three_day|month` (else `22023`), and that the member is an active row of the club with `user_id = p_account_user_id` (else `42501`); then calls the existing `visitor_purchase_pass(p_member_id, p_pass_kind, p_start_date)` as that login and returns `{ pass: { id, status, passKind, amount, validFrom, validUntil, requestedStartDate }, live, paymentDue, awaitingApproval }`.
+- Refusals come from `visitor_purchase_pass` unchanged (plain messages, default error code): "Visitor passes apply to visitors only", "Choose today or a later start date", "Choose a start date within the next six months", "This club does not offer that visitor pass", "You already have a visitor pass in progress".
+- Result states: paid pass → `pending_payment` with one unpaid `visitor_pass` fee row on the member account (pay through the existing account/checkout route; nothing is charged by this call); free pass → `active` at once, or `pending_approval` when the club requires approval; the existing committee email fires on `pending_approval` / `active` as on the web.

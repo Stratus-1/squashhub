@@ -7572,3 +7572,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 
 ### 29 Dec 2026 — Player app Home notices on the existing Home payload (source only)
 - `supabase/migrations/20261229150000_mobile_player_home_notices.sql` wraps the existing `mobile_player_home_payload` (renamed base, same signature/grants) and adds read-only `homeNotices` mirroring the web `ClubControlNotice`, `VisitorPassNotice` and `ProfileCompletionMeter` rules. No table, writer, web change, test run, apply or deploy. Phone number not returned (no account id on this RPC). Daniel handover held for the batch; details in `docs/ANDROID_API_REFERENCE.md`.
+
+### 29 Dec 2026 — Player app visitor-pass options and purchase bridge (source only)
+- `supabase/migrations/20261229160000_mobile_player_visitor_pass_purchase.sql` (after 20261229150000): `homeNotices.visitorPass` gains `options`, `requiresApproval`, `purchaseInProgress`, `canPurchase` from the club Fee Structure and the purchase function's own in-progress test; new `mobile_player_visitor_pass_purchase` (execute `anon` + `service_role`) calls the existing `visitor_purchase_pass` as the visitor's own login via transaction-local JWT claims. No amount input, table, second writer or web change; approval switch, fee row, free-pass activation and committee email stay with the existing functions.
+- Not applied, not tested, not deployed or published; no live purchase. Paying the fee stays the existing account/checkout step. Daniel handover held for the consolidated batch.

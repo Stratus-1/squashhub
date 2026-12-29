@@ -1,3 +1,5 @@
+import { PageHeader } from "@/components/PageHeader";
+import { useMemberFrame } from "@/lib/member-frame";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -78,6 +80,8 @@ export default function Support() {
 
   const { data: messages, isLoading: messagesLoading } = useSupportMessages(effectiveThreadId, !!effectiveThreadId);
 
+  const memberPage = useMemberFrame();
+
   const startChat = async () => {
     try {
       const thread = await createThread.mutateAsync({ subject: newSubject });
@@ -109,12 +113,14 @@ export default function Support() {
     <div className="bottom-nav-safe">
       <SEO title="Support" description="Chat to support." path="/support" noIndex />
 
+      {memberPage ? <PageHeader title="Support" subtitle="We’ll get back to you as soon as we can" /> : (
       <div className="px-4 pt-[max(1rem,env(safe-area-inset-top,1rem))] pb-2 flex items-center justify-between">
         <div className="min-w-0">
           <h1 className="text-xl font-bold font-heading tracking-tight truncate">Support</h1>
           <p className="text-sm text-muted-foreground truncate">We’ll get back to you as soon as we can.</p>
         </div>
       </div>
+      )}
 
       <div className="px-4 sm:px-6 lg:px-[5%] space-y-3 mb-24">
         {threadsLoading ? (

@@ -7499,3 +7499,11 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Test: `src/test/event-light-attendance-access-db.test.ts` on disposable PostgreSQL verifies organiser and Super Admin access, and club-admin/stranger refusal for the prompt, attendance list and submission.
 - Signed-in browser check: Willem (CSIR club admin + Super Admin) still sees the Maandae R32.09 prompt, opens the three-player attendance list and closes it with Later; no attendance or charges submitted.
 - Android handover (hold for the next consolidated batch): no native code changed; Daniel should check the organiser event-attendance flow opened from Android still follows this backend rule. Backend live; Android/PWA-on-device path untested.
+
+
+## 29 Dec 2026 — PR #50 shared member-page frame
+- Reviewed all 25 changed files: presentation-only, no migrations or domain writer changes. Club Admin, counter, match-day and association presentation retain their own paths. Home navigation replaces redundant Back to Dashboard; title Back retains the existing navigation/fallback.
+- Applied exact reviewed hunks to main. Full suite: 5,928 passed / 522 skipped; platform build OK; diff check clean.
+- Browser: seven member pages, light/dark, 1280×1800 and 384×749; shared title, Back, no horizontal overflow; XP Board tab changes; Create Event window opens/closes without saving; Club Admin has neither member-page nor member-page-title.
+- Initial live Riverside desktop check passed; later checks stubbed unread notifications and a failing identity lookup to exclude unrelated prompts. Uitsig public club lookup was supplied in the browser only to test its distinct green palette; other page data remained live. These are appearance checks, not evidence of unaffected identity/notification flows. No hosted data changed.
+- Physical iPhone/Android safe-area appearance untested. Daniel handover held for end-of-day: shared web/PWA/embedded member pages only, no native Player code; verify Back, menus and windows on physical devices.

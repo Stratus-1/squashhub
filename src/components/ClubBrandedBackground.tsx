@@ -1,4 +1,7 @@
 import { useMyClub } from "@/hooks/use-club";
+import { isAdminPage } from "@/lib/member-frame";
+import { isRiversideMemberPilot } from "@/lib/member-pilot";
+import { useLocation } from "react-router-dom";
 
 /**
  * Renders the club logo as a subtle watermark background.
@@ -6,9 +9,11 @@ import { useMyClub } from "@/hooks/use-club";
  */
 export function ClubBrandedBackground() {
   const { data: clubData } = useMyClub();
+  const { pathname } = useLocation();
   const logoUrl = clubData?.club?.logo_url;
 
-  if (!logoUrl) return null;
+  // The member design has the logo in its top bar; behind text it only makes that harder to read.
+  if (!logoUrl || (isRiversideMemberPilot(clubData?.club) && !isAdminPage(pathname))) return null;
 
   return (
     <div

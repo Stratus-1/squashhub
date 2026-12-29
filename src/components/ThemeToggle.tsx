@@ -25,7 +25,7 @@ export function ThemeToggle() {
     <Button
       variant="ghost"
       size="icon"
-      className="h-8 w-8 rounded-full"
+      className="member-tap h-8 w-8 rounded-full"
       onClick={toggle}
       aria-label="Toggle theme"
     >

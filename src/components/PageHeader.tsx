@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
@@ -13,7 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ChevronLeft, LogOut, RefreshCw, User, CircleHelp, Settings as SettingsIcon } from "lucide-react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { getBackFallback } from "@/lib/breadcrumbs";
 import { useProfile } from "@/hooks/use-data";
@@ -22,6 +23,8 @@ import { fromExt } from "@/lib/supabase-ext";
 import { MemberAccountMenu } from "@/components/MemberAccountMenu";
 import { isRiversideMemberPilot } from "@/lib/member-pilot";
 import { MemberPilotTopBarSlot } from "@/components/MemberPilotTopNav";
+import { isMemberTab, useMemberFrame } from "@/lib/member-frame";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { TenantSwitcher } from "@/components/TenantSwitcher";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
@@ -76,6 +79,7 @@ export function PageHeader({
   oneRow,
 }: PageHeaderProps) {
   const { user, signOut } = useAuth();
+  const memberPage = useMemberFrame() && !!user, isMobile = useIsMobile();
   const { activeMember } = useMemberContext();
   const { data: profile } = useProfile();
   const { data: myClubMember } = useMyClubMember();
@@ -137,7 +141,7 @@ export function PageHeader({
       name={playerName} gender={activeMember?.gender ?? null} memberNumber={activeMember?.club_member_number}
       // Switched to a family member: never your own picture or membership under their name.
       avatarUrl={isSwitched ? switchedMember?.avatar_url : avatarUrl} membership={isSwitched ? undefined : myClubMember?.fee_category?.name}
-      club={clubData?.club} memberId={activeMember?.id ?? null} withTheme={oneRow === "phone"}
+      club={clubData?.club} memberId={activeMember?.id ?? null} withTheme={oneRow ? oneRow === "phone" : isMobile}
       onProfile={() => navigate(profileTo, profileTo === "/profile" ? { state: { backgroundLocation: location } } : undefined)}
       onRefresh={isStandalonePWA() ? () => window.location.reload() : undefined} onSignOut={() => signOut()}
     />
@@ -152,6 +156,27 @@ export function PageHeader({
         {titleAction}
       </div>
     </div>
+  );
+  // Every other member page: the same row, then the page's name on the same colour.
+  if (memberPage) return (
+    <>
+      {isMobile ? (
+        <>
+          {createPortal(<div className="member-pilot-top-edge" aria-hidden />, document.body)}
+          <div className="member-pilot-bar"><div>
+            <Link to="/" className="member-pilot-bar-home">{clubLogo && <img src={clubLogo} alt="" />}<b>{clubData?.club?.name}</b></Link>
+            {me}
+          </div></div>
+        </>
+      ) : <MemberPilotTopBarSlot>{me}</MemberPilotTopBarSlot>}
+      <div className="member-page-title"><div>
+        {shouldShowBack && !isMemberTab(pathname) && (
+          <button type="button" aria-label="Back" onClick={() => (canGoBack ? navigate(-1) : navigate(fallbackTo))}><ChevronLeft /></button>
+        )}
+        <div><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>
+        {actions}
+      </div></div>
+    </>
   );
 
   return (

@@ -9,6 +9,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { SiteHeader } from "@/components/site-header";
 import { MemberPilotTopNav } from "@/components/MemberPilotTopNav";
 import { isRiversideMemberPilot } from "@/lib/member-pilot";
+import { isAdminPage, MemberFrame } from "@/lib/member-frame";
 import { clubThemeCss } from "@/lib/club-theme";
 
 /**
@@ -45,7 +46,9 @@ export function DesktopShell({
       <div className="member-pilot member-pilot-app">
         {themeCss && <style>{themeCss}</style>}
         {!isMobile && <MemberPilotTopNav clubName={clubData?.club?.name || "SquashHub"} logoUrl={clubLogoUrl} />}
-        <main className="min-w-0">{children}</main>
+        <main className={isAdminPage(pathname) || isHome || skipBg ? "min-w-0" : "min-w-0 member-page"}>
+          <MemberFrame.Provider value={!isAdminPage(pathname)}>{children}</MemberFrame.Provider>
+        </main>
       </div>
     );
   }

@@ -137,19 +137,23 @@ export default function DebitOrderPromptCard({ clubMemberId, notice = false }: {
   if (!visible) return null;
 
   const dismiss = () => {
-    const until = Date.now() + 30 * 24 * 60 * 60 * 1000;
+    // The notice is back on the last day to pay, and every week after that.
+    const days = notice && data!.by && !data!.early ? 7 : 30;
+    const until = Math.min(Date.now() + days * 24 * 60 * 60 * 1000, data!.early ? Date.parse(`${data!.by}T00:00:00+02:00`) : Infinity);
     localStorage.setItem(DISMISS_KEY, String(until));
     setHidden(true);
   };
 
-  // Short, so the day fits on a narrow phone. The year only for a day in an earlier year.
-  const [day, month, year] = longDate(data!.by).split(" ");
-  const title = month ? `Club fee due by ${day} ${month.slice(0, 3)}${year < todayJohannesburg().slice(0, 4) ? ` ${year}` : ""}` : "Your club fee is due";
+  // "31 Jan 2027": short, so it fits on a narrow phone.
+  const by = longDate(data!.by).replace(/ (\w{3})\w* /, " $1 ");
+  const overdue = !!by && data!.by! < todayJohannesburg();
+  const amount = format(data!.outstanding, 2);
 
   if (notice) return (
-    // Put away for 30 days, like the card. The id then differs, so it can come back.
-    <HomeNotice id={`card-payment:${localStorage.getItem(DISMISS_KEY) ?? ""}`} priority={4.5} title={title} onHide={dismiss}
-      detail={`${format(data!.outstanding, 2)}. Pay it all, or monthly.`}>
+    // Once put away, the id differs, so it can come back.
+    <HomeNotice id={`card-payment:${localStorage.getItem(DISMISS_KEY) ?? ""}`} priority={4.5} onHide={dismiss} problem={overdue}
+      title={overdue ? "Club fee overdue" : by ? `Club fee due by ${by}` : "Your club fee is due"}
+      detail={overdue ? `${amount} was due by ${by}` : `${amount}. Pay it all, or monthly.`}>
       <Link className="is-yes" to="/my-account">Top up</Link>
     </HomeNotice>
   );

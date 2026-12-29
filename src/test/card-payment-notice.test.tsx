@@ -43,6 +43,20 @@ it("is one notice, put away for 30 days with one tap, and can come back after th
   later.mockRestore();
 });
 
+it.each([
+  ["before the last day to pay, until that day", "2027-01-31", true, "2027-01-30T22:00:00Z"],
+  ["long before it, for 30 days", "2027-06-30", true, "2027-02-28T10:00:00Z"],
+  ["on the day and after it, for a week", "2027-01-29", false, "2027-02-05T10:00:00Z"],
+])("is put away %s", (_, by, early, until) => {
+  const now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2027-01-29T10:00:00Z"));
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  client.setQueryData(["debit-prompt", "me"], { eligible: true, outstanding: 650, by, early });
+  render(<QueryClientProvider client={client}><MemoryRouter><MemberHomeNotices memberId="me"><DebitOrderPromptCard notice clubMemberId="me" /></MemberHomeNotices></MemoryRouter></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: /^Hide/ }));
+  expect(Number(localStorage.getItem("sh.debit.prompt.dismissedUntil"))).toBe(Date.parse(until));
+  now.mockRestore();
+});
+
 const later = "2999-01-31", past = "2020-01-01", sent = "2019-12-01T08:00:00Z";
 /** A fee, and what the books hold for it. */
 const fee = (id: string, booked = 650, more = {}) => ({ id, booked, fee_label: "Full member", ...more });
@@ -57,10 +71,10 @@ it.each([
   ["nothing when somebody else pays the fee", 750, [fee("a", 650, { paid_by_member_id: "parent" })], null],
   ["what is due now, without what is due later", 1300, [fee("a"), fee("b", 650, { invoice_due_date: later })], "R650.00. Pay it all, or monthly."],
   ["what is due now first, also when next year's invoice is sent", 1300, [fee("a"), fee("b", 650, { invoice_due_date: later, invoice_issued_at: sent })], "R650.00. Pay it all, or monthly."],
-  ["an invoice that was sent, before it is due", 650, [fee("a", 650, { invoice_due_date: later, invoice_issued_at: sent })], "R650.00. Pay it all, or monthly.", "Club fee due by 31 Jan"],
-  ["the part of it that the account doesn't cover", 490, [fee("a", 650, { invoice_due_date: later, invoice_issued_at: sent })], "R490.00. Pay it all, or monthly.", "Club fee due by 31 Jan"],
+  ["an invoice that was sent, before it is due", 650, [fee("a", 650, { invoice_due_date: later, invoice_issued_at: sent })], "R650.00. Pay it all, or monthly.", "Club fee due by 31 Jan 2999"],
+  ["the part of it that the account doesn't cover", 490, [fee("a", 650, { invoice_due_date: later, invoice_issued_at: sent })], "R490.00. Pay it all, or monthly.", "Club fee due by 31 Jan 2999"],
   ["nothing before it is due, when the account covers it", -10, [fee("a", 650, { invoice_due_date: later, invoice_issued_at: sent })], null],
-  ["a fee after its last day", 650, [fee("a", 650, { invoice_due_date: past })], "R650.00. Pay it all, or monthly.", "Club fee due by 1 Jan 2020"],
+  ["a fee after its last day", 650, [fee("a", 650, { invoice_due_date: past })], "R650.00 was due by 1 Jan 2020", "Club fee overdue"],
   ["what is due now, when next year's invoice isn't in the books", 650, [fee("a"), fee("b", 0, { invoice_due_date: later })], "R650.00. Pay it all, or monthly."],
 ])("asks for %s", async (_, currentOwing, fees, text, title = "Your club fee is due") => {
   // The server allows for relatives' fees too: that must not hide this member's own.

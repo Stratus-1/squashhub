@@ -7564,3 +7564,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Guarded data-only correction marked the existing renewal paid at the receipt timestamp with `settled_from_wallet = true`, preventing another bank receipt. The existing bonus trigger granted R132.50 once; an owner-labelled audit links the receipt and fee. No invoice, account setting, UI, RPC or historical journal rewrite.
 - Readback: fee paid; renewal date 1 January and due date 31 January unchanged; one active bonus, balanced Dr early-payment bonus expense / Cr member debtors R132.50; original Bank R1,325 and membership income R1,325 unchanged. Net member credit including the renewal is R355.32 (previous R222.82 + R132.50).
 - Income Statement already labels this expense “Early payment bonus (club sponsored)”, not “Club Early Payment Bonuses”. Recorded on 29 December 2026, so it belongs to a report period containing that date. Actual report/statement screen not reopened; no publication or native change needed.
+
+## 29 Dec 2026 — Player app: visitor on booking change, End game wrapper (source only)
+- `mobile_booking_update` gains `p_guest_name` (old 12-argument function dropped to avoid an ambiguous overload; same grants). Visitor rules stay with `mobile_booking_assert_ready`; fixture-label names are never changed; NULL keeps older callers' behaviour.
+- `mobile_player_end_booking_game` (service_role only) calls the existing `end_booking_game` as the member's own login via transaction-local JWT claims; no second writer, no fee input.
+- Not applied, not tested, not deployed or published; generated types refresh on apply. Daniel handover held for the consolidated batch.

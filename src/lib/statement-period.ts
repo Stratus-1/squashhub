@@ -5,7 +5,7 @@ export function statementPeriod(value: string | null): StatementPeriod {
 }
 
 // Statements use the club's South African calendar, including around midnight.
-function monthKey(date: Date): string {
+export function monthKey(date: Date): string {
   const parts = new Intl.DateTimeFormat("en-ZA", {
     timeZone: "Africa/Johannesburg", year: "numeric", month: "2-digit",
   }).formatToParts(date);

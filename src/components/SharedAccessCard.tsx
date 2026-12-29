@@ -1,3 +1,4 @@
+import { useMemberFrame } from "@/lib/member-frame";
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -121,6 +122,7 @@ export function SharedAccessCard({ clubMemberId, clubId, memberName }: Props) {
     onError: (e: any) => toast.error(e.message || "Failed"),
   });
 
+  const memberPage = useMemberFrame();
   if (!clubMemberId) return null;
 
   return (
@@ -203,7 +205,7 @@ export function SharedAccessCard({ clubMemberId, clubId, memberName }: Props) {
                           onClick={() => {
                             if (confirm("Revoke this person's access?")) revokeMutation.mutate(d.id);
                           }}>
-                          <Trash2 className="w-3 h-3" />
+                          {memberPage ? "Remove" : <Trash2 className="w-3 h-3" />}
                         </Button>
                       </div>
                     );
@@ -234,7 +236,7 @@ export function SharedAccessCard({ clubMemberId, clubId, memberName }: Props) {
                   })}
                 </div>
                 <p className="text-[10px] text-muted-foreground mt-2">
-                  Tip: switch the active profile (top of dashboard) to a linked person to view and pay their fees.
+                  {memberPage ? "Pick their name at the top of this page to see and pay their account." : "Tip: switch the active profile (top of dashboard) to a linked person to view and pay their fees."}
                 </p>
               </div>
             )}

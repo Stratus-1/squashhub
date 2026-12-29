@@ -1103,8 +1103,6 @@ body:has(.admin-contrast) [role="dialog"] {
 .member-pilot-bottom-nav a[aria-current="page"] .member-nav-icon { color: hsl(var(--member-pilot-pink)); background: transparent; box-shadow: none; }
 
 /* The same language on the Account flows. */
-.member-pilot-account-page { max-width: 1080px; min-height: calc(100svh - 78px); margin: 0 auto; background: hsl(var(--background)); }
-.member-pilot-account-page h1 { font-size: 32px; line-height: 1.15; letter-spacing: -.01em; }
 
 /*
  * Every member page other than Home and Courts. The shared parts (cards, tabs, buttons, small print) get the member design here,
@@ -1152,6 +1150,72 @@ body:has(.admin-contrast) [role="dialog"] {
 .member-page button.border.bg-background:hover { color: hsl(var(--primary)); background: hsl(var(--primary) / .08); }
 .member-pilot-window .uppercase { text-transform: none; letter-spacing: 0; }
 .member-pilot-window .shadow-sm { box-shadow: none; }
+/* Lines with an amount: what is to pay, and the statement. */
+.member-lines { margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.member-lines > li { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 60px; padding: 9px 0; border-bottom: 1px solid hsl(var(--border)); line-height: 1.3; }
+.member-lines > li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.member-lines > li > span:last-child:not(:first-child) { flex: none; text-align: right; }
+.member-lines b { display: block; font-weight: 600; }
+.member-lines small { display: block; color: hsl(var(--muted-foreground)); font-size: .94rem; }
+.member-lines strong { flex: none; font-size: 1.06rem; font-weight: 600; white-space: nowrap; }
+.member-lines .is-in { color: hsl(var(--primary)); }
+/* Account: what is to pay, the statement, then family and who may see it. On a computer the statement stands on the right. */
+.member-title-buttons { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.member-title-buttons > button { min-height: 48px; padding: 0 20px; border: 1.5px solid hsl(var(--member-pilot-soft) / .7); border-radius: 8px; font-weight: 600; }
+.member-title-buttons > button:first-child { color: hsl(var(--member-pilot-navy)); background: hsl(var(--member-pilot-ivory)); border-color: hsl(var(--member-pilot-ivory)); }
+.member-account { display: grid; gap: 30px; margin: 18px 16px 28px; }
+.member-account > * { min-width: 0; }
+.member-page .member-account :is(h2, h3, p.text-sm.font-semibold) { margin: 0; font-family: 'Barlow',sans-serif; font-size: 1.35rem; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; }
+.member-due { padding: 18px 16px 16px; border: 1.5px solid hsl(var(--primary)); border-radius: 10px; }
+.member-due .member-lines { margin-top: 10px; }
+.member-due .member-lines > li:last-child { border-bottom: 0; }
+.member-lines .is-overdue { color: hsl(var(--destructive)); font-weight: 600; }
+.member-due p { margin: 12px 0; line-height: 1.45; }
+.member-due:has(+ h2) { margin-bottom: 26px; }
+#recurring-payments h2 > svg { display: none; }
+.member-due-how > div:not(.member-due-ways) + div { margin-top: 18px; }
+.member-due-ways { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin: 12px 0; }
+.member-due-ways > button { min-height: 46px; padding: 6px 8px; color: hsl(var(--primary)); border: 1.5px solid hsl(var(--primary)); border-radius: 8px; font-weight: 600; line-height: 1.2; }
+.member-due-ways > button[aria-pressed="true"] { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); }
+.member-bank > div { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; border-bottom: 1px solid hsl(var(--border)); }
+.member-bank dt { color: hsl(var(--muted-foreground)); }
+.member-bank dd { min-width: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.member-due-pay { width: 100%; min-height: 50px; padding: 8px 14px; color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); border-radius: 8px; font-weight: 600; }
+.member-account .member-account-pay > .member-account-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin: 0 0 14px; padding: 12px 14px; background: hsl(var(--accent) / .12); border-radius: 8px; line-height: 1.4; }
+.member-account-note button { min-height: 40px; color: hsl(var(--primary)); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.member-account-empty { padding: 14px 0; color: hsl(var(--muted-foreground)); }
+/* The cards on this page keep their own code; here they are a heading with lines, not a box. */
+.member-account-pay:not(:has(h2, p)) { display: none; }
+.member-account-rest { display: grid; align-content: start; gap: 30px; }
+.member-account :is(.member-account-pay, .member-account-rest) > *, .member-account #recurring-payments > * { margin-top: 0; margin-right: 0; margin-left: 0; padding-right: 0; padding-left: 0; }
+.member-account .bg-card { padding: 0; background: none; border: 0; border-radius: 0; }
+.member-account .bg-card h2 + *, .member-account .bg-card > p { font-size: 1rem; line-height: 1.45; }
+.member-account .bg-card :is(h2, h3, p) > svg, .member-account .bg-card svg:has(+ :is(h2, h3, p.font-semibold)) { display: none; }
+.member-account .bg-card div.rounded-md.border { padding: 10px 0; background: none; border-width: 0 0 1px; border-color: hsl(var(--border)); border-radius: 0; }
+.member-account .bg-card div.rounded-md.border .text-xs.font-medium { font-size: 1rem; font-weight: 600; }
+.member-account .member-account-pay > :not(:empty) + .member-family-fees { margin-top: 30px; }
+.member-account-small { color: hsl(var(--muted-foreground)); }
+.member-account-small > section { padding: 0; border: 0; }
+@media (max-width: 767px) {
+  .member-page-title > div:has(> .member-title-buttons) { flex-wrap: wrap; }
+  .member-page-title .member-title-buttons { flex: 1 0 100%; margin-top: 6px; }
+}
+@media (min-width: 768px) {
+  .member-title-buttons { flex: none !important; grid-auto-columns: minmax(166px, 1fr); }
+  /* What there is to pay is one wide block. Under it the statement, with the smaller things as cards beside it. */
+  .member-account { grid-template-columns: minmax(0, 1fr) 340px; gap: 34px 48px; margin: 28px 16px 40px; }
+  .member-account-pay { grid-column: 1 / -1; }
+  .member-account-rest { gap: 16px; }
+  .member-due { display: grid; grid-template: auto 1fr / minmax(0, 1fr) 340px; column-gap: 48px; padding: 22px 24px; background: hsl(var(--card)); }
+  .member-due > h2 { align-self: center; }
+  .member-due > .member-due-how { grid-area: 1 / 2 / 3; }
+  .member-due-how > :first-child { margin-top: 0; }
+  .member-account-rest .bg-card, .member-account .member-family-fees { padding: 18px 20px; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: 10px; }
+  .member-account .member-account-rest :is(h2, h3, p.text-sm.font-semibold) { font-size: 1.15rem; }
+  .member-account .member-family-fees { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 48px; padding: 22px 24px; border: 1.5px solid hsl(var(--primary)); }
+  .member-family-fees > :not(.rounded-md) { grid-column: 1 / -1; }
+  .member-account .member-family-fees > .rounded-md { margin: 10px 0 0; padding: 14px 0 0; border-width: 1px 0 0; }
+}
 /* Lists and menus that open outside the page. */
 .member-pilot-menu { color: hsl(var(--popover-foreground)); background: hsl(var(--popover)); border-radius: 10px; }
 .member-pilot-menu :is([role="option"], [role="menuitem"]) { min-height: 44px; font-size: 1rem; }
@@ -1364,16 +1428,6 @@ body:has(.member-pilot-said) [data-sonner-toast]:not(:has(button, a)) { visibili
   .member-pilot-day-parts { margin-top: 0; }
   .member-pilot-day-parts i { height: 112px; }
 }
-.member-pilot-account-page .member-pilot-balance > div { padding: 12px 0; background: transparent; border: 0; border-bottom: 1px solid hsl(var(--member-pilot-rule)); border-radius: 0; box-shadow: none; }
-.member-pilot-account-page .member-pilot-balance .rounded-full { display: none; }
-.member-pilot-account-page .member-pilot-balance p.text-2xl { font-family: 'Barlow Semi Condensed','Barlow',sans-serif; font-size: 22px; }
-.member-pilot-account-page .member-pilot-balance > div > div:first-child > button { min-height: 44px; color: hsl(var(--primary)); border-color: hsl(var(--primary)); border-radius: 8px; }
-.member-pilot-account-page .member-pilot-statement h2 { margin-bottom: 12px; font-size: 20px; }
-.member-pilot-account-page .member-pilot-statement > div:last-child > div:first-child { background: transparent; border: 0; box-shadow: none; }
-.member-pilot-account-page .member-pilot-statement .grid.grid-cols-\[1fr_80px_80px_90px\] { padding-left: 0; padding-right: 0; }
-.member-pilot-account-page .member-pilot-statement .grid.grid-cols-\[1fr_80px_80px_90px\]:first-child { background: transparent; border-bottom: 2px solid hsl(var(--member-pilot-pink)); }
-.member-pilot-account-page .member-pilot-statement .divide-y > div { min-height: 52px; font-family: 'Barlow Semi Condensed','Barlow',sans-serif; font-size: 14px; }
-.member-pilot-account-page :is(button,[role="button"]) { border-radius: 8px; }
 
 @media (min-width: 768px) {
   .member-pilot-stage { padding: 8px 24px 24px; }

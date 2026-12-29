@@ -10,8 +10,10 @@ import { CreditTransferDialog, CREDIT_TRANSFER_KEYS } from "./CreditTransferDial
 import { listCreditTransfers, TRANSFER_STATUS_LABEL, type CreditTransfer } from "./creditTransfers";
 
 /** My Account: transfers waiting for this member, their own pending transfers, and "Transfer credit". */
-export function MemberCreditTransfersCard({ clubId, memberId, memberName, money, canTransfer = true }: {
+export function MemberCreditTransfersCard({ clubId, memberId, memberName, money, canTransfer = true, plain = false }: {
   clubId: string; memberId: string; memberName: string; money: (n: number) => string; canTransfer?: boolean;
+  /** The button is elsewhere on the page: show only what is waiting and what was sent. */
+  plain?: boolean;
 }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -49,6 +51,7 @@ export function MemberCreditTransfersCard({ clubId, memberId, memberName, money,
   const cancel = (t: CreditTransfer) =>
     run(t.id, () => (supabase as any).rpc("cancel_member_credit_transfer", { _transfer_id: t.id }), "Transfer cancelled");
 
+  if (plain && !incoming.length && !outgoing.length && !history.length) return null;
   if (!canTransfer && incoming.length === 0 && outgoing.length === 0) return null;
 
   return (
@@ -58,7 +61,7 @@ export function MemberCreditTransfersCard({ clubId, memberId, memberName, money,
           <ArrowLeftRight className="h-4 w-4 text-primary" />
           <p className="text-sm font-semibold">Credit transfers</p>
         </div>
-        {canTransfer && (
+        {canTransfer && !plain && (
           <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setOpen(true)}>Transfer credit</Button>
         )}
       </div>
@@ -80,7 +83,7 @@ export function MemberCreditTransfersCard({ clubId, memberId, memberName, money,
         </div>
       ))}
 
-      {incoming.length === 0 && outgoing.length === 0 && (
+      {!plain && incoming.length === 0 && outgoing.length === 0 && (
         <p className="text-[11px] text-muted-foreground">Send available account credit to your children or another club member. It reflects immediately.</p>
       )}
 
@@ -107,4 +110,12 @@ export function MemberCreditTransfersCard({ clubId, memberId, memberName, money,
       <CreditTransferDialog clubId={clubId} open={open} onOpenChange={setOpen} from={{ id: memberId, name: memberName }} money={money} />
     </Card>
   );
+}
+
+export function SendCreditButton({ clubId, memberId, memberName, money }: { clubId: string; memberId: string; memberName: string; money: (n: number) => string }) {
+  const [open, setOpen] = useState(false);
+  return <>
+    <button type="button" onClick={() => setOpen(true)}>Send credit</button>
+    <CreditTransferDialog clubId={clubId} open={open} onOpenChange={setOpen} from={{ id: memberId, name: memberName }} money={money} />
+  </>;
 }

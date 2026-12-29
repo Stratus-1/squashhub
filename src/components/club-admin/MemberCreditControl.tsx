@@ -18,6 +18,7 @@ export function MemberCreditControl({ clubId, memberId, readOnly = false }: {
   }, [data, memberId]);
   const labelId = memberId ? `credit-${memberId}` : "club-default-credit";
   if (isLoading) return <p className="text-xs text-muted-foreground">Loading credit allowed…</p>;
+  if ((error || !data) && readOnly) return <p>We can't show the credit your club allows now.</p>;
   if (error || !data) return <p className="text-xs text-destructive">Credit allowed could not be loaded.</p>;
   const canEdit = data.can_edit && !readOnly;
   const n = Number(amount);
@@ -33,6 +34,7 @@ export function MemberCreditControl({ clubId, memberId, readOnly = false }: {
       toast.error(e instanceof Error ? e.message : "Could not save credit allowed");
     }
   };
+  if (readOnly && !Number(data.credit_allowed)) return null;
   if (readOnly) return <p className="text-xs text-muted-foreground" aria-label="Member credit allowed">Club credit allowed: R{Number(data.credit_allowed).toFixed(2)}</p>;
   return (
     <section className="space-y-2 border-b border-border py-3" aria-label={memberId ? "Member credit allowed" : "Member Credit"}>

@@ -192,8 +192,7 @@ describe("Riverside member visual pilot", () => {
     expect(bookings).toContain('memberPilot && "member-pilot-bookings"');
     expect(bookings).toContain("memberPilot ? (\n        <MemberCourtsGrid");
     expect(bookings).toContain("setBookingDialog({");
-    expect(account).toContain('memberPilot && "member-pilot-account-page"');
-    expect(account).toContain('memberPilot ? "Account" : "My Account"');
+    expect(account).toContain("if (memberPilot) {");
     expect(account).toContain("setTopUpOpen(true)");
     expect(account).toContain("visibleStatementLines.map");
   });

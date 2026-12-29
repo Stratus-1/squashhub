@@ -1,3 +1,7 @@
+import { InstallGuide } from "@/components/InstallGuide";
+import { useClubContext } from "@/contexts/ClubContext";
+import { useMyClub } from "@/hooks/use-club";
+import { useMemberFrame } from "@/lib/member-frame";
 import { useEffect, useState } from "react";
 import { Download, Share2, Smartphone, CheckCircle2, Compass } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -33,6 +37,11 @@ function isIosSafari(): boolean {
 export function InstallAppCard() {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(() => getInstallPromptEvent());
   const [installed, setInstalled] = useState(false);
+  const [guide, setGuide] = useState(false);
+  const member = useMemberFrame();
+  const { club } = useClubContext();
+  const { data: mine } = useMyClub();
+  const shown = club || mine?.club;
 
   useEffect(() => {
     const onInstalled = () => setInstalled(true);
@@ -64,6 +73,7 @@ export function InstallAppCard() {
 
   return (
     <Card>
+      {guide && shown && <InstallGuide club={shown.name} logo={shown.logo_url} subdomain={shown.subdomain} onClose={() => setGuide(false)} />}
       <CardHeader className="pb-2">
         <CardTitle className="text-sm flex items-center gap-2">
           <Smartphone className="w-4 h-4 text-primary" />
@@ -77,7 +87,9 @@ export function InstallAppCard() {
             You're already using the installed app.
           </p>
         ) : ios ? (
-          iosSafari ? (
+          iosSafari && member && shown ? (
+            <button type="button" className="member-install" onClick={() => setGuide(true)}>Show me how</button>
+          ) : iosSafari ? (
             <ol className="list-decimal pl-4 space-y-1 leading-relaxed">
               <li>
                 Tap <Share2 className="inline w-3 h-3 mx-0.5" />{" "}
@@ -104,7 +116,7 @@ export function InstallAppCard() {
           )
         ) : deferred ? (
           <div className="space-y-3">
-            <p>Add SquashHub to your home screen for a faster, full-screen experience.</p>
+            <p>Add {(member && shown?.name) || "SquashHub"} to your home screen for a faster, full-screen experience.</p>
             <Button size="sm" className="h-8 text-xs" onClick={handleInstall}>
               <Download className="w-3.5 h-3.5 mr-1.5" />
               Install app

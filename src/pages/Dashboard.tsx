@@ -73,6 +73,7 @@ import { toast } from "sonner";
 import { RiversideMemberHomeLive } from "@/components/RiversideMemberHome";
 import { PlayerEventInvitations } from "@/components/PlayerEventInvitations";
 import { isRiversideMemberPilot } from "@/lib/member-pilot";
+import { InstallNotice } from "@/components/InstallNotice";
 import { PushNotificationPrompt } from "@/components/PushNotificationPrompt";
 
 
@@ -749,6 +750,7 @@ export default function Dashboard() {
               <ProfileCompletionMeter notice profile={profile} onAction={(action) => action === "face" ? setShowFaceEnrolment(true) : openProfile("/profile?edit=1")} />
             )}
             <DebitOrderPromptCard notice clubMemberId={myMemberId} />
+            <InstallNotice />
           </>}
           moreNotices={<>
             {isVisitorRoleMember && effectiveClub?.id && myClubMember?.id && (

@@ -7666,3 +7666,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Cause: only Home and Courts let the page itself scroll; other member pages scrolled inside `#root` under the installed-app rule, which an iPhone shortens by the height of the clock.
 - Fix: three style rules in `src/index.css` extend the existing "page scrolls" rule to `.member-page`; Bar's Buy / My Tab tabs stay in view. Staff and administrator pages unchanged.
 - Checked at phone size with the installed-app rule forced on: Account, More and Settings scroll as the page with the bar at the bottom; Club Admin keeps the old behaviour. Not checked on a real installed iPhone.
+
+### 2026-12-29 — CSIR membership forms email switched on
+- Willem tested as a new CSIR applicant (Koos Toets) and received no forms email: `csir_membership_forms_live` was still false, so `_csir_membership_forms_invite` prepared the submission but queued nothing.
+- On his explicit OK: `app_settings.csir_membership_forms_live` set to `true` (data change, no migration); the existing invite function was run once for Koos Toets. Outbox row `csir_membership_forms` went from queued to sent (1 attempt, no error) and `invitation_sent_at` is set.
+- Effect of the switch: every new CSIR applicant gets the private forms link on applying, and `csir-application-forms` now emails the signed PDFs to the committee on completion. No code changed. The earlier `CSIR Form Test` fixture is still to be removed when Willem finishes testing.

@@ -12416,6 +12416,85 @@ export type Database = {
           },
         ]
       }
+      csir_membership_form_submissions: {
+        Row: {
+          access_pdf_path: string | null
+          club_id: string
+          club_member_id: string
+          committee_emailed_at: string | null
+          committee_recipients: string[]
+          created_at: string
+          details: NonNullable<Json>
+          email_error: string | null
+          form_year: number
+          guardian_signature_path: string | null
+          id: string
+          invitation_sent_at: string | null
+          membership_pdf_path: string | null
+          signature_path: string | null
+          status: string
+          submitted_at: string | null
+          token_hash: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_pdf_path?: string | null
+          club_id: string
+          club_member_id: string
+          committee_emailed_at?: string | null
+          committee_recipients?: string[]
+          created_at?: string
+          details?: NonNullable<Json>
+          email_error?: string | null
+          form_year?: number
+          guardian_signature_path?: string | null
+          id?: string
+          invitation_sent_at?: string | null
+          membership_pdf_path?: string | null
+          signature_path?: string | null
+          status?: string
+          submitted_at?: string | null
+          token_hash: string
+          updated_at?: string
+        }
+        Update: {
+          access_pdf_path?: string | null
+          club_id?: string
+          club_member_id?: string
+          committee_emailed_at?: string | null
+          committee_recipients?: string[]
+          created_at?: string
+          details?: NonNullable<Json>
+          email_error?: string | null
+          form_year?: number
+          guardian_signature_path?: string | null
+          id?: string
+          invitation_sent_at?: string | null
+          membership_pdf_path?: string | null
+          signature_path?: string | null
+          status?: string
+          submitted_at?: string | null
+          token_hash?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "csir_membership_form_submissions_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "csir_membership_form_submissions_club_member_id_fkey"
+            columns: ["club_member_id"]
+            isOneToOne: false
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       early_payment_bonuses: {
         Row: {
           amount: number
@@ -26616,6 +26695,18 @@ export type Database = {
           >
         }
         Returns: undefined
+      }
+      _csir_membership_form_committee_recipients: {
+        Args: { p_club_id: string }
+        Returns: {
+          club_member_id: string
+          email: string
+          name: string
+        }[]
+      }
+      _csir_membership_forms_invite: {
+        Args: { _member_id: string; _test_email?: string }
+        Returns: string
       }
       _early_payment_bonus_due: { Args: { _fee: string }; Returns: number }
       _event_guest_can_manage: { Args: { _event_id: string }; Returns: boolean }

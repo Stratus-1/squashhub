@@ -5699,6 +5699,13 @@
       "when": 1798499567313,
       "tag": "0813_event_light_attendance_organiser_only",
       "breakpoints": true
+    },
+    {
+      "idx": 814,
+      "version": "7",
+      "when": 1798539928637,
+      "tag": "0814_csir_membership_application_forms",
+      "breakpoints": true
     }
   ]
 }

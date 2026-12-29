@@ -100,6 +100,15 @@ describe("the Courts day in the member design", () => {
     return { onFree, onBooking, onDay };
   };
 
+  it("calls nothing free when the day can't be fetched, also without the courts, and tries again", () => {
+    const onRetry = vi.fn();
+    draw(undefined, { courts: [], onRetry });
+    expect(screen.getByRole("alert")).toHaveTextContent("We can’t get the bookings now");
+    expect(screen.queryByText(/free/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(onRetry).toHaveBeenCalled();
+  });
+
   it("starts at the time being played now, and shows the rest of today when asked", () => {
     const { onFree, onBooking } = draw();
     expect(screen.queryByRole("button", { name: /^Court 1, 17:00/ })).toBeNull();

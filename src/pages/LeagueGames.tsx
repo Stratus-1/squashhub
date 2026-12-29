@@ -293,7 +293,7 @@ export default function LeagueGames() {
           </div>
         )}
 
-        {associations.length === 0 ? (
+        {clubAssociations && associations.length === 0 ? (
           <div className="rounded-lg border bg-card p-6 text-center text-sm text-muted-foreground">
             No league associations set up yet. An admin can add one in Club Admin → Leagues.
           </div>

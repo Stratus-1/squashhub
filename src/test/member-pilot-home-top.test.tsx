@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { StageBooking } from "@/components/MemberCourtStage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const useBookings = vi.hoisted(() => vi.fn((_date: string, _clubId?: string) => ({ data: [] as StageBooking[], isLoading: false })));
+const useBookings = vi.hoisted(() => vi.fn((_date: string, _clubId?: string) => ({ data: [] as StageBooking[] | undefined, isLoading: false, isError: false, isPaused: false, refetch: vi.fn() })));
 vi.mock("@/hooks/use-data", () => ({ useBookings }));
 
 const { MemberCourtStage } = await import("@/components/MemberCourtStage");
@@ -19,7 +19,7 @@ describe("Top of the member pilot's Home", () => {
   afterEach(() => vi.useRealTimers());
 
   const stage = (today: Partial<StageBooking>[], otherDays: Partial<StageBooking>[] = []) => {
-    useBookings.mockImplementation((date: string) => ({ data: (date === "2026-12-23" ? today : otherDays) as StageBooking[], isLoading: false }));
+    useBookings.mockImplementation((date: string) => ({ data: (date === "2026-12-23" ? today : otherDays) as StageBooking[], isLoading: false, isError: false, isPaused: false, refetch: vi.fn() }));
     const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
     client.setQueryData(["courts-list", "riverside"], [{ id: 1, name: "Court 1" }]);
     render(<QueryClientProvider client={client}><MemoryRouter>
@@ -38,6 +38,30 @@ describe("Top of the member pilot's Home", () => {
       expect(screen.getByRole("heading", { level: 1, name: "17:30" })).toBeVisible();
       expect(screen.getByText("Today", { selector: "span" })).toBeVisible();
     });
+
+  it("calls no court free when the bookings can't be fetched, and tries again", () => {
+    stage([]);
+    expect(screen.getByRole("link", { name: "Play now" })).toBeVisible();
+    cleanup();
+    const refetch = vi.fn();
+    useBookings.mockImplementation(() => ({ data: undefined, isLoading: false, isError: true, isPaused: false, refetch }));
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    client.setQueryData(["courts-list", "riverside"], [{ id: 1, name: "Court 1" }]);
+    render(<QueryClientProvider client={client}><MemoryRouter><MemberCourtStage club={{ booking_slot_minutes: 30 }} clubId="riverside" memberId="me" /></MemoryRouter></QueryClientProvider>);
+    expect(screen.queryByText("Free")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Play now" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  it("calls no court free when the phone is offline and the bookings were never asked for", () => {
+    useBookings.mockImplementation(() => ({ data: undefined, isLoading: false, isError: false, isPaused: true, refetch: vi.fn() }));
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    client.setQueryData(["courts-list", "riverside"], [{ id: 1, name: "Court 1" }]);
+    render(<QueryClientProvider client={client}><MemoryRouter><MemberCourtStage club={{ booking_slot_minutes: 30 }} clubId="riverside" memberId="me" /></MemoryRouter></QueryClientProvider>);
+    expect(screen.queryByText("Free")).toBeNull();
+    expect(screen.getByText("No connection")).toBeVisible();
+  });
 
   it("opens on this evening when the next booking is another day, and loads only the days beside it", () => {
     stage([], [{ id: "later", court_id: 1, start_time: "17:30:00", end_time: "18:00:00", club_member_id: "me" }]);

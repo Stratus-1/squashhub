@@ -96,7 +96,8 @@ export function MemberCourtStage({ club, clubId, beforeCourts, memberId, simple 
   const days = useMemo(() => Array.from({ length: DAYS }, (_, day) => format(addDays(new Date(), day), "yyyy-MM-dd")), []);
   const timesLeftToday = slotStarts(club).some((time) => toMin(time) + slotLength(club) > southernAfricaMinutes());
   const dayOffset = pickedDay ?? (timesLeftToday ? 0 : 1);
-  const { data: bookings = [], isLoading: bookingsLoading } = useBookings(days[dayOffset], clubId);
+  const { data: fetched, isLoading: bookingsLoading, isError: bookingsError, isPaused: bookingsWait, refetch: refetchBookings } = useBookings(days[dayOffset], clubId);
+  const bookings = fetched ?? [];
   // The days beside the chosen one, so their times are filled in before you slide to them. Today is for Play now.
   const today = useBookings(days[0], clubId).data;
   // A game ended early still counts until its time has passed: the member sees the court is empty now.
@@ -105,7 +106,7 @@ export function MemberCourtStage({ club, clubId, beforeCourts, memberId, simple 
     .sort((a, b) => toMin(a.start_time) - toMin(b.start_time))[0];
   const before = useBookings(days[Math.max(0, dayOffset - 1)], clubId).data;
   const after = useBookings(days[Math.min(DAYS - 1, dayOffset + 1)], clubId).data;
-  const { data: courts = [], isLoading: courtsLoading } = useQuery({
+  const { data: courtList, isLoading: courtsLoading, isError: courtsError, isPaused: courtsWait, refetch: refetchCourts } = useQuery({
     queryKey: ["courts-list", clubId],
     enabled: !!clubId,
     queryFn: async () => {
@@ -114,7 +115,9 @@ export function MemberCourtStage({ club, clubId, beforeCourts, memberId, simple 
       return (data || []) as Court[];
     },
   });
-  return <MemberCourtStageView club={club} courts={courts} bookings={bookings} otherDays={{ [dayOffset - 1]: before, [dayOffset + 1]: after, 0: today }}
+  // Without the bookings every court would look free. Old data stays when a refresh fails. Offline the request waits (`isPaused`) and is no error.
+  const failed = ((bookingsError || bookingsWait) && !fetched) || ((courtsError || courtsWait) && !courtList);
+  return <MemberCourtStageView club={club} courts={courtList ?? []} bookings={bookings} onRetry={failed ? () => { void refetchBookings(); void refetchCourts(); } : undefined} otherDays={{ [dayOffset - 1]: before, [dayOffset + 1]: after, 0: today }}
     courtsLoading={courtsLoading} bookingsLoading={bookingsLoading} dayOffset={dayOffset} onDayOffsetChange={setDayOffset}
     beforeCourts={beforeCourts} memberId={memberId} simple={simple} startAt={ownToday?.start_time} />;
 }
@@ -146,7 +149,7 @@ function PaysOnlyLights({ club, memberId, time }: Pick<Parameters<typeof MemberC
 }
 
 export function MemberCourtStageView({
-  club, courts, bookings: dayBookings, otherDays = {}, courtsLoading = false, bookingsLoading = false, dayOffset, onDayOffsetChange, beforeCourts, memberId, startAt, simple = false,
+  club, courts, bookings: dayBookings, otherDays = {}, courtsLoading = false, bookingsLoading = false, onRetry, dayOffset, onDayOffsetChange, beforeCourts, memberId, startAt, simple = false,
 }: {
   club: any;
   courts: Court[];
@@ -154,6 +157,8 @@ export function MemberCourtStageView({
   otherDays?: Record<number, StageBooking[] | undefined>;
   courtsLoading?: boolean;
   bookingsLoading?: boolean;
+  /** Set when the courts or bookings could not be fetched: no court is called free then. */
+  onRetry?: () => void;
   dayOffset: number;
   onDayOffsetChange: (offset: number) => void;
   beforeCourts?: ReactNode;
@@ -183,8 +188,8 @@ export function MemberCourtStageView({
   const date = addDays(new Date(), dayOffset);
   const dateStr = format(date, "yyyy-MM-dd");
   const dateQuery = `date=${dateStr}`;
-  const loading = courtsLoading || bookingsLoading;
-  const bookingsOn = (day: number) => (day === dayOffset ? (bookingsLoading ? undefined : bookings) : day === 0 ? todayBookings : otherDays[day]);
+  const loading = courtsLoading || bookingsLoading || !!onRetry;
+  const bookingsOn = (day: number) => (day === dayOffset ? (loading ? undefined : bookings) : day === 0 ? todayBookings : otherDays[day]);
   // What is left here ended early but can't be booked again: a tournament game, or a club that books elsewhere.
   const isOver = (booking: StageBooking) => toMin(booking.end_time) <= nowMinutes;
   const bookingAt = (courtId: number, time: string, list: StageBooking[] = bookings) => bookingsForGridRow(list, courtId, time, slotMinutes)[0];
@@ -201,10 +206,10 @@ export function MemberCourtStageView({
   const dayName = (day: number) => (day === 0 ? "Today" : day === 1 ? "Tomorrow" : format(addDays(new Date(), day), "EEEE d MMMM"));
   const freeCount = ended ? 0 : courts.filter((court) => !bookingAt(court.id, selected)).length;
   const ownCourt = courts.find((court) => { const booking = bookingAt(court.id, selected); return booking && isOwn(booking) && !(isNow && isOver(booking)); });
-  const count = loading ? "Checking courts…" : ended ? "No more times today" : ownCourt ? `You’re on ${ownCourt.name}` : freeCount ? `${freeCount} ${freeCount === 1 ? "court" : "courts"} free` : "All taken";
+  const count = onRetry ? "No connection" : loading ? "Checking courts…" : ended ? "No more times today" : ownCourt ? `You’re on ${ownCourt.name}` : freeCount ? `${freeCount} ${freeCount === 1 ? "court" : "courts"} free` : "All taken";
 
   const today = bookingsOn(0);
-  const playNowCourt = !!nowSlot && !!today && !today.some((booking) => isOwn(booking) && !isOver(booking) && covers(booking, nowSlot, slotMinutes))
+  const playNowCourt = !onRetry && !!nowSlot && !!today && !today.some((booking) => isOwn(booking) && !isOver(booking) && covers(booking, nowSlot, slotMinutes))
     && courts.find((court) => !bookingAt(court.id, nowSlot, today));
 
   // Until the next booking on that court, else until the club's last time ends.
@@ -321,7 +326,7 @@ export function MemberCourtStageView({
               </Link>
             );
           })}
-          {!courtsLoading && courts.length === 0 && <p className="member-pilot-empty">No courts have been set up yet.</p>}
+          {!loading && courts.length === 0 && <p className="member-pilot-empty">No courts have been set up yet.</p>}
         </div>
 
         <div className="member-pilot-time-strip" role="group" aria-label="Choose a court time" ref={railRef} onScroll={onSlide} onKeyDown={onKeyDown}
@@ -334,6 +339,7 @@ export function MemberCourtStageView({
         </div>
 
         <div className="member-pilot-stage-actions">
+          {onRetry && <><p role="alert">We can’t get the courts now. Check your connection.</p><button type="button" className="member-pilot-button primary" onClick={onRetry}>Try again</button></>}
           {playNowCourt && <p>{playNowCourt.name} is free until {playNowUntil}.{club?.lights_integration_enabled && <PaysOnlyLights club={club} memberId={memberId} time={nowSlot!} />}</p>}
           {playNowCourt && <Link className="member-pilot-button primary" to={`/bookings?date=${format(new Date(), "yyyy-MM-dd")}&court=${playNowCourt.id}&time=${nowSlot}`}>Play now</Link>}
           <Link className="member-pilot-button secondary" to={`/bookings?${dateQuery}`}>See whole day</Link>

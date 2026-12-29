@@ -64,9 +64,10 @@ function useDaysAhead(clubId: string | undefined, days: Date[]) {
 
 /** The chosen day: your own games, a time to book, where the gaps are, and the days to choose from. */
 export function MemberCourtsTop({
-  day, club, courts, courtDays, memberId, onFree, onBooking, onDay, daysAhead, canGoOn, times, slotMinutes, loading, bookable, champsDays, notice, picker, actions, publicBoard, nowMinutes, notOpenYet,
+  day, club, courts, courtDays, memberId, onFree, onBooking, onDay, daysAhead, canGoOn, times, slotMinutes, loading: fetching, onRetry, bookable, champsDays, notice, picker, actions, publicBoard, nowMinutes, notOpenYet,
 }: Shared & {
   onDay: (day: Date) => void; daysAhead: number; canGoOn: boolean; times: string[]; slotMinutes: number; loading: boolean;
+  /** Set when the bookings could not be fetched: nothing is called free then. */ onRetry?: () => void;
   /** False where a free time cannot be booked from this page. */
   bookable: boolean;
   /** Days on which only the championship's reserved times can be booked. */
@@ -75,6 +76,7 @@ export function MemberCourtsTop({
   /** Anonymous QR board: no claim about this viewer’s own bookings. */ publicBoard?: boolean;
   /** Public board supplies the club-local clock. */ nowMinutes?: number;
 }) {
+  const loading = fetching || !!onRetry;
   const today = startOfDay(new Date());
   const now = nowMinutes ?? minutesInto(day);
   const days = Array.from({ length: daysAhead }, (_, offset) => addDays(today, offset));
@@ -121,8 +123,9 @@ export function MemberCourtsTop({
                 <button type="button" aria-label="Day after" disabled={!canGoOn} onClick={() => onDay(addDays(day, 1))}><ChevronRight /></button>
               </div>
             </div>
-            {courts.length > 0 && <div className="member-pilot-day-own">
-              {loading ? <p>Checking courts…</p>
+            {(courts.length > 0 || onRetry) && <div className="member-pilot-day-own">
+              {onRetry ? <><p role="alert">We can’t get the bookings now. Check your connection.</p><button type="button" className="member-pilot-button primary" onClick={onRetry}>Try again</button></>
+                : loading ? <p>Checking courts…</p>
                 : now === Infinity ? <p>This day has passed, so its bookings can’t be changed here.</p>
                 : own.length ? <ul>{own.map(({ booking }) => {
                   const other = booking.club_member_id === memberId ? bookingGridLabel(booking).opponent : bookingGridLabel(booking).player;

@@ -110,7 +110,7 @@ export default function HonestyBar() {
   const [division, setDivision] = useState<BarDivision>("bar");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
-  const { data: items = [] } = useQuery({
+  const { data: items = [], isSuccess: itemsKnown } = useQuery({
     queryKey: ["bar-items", clubId],
     queryFn: async (): Promise<BarItem[]> => {
       const { data, error } = await fromExt("bar_items")
@@ -126,7 +126,7 @@ export default function HonestyBar() {
   });
 
   // Full history: account charges plus cash/card/online purchases.
-  const { data: myTab = [] } = useQuery({
+  const { data: myTab = [], isSuccess: tabKnown } = useQuery({
     queryKey: ["my-bar-purchases", clubId, memberId],
     queryFn: async () => {
       const { data, error } = await (supabase as any).rpc("my_bar_purchases", {
@@ -489,7 +489,7 @@ export default function HonestyBar() {
                 ))}
               </div>
             )}
-            {inStock.length === 0 && (
+            {itemsKnown && inStock.length === 0 && (
               <p className="py-8 text-center text-sm text-muted-foreground">
                 No {(divisions.find(d => d.key === activeDivision)?.label || activeDivision).toLowerCase()} items available yet.
               </p>
@@ -584,7 +584,7 @@ export default function HonestyBar() {
                       <ShoppingCart className="w-4 h-4" /> {submitting ? "Loading my tab…" : "View payment options"} · {money(unpaidOpenTotal)}
                     </Button>
                   </div>
-                ) : (
+                ) : tabKnown && (
                 <p className="text-xs text-muted-foreground py-3 text-center">
                   Your tab is empty. Tap items on Buy to add them — nothing is charged until you settle.
                 </p>
@@ -623,7 +623,7 @@ export default function HonestyBar() {
             </Card>
 
             <h3 className="text-xs font-semibold text-muted-foreground pt-2">My purchases</h3>
-            {myTab.length === 0 ? (
+            {myTab.length === 0 ? tabKnown && (
               <p className="text-sm text-muted-foreground py-4 text-center">No purchases yet.</p>
             ) : (
               <div className="space-y-1.5">

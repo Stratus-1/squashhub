@@ -261,10 +261,10 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
             <div className="mt-4 space-y-4">
               {noIcon && isEditing("identity") && (
                 <p role="status" className="rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-950">
-                  <b className="block">SquashHub's icon will be used on phones and in the browser tab, not this logo.</b>
+                  <b className="block">The icon on phones and in the browser tab is made from this logo. This one can't be used, so SquashHub's icon shows there.</b>
                   {noIcon === "long"
                     ? "It is too long to be an icon, and shows small in the app. A logo without the club's name works better: the app already writes the name next to it."
-                    : `It is too small to be a sharp icon. Choose a picture of at least ${SMALLEST_LOGO} pixels.`}
+                    : `It is too small to be a sharp icon. Choose a larger picture of the same logo above: 512 by 512 pixels is best, ${SMALLEST_LOGO} is the least.`}
                 </p>
               )}
               {isEditing("identity") && (

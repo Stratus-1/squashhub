@@ -596,14 +596,15 @@ export default function Dashboard() {
     const legacyNeedsOnboarding =
       !profile.name || profile.name === "" || profile.name === "New Player";
 
-    // Show onboarding when the member has no number yet, OR when their own
-    // signup application was never finished. Clubs can auto-number applicants
-    // at account creation, so the number alone must not mark the application
-    // complete (Nelspruit, Oct 2026: details/category/fees were skipped).
+    // Show onboarding when the member's own signup application was never finished.
+    // The member number says nothing about that: a club can number applicants at
+    // account creation (Nelspruit, Oct 2026: details/category/fees were skipped).
+    // A missing number opens the steps only where they end by giving one; at any
+    // other club they would open again on every visit.
     const missingMemberData =
       hasClub &&
       myClubMember &&
-      (!myClubMember.club_member_number ||
+      ((!myClubMember.club_member_number && !!(effectiveClub as any)?.auto_number_existing_onboarding) ||
         isApplicationIncomplete(myClubMember as any, (user as any)?.created_at));
 
     // If no club member record at all but club exists, they may need to register.

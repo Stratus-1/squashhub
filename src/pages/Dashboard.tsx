@@ -74,6 +74,7 @@ import { toast } from "sonner";
 import { RiversideMemberHomeLive } from "@/components/RiversideMemberHome";
 import { PlayerEventInvitations } from "@/components/PlayerEventInvitations";
 import { isRiversideMemberPilot } from "@/lib/member-pilot";
+import { InstallNotice } from "@/components/InstallNotice";
 import { PushNotificationPrompt } from "@/components/PushNotificationPrompt";
 
 
@@ -751,6 +752,7 @@ export default function Dashboard() {
             )}
             {!isViewingAs && <CommitteeFeatureNotice notice />}
             <DebitOrderPromptCard notice clubMemberId={myMemberId} />
+            <InstallNotice />
           </>}
           moreNotices={<>
             {isVisitorRoleMember && effectiveClub?.id && myClubMember?.id && (

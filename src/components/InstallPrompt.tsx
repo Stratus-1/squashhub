@@ -1,3 +1,6 @@
+import { useClubContext } from "@/contexts/ClubContext";
+import { useMyClub } from "@/hooks/use-club";
+import { isRiversideMemberPilot } from "@/lib/member-pilot";
 import { useCallback, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Download, X, Share2, Monitor } from "lucide-react";
@@ -48,6 +51,14 @@ const BLOCKED_PATH_PREFIXES = [
  * `beforeinstallprompt`. iOS Safari: manual Add-to-Home-Screen guidance.
  */
 export function InstallPrompt() {
+  const { club, isLoading } = useClubContext();
+  const { data: mine, isLoading: mineLoading } = useMyClub();
+  // The member design offers it as one row on Home: InstallNotice.
+  if (isLoading || mineLoading || isRiversideMemberPilot(club || mine?.club)) return null;
+  return <Prompt />;
+}
+
+function Prompt() {
   const { pathname } = useLocation();
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(() => getInstallPromptEvent());
   const [iosSheet, setIosSheet] = useState(false);

@@ -1,0 +1,97 @@
+/* How to put the app on an iPhone: a drawn film. What nobody has to tap is an empty line, so it fits every iPhone and every language. */
+.install-icon { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 22%; background: hsl(var(--member-pilot-navy)); }
+.install-icon img { width: 85%; height: 85%; object-fit: contain; }
+
+.install-guide { position: fixed; z-index: 60; inset: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto; box-sizing: border-box; max-width: 480px; margin: 0 auto; padding: max(14px, env(safe-area-inset-top)) 0 max(16px, env(safe-area-inset-bottom)); color: hsl(var(--member-pilot-ivory)); background: hsl(var(--member-pilot-navy)); animation: install-up .3s cubic-bezier(.2, .8, .2, 1); }
+.install-guide > header { display: flex; align-items: flex-start; gap: 12px; padding: 0 8px 12px 20px; }
+.install-guide h2 { flex: 1; margin: 6px 0 0; font-size: 1.75rem; font-weight: 700; line-height: 1.08; letter-spacing: -.01em; text-wrap: balance; }
+.install-guide h2:focus { outline: none; }
+.install-guide > header button { display: grid; flex: none; place-items: center; width: 44px; height: 44px; }
+.install-steps { display: flex; gap: 6px; margin: 0; padding: 0 20px 14px; list-style: none; }
+.install-steps li { flex: 1; height: 4px; border-radius: 2px; background: hsl(var(--member-pilot-soft) / .35); transition: background .3s; }
+.install-steps :is(.is-done, .is-now) { background: hsl(var(--member-pilot-ivory)); }
+.install-words { min-height: 92px; padding: 16px 20px 0; }
+.install-words p { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 1.4rem; line-height: 1.2; }
+.install-words p i { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: hsl(var(--member-pilot-navy)); background: hsl(var(--member-pilot-ivory)); font-size: 1.15rem; font-style: normal; font-weight: 700; }
+.install-words small { display: block; margin: 6px 0 0 46px; color: hsl(var(--member-pilot-soft)); font-size: 1.02rem; }
+.install-words small svg { display: inline; width: 19px; height: 19px; vertical-align: -3px; }
+.install-guide > footer { display: flex; gap: 10px; padding: 12px 20px 0; }
+.install-guide > footer button { display: grid; flex: 1; place-items: center; min-height: 52px; border: 1.5px solid hsl(var(--member-pilot-soft) / .7); border-radius: 8px; font-size: 1.1rem; font-weight: 600; }
+.install-guide > footer .is-play { flex: none; width: 60px; }
+.install-guide > footer .is-main { color: hsl(var(--member-pilot-navy)); background: hsl(var(--member-pilot-ivory)); border-color: hsl(var(--member-pilot-ivory)); }
+.install-guide > footer button:disabled { opacity: .4; }
+
+/* The drawn phone: 320 by 640. What nobody has to tap is an empty line, so it fits every iPhone and every language. */
+.install-stage { position: relative; overflow: hidden; background: hsl(var(--member-pilot-ivory) / .08); }
+.install-camera { position: absolute; top: 50%; left: 50%; width: 320px; height: 640px; transform-origin: 0 0; transition: transform .9s cubic-bezier(.6, 0, .2, 1); }
+.install-phone { position: relative; width: 320px; height: 640px; overflow: hidden; border-radius: 42px; color: #fff; background: hsl(var(--member-pilot-navy)); box-shadow: 0 0 0 7px #0b0d0c, 0 0 0 9px #59615d, 0 22px 44px rgb(0 0 0 / .4); font-size: 14px; }
+.install-phone svg { flex: none; }
+.install-phone u { display: block; width: 58%; height: 9px; border-radius: 5px; background: #ffffff38; }
+.install-phone u:nth-of-type(2n) { width: 42%; }
+.install-phone u:nth-of-type(3n) { width: 66%; }
+.install-page { position: absolute; inset: 0; }
+.install-page header { display: flex; align-items: center; gap: 8px; padding: 40px 18px 0; }
+.install-page img { height: 32px; }
+.install-page strong { display: block; padding: 14px 18px 8px; font-size: 48px; font-weight: 700; line-height: 1; }
+.install-page > div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 18px; }
+.install-page > div i { display: grid; justify-items: center; height: 158px; padding-top: 30px; box-sizing: border-box; border-radius: 6px; color: hsl(var(--member-pilot-navy)); background: linear-gradient(#f6f3ec 58%, #c8102e 58% 64%, #e0b97c 64%); font-size: 24px; font-style: normal; font-weight: 700; }
+.install-page > div i:nth-child(3) { opacity: .4; }
+.install-page em { position: absolute; right: 0; bottom: 78px; left: 0; height: 52px; background: #e9eff1; }
+.install-safari { position: absolute; right: 0; bottom: 0; left: 0; display: flex; justify-content: space-between; height: 58px; padding: 0 16px; border-top: 0; }
+.install-safari::before { position: absolute; z-index: -1; inset: -20px 0 0; background: hsl(var(--member-pilot-navy)); content: ""; }
+.install-safari span { display: grid; place-items: center; box-sizing: border-box; width: 38px; height: 38px; border: 1px solid #ffffff2e; border-radius: 19px; background: #ffffff24; }
+.install-safari svg { width: 17px; height: 17px; }
+.install-safari .is-address { display: flex; justify-content: space-between; width: 192px; padding: 0 14px 0 15px; font-size: 12px; }
+.install-safari .is-address svg { flex: none; }
+.install-safari .is-address em { min-width: 0; padding: 0 5px; overflow: hidden; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+.install-phone .install-lines { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 2.4; }
+.install-menu, .install-sheet, .install-add { position: absolute; background: #2c2f2e; opacity: 0; transition: opacity .3s .1s, transform .45s cubic-bezier(.2, .8, .2, 1); }
+.install-menu { top: 265px; left: 58px; width: 210px; padding: 12px 18px; box-sizing: border-box; border-radius: 26px; box-shadow: 0 10px 34px rgb(0 0 0 / .45); transform: scale(.4); transform-origin: 14% 128%; }
+.install-menu > u { margin: 9.5px 0 9.5px 30px; }
+.install-menu hr { height: 1px; margin: 3.5px 0; border: 0; background: #ffffff2e; }
+.install-menu p { display: flex; align-items: center; gap: 13px; height: 28px; margin: 0; font-size: 16px; font-weight: 600; }
+.install-menu p svg { width: 18px; }
+.install-sheet { right: 0; bottom: 0; left: 0; height: 350px; border-radius: 26px 26px 0 0; transform: translateY(100%); }
+.install-sheet > header { display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 18px; color: #ffffffa8; font-size: 12px; }
+.install-sheet header b { display: block; color: #fff; font-size: 14px; }
+.install-sheet .install-icon { width: 38px; height: 38px; }
+.install-sheet ul { display: grid; grid-template-columns: repeat(4, 1fr); height: 76px; margin: 0; padding: 10px 16px 0; list-style: none; box-sizing: border-box; }
+.install-sheet li { display: grid; justify-items: center; align-content: start; gap: 6px; font-size: 11.5px; white-space: nowrap; }
+.install-sheet li i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #ffffff1f; }
+.install-sheet li svg { width: 20px; }
+.install-phone .install-sheet li u { width: 38px; height: 7px; margin-top: 3px; }
+.install-sheet .is-more i { background: #ffffff47; }
+.install-sheet > div { margin: 8px 16px; padding: 4px 16px; border-radius: 16px; background: #ffffff1a; opacity: 0; transform: translateY(50px); transition: opacity .3s .15s, transform .5s; }
+.install-sheet > div u { margin: 8.5px 0 17px 31px; }
+.install-sheet > div p { display: flex; align-items: center; gap: 12px; height: 34px; margin: 0; font-size: 15.5px; font-weight: 600; }
+.install-sheet > div svg { width: 19px; }
+.install-add { inset: 60px 0 0; border-radius: 26px 26px 0 0; background: #1d2020; transform: translateY(100%); }
+.install-add > header { display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 16px; }
+.install-add header i { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #ffffff24; }
+.install-add header i svg { width: 18px; }
+.install-add header span { display: grid; place-items: center; width: 52px; height: 36px; border-radius: 18px; background: #2f7cf6; font-weight: 700; }
+.install-add section { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 14px 16px; background: #ffffff14; }
+.install-add .install-icon { width: 54px; height: 54px; }
+.install-add p { min-width: 0; margin: 0; overflow: hidden; color: #ffffff8f; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.install-add p b { display: block; margin-bottom: 5px; color: #fff; font-size: 16px; }
+.install-add .is-app { justify-content: space-between; }
+.install-add .is-app i { position: relative; width: 46px; height: 27px; border-radius: 14px; background: #34c759; }
+.install-add .is-app i::after { position: absolute; top: 3px; right: 3px; width: 26px; height: 21px; border-radius: 11px; background: #fff; content: ""; }
+.install-screen { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4, 1fr); align-content: start; gap: 26px 16px; padding: 64px 22px; background: linear-gradient(160deg, #35635a, #182c3c); opacity: 0; transition: opacity .35s; }
+.install-screen > i { height: 54px; border-radius: 13px; background: #ffffff2b; }
+.install-screen > div { display: grid; justify-items: center; gap: 5px; margin: 0 -14px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.install-screen .install-icon { width: 57px; height: 57px; box-shadow: 0 0 0 1px #ffffff59; }
+[data-step="2"] .install-menu, [data-step="3"] .install-sheet, [data-step="4"] :is(.install-sheet, .install-sheet > div), [data-step="5"] .install-add, [data-step="6"] .install-screen { opacity: 1; transform: none; }
+[data-step="6"] .install-screen .install-icon { animation: install-pop .7s .5s cubic-bezier(.3, 1.6, .5, 1) backwards; }
+.install-finger { position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; border: 3px solid #fff; border-radius: 50%; background: #ffffff59; box-shadow: 0 2px 12px rgb(0 0 0 / .5); box-sizing: border-box; animation: install-come 2.9s .5s backwards; }
+.install-finger::after { position: absolute; inset: -3px; border: 3px solid #fff; border-radius: 50%; opacity: 0; content: ""; animation: install-ring .8s 2.2s; }
+
+@keyframes install-up { from { opacity: 0; transform: translateY(24px); } }
+@keyframes install-pop { from { opacity: 0; transform: scale(.2); } }
+@keyframes install-come { 0% { opacity: 0; transform: translate(34px, 60px); } 38%, 56% { opacity: 1; transform: none; } 62% { transform: scale(.72); } 70%, 100% { opacity: 1; transform: none; } }
+@keyframes install-ring { from { opacity: .9; } to { opacity: 0; transform: scale(2.1); } }
+@media (prefers-reduced-motion: reduce) { .install-guide, .install-guide *, .install-guide *::after { animation: none !important; transition: none !important; } }
+.install-words p:not(:has(i)) + small { margin-left: 0; }
+
+/* The button in Settings. */
+.member-page .member-install { width: 100%; min-height: 48px; color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); border-radius: 8px; font-size: 1rem; font-weight: 600; }

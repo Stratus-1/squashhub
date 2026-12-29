@@ -19,6 +19,7 @@ import { clubIconColour, clubShortName, iconProblem, isSvgUrl, placeLogo } from 
 interface ClubRow {
   id: string;
   logo_url: string | null;
+  theme?: string | null;
   name: string | null;
   subdomain: string | null;
 }
@@ -44,7 +45,7 @@ const BASE = {
 };
 
 /** Changes when the logo does, so phones fetch the new icon. */
-const iconVersion = (logoUrl: string) => createHash("sha1").update(logoUrl).digest("hex").slice(0, 8);
+const iconVersion = (club: Pick<ClubRow, "logo_url" | "theme">) => createHash("sha1").update(`${club.logo_url}${club.theme ?? ""}`).digest("hex").slice(0, 8);
 
 const clubIconEntries = (subdomain: string, version: string) => {
   const src = (file: string) => `/club-icons/${subdomain}-${file}.png?v=${version}`;
@@ -57,7 +58,7 @@ const clubIconEntries = (subdomain: string, version: string) => {
 };
 
 /** The club's icons by file name, or null when its logo can't be used. */
-export async function drawClubIcons(club: Pick<ClubRow, "id" | "logo_url">, storage: string): Promise<Record<string, Uint8Array> | null> {
+export async function drawClubIcons(club: Pick<ClubRow, "id" | "logo_url" | "theme">, storage: string): Promise<Record<string, Uint8Array> | null> {
   const url = club.logo_url;
   if (!url?.startsWith(`${storage}/storage/v1/object/public/`)) return null; // only our own files
   try {
@@ -71,7 +72,7 @@ export async function drawClubIcons(club: Pick<ClubRow, "id" | "logo_url">, stor
     const icon = (size: number, round = false) => {
       const canvas = createCanvas(size, size);
       const draw = canvas.getContext("2d");
-      draw.fillStyle = clubIconColour(club.id, url);
+      draw.fillStyle = clubIconColour(club, url);
       draw.fillRect(0, 0, size, size); // a see-through icon turns black on an iPhone
       draw.imageSmoothingQuality = "high";
       const { x, y, w, h } = placeLogo(size, width, height, round);
@@ -146,7 +147,7 @@ export function clubManifestsPlugin(): Plugin {
         const club = clubs.find((c) => (c.subdomain || "").toLowerCase() === match[1].toLowerCase());
         res.setHeader("Content-Type", "application/manifest+json");
         const icons = club && (await drawClubIcons(club, env.VITE_SUPABASE_URL));
-        res.end(buildClubManifest(club?.name?.trim() || "SquashHub", match[1].toLowerCase(), icons ? iconVersion(club.logo_url!) : undefined));
+        res.end(buildClubManifest(club?.name?.trim() || "SquashHub", match[1].toLowerCase(), icons ? iconVersion(club) : undefined));
       });
     },
     async generateBundle() {
@@ -162,7 +163,7 @@ export function clubManifestsPlugin(): Plugin {
         this.emitFile({
           type: "asset",
           fileName: `club-manifests/${sub}.webmanifest`,
-          source: buildClubManifest(name, sub, icons ? iconVersion(club.logo_url!) : undefined),
+          source: buildClubManifest(name, sub, icons ? iconVersion(club) : undefined),
         });
       }));
     },

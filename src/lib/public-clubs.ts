@@ -4,6 +4,8 @@ export interface PublicClub {
   id: string;
   name: string;
   logo_url: string | null;
+  /** One of CLUB_THEMES. */
+  theme?: string | null;
   address: string | null;
   email: string | null;
   phone: string | null;

@@ -43,7 +43,7 @@ export function DesktopShell({
   if (isRiversideMemberPilot(clubData?.club)) {
     return (
       <div className="member-pilot member-pilot-app">
-        <ClubTheme clubId={clubData?.club?.id} logoUrl={clubLogoUrl} />
+        <ClubTheme club={clubData?.club} logoUrl={clubLogoUrl} />
         {!isMobile && <MemberPilotTopNav clubName={clubData?.club?.name || "SquashHub"} logoUrl={clubLogoUrl} />}
         <main className={isAdminPage(pathname) || isHome || skipBg ? "min-w-0" : "min-w-0 member-page"}>
           <MemberFrame.Provider value={!isAdminPage(pathname)}>{children}</MemberFrame.Provider>

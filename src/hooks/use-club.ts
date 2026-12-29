@@ -11,6 +11,8 @@ export interface Club {
   name: string;
   subdomain?: string;
   logo_url?: string;
+  /** Its colours, one of CLUB_THEMES; empty for a club that has not chosen. */
+  theme?: string | null;
   address?: string;
   email?: string;
   phone?: string;

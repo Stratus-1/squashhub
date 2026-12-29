@@ -1,6 +1,7 @@
 import { PageHeader } from "@/components/PageHeader";
-import { notYetDueInvoices, todayJohannesburg } from "@/lib/invoices/invoice-date";
-import { MemberCreditTransfersCard } from "@/components/finance/MemberCreditTransfersCard";
+import { longDate, notYetDueInvoices, todayJohannesburg } from "@/lib/invoices/invoice-date";
+import { accountDue, invoiceDate, shortDate, type DueLine } from "@/lib/account-due";
+import { MemberCreditTransfersCard, SendCreditButton } from "@/components/finance/MemberCreditTransfersCard";
 import { GoBookBalance } from "@/components/GoBookBalance";
 import { BackToDashboard } from "@/components/BackToDashboard";
 import { SEO } from "@/components/SEO";
@@ -11,7 +12,7 @@ import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Loader2, Wallet, CreditCard, Building2, CheckCircle2, XCircle, Copy, ChevronRight } from "lucide-react";
+import { Loader2, Wallet, CreditCard, Building2, CheckCircle2, XCircle, Copy, ChevronRight, Upload } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { useMemberContext } from "@/contexts/MemberContext";
 import { useMyClub, CLUB_MEMBER_COLUMNS } from "@/hooks/use-club";
@@ -132,8 +133,10 @@ export default function MyAccount() {
   const [topUpOpen, setTopUpOpen] = useState(false);
   const [topUpAmount, setTopUpAmount] = useState("100");
   const [topUpFromGate, setTopUpFromGate] = useState(false);
+  const [payingDue, setPayingDue] = useState(false);
   const [topUpMethod, setTopUpMethod] = useState<"eft" | "card">("eft");
   const [topUpProof, setTopUpProof] = useState<File | null>(null);
+  const proofRef = useRef<HTMLInputElement>(null);
   const [payFeeId, setPayFeeId] = useState<string | null>(null);
   const [selectedFeeIds, setSelectedFeeIds] = useState<string[]>([]);
   const [payMethod, setPayMethod] = useState<"eft" | "card" | "credit">("credit");
@@ -166,7 +169,7 @@ export default function MyAccount() {
   }, []);
 
   // Credit transactions scoped by club_member_id (primary identity for all transactions)
-  const { data: transactions, isLoading: txLoading } = useQuery({
+  const { data: transactions, isLoading: txLoading, isError: txFailed, refetch: refetchTx } = useQuery({
     queryKey: ["credit-transactions", clubMemberId, clubId],
     queryFn: async () => {
       const { data, error } = await fromExt("member_credit_transactions")
@@ -183,7 +186,7 @@ export default function MyAccount() {
   // Member-facing account ledger from the GL. This is the accounting truth used
   // by admin Finance → All GL Entries / Member Balances, limited to member
   // control accounts so income/bank double-entry legs are not double-counted.
-  const { data: journalEntries, isLoading: journalLoading } = useQuery({
+  const { data: journalEntries, isLoading: journalLoading, isError: journalFailed, refetch: refetchJournal } = useQuery({
     queryKey: ["member-journal-entries", clubMemberId, clubId],
     queryFn: async () => {
       const { data, error } = await fromExt("club_journal_entries")
@@ -239,7 +242,7 @@ export default function MyAccount() {
     },
   });
 
-  const { data: fees, isLoading: feesLoading } = useQuery({
+  const { data: fees, isLoading: feesLoading, isError: feesFailed, refetch: refetchFees } = useQuery({
     queryKey: ["club-member-fee-payments", clubMemberId],
     queryFn: async () => {
       const { data, error } = await fromExt("club_member_fee_payments")
@@ -282,7 +285,8 @@ export default function MyAccount() {
     },
   });
   // Invoices that were sent but are not due yet do not affect the account until their due date.
-  const notYetDueIds = new Set(notYetDueInvoices(combinedFees, todayJohannesburg()).map((f: any) => f.id));
+  const futureDueInvoices = notYetDueInvoices(combinedFees, todayJohannesburg());
+  const notYetDueIds = new Set(futureDueInvoices.map((f: any) => f.id));
 
 
   // Build statement lines from the GL control accounts.
@@ -359,6 +363,9 @@ export default function MyAccount() {
   })();
 
   const creditBalance = -netOwing;
+  // Without all three the balance would be a wrong amount, such as R0,00 for somebody who owes. Old data stays when a refresh fails.
+  const balanceKnown = !clubMemberId || !!(transactions && journalEntries && fees);
+  const balanceFailed = !balanceKnown && (txFailed || journalFailed || feesFailed);
 
   // Minimum top-up needed before this member may book a court (club float +
   // allowed arrears under a recurring arrangement). Shown right under the balance.
@@ -790,11 +797,15 @@ export default function MyAccount() {
     }
   };
 
+  // Without the club's bank details there is only the card.
+  const byCard = topUpMethod === "card" || !clubSecrets?.bank_name;
   const payingFee = combinedFees.find((f: any) => f.id === payFeeId);
 
   const unpaidFees = combinedFees.filter((f: any) => !f.paid);
   const paidFees = combinedFees.filter((f: any) => f.paid);
-  const isAccountPayment = creditBalance < 0 && Number(topUpAmount) === Math.abs(creditBalance);
+  // Fees that are not due yet can be paid early, but only on your own account.
+  const dueWith = (early: boolean) => accountDue(creditBalance, unpaidFees.filter((f: any) => !notYetDueIds.has(f.id)), early && !isPayingForOther ? unpaidFees.filter((f: any) => notYetDueIds.has(f.id)) : []);
+  const isAccountPayment = payingDue || (creditBalance < 0 && Number(topUpAmount) === Math.abs(creditBalance));
   const selectedFeeTotal = unpaidFees
     .filter((f: any) => selectedFeeIds.includes(f.id))
     .reduce((s: number, f: any) => s + Number(f.amount), 0);
@@ -808,16 +819,8 @@ export default function MyAccount() {
     );
   }
 
-  return (
-    <div className={cn("bottom-nav-safe", memberPilot && "member-pilot-account-page")}>
-      <SEO title="My Account" description="Manage your credit balance and fee payments." path="/my-account" noIndex />
-      <PageHeader
-        title={isPayingForOther ? `Paying for ${accountName}` : (isViewingAs ? `${accountName}'s Account` : memberPilot ? "Account" : "My Account")}
-        subtitle={`Active account: ${accountName}${memberNo !== "N/A" ? ` · #${memberNo}` : (club as any)?.tenant_type === "association" ? " · league number pending" : ""}`}
-      />
-
-      {!isPayingForOther && <GoBookBalance clubId={club?.id} memberId={activeMember?.id} onStartTopUp={(amt, m) => { setTopUpAmount(amt.toFixed(2)); setTopUpMethod(m); setTopUpOpen(true); }} />}
-
+  const payFor = (
+    <>
       {/* Pay-for switcher — accounts the user has been granted delegate access to */}
       {(managedDelegations || []).length > 0 && (
         <div className="px-4 mt-3">
@@ -863,7 +866,10 @@ export default function MyAccount() {
           </Card>
         </div>
       )}
-
+    </>
+  );
+  const visitorPass = (
+    <>
       {/* Independent visitor: their pass (buy / status / valid until) */}
       {!isPayingForOther && clubId && clubMemberId &&
         String((activeClubMember as any)?.role || (activeMember as any)?.role || "").toLowerCase() === "visitor" && (
@@ -875,147 +881,10 @@ export default function MyAccount() {
           />
         </div>
       )}
-
-
-
-
-
-      {/* Credit Balance Card */}
-      <motion.div
-        className={cn("px-4 mt-3", memberPilot && "member-pilot-balance")}
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-      >
-        <Card className="p-4 bg-gradient-to-br from-primary/5 via-background to-accent/5 border-primary/20">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-full bg-primary/10 flex items-center justify-center">
-                <Wallet className="w-5 h-5 text-primary" />
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">
-                  {creditBalance >= 0 ? "Account Balance (Available)" : "Net Amount Owing"}
-                </p>
-                <p className={cn("text-2xl font-bold font-heading", creditBalance >= 0 ? "text-foreground" : "text-destructive")}>
-                  {creditBalance < 0 ? "-" : ""}{money(Math.abs(creditBalance))}
-                </p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">
-                  Top-ups less outstanding fees & bar tab
-                </p>
-              </div>
-            </div>
-            <Button size="sm" variant="outline" onClick={() => { setTopUpAmount("100"); setTopUpOpen(true); }} className="gap-1.5">
-              <Wallet className="w-3.5 h-3.5" />
-              Top Up
-            </Button>
-          </div>
-
-          {clubId && clubMemberId && <MemberCreditControl clubId={clubId} memberId={clubMemberId} readOnly />}
-          {clubId && clubMemberId && <MemberFreeLightsNotice memberId={clubMemberId} />}
-
-          {bookingGate && !bookingGate.allowed && bookingGate.shortfall > 0 && (
-            <div className="mt-3 p-2.5 rounded-md bg-amber-500/10 border border-amber-500/20 flex items-center justify-between gap-2">
-              <p className="text-xs text-amber-700 dark:text-amber-400">
-                Top up at least <span className="font-semibold">{money(bookingGate.shortfall)}</span> to be able to book a court.
-              </p>
-              <Button
-                size="sm"
-                variant="outline"
-                className="shrink-0 h-7 text-[11px]"
-                onClick={() => { setTopUpAmount(bookingGate.shortfall.toFixed(2)); setTopUpOpen(true); }}
-              >
-                Top up {money(bookingGate.shortfall)}
-              </Button>
-            </div>
-          )}
-
-          {bookingGate && bookingGate.allowed && creditBalance < 0 && bookingGate.requiredBuffer > 0 && (
-            <p className="mt-2 text-[10px] text-muted-foreground">
-              Your balance is within your approved credit or payment arrangement — you can still book a court.
-            </p>
-          )}
-
-          {pendingTopUps.length > 0 && (
-            <div className="mt-3 p-2.5 rounded-md bg-amber-500/10 border border-amber-500/20">
-              <p className="text-xs text-amber-700 dark:text-amber-400">
-                {pendingTopUps.length} pending top-up{pendingTopUps.length > 1 ? "s" : ""} awaiting admin confirmation
-              </p>
-            </div>
-          )}
-
-          {/* Consolidated payment actions */}
-          {(() => {
-            const owing = creditBalance < 0 ? Math.abs(creditBalance) : 0;
-            if (owing <= 0) return null;
-            return (
-              <div className="mt-3 space-y-2">
-                <Button
-                  className="w-full gap-2"
-                  onClick={() => { setTopUpAmount(owing.toFixed(2)); setTopUpOpen(true); }}
-                >
-                  <CreditCard className="w-3.5 h-3.5" />
-                  Pay {money(owing)}
-                </Button>
-                <p className="text-[10px] text-muted-foreground text-center">
-                  Pay your account balance — fees and bar items are charged automatically.
-                </p>
-              </div>
-            );
-          })()}
-        </Card>
-      </motion.div>
-
-      {clubId && clubMemberId && (
-        <div id="recurring-payments" ref={(el) => {
-          if (el && window.location.hash === "#recurring-payments" && !(el as any)._scrolled) {
-            (el as any)._scrolled = true;
-            setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
-          }
-        }}>
-        <PaymentMethodsCard
-          clubId={clubId}
-          clubMemberId={clubMemberId}
-          paymentGateway={recurringGatewayFor(club as any)}
-          memberFeeCategoryId={feeCategoryId}
-        />
-        </div>
-      )}
-
-
-      {!isPayingForOther && <FamilyInviteCard clubMemberId={selfMemberId} />}
-
-      {!isPayingForOther && !isViewingAs && clubId && clubMemberId && (club as any)?.tenant_type !== "association" && (
-        <div className="px-4 mt-4">
-          <MemberCreditTransfersCard clubId={clubId} memberId={clubMemberId} memberName={accountName} money={money} />
-        </div>
-      )}
-
-      {!isPayingForOther && (
-        <>
-          <MyFamilyCard clubMemberId={selfMemberId} clubId={club?.id || null} />
-          <div className="px-4 mt-4">
-            <FamilyFeesCard
-              familyFees={familyFees as any[]}
-              money={money}
-              onPayFor={(memberId) => { setViewAsMemberId(memberId); window.scrollTo({ top: 0, behavior: "smooth" }); }}
-            />
-          </div>
-        </>
-      )}
-
-
-      {!isPayingForOther && (
-        <SharedAccessCard clubMemberId={selfMemberId} clubId={club?.id || null} memberName={selfName} />
-      )}
-
-
-      {/* Outstanding Fees & Paid sections removed — the wallet above shows the single
-          combined net balance (all fees + bar tab − payments) and the Account Statement
-          below itemises every line. Showing a separate "fees only" tile was confusing
-          when a bar-tab balance was still owing. */}
-
-
-
+    </>
+  );
+  const waiting = (
+    <>
       {awaitingPayment && (
         <div className="px-4 mt-3">
           <Card className="p-3 flex items-start gap-2 border-primary/30 bg-primary/5">
@@ -1030,182 +899,67 @@ export default function MyAccount() {
           </Card>
         </div>
       )}
-
-      {/* Account Statement */}
-
-      <motion.div
-        className={cn("px-4 mt-4 mb-4", memberPilot && "member-pilot-statement")}
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.15 }}
-      >
-        <h2 className="text-sm font-semibold font-heading mb-2">Account Statement</h2>
-        <div className="flex items-center gap-2 mb-2">
-          <Label htmlFor="statement-period" className="text-xs">Show</Label>
-          <select
-            id="statement-period"
-            className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-xs"
-            value={selectedStatementPeriod}
-            onChange={(event) => {
-              const value = event.target.value;
-              setSearchParams(previous => {
-                const next = new URLSearchParams(previous);
-                if (value === "this-month") next.delete("statement");
-                else next.set("statement", value);
-                return next;
-              }, { replace: true });
-            }}
-          >
-            <option value="this-month">This month</option>
-            <option value="previous-month">Previous month</option>
-            <option value="full">Show full statement</option>
-          </select>
-        </div>
-        {(journalLoading || txLoading || feesLoading) ? (
-          <Card className="p-4 flex justify-center">
-            <Loader2 className="w-5 h-5 animate-spin text-primary" />
-          </Card>
-        ) : visibleStatementLines.length > 0 ? (
-          <Card className="overflow-hidden border">
-            {/* Header */}
-            <div className="grid grid-cols-[1fr_80px_80px_90px] gap-1 px-3 py-2 bg-muted/60 border-b text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-              <span>Description</span>
-              <span className="text-right">Debit</span>
-              <span className="text-right">Credit</span>
-              <span className="text-right">Balance</span>
-            </div>
-            {/* Rows */}
-            <div className="divide-y">
-              {visibleStatementLines.map((line) => (
-                <div
-                  key={line.id}
-                  className={cn(
-                    "grid grid-cols-[1fr_80px_80px_90px] gap-1 px-3 py-2 text-xs items-center",
-                    line.status === "pending" && "opacity-60 bg-amber-500/5"
-                  )}
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-medium">{line.description}</p>
-                    <p className="text-[10px] text-muted-foreground">
-                      {new Date(line.date).toLocaleDateString("en-ZA", { day: "2-digit", month: "short", year: "numeric" })}
-                      {line.status === "pending" && (
-                        <Badge variant="secondary" className="ml-1.5 text-[8px] bg-amber-500/10 text-amber-600 py-0 px-1">pending</Badge>
-                      )}
-                      {line.paidLabel && (
-                        <Badge variant="outline" className="ml-1.5 text-[8px] py-0 px-1 text-green-600 border-green-600/40">{line.paidLabel}</Badge>
-                      )}
-                    </p>
-                  </div>
-                  <span className={cn("text-right tabular-nums", line.debit > 0 && "text-destructive")}>
-                    {line.debit > 0 ? money(line.debit) : ""}
-                  </span>
-                  <span className={cn("text-right tabular-nums", line.credit > 0 && "text-green-600")}>
-                    {line.credit > 0 ? money(line.credit) : ""}
-                  </span>
-                  <span className={cn(
-                    "text-right font-semibold tabular-nums",
-                    line.balance < 0 ? "text-green-600" : line.balance > 0 ? "text-destructive" : ""
-                  )}>
-                    {line.balance < 0 ? "+" : line.balance > 0 ? "-" : ""}{money(Math.abs(line.balance))}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </Card>
-        ) : (
-          <Card className="p-3 text-center text-sm text-muted-foreground">
-            {selectedStatementPeriod === "full" ? "No transactions yet" : selectedStatementPeriod === "previous-month" ? "No transactions for the previous month" : "No transactions this month"}
-          </Card>
-        )}
-      </motion.div>
-
+    </>
+  );
+  const dialogs = (
+    <>
       {/* Top Up Dialog */}
-      <Dialog open={topUpOpen} onOpenChange={(o) => { setTopUpOpen(o); if (!o) setTopUpFromGate(false); }}>
+      <Dialog open={topUpOpen} onOpenChange={(o) => { setTopUpOpen(o); if (!o) { setTopUpFromGate(false); setPayingDue(false); } }}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>{isAccountPayment ? "Pay Account" : "Top Up Credit"}</DialogTitle>
-            <DialogDescription>{isAccountPayment ? "Pay your outstanding account balance via EFT or card." : "Add funds to your account via EFT or card."}</DialogDescription>
+            <DialogTitle>{isAccountPayment ? "Pay your account" : "Top up"}</DialogTitle>
+            <DialogDescription>{isAccountPayment ? "This is what you owe. You can pay another amount too." : "Add money to your account."}</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 mt-2">
             <div className="space-y-1.5">
-              <Label>Amount</Label>
+              <Label htmlFor="topup-amount">Amount (R)</Label>
               <Input
+                id="topup-amount"
+                className="h-12"
                 type="number"
                 min="10"
                 value={topUpAmount}
                 onChange={(e) => setTopUpAmount(e.target.value)}
               />
-              {topUpFromGate ? (
-                <p className="text-[11px] text-muted-foreground leading-snug">
-                  This is the minimum needed to cover your booking. Tip: top up more (e.g. R100 or R200) to save time — you won't have to top up again for a while.
-                </p>
-              ) : (
-                <p className="text-[11px] text-muted-foreground leading-snug">
-                  Top up any amount from R10. Larger top-ups mean fewer payments later.
-                </p>
-              )}
+              <p className="text-sm text-muted-foreground">
+                {topUpFromGate ? "This is the least you need for your booking. With more, for example R100 or R200, you don't have to top up again soon." : isAccountPayment ? "Any amount from R10." : "Any amount from R10. With more, you pay less often."}
+              </p>
             </div>
 
-            <div className={`grid gap-2 ${clubSecrets?.bank_name ? "grid-cols-2" : "grid-cols-1"}`}>
-              {clubSecrets?.bank_name && (
-                <Button
-                  variant={topUpMethod === "eft" ? "default" : "outline"}
-                  className="gap-2 h-auto min-h-12 py-2 whitespace-normal text-xs leading-tight"
-                  onClick={() => setTopUpMethod("eft")}
-                >
-                  <Building2 className="w-4 h-4 shrink-0" />
-                  EFT (upload proof of payment)
-                </Button>
-              )}
-              <Button
-                variant={topUpMethod === "card" ? "default" : "outline"}
-                className="gap-2 h-auto min-h-12 py-2 whitespace-normal text-xs leading-tight"
-                onClick={() => setTopUpMethod("card")}
-              >
-                <CreditCard className="w-4 h-4 shrink-0" />
-                {payGateway === "stitch" ? "Pay online (card / Capitec Pay / instant EFT)" : "Pay online (card)"}
-              </Button>
-            </div>
-
-            {topUpMethod === "eft" && clubSecrets?.bank_name && (
-              <Card className="p-3 bg-muted/50 space-y-1">
-                <div className="flex items-center justify-between mb-1">
-                  <p className="text-[10px] uppercase tracking-wide font-semibold text-muted-foreground">Bank Details</p>
-                  <Button size="sm" variant="ghost" className="h-6 text-[10px] gap-1" onClick={copyBankDetails}>
-                    <Copy className="w-3 h-3" /> Copy
-                  </Button>
-                </div>
-                {clubSecrets?.bank_name && <p className="text-xs"><span className="text-muted-foreground">Bank:</span> {clubSecrets?.bank_name}</p>}
-                {clubSecrets?.bank_account_name && <p className="text-xs"><span className="text-muted-foreground">Account:</span> {clubSecrets?.bank_account_name}</p>}
-                {clubSecrets?.bank_account_number && <p className="text-xs"><span className="text-muted-foreground">Number:</span> {clubSecrets?.bank_account_number}</p>}
-                {clubSecrets?.bank_branch_code && <p className="text-xs"><span className="text-muted-foreground">Branch:</span> {clubSecrets?.bank_branch_code}</p>}
-                <p className="text-xs font-semibold"><span className="text-muted-foreground">Reference:</span> {memberNo} - Top-up</p>
-                <p className="text-[11px] text-muted-foreground">Make the transfer from your own banking app, then attach the proof of payment below. The club confirms it once the money arrives.</p>
-              </Card>
-            )}
-
-            {topUpMethod === "eft" && clubSecrets?.bank_name && (
-              <div className="space-y-1">
-                <label htmlFor="topup-proof" className="text-xs font-medium">Proof of payment (required)</label>
-                <input
-                  id="topup-proof"
-                  type="file"
-                  accept="image/*,application/pdf"
-                  className="block w-full text-xs file:mr-2 file:rounded file:border file:border-border file:bg-muted file:px-2 file:py-1 file:text-xs"
-                  onChange={(e) => setTopUpProof(e.target.files?.[0] ?? null)}
-                />
-                {topUpProof && <p className="text-[11px] text-muted-foreground">Attached: {topUpProof.name}</p>}
+            {clubSecrets?.bank_name && (
+              <div role="group" aria-label="How do you want to pay?" className="member-due-ways">
+                <button type="button" aria-pressed={!byCard} onClick={() => setTopUpMethod("eft")}>EFT, with proof</button>
+                <button type="button" aria-pressed={byCard} onClick={() => setTopUpMethod("card")}>{payGateway === "stitch" ? "Card or instant EFT" : "Card"}</button>
               </div>
             )}
 
-            {topUpMethod === "card" && (
+            {!byCard && (
               <>
-                <Card className="p-3 bg-muted/50">
-                  <p className="text-xs text-muted-foreground">
-                    Paid securely via {gatewayLabel(payGateway)}. Your account updates automatically once the payment is confirmed.
-                  </p>
-                </Card>
+                <div>
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-semibold">1. Pay from your own banking app</h3>
+                    <Button variant="ghost" className="min-h-11 gap-2" onClick={copyBankDetails}><Copy className="h-4 w-4" />Copy</Button>
+                  </div>
+                  <dl className="member-bank">
+                    {([["Bank", clubSecrets?.bank_name], ["Account", clubSecrets?.bank_account_name], ["Number", clubSecrets?.bank_account_number], ["Branch", clubSecrets?.bank_branch_code], ["Reference", `${memberNo} - Top-up`]] as const)
+                      .filter(([, value]) => value).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
+                  </dl>
+                </div>
+                <div>
+                  <h3 id="topup-proof-title" className="font-semibold">2. Add the proof of payment</h3>
+                  <p className="mb-2 text-sm text-muted-foreground">This is required: a photo or a PDF. The club confirms it once the money arrives.</p>
+                  <input ref={proofRef} id="topup-proof" type="file" accept="image/*,application/pdf" className="hidden" aria-labelledby="topup-proof-title" onChange={(e) => setTopUpProof(e.target.files?.[0] ?? null)} />
+                  <Button variant="outline" className="h-auto min-h-12 w-full gap-2 whitespace-normal" onClick={() => proofRef.current?.click()}>
+                    <Upload className="h-4 w-4 shrink-0" /><span className="min-w-0 break-all">{topUpProof ? topUpProof.name : "Choose a file"}</span>
+                  </Button>
+                </div>
+              </>
+            )}
+
+            {byCard && (
+              <>
+                <p className="text-sm text-muted-foreground">You pay on the secure page of {gatewayLabel(payGateway)}{payGateway === "stitch" ? ", by card, Capitec Pay or instant EFT" : ""}. Your account updates by itself once the payment is confirmed.</p>
                 <GatewayPicker />
               </>
             )}
@@ -1218,7 +972,7 @@ export default function MyAccount() {
               {topUpMutation.isPending ? (
                 <Loader2 className="w-4 h-4 animate-spin mr-2" />
               ) : null}
-              {topUpMethod === "card" ? "Continue to secure payment" : `Submit EFT ${isAccountPayment ? "payment" : "top-up"}`} · {money(Number(topUpAmount || 0))}
+              {byCard ? "Go to the secure page" : "Send the proof"} · {money(Number(topUpAmount || 0))}
             </Button>
           </div>
         </DialogContent>
@@ -1379,6 +1133,412 @@ export default function MyAccount() {
           </div>
         </DialogContent>
       </Dialog>
+    </>
+  );
+
+  if (memberPilot) {
+    const known = String(memberNo) !== "N/A" ? ` · number ${memberNo}` : "";
+    const topUp = (amount: number) => { setTopUpAmount(amount.toFixed(2)); setTopUpOpen(true); };
+    const thisMonth = new Date();
+    const monthName = (back: number) => new Date(thisMonth.getFullYear(), thisMonth.getMonth() - back, 1).toLocaleDateString("en-ZA", { month: "long" });
+    // Invoices that were sent, but don't count in the balance until their last day to pay.
+    const comingLines = selectedStatementPeriod === "previous-month" ? [] : futureDueInvoices;
+    const once = (total: number) => (
+      <>
+        <p>By card{clubSecrets?.bank_name ? " or EFT" : ""}. Bar, lights and fees are all paid from your account.</p>
+        <button type="button" className="member-due-pay" onClick={() => { setPayingDue(true); topUp(total); }}>Pay {money(total)}</button>
+      </>
+    );
+    const dueLines = (lines: DueLine[]) => (
+      <ul className="member-lines">
+        {lines.map((line) => (
+          <li key={line.id}><span><b>{line.label}</b>{line.due && (line.due.slice(0, 10) < todayJohannesburg() ? <small className="is-overdue">Overdue, was due by {shortDate(line.due)}</small> : <small>Due by {shortDate(line.due)}</small>)}{line.invoice && <small>Invoice {line.invoice}</small>}</span><strong>{line.amount < 0 ? "- " : ""}{money(Math.abs(line.amount))}</strong></li>
+        ))}
+      </ul>
+    );
+    if (!balanceKnown) return (
+      <div className="bottom-nav-safe">
+        <SEO title="My Account" description="Manage your credit balance and fee payments." path="/my-account" noIndex />
+        <PageHeader title="Account" subtitle={isPayingForOther || isViewingAs ? accountName : undefined} />
+        <div className="member-account"><div className="member-account-pay">
+          {waiting}
+          {balanceFailed ? (
+            <p role="alert" className="member-account-note">
+              <span><b>No connection.</b> We can't get the account now.</span>
+              <button type="button" onClick={() => { void refetchTx(); void refetchJournal(); void refetchFees(); }}>Try again</button>
+            </p>
+          ) : <p role="status" aria-label="Loading" className="member-account-empty"><Loader2 className="w-5 h-5 animate-spin" /></p>}
+        </div></div>
+        {dialogs}
+      </div>
+    );
+    return (
+      <div className="bottom-nav-safe">
+        <SEO title="My Account" description="Manage your credit balance and fee payments." path="/my-account" noIndex />
+        <PageHeader
+          title={money(Math.abs(creditBalance))}
+          subtitle={`${creditBalance < 0 ? (isPayingForOther || isViewingAs ? `${accountName} owes the club` : "You owe the club") : isPayingForOther || isViewingAs ? `In ${accountName}'s account` : "In your account"}${known}`}
+          actions={(
+            <div className="member-title-buttons">
+              {/* Paying for somebody else settles what they owe; it never fills their account. */}
+              {!isPayingForOther && <button type="button" onClick={() => topUp(100)}>Top up</button>}
+              {isPayingForOther && !managedDelegations?.length && <button type="button" onClick={() => setViewAsMemberId(null)}>Back to my account</button>}
+              {!isPayingForOther && !isViewingAs && clubId && clubMemberId && club?.tenant_type !== "association" && <SendCreditButton clubId={clubId} memberId={clubMemberId} memberName={accountName} money={money} />}
+            </div>
+          )}
+        />
+        {payFor}
+        {visitorPass}
+        <div className="member-account">
+          <div className="member-account-pay">
+            {waiting}
+            {bookingGate && !bookingGate.allowed && bookingGate.shortfall > 0 && (
+              <p className="member-account-note">
+                <span>Top up at least <b>{money(bookingGate.shortfall)}</b> to book a court.</span>
+                <button type="button" onClick={() => topUp(bookingGate.shortfall)}>Top up {money(bookingGate.shortfall)}</button>
+              </p>
+            )}
+            {bookingGate?.allowed && creditBalance < 0 && bookingGate.requiredBuffer > 0 && <p className="member-account-note">You can still book: this is within your credit or payment arrangement.</p>}
+            {pendingTopUps.length > 0 && <p className="member-account-note">{pendingTopUps.length === 1 ? "1 EFT is" : `${pendingTopUps.length} EFTs are`} waiting for the club to confirm.</p>}
+            {/* A fee can be paid for somebody else once it counts in their balance: from its due date. */}
+            {isPayingForOther && futureDueInvoices.map((fee) => (
+              <p key={fee.id} className="member-account-note"><span><b>{fee.fee_label}, {money(Number(fee.amount))}.</b> Not due yet: you can pay it for {accountName} from {shortDate(fee.invoice_due_date)}.</span></p>
+            ))}
+            {clubId && clubMemberId && (
+              <div id="recurring-payments" ref={(el) => {
+                if (el && window.location.hash === "#recurring-payments" && !(el as any)._scrolled) {
+                  (el as any)._scrolled = true;
+                  setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+                }
+              }}>
+                <PaymentMethodsCard clubId={clubId} clubMemberId={clubMemberId} paymentGateway={recurringGatewayFor(club as any)} memberFeeCategoryId={feeCategoryId} due={(byMonth) => {
+                  const { lines, total } = dueWith(!byMonth);
+                  if (total > 0) return { lines: dueLines(lines), once: once(total) };
+                  if (byMonth || isPayingForOther) return null;
+                  return { idle: true, lines: <p>Nothing to pay now.</p>, once: (
+                    <>
+                      <p>Put money in your account whenever you like. Your next fee is paid from it.</p>
+                      <button type="button" className="member-due-pay" onClick={() => topUp(100)}>Top up</button>
+                    </>
+                  ) };
+                }} />
+              </div>
+            )}
+            {!isPayingForOther && <FamilyFeesCard familyFees={familyFees as any[]} money={money} onPayFor={(memberId) => { setViewAsMemberId(memberId); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
+          </div>
+
+          <section className="member-account-month" aria-labelledby="statement-title">
+            <h2 id="statement-title">Statement</h2>
+            <div role="group" aria-label="Which part" className="member-due-ways">
+              {([["this-month", monthName(0)], ["previous-month", monthName(1)], ["full", "Everything"]] as const).map(([value, label]) => (
+                <button key={value} type="button" aria-pressed={selectedStatementPeriod === value} onClick={() => setSearchParams((previous) => {
+                  const next = new URLSearchParams(previous);
+                  if (value === "this-month") next.delete("statement"); else next.set("statement", value);
+                  return next;
+                }, { replace: true })}>{label}</button>
+              ))}
+            </div>
+            {journalLoading || txLoading || feesLoading ? <p className="member-account-empty"><Loader2 className="w-5 h-5 animate-spin" /></p>
+              : !visibleStatementLines.length && !comingLines.length ? <p className="member-account-empty">{selectedStatementPeriod === "full" ? "Nothing on your account yet." : "Nothing in this month."}</p>
+              : (
+                <ul className="member-lines">
+                  {comingLines.map((fee) => (
+                    <li key={fee.id}>
+                      <span><b>{fee.fee_label}</b><small>{invoiceDate(fee)}, due by {shortDate(fee.invoice_due_date)}</small></span>
+                      <span><strong>{money(Number(fee.amount))}</strong><small>not due yet</small></span>
+                    </li>
+                  ))}
+                  {visibleStatementLines.map((line) => (
+                    <li key={line.id}>
+                      <span><b>{line.description}</b><small>{new Date(line.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(selectedStatementPeriod === "full" ? { year: "numeric" } : {}) })}{line.paidLabel ? `, ${line.paidLabel}` : ""}</small></span>
+                      <span><strong className={line.credit > 0 ? "is-in" : ""}>{line.credit > 0 ? `+ ${money(line.credit)}` : `- ${money(line.debit)}`}</strong><small>{line.balance > 0 ? `owing ${money(line.balance)}` : `balance ${money(Math.abs(line.balance))}`}</small></span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+          </section>
+
+          <div className="member-account-rest">
+            {!isPayingForOther && <GoBookBalance clubId={club?.id} memberId={activeMember?.id} onStartTopUp={(amt, m) => { setTopUpAmount(amt.toFixed(2)); setTopUpMethod(m); setTopUpOpen(true); }} />}
+            {!isPayingForOther && <FamilyInviteCard clubMemberId={selfMemberId} />}
+            {!isPayingForOther && <MyFamilyCard clubMemberId={selfMemberId} clubId={club?.id || null} />}
+            {!isPayingForOther && !isViewingAs && clubId && clubMemberId && club?.tenant_type !== "association" && <MemberCreditTransfersCard plain clubId={clubId} memberId={clubMemberId} memberName={accountName} money={money} />}
+            {!isPayingForOther && <SharedAccessCard clubMemberId={selfMemberId} clubId={club?.id || null} memberName={selfName} />}
+            {clubId && clubMemberId && <div className="member-account-small"><MemberFreeLightsNotice memberId={clubMemberId} /><MemberCreditControl clubId={clubId} memberId={clubMemberId} readOnly /></div>}
+          </div>
+        </div>
+        {dialogs}
+      </div>
+    );
+  }
+
+  return (
+    <div className="bottom-nav-safe">
+      <SEO title="My Account" description="Manage your credit balance and fee payments." path="/my-account" noIndex />
+      <PageHeader
+        title={isPayingForOther ? `Paying for ${accountName}` : (isViewingAs ? `${accountName}'s Account` : "My Account")}
+        subtitle={`Active account: ${accountName}${memberNo !== "N/A" ? ` · #${memberNo}` : (club as any)?.tenant_type === "association" ? " · league number pending" : ""}`}
+      />
+
+      {!isPayingForOther && <GoBookBalance clubId={club?.id} memberId={activeMember?.id} onStartTopUp={(amt, m) => { setTopUpAmount(amt.toFixed(2)); setTopUpMethod(m); setTopUpOpen(true); }} />}
+
+      {payFor}
+
+      {visitorPass}
+
+      {/* Credit Balance Card */}
+      <motion.div
+        className={"px-4 mt-3"}
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+      >
+        <Card className="p-4 bg-gradient-to-br from-primary/5 via-background to-accent/5 border-primary/20">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-full bg-primary/10 flex items-center justify-center">
+                <Wallet className="w-5 h-5 text-primary" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">
+                  {creditBalance >= 0 ? "Account Balance (Available)" : "Net Amount Owing"}
+                </p>
+                <p className={cn("text-2xl font-bold font-heading", creditBalance >= 0 ? "text-foreground" : "text-destructive")}>
+                  {creditBalance < 0 ? "-" : ""}{money(Math.abs(creditBalance))}
+                </p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">
+                  Top-ups less outstanding fees & bar tab
+                </p>
+              </div>
+            </div>
+            <Button size="sm" variant="outline" onClick={() => { setTopUpAmount("100"); setTopUpOpen(true); }} className="gap-1.5">
+              <Wallet className="w-3.5 h-3.5" />
+              Top Up
+            </Button>
+          </div>
+
+          {clubId && clubMemberId && <MemberCreditControl clubId={clubId} memberId={clubMemberId} readOnly />}
+          {clubId && clubMemberId && <MemberFreeLightsNotice memberId={clubMemberId} />}
+
+          {bookingGate && !bookingGate.allowed && bookingGate.shortfall > 0 && (
+            <div className="mt-3 p-2.5 rounded-md bg-amber-500/10 border border-amber-500/20 flex items-center justify-between gap-2">
+              <p className="text-xs text-amber-700 dark:text-amber-400">
+                Top up at least <span className="font-semibold">{money(bookingGate.shortfall)}</span> to be able to book a court.
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                className="shrink-0 h-7 text-[11px]"
+                onClick={() => { setTopUpAmount(bookingGate.shortfall.toFixed(2)); setTopUpOpen(true); }}
+              >
+                Top up {money(bookingGate.shortfall)}
+              </Button>
+            </div>
+          )}
+
+          {bookingGate && bookingGate.allowed && creditBalance < 0 && bookingGate.requiredBuffer > 0 && (
+            <p className="mt-2 text-[10px] text-muted-foreground">
+              Your balance is within your approved credit or payment arrangement — you can still book a court.
+            </p>
+          )}
+
+          {pendingTopUps.length > 0 && (
+            <div className="mt-3 p-2.5 rounded-md bg-amber-500/10 border border-amber-500/20">
+              <p className="text-xs text-amber-700 dark:text-amber-400">
+                {pendingTopUps.length} pending top-up{pendingTopUps.length > 1 ? "s" : ""} awaiting admin confirmation
+              </p>
+            </div>
+          )}
+
+          {/* Consolidated payment actions */}
+          {(() => {
+            const owing = creditBalance < 0 ? Math.abs(creditBalance) : 0;
+            if (owing <= 0) return null;
+            return (
+              <div className="mt-3 space-y-2">
+                <Button
+                  className="w-full gap-2"
+                  onClick={() => { setTopUpAmount(owing.toFixed(2)); setTopUpOpen(true); }}
+                >
+                  <CreditCard className="w-3.5 h-3.5" />
+                  Pay {money(owing)}
+                </Button>
+                <p className="text-[10px] text-muted-foreground text-center">
+                  Pay your account balance — fees and bar items are charged automatically.
+                </p>
+              </div>
+            );
+          })()}
+        </Card>
+      </motion.div>
+
+      {clubId && clubMemberId && (
+        <div id="recurring-payments" ref={(el) => {
+          if (el && window.location.hash === "#recurring-payments" && !(el as any)._scrolled) {
+            (el as any)._scrolled = true;
+            setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+          }
+        }}>
+        <PaymentMethodsCard
+          clubId={clubId}
+          clubMemberId={clubMemberId}
+          paymentGateway={recurringGatewayFor(club as any)}
+          memberFeeCategoryId={feeCategoryId}
+        />
+        </div>
+      )}
+
+
+      {!isPayingForOther && <FamilyInviteCard clubMemberId={selfMemberId} />}
+
+      {!isPayingForOther && !isViewingAs && clubId && clubMemberId && (club as any)?.tenant_type !== "association" && (
+        <div className="px-4 mt-4">
+          <MemberCreditTransfersCard clubId={clubId} memberId={clubMemberId} memberName={accountName} money={money} />
+        </div>
+      )}
+
+      {!isPayingForOther && (
+        <>
+          <MyFamilyCard clubMemberId={selfMemberId} clubId={club?.id || null} />
+          <div className="px-4 mt-4">
+            <FamilyFeesCard
+              familyFees={familyFees as any[]}
+              money={money}
+              onPayFor={(memberId) => { setViewAsMemberId(memberId); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+            />
+          </div>
+        </>
+      )}
+
+
+      {!isPayingForOther && (
+        <SharedAccessCard clubMemberId={selfMemberId} clubId={club?.id || null} memberName={selfName} />
+      )}
+
+
+      {/* Outstanding Fees & Paid sections removed — the wallet above shows the single
+          combined net balance (all fees + bar tab − payments) and the Account Statement
+          below itemises every line. Showing a separate "fees only" tile was confusing
+          when a bar-tab balance was still owing. */}
+
+
+
+      {waiting}
+
+      {futureDueInvoices.length > 0 && (
+        <section aria-labelledby="issued-invoices-heading" className="px-4 mt-4">
+          <h2 id="issued-invoices-heading" className="text-sm font-semibold font-heading mb-2">Issued invoices</h2>
+          <Card className="p-3 space-y-3">
+            <p className="text-xs text-muted-foreground">
+              These invoices are already issued. They do not reduce your available spending balance before their payment due date.
+            </p>
+            <div className="divide-y">
+              {futureDueInvoices.map((invoice: any) => (
+                <div key={invoice.id} className="py-2 first:pt-0 last:pb-0 space-y-1">
+                  <div className="flex items-start justify-between gap-3 text-sm">
+                    <p className="font-medium min-w-0 break-words">{invoice.fee_label}</p>
+                    <span className="font-semibold tabular-nums shrink-0">{money(Number(invoice.amount))}</span>
+                  </div>
+                  {invoice.invoice_number && <p className="text-xs text-muted-foreground">{invoice.invoice_number}</p>}
+                  <p className="text-xs text-muted-foreground">
+                    Invoice date: {longDate(invoice.invoice_renewal_date || invoice.invoice_issued_at)}
+                  </p>
+                  <p className="text-xs">Payment due: {longDate(invoice.invoice_due_date)}</p>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </section>
+      )}
+
+      {/* Account Statement */}
+
+      <motion.div
+        className={"px-4 mt-4 mb-4"}
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.15 }}
+      >
+        <h2 className="text-sm font-semibold font-heading mb-2">Account Statement</h2>
+        <div className="flex items-center gap-2 mb-2">
+          <Label htmlFor="statement-period" className="text-xs">Show</Label>
+          <select
+            id="statement-period"
+            className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-xs"
+            value={selectedStatementPeriod}
+            onChange={(event) => {
+              const value = event.target.value;
+              setSearchParams(previous => {
+                const next = new URLSearchParams(previous);
+                if (value === "this-month") next.delete("statement");
+                else next.set("statement", value);
+                return next;
+              }, { replace: true });
+            }}
+          >
+            <option value="this-month">This month</option>
+            <option value="previous-month">Previous month</option>
+            <option value="full">Show full statement</option>
+          </select>
+        </div>
+        {(journalLoading || txLoading || feesLoading) ? (
+          <Card className="p-4 flex justify-center">
+            <Loader2 className="w-5 h-5 animate-spin text-primary" />
+          </Card>
+        ) : visibleStatementLines.length > 0 ? (
+          <Card className="overflow-hidden border">
+            {/* Header */}
+            <div className="grid grid-cols-[1fr_80px_80px_90px] gap-1 px-3 py-2 bg-muted/60 border-b text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <span>Description</span>
+              <span className="text-right">Debit</span>
+              <span className="text-right">Credit</span>
+              <span className="text-right">Balance</span>
+            </div>
+            {/* Rows */}
+            <div className="divide-y">
+              {visibleStatementLines.map((line) => (
+                <div
+                  key={line.id}
+                  className={cn(
+                    "grid grid-cols-[1fr_80px_80px_90px] gap-1 px-3 py-2 text-xs items-center",
+                    line.status === "pending" && "opacity-60 bg-amber-500/5"
+                  )}
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{line.description}</p>
+                    <p className="text-[10px] text-muted-foreground">
+                      {new Date(line.date).toLocaleDateString("en-ZA", { day: "2-digit", month: "short", year: "numeric" })}
+                      {line.status === "pending" && (
+                        <Badge variant="secondary" className="ml-1.5 text-[8px] bg-amber-500/10 text-amber-600 py-0 px-1">pending</Badge>
+                      )}
+                      {line.paidLabel && (
+                        <Badge variant="outline" className="ml-1.5 text-[8px] py-0 px-1 text-green-600 border-green-600/40">{line.paidLabel}</Badge>
+                      )}
+                    </p>
+                  </div>
+                  <span className={cn("text-right tabular-nums", line.debit > 0 && "text-destructive")}>
+                    {line.debit > 0 ? money(line.debit) : ""}
+                  </span>
+                  <span className={cn("text-right tabular-nums", line.credit > 0 && "text-green-600")}>
+                    {line.credit > 0 ? money(line.credit) : ""}
+                  </span>
+                  <span className={cn(
+                    "text-right font-semibold tabular-nums",
+                    line.balance < 0 ? "text-green-600" : line.balance > 0 ? "text-destructive" : ""
+                  )}>
+                    {line.balance < 0 ? "+" : line.balance > 0 ? "-" : ""}{money(Math.abs(line.balance))}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </Card>
+        ) : (
+          <Card className="p-3 text-center text-sm text-muted-foreground">
+            {selectedStatementPeriod === "full" ? "No transactions yet" : selectedStatementPeriod === "previous-month" ? "No transactions for the previous month" : "No transactions this month"}
+          </Card>
+        )}
+      </motion.div>
+
+      {dialogs}
 
       {/* Pay Bar Tab Dialog removed — bar items now flow into the unified account
           statement as charges; payments are made via Top Up only. */}

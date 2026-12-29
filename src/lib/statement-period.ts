@@ -23,6 +23,10 @@ export function filterStatementPeriod<T extends { date: string }>(
   // Filter only AFTER the full-history running balances have been calculated.
   return lines.filter(line => {
     const date = new Date(line.date);
-    return Number.isFinite(date.getTime()) && monthKey(date) === target;
+    if (!Number.isFinite(date.getTime())) return false;
+    const key = monthKey(date);
+    // "This month" also keeps lines dated ahead (a renewal fee raised on its 1 January renewal
+    // date), so the lines shown always end on the account's actual balance.
+    return period === "this-month" ? key >= target : key === target;
   });
 }

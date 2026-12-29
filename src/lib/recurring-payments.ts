@@ -94,6 +94,37 @@ export function hasMonthlyMembershipFee(
     : Number(fallbackAnnual) > 0;
 }
 
+/** Fee rows that are the membership fee itself (annual renewal, or the fee raised on joining). */
+export const MEMBERSHIP_FEE_TYPES = ["renewal", "club"];
+
+export interface MembershipFeeRow {
+  fee_type?: string | null;
+  amount?: number | string | null;
+  paid?: boolean | null;
+  season_year?: number | null;
+  invoice_renewal_date?: string | null;
+}
+
+/**
+ * The member's membership fee is paid in full, so there is nothing left to pay monthly: no
+ * membership fee is unpaid and a paid one covers a fee year that still runs. The offer returns
+ * three months before that year's next renewal (clubs prepare renewals then, and the monthly
+ * option stays open before the new invoice is out), or as soon as a new membership invoice is unpaid.
+ * `today` is the Johannesburg date, `YYYY-MM-DD`.
+ */
+export function membershipPaidInFull(fees: MembershipFeeRow[] | null | undefined, today: string): boolean {
+  const own = (fees || []).filter((f) => MEMBERSHIP_FEE_TYPES.includes(String(f.fee_type)) && Number(f.amount || 0) > 0);
+  if (own.some((f) => !f.paid)) return false;
+  return own.some((f) => {
+    const start = (f.invoice_renewal_date || (f.season_year ? `${f.season_year}-01-01` : "")).slice(0, 10);
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(start);
+    if (!m) return false;
+    // Three months before the next renewal (start + 1 year).
+    const reopen = new Date(Date.UTC(Number(m[1]) + 1, Number(m[2]) - 1 - 3, Number(m[3]))).toISOString().slice(0, 10);
+    return today < reopen;
+  });
+}
+
 /** Monthly instalment rounded UP to the cent so the balance is always covered. */
 export const monthlyInstalment = (outstanding: number, months: number) =>
   months > 0 ? Math.ceil((outstanding / months) * 100) / 100 : 0;

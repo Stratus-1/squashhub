@@ -5720,6 +5720,48 @@
       "when": 1798544498218,
       "tag": "0816_registration_fee_lights_credit",
       "breakpoints": true
+    },
+    {
+      "idx": 817,
+      "version": "7",
+      "when": 1798548656780,
+      "tag": "0817_mobile_booking_shared_light_fee",
+      "breakpoints": true
+    },
+    {
+      "idx": 818,
+      "version": "7",
+      "when": 1798548663823,
+      "tag": "0818_mobile_player_questions_profile_bridge",
+      "breakpoints": true
+    },
+    {
+      "idx": 819,
+      "version": "7",
+      "when": 1798548677021,
+      "tag": "0819_mobile_booking_update_visitor_and_end_game",
+      "breakpoints": true
+    },
+    {
+      "idx": 820,
+      "version": "7",
+      "when": 1798548683327,
+      "tag": "0820_mobile_player_home_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 821,
+      "version": "7",
+      "when": 1798548698334,
+      "tag": "0821_mobile_player_visitor_pass_purchase",
+      "breakpoints": true
+    },
+    {
+      "idx": 822,
+      "version": "7",
+      "when": 1798548713915,
+      "tag": "0822_mobile_booking_message_choices",
+      "breakpoints": true
     }
   ]
 }

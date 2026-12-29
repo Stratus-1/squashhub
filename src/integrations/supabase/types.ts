@@ -31726,6 +31726,25 @@ export type Database = {
         }
         Returns: Json
       }
+      mobile_booking_create_with_messages: {
+        Args: {
+          p_club_id: string
+          p_confirmation_channels?: string[]
+          p_court_id: number
+          p_date: string
+          p_duration_minutes: number
+          p_guest_name?: string
+          p_is_friendly?: boolean
+          p_light_fee_split?: string
+          p_lights_requested?: boolean
+          p_member_id: string
+          p_opponent_member_id?: string
+          p_reminder_channels?: string[]
+          p_start_time: string
+          p_sync_secret: string
+        }
+        Returns: Json
+      }
       mobile_booking_detail_payload: {
         Args: {
           p_booking_id: string
@@ -31736,6 +31755,10 @@ export type Database = {
         Returns: Json
       }
       mobile_booking_history_payload: {
+        Args: { p_club_id: string; p_member_id: string; p_sync_secret: string }
+        Returns: Json
+      }
+      mobile_booking_message_options: {
         Args: { p_club_id: string; p_member_id: string; p_sync_secret: string }
         Returns: Json
       }
@@ -31755,6 +31778,7 @@ export type Database = {
           p_court_id: number
           p_date: string
           p_duration_minutes: number
+          p_guest_name?: string
           p_is_friendly?: boolean
           p_light_fee_split?: string
           p_lights_requested?: boolean
@@ -31841,6 +31865,17 @@ export type Database = {
         }
         Returns: Json
       }
+      mobile_player_birth_date_set: {
+        Args: {
+          p_account_user_id: string
+          p_club_id: string
+          p_date_of_birth: string
+          p_member_id: string
+          p_sync_secret: string
+          p_target_member_id: string
+        }
+        Returns: Json
+      }
       mobile_player_challenge_create: {
         Args: {
           p_challenger_member_id: string
@@ -31867,6 +31902,30 @@ export type Database = {
       }
       mobile_player_competition_payload_sportyhq_base: {
         Args: { p_club_id: string; p_member_id: string; p_sync_secret: string }
+        Returns: Json
+      }
+      mobile_player_end_booking_game: {
+        Args: {
+          p_account_user_id: string
+          p_booking_id: string
+          p_club_id: string
+          p_confirm?: boolean
+          p_member_id: string
+          p_sync_secret: string
+        }
+        Returns: Json
+      }
+      mobile_player_event_invitation_reply: {
+        Args: {
+          p_account_user_id: string
+          p_club_id: string
+          p_event_id: string
+          p_instance_id: string
+          p_member_id: string
+          p_status: string
+          p_sync_secret: string
+          p_target_member_id: string
+        }
         Returns: Json
       }
       mobile_player_home_payload: {
@@ -31896,6 +31955,83 @@ export type Database = {
           p_member_id: string
           p_sync_secret: string
           p_to?: string
+        }
+        Returns: Json
+      }
+      mobile_player_home_payload_notices_base: {
+        Args: {
+          p_club_id: string
+          p_from?: string
+          p_member_id: string
+          p_sync_secret: string
+          p_to?: string
+        }
+        Returns: Json
+      }
+      mobile_player_league_interest_set: {
+        Args: {
+          p_account_user_id: string
+          p_club_id: string
+          p_interested: boolean
+          p_member_id: string
+          p_sync_secret: string
+          p_target_member_id: string
+        }
+        Returns: Json
+      }
+      mobile_player_league_week_respond: {
+        Args: {
+          p_account_user_id: string
+          p_club_id: string
+          p_member_id: string
+          p_response: string
+          p_sync_secret: string
+          p_target_member_id: string
+          p_week_start: string
+        }
+        Returns: Json
+      }
+      mobile_player_league_week_start: {
+        Args: { p_club_id: string }
+        Returns: string
+      }
+      mobile_player_profile_completion: {
+        Args: {
+          p_account_user_id: string
+          p_club_id: string
+          p_member_id: string
+          p_sync_secret: string
+        }
+        Returns: Json
+      }
+      mobile_player_question_scope: {
+        Args: {
+          p_account_user_id: string
+          p_club_id: string
+          p_member_id: string
+          p_sync_secret: string
+          p_target_member_id: string
+          p_write: boolean
+        }
+        Returns: Json
+      }
+      mobile_player_questions_payload: {
+        Args: {
+          p_account_user_id: string
+          p_club_id: string
+          p_member_id: string
+          p_sync_secret: string
+        }
+        Returns: Json
+      }
+      mobile_player_visitor_pass_purchase: {
+        Args: {
+          p_account_user_id: string
+          p_club_id: string
+          p_member_id: string
+          p_pass_kind: string
+          p_start_date?: string
+          p_sync_secret: string
         }
         Returns: Json
       }

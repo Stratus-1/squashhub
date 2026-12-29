@@ -1,3 +1,9 @@
+## 2026-12-29 — PR #57 clearer note about the club's icon
+
+- PR #57 (`ui/logo-words`, 2 files, words only, no database change): the amber note in Club Admin → Club → Identity, shown while editing a logo that is too small or too long to be an icon, now says the logo can be used in the app, that only the phone and browser-tab icon will be SquashHub's, that the icon is made from the logo, and that a picture of `SMALLEST_LOGO` pixels or more is enough (512 is a tip). Which logos can be an icon is unchanged.
+- `src/test/club-logo-chooser.test.tsx` updated for the new words; passes on main. Not checked on screen here.
+- Merged into `riverside-ui`; same change on main for every club.
+
 ## 2026-12-29 — PR #59 club logo inside the downloaded QR code
 
 - PR #59 (`ui/qr-logo`, 2 files, no database change): `ClubQrShareCard` gives the code the logo as data through `squareLogo` (whole logo centred in a square, own shape kept), because a drawing saved as a picture cannot fetch another picture; the old QR PNG had a white hole and a long logo was pressed square. If the logo cannot be read the code keeps the plain logo address as before.

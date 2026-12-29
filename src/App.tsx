@@ -726,6 +726,12 @@ function AppRoutes() {
           )}
           </SuspendedMemberGate>
         </Suspense>
+      {/* Mobile-only floating Super-Admin shortcut (desktop has it in the header) */}
+      {user && !isAdminRoute && !isTvRoute && !isMobileCheckout && (
+        <div className="md:hidden fixed top-2 right-2 z-50">
+          <SuperAdminMenu floating />
+        </div>
+      )}
       </DesktopShell>
       {showFooter && <SiteFooter compact={!!user} />}
       {user && !isAdminRoute && !isTvRoute && !isMobileCheckout && <MobileOnlyBottomNav />}
@@ -746,12 +752,6 @@ function AppRoutes() {
       {user && <RealtimeSync />}
       {user && <OutboxSync />}
       {!isMobileCheckout && <FeedbackFab />}
-      {/* Mobile-only floating Super-Admin shortcut (desktop has it in the header) */}
-      {user && !isAdminRoute && !isTvRoute && !isMobileCheckout && (
-        <div className="md:hidden fixed top-2 right-2 z-50">
-          <SuperAdminMenu />
-        </div>
-      )}
       
     </div>
   );

@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { InstallNotice } from "@/components/InstallNotice";
 import { InstallPrompt } from "@/components/InstallPrompt";
-import { MemberHomeNotices } from "@/components/MemberHomeNotices";
+import { MemberHomeNotices, MoreHomeNotices } from "@/components/MemberHomeNotices";
 import type { BeforeInstallPromptEvent } from "@/lib/pwa-install-event";
 
 const state = vi.hoisted(() => ({ offer: null as object | null, club: { id: "club", name: "Example Squash", subdomain: "example", tenant_type: "club" } }));
@@ -13,7 +13,7 @@ vi.mock("@/lib/pwa-install-event", () => ({ getInstallPromptEvent: () => state.o
 vi.mock("@/lib/pwa-install", async (real) => ({ ...(await real<object>()), isPreviewContext: () => false }));
 
 const agent = (value: string) => vi.spyOn(navigator, "userAgent", "get").mockReturnValue(value);
-const home = () => render(<MemoryRouter><MemberHomeNotices memberId="me"><InstallNotice /></MemberHomeNotices></MemoryRouter>);
+const home = (member = "me") => render(<MemoryRouter><MemberHomeNotices memberId={member}><InstallNotice /><MoreHomeNotices /></MemberHomeNotices></MemoryRouter>);
 beforeEach(() => { localStorage.clear(); state.offer = null; });
 afterEach(() => vi.restoreAllMocks());
 
@@ -28,8 +28,10 @@ it("shows the steps on an iPhone, and hiding the row is for good", () => {
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
   expect(screen.queryByRole("dialog")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Hide: Put Example Squash on your phone" }));
+  // Not among the notices below the courts either, and not for another member of the family.
+  expect(screen.queryByText("Put Example Squash on your phone")).toBeNull();
   first.unmount();
-  home();
+  home("my-child");
   expect(screen.queryByText("Put Example Squash on your phone")).toBeNull();
 });
 
@@ -43,9 +45,25 @@ it("lets an Android phone ask its own question, and goes away once the app is on
   expect(screen.queryByText("Put Example Squash on your phone")).toBeNull();
 });
 
+it("waits 30 days after a no to the phone's own question", async () => {
+  agent("Mozilla/5.0 (Linux; Android 15) Chrome/143 Mobile Safari/537.36");
+  state.offer = { prompt: vi.fn().mockResolvedValue(undefined), userChoice: Promise.resolve({ outcome: "dismissed", platform: "web" }) } as Partial<BeforeInstallPromptEvent>;
+  const first = home();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Install" })); });
+  first.unmount();
+  const second = home();
+  expect(screen.queryByText("Put Example Squash on your phone")).toBeNull();
+  second.unmount();
+  const later = Date.now() + 31 * 24 * 60 * 60 * 1000;
+  vi.spyOn(Date, "now").mockReturnValue(later);
+  home();
+  expect(screen.getByText("Put Example Squash on your phone")).toBeInTheDocument();
+});
+
 it("says nothing where the browser can't install it, and shows no pop-up in a club", () => {
   agent("Mozilla/5.0 (Windows NT 10.0) Firefox/140");
   home();
   render(<MemoryRouter><InstallPrompt /></MemoryRouter>);
-  expect(document.body.textContent).toBe("");
+  expect(screen.queryByTestId("home-notice")).toBeNull();
+  expect(document.body).not.toHaveTextContent(/install|on your/i);
 });

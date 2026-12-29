@@ -5,16 +5,20 @@ import { InstallGuide } from "@/components/InstallGuide";
 import { useClubContext } from "@/contexts/ClubContext";
 import { useMyClub } from "@/hooks/use-club";
 import { isStandalone } from "@/lib/pwa-detect";
-import { clearInstallCompleted, detectPlatform, isIosSafariUa, isPreviewContext, markInstallCompleted, readInstallCompleted, writeSnooze } from "@/lib/pwa-install";
+import { clearInstallCompleted, detectPlatform, isIosSafariUa, isPreviewContext, markInstallCompleted, readInstallCompleted, readSnoozedUntil, writeSnooze } from "@/lib/pwa-install";
 import { consumeInstallPromptEvent, getInstallPromptEvent, subscribeToInstallPrompt } from "@/lib/pwa-install-event";
 
-/** The offer to put the app on the phone, as one row on Home. Hiding it is for good; Settings keeps the steps. */
+const HIDDEN_KEY = "sh.install.noticeHidden";
+const wasHidden = () => { try { return localStorage.getItem(HIDDEN_KEY) === "1"; } catch { return false; } };
+
+/** The offer to put the app on the phone, as one row on Home. Hiding it is for good on this device, for the whole family; Settings keeps the steps. */
 export function InstallNotice() {
   const { club } = useClubContext();
   const { data: mine } = useMyClub();
   const [offer, setOffer] = useState(() => getInstallPromptEvent());
   const [installed, setInstalled] = useState(() => isStandalone());
   const [guide, setGuide] = useState(false);
+  const [hidden, setHidden] = useState(wasHidden);
   useEffect(() => {
     const done = () => { markInstallCompleted(); setInstalled(true); };
     window.addEventListener("appinstalled", done);
@@ -26,8 +30,8 @@ export function InstallNotice() {
   const agent = navigator.userAgent;
   const iphone = detectPlatform(agent, "ontouchend" in document) === "ios" && isIosSafariUa(agent);
   const shown = club || mine?.club;
-  if (!shown || installed || Capacitor.isNativePlatform() || isPreviewContext()) return null;
-  if (!iphone && (!offer || readInstallCompleted())) return null;
+  if (!shown || hidden || installed || Capacitor.isNativePlatform() || isPreviewContext()) return null;
+  if (!iphone && (!offer || readInstallCompleted() || readSnoozedUntil() > Date.now())) return null;
 
   const install = async () => {
     if (iphone || !offer) return setGuide(true);
@@ -37,9 +41,10 @@ export function InstallNotice() {
     } catch { writeSnooze(); }
     consumeInstallPromptEvent(); // a browser lets an offer be used once
   };
+  const hide = () => { setHidden(true); try { localStorage.setItem(HIDDEN_KEY, "1"); } catch { /* hidden for this visit only */ } };
   const phone = iphone || detectPlatform(agent) === "android";
   return <>
-    <HomeNotice id="install" priority={5.5} title={`Put ${shown.name} on your ${phone ? "phone" : "computer"}`} detail="Opens like an app, with the club’s icon">
+    <HomeNotice id="install" priority={5.5} onHide={hide} title={`Put ${shown.name} on your ${phone ? "phone" : "computer"}`} detail="Opens like an app, with the club’s icon">
       <button type="button" className="is-yes" onClick={() => void install()}>{iphone ? "Show me" : "Install"}</button>
     </HomeNotice>
     {guide && <InstallGuide club={shown.name} logo={shown.logo_url} subdomain={shown.subdomain} onClose={() => setGuide(false)} />}

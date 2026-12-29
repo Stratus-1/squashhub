@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fromExt } from "@/lib/supabase-ext";
 import { checkBookingBalance } from "@/lib/booking-balance-gate";
-import { notYetDueInvoices, todayJohannesburg } from "@/lib/invoices/invoice-date";
+import { todayJohannesburg } from "@/lib/invoices/invoice-date";
 import { HomeNotice } from "@/components/MemberHomeNotices";
 import { useClubCurrency } from "@/hooks/use-currency";
 import { Card } from "@/components/ui/card";
@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Banknote, X } from "lucide-react";
 
 const DISMISS_KEY = "sh.debit.prompt.dismissedUntil";
+type Fee = { amount: number | null; fee_label: string | null; paid_by_member_id?: string | null; invoice_issued_at?: string | null; invoice_due_date?: string | null; invoice_renewal_date?: string | null };
 
 /**
  * Shows the "Switch to a monthly debit order" prompt only when:
@@ -62,8 +63,10 @@ export default function DebitOrderPromptCard({ clubMemberId, notice = false }: {
           .eq("club_id", clubId).eq("debit_order_eligible", true),
         fromExt("national_body_fees").select("body_name, abbreviation")
           .eq("club_id", clubId).eq("debit_order_eligible", true),
-        supabase.from("club_member_fee_payments").select("amount, fee_label, invoice_issued_at, invoice_due_date")
-          .eq("club_member_id", clubMemberId!).eq("paid", false),
+        supabase.from("club_member_fee_payments").select("amount, fee_label, paid_by_member_id, invoice_issued_at, invoice_due_date, invoice_renewal_date")
+          .eq("club_member_id", clubMemberId!).eq("paid", false)
+          // What the club itself pays to the associations is not the member's.
+          .not("fee_type", "in", "(club_payable_assoc,club_payable_national)"),
       ]);
 
       // Gate 1: a recurring-capable gateway is on and the club allows recurring.
@@ -88,28 +91,25 @@ export default function DebitOrderPromptCard({ clubMemberId, notice = false }: {
         if (r.abbreviation) labels.add(String(r.abbreviation).toLowerCase());
       });
 
-      // Sum only unpaid fees whose label matches a debit-order-eligible source,
-      // net of anything already paid against that fee.
-      // A fee that is not due yet doesn't count: what is owed then is something else, like a bar tab.
-      const notDue = new Set<unknown>(notYetDueInvoices((feesRes.data || []) as any[], todayJohannesburg()));
-      const outstanding = (feesRes.data || []).reduce((sum, f: any) => {
-        if (notDue.has(f)) return sum;
-        const lbl = String(f.fee_label || "").toLowerCase();
-        if (!lbl) return sum;
-        const due = Number(f.amount || 0);
-        if (due <= 0) return sum;
-        for (const el of labels) {
-          if (lbl === el || lbl.includes(el)) return sum + due;
-        }
-        return sum;
-      }, 0);
+      // Only this member's own fees that are due count, as on Account. One that is due later, or that
+      // somebody else pays, is taken off the balance too: what is left then can be a bar tab.
+      const later = (day?: string | null) => !!day && day.slice(0, 10) > todayJohannesburg();
+      let outstanding = 0, notNow = 0;
+      for (const f of (feesRes.data || []) as Fee[]) {
+        const amount = Number(f.amount || 0), lbl = String(f.fee_label || "").toLowerCase();
+        if (amount <= 0) continue;
+        if (later(f.invoice_due_date) || (f.paid_by_member_id && f.paid_by_member_id !== clubMemberId)) {
+          // An invoice that is not sent yet is not in the balance before its renewal date.
+          if (f.invoice_issued_at || !later(f.invoice_renewal_date ?? f.invoice_due_date)) notNow += amount;
+        } else if (lbl && [...labels].some((el) => lbl.includes(el))) outstanding += amount;
+      }
 
-      // Gate 3: fees must actually have been raised and still be owed.
+      // Gate 3: fees must actually have been raised and be due.
       if (outstanding <= 0) return { eligible: false, outstanding: 0 };
 
-      // Gate 4: never more than Account says. Without a mandate, planAllowedDebt is what is not due yet.
-      const { currentOwing, planAllowedDebt } = await checkBookingBalance({ clubMemberId: clubMemberId!, clubId, minBookingBalance: null });
-      const due = Math.min(outstanding, Number(currentOwing) - Number(planAllowedDebt));
+      // Gate 4: never more than the member owes. planAllowedDebt is no help here: it holds relatives' fees too.
+      const { currentOwing } = await checkBookingBalance({ clubMemberId: clubMemberId!, clubId, minBookingBalance: null });
+      const due = Math.min(outstanding, Number(currentOwing) - notNow);
       return due > 0 ? { eligible: true, outstanding: due } : { eligible: false, outstanding: 0 };
     },
   });

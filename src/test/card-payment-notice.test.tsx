@@ -5,15 +5,15 @@ import { beforeEach, expect, it, vi } from "vitest";
 import DebitOrderPromptCard from "@/components/DebitOrderPromptCard";
 import { MemberHomeNotices } from "@/components/MemberHomeNotices";
 
-const server = vi.hoisted(() => ({ balance: { currentOwing: 0, planAllowedDebt: 0 } as object | null, fee: { amount: 650, fee_label: "Full member" } as object }));
+const server = vi.hoisted(() => ({ balance: null as object | null, fees: [] as object[] }));
 vi.mock("@/integrations/supabase/client", () => {
   const rows: Record<string, unknown> = {
     club_members: { club_id: "club" }, clubs: { payment_gateway: "payfast", payment_gateways: ["payfast"] }, club_recurring_settings: null,
     member_fee_categories: [{ name: "Full member" }],
   };
   const from = (table: string) => {
-    const query: any = { then: (done: any) => Promise.resolve({ data: table === "club_member_fee_payments" ? [server.fee] : rows[table] ?? [], error: null }).then(done) };
-    for (const step of ["select", "eq", "in", "limit", "maybeSingle"]) query[step] = () => query;
+    const query: any = { then: (done: any) => Promise.resolve({ data: table === "club_member_fee_payments" ? server.fees : rows[table] ?? [], error: null }).then(done) };
+    for (const step of ["select", "eq", "not", "in", "limit", "maybeSingle"]) query[step] = () => query;
     return query;
   };
   return { supabase: { from, rpc: async () => server.balance ? { data: server.balance, error: null } : { data: null, error: new Error("No connection") } } };
@@ -43,17 +43,22 @@ it("is one notice, put away for 30 days with one tap, and can come back after th
   later.mockRestore();
 });
 
+const year = "2999-01-01", sent = "2020-01-01T00:00:00Z", fee = { amount: 650, fee_label: "Full member" };
 it.each([
-  ["what is owed", { currentOwing: 650, planAllowedDebt: 0 }, "R650.00. Pay it all, or monthly."],
-  ["only the part that the account doesn't cover", { currentOwing: 150, planAllowedDebt: 0 }, "R150.00. Pay it all, or monthly."],
-  ["never more than the fees, when there is a bar tab too", { currentOwing: 780, planAllowedDebt: 0 }, "R650.00. Pay it all, or monthly."],
-  ["nothing when the account covers the fee", { currentOwing: -340, planAllowedDebt: 0 }, null],
-  ["nothing before the fee is due", { currentOwing: 650, planAllowedDebt: 650 }, null],
-  ["nothing when the amount is unknown", null, null],
-  ["nothing for a bar tab while the fee is not due yet", { currentOwing: 750, planAllowedDebt: 650 }, null, { invoice_issued_at: "2020-01-01T00:00:00Z", invoice_due_date: "2999-01-01" }],
-])("asks for %s", async (_, balance, text, dates?: object) => {
-  server.balance = balance;
-  server.fee = { amount: 650, fee_label: "Full member", ...dates };
+  ["what is owed", 650, [fee], "R650.00. Pay it all, or monthly."],
+  ["only the part that the account doesn't cover", 150, [fee], "R150.00. Pay it all, or monthly."],
+  ["never more than the fees, when there is a bar tab too", 780, [fee], "R650.00. Pay it all, or monthly."],
+  ["nothing when the account covers the fee", -340, [fee], null],
+  ["nothing when the amount is unknown", null, [fee], null],
+  ["nothing before the fee is due, also with a bar tab", 750, [{ ...fee, invoice_issued_at: sent, invoice_due_date: year }], null],
+  ["nothing for a bar tab while next year's invoice is not sent yet", 100, [{ ...fee, invoice_due_date: year }], null],
+  ["nothing when somebody else pays the fee", 650, [{ ...fee, paid_by_member_id: "parent" }], null],
+  ["what is due now, without what is due later", 1300, [fee, { ...fee, invoice_issued_at: sent, invoice_due_date: year }], "R650.00. Pay it all, or monthly."],
+  ["what is due now, when next year's invoice is not sent yet", 650, [fee, { ...fee, invoice_due_date: year }], "R650.00. Pay it all, or monthly."],
+])("asks for %s", async (_, currentOwing, fees, text) => {
+  // The server allows for relatives' fees too: that must not hide this member's own.
+  server.balance = currentOwing === null ? null : { currentOwing, planAllowedDebt: 650 };
+  server.fees = fees;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><MemoryRouter><MemberHomeNotices memberId="me"><DebitOrderPromptCard notice clubMemberId="me" /></MemberHomeNotices></MemoryRouter></QueryClientProvider>);
   await waitFor(() => expect(client.getQueryState(["debit-prompt", "me"])?.fetchStatus).toBe("idle"));

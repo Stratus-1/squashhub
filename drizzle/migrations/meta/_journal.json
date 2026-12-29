@@ -5776,6 +5776,13 @@
       "when": 1798557649352,
       "tag": "0824_csir_forms_email_single_greeting",
       "breakpoints": true
+    },
+    {
+      "idx": 825,
+      "version": "7",
+      "when": 1798562482475,
+      "tag": "0825_mobile_player_home_preferences",
+      "breakpoints": true
     }
   ]
 }

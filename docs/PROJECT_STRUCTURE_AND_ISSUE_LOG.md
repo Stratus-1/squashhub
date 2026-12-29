@@ -7687,3 +7687,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Android handover: `player-admin-inspection` action `door_ble_config` returned MAC, password, channel and pulse but not `club_secrets.ble_fallback_enabled`, so the Firebase Player API could not honour the club's existing switch (Nelspruit has it off).
 - Fix: the same `club_secrets` read now selects `ble_fallback_enabled` and the response adds `ble_fallback_enabled: cfg.ble_fallback_enabled === true` (additive key, read-only). Suspension and visitor checks, the 404 without a saved MAC, and all other keys unchanged; no table, setting, route or UI change, no club data written.
 - Test: `src/test/player-admin-inspection-door-ble.test.ts` (source contract). Not deployed on purpose: Willem verifies the source and handles the rollout of the existing `player-admin-inspection` function.
+
+### 2026-12-29 – Android Home layout could not use the shared saved record
+- Symptom: the Player API read/wrote `user_menu_preferences` with the publishable key and was refused by the own-login policy (42501), so Android kept the Home layout on the phone only.
+- Fix: migration `0825_mobile_player_home_preferences` adds secret-gated `mobile_player_home_preferences_get/set(p_sync_secret, p_account_user_id, p_club_id, p_member_id[, p_preferences])`. Scope comes from the existing `mobile_player_question_scope` (active member of the club, own login); the key is fixed to `member-home`; view-as reads nothing and cannot save. No table, policy or web change.
+- Test: `nix shell nixpkgs#postgresql -c bash supabase/tests/mobile-home-preferences/run.sh` (disposable database).

@@ -27103,6 +27103,7 @@ export type Database = {
         Args: { _member_id: string; _test_email?: string }
         Returns: number
       }
+      _mobile_home_prefs_normalise: { Args: { p_raw: Json }; Returns: Json }
       _notify_event_light_attendance: {
         Args: { _instance_id: string }
         Returns: undefined
@@ -31965,6 +31966,25 @@ export type Database = {
           p_member_id: string
           p_sync_secret: string
           p_to?: string
+        }
+        Returns: Json
+      }
+      mobile_player_home_preferences_get: {
+        Args: {
+          p_account_user_id: string
+          p_club_id: string
+          p_member_id: string
+          p_sync_secret: string
+        }
+        Returns: Json
+      }
+      mobile_player_home_preferences_set: {
+        Args: {
+          p_account_user_id: string
+          p_club_id: string
+          p_member_id: string
+          p_preferences: Json
+          p_sync_secret: string
         }
         Returns: Json
       }

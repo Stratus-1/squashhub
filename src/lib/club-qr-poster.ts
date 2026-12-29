@@ -107,7 +107,10 @@ export async function generateClubQrPoster({
   svg,
   logoUrl,
 }: PosterInput): Promise<void> {
-  const qrDataUrl = await svgToPngDataUrl(svg);
+  // The poster draws the logo itself, larger, so the code goes in without it.
+  const code = svg.cloneNode(true) as SVGSVGElement;
+  code.querySelector("image")?.remove();
+  const qrDataUrl = await svgToPngDataUrl(code);
   let logoDataUrl: string | undefined;
   let logoW = 0;
   let logoH = 0;

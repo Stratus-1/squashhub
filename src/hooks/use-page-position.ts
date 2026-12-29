@@ -32,12 +32,13 @@ export function usePagePosition({ key, pathname }: Pick<Location, "key" | "pathn
     // Unknown after a reload. The browser restores the window itself, but not #root.
     if (before === undefined) { root()?.scrollTo?.({ top: 0, behavior: "instant" }); return; }
 
-    // The page may still be loading and too short: try again until it fits, or the person moves it.
+    // Loading images can move an already restored page too. Keep its place briefly,
+    // stopping immediately when the person interacts.
     const giveUp = Date.now() + 3000, stop = new AbortController();
     let timer = 0;
     const back = () => {
       moveTo(before);
-      if (position() < before - 1 && Date.now() < giveUp) timer = window.setTimeout(back, 100);
+      if (Date.now() < giveUp) timer = window.setTimeout(back, 100);
     };
     for (const moved of ["wheel", "touchstart", "pointerdown", "keydown"]) window.addEventListener(moved, () => window.clearTimeout(timer), { capture: true, passive: true, signal: stop.signal });
     back();

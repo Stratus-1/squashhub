@@ -1,3 +1,12 @@
+## 2026-12-29 — Player app bridge migrations: deployment audit, NOT applied
+
+- Request: apply only `20261229100000`, `…110000`, `…140000`, `…160000`, `…170000` through the versioned workflow, or stop and report.
+- Ledgers: the project applies through Drizzle (`drizzle.__drizzle_migrations`, 823 rows, newest = `0816_registration_fee_lights_credit`, 817 journal entries all applied, none pending, so nothing unrelated would replay). `supabase_migrations.schema_migrations` stopped at `20261001144525` (1,295 rows) and is no longer written; that is the "latest 2026-10-01" a connector reports. Known Drizzle history findings (6 unmatched rows, 2 unlisted files `0205`/`0319`, 3 missing snapshots) do not block new migrations.
+- Blocker: `…160000` raises `Apply 20261229150000_mobile_player_home_notices.sql first` — it needs `mobile_player_home_payload_notices_base`, created only by `…150000`, which was not on the list and is not live.
+- Flag: `…100000` replaces the web function `end_booking_game` (one line: a stored `split` also settles as shared). Live `split` bookings: 2 in total, none active from today.
+- Audit of the rest: `mobile_booking_create`, `mobile_booking_update` and `end_booking_game` in `…100000` equal the live definitions except their one intended line; `…140000` differs from `…100000` only by the visitor-name lines; every function the bridges call exists live with the expected arguments; none of the new function names exists yet; `bookings.message_choices` and trigger `zz_booking_message_choices` are live.
+- Smallest safe plan: apply byte for byte, in order, `…100000`, `…110000`, `…140000`, `…150000`, `…160000`, `…170000` (six files, functions only). Nothing was applied.
+
 ## 2026-12-29 — Monthly payments hidden once the fee is paid in full; 1 January fee line in "This month"
 
 - Report (Willem, Alexander Frow at CSIR): after paying the 2027 renewal in full, My Account still offered "Set up monthly card payment", and the statement did not show the fee itself.

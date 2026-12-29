@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -7,7 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { Download, FileImage, FileText, QrCode, Share2, Copy } from "lucide-react";
 import { buildClubPublicUrl } from "@/lib/club-public-url";
-import { generateClubQrPoster } from "@/lib/club-qr-poster";
+import { generateClubQrPoster, squareLogo } from "@/lib/club-qr-poster";
 import { MemberBookingPoster } from "./MemberBookingPoster";
 
 export type QrTarget = "landing" | "apply";
@@ -47,9 +47,17 @@ export function ClubQrShareCard({ clubId, clubName, subdomain, logoUrl, posterCo
   const url = useMemo(() => buildClubPublicUrl(subdomain, TARGET_META[target].path), [subdomain, target]);
   const meta = TARGET_META[target];
 
+  // Until it is ready, and when the logo can't be read, the code shows the logo as it is.
+  const [square, setSquare] = useState<{ of: string; src: string }>();
+  useEffect(() => {
+    let current = true;
+    if (logoUrl) squareLogo(logoUrl).then((src) => { if (current) setSquare({ of: logoUrl, src }); }, () => {});
+    return () => { current = false; };
+  }, [logoUrl]);
+
   const imageSettings = logoUrl
     ? {
-        src: logoUrl,
+        src: square?.of === logoUrl ? square.src : logoUrl,
         height: 40,
         width: 40,
         excavate: true,

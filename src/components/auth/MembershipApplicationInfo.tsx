@@ -60,7 +60,7 @@ export function MembershipApplicationInfo({
       </div>
 
       <Dialog open={open !== null} onOpenChange={(next) => { if (!next) setOpen(null); }}>
-        <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
+        <DialogContent className="member-pilot member-pilot-window club-entry-window max-w-lg">
           {open === "fees" ? (
             <>
               <DialogHeader>

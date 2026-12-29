@@ -1,3 +1,4 @@
+import { ClubEntry } from "@/components/ClubTheme";
 import { clubRegistrationType } from "@/lib/non-playing-staff";
 import { useState, useRef, useEffect } from "react";
 import { GoogleSignInButton, GoogleAuthDivider, isGoogleAuthDisabled } from "@/components/GoogleSignInButton";
@@ -155,7 +156,7 @@ export default function ClubAuth() {
   //   null   → show the two-question intro (are you a SquashHub user? / NSA member?)
   //   "ok"   → show the visitor registration form
   //   "nsa"  → show the "please register via /league first" message
-  const [visitorGate, setVisitorGate] = useState<null | "ok" | "nsa">(null);
+  const [visitorGate, setVisitorGate] = useState<null | "ask" | "ok" | "nsa">(null);
 
   // Reset
   const [resetEmail, setResetEmail] = useState("");
@@ -1085,12 +1086,18 @@ export default function ClubAuth() {
     </div>
   );
 
+  // The club's own colours from the first page. Associations keep SquashHub's.
+  const entryTheme = club && (club as { tenant_type?: string }).tenant_type !== "association" ? <ClubEntry club={club} address={`${subdomain}.squashhub.co.za`} /> : null;
+  const entry = entryTheme ? "member-pilot club-entry-own " : "";
+
   if (showReset) {
     return (
-      <div className="min-h-screen relative flex items-center justify-center px-4">
-        <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${heroBg})` }} />
-        <div className="absolute inset-0" style={{ backgroundColor: "rgba(11, 31, 80, 0.3)" }} />
-        <BackToHomeLink />
+      <div className={`${entry}min-h-screen relative flex items-center justify-center px-4`}>
+        {entryTheme || <>
+          <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${heroBg})` }} />
+          <div className="absolute inset-0" style={{ backgroundColor: "rgba(11, 31, 80, 0.3)" }} />
+        </>}
+        <BackToHomeLink label="Back to sign in" onClick={() => setShowReset(false)} />
         <SEO title={`Reset Password | ${clubName}`} description="Reset your password." path="/auth" noIndex />
         <motion.div className="w-full max-w-sm relative z-10" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
           <div className="text-center mb-6">
@@ -1106,9 +1113,6 @@ export default function ClubAuth() {
               <Button type="submit" className="w-full" disabled={loading}>
                 {loading ? "Sending..." : "Send Reset Link"}
               </Button>
-              <Button type="button" variant="ghost" className="w-full" onClick={() => setShowReset(false)}>
-                Back to login
-              </Button>
             </form>
           </Card>
           <PoweredBySquashHub showLogo />
@@ -1119,9 +1123,11 @@ export default function ClubAuth() {
 
   if (codeStep && !signupDone) {
     return (
-      <div className="min-h-screen relative flex items-center justify-center px-4">
-        <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${heroBg})` }} />
-        <div className="absolute inset-0" style={{ backgroundColor: "rgba(11, 31, 80, 0.3)" }} />
+      <div className={`${entry}min-h-screen relative flex items-center justify-center px-4`}>
+        {entryTheme || <>
+          <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${heroBg})` }} />
+          <div className="absolute inset-0" style={{ backgroundColor: "rgba(11, 31, 80, 0.3)" }} />
+        </>}
         <BackToHomeLink />
         <SEO title={`Enter your code | ${clubName}`} description="Finish registering." path="/auth" noIndex />
         <motion.div className="w-full max-w-sm relative z-10" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
@@ -1186,9 +1192,11 @@ export default function ClubAuth() {
 
   if (signupDone) {
     return (
-      <div className="min-h-screen relative flex items-center justify-center px-4">
-        <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${heroBg})` }} />
-        <div className="absolute inset-0" style={{ backgroundColor: "rgba(11, 31, 80, 0.3)" }} />
+      <div className={`${entry}min-h-screen relative flex items-center justify-center px-4`}>
+        {entryTheme || <>
+          <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${heroBg})` }} />
+          <div className="absolute inset-0" style={{ backgroundColor: "rgba(11, 31, 80, 0.3)" }} />
+        </>}
         <BackToHomeLink />
         <SEO title={`Registration Complete | ${clubName}`} description="Account created." path="/auth" noIndex />
         <motion.div className="w-full max-w-sm relative z-10" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
@@ -1213,9 +1221,11 @@ export default function ClubAuth() {
 
   if (visitorDone) {
     return (
-      <div className="min-h-screen relative flex items-center justify-center px-4">
-        <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${heroBg})` }} />
-        <div className="absolute inset-0" style={{ backgroundColor: "rgba(11, 31, 80, 0.3)" }} />
+      <div className={`${entry}min-h-screen relative flex items-center justify-center px-4`}>
+        {entryTheme || <>
+          <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${heroBg})` }} />
+          <div className="absolute inset-0" style={{ backgroundColor: "rgba(11, 31, 80, 0.3)" }} />
+        </>}
         <BackToHomeLink />
         <SEO title={`Visitor Registered | ${clubName}`} description="Visitor registered." path="/auth" noIndex />
         <motion.div className="w-full max-w-sm relative z-10" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
@@ -1264,10 +1274,14 @@ export default function ClubAuth() {
   }
 
   return (
-    <div className={`club-entry-auth ${activeTab === "new" ? "club-entry-new" : ""} min-h-screen relative flex items-center justify-center px-4 py-12`}>
-      <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${heroBg})` }} />
-      <div className="absolute inset-0" style={{ backgroundColor: "rgba(11, 31, 80, 0.3)" }} />
-      <BackToHomeLink />
+    <div className={`${entry}club-entry-auth ${activeTab === "new" ? "club-entry-new" : ""} min-h-screen relative flex items-center justify-center px-4 py-12`}>
+      {entryTheme || <>
+        <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${heroBg})` }} />
+        <div className="absolute inset-0" style={{ backgroundColor: "rgba(11, 31, 80, 0.3)" }} />
+      </>}
+      {activeTab === "login"
+        ? <BackToHomeLink />
+        : <BackToHomeLink label="Back to sign in" onClick={() => setActiveTab("login")} />}
       <SEO
         title={`Sign In | ${clubName}`}
         description={`Sign in or register for ${clubName} on SquashHub.`}
@@ -1792,11 +1806,6 @@ export default function ClubAuth() {
                 </>
               )}
             </Card>
-            <div className="mt-3 text-center">
-              <button type="button" onClick={() => setActiveTab("login")} className="text-xs text-muted-foreground hover:text-primary hover:underline">
-                ← Back to Sign in
-              </button>
-            </div>
           </TabsContent>
 
           {/* ─── NEW MEMBER ─── */}
@@ -1968,11 +1977,6 @@ export default function ClubAuth() {
                 </Button>
               </form>
             </Card>}
-            <div className="mt-3 text-center">
-              <button type="button" onClick={() => setActiveTab("login")} className="text-xs text-muted-foreground hover:text-primary hover:underline">
-                ← Back to Sign in
-              </button>
-            </div>
           </TabsContent>
 
           {/* ─── VISITOR ─── */}
@@ -2000,6 +2004,16 @@ export default function ClubAuth() {
                       </Button>
                     </div>
                   </div>
+                ) : visitorGate === "ask" ? (
+                  <div className="space-y-4">
+                    <h3 className="text-base font-bold font-heading">Do you have an NSF number?</h3>
+                    <p className="text-sm text-muted-foreground">You have one if you play league for the NSA.</p>
+                    <div className="flex gap-2">
+                      <Button type="button" variant="outline" className="flex-1" onClick={() => setVisitorGate("nsa")}>Yes, I have one</Button>
+                      <Button type="button" variant="outline" className="flex-1" onClick={() => setVisitorGate("ok")}>No</Button>
+                    </div>
+                    <Button type="button" variant="ghost" onClick={() => setVisitorGate(null)}>Back</Button>
+                  </div>
                 ) : (
                   <div className="space-y-4">
                     <h3 className="text-base font-bold font-heading">Before you register as a visitor</h3>
@@ -2015,13 +2029,7 @@ export default function ClubAuth() {
                           type="button"
                           variant="outline"
                           className="flex-1"
-                          onClick={() => {
-                            // No SquashHub account yet — ask about NSA next.
-                            const isNsa = window.confirm(
-                              "Are you affiliated with the NSA (do you have an NSF number)?\n\nOK = Yes, I have an NSF number\nCancel = No, I don't"
-                            );
-                            setVisitorGate(isNsa ? "nsa" : "ok");
-                          }}
+                          onClick={() => setVisitorGate("ask")}
                         >
                           No — I'm new
                         </Button>
@@ -2210,11 +2218,6 @@ export default function ClubAuth() {
               </>
               )}
             </Card>
-            <div className="mt-3 text-center">
-              <button type="button" onClick={() => setActiveTab("login")} className="text-xs text-muted-foreground hover:text-primary hover:underline">
-                ← Back to Sign in
-              </button>
-            </div>
           </TabsContent>
         </Tabs>
           );

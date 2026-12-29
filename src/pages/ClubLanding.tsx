@@ -1,3 +1,4 @@
+import { ClubEntry } from "@/components/ClubTheme";
 import { useParams, Navigate, useSearchParams, Link, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -198,8 +199,14 @@ export default function ClubLanding({ hostClub, hostSubdomain }: ClubLandingProp
 
   const hasDelegates = delegates.length > 0;
 
+  // The club's own colours from the first page. Associations keep SquashHub's.
+  const ownColours = (club as { tenant_type?: string }).tenant_type !== "association";
+  // A computer has room for the fees and the codes; a phone opens them with a tap.
+  const roomy = ownColours && window.matchMedia("(min-width: 1024px)").matches;
+
   return (
-    <div className="club-entry-landing min-h-screen bg-background">
+    <div className={`${ownColours ? "member-pilot club-entry-own " : ""}club-entry-landing min-h-screen bg-background`}>
+      {ownColours && <ClubEntry club={club} address={`${displaySubdomain}.squashhub.co.za`} />}
       {isPreview && user && (
         <div className="fixed top-3 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-full bg-amber-500 text-black text-xs font-medium px-4 py-1.5 shadow-lg">
           Preview mode — this is what visitors see
@@ -213,6 +220,7 @@ export default function ClubLanding({ hostClub, hostSubdomain }: ClubLandingProp
       />
 
       <section className="relative overflow-hidden">
+        {!ownColours && <>
         <video
           className="absolute inset-0 w-full h-full object-cover"
           src="/videos/squash-hero.mp4"
@@ -223,6 +231,7 @@ export default function ClubLanding({ hostClub, hostSubdomain }: ClubLandingProp
           preload="metadata"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-background/80 via-background/60 to-background" />
+        </>}
 
         <div className="relative flex flex-col items-center justify-center min-h-screen px-4 py-4">
           <motion.div
@@ -270,7 +279,7 @@ export default function ClubLanding({ hostClub, hostSubdomain }: ClubLandingProp
               )}
               {publicFees.length > 0 && (
                 <div id="club-fees" className="text-left scroll-mt-8">
-                  <Collapsible key={hash === "#club-fees" ? "linked-fees" : "fees"} defaultOpen={hash === "#club-fees"}>
+                  <Collapsible key={hash === "#club-fees" ? "linked-fees" : "fees"} defaultOpen={roomy || hash === "#club-fees"}>
                     <CollapsibleTrigger asChild>
                       <button
                         type="button"
@@ -319,7 +328,7 @@ export default function ClubLanding({ hostClub, hostSubdomain }: ClubLandingProp
                         <ClubRulesContent
                           rulesText={publicRules?.rules_text}
                           documents={publicRules?.documents}
-                          tone="onDark"
+                          tone={ownColours ? "default" : "onDark"}
                         />
                       </div>
                     </CollapsibleContent>
@@ -347,13 +356,13 @@ export default function ClubLanding({ hostClub, hostSubdomain }: ClubLandingProp
                   <UserPlus className="w-4 h-4" />
                 </Button> : <MembershipUnavailableNotice club={club} pending={membership.pending} failed={membership.failed} />}
 
-                <Collapsible defaultOpen={false}><CollapsibleTrigger asChild><button type="button" className="group w-full flex items-center justify-between gap-2 rounded-xl border border-foreground/15 bg-foreground/5 px-4 py-2.5 text-sm font-bold uppercase tracking-wide text-foreground/90 transition-colors hover:bg-foreground/10"><span>SCAN TO LOG IN OR REGISTER</span><ChevronDown className="w-4 h-4 shrink-0 transition-transform duration-200 group-data-[state=open]:rotate-180" /></button></CollapsibleTrigger><CollapsibleContent><div className="rounded-b-xl border-x border-b border-foreground/15 bg-foreground/5 p-4 -mt-2 pt-6"><div className="grid grid-cols-2 gap-3">
+                <Collapsible defaultOpen={roomy}><CollapsibleTrigger asChild><button type="button" className="group w-full flex items-center justify-between gap-2 rounded-xl border border-foreground/15 bg-foreground/5 px-4 py-2.5 text-sm font-bold uppercase tracking-wide text-foreground/90 transition-colors hover:bg-foreground/10"><span>Scan to log in or register</span><ChevronDown className="w-4 h-4 shrink-0 transition-transform duration-200 group-data-[state=open]:rotate-180" /></button></CollapsibleTrigger><CollapsibleContent><div className="rounded-b-xl border-x border-b border-foreground/15 bg-foreground/5 p-4 -mt-2 pt-6"><div className="grid grid-cols-2 gap-3">
                   {[
                     { label: "Log in / register", url: signInUrl },
                     ...(membership.allowed ? [{ label: "New member sign-up", url: applyUrl }] : []),
                   ].map((q) => (
                     <div key={q.label} className="flex flex-col items-center gap-2">
-                      <div className="rounded-xl bg-foreground p-2 shadow-sm">
+                      <div className="rounded-xl bg-white p-2 shadow-sm">
                         <QRCodeSVG
                           value={q.url}
                           size={104}

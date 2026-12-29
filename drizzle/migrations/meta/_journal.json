@@ -5713,6 +5713,13 @@
       "when": 1798541360257,
       "tag": "0815_csir_membership_forms_crypto_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 816,
+      "version": "7",
+      "when": 1798544498218,
+      "tag": "0816_registration_fee_lights_credit",
+      "breakpoints": true
     }
   ]
 }

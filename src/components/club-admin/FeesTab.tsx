@@ -439,7 +439,7 @@ export function FeesTab({ clubId, tenantType = "club" }: { clubId: string; tenan
                   <TableCell>
                     <Badge variant="outline" className="text-[10px]">{fee.typeLabel}</Badge>
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{money(fee.amount)}{fee.billingPeriod === "monthly" ? <span className="text-[10px] text-muted-foreground">/mo</span> : null}{fee.monthlyFee ? <div className="text-[10px] text-muted-foreground">{money(fee.monthlyFee)} monthly</div> : null}</TableCell>
+                  <TableCell className="text-right tabular-nums">{money(fee.amount)}{fee.billingPeriod === "monthly" ? <span className="text-[10px] text-muted-foreground">/mo</span> : null}{fee.monthlyFee ? <div className="text-[10px] text-muted-foreground">{money(fee.monthlyFee)} monthly</div> : null}{fee.type === "registration" && Number((fee.raw as any).account_credit_on_payment) > 0 ? <div className="text-[10px] text-muted-foreground">incl. {money(Number((fee.raw as any).account_credit_on_payment))} lights credit</div> : null}</TableCell>
                   <TableCell className="text-sm">{fee.visitorPassKind ? <span className="text-muted-foreground italic">On purchase</span> : fee.type === "registration" ? <span className="text-muted-foreground italic">On join</span> : fee.billingPeriod === "monthly" ? <span className="text-muted-foreground">Monthly (day {fee.dueDay})</span> : fee.type === "membership" && fee.payDueMonth && fee.payDueDay ? <span>{fee.dueDay} {SHORT_MONTHS[fee.dueMonth - 1]}<span className="block text-[11px] text-muted-foreground">pay by {payByLabel(fee.payDueMonth, fee.payDueDay)}</span></span> : `${fee.dueDay} ${SHORT_MONTHS[fee.dueMonth - 1]}`}</TableCell>
                   <TableCell className="text-center">{fee.proRate ? "Yes" : "No"}</TableCell>
                   <TableCell className="text-center">
@@ -592,6 +592,9 @@ function FeeDialog({ clubId, open, onOpenChange, existing, tenantType = "club", 
     if (existing.source === "league_associations") return (existing.raw as LeagueAssociation).name;
     return (existing.raw as NationalBodyFee).body_name;
   });
+  // Part of a once-off registration fee given back as credit on the new member's account.
+  const [accountCredit, setAccountCredit] = useState<number>(() =>
+    existing?.source === "national_body_fees" ? Number((existing.raw as any).account_credit_on_payment ?? 0) : 0);
   const [abbreviation, setAbbreviation] = useState(() => {
     if (!existing) return "";
     if (existing.source === "league_associations") return (existing.raw as LeagueAssociation).abbreviation || "";
@@ -721,7 +724,7 @@ function FeeDialog({ clubId, open, onOpenChange, existing, tenantType = "club", 
         if (error) { toast.error(error.message); return; }
       }
     } else {
-      const payload = { body_name: finalName, abbreviation: finalAbbreviation, fee_annual: amount, fee_due_month: feeDueMonth, due_day: feeDueDay, fee_payable_to: payableTo, fee_payment_details: paymentDetails, fee_class: feeClass, pro_rate: billingPeriod === "monthly" ? false : proRate, fee_type: mapFeeTypeForDb(feeType), billing_period: billingPeriod, ...debitFields, ...rateFields };
+      const payload = { body_name: finalName, abbreviation: finalAbbreviation, fee_annual: amount, fee_due_month: feeDueMonth, due_day: feeDueDay, fee_payable_to: payableTo, fee_payment_details: paymentDetails, fee_class: feeClass, pro_rate: billingPeriod === "monthly" ? false : proRate, fee_type: mapFeeTypeForDb(feeType), billing_period: billingPeriod, ...debitFields, ...rateFields, account_credit_on_payment: feeType === "registration" ? Math.min(Math.max(0, Number(accountCredit) || 0), Math.max(0, Number(amount) || 0)) : 0 };
       if (isEdit) {
         const { error } = await fromExt("national_body_fees").update(payload).eq("id", existing!.id);
         if (error) { toast.error(error.message); return; }
@@ -809,6 +812,9 @@ function FeeDialog({ clubId, open, onOpenChange, existing, tenantType = "club", 
               <Label>Registration Fee ({currencySymbol})</Label>
               <Input type="number" min={0} value={amount} onChange={e => setAmount(Number(e.target.value))} />
               <p className="text-[10px] text-muted-foreground">Once-off fee charged when a new member joins the club</p>
+              <Label className="pt-2 block">Court lights credit included ({currencySymbol})</Label>
+              <Input type="number" min={0} max={amount} value={accountCredit} onChange={e => setAccountCredit(Number(e.target.value))} aria-label="Court lights credit included" />
+              <p className="text-[10px] text-muted-foreground">Part of this fee given back as credit on the new member's account once the fee is paid. Leave 0 for none.</p>
             </div>
           ) : (
             <>

@@ -18520,6 +18520,7 @@ export type Database = {
       national_body_fees: {
         Row: {
           abbreviation: string | null
+          account_credit_on_payment: number
           active: boolean
           billing_period: string
           body_name: string
@@ -18543,6 +18544,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           abbreviation?: string | null
+          account_credit_on_payment?: number
           active?: boolean
           billing_period?: string
           body_name?: string
@@ -18565,6 +18567,7 @@ export type Database = {
         }
         Update: {
           abbreviation?: string | null
+          account_credit_on_payment?: number
           active?: boolean
           billing_period?: string
           body_name?: string
@@ -21456,6 +21459,49 @@ export type Database = {
           created_at?: string
           details?: NonNullable<Json>
           id?: string
+        }
+        Relationships: []
+      }
+      registration_fee_credits: {
+        Row: {
+          amount: number
+          club_id: string
+          club_member_id: string
+          credit_txn_id: string | null
+          fee_label: string
+          fee_payment_id: string
+          granted_at: string
+          id: string
+          journal_ref: string | null
+          reversal_txn_id: string | null
+          reversed_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          club_id: string
+          club_member_id: string
+          credit_txn_id?: string | null
+          fee_label?: string
+          fee_payment_id: string
+          granted_at?: string
+          id?: string
+          journal_ref?: string | null
+          reversal_txn_id?: string | null
+          reversed_at?: string | null
+        }
+        Update: {
+          amount?: number
+          club_id?: string
+          club_member_id?: string
+          credit_txn_id?: string | null
+          fee_label?: string
+          fee_payment_id?: string
+          granted_at?: string
+          id?: string
+          journal_ref?: string | null
+          reversal_txn_id?: string | null
+          reversed_at?: string | null
         }
         Relationships: []
       }
@@ -27105,6 +27151,7 @@ export type Database = {
         }
         Returns: number
       }
+      _registration_fee_credit_due: { Args: { _fee: string }; Returns: number }
       _sa_id_dob: { Args: { _id: string }; Returns: string }
       _safe_date: { Args: { p: string }; Returns: string }
       _settle_member_renewal_invoices: {
@@ -32490,6 +32537,11 @@ export type Database = {
       register_players_for_champ: {
         Args: { p_champ_id: string; p_entries: Json; p_payer_member_id: string }
         Returns: Json
+      }
+      registration_fee_credit_grant: { Args: { _fee: string }; Returns: string }
+      registration_fee_credit_reverse: {
+        Args: { _fee: string }
+        Returns: string
       }
       registration_partner_for: {
         Args: {

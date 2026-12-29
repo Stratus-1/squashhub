@@ -1,3 +1,11 @@
+## 2026-12-29 — Uitsig 2027 fee structure and registration lights credit
+- Request: bring Uitsig's saved fees in line with the committee's 2027 fee document; keep five free guest bookings; add court credit to the once-off registration fee.
+- New for all clubs (0 until set): `national_body_fees.account_credit_on_payment` on a registration fee; `registration_fee_credits` + trigger `zz_registration_fee_credit_on_fee` give the credit once when the registration fee is paid and reverse it when unpaid (Dr membership income / Cr debtors, no bank). Migration `drizzle/migrations/0816_registration_fee_lights_credit.sql`; Fees dialog field "Court lights credit included".
+- Uitsig data: guest fee 50 → 55, peak late-cancel 50 → 2, peak no-show 50 → 56 (awaiting Willem: 56 or 26), SSA 300 → 315 (2027), Registration credit 100. Existing charges untouched.
+- Held for Willem's answers: Northerns League R780, Business category, visitors R105. Not supported: separate non-peak no-show amount.
+- Tests: `src/test/registration-fee-credit-db.test.ts` (disposable PostgreSQL, `REG_CREDIT_TEST_SOCKET`). Fees screen not checked in the browser (test login has no Uitsig admin session).
+- Android: no Player app change.
+
 ## 2026-12-29 — Stitch fee receipt duplicated the member credit
 
 - **Reported:** Alexander Frow's CSIR statement showed one real R2,650 Stitch receipt plus a second R2,650 "Fee paid" receipt. The same pattern was found on Zelda Coetzee's R2,580 Uitsig Stitch payment.

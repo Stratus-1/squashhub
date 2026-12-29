@@ -459,3 +459,21 @@ Prepared source: `supabase/tests/mobile-booking-tournament-titles/migration.sql`
 Migration `supabase/migrations/20261229140000_mobile_booking_update_visitor_and_end_game.sql`.
 - `mobile_booking_update(..., p_light_fee_split text DEFAULT 'booker', p_guest_name text DEFAULT NULL)`: one function (the 12-argument one is dropped), granted to `anon, authenticated, service_role` as before. `p_guest_name` omitted/NULL with no opponent member leaves the saved name; a given name is trimmed to 80 characters, checked by `mobile_booking_assert_ready` and saved; `''` removes the visitor; an opponent member clears it; a saved fixture label (league / round / `A — B`) is never changed.
 - `mobile_player_end_booking_game(p_sync_secret text, p_account_user_id uuid, p_club_id uuid, p_member_id uuid, p_booking_id uuid, p_confirm boolean DEFAULT false) RETURNS jsonb`. Execute is granted to `anon` and `service_role` only (the Firebase Player API uses the publishable key); `PUBLIC` and `authenticated` are revoked. Checks the secret, that the member is active at the club with `user_id = p_account_user_id`, and that the booking is at that club with the member as one of its players; then calls `end_booking_game` as that login and returns its result unchanged (`ended`, `already`, `no_show`, `penalty`, `penalty_is_mine`, `light_session_id`, `lights_since`, `lights_per_hour`, `lights_shared`, `may_switch_off`). `p_confirm = false` is the preview and writes nothing. Switching the lights off stays the existing separate court-lights step.
+
+## Home notices on `mobile_player_home_payload` (29 Dec 2026 — source only, NOT applied)
+
+Migration `supabase/migrations/20261229150000_mobile_player_home_notices.sql`. Same signature and grants; the current function is renamed to `mobile_player_home_payload_notices_base` (service role only) and every existing key is returned unchanged. One additive key:
+
+```
+homeNotices: {
+  asOf: timestamptz,
+  clubNotice: null | { message, expiresAt, stopBookings },
+  visitorPass: null | { noticeDue, live, pass: null | { id, status, passKind, amount, validFrom, validUntil } },
+  profileCompletion: null | { noticeDue, name, hasPhone, gender, genderOptions: ["Men","Ladies"], missing: ["name"|"phone"|"gender"], faceEnrolmentDue }
+}
+```
+
+- `clubNotice`: the club's one `club_control_notices` row, only while its message is not blank and `expiresAt` is in the future; `null` for a pending applicant (web `ClubControlNotice notice` / `activeControlNotice`). Web titles: "No new court bookings for now" when `stopBookings`, else "Club notice". The booking stop itself is enforced by the booking RPCs, not by this field.
+- `visitorPass`: `null` unless the member's role is visitor. `pass` is the newest pass (any state: `pending_payment`, `pending_approval`, `active`, `cancelled`, `expired`); `live` = active and inside its validity window; the web shows the notice when not live (web `VisitorPassNotice` / `isPassLive`).
+- `profileCompletion`: `null` for visitors. Member record first, the login profile as fallback for name and phone; the phone number itself is not returned (this RPC has no account id) — use `mobile_player_profile_completion` for values. Name/phone/gender stay read-only. `faceEnrolmentDue` only when nothing else is missing, the club requires it and no picture is saved (web `ProfileCompletionMeter`).
+- Not included: device-offline, account/suspension, monthly-payment and tournament court-booking notices; nothing from generic notifications. Push permission stays client-local Android state. Hiding a notice stays device-local (web keys: `club-note:<expiresAt>`, `visitor-pass:<id|none>:<status>`, `profile:<missing joined by comma|face>`).

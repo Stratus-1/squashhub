@@ -7509,3 +7509,9 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Physical iPhone/Android safe-area appearance untested. Daniel handover held for end-of-day: shared web/PWA/embedded member pages only, no native Player code; verify Back, menus and windows on physical devices.
 
 - #50 merged into riverside-ui as 8b135629b, source committed on main 6504862ca. Basic security scan clear; publication requested for every club at https://squashhub.lovable.app (completion unconfirmed). Preserving riverside-ui refresh from main returned 409; contributor work was not overwritten.
+
+## 29 Dec 2026 — CSIR invoices for Grant’s removed members
+- Request: identify members removed by Grant Williams and delete their issued invoices. `member_suspension_log` confirms today's resigned actions for Gayle Wall, Piet Pompies and Terence Ratshidaho; other resigned members were not attributed to Grant or changed.
+- Data-only correction: deleted Gayle's unsent unpaid 2027 invoice INV-2027-00350 (R2,650) and Terence's INV-2027-00308 (R1,420), plus their four invoice assessment journal lines. Piet had no fee/invoice rows. No payments, member records or other clubs changed.
+- Guard: atomic exact-ID/club/amount/number/year/status checks, Grant's removal history, no sent email, no payments or queued outbox references, exactly four assessment lines. Original invoices and journal rows retained in two `audit_events` records (`removed_member_unsent_invoice_deleted`); existing journal deletion audit preserved.
+- Verified live after correction: zero remaining target invoices, zero target journal lines, two preserved audit records. No app changes or publication needed; physical-device checks not applicable.

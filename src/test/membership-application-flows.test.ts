@@ -49,7 +49,7 @@ describe("A vs B onboarding discriminator", () => {
     expect(wiz).toMatch(/if \(member\.fee_category_id\) \{[\s\S]{0,120}setCategoryLocked\(true\)/);
     // dashboard no longer treats an auto-assigned member number as "application complete"
     const dash = readFileSync("src/pages/Dashboard.tsx", "utf8");
-    expect(dash).toMatch(/isApplicationIncomplete\(myClubMember/);
+    expect(dash).toMatch(/missingMemberData =\s+hasClub &&\s+myClubMember &&\s+\(\(!myClubMember\.club_member_number && !!\(effectiveClub as any\)\?\.auto_number_existing_onboarding\) \|\|\s+isApplicationIncomplete\(myClubMember/);
   });
 });
 

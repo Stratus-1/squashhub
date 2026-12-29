@@ -48,6 +48,8 @@ interface ClubContextType {
     tenant_type: string;
   } | null;
   isLoading: boolean;
+  /** The club could not be fetched, which is not the same as no club: the app must not go on without it. */
+  unreachable?: boolean;
 }
 
 const ClubContext = createContext<ClubContextType>({
@@ -69,12 +71,17 @@ export function ClubProvider({ children }: { children: ReactNode }) {
     [location.pathname, location.search, location.hash]
   );
 
-  const { data: publicClub = null, isLoading } = useQuery({
+  const { data: fetchedClub, isLoading, isPaused, errorUpdateCount } = useQuery({
     queryKey: ["club-by-subdomain", subdomain],
     queryFn: () => getPublicClubBySubdomain(subdomain as string),
     enabled: !!subdomain,
     staleTime: 5 * 60 * 1000,
+    refetchInterval: (query) => (query.state.status === "error" && !query.state.data ? 10_000 : false),
   });
+
+  const publicClub = fetchedClub ?? null;
+  // Also while it tries again, or the page would come and go. Never once the club is there: a later check that fails leaves the page alone.
+  const unreachable = !!subdomain && fetchedClub === undefined && (errorUpdateCount > 0 || isPaused);
 
   const { data: restrictedClub = null } = useQuery({
     queryKey: ["club-by-subdomain-restricted", (publicClub as any)?.id, user?.id],
@@ -96,7 +103,7 @@ export function ClubProvider({ children }: { children: ReactNode }) {
   }, [publicClub, restrictedClub]);
 
   return (
-    <ClubContext.Provider value={{ subdomain, club, isLoading }}>
+    <ClubContext.Provider value={{ subdomain, club, isLoading, unreachable }}>
       {children}
     </ClubContext.Provider>
   );

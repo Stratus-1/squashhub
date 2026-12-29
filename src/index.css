@@ -1139,6 +1139,9 @@ body:has(.admin-contrast) [role="dialog"] {
 .member-page button:is(.h-7, .h-8, .h-9, .h-10):not(.w-7, .w-8, .w-9, .w-10, [role="tab"], [role="switch"]) { height: auto; min-height: 44px; border-radius: 8px; font-weight: 600; }
 :is(.member-page, .member-pilot-window) .text-destructive { color: hsl(0 72% 43%); }
 .dark :is(.member-page, .member-pilot-window) .text-destructive { color: hsl(0 90% 76%); }
+.member-no-connection { display: flex; align-items: center; justify-content: space-between; gap: 14px; box-sizing: border-box; width: min(100% - 32px, 1080px); margin: 16px auto 0; padding: 12px 14px; border-radius: 8px; color: hsl(var(--foreground)); background: hsl(var(--card)); box-shadow: inset 4px 0 0 hsl(var(--destructive)); line-height: 1.35; }
+.member-no-connection b { display: block; }
+.member-no-connection button { flex: none; min-height: 44px; padding: 0 16px; border: 1.5px solid hsl(var(--primary)); border-radius: 8px; color: hsl(var(--primary)); font-weight: 600; }
 .member-page .text-green-700:not(.dark *) { color: hsl(142 72% 22%); }
 .member-page .live-indicator { background: hsl(0 72% 42%); }
 /* A small control that a finger can still hit: the room around it counts too. */

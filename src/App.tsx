@@ -184,7 +184,7 @@ const queryClient = new QueryClient({
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
-  const { subdomain: clubSubdomain } = useClubContext();
+  const { subdomain: clubSubdomain, unreachable } = useClubContext();
   const location = useLocation();
   if (loading) {
     return (
@@ -201,6 +201,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
     }
     return <Navigate to={`/auth?redirectTo=${encodeURIComponent(redirectTo)}`} replace />;
   }
+  if (unreachable) return <StartupSpinner slowAfterMs={0} />;
   return <MemberBirthDateGate><MemberLeagueInterestGate>{children}</MemberLeagueInterestGate></MemberBirthDateGate>;
 }
 
@@ -319,7 +320,7 @@ function MobileOnlyBottomNav() {
  */
 function SubdomainMembershipGate({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
-  const { subdomain, club } = useClubContext();
+  const { subdomain, club, unreachable } = useClubContext();
   const { data: myClubMember, isLoading } = useMyClubMember();
   const isSuperAdmin = useIsSuperAdmin();
   const isAssociationAdmin = useIsAssociationAdmin(club?.id);
@@ -354,6 +355,7 @@ function SubdomainMembershipGate({ children }: { children: React.ReactNode }) {
     };
   }, [user?.id, subdomain, club?.id, myClubMember, isSuperAdmin, isAssociationAdmin]);
 
+  if (user && unreachable) return <StartupSpinner slowAfterMs={0} />;
   // Only gate on club subdomains, once the club context and user are known.
   if (!user || !subdomain || !club?.id) return <>{children}</>;
   // Platform super-admins and association admins can access association tenants
@@ -443,7 +445,7 @@ function RootClubGate({ children }: { children: React.ReactNode }) {
 
 function AppRoutes() {
   const { user, loading } = useAuth();
-  const { subdomain: clubSubdomain, club: clubFromHost, isLoading: clubLoading } = useClubContext();
+  const { subdomain: clubSubdomain, club: clubFromHost, isLoading: clubLoading, unreachable: clubUnreachable } = useClubContext();
   const { data: myClub, isLoading: myClubLoading } = useMyClub();
   // The member design has the choice in the account menu, so it needs no hint.
   const themeHintNeeded = !clubLoading && !myClubLoading && !isRiversideMemberPilot(clubFromHost || myClub?.club);
@@ -556,7 +558,7 @@ function AppRoutes() {
           <Routes location={routeLocation}>
         <Route path="/" element={
           isClubSubdomain && !user
-            ? <ClubLanding hostClub={clubFromHost} hostSubdomain={clubSubdomain} />
+            ? clubUnreachable ? <StartupSpinner slowAfterMs={0} /> : <ClubLanding hostClub={clubFromHost} hostSubdomain={clubSubdomain} />
             : user
               ? <RootClubGate><SubdomainMembershipGate><MemberBirthDateGate><MemberLeagueInterestGate><Dashboard /></MemberLeagueInterestGate></MemberBirthDateGate></SubdomainMembershipGate></RootClubGate>
               : <Home />

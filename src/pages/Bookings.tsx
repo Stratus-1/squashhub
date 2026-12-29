@@ -610,7 +610,9 @@ export default function Bookings() {
   const bookingClubId = clubData?.club?.id;
   /** Visitors are local guests unless the club opted back into home clubs. */
   const showVisitorHomeClub = !!(clubData?.club as any)?.visitor_home_clubs_enabled;
-  const { data: bookings, isLoading } = useBookings(dateStr, bookingClubId);
+  const { data: bookings, isLoading, isError: bookingsError, isPaused: bookingsWait, refetch: refetchBookings } = useBookings(dateStr, bookingClubId);
+  // Without the bookings every court would look free. Old data stays when a refresh fails. Offline the request waits (`isPaused`) and is no error.
+  const bookingsFailed = (bookingsError || bookingsWait) && !bookings;
   const bookingEventIds = useMemo(() => Array.from(new Set(
     ((bookings as any[] | undefined) || [])
       .map((booking) => booking.event_id)
@@ -1058,7 +1060,7 @@ export default function Bookings() {
   const cancelBooking = useCancelBooking();
 
   // Load courts dynamically from database
-  const { data: courtsData } = useQuery({
+  const { data: courtsData, isError: courtsError, isPaused: courtsWait, refetch: refetchCourts } = useQuery({
     queryKey: ["courts-list", bookingClubId],
     queryFn: async () => {
       let q = supabase.from("courts").select("id, name").eq("is_external", false).order("id");
@@ -1070,6 +1072,7 @@ export default function Bookings() {
     enabled: !!bookingClubId,
   });
   const courts = (courtsData || []).map((c: any) => c.id);
+  const dayFailed = bookingsFailed || ((courtsError || courtsWait) && !courtsData);
   const getCourtName = (id: number) => courtsData?.find((c: any) => c.id === id)?.name || "Court";
 
   // A club that keeps its bookings in another system can't take the rest of an ended game.
@@ -2507,7 +2510,7 @@ export default function Bookings() {
       {memberPilot && <PageHeader title={myClub?.name || "SquashHub"} oneRow={isMobile ? "phone" : "top-bar"} titleAction={isPendingApplicant === false && <DashboardDeviceControls menu />} />}
       {memberPilot && (
         <MemberCourtsTop {...courtsDayProps} onDay={setSelectedDate} daysAhead={bookingDaysAhead(rulesClub)} canGoOn={canGoOn}
-          times={dynamicTimeSlots} slotMinutes={slotMinutes} loading={isLoading} bookable={!champsOnly && !(usesExternalBooking && externalProvider !== "gobook")}
+          times={dynamicTimeSlots} slotMinutes={slotMinutes} loading={isLoading} onRetry={dayFailed ? () => { void refetchBookings(); void refetchCourts(); } : undefined} bookable={!champsOnly && !(usesExternalBooking && externalProvider !== "gobook")}
           notice={bookingClubId && <MemberHomeNotices key={activeMember?.id} memberId={activeMember?.id ?? null}><PlayingCardPlace /><ClubControlNotice clubId={bookingClubId} notice="courts" /></MemberHomeNotices>}
           champsDays={isSuperAdmin ? [] : champsHoldDates} actions={(isFullAdmin || canOpsBook) && <div className="member-pilot-day-actions">{adminActions}</div>}
           picker={(isMemberAdmin || isSuperAdmin) && <DateChips pickerOnly selectedDate={selectedDate} onSelect={setSelectedDate} isAdmin={isMemberAdmin} isSuperAdmin={isSuperAdmin} daysAhead={bookingDaysAhead(rulesClub)} />} />
@@ -2843,8 +2846,8 @@ export default function Bookings() {
         </div>
       )}
 
-      {/* No courts configured yet */}
-      {!isPendingApplicant && !bookingProviderActive && courts.length === 0 && (
+      {/* No courts configured yet: only once the list has arrived, not while it is on its way */}
+      {!isPendingApplicant && !bookingProviderActive && courtsData?.length === 0 && (
         <div className="px-4 mt-3">
           <Card className="border-amber-500/40 bg-amber-500/10">
             <CardContent className="p-3 flex items-start gap-3">
@@ -2962,7 +2965,7 @@ export default function Bookings() {
         <div className="flex justify-center py-12">
           <Loader2 className="w-6 h-6 animate-spin text-primary" />
         </div>
-      ) : memberPilot ? (
+      ) : memberPilot && dayFailed ? null : memberPilot ? (
         <MemberCourtsGrid {...courtsDayProps} userId={user?.id} rows={gridLayout.rows} slotMinutes={slotMinutes} watches={slotWatches} describe={describeBooking} />
       ) : (
         <motion.div

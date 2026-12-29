@@ -39,6 +39,8 @@
 
 - In the member design only a question may pop up: `MemberInvitePopup` on Home asks at every opening of the app (`useAppOpening`) until each invitation has a yes or a no, and closing it only postpones; messages go to the bell only, and `PushNotificationPrompt` asks once as a `HomeNotice` row, never as a card over the page. `FamilyQuestions` collects them for everyone on the login (`peopleToAsk`), each named and answered for that person; only a doubles partner request still uses `NotificationActionModal`. Why: organisers need an answer, and pop-ups that ask nothing buried the ones that do.
 
+- `PageHeader` shows `NoConnectionRow` when data could not be fetched. Why: an empty list then reads as "nothing here". A page that shows money or free courts must not do so without its data (`onRetry` in the court components, `balanceKnown` in `MyAccount`).
+
 - In clubs the bell opens `MemberNotifications`: every open question (`FamilyQuestions`), also the postponed ones, above the messages, and no message that asks the same as a question above it. The dot stays until all is read and answered. Associations keep the list in `NotificationsDropdown`. Why: after Answer later a question could only be found again by opening the app anew.
 
 - Member pages get their design from the frame, not page by page: `DesktopShell` sets `.member-page` (styles in `src/index.css`) and `useMemberFrame()`, and `PageHeader` draws the top row and the title. `isAdminPage` in `src/lib/member-frame.ts` lists the pages that keep their own look: Club Admin, the bar counter and match day. Why: a page that builds its own header or tabs looks like another app.

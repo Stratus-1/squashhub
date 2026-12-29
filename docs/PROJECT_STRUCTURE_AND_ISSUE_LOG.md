@@ -7725,3 +7725,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 ### 29 Dec 2026 — "Are you sure?" on member pages is a window in the club's colours (PR #64)
 - `useAskFirst` (`src/components/AskFirst.tsx`) replaces the browser's own box on member pages (shared access, monthly card payment and its outstanding-balance part, family package, saved GoBook/NSA login, match hand-over, AGM ballot); administrator pages keep the browser's box. Same questions, same action after yes; no server change.
 - Match hand-over re-checks that the same match is still open after the answer, because a window does not freeze the page behind it.
+
+### 29 Dec 2026 — Member pages say "No connection" instead of free courts and empty lists (PR #65)
+- Cause: with no data (bad signal or phone offline) Home and Courts treated missing bookings as "no bookings", so courts looked free; other pages showed their empty text; a club that could not be fetched read as "Club not found".
+- Fix: court components take `onRetry` and call nothing free without bookings and courts; `PageHeader` shows `NoConnectionRow` on member pages; `ClubContext.unreachable` holds the app on the waiting screen and retries every 10 s until the club arrives (never after it has); a failed repeat of the date-of-birth check keeps the page; Bar, Leagues and Ladder wait for their list before saying it is empty. No server change.
+- Not covered: public courts board, associations, administrator pages.

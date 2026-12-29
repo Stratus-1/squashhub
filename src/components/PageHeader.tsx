@@ -23,6 +23,7 @@ import { fromExt } from "@/lib/supabase-ext";
 import { MemberAccountMenu } from "@/components/MemberAccountMenu";
 import { isRiversideMemberPilot } from "@/lib/member-pilot";
 import { MemberPilotTopBarSlot } from "@/components/MemberPilotTopNav";
+import { NoConnectionRow } from "@/components/NoConnectionRow";
 import { isMemberTab, useMemberFrame } from "@/lib/member-frame";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { TenantSwitcher } from "@/components/TenantSwitcher";
@@ -176,6 +177,8 @@ export function PageHeader({
         <div><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>
         {actions}
       </div></div>
+      {/* Account says it itself, instead of an amount. */}
+      {pathname !== "/my-account" && <NoConnectionRow />}
     </>
   );
 

@@ -1,5 +1,5 @@
 import { PageHeader } from "@/components/PageHeader";
-import { notYetDueInvoices, todayJohannesburg } from "@/lib/invoices/invoice-date";
+import { longDate, notYetDueInvoices, todayJohannesburg } from "@/lib/invoices/invoice-date";
 import { MemberCreditTransfersCard } from "@/components/finance/MemberCreditTransfersCard";
 import { GoBookBalance } from "@/components/GoBookBalance";
 import { BackToDashboard } from "@/components/BackToDashboard";
@@ -282,7 +282,10 @@ export default function MyAccount() {
     },
   });
   // Invoices that were sent but are not due yet do not affect the account until their due date.
-  const notYetDueIds = new Set(notYetDueInvoices(combinedFees, todayJohannesburg()).map((f: any) => f.id));
+  // Show issued invoices immediately, independently of emailing or the statement
+  // period, without including future-due amounts in the spendable balance.
+  const futureDueInvoices = notYetDueInvoices(combinedFees, todayJohannesburg());
+  const notYetDueIds = new Set(futureDueInvoices.map((f: any) => f.id));
 
 
   // Build statement lines from the GL control accounts.
@@ -1029,6 +1032,32 @@ export default function MyAccount() {
             </div>
           </Card>
         </div>
+      )}
+
+      {futureDueInvoices.length > 0 && (
+        <section aria-labelledby="issued-invoices-heading" className="px-4 mt-4">
+          <h2 id="issued-invoices-heading" className="text-sm font-semibold font-heading mb-2">Issued invoices</h2>
+          <Card className="p-3 space-y-3">
+            <p className="text-xs text-muted-foreground">
+              These invoices are already issued. They do not reduce your available spending balance before their payment due date.
+            </p>
+            <div className="divide-y">
+              {futureDueInvoices.map((invoice: any) => (
+                <div key={invoice.id} className="py-2 first:pt-0 last:pb-0 space-y-1">
+                  <div className="flex items-start justify-between gap-3 text-sm">
+                    <p className="font-medium min-w-0 break-words">{invoice.fee_label}</p>
+                    <span className="font-semibold tabular-nums shrink-0">{money(Number(invoice.amount))}</span>
+                  </div>
+                  {invoice.invoice_number && <p className="text-xs text-muted-foreground">{invoice.invoice_number}</p>}
+                  <p className="text-xs text-muted-foreground">
+                    Invoice date: {longDate(invoice.invoice_renewal_date || invoice.invoice_issued_at)}
+                  </p>
+                  <p className="text-xs">Payment due: {longDate(invoice.invoice_due_date)}</p>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </section>
       )}
 
       {/* Account Statement */}

@@ -50,6 +50,23 @@ describe("an invoice does not affect the member account until its due date", () 
   it("paid invoices and invoices not yet sent are not part of it", () => {
     expect(notYetDueInvoices([{ ...inv, paid: true }, { ...inv, invoice_issued_at: null }], "2026-12-20")).toHaveLength(0);
   });
+  it.each(["CSIR", "Uitsig"])("shows %s's issued January invoice in December even before emailing, retaining its amount and dates", (club) => {
+    const invoice = {
+      ...inv, fee_label: `${club} membership`, invoice_number: "INV-2027-001",
+      invoice_renewal_date: "2027-01-01", invoice_email_sent_at: null,
+    };
+    const visible = notYetDueInvoices([invoice], "2026-12-29");
+    expect(visible).toEqual([invoice]);
+    expect(longDate(visible[0].invoice_renewal_date)).toBe("1 January 2027");
+    expect(longDate(visible[0].invoice_due_date)).toBe("31 January 2027");
+    expect(visible[0].amount).toBe(2580);
+  });
+  it("moves an invoice out of the future-due display on its due date without changing the invoice", () => {
+    const invoices = [inv];
+    expect(notYetDueInvoices(invoices, "2027-01-30")).toEqual([inv]);
+    expect(notYetDueInvoices(invoices, "2027-01-31")).toEqual([]);
+    expect(invoices).toEqual([{ id: "a", paid: false, amount: 2580, invoice_issued_at: "2026-12-14T08:00:00Z", invoice_due_date: "2027-01-31" }]);
+  });
 });
 
 // Disposable local PostgreSQL only; never use a hosted connection here.

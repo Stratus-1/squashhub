@@ -1203,8 +1203,8 @@ body:has(.admin-contrast) [role="dialog"] {
 .member-pilot-times > .member-pilot-soft-line { font-size: .94rem; }
 .member-pilot-times-head, .member-pilot-times-body { overflow-x: auto; scrollbar-width: none; }
 :is(.member-pilot-times-head, .member-pilot-times-body)::-webkit-scrollbar { display: none; }
-/* The page's frame hides what sticks out sideways, which would also keep the court names from staying in view. */
-.overflow-x-hidden:has(.member-pilot-bookings) { overflow-x: clip; }
+/* The page's frame hides what sticks out sideways, which would also keep the court names, and the tabs of the Bar, from staying in view. */
+.overflow-x-hidden:has(.member-pilot-bookings, .member-page [role="tablist"].sticky) { overflow-x: clip; }
 .member-pilot-times-head { position: sticky; z-index: 20; background: hsl(var(--background)); }
 :is(.member-pilot-times-head, .member-pilot-times-body) > div { display: grid; gap: 0 4px; }
 .member-pilot-times-head span { align-self: center; overflow: hidden; padding: 10px 0 8px; color: hsl(var(--muted-foreground)); font: 600 .875rem/1.15 'Barlow Semi Condensed','Barlow',sans-serif; text-align: center; text-overflow: ellipsis; }
@@ -1588,9 +1588,10 @@ html:has(.member-pilot-home, .member-pilot-bookings, .member-page-title, .club-e
   .member-pilot-top-edge { height: calc(12px + env(safe-area-inset-top, 0px)); }
   .member-page [role="tablist"].sticky { top: calc(12px + env(safe-area-inset-top, 0px)); }
   .member-pilot-bar { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
-  /* The page itself scrolls here, not #root. */
-  body:has(.member-pilot-home, .member-pilot-bookings) { position: static; height: auto; overflow: visible; }
-  body:has(.member-pilot-home, .member-pilot-bookings) #root { height: auto; overflow: visible; }
+  /* The page itself scrolls here, not #root. Otherwise an installed iPhone app makes the page shorter by the height of the
+     clock, and the bar at the bottom floats above an empty strip. */
+  body:has(.member-pilot-home, .member-pilot-bookings, .member-page) { position: static; height: auto; overflow: visible; }
+  body:has(.member-pilot-home, .member-pilot-bookings, .member-page) #root { height: auto; overflow: visible; }
 }
 
 .member-pilot-doors svg { width: 20px; height: 20px; flex: none; }

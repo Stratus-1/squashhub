@@ -184,12 +184,15 @@ BEGIN
     RAISE EXCEPTION 'Unknown visitor pass' USING ERRCODE = '22023';
   END IF;
 
-  -- The selected member is an active member row of the selected club and is this login's own.
+  -- Exact web own-member ownership: the selected member row belongs to the selected club
+  -- and to the verified account. Deliberately no member-status filter.
   -- visitor_purchase_pass would also let a club admin buy for somebody else; that branch is
-  -- deliberately not reachable from the Player app.
+  -- deliberately not reachable from the Player app. It retains the visitor/category/in-progress/
+  -- start-date/payment/approval rules.
   IF NOT EXISTS (
     SELECT 1 FROM public.club_members m
-    WHERE m.id = p_member_id AND m.club_id = p_club_id AND m.status = 'active'
+    WHERE m.id = p_member_id
+      AND m.club_id = p_club_id
       AND m.user_id = p_account_user_id) THEN
     RAISE EXCEPTION 'Only the visitor''s own login can buy this pass' USING ERRCODE = '42501';
   END IF;

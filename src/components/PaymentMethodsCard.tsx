@@ -1,5 +1,5 @@
 import { functionErrorMessage } from "@/lib/function-error";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { Loader2, CreditCard, ShieldCheck, X } from "lucide-react";
@@ -21,7 +21,9 @@ import { toast } from "sonner";
 import {
   allowedPeriods, arrearsOfferOpen, clubRecurringAvailable, monthlyInstalment, recurringYearTotal,
   hasMonthlyMembershipFee, firstDebitDay, needsReapprovalToIncrease, nextDebitDate, useClubRecurringSettings,
+  membershipPaidInFull, MEMBERSHIP_FEE_TYPES,
 } from "@/lib/recurring-payments";
+import { todayJohannesburg } from "@/lib/invoices/invoice-date";
 
 type Mandate = {
   id: string;
@@ -54,9 +56,15 @@ interface Props {
   clubMemberId: string;
   paymentGateway: string | null | undefined;
   memberFeeCategoryId?: string | null;
+  /**
+   * The member design: what is to pay, and paying it all at once. This card then puts "Monthly by card" next to it, where the club offers that.
+   * `byMonth`: a monthly payment already runs, so a fee that is not due yet is not asked for again.
+   */
+  due?: (byMonth: boolean) => { lines: ReactNode; once: ReactNode; /** Nothing to pay now: only shown to choose between the two ways. */ idle?: boolean } | null;
 }
 
-export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGateway, memberFeeCategoryId }: Props) {
+export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGateway, memberFeeCategoryId, due: dueFor }: Props) {
+  const [byMonth, setByMonth] = useState(() => window.location.hash === "#recurring-payments");
   const qc = useQueryClient();
   const { format: fmtMoney } = useClubCurrency();
   const money = (n: number) => fmtMoney(n, 2);
@@ -150,6 +158,23 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
 
 
 
+  // The member's own membership fee rows: once the fee is paid in full there is nothing to pay monthly.
+  const { data: membershipFees, isLoading: membershipFeesLoading } = useQuery({
+    // Under the fees' own key, so that every payment that refreshes them refreshes this too.
+    queryKey: ["club-member-fee-payments", "membership", clubMemberId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("club_member_fee_payments")
+        .select("fee_type, amount, paid, season_year, invoice_renewal_date")
+        .eq("club_member_id", clubMemberId)
+        .in("fee_type", MEMBERSHIP_FEE_TYPES);
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: !!clubMemberId,
+  });
+  const paidInFull = membershipPaidInFull(membershipFees as any, todayJohannesburg());
+
   // Fallback annual amount: the member's own fee category (even if it isn't
   // flagged debit-order eligible) and, failing that, their outstanding fees.
   const { data: fallbackAnnual = 0 } = useQuery({
@@ -238,11 +263,11 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
     // Only ever offer the fee that actually applies to this member. If the club
     // hasn't assigned them a category, fall back to the generic monthly row —
     // never list every category in the club's fee structure.
-    if (!hasMonthlyMembershipFee(myCategory, fallbackAnnual)) return [];
+    if (paidInFull || !hasMonthlyMembershipFee(myCategory, fallbackAnnual)) return [];
     if (myCategory) return [myCategory];
     return [GENERAL_CATEGORY];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [myCategory, fallbackAnnual]);
+  }, [myCategory, fallbackAnnual, paidInFull]);
 
 
 
@@ -383,12 +408,19 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
   }, [months, selectedCategory, amountTouched, fallbackAnnual, arrearsMode, outstanding]);
 
   const isPayfast = paymentGateway === "payfast";
+  const due = dueFor?.(mandatesLoading || activeMandates.length > 0);
+  // No monthly payment to offer: only what there is to pay.
+  const onlyDue = due && !due.idle ? <section className="member-due"><h2>To pay</h2>{due.lines}<div className="member-due-how">{due.once}</div></section> : null;
   // Shown only when the club's gateway supports recurring AND the club allows it.
   if (recurringLoading || (memberFeeCategoryId && myCategoryLoading)
     || !clubRecurringAvailable(paymentGateway, recurring)
-    || !hasMonthlyMembershipFee(myCategory, fallbackAnnual)) return null;
+    || !hasMonthlyMembershipFee(myCategory, fallbackAnnual)) return onlyDue;
   const periods = allowedPeriods(recurring, arrearsMode);
   const arrearsOpen = arrearsOfferOpen(recurring, outstanding);
+  // Membership fee paid in full: nothing to set up. A running or unfinished monthly payment and
+  // the club's outstanding-balance offer still show.
+  if (membershipFeesLoading || mandatesLoading) return onlyDue;
+  if (paidInFull && mandates.every((m) => m.status !== "active" && m.status !== "pending") && !arrearsOpen) return onlyDue;
   const arrearsPeriods = allowedPeriods(recurring, true);
 
 
@@ -586,7 +618,7 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
   }
 
   function formatDate(d: Date): string {
-    return d.toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric" });
+    return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   }
 
   const railLabel = (_r: string) => "Monthly recurring card";
@@ -601,6 +633,10 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
     return map[s] || map.cancelled;
   };
 
+  // Nothing set up yet: the two ways to pay stand next to each other.
+  const pick = !!due && !mandatesLoading && activeMandates.length === 0;
+  const longest = Math.max(...allowedPeriods(recurring)); // not `periods`: those follow the window that was open last
+
   return (
     <motion.div
       className="px-4 mt-4"
@@ -608,6 +644,37 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.1 }}
     >
+      {due && (
+        <section className="member-due">
+          <h2>{due.idle ? "Your club fee" : "To pay"}</h2>
+          {due.lines}
+          <div className="member-due-how">
+            {pick && (
+              <div role="group" aria-label="How to pay" className="member-due-ways">
+                <button type="button" aria-pressed={!byMonth} onClick={() => setByMonth(false)}>All at once</button>
+                <button type="button" aria-pressed={byMonth} onClick={() => setByMonth(true)}>Monthly by card</button>
+              </div>
+            )}
+            {pick && byMonth ? (
+              <>
+                {arrearsOpen && (
+                  <div>
+                    <p>Spread the {money(outstanding)} you owe over at most {Math.max(...arrearsPeriods)} months{recurring?.arrears_until ? `. You can start this until ${formatDate(new Date(`${recurring.arrears_until}T00:00:00`))}` : ""}.</p>
+                    <button type="button" className="member-due-pay" onClick={openArrearsSetup}>Pay what I owe monthly</button>
+                  </div>
+                )}
+                {visibleCategories.map((cat) => (
+                  <div key={cat.id}>
+                    <p>{annualFor(cat) > 0 ? <><b>{cat.id === GENERAL_CATEGORY.id ? "Your fees" : cat.name}: from {money(annualFor(cat) / longest)} a month, over {longest} months.</b> The first payment is now. You choose the months and the day.</> : "You choose the amount, the months and the day. The first payment is now."}</p>
+                    <button type="button" className="member-due-pay" onClick={() => openSetup(cat)}>Set up monthly</button>
+                  </div>
+                ))}
+              </>
+            ) : due.once}
+          </div>
+        </section>
+      )}
+      {!pick && <>
       <h2 className="text-sm font-semibold font-heading mb-2 flex items-center gap-2">
         <CreditCard className="w-4 h-4" /> Monthly payments
       </h2>
@@ -751,13 +818,17 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
           </div>
         ) : (
           <p className="text-xs text-muted-foreground">
-            No recurring card payment set up yet. Choose a fee category below to pay automatically from your card each month.
+            {paidInFull
+              ? "Your membership fee is paid in full."
+              : "No recurring card payment set up yet. Choose a fee category below to pay automatically from your card each month."}
           </p>
         )}
 
-        <p className="text-xs text-muted-foreground">
-          If you want to pay your membership fee once-off, just select Top-up above and make the payment.
-        </p>
+        {!paidInFull && !dueFor && (
+          <p className="text-xs text-muted-foreground">
+            If you want to pay your membership fee once-off, just select Top-up above and make the payment.
+          </p>
+        )}
 
         {activeMandates.filter((m) => m.status === "active").length === 0 && arrearsOpen && (
           <div className="border-t pt-2 flex items-center justify-between gap-2">
@@ -809,97 +880,54 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
           </div>
         )}
       </Card>
+      </>}
 
       <Dialog open={setupOpen} onOpenChange={setSetupOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>{arrearsMode ? "Pay outstanding balance monthly" : "Set up monthly payment"}</DialogTitle>
-            <DialogDescription>
-              {selectedCategory?.name} — authorise your card once so this fee is charged automatically each month.
-              The amount below will be charged on your chosen day.
-            </DialogDescription>
+            <DialogDescription>{selectedCategory?.name}. You approve your card once, and then it pays by itself each month.</DialogDescription>
           </DialogHeader>
-          <div className="space-y-3">
-            <div className="rounded-md border bg-amber-500/10 p-2 text-[11px] leading-snug">
-              <p className="font-medium text-amber-900">
-                First month ({money(Number(amount) || 0)}) is charged when you activate
-              </p>
-              <p className="mt-0.5 text-amber-800">
-                When you approve the card authorisation, your <strong>first monthly instalment
-                of {money(Number(amount) || 0)}</strong> is charged straight away — nothing extra,
-                no separate verification fee. It is credited to your club account immediately and
-                settles your oldest outstanding fees. Thereafter the same amount is charged
-                automatically on your chosen day each month.
-              </p>
-            </div>
-
-            <div>
-              <Label className="text-xs">{arrearsMode ? `Split ${money(outstanding)} over (months)` : "Split annual fee over (months)"}</Label>
-
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="monthly-months">{arrearsMode ? `Spread ${money(outstanding)} over` : annualFor(selectedCategory) > 0 ? `Spread ${money(annualFor(selectedCategory))} a year over` : "Spread over"}</Label>
               <Select value={months} onValueChange={(v) => { setMonths(v); setAmountTouched(false); }}>
-                <SelectTrigger className="h-9">
+                <SelectTrigger id="monthly-months" className="h-12">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {periods.map((n) => (
                     <SelectItem key={n} value={String(n)}>
-                      {n} months {arrearsMode ? `· ${money(monthlyInstalment(outstanding, n))} / month` : annualFor(selectedCategory) > 0 ? `· ${money(annualFor(selectedCategory) / n)} / month` : ""}
+                      {n} months {arrearsMode ? `· ${money(monthlyInstalment(outstanding, n))} a month` : annualFor(selectedCategory) > 0 ? `· ${money(annualFor(selectedCategory) / n)} a month` : ""}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <Label className="text-xs">Monthly amount (R)</Label>
-                <Input
-                  type="number"
-                  min="1"
-                  step="0.01"
-                  value={amount}
-                  // Fixed by the club's fee setup; only typed in when the club has no fee to work from.
-                  readOnly={arrearsMode || annualFor(selectedCategory) > 0}
-                  onChange={(e) => { if (annualFor(selectedCategory) > 0) return; setAmount(e.target.value); setAmountTouched(true); }}
-                  className="h-9"
-                />
-              </div>
-              <div>
-                <Label className="text-xs">Monthly charge day</Label>
-                <Input
-                  type="number"
-                  min="1"
-                  max="31"
-                  value={debitDay}
-                  onChange={(e) => setDebitDay(e.target.value)}
-                  className="h-9"
-                />
-                <p className="text-[10px] text-muted-foreground mt-0.5">
-                  Your card will be charged on this day each month, starting next cycle.
-                </p>
+            <div className="grid grid-cols-2 gap-3">
+              {/* The club's fee setup gives the amount; it is only typed in when the club has no fee to work from. */}
+              {!arrearsMode && !(annualFor(selectedCategory) > 0) && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="monthly-amount">Amount a month (R)</Label>
+                  <Input id="monthly-amount" type="number" min="1" step="0.01" value={amount} onChange={(e) => { setAmount(e.target.value); setAmountTouched(true); }} className="h-12" />
+                </div>
+              )}
+              <div className="space-y-1.5">
+                <Label htmlFor="monthly-day">Day of the month</Label>
+                <Input id="monthly-day" type="number" min="1" max="31" value={debitDay} onChange={(e) => setDebitDay(e.target.value)} className="h-12" />
               </div>
             </div>
-            {selectedCategory && (
-              <div className="space-y-1">
-                <p className="text-[11px] text-muted-foreground">
-                  {annualFor(selectedCategory) > 0 ? (
-                    <>
-                      {Number(selectedCategory.monthly_fee) > 0
-                        ? `Monthly fee ${money(Number(selectedCategory.monthly_fee))} × 12 = ${money(annualFor(selectedCategory))}`
-                        : `Annual fee ${money(annualFor(selectedCategory))}`} ÷ {months} ={" "}
-                      {money(annualFor(selectedCategory) / Math.max(Number(months) || 1, 1))} per month.{" "}
-                    </>
-                  ) : null}
-                  {annualFor(selectedCategory) > 0 ? "The monthly amount is set by the club." : "Enter the monthly amount above."} Cancel any time from this screen.
 
-                </p>
-                <p className="text-[11px] font-medium text-primary">
-                  Charged now on activation: {money(Number(amount) || 0)} · then {money(Number(amount) || 0)}{" "}
-                  on {formatDate(nextDebitDate(Number(debitDay) || 1))} and monthly thereafter
-                </p>
-              </div>
-            )}
-
+            <ul className="member-lines border-t">
+              <li><span><b>Now</b><small>When you approve your card</small></span><strong>{money(Number(amount) || 0)}</strong></li>
+              <li><span><b>Then every month</b><small>From {formatDate(nextDebitDate(Number(debitDay) || 1))}</small></span><strong>{money(Number(amount) || 0)}</strong></li>
+            </ul>
+            <p className="text-sm text-muted-foreground">
+              The first payment is not an extra cost, and there is no separate verification fee. It goes into your account straight away and pays your oldest open fees.
+              {annualFor(selectedCategory) > 0 && !arrearsMode && ` The club sets the amount: ${Number(selectedCategory?.monthly_fee) > 0 ? `${money(Number(selectedCategory?.monthly_fee))} a month × 12` : `${money(annualFor(selectedCategory))} a year`} ÷ ${months}.`}
+              {" "}You can stop it on this page at any time.
+            </p>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setSetupOpen(false)} disabled={submitting}>

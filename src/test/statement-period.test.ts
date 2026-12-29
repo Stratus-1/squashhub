@@ -25,8 +25,17 @@ describe("member statement periods", () => {
   });
   it("uses Johannesburg month boundaries, not UTC or the phone timezone", () => {
     const boundary = [{ date: "2026-11-30T22:00:00Z" }, { date: "2026-11-30T21:59:59Z" }, { date: "2026-12-31T22:00:00Z" }];
-    expect(filterStatementPeriod(boundary, "this-month", now)).toEqual([boundary[0]]);
+    expect(filterStatementPeriod(boundary, "this-month", now)).toEqual([boundary[0], boundary[2]]);
     expect(filterStatementPeriod(boundary, "previous-month", now)).toEqual([boundary[1]]);
+  });
+  it("keeps a renewal fee dated on 1 January in this month's view, so the lines end on the real balance", () => {
+    const paidEarly = [
+      { date: "2026-12-31T22:00:00Z", balance: -348.01 }, // Fee raised, dated 1 Jan 2027 (Johannesburg)
+      { date: "2026-12-29T10:17:09Z", balance: -2998.01 },
+      { date: "2026-11-10T10:00:00Z", balance: -83.01 },
+    ];
+    expect(filterStatementPeriod(paidEarly, "this-month", now)).toEqual([paidEarly[0], paidEarly[1]]);
+    expect(filterStatementPeriod(paidEarly, "previous-month", now)).toEqual([paidEarly[2]]);
   });
   it("returns no lines for an empty month without altering history", () => {
     expect(filterStatementPeriod(lines, "this-month", new Date("2027-02-01T10:00:00Z"))).toEqual([]);

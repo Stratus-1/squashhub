@@ -143,8 +143,8 @@ export default function DebitOrderPromptCard({ clubMemberId, notice = false }: {
   };
 
   // Short, so the day fits on a narrow phone. The year only for a day in an earlier year.
-  const by = data!.by || "";
-  const title = by ? `Club fee due by ${by.slice(0, 4) < todayJohannesburg().slice(0, 4) ? longDate(by) : longDate(by).slice(0, -5)}` : "Your club fee is due";
+  const [day, month, year] = longDate(data!.by).split(" ");
+  const title = month ? `Club fee due by ${day} ${month.slice(0, 3)}${year < todayJohannesburg().slice(0, 4) ? ` ${year}` : ""}` : "Your club fee is due";
 
   if (notice) return (
     // Put away for 30 days, like the card. The id then differs, so it can come back.

@@ -57,10 +57,10 @@ it.each([
   ["nothing when somebody else pays the fee", 750, [fee("a", 650, { paid_by_member_id: "parent" })], null],
   ["what is due now, without what is due later", 1300, [fee("a"), fee("b", 650, { invoice_due_date: later })], "R650.00. Pay it all, or monthly."],
   ["what is due now first, also when next year's invoice is sent", 1300, [fee("a"), fee("b", 650, { invoice_due_date: later, invoice_issued_at: sent })], "R650.00. Pay it all, or monthly."],
-  ["an invoice that was sent, before it is due", 650, [fee("a", 650, { invoice_due_date: later, invoice_issued_at: sent })], "R650.00. Pay it all, or monthly.", "Club fee due by 31 January"],
-  ["the part of it that the account doesn't cover", 490, [fee("a", 650, { invoice_due_date: later, invoice_issued_at: sent })], "R490.00. Pay it all, or monthly.", "Club fee due by 31 January"],
+  ["an invoice that was sent, before it is due", 650, [fee("a", 650, { invoice_due_date: later, invoice_issued_at: sent })], "R650.00. Pay it all, or monthly.", "Club fee due by 31 Jan"],
+  ["the part of it that the account doesn't cover", 490, [fee("a", 650, { invoice_due_date: later, invoice_issued_at: sent })], "R490.00. Pay it all, or monthly.", "Club fee due by 31 Jan"],
   ["nothing before it is due, when the account covers it", -10, [fee("a", 650, { invoice_due_date: later, invoice_issued_at: sent })], null],
-  ["a fee after its last day", 650, [fee("a", 650, { invoice_due_date: past })], "R650.00. Pay it all, or monthly.", "Club fee due by 1 January 2020"],
+  ["a fee after its last day", 650, [fee("a", 650, { invoice_due_date: past })], "R650.00. Pay it all, or monthly.", "Club fee due by 1 Jan 2020"],
   ["what is due now, when next year's invoice isn't in the books", 650, [fee("a"), fee("b", 0, { invoice_due_date: later })], "R650.00. Pay it all, or monthly."],
 ])("asks for %s", async (_, currentOwing, fees, text, title = "Your club fee is due") => {
   // The server allows for relatives' fees too: that must not hide this member's own.

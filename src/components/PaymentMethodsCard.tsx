@@ -635,7 +635,7 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
 
   // Nothing set up yet: the two ways to pay stand next to each other.
   const pick = !!due && !mandatesLoading && activeMandates.length === 0;
-  const longest = Math.max(...periods);
+  const longest = Math.max(...allowedPeriods(recurring)); // not `periods`: those follow the window that was open last
 
   return (
     <motion.div

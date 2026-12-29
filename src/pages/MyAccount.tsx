@@ -1,5 +1,5 @@
 import { PageHeader } from "@/components/PageHeader";
-import { longDate, notYetDueInvoices, todayJohannesburg } from "@/lib/invoices/invoice-date";
+import { longDate, notYetDueInvoices, renewalInvoiceDate, todayJohannesburg } from "@/lib/invoices/invoice-date";
 import { accountDue, invoiceDate, shortDate, type DueLine } from "@/lib/account-due";
 import { MemberCreditTransfersCard, SendCreditButton } from "@/components/finance/MemberCreditTransfersCard";
 import { GoBookBalance } from "@/components/GoBookBalance";
@@ -21,7 +21,7 @@ import { useClubSecrets } from "@/hooks/use-club-secrets";
 import { fromExt } from "@/lib/supabase-ext";
 import { supabase } from "@/integrations/supabase/client";
 import { directBarStatementLines } from "@/lib/finance/direct-bar-lines";
-import { filterStatementPeriod, statementPeriod } from "@/lib/statement-period";
+import { filterStatementPeriod, monthKey, statementPeriod } from "@/lib/statement-period";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { toast } from "sonner";
@@ -227,14 +227,15 @@ export default function MyAccount() {
   // Fees raised against OTHER members that this member is the recorded payer
   // for (family package). They stay booked on the other member's account for
   // accounting, but the payer must see and be able to settle them here.
-  const { data: payerFees } = useQuery({
+  const { data: payerFees, isError: payerFailed, refetch: refetchPayer } = useQuery({
     queryKey: ["family-payer-fees", clubMemberId],
     enabled: !!clubMemberId,
     queryFn: async () => {
-      const { data: rows } = await fromExt("club_member_fee_payments")
+      const { data: rows, error } = await fromExt("club_member_fee_payments")
         .select("*")
         .eq("paid_by_member_id", clubMemberId!)
         .neq("club_member_id", clubMemberId!);
+      if (error) throw error;
       const list = (rows || []) as any[];
       if (!list.length) return [] as any[];
       const memberIds = Array.from(new Set(list.map((r) => r.club_member_id)));
@@ -369,9 +370,9 @@ export default function MyAccount() {
   })();
 
   const creditBalance = -netOwing;
-  // Without all three the balance would be a wrong amount, such as R0,00 for somebody who owes. Old data stays when a refresh fails.
-  const balanceKnown = !clubMemberId || !!(transactions && journalEntries && fees);
-  const balanceFailed = !balanceKnown && (txFailed || journalFailed || feesFailed);
+  // Without all four the balance would be a wrong amount, such as R0,00 for somebody who owes. Old data stays when a refresh fails.
+  const balanceKnown = !clubMemberId || !!(transactions && journalEntries && fees && payerFees);
+  const balanceFailed = !balanceKnown && (txFailed || journalFailed || feesFailed || payerFailed);
 
   // Minimum top-up needed before this member may book a court (club float +
   // allowed arrears under a recurring arrangement). Shown right under the balance.
@@ -630,9 +631,12 @@ export default function MyAccount() {
         }
       }
 
-      const invoiceNames = payInvoices.map((line) => line.label).join(", ");
-      if (method === "card" && payInvoices.length) {
-        await startOnlineCheckout({ amount, purpose: "fee", fee_ids: payInvoices.map((line) => line.id), description: `Card payment: ${invoiceNames}` });
+      if (payInvoices.length) {
+        // Somebody else can have paid it, or the club changed it, while this window was open. Without an answer nothing is paid.
+        const { data: now, error } = await refetchFees();
+        if (error) throw new Error("We can't check the invoice now. Try again.");
+        if (!payInvoices.every((line) => (now || []).some((f: any) => f.id === line.id && !f.paid && Number(f.amount) === line.amount))) throw new Error("This invoice has changed. Close this window and look at your account again.");
+        await startOnlineCheckout({ amount, purpose: "fee", fee_ids: payInvoices.map((line) => line.id), description: `Card payment: ${payInvoices.map((line) => line.label).join(", ")}` });
         return;
       }
       if (method === "card") {
@@ -660,7 +664,7 @@ export default function MyAccount() {
         amount,
         type: "debit",
         method,
-        description: `Top-up via ${method.toUpperCase()}${invoiceNames && ` for ${invoiceNames}`}${paidByTag}`,
+        description: `Top-up via ${method.toUpperCase()}${paidByTag}`,
         status: "pending",
         proof_url: proofPath,
       }).select("id").single();
@@ -675,8 +679,8 @@ export default function MyAccount() {
       }
     },
 
-    onSuccess: () => {
-      if (topUpMethod === "card") return;
+    onSuccess: (_, { method }) => {
+      if (method === "card") return;
       queryClient.invalidateQueries({ queryKey: ["credit-transactions"] });
       queryClient.invalidateQueries({ queryKey: ["member-journal-entries"] });
       toast.success("EFT top-up submitted with proof of payment. The club will confirm it once the money arrives.");
@@ -809,13 +813,16 @@ export default function MyAccount() {
   };
 
   // Without the club's bank details there is only the card.
-  const byCard = topUpMethod === "card" || !clubSecrets?.bank_name;
+  const byCard = topUpMethod === "card" || !clubSecrets?.bank_name || payInvoices.length > 0;
   const payingFee = combinedFees.find((f: any) => f.id === payFeeId);
 
   const unpaidFees = combinedFees.filter((f: any) => !f.paid);
   const paidFees = combinedFees.filter((f: any) => f.paid);
-  // Fees that are not due yet can be paid early, but only on your own account.
-  const dueWith = (early: boolean) => accountDue(creditBalance, unpaidFees.filter((f: any) => !notYetDueIds.has(f.id)), early && !isPayingForOther ? unpaidFees.filter((f: any) => notYetDueIds.has(f.id)) : []);
+  // An invoice that is not due yet can only be paid as itself: your own, by card, through a gateway whose settlement books it once (Yoco and
+  // Paynow book it twice). Money put in the account does not settle it on its last day to pay, so a top-up or EFT may not be called paying it.
+  const notDue = unpaidFees.filter((f: any) => notYetDueIds.has(f.id));
+  const payableEarly = !isPayingForOther && ["payfast", "stitch"].includes(String(payGateway)) ? notDue.filter((f: any) => f.club_member_id === clubMemberId) : [];
+  const dueWith = (early: boolean) => accountDue(creditBalance, unpaidFees.filter((f: any) => !notYetDueIds.has(f.id)), early ? payableEarly : []);
   const isAccountPayment = payingDue || (creditBalance < 0 && Number(topUpAmount) === Math.abs(creditBalance));
   const selectedFeeTotal = unpaidFees
     .filter((f: any) => selectedFeeIds.includes(f.id))
@@ -935,11 +942,11 @@ export default function MyAccount() {
                 onChange={(e) => setTopUpAmount(e.target.value)}
               />
               <p className="text-sm text-muted-foreground">
-                {payInvoices.length ? `The whole invoice. ${byCard ? "By card it is paid straight away." : "The club confirms an EFT first."}` : topUpFromGate ? "This is the least you need for your booking. With more, for example R100 or R200, you don't have to top up again soon." : isAccountPayment ? "Any amount from R10." : "Any amount from R10. With more, you pay less often."}
+                {payInvoices.length ? "The whole invoice. It is paid straight away." : topUpFromGate ? "This is the least you need for your booking. With more, for example R100 or R200, you don't have to top up again soon." : isAccountPayment ? "Any amount from R10." : "Any amount from R10. With more, you pay less often."}
               </p>
             </div>
 
-            {clubSecrets?.bank_name && (
+            {clubSecrets?.bank_name && !payInvoices.length && (
               <div role="group" aria-label="How do you want to pay?" className="member-due-ways">
                 <button type="button" aria-pressed={!byCard} onClick={() => setTopUpMethod("eft")}>EFT, with proof</button>
                 <button type="button" aria-pressed={byCard} onClick={() => setTopUpMethod("card")}>{payGateway === "stitch" ? "Card or instant EFT" : "Card"}</button>
@@ -972,14 +979,14 @@ export default function MyAccount() {
             {byCard && (
               <>
                 <p className="text-sm text-muted-foreground">You pay on the secure page of {gatewayLabel(payGateway)}{payGateway === "stitch" ? ", by card, Capitec Pay or instant EFT" : ""}. Your account updates by itself once the payment is confirmed.</p>
-                <GatewayPicker />
+                {!payInvoices.length && <GatewayPicker />}
               </>
             )}
 
             <Button
               className="w-full"
-              disabled={topUpMutation.isPending || !topUpAmount || Number(topUpAmount) < 10 || (!!clubSecrets?.bank_name && topUpMethod === "eft" && !topUpProof)}
-              onClick={() => topUpMutation.mutate({ amount: Number(topUpAmount), method: !clubSecrets?.bank_name ? "card" : topUpMethod })}
+              disabled={topUpMutation.isPending || !topUpAmount || Number(topUpAmount) < (payInvoices.length ? 0.01 : 10) || (!byCard && !topUpProof)}
+              onClick={() => topUpMutation.mutate({ amount: Number(topUpAmount), method: byCard ? "card" : topUpMethod })}
             >
               {topUpMutation.isPending ? (
                 <Loader2 className="w-4 h-4 animate-spin mr-2" />
@@ -1151,13 +1158,13 @@ export default function MyAccount() {
   if (memberPilot) {
     const known = String(memberNo) !== "N/A" ? ` · number ${memberNo}` : "";
     const topUp = (amount: number) => { setTopUpAmount(amount.toFixed(2)); setTopUpOpen(true); };
-    const thisMonth = new Date();
-    const monthName = (back: number) => new Date(thisMonth.getFullYear(), thisMonth.getMonth() - back, 1).toLocaleDateString("en-ZA", { month: "long" });
+    const [year, month] = monthKey(new Date()).split("-").map(Number);
+    const monthName = (back: number) => new Date(Date.UTC(year, month - 1 - back, 1)).toLocaleDateString("en-ZA", { month: "long", timeZone: "UTC" });
     // Invoices that were sent, but don't count in the balance until their last day to pay.
     const comingLines = selectedStatementPeriod === "previous-month" ? [] : futureDueInvoices;
     const once = ({ total, invoices, later }: ReturnType<typeof accountDue>) => (
       <>
-        <p>By card{clubSecrets?.bank_name ? " or EFT" : ""}. {!invoices.length ? "Bar, lights and fees are all paid from your account." : creditBalance > 0 ? `The ${money(creditBalance)} in your account stays there, for courts and the bar.` : `${clubSecrets?.bank_name ? "A card pays the invoice" : "The invoice is paid"} straight away.`}</p>
+        <p>By card{clubSecrets?.bank_name && !invoices.length ? " or EFT" : ""}. {!invoices.length ? "Bar, lights and fees are all paid from your account." : creditBalance > 0 ? `The ${money(creditBalance)} in your account stays there, for courts and the bar.` : "The invoice is paid straight away."}</p>
         <button type="button" className="member-due-pay" onClick={() => { setPayingDue(true); setPayInvoices(invoices); topUp(total); }}>Pay {money(total)}</button>
         {later.map((line) => <p key={line.id}>After this you can pay {line.label}, {money(line.amount)}, due by {shortDate(line.due)}.</p>)}
       </>
@@ -1178,7 +1185,7 @@ export default function MyAccount() {
           {balanceFailed ? (
             <p role="alert" className="member-account-note">
               <span><b>No connection.</b> We can't get the account now.</span>
-              <button type="button" onClick={() => { void refetchTx(); void refetchJournal(); void refetchFees(); }}>Try again</button>
+              <button type="button" onClick={() => { void refetchTx(); void refetchJournal(); void refetchFees(); void refetchPayer(); }}>Try again</button>
             </p>
           ) : <p role="status" aria-label="Loading" className="member-account-empty"><Loader2 className="w-5 h-5 animate-spin" /></p>}
         </div></div>
@@ -1228,7 +1235,8 @@ export default function MyAccount() {
                   const due = dueWith(!byMonth);
                   if (due.total > 0) return { lines: dueLines(due.lines), once: once(due) };
                   if (byMonth || isPayingForOther) return null;
-                  return { idle: true, lines: <p>Nothing to pay now.</p>, once: (
+                  const coming = accountDue(creditBalance, [], notDue).lines;
+                  return { idle: true, lines: <><p>Nothing to pay now.</p>{coming.length > 0 && dueLines(coming)}</>, once: (
                     <>
                       <p>Put money in your account whenever you like. Your next fee is paid from it.</p>
                       <button type="button" className="member-due-pay" onClick={() => topUp(100)}>Top up</button>
@@ -1263,7 +1271,7 @@ export default function MyAccount() {
                   ))}
                   {visibleStatementLines.map((line) => (
                     <li key={line.id}>
-                      <span><b>{line.description}</b><small>{new Date(line.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(selectedStatementPeriod === "full" ? { year: "numeric" } : {}) })}{line.paidLabel ? `, ${line.paidLabel}` : ""}</small></span>
+                      <span><b>{line.description}</b><small>{new Date(line.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Johannesburg", ...(selectedStatementPeriod === "full" ? { year: "numeric" } : {}) })}{line.paidLabel ? `, ${line.paidLabel}` : ""}</small></span>
                       <span><strong className={line.credit > 0 ? "is-in" : ""}>{line.credit > 0 ? `+ ${money(line.credit)}` : `- ${money(line.debit)}`}</strong><small>{line.balance > 0 ? `owing ${money(line.balance)}` : `balance ${money(Math.abs(line.balance))}`}</small></span>
                     </li>
                   ))}
@@ -1453,7 +1461,7 @@ export default function MyAccount() {
                   </div>
                   {invoice.invoice_number && <p className="text-xs text-muted-foreground">{invoice.invoice_number}</p>}
                   <p className="text-xs text-muted-foreground">
-                    Invoice date: {longDate(invoice.invoice_renewal_date || invoice.invoice_issued_at)}
+                    Invoice date: {longDate(renewalInvoiceDate(invoice.invoice_issued_at, invoice.invoice_renewal_date))}
                   </p>
                   <p className="text-xs">Payment due: {longDate(invoice.invoice_due_date)}</p>
                 </div>

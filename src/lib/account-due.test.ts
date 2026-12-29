@@ -22,11 +22,13 @@ describe("what is still to pay", () => {
     const sent = { ...fee("membership", 650), invoice_issued_at: "2026-12-29T09:00:00Z" };
     expect(accountDue(-650, [{ ...sent, invoice_number: "INV-1", invoice_renewal_date: "2027-01-01" }]).lines[0]).toMatchObject({ due: "2027-01-31", invoice: "INV-1, 1 Jan 2027" });
     expect(accountDue(-650, [sent]).lines[0].invoice).toBe("29 Dec 2026");
+    expect(accountDue(-650, [{ ...sent, invoice_renewal_date: "2026-12-01" }]).lines[0].invoice).toBe("29 Dec 2026"); // sent after the renewal date
     expect(accountDue(-650, [fee("membership", 650)]).lines[0].invoice).toBe("");
     expect(["2027-05-01", "2027-09-30", null].map(shortDate)).toEqual(["1 May 2027", "30 Sep 2027", ""]);
   });
   it("shows nothing once the account covers it", () => {
     expect(accountDue(700, [], [fee("membership", 650)])).toMatchObject({ lines: [], total: 0, invoices: [] });
+    expect(accountDue(1024.1 - 374.1, [], [fee("membership", 650)])).toMatchObject({ lines: [], total: 0 }); // 649.9999999999999
     expect(accountDue(0, [])).toMatchObject({ lines: [], total: 0 });
   });
   it("does not lose a cent to rounding", () => {

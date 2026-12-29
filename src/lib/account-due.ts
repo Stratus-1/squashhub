@@ -1,12 +1,12 @@
-import { longDate } from "@/lib/invoices/invoice-date";
+import { longDate, renewalInvoiceDate } from "@/lib/invoices/invoice-date";
 
 export type DueFee = { id: string; fee_label: string; amount: number | string; invoice_due_date?: string | null; invoice_number?: string | null; invoice_renewal_date?: string | null; invoice_issued_at?: string | null };
 export type DueLine = { id: string; label: string; due?: string | null; invoice?: string; amount: number };
 
 /** `2027-01-31` as "31 Jan 2027". */
 export const shortDate = (date?: string | null) => longDate(date).replace(/ (\w{3})\w* /, " $1 ");
-/** The date on the invoice: the renewal date it is for, or else the day it was sent. */
-export const invoiceDate = (fee: DueFee) => shortDate(fee.invoice_renewal_date || fee.invoice_issued_at);
+/** The date on the invoice: the renewal date it is for, or the day it was sent when that was later. */
+export const invoiceDate = (fee: DueFee) => shortDate(renewalInvoiceDate(fee.invoice_issued_at, fee.invoice_renewal_date));
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 
@@ -25,5 +25,5 @@ export function accountDue(balance: number, open: DueFee[], early: DueFee[] = []
   if (rest < 0) lines.push({ id: "have", label: "Already in your account", amount: rest });
   const sum = (all: DueLine[]) => cents(all.reduce((so, one) => so + one.amount, 0));
   if (sum(lines) > 0) return { lines, total: sum(lines), invoices: [], later };
-  return balance < sum(later) ? { lines: later, total: sum(later), invoices: later, later: [] } : { lines: [], total: 0, invoices: [], later: [] };
+  return cents(balance) < sum(later) ? { lines: later, total: sum(later), invoices: later, later: [] } : { lines: [], total: 0, invoices: [], later: [] };
 }

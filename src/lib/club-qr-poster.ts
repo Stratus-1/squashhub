@@ -53,6 +53,19 @@ export function loadImageAsDataUrl(src: string): Promise<string> {
   return loadImageAsDataUrlWithSize(src).then((l) => l.dataUrl);
 }
 
+/** The whole logo in the middle of a square. As data, because a drawing that is saved as a picture can't fetch one. */
+export async function squareLogo(src: string, side = 240): Promise<string> {
+  const logo = await loadImageAsDataUrlWithSize(src);
+  const picture = new Image();
+  picture.src = logo.dataUrl;
+  await picture.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = side;
+  const scale = side / Math.max(logo.width, logo.height), w = logo.width * scale, h = logo.height * scale;
+  canvas.getContext("2d")!.drawImage(picture, (side - w) / 2, (side - h) / 2, w, h);
+  return canvas.toDataURL("image/png");
+}
+
 function svgToPngDataUrl(svg: SVGSVGElement): Promise<string> {
   const serializer = new XMLSerializer();
   const svgString = serializer.serializeToString(svg);

@@ -1,3 +1,10 @@
+## 2026-12-29 — PR #59 club logo inside the downloaded QR code
+
+- PR #59 (`ui/qr-logo`, 2 files, no database change): `ClubQrShareCard` gives the code the logo as data through `squareLogo` (whole logo centred in a square, own shape kept), because a drawing saved as a picture cannot fetch another picture; the old QR PNG had a white hole and a long logo was pressed square. If the logo cannot be read the code keeps the plain logo address as before.
+- `generateClubQrPoster` removes the logo from its copy of the code, because the poster draws the logo itself; the poster is unchanged.
+- Checked on main at CSIR: QR PNG downloaded from Club Admin → Club, logo is in the file, a QR reader reads the club address. Not checked: the poster file, and a club whose logo cannot be read.
+- Merged into `riverside-ui`; same change on main for every club.
+
 ## 2026-12-29 — PR #55 iPhone clock and PR #56 install row on Home
 
 - PR #55 (`ui/below-clock`, `index.html` only): `apple-mobile-web-app-status-bar-style` `black-translucent` → `default`, so pages of the home-screen app on an iPhone start below the clock (it covered the sign-in puzzle's question). Read by iOS when the icon is added: existing icons must be added again. No effect in Safari, Android or the native apps.

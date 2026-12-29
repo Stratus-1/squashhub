@@ -1,3 +1,5 @@
+import { HomeNotice } from "@/components/MemberHomeNotices";
+import { isRiversideMemberPilot } from "@/lib/member-pilot";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,7 +19,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
  *  person (server-side), so it never shows again on any device. */
 export const COMMITTEE_NOTICE_KEY = "committee-2026-11-approvals-documents";
 
-export function CommitteeFeatureNotice() {
+/** In the member design it is one row on Home (`notice`) that opens this window; elsewhere the window opens by itself. */
+export function CommitteeFeatureNotice({ notice = false }: { notice?: boolean }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -30,6 +33,7 @@ export function CommitteeFeatureNotice() {
   const { data: canManageDocs } = useCanManageClubDocuments(tenantClub?.id ?? myClub?.club?.id);
   const docsInAdmin = !!canManageDocs || !!isClubAdmin;
   const [closed, setClosed] = useState(false);
+  const [reading, setReading] = useState(false);
 
   const { data: show } = useQuery({
     queryKey: ["committee-feature-notice", user?.id, COMMITTEE_NOTICE_KEY],
@@ -63,21 +67,30 @@ export function CommitteeFeatureNotice() {
     navigate(path);
   };
 
-  if (!show || closed || isAssociation) return null;
+  const shownIn = tenantClub ?? myClub?.club;
+  if (!show || closed || isAssociation || !shownIn || isRiversideMemberPilot(shownIn) !== notice) return null;
+  if (notice && !reading) return (
+    <HomeNotice id="committee-approvals-documents" priority={7} title="New for the committee" detail="Approvals and club documents" onHide={() => void dismiss()}>
+      <button type="button" className="is-yes" onClick={() => setReading(true)}>Read</button>
+    </HomeNotice>
+  );
 
+  // Side by side on a computer, with both buttons on one line.
+  const card = notice ? "flex flex-col gap-2 p-3 [&>button]:mt-auto" : "p-3 space-y-2";
+  const openButton = notice ? "w-full border-primary bg-transparent text-primary" : "h-8 text-xs";
   return (
     <Dialog open onOpenChange={(next) => { if (!next) void dismiss(); }}>
-      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+      <DialogContent className={notice ? "member-pilot member-pilot-window md:!w-[760px] md:!max-w-[calc(100%-2rem)]" : "max-w-md max-h-[90vh] overflow-y-auto"}>
         <DialogHeader>
           <DialogTitle className="font-heading inline-flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-primary" />
+            {!notice && <Sparkles className="w-5 h-5 text-primary" />}
             New for club committees
           </DialogTitle>
           <DialogDescription className="text-xs">This message shows only once.</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3">
-          <Card className="p-3 space-y-2">
+        <div className={notice ? "grid gap-3 md:grid-cols-2" : "space-y-3"}>
+          <Card className={card}>
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
                 <FileSignature className="w-4 h-4 text-primary" />
@@ -96,12 +109,12 @@ export function CommitteeFeatureNotice() {
               documents, then sign and approve, or decline, without logging in. Approved requests are kept as a
               permanent record with every signature.
             </p>
-            <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => go("/club-admin?tab=approvals")}>
+            <Button size="sm" variant="outline" className={openButton} onClick={() => go("/club-admin?tab=approvals")}>
               Open Approvals
             </Button>
           </Card>
 
-          <Card className="p-3 space-y-2">
+          <Card className={card}>
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
                 <FolderOpen className="w-4 h-4 text-primary" />
@@ -120,7 +133,7 @@ export function CommitteeFeatureNotice() {
             <Button
               size="sm"
               variant="outline"
-              className="h-8 text-xs"
+              className={openButton}
               onClick={() => go(docsInAdmin ? "/club-admin?tab=rules#club-documents" : "/club-documents")}
             >
               Open Club documents

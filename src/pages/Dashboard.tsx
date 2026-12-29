@@ -1,3 +1,4 @@
+import { CommitteeFeatureNotice } from "@/components/CommitteeFeatureNotice";
 import { usePendingApplicant } from "@/hooks/use-pending-applicant";
 import { useSidebarFlags } from "@/hooks/use-sidebar-flags";
 import { PageHeader } from "@/components/PageHeader";
@@ -748,6 +749,7 @@ export default function Dashboard() {
             {!isVisitorRoleMember && !isViewingAs && (
               <ProfileCompletionMeter notice profile={profile} onAction={(action) => action === "face" ? setShowFaceEnrolment(true) : openProfile("/profile?edit=1")} />
             )}
+            {!isViewingAs && <CommitteeFeatureNotice notice />}
             <DebitOrderPromptCard notice clubMemberId={myMemberId} />
           </>}
           moreNotices={<>

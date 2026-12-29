@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { AtTheClub, ComingUp } from "@/components/MemberHomeLists";
 import type { LeagueWeek } from "@/hooks/use-league-week-availability";
@@ -142,21 +142,6 @@ describe("Coming up for you and At the club", () => {
     rerender(page({ league: { weeks: weeks() } }));
     expect(screen.queryByRole("button")).toBeNull();
     expect(row("Men 3 vs A").getByRole("link")).toHaveAttribute("href", "/league-games/now");
-  });
-
-  it("opens a row's page from the top", () => {
-    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
-    render(<MemoryRouter><AtTheClub data={home({})} eventsEnabled /></MemoryRouter>);
-    fireEvent.click(screen.getByRole("link", { name: "See all club events" }));
-    vi.runAllTimers();
-    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "instant" });
-    scrollTo.mockClear();
-    cleanup();
-    render(<MemoryRouter><ComingUp rows={[{ id: "b", date: "2026-12-28", title: "Court 1", subtitle: "", to: "/bookings" }]} data={home({})} bookingsEnabled /></MemoryRouter>);
-    fireEvent.click(screen.getByRole("link", { name: /Court 1/ }));
-    vi.runAllTimers();
-    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "instant" });
-    scrollTo.mockRestore();
   });
 
   it("gives a reserve without a game a row of their own, which asks again", () => {

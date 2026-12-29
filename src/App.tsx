@@ -18,6 +18,7 @@ import { BottomNav } from "@/components/BottomNav";
 import { DesktopShell } from "@/components/DesktopShell";
 // MenuEditAnnouncement removed: blocking popups are banned (mem://style/interstitial-elements).
 import { useIsMobile } from "@/hooks/use-mobile";
+import { usePagePosition } from "@/hooks/use-page-position";
 import { PushNotificationPrompt } from "@/components/PushNotificationPrompt";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { UpdatePrompt } from "@/components/UpdatePrompt";
@@ -448,6 +449,7 @@ function AppRoutes() {
   const location = useLocation();
   const backgroundLocation = (location.state as any)?.backgroundLocation as typeof location | undefined;
   const routeLocation = backgroundLocation || location;
+  usePagePosition(routeLocation);
   const isAdminRoute = (routeLocation.pathname || "/").startsWith("/admin");
   // The public court board is a full-screen club display, even when the person
   // opening it also has a member login. Keep member navigation and prompts off it.

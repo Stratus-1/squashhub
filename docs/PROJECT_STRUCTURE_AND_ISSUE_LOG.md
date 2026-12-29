@@ -1,3 +1,11 @@
+## 2026-12-29 — PRs #48/#49 page position and desktop pop-ups
+- Reviewed every change: page-position handling only; existing links, booking/payment/permission rules, club/association scope and database unchanged.
+- #48 corrected before merge: late-loading images could shift an already restored phone page. Retain the saved position for the existing bounded three-second retry, stopping on user interaction. Added a failing-then-passing regression case.
+- Browser check: real public navigation at 1280×1800 and 384×749 opens Privacy at top and restores Home (6357 / 8662px); real shared Dialog in an isolated browser mount preserves desktop heading alignment with scrollbar-gutter auto. No records changed. Installed PWA, physical Android/iOS and all member pages not independently exercised.
+- Checks: full suite 5,925 passed / 522 skipped before final focused correction; all 25 focused tests pass afterwards; platform build OK.
+- Merged into riverside-ui in order: #48 97a747113, #49 b80006846. Same display fixes saved on main for all-club release.
+- Daniel handover held for end-of-day batch: native Player code unchanged; check PWA/embedded web navigation and Back, including #root scrolling; physical devices untested; publication pending.
+
 ## 2026-12-27 — Ryno PR #25 Home order reviewed and merged
 - Reviewed all eight changed files, including shared menu-preference callers in Club Admin and the sidebar. Existing action destinations, booking/payment/permission/device rules remain unchanged.
 - Members may reorder or hide Home parts; notices stay above them and at least one part remains visible. Administrator inspection retains the default layout without editing another member's preferences.

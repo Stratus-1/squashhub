@@ -208,6 +208,8 @@
      internal scroll-into-view visible as a page lurch — force instant. */
   html:has(body[data-scroll-locked]) {
     scroll-behavior: auto;
+    /* Scroll lock already reserves the scrollbar width. */
+    scrollbar-gutter: auto;
   }
 
   body {

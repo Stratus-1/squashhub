@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { useAskFirst } from "@/components/AskFirst";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -45,6 +46,7 @@ interface Props {
  * Any NSA-affiliated member who later becomes a captain can add their login here.
  */
 export function NsaCredentialsCard({ clubMemberId, nsaNumber }: Props) {
+  const [ask, askWindow] = useAskFirst();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [username, setUsername] = useState((nsaNumber || "").toUpperCase());
@@ -117,7 +119,7 @@ export function NsaCredentialsCard({ clubMemberId, nsaNumber }: Props) {
   };
 
   const remove = async () => {
-    if (!confirm("Remove your saved NSA login?")) return;
+    if (!await ask({ title: "Remove your saved NSA login?", yes: "Remove" })) return;
     setDeleting(true);
     try {
       const { data, error } = await supabase.functions.invoke("nsa-submit-result", {
@@ -250,6 +252,7 @@ export function NsaCredentialsCard({ clubMemberId, nsaNumber }: Props) {
           </div>
         </div>
       )}
+      {askWindow}
     </Card>
   );
 }

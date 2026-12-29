@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { useAskFirst } from "@/components/AskFirst";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -54,6 +55,7 @@ interface Props {
  * used by SquashHub to push court bookings to GoBook (CSIR Squash Club).
  */
 export function GoBookCredentialsCard({ clubMemberId }: Props) {
+  const [ask, askWindow] = useAskFirst();
   const qc = useQueryClient();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -171,7 +173,7 @@ export function GoBookCredentialsCard({ clubMemberId }: Props) {
   };
 
   const remove = async () => {
-    if (!confirm("Remove your saved GoBook login?")) return;
+    if (!await ask({ title: "Remove your saved GoBook login?", yes: "Remove" })) return;
     setDeleting(true);
     try {
       const { data, error } = await supabase.functions.invoke("gobook-book", {
@@ -404,6 +406,7 @@ export function GoBookCredentialsCard({ clubMemberId }: Props) {
           )}
         </Button>
       </div>
+      {askWindow}
     </Card>
   );
 }

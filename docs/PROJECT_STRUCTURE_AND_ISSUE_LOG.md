@@ -7716,3 +7716,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Fix: both now set `settled_from_wallet: true` on the fee rows a card fee payment completes (full and part payments), as Stitch and PayFast do. Top-up and tournament paths untouched.
 - Live data: no Yoco fee payment has ever completed and Paynow has no payment sessions at all, so no ledger correction is needed.
 - Checks: `src/test/paynow-fee-settlement.test.ts` (3) and the Stitch equivalent pass. No real card payment was made. The Account page still offers early-invoice card payment for PayFast and Stitch only.
+
+### 29 Dec 2026 — Sign-up steps reopened on every visit for a member without a member number (PR #63)
+- Cause: the member Home opened the steps whenever the member number was empty; at a club with "Allocate to existing members onboarding who don't have a number yet" off, the steps never give an existing member a number, so they never stopped (five signed-in people live: Uitsig staff and one member, Hermanus, Northern Squash Association).
+- Fix: `Dashboard.tsx` opens the steps for a missing number only where that club setting is on; an unfinished own application still opens them everywhere. No database change.
+- Consequence: at a club with the setting off, a member added or imported without a number no longer gets the steps at all (same as members imported with a number).

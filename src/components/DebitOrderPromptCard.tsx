@@ -4,6 +4,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fromExt } from "@/lib/supabase-ext";
+import { checkBookingBalance } from "@/lib/booking-balance-gate";
+import { longDate, todayJohannesburg } from "@/lib/invoices/invoice-date";
 import { HomeNotice } from "@/components/MemberHomeNotices";
 import { useClubCurrency } from "@/hooks/use-currency";
 import { Card } from "@/components/ui/card";
@@ -11,6 +13,16 @@ import { Button } from "@/components/ui/button";
 import { Banknote, X } from "lucide-react";
 
 const DISMISS_KEY = "sh.debit.prompt.dismissedUntil";
+type Fee = { id: string; fee_label: string | null; paid_by_member_id?: string | null; invoice_issued_at?: string | null; invoice_due_date?: string | null };
+type Entry = { fee_payment_id: string; debit: number | null; credit: number | null };
+type Part = { amount: number; by: string };
+
+const total = (parts: Part[]) => parts.reduce((sum, p) => sum + p.amount, 0);
+/** Money in the account pays the oldest fee first, so the day to name is that of the oldest fee it doesn't cover. */
+const firstDay = (parts: Part[], owed: number) => {
+  let left = owed;
+  return [...parts].sort((a, b) => b.by.localeCompare(a.by)).find((p) => (left -= p.amount) < 0.005)?.by ?? "";
+};
 
 /**
  * Shows the "Switch to a monthly debit order" prompt only when:
@@ -18,6 +30,8 @@ const DISMISS_KEY = "sh.debit.prompt.dismissedUntil";
  *  2. The member has no active/pending mandate.
  *  3. Fees have actually been raised and are still unpaid on a category flagged
  *     `debit_order_eligible = true` (i.e. actually pullable by the gateway).
+ *  4. The account doesn't cover the fee. One that is due comes first. The notice also
+ *     says by when an invoice must be paid that was sent but isn't due yet.
  *
  * Members who owe nothing — and non-eligible fees (once/off, EFT-only, etc.) —
  * never trigger the prompt.
@@ -58,8 +72,10 @@ export default function DebitOrderPromptCard({ clubMemberId, notice = false }: {
           .eq("club_id", clubId).eq("debit_order_eligible", true),
         fromExt("national_body_fees").select("body_name, abbreviation")
           .eq("club_id", clubId).eq("debit_order_eligible", true),
-        supabase.from("club_member_fee_payments").select("amount, fee_label")
-          .eq("club_member_id", clubMemberId!).eq("paid", false),
+        supabase.from("club_member_fee_payments").select("id, fee_label, paid_by_member_id, invoice_issued_at, invoice_due_date")
+          .eq("club_member_id", clubMemberId!).eq("paid", false)
+          // What the club itself pays to the associations is not the member's.
+          .not("fee_type", "in", "(club_payable_assoc,club_payable_national)"),
       ]);
 
       // Gate 1: a recurring-capable gateway is on and the club allows recurring.
@@ -84,44 +100,68 @@ export default function DebitOrderPromptCard({ clubMemberId, notice = false }: {
         if (r.abbreviation) labels.add(String(r.abbreviation).toLowerCase());
       });
 
-      // Sum only unpaid fees whose label matches a debit-order-eligible source,
-      // net of anything already paid against that fee.
-      const outstanding = (feesRes.data || []).reduce((sum, f: any) => {
+      // What the books hold for each fee, as on Account. An invoice that isn't sent yet can be in them or not.
+      const fees = (feesRes.data || []) as Fee[];
+      const { data: entries, error } = await fromExt("club_journal_entries").select("fee_payment_id, debit, credit")
+        .eq("club_member_id", clubMemberId!).eq("club_id", clubId).in("account", ["debtors", "member_credits"])
+        .in("fee_payment_id", fees.map((f) => f.id));
+      if (error) throw error;
+      const booked = (id: string) => ((entries || []) as Entry[]).reduce((sum, e) => e.fee_payment_id === id ? sum + Number(e.debit || 0) - Number(e.credit || 0) : sum, 0);
+
+      // Only this member's own fees count. One that is due later, or that somebody else pays,
+      // is taken off the balance too: what is left then can be a bar tab.
+      const today = todayJohannesburg();
+      const now: Part[] = [], soon: Part[] = [];
+      let notNow = 0;
+      for (const f of fees) {
         const lbl = String(f.fee_label || "").toLowerCase();
-        if (!lbl) return sum;
-        const due = Number(f.amount || 0);
-        if (due <= 0) return sum;
-        for (const el of labels) {
-          if (lbl === el || lbl.includes(el)) return sum + due;
-        }
-        return sum;
-      }, 0);
+        // The last day to pay, from the club's fee settings, as the invoice has it.
+        const by = (f.invoice_due_date || "").slice(0, 10);
+        const mine = !f.paid_by_member_id || f.paid_by_member_id === clubMemberId;
+        if (!mine || by > today) notNow += booked(f.id);
+        if (!mine || !lbl || ![...labels].some((el) => lbl.includes(el)) || (by > today && !f.invoice_issued_at)) continue;
+        const amount = booked(f.id);
+        if (amount > 0) (by > today ? soon : now).push({ amount, by });
+      }
 
-      // Gate 3: fees must actually have been raised and still be owed.
-      if (outstanding <= 0) return { eligible: false, outstanding: 0 };
+      // Gate 3: fees must actually have been raised.
+      if (!now.length && !soon.length) return { eligible: false, outstanding: 0 };
 
-      return { eligible: true, outstanding };
+      // Gate 4: never more than the member owes. planAllowedDebt is no help here: it holds relatives' fees too.
+      const { currentOwing } = await checkBookingBalance({ clubMemberId: clubMemberId!, clubId, minBookingBalance: null });
+      const due = Math.min(total(now), Number(currentOwing) - notNow);
+      if (due > 0) return { eligible: true, outstanding: due, by: firstDay(now, due) };
+      const early = Math.min(total(soon), Number(currentOwing) - notNow + total(soon));
+      return early > 0 ? { eligible: true, outstanding: early, by: firstDay(soon, early), early: true } : { eligible: false, outstanding: 0 };
     },
   });
 
   const visible = useMemo(() => {
-    if (hidden || !data || !data.eligible) return false;
+    if (hidden || !data || !data.eligible || (data.early && !notice)) return false;
     return data.outstanding > 0;
-  }, [hidden, data]);
+  }, [hidden, data, notice]);
 
   if (!visible) return null;
 
   const dismiss = () => {
-    const until = Date.now() + 30 * 24 * 60 * 60 * 1000;
+    // The notice is back on the last day to pay, and every week after that.
+    const days = notice && data!.by && !data!.early ? 7 : 30;
+    const until = Math.min(Date.now() + days * 24 * 60 * 60 * 1000, data!.early ? Date.parse(`${data!.by}T00:00:00+02:00`) : Infinity);
     localStorage.setItem(DISMISS_KEY, String(until));
     setHidden(true);
   };
 
+  // "31 Jan 2027": short, so it fits on a narrow phone.
+  const by = longDate(data!.by).replace(/ (\w{3})\w* /, " $1 ");
+  const overdue = !!by && data!.by! < todayJohannesburg();
+  const amount = format(data!.outstanding, 2);
+
   if (notice) return (
-    // Put away for 30 days, like the card. The id then differs, so it can come back.
-    <HomeNotice id={`card-payment:${localStorage.getItem(DISMISS_KEY) ?? ""}`} priority={4.5} title="Pay monthly by card?" onHide={dismiss}
-      detail={`${format(data!.outstanding, 2)} is due. Set it up once.`}>
-      <Link className="is-yes" to="/my-account#recurring-payments">Set up</Link>
+    // Once put away, the id differs, so it can come back.
+    <HomeNotice id={`card-payment:${localStorage.getItem(DISMISS_KEY) ?? ""}`} priority={4.5} onHide={dismiss} problem={overdue}
+      title={overdue ? "Club fee overdue" : by ? `Club fee due by ${by}` : "Your club fee is due"}
+      detail={overdue ? `${amount} was due by ${by}` : `${amount}. Pay it all, or monthly.`}>
+      <Link className="is-yes" to="/my-account">Top up</Link>
     </HomeNotice>
   );
 

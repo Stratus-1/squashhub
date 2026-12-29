@@ -42,6 +42,15 @@ describe("mandatory member birth date", () => {
     state.saved = true; const view = show(); await screen.findByText("Member page"); view.unmount();
     state.saved = false; state.viewing = true; show(); expect(screen.getByText("Member page")).toBeInTheDocument();
   });
+  it("keeps the page when only a repeat of the check fails, and stays closed when it was never checked", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const page = () => render(<QueryClientProvider client={client}><MemberBirthDateGate><p>Member page</p></MemberBirthDateGate></QueryClientProvider>);
+    state.saved = true; const view = page(); await screen.findByText("Member page"); view.unmount();
+    state.rpc.mockImplementation(async () => ({ error: { message: "Load failed" } }));
+    page(); await waitFor(() => expect(client.getQueryState(["member-birth-date", "member"])?.status).toBe("error"));
+    expect(screen.getByText("Member page")).toBeInTheDocument();
+    client.clear(); show(); await screen.findByText(/Could not check your date of birth/);
+  });
   it("does not require storage for visitor records that cannot keep a date", async () => {
     state.canStore = false; show(); await screen.findByText("Member page");
   });

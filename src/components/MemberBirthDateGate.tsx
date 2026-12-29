@@ -31,7 +31,8 @@ export function MemberBirthDateGate({ children }: { children: ReactNode }) {
   if (!user || isViewingAs) return <>{children}</>;
   if (isLoading || (memberId && query.isPending)) return <p className="p-6 text-sm">Checking your details…</p>;
   if (!memberId) return <>{children}</>;
-  if (query.isError) return <div className="p-6 space-y-3"><p>Could not check your date of birth. Please try again.</p><Button onClick={() => void query.refetch()}>Try again</Button><Button variant="outline" onClick={() => void signOut()}>Sign out</Button></div>;
+  // Only when it was never checked: a repeat that fails, on a bad connection, must not take away the page.
+  if (query.isError && !query.data) return <div className="p-6 space-y-3"><p>Could not check your date of birth. Please try again.</p><div className="flex gap-2"><Button onClick={() => void query.refetch()}>Try again</Button><Button variant="outline" onClick={() => void signOut()}>Sign out</Button></div></div>;
   if (!needsBirthDate(query.data)) return <>{children}</>;
   return <BirthDateRequired key={memberId} memberId={memberId} name={activeMember?.name} allowId={code === "ZAR" && symbol === "R"} onSaved={async () => {
     await qc.invalidateQueries({ queryKey: ["member-birth-date", memberId] });

@@ -1915,7 +1915,7 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent, showDashb
             <p className="text-xs font-semibold font-heading">Club Events</p>
             <Popover>
               <PopoverTrigger asChild>
-                <button type="button" aria-label="What are club events?" className="text-muted-foreground hover:text-foreground">
+                <button type="button" aria-label="What are club events?" className="member-tap text-muted-foreground hover:text-foreground">
                   <Info className="w-3.5 h-3.5" />
                 </button>
               </PopoverTrigger>

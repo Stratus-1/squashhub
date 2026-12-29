@@ -1103,6 +1103,56 @@ body:has(.admin-contrast) [role="dialog"] {
 .member-pilot-account-page { max-width: 1080px; min-height: calc(100svh - 78px); margin: 0 auto; background: hsl(var(--background)); }
 .member-pilot-account-page h1 { font-size: 32px; line-height: 1.15; letter-spacing: -.01em; }
 
+/*
+ * Every member page other than Home and Courts. The shared parts (cards, tabs, buttons, small print) get the member design here,
+ * so a page keeps its own code. Club Admin never has `.member-page`.
+ */
+.member-pilot-bar-home { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; color: inherit; text-decoration: none; }
+.member-pilot-bar-home img { flex: none; width: auto; min-width: 40px; height: 40px; max-width: 60px; padding: 2px; object-fit: contain; background: hsl(var(--member-pilot-logo-back)); border-radius: 6px; }
+.member-pilot-bar-home b { font-weight: 700; line-height: 1.15; }
+.member-page { position: relative; z-index: 1; }
+/* The colour runs to both edges, also from inside a page with a maximum width. */
+.member-page-title { padding: 6px 16px 20px; color: hsl(var(--member-pilot-ivory)); background: hsl(var(--member-pilot-navy)); box-shadow: 0 0 0 100vmax hsl(var(--member-pilot-navy)); clip-path: inset(0 -100vmax); }
+.member-page-title > div { display: flex; align-items: center; gap: 10px; max-width: 1080px; margin: 0 auto; }
+.member-page-title > div > div { flex: 1; min-width: 0; }
+.member-page-title h1 { margin: 0; font: 700 2.3rem/1.05 'Barlow Semi Condensed','Barlow',sans-serif; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.member-page-title p { margin: 5px 0 0; color: hsl(var(--member-pilot-soft)); line-height: 1.35; }
+.member-page-title button[aria-label="Back"] { display: grid; flex: none; place-items: center; align-self: flex-start; width: 40px; height: 40px; margin: -1px 0 0 -4px; border: 1px solid hsl(var(--member-pilot-soft) / .35); border-radius: 50%; }
+.member-page-title button[aria-label="Back"] svg { width: 22px; height: 22px; margin-left: -2px; }
+.member-page > .bottom-nav-safe > .member-page-title + *, .member-page > div > .member-page-title + * { margin-top: 18px; }
+@media (min-width: 768px) {
+  .member-page > div { max-width: 1112px; margin-inline: auto; }
+  .member-page-title { padding: 18px 16px 24px; }
+  .member-page-title h1 { font-size: 2.7rem; }
+}
+.member-page :is(.text-xs, .text-\[10px\], .text-\[11px\], .text-\[9px\]) { font-size: .875rem; line-height: 1.35; }
+.member-page .text-sm { font-size: 1rem; line-height: 1.4; }
+.member-page .uppercase { text-transform: none; letter-spacing: 0; }
+.member-page .shadow-sm { box-shadow: none; }
+.member-page .rounded-2xl, .member-page .rounded-3xl { border-radius: 12px; }
+.member-page :is(h2, h3) { letter-spacing: -.01em; }
+.member-page [role="tablist"] { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; height: auto; padding: 0; background: none; border: 0; }
+.member-page [role="tablist"].sticky { padding: 8px 0; background: hsl(var(--background)); }
+.member-page [role="tab"] { flex: 1 1 auto; min-height: 46px; padding: 8px 14px; color: hsl(var(--primary)); background: none; border: 1.5px solid hsl(var(--primary)); border-radius: 8px; box-shadow: none; font-size: 1rem; font-weight: 600; }
+.member-page [role="tab"][data-state="active"], .member-page [role="tab"][aria-selected="true"] { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); box-shadow: none; }
+.member-page button:is(.h-7, .h-8, .h-9, .h-10):not(.w-7, .w-8, .w-9, .w-10, [role="tab"], [role="switch"]) { height: auto; min-height: 44px; border-radius: 8px; font-weight: 600; }
+:is(.member-page, .member-pilot-window) .text-destructive { color: hsl(0 72% 43%); }
+.dark :is(.member-page, .member-pilot-window) .text-destructive { color: hsl(0 90% 76%); }
+.member-page .text-green-700:not(.dark *) { color: hsl(142 72% 22%); }
+.member-page .live-indicator { background: hsl(0 72% 42%); }
+/* A small control that a finger can still hit: the room around it counts too. */
+.member-page .member-tap { position: relative; }
+.member-page .member-tap::after { position: absolute; inset: -13px -5px; content: ""; }
+.member-page :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, button[role="combobox"]) { min-height: 48px; border-radius: 8px; font-size: 1rem; }
+.member-page textarea { border-radius: 8px; font-size: 1rem; }
+.member-page button.border.bg-background:not([role="combobox"], [role="checkbox"]), .member-page a.border.bg-background { color: hsl(var(--primary)); background: none; border: 1.5px solid hsl(var(--primary)); }
+.member-page button.border.bg-background:hover { color: hsl(var(--primary)); background: hsl(var(--primary) / .08); }
+.member-pilot-window .uppercase { text-transform: none; letter-spacing: 0; }
+.member-pilot-window .shadow-sm { box-shadow: none; }
+/* Lists and menus that open outside the page. */
+.member-pilot-menu { color: hsl(var(--popover-foreground)); background: hsl(var(--popover)); border-radius: 10px; }
+.member-pilot-menu :is([role="option"], [role="menuitem"]) { min-height: 44px; font-size: 1rem; }
+
 /* Courts: the day and where its gaps are, the days to choose from as tabs, then every time. */
 .member-pilot-bookings { min-height: calc(100svh - 78px); background: hsl(var(--background)); }
 .member-pilot-bookings > :not(.member-pilot-stage, .member-pilot-days) { max-width: 1128px; margin-right: auto; margin-left: auto; }
@@ -1523,14 +1573,15 @@ body:has(.member-pilot-said) [data-sonner-toast]:not(:has(button, a)) { visibili
 /*
  * The top of an iPhone. It colours the strip behind the clock from the page background or from something solid
  * pinned there, depending on its version, and blurs what scrolls under it unless that strip is over 10px tall.
- * So Home and Courts set the page background (another club's comes from clubThemeCss) and pins a strip outside the page
+ * So Home, Courts and every page with the member title set the page background (another club's comes from clubThemeCss) and pin a strip outside the page
  * content. The strip is there on every phone: an installed iPhone app does not always match
  * `display-mode: standalone`, so never make it depend on that. Change these together, and look on a real iPhone.
  */
-html:has(.member-pilot-home, .member-pilot-bookings), body:has(.member-pilot-home, .member-pilot-bookings) { background-color: hsl(223 74% 12%); }
+html:has(.member-pilot-home, .member-pilot-bookings, .member-page-title), body:has(.member-pilot-home, .member-pilot-bookings, .member-page-title) { background-color: hsl(223 74% 12%); }
 .member-pilot-top-edge { position: fixed; inset: 0 0 auto; z-index: 35; height: env(safe-area-inset-top, 0px); background: inherit; }
 @media (max-width: 767px) {
   .member-pilot-top-edge { height: calc(12px + env(safe-area-inset-top, 0px)); }
+  .member-page [role="tablist"].sticky { top: calc(12px + env(safe-area-inset-top, 0px)); }
   .member-pilot-bar { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
   /* The page itself scrolls here, not #root. */
   body:has(.member-pilot-home, .member-pilot-bookings) { position: static; height: auto; overflow: visible; }

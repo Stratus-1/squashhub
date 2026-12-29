@@ -86,7 +86,7 @@ export function MemberCreditTransfersCard({ clubId, memberId, memberName, money,
 
       {history.length > 0 && (
         <div>
-          <Button variant="link" className="h-auto p-0 text-[11px]" onClick={() => setShowHistory((v) => !v)}>
+          <Button variant="link" className="member-tap h-auto p-0 text-[11px]" onClick={() => setShowHistory((v) => !v)}>
             {showHistory ? "Hide" : "Show"} recent transfers
           </Button>
           {showHistory && (

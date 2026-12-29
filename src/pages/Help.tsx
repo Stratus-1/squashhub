@@ -1,3 +1,5 @@
+import { PageHeader } from "@/components/PageHeader";
+import { useMemberFrame } from "@/lib/member-frame";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -95,6 +97,7 @@ export default function Help() {
     },
   });
 
+  const memberPage = useMemberFrame();
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return videos.filter((v) => {
@@ -123,8 +126,9 @@ export default function Help() {
   return (
     <div className="min-h-screen bg-background pb-24">
       <SEO title="Help & Tutorials" description="Short, focused how-to videos for running your squash club on SquashHub." path="/help" noIndex />
-      <div className="max-w-6xl mx-auto px-4 pt-6">
-        <div className="flex items-start justify-between gap-3 mb-4">
+      {memberPage && <PageHeader title="Help" subtitle="Short videos, and answers to common questions" actions={isSuperAdmin ? <Button size="sm" variant="outline" onClick={() => navigate("/admin/help")}>Manage videos</Button> : undefined} />}
+      <div className={memberPage ? "max-w-6xl mx-auto px-4" : "max-w-6xl mx-auto px-4 pt-6"}>
+        {!memberPage && <div className="flex items-start justify-between gap-3 mb-4">
           <div>
             <h1 className="text-2xl font-bold flex items-center gap-2">
               <GraduationCap className="w-6 h-6 text-primary" />
@@ -139,7 +143,7 @@ export default function Help() {
               Manage videos
             </Button>
           )}
-        </div>
+        </div>}
 
         <div className="flex flex-col sm:flex-row gap-3 mb-6">
           <div className="relative flex-1">

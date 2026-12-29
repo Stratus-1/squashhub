@@ -131,7 +131,7 @@ export function LadderPlayerCard({
                     }}
                     title={`Filter by ${lg.name}`}
                     className={cn(
-                      "text-[9px] font-bold px-1.5 py-0 rounded-full border shrink-0 transition-colors leading-tight",
+                      "member-tap text-[9px] font-bold px-1.5 py-0 rounded-full border shrink-0 transition-colors leading-tight",
                       isActive
                         ? "bg-primary text-primary-foreground border-primary"
                         : "bg-primary/10 text-primary border-primary/30 hover:bg-primary/20"

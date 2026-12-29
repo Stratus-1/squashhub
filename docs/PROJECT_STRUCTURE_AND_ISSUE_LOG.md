@@ -1,3 +1,10 @@
+## 2026-12-29 — PR #52 committee message as a Home row, PR #53 Door button on Courts
+
+- PR #52 (`ui/committee-row`, 3 files): in the member design the once-only "New for club committees" window no longer opens by itself; it is a lowest-priority Home notice (priority 7) whose Read opens the same window with the same words and buttons. Dismissal is still saved per person in `feature_notice_dismissals`. Associations keep the automatic window. Not shown while viewing as another member.
+- PR #53 (`ui/door-courts`, 1 file): Courts renders the same `DashboardDeviceControls menu` in its top row as Home, hidden for pending applicants. Arrival auto-open therefore also runs while Courts is open; permissions and the once-per-arrival memory are unchanged.
+- Known gap (not fixed): Courts decides "not pending" from the member row query, so a person with no member row at the club (e.g. Super Admin looking at Riverside) sees Door on Home but not on Courts. Members with a row are unaffected.
+- Checks: both diffs read in full; files on main byte-identical to the PR heads; 72 focused tests passed; build OK. Signed-in check at Riverside saw Door on Home; Door on Courts was not seen because the test login has no Riverside member row. No door was opened. No database change. Web only; no Android Player impact.
+
 ## 2026-12-29 — Uitsig 2027 fee structure and registration lights credit
 - Request: bring Uitsig's saved fees in line with the committee's 2027 fee document; keep five free guest bookings; add court credit to the once-off registration fee.
 - New for all clubs (0 until set): `national_body_fees.account_credit_on_payment` on a registration fee; `registration_fee_credits` + trigger `zz_registration_fee_credit_on_fee` give the credit once when the registration fee is paid and reverse it when unpaid (Dr membership income / Cr debtors, no bank). Migration `drizzle/migrations/0816_registration_fee_lights_credit.sql`; Fees dialog field "Court lights credit included".

@@ -46,9 +46,9 @@ it("warns that SquashHub's icon will be used for a logo that is too long or too 
     fireEvent.load(logo);
   };
   size(300, 90);
-  expect(screen.getByRole("status")).toHaveTextContent(/SquashHub's icon shows there.*too long/);
+  expect(screen.getByRole("status")).toHaveTextContent(/You can use this logo.*this logo is long/);
   size(100, 100);
-  expect(screen.getByRole("status")).toHaveTextContent(/too small/);
+  expect(screen.getByRole("status")).toHaveTextContent(/153 pixels or more.*512.*isn't needed/);
   size(324, 264);
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
 });

@@ -123,3 +123,9 @@ export function nextDebitDate(day: number, today = new Date()): Date {
   const thisMonth = inMonth(today.getMonth());
   return thisMonth > today ? thisMonth : inMonth(today.getMonth() + 1);
 }
+
+/**
+ * The charge day to start with: today, so that the second payment comes a month after the first one, also from a long month into a short one.
+ * In UTC, as the server counts. Only for PayFast, which never charges again on the day of approval; for Stitch that isn't known, so it stays the 1st.
+ */
+export const firstDebitDay = (gateway: string | null | undefined, today = new Date()) => gateway === "payfast" ? today.getUTCDate() : 1;

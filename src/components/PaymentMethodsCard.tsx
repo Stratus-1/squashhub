@@ -20,7 +20,7 @@ import { useClubCurrency } from "@/hooks/use-currency";
 import { toast } from "sonner";
 import {
   allowedPeriods, arrearsOfferOpen, clubRecurringAvailable, monthlyInstalment, recurringYearTotal,
-  hasMonthlyMembershipFee, needsReapprovalToIncrease, nextDebitDate, useClubRecurringSettings,
+  hasMonthlyMembershipFee, firstDebitDay, needsReapprovalToIncrease, nextDebitDate, useClubRecurringSettings,
 } from "@/lib/recurring-payments";
 
 type Mandate = {
@@ -429,7 +429,7 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
     setAmount(annual > 0 ? (annual / defaultMonths).toFixed(2) : "");
 
     setAmountTouched(false);
-    setDebitDay("1");
+    setDebitDay(String(firstDebitDay(paymentGateway)));
     setSetupOpen(true);
   }
 
@@ -442,7 +442,7 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
     setMonths(String(m));
     setAmount(monthlyInstalment(outstanding, m).toFixed(2));
     setAmountTouched(true);
-    setDebitDay("1");
+    setDebitDay(String(firstDebitDay(paymentGateway)));
     setSetupOpen(true);
   }
 

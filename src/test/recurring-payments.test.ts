@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_RECURRING_SETTINGS, allowedPeriods, arrearsOfferOpen, clubRecurringAvailable,
-  hasMonthlyMembershipFee, monthlyInstalment, nextDebitDate, planChargeExtra, recurringGatewayFor, supportsRecurring,
+  hasMonthlyMembershipFee, monthlyInstalment, nextDebitDate, firstDebitDay, planChargeExtra, recurringGatewayFor, supportsRecurring,
 } from "@/lib/recurring-payments";
 
 const s = { ...DEFAULT_RECURRING_SETTINGS("c"), allowed_months: [3, 6, 12], arrears_enabled: true,
@@ -55,4 +55,14 @@ it("names the next day the card is charged, also from December into January", ()
   expect(next(31, new Date(2026, 11, 29, 17))).toBe("Thu Dec 31 2026");
   expect(next(30, new Date(2027, 0, 31))).toBe("Sun Feb 28 2027");
   expect(next(31, new Date(2027, 3, 10))).toBe("Fri Apr 30 2027");
+});
+
+it("starts with a charge day that leaves a month between the first two payments, on every day of the year", () => {
+  for (let day = 0; day < 731; day++) {
+    const today = new Date(2027, 0, 1 + day, 12);
+    const gap = Math.round((nextDebitDate(firstDebitDay("payfast", today), today).getTime() - new Date(2027, 0, 1 + day).getTime()) / 864e5);
+    expect(gap, today.toDateString()).toBeGreaterThanOrEqual(28);
+    expect(gap, today.toDateString()).toBeLessThanOrEqual(31);
+  }
+  expect(firstDebitDay("stitch", new Date(2026, 11, 29))).toBe(1);
 });

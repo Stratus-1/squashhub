@@ -4,7 +4,8 @@
 - Browser check: real public navigation at 1280×1800 and 384×749 opens Privacy at top and restores Home (6357 / 8662px); real shared Dialog in an isolated browser mount preserves desktop heading alignment with scrollbar-gutter auto. No records changed. Installed PWA, physical Android/iOS and all member pages not independently exercised.
 - Checks: full suite 5,925 passed / 522 skipped before final focused correction; all 25 focused tests pass afterwards; platform build OK.
 - Merged into riverside-ui in order: #48 97a747113, #49 b80006846. Same display fixes saved on main for all-club release.
-- Daniel handover held for end-of-day batch: native Player code unchanged; check PWA/embedded web navigation and Back, including #root scrolling; physical devices untested; publication pending.
+- Publication requested at https://squashhub.lovable.app; deployment completion unconfirmed. Preserving main → riverside-ui refresh refused by GitHub (409 conflict); both PR merges retained, no overwrite.
+- Daniel handover held for end-of-day batch: native Player code unchanged; check PWA/embedded web navigation and Back, including #root scrolling; physical devices untested; publication requested.
 
 ## 2026-12-27 — Ryno PR #25 Home order reviewed and merged
 - Reviewed all eight changed files, including shared menu-preference callers in Club Admin and the sidebar. Existing action destinations, booking/payment/permission/device rules remain unchanged.

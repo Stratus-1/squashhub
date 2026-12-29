@@ -4,6 +4,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fromExt } from "@/lib/supabase-ext";
+import { checkBookingBalance } from "@/lib/booking-balance-gate";
+import { notYetDueInvoices, todayJohannesburg } from "@/lib/invoices/invoice-date";
 import { HomeNotice } from "@/components/MemberHomeNotices";
 import { useClubCurrency } from "@/hooks/use-currency";
 import { Card } from "@/components/ui/card";
@@ -18,6 +20,8 @@ const DISMISS_KEY = "sh.debit.prompt.dismissedUntil";
  *  2. The member has no active/pending mandate.
  *  3. Fees have actually been raised and are still unpaid on a category flagged
  *     `debit_order_eligible = true` (i.e. actually pullable by the gateway).
+ *  4. The member owes that money now: an unpaid fee can be covered by money in the
+ *     account, or not be due yet.
  *
  * Members who owe nothing — and non-eligible fees (once/off, EFT-only, etc.) —
  * never trigger the prompt.
@@ -58,7 +62,7 @@ export default function DebitOrderPromptCard({ clubMemberId, notice = false }: {
           .eq("club_id", clubId).eq("debit_order_eligible", true),
         fromExt("national_body_fees").select("body_name, abbreviation")
           .eq("club_id", clubId).eq("debit_order_eligible", true),
-        supabase.from("club_member_fee_payments").select("amount, fee_label")
+        supabase.from("club_member_fee_payments").select("amount, fee_label, invoice_issued_at, invoice_due_date")
           .eq("club_member_id", clubMemberId!).eq("paid", false),
       ]);
 
@@ -86,7 +90,10 @@ export default function DebitOrderPromptCard({ clubMemberId, notice = false }: {
 
       // Sum only unpaid fees whose label matches a debit-order-eligible source,
       // net of anything already paid against that fee.
+      // A fee that is not due yet doesn't count: what is owed then is something else, like a bar tab.
+      const notDue = new Set<unknown>(notYetDueInvoices((feesRes.data || []) as any[], todayJohannesburg()));
       const outstanding = (feesRes.data || []).reduce((sum, f: any) => {
+        if (notDue.has(f)) return sum;
         const lbl = String(f.fee_label || "").toLowerCase();
         if (!lbl) return sum;
         const due = Number(f.amount || 0);
@@ -100,7 +107,10 @@ export default function DebitOrderPromptCard({ clubMemberId, notice = false }: {
       // Gate 3: fees must actually have been raised and still be owed.
       if (outstanding <= 0) return { eligible: false, outstanding: 0 };
 
-      return { eligible: true, outstanding };
+      // Gate 4: never more than Account says. Without a mandate, planAllowedDebt is what is not due yet.
+      const { currentOwing, planAllowedDebt } = await checkBookingBalance({ clubMemberId: clubMemberId!, clubId, minBookingBalance: null });
+      const due = Math.min(outstanding, Number(currentOwing) - Number(planAllowedDebt));
+      return due > 0 ? { eligible: true, outstanding: due } : { eligible: false, outstanding: 0 };
     },
   });
 
@@ -119,9 +129,9 @@ export default function DebitOrderPromptCard({ clubMemberId, notice = false }: {
 
   if (notice) return (
     // Put away for 30 days, like the card. The id then differs, so it can come back.
-    <HomeNotice id={`card-payment:${localStorage.getItem(DISMISS_KEY) ?? ""}`} priority={4.5} title="Pay monthly by card?" onHide={dismiss}
-      detail={`${format(data!.outstanding, 2)} is due. Set it up once.`}>
-      <Link className="is-yes" to="/my-account#recurring-payments">Set up</Link>
+    <HomeNotice id={`card-payment:${localStorage.getItem(DISMISS_KEY) ?? ""}`} priority={4.5} title="Your club fee is due" onHide={dismiss}
+      detail={`${format(data!.outstanding, 2)}. Pay it all, or monthly.`}>
+      <Link className="is-yes" to="/my-account">Top up</Link>
     </HomeNotice>
   );
 

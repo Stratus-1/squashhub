@@ -17,7 +17,7 @@ export function PoweredBySquashHub({ showLogo = false }: { showLogo?: boolean })
   }
 
   return (
-    <p className={`text-[11px] text-muted-foreground/70 text-center pt-4 pb-2 ${showLogo ? "flex items-center justify-center gap-2" : ""}`}>
+    <p className={`club-entry-powered text-[11px] text-muted-foreground/70 text-center pt-4 pb-2 ${showLogo ? "flex items-center justify-center gap-2" : ""}`}>
       Powered by{" "}
       <a
         href={href}

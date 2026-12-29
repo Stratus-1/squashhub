@@ -67,13 +67,15 @@ const THEME_BY_CLUB: Record<string, keyof typeof CLUB_THEMES> = {
 /** `.member-home` is named too because it sets its own `--primary` in dark mode. */
 function block(scope: string, colours: Colours): string {
   const lines = Object.entries(colours).map(([name, value]) => `${name}:${value};`).join("");
-  return lines && `${scope}.member-pilot,${scope}.member-pilot .member-home{${lines}}`;
+  // A club's page before you sign in is the same in light and dark, as in index.css.
+  const page = scope && ":where(:not(.club-entry-own, .club-entry-window))";
+  return lines && `${scope}.member-pilot${page},${scope}.member-pilot .member-home{${lines}}`;
 }
 
 /** The page behind Home, which index.css sets to SquashHub's navy: an iPhone shows it behind the clock. */
 function homeBackdrop(colours: Colours): string {
   const colour = colours["--member-pilot-navy"];
-  return colour ? `html:has(.member-pilot-home,.member-pilot-bookings,.member-page-title),body:has(.member-pilot-home,.member-pilot-bookings,.member-page-title){background-color:hsl(${colour});}` : "";
+  return colour ? `html:has(.member-pilot-home,.member-pilot-bookings,.member-page-title,.club-entry-own),body:has(.member-pilot-home,.member-pilot-bookings,.member-page-title,.club-entry-own){background-color:hsl(${colour});}` : "";
 }
 
 /** SquashHub's own bar, the same as `--member-pilot-navy` in index.css. */
@@ -101,6 +103,9 @@ export function withLogoBack(logoUrl: string, back: LogoBack): string {
 /** HSL channels, for `--member-pilot-logo-back`. */
 export const clubLogoColour = (clubId: string | null | undefined, back: LogoBack): string =>
   back === "white" ? "0 0% 100%" : themeOf(clubId)["--member-pilot-navy"] ?? NAVY;
+
+/** The club's top bar, as one CSS colour. */
+export const clubBarColour = (clubId?: string | null): string => `hsl(${clubLogoColour(clubId, "none").split(" ").join(", ")})`;
 
 /** Styles for a club's theme; empty for SquashHub's own colours. */
 export function clubThemeCss(clubId?: string | null, logoUrl?: string | null): string {

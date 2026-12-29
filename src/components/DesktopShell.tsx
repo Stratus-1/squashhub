@@ -10,7 +10,7 @@ import { SiteHeader } from "@/components/site-header";
 import { MemberPilotTopNav } from "@/components/MemberPilotTopNav";
 import { isRiversideMemberPilot } from "@/lib/member-pilot";
 import { isAdminPage, MemberFrame } from "@/lib/member-frame";
-import { clubThemeCss } from "@/lib/club-theme";
+import { ClubTheme } from "@/components/ClubTheme";
 
 /**
  * Wraps authenticated app routes with a left sidebar on desktop (>= md).
@@ -41,10 +41,9 @@ export function DesktopShell({
   }
 
   if (isRiversideMemberPilot(clubData?.club)) {
-    const themeCss = clubThemeCss(clubData?.club?.id, clubLogoUrl);
     return (
       <div className="member-pilot member-pilot-app">
-        {themeCss && <style>{themeCss}</style>}
+        <ClubTheme clubId={clubData?.club?.id} logoUrl={clubLogoUrl} />
         {!isMobile && <MemberPilotTopNav clubName={clubData?.club?.name || "SquashHub"} logoUrl={clubLogoUrl} />}
         <main className={isAdminPage(pathname) || isHome || skipBg ? "min-w-0" : "min-w-0 member-page"}>
           <MemberFrame.Provider value={!isAdminPage(pathname)}>{children}</MemberFrame.Provider>

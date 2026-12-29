@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { CLUB_THEMES, clubThemeCss } from "@/lib/club-theme";
+import { CLUB_THEMES, clubBarColour, clubThemeCss } from "@/lib/club-theme";
 import { RIVERSIDE_MEMBER_PILOT_CLUB_ID } from "@/lib/member-pilot";
 
 const css = readFileSync("src/index.css", "utf8");
@@ -10,7 +10,7 @@ const defaults = (selector: string): Record<string, string> => {
   return Object.fromEntries([...body.matchAll(/(--[\w-]+): (\d+ \d+% \d+%);/g)].map((match) => [match[1], match[2]]));
 };
 const base = defaults(".member-pilot");
-const baseDark = defaults(".dark .member-pilot");
+const baseDark = defaults(".dark .member-pilot:where(:not(.club-entry-own, .club-entry-window))");
 
 function luminance(channels: string): number {
   const [h, s, l] = channels.match(/\d+/g)!.map(Number);
@@ -31,13 +31,14 @@ describe("club themes", () => {
     expect(clubThemeCss(RIVERSIDE_MEMBER_PILOT_CLUB_ID)).toBe("");
     expect(clubThemeCss("another-club")).toBe("");
     expect(clubThemeCss(null)).toBe("");
+    expect(clubBarColour(null)).toBe("hsl(223, 74%, 12%)");
   });
 
   it("gives Uitsig its green in light and dark", () => {
     const uitsig = clubThemeCss("d8397b8a-60d3-4c4b-afee-25dab218bf19");
     expect(uitsig).toMatch(/^\.member-pilot,\.member-pilot \.member-home\{[^}]*--primary:142 58% 26%;/);
-    expect(uitsig).toMatch(/body:has\(\.member-pilot-home,\.member-pilot-bookings,\.member-page-title\)\{background-color:hsl\(155 59% 15%\);\}$/);
-    expect(uitsig).toMatch(/\}\.dark \.member-pilot,\.dark \.member-pilot \.member-home\{[^}]*--primary:140 46% 66%;/);
+    expect(uitsig).toMatch(/body:has\(\.member-pilot-home,\.member-pilot-bookings,\.member-page-title,\.club-entry-own\)\{background-color:hsl\(155 59% 15%\);\}$/);
+    expect(uitsig).toMatch(/\}\.dark \.member-pilot:where\(:not\(\.club-entry-own, \.club-entry-window\)\),\.dark \.member-pilot \.member-home\{[^}]*--primary:140 46% 66%;/);
   });
 
   describe.each(Object.entries(CLUB_THEMES))("%s", (_name, theme) => {

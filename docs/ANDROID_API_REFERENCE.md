@@ -502,3 +502,29 @@ Purchase: `mobile_player_visitor_pass_purchase(p_sync_secret text, p_account_use
 - Checks the secret, `p_pass_kind` in `day|three_day|month` (else `22023`), and exact web own-member ownership: `club_members.id = p_member_id`, `club_members.club_id = p_club_id`, and `club_members.user_id = p_account_user_id` (else `42501`). There is **no member-status filter**: suspended/other-status rows are not rejected by the bridge. It then calls the existing `visitor_purchase_pass(p_member_id, p_pass_kind, p_start_date)` as that verified login and returns `{ pass: { id, status, passKind, amount, validFrom, validUntil, requestedStartDate }, live, paymentDue, awaitingApproval }`.
 - Refusals come from `visitor_purchase_pass` unchanged (plain messages, default error code): "Visitor passes apply to visitors only", "Choose today or a later start date", "Choose a start date within the next six months", "This club does not offer that visitor pass", "You already have a visitor pass in progress".
 - Result states: paid pass → `pending_payment` with one unpaid `visitor_pass` fee row on the member account (pay through the existing account/checkout route; nothing is charged by this call); free pass → `active` at once, or `pending_approval` when the club requires approval; the existing committee email fires on `pending_approval` / `active` as on the web.
+
+## Booking message choices (29 Dec 2026 — source only, NOT applied)
+
+Migration `supabase/migrations/20261229170000_mobile_booking_message_choices.sql`. Needs live web migrations 0786–0789 (already live); independent of the other 29 Dec source-only migrations (`…100000`, `…140000`, `…150000`, `…160000`) and may be applied before or after them. No table, column, trigger, web change, send or charge is added. `mobile_booking_create` (12 arguments; execute `anon`, `authenticated`, `service_role`) is untouched, so old clients behave as before.
+
+**Options:** `mobile_booking_message_options(p_sync_secret text, p_club_id uuid, p_member_id uuid) RETURNS jsonb`, `STABLE`. Execute: `anon`, `service_role` only. Suggested route: `GET /api/mobile/player/booking-message-options` (club and member from the verified session). Checks the secret (`Unauthorized`, `42501`) and that the member row belongs to the club (`Member does not belong to selected club`, `42501`), then returns the web `booking_message_options` projection unchanged:
+
+```
+{ confirmationEnabled, reminderEnabled,            // club switches
+  confirmation: string[], reminder: string[],      // club default channels
+  hours,                                           // reminder lead time
+  smsEnabled, whatsappEnabled,
+  smsPayer: "club"|"member", whatsappPayer: "club"|"member",
+  smsRate, whatsappRate,                           // per message, per recipient
+  currency }
+```
+
+**Create with choices:** `mobile_booking_create_with_messages(<the same 12 arguments as mobile_booking_create, same order and defaults>, p_confirmation_channels text[] DEFAULT NULL, p_reminder_channels text[] DEFAULT NULL) RETURNS jsonb`. Execute: `anon`, `service_role` only. Suggested body addition on the existing create route: `messages?: { confirmation: string[], reminder: string[] }`. A new name, not an overload, so 12-argument calls never become ambiguous.
+
+- Checks secret and club/member as above, sets `app.booking_message_choices` for the transaction only, calls `mobile_booking_create` once, restores the setting. Sends nothing and posts nothing itself.
+- Both arrays omitted (`NULL`): identical to `mobile_booking_create` — `message_choices` stays `NULL`, the club's own channels apply.
+- Both arrays given, including `[]`: a real choice. `[]`/`[]` = no confirmation and no reminder for this booking (web quick-booking parity). Channels: `inapp`, `email`, `sms`, `whatsapp`; the 0786 trigger silently drops unknown values, SMS/WhatsApp the club has off, and a whole kind the club has off.
+- Only one array given: refused by the 0786 trigger, "Choose confirmation and reminder channels separately".
+- Payer and rate are never inputs: the trigger stamps `smsPayer`, `whatsappPayer`, `smsRate`, `whatsappRate` from the club at booking time; a member-paid message is charged to the booker for both players only when a send is logged as sent (`booking_message_charge_on_sent`).
+- Response: the `mobile_booking_create` object (`bookingId`, `status: "created"`, `booking`, `balance`, `gobookSync`) plus `messageChoices: null | { confirmation: string[], reminder: string[], smsPayer, whatsappPayer, smsRate, whatsappRate }` — the saved, cleaned value. All `mobile_booking_create` refusals pass through unchanged.
+- Choices cannot be changed after booking (the trigger keeps the saved value on update); `mobile_booking_update` has no choices argument.

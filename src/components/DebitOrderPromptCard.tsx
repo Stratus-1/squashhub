@@ -15,6 +15,14 @@ import { Banknote, X } from "lucide-react";
 const DISMISS_KEY = "sh.debit.prompt.dismissedUntil";
 type Fee = { id: string; fee_label: string | null; paid_by_member_id?: string | null; invoice_issued_at?: string | null; invoice_due_date?: string | null };
 type Entry = { fee_payment_id: string; debit: number | null; credit: number | null };
+type Part = { amount: number; by: string };
+
+const total = (parts: Part[]) => parts.reduce((sum, p) => sum + p.amount, 0);
+/** Money in the account pays the oldest fee first, so the day to name is that of the oldest fee it doesn't cover. */
+const firstDay = (parts: Part[], owed: number) => {
+  let left = owed;
+  return [...parts].sort((a, b) => b.by.localeCompare(a.by)).find((p) => (left -= p.amount) < 0.005)?.by ?? "";
+};
 
 /**
  * Shows the "Switch to a monthly debit order" prompt only when:
@@ -103,7 +111,7 @@ export default function DebitOrderPromptCard({ clubMemberId, notice = false }: {
       // Only this member's own fees count. One that is due later, or that somebody else pays,
       // is taken off the balance too: what is left then can be a bar tab.
       const today = todayJohannesburg();
-      const now = { amount: 0, by: "" }, soon = { amount: 0, by: "" };
+      const now: Part[] = [], soon: Part[] = [];
       let notNow = 0;
       for (const f of fees) {
         const lbl = String(f.fee_label || "").toLowerCase();
@@ -112,20 +120,19 @@ export default function DebitOrderPromptCard({ clubMemberId, notice = false }: {
         const mine = !f.paid_by_member_id || f.paid_by_member_id === clubMemberId;
         if (!mine || by > today) notNow += booked(f.id);
         if (!mine || !lbl || ![...labels].some((el) => lbl.includes(el)) || (by > today && !f.invoice_issued_at)) continue;
-        const part = by > today ? soon : now;
-        part.amount += booked(f.id);
-        if (by && (!part.by || by < part.by)) part.by = by;
+        const amount = booked(f.id);
+        if (amount > 0) (by > today ? soon : now).push({ amount, by });
       }
 
       // Gate 3: fees must actually have been raised.
-      if (now.amount <= 0 && soon.amount <= 0) return { eligible: false, outstanding: 0 };
+      if (!now.length && !soon.length) return { eligible: false, outstanding: 0 };
 
       // Gate 4: never more than the member owes. planAllowedDebt is no help here: it holds relatives' fees too.
       const { currentOwing } = await checkBookingBalance({ clubMemberId: clubMemberId!, clubId, minBookingBalance: null });
-      const due = Math.min(now.amount, Number(currentOwing) - notNow);
-      if (due > 0) return { eligible: true, outstanding: due, by: now.by };
-      const early = Math.min(soon.amount, Number(currentOwing) - notNow + soon.amount);
-      return early > 0 ? { eligible: true, outstanding: early, by: soon.by, early: true } : { eligible: false, outstanding: 0 };
+      const due = Math.min(total(now), Number(currentOwing) - notNow);
+      if (due > 0) return { eligible: true, outstanding: due, by: firstDay(now, due) };
+      const early = Math.min(total(soon), Number(currentOwing) - notNow + total(soon));
+      return early > 0 ? { eligible: true, outstanding: early, by: firstDay(soon, early), early: true } : { eligible: false, outstanding: 0 };
     },
   });
 

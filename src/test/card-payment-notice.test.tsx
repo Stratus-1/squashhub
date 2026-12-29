@@ -75,6 +75,9 @@ it.each([
   ["the part of it that the account doesn't cover", 490, [fee("a", 650, { invoice_due_date: later, invoice_issued_at: sent })], "R490.00. Pay it all, or monthly.", "Club fee due by 31 Jan 2999"],
   ["nothing before it is due, when the account covers it", -10, [fee("a", 650, { invoice_due_date: later, invoice_issued_at: sent })], null],
   ["a fee after its last day", 650, [fee("a", 650, { invoice_due_date: past })], "R650.00 was due by 1 Jan 2020", "Club fee overdue"],
+  ["a fee by its own day, not that of one that is settled in the books", 650, [fee("a", 0, { invoice_due_date: past }), fee("b", 650, { invoice_due_date: "2021-03-31" })], "R650.00 was due by 31 Mar 2021", "Club fee overdue"],
+  ["the oldest fee that the account doesn't cover", 650, [fee("a", 650, { invoice_due_date: past }), fee("b", 650, { invoice_due_date: "2021-03-31" })], "R650.00 was due by 31 Mar 2021", "Club fee overdue"],
+  ["both fees, by the oldest day", 1000, [fee("a", 650, { invoice_due_date: past }), fee("b", 650, { invoice_due_date: "2021-03-31" })], "R1000.00 was due by 1 Jan 2020", "Club fee overdue"],
   ["what is due now, when next year's invoice isn't in the books", 650, [fee("a"), fee("b", 0, { invoice_due_date: later })], "R650.00. Pay it all, or monthly."],
 ])("asks for %s", async (_, currentOwing, fees, text, title = "Your club fee is due") => {
   // The server allows for relatives' fees too: that must not hide this member's own.

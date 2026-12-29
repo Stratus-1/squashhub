@@ -702,7 +702,8 @@ body:has(.admin-contrast) [role="dialog"] {
   font-size: 16px;
   line-height: 1.45;
 }
-.dark .member-pilot {
+/* Not for a club's page before you sign in: that is the same in light and dark. */
+.dark .member-pilot:where(:not(.club-entry-own, .club-entry-window)) {
   --background: 223 65% 10%;
   --foreground: 42 40% 94%;
   --card: 219 46% 16%;
@@ -1580,7 +1581,7 @@ body:has(.member-pilot-said) [data-sonner-toast]:not(:has(button, a)) { visibili
  * content. The strip is there on every phone: an installed iPhone app does not always match
  * `display-mode: standalone`, so never make it depend on that. Change these together, and look on a real iPhone.
  */
-html:has(.member-pilot-home, .member-pilot-bookings, .member-page-title), body:has(.member-pilot-home, .member-pilot-bookings, .member-page-title) { background-color: hsl(223 74% 12%); }
+html:has(.member-pilot-home, .member-pilot-bookings, .member-page-title, .club-entry-own), body:has(.member-pilot-home, .member-pilot-bookings, .member-page-title, .club-entry-own) { background-color: hsl(223 74% 12%); }
 .member-pilot-top-edge { position: fixed; inset: 0 0 auto; z-index: 35; height: env(safe-area-inset-top, 0px); background: inherit; }
 @media (max-width: 767px) {
   .member-pilot-top-edge { height: calc(12px + env(safe-area-inset-top, 0px)); }
@@ -2096,3 +2097,93 @@ html:has(.court-brand), body:has(.court-brand) { background-color: hsl(223 74% 1
     .club-entry-new .club-entry-new-card { padding: .75rem !important; }
   }
 }
+
+/*
+ * A club's front door and login: its own colour, one clear button, and the rest as a list. On a phone the page is the
+ * club's bar colour, in light and dark the same; on a computer that is the panel on the left, and the form beside it.
+ */
+@media (max-width: 1023.98px) {
+  html .member-pilot.club-entry-own {
+    --background: var(--member-pilot-navy); --foreground: var(--member-pilot-ivory); --card: var(--member-pilot-navy); --card-foreground: var(--member-pilot-ivory);
+    --popover: var(--member-pilot-navy-raised); --popover-foreground: var(--member-pilot-ivory); --primary: var(--member-pilot-ivory); --primary-foreground: var(--member-pilot-navy);
+    --secondary: var(--member-pilot-navy-raised); --secondary-foreground: var(--member-pilot-ivory); --muted: var(--member-pilot-navy-raised); --muted-foreground: var(--member-pilot-soft);
+    --accent: var(--member-pilot-navy-raised); --accent-foreground: var(--member-pilot-ivory); --border: var(--member-pilot-navy-raised); --input: var(--member-pilot-soft); --ring: var(--member-pilot-ivory);
+    --destructive: var(--member-pilot-mark); --club-entry-yellow: var(--member-pilot-ivory); --landing-navy: var(--member-pilot-navy);
+  }
+  .club-entry-panel { display: none; }
+}
+.member-pilot.club-entry-own {
+  color: hsl(var(--foreground));
+  background: hsl(var(--background));
+}
+body:has(.club-entry-own) div.bg-background:has(.site-footer), body:has(.club-entry-own) .site-footer { background: none; backdrop-filter: none; }
+body:has(.club-entry-own) .site-footer { border-color: rgb(255 255 255 / .2); }
+body:has(.club-entry-own) .site-footer :is(div, span, a) { color: rgb(255 255 255 / .75); }
+.club-entry-own :is(.text-xs, .text-sm, .text-\[10px\], .text-\[11px\]) { font-size: 1rem !important; line-height: 1.4; }
+.club-entry-own :is(.uppercase) { text-transform: none; letter-spacing: 0; }
+.club-entry-own.club-entry-landing .relative.flex { justify-content: flex-start; padding-top: max(56px, env(safe-area-inset-top, 0px)); }
+.club-entry-own .club-entry-landing-card { padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; text-align: left; }
+.club-entry-own .club-entry-landing-card { display: flex; flex-direction: column; }
+.club-entry-own .club-entry-landing-card > :not([hidden]) ~ :not([hidden]) { margin-top: 12px !important; }
+.club-entry-own .club-entry-landing-card > img, .club-entry-own .club-entry-auth-header img { width: auto !important; max-width: 140px; height: 92px !important; margin: 0 0 6px !important; padding: 4px; background: hsl(var(--member-pilot-logo-back)); border-radius: 8px; object-fit: contain; }
+.club-entry-own :is(.club-entry-landing-card, .club-entry-auth-header) h1 { font: 700 2.7rem/1 'Barlow Semi Condensed','Barlow',sans-serif; letter-spacing: -.02em; }
+.club-entry-own .club-entry-landing-card > div:has(> .club-entry-login-button) { order: -1; }
+.club-entry-own .club-entry-landing-card > :is(img, h1) { order: -2; }
+.club-entry-own .club-entry-landing-card > div:has(> .club-entry-login-button) { margin: 18px 0 14px !important; }
+.club-entry-own :is(.club-entry-login-button, form button.w-full[type="submit"]) { min-height: 52px; border-radius: 8px; font-size: 1.06rem; font-weight: 600; }
+.club-entry-own .club-entry-login-button + .club-entry-login-button { color: hsl(var(--foreground)) !important; background: none !important; border: 1.5px solid hsl(var(--foreground)); }
+.club-entry-own .club-entry-landing-card button[data-state] { min-height: 56px; padding: 12px 0; background: none; border-width: 0 0 1px; border-color: hsl(var(--foreground) / .2); border-radius: 0; font-weight: 600; }
+.club-entry-own .club-entry-landing-card [data-state="open"] > div { margin-top: 0; padding: 12px 0; background: none; border: 0; }
+.club-entry-own .club-entry-landing-card [data-state="open"] ul { background: none; border: 0; }
+.club-entry-own .club-entry-landing-card > img { align-self: flex-start; box-shadow: none; }
+.club-entry-own.club-entry-auth select { height: 50px; margin-top: 4px; border: 1.5px solid hsl(var(--foreground) / .5); border-radius: 8px; font-size: 1rem; }
+.club-entry-own .club-entry-login-button ~ div:not([data-state]) { margin-top: 18px; }
+.club-entry-own .club-entry-landing-card li { padding-right: 0; padding-left: 0; }
+.club-entry-own .club-entry-landing-card > .justify-center { justify-content: flex-start; }
+.club-entry-own .club-entry-landing-card p.text-center { margin-top: 12px; color: hsl(var(--muted-foreground)); }
+.club-entry-own.club-entry-auth { align-items: flex-start; padding-top: calc(84px + env(safe-area-inset-top, 0px)) !important; }
+.club-entry-own .club-entry-auth-header, .club-entry-own.club-entry-new .club-entry-auth-header { display: block; margin-bottom: 22px !important; text-align: left; }
+.club-entry-own .club-entry-auth-header .font-mono { color: hsl(var(--member-pilot-soft)); font-family: inherit; }
+.club-entry-own.club-entry-auth [role="tabpanel"] > div.rounded-lg { padding: 0 !important; background: none; border: 0; border-radius: 0; box-shadow: none; }
+.club-entry-own .club-entry-login-form > div:has(> label) { display: block; }
+.club-entry-own.club-entry-auth form.space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: 14px !important; }
+.club-entry-own label { font-size: 1rem; font-weight: 600; }
+.club-entry-own :is(input:not([type="checkbox"], [type="radio"]), button[role="combobox"], #club-new-member-form input) { height: 50px; margin-top: 4px; background: none; border: 1.5px solid hsl(var(--foreground) / .5); border-radius: 8px; font-size: 1rem; }
+.club-entry-own.club-entry-auth [role="tabpanel"] button:has(svg[viewBox="0 0 18 18"]) { min-height: 52px; color: #1f1f1f; background: #fff; border-color: #fff; border-radius: 8px; font-size: 1.06rem; font-weight: 600; }
+.club-entry-own .club-entry-registration { display: block; margin-top: 18px; padding: 0; border: 0; text-align: left; }
+.club-entry-own .club-entry-registration > :is(p, div.pt-2) { padding: 0 !important; border-bottom: 1px solid hsl(var(--foreground) / .2); }
+.club-entry-own .club-entry-registration > :is(p, div.pt-2) > button { display: flex; align-items: center; justify-content: flex-start; width: 100%; min-height: 54px; color: hsl(var(--foreground)); font-size: 1rem; font-weight: 600; text-align: left; }
+.club-entry-own .club-entry-application-info button { gap: 6px; padding-right: 8px; padding-left: 8px; font-size: .95rem; }
+.club-entry-own .club-entry-application-info button svg { display: none; }
+.club-entry-own .club-entry-application-info > div { padding: 0; background: none; border: 0; }
+.club-entry-own .club-entry-landing-card button[data-state="open"] > svg { transform: rotate(180deg); }
+@media (min-width: 1024px) {
+  html:has(.club-entry-own) { scrollbar-gutter: auto; }
+  .club-entry-own.club-entry-own { --card: var(--background); --club-entry-yellow: var(--primary); --landing-navy: var(--primary-foreground); min-height: 100svh !important; padding: 0 0 0 41.667% !important; }
+  .club-entry-panel { --court: hsl(var(--member-pilot-soft) / .25); position: fixed; inset: 0 auto 0 0; z-index: 1; display: flex; flex-direction: column; width: 41.667%; padding: 21vh 2.5rem 1.5rem; overflow: hidden; color: hsl(var(--member-pilot-ivory)); background: hsl(var(--member-pilot-navy)); }
+  .club-entry-panel::after { position: absolute; inset: 56% 0 0; z-index: -1; border-top: 3px solid var(--court); content: "";
+    background: linear-gradient(var(--court), var(--court)) 50% 0 / 3px 100% no-repeat, linear-gradient(var(--court), var(--court)) 25% 0 / 3px 38% no-repeat, linear-gradient(var(--court), var(--court)) 75% 0 / 3px 38% no-repeat,
+      linear-gradient(var(--court), var(--court)) 0 38% / 25% 3px no-repeat, linear-gradient(var(--court), var(--court)) 100% 38% / 25% 3px no-repeat; }
+  .club-entry-panel > img { align-self: flex-start; max-width: 220px; height: 140px; padding: 4px; background: hsl(var(--member-pilot-logo-back)); border-radius: 8px; object-fit: contain; }
+  .club-entry-panel h1 { margin: 22px 0 8px; font: 700 clamp(2.6rem, 4.6vw, 4rem)/1 'Barlow Semi Condensed','Barlow',sans-serif; letter-spacing: -.02em; overflow-wrap: anywhere; }
+  .club-entry-panel p, .club-entry-panel .club-entry-powered a { color: hsl(var(--member-pilot-soft)); }
+  .club-entry-panel .club-entry-powered { justify-content: flex-start; margin-top: auto; }
+  .club-entry-own > :not(.club-entry-panel) .club-entry-powered, .club-entry-own .club-entry-auth-header, .club-entry-own .club-entry-landing-card > :is(img, h1) { display: none !important; }
+  .club-entry-own > a.absolute, .club-entry-own > button.absolute { top: 1.5rem; left: 2.25rem; padding: .5rem .25rem; color: hsl(var(--member-pilot-ivory)); background: none; border: 0; box-shadow: none; backdrop-filter: none; }
+  .club-entry-own :is(.max-w-sm, .max-w-xl) { max-width: 31rem; }
+  .club-entry-own.club-entry-auth, .club-entry-own:not(.club-entry-landing) { align-items: center; padding-top: 4rem !important; padding-bottom: 7rem !important; }
+  .club-entry-own.club-entry-landing .relative.flex { justify-content: center; min-height: 100svh !important; padding: 3rem 1rem 6rem; }
+  .club-entry-own > .max-w-sm > .rounded-lg { padding: 0; background: none; border: 0; box-shadow: none; }
+  .club-entry-own .club-entry-login-button + .club-entry-login-button { color: hsl(var(--primary)) !important; border-color: hsl(var(--primary)); }
+  .club-entry-own.club-entry-auth [role="tabpanel"] button:has(svg[viewBox="0 0 18 18"]) { border-color: hsl(var(--foreground) / .5); }
+  .club-entry-own .club-entry-registration { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+  .club-entry-own .club-entry-registration > :not(p, .pt-2) { grid-column: 1 / -1; }
+  .club-entry-own #club-new-member-form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
+  .club-entry-own #club-new-member-form > * { grid-column: 1 / -1; margin: 0 !important; }
+  .club-entry-own #club-new-member-form > div:has(> label) { display: block; }
+  .club-entry-own #club-new-member-form > div:has(#new-email, #new-phone, #new-password, #new-confirm) { grid-column: span 1; }
+  body:has(.club-entry-own) .site-footer { position: relative; min-height: 72px; margin: -72px 0 0 41.667%; border-color: transparent; }
+  body:has(.club-entry-own) .site-footer :is(div, span, a) { color: hsl(200 15% 35%); }
+}
+/* A small box with the large corners of the cards looks like a round choice button. */
+.club-entry-own [role="checkbox"] { width: 22px; height: 22px; border-radius: 4px; }

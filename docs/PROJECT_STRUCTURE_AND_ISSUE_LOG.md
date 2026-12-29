@@ -1,3 +1,9 @@
+## 2026-12-29 — PR #54 club page and login in the club's own colours
+
+- PR #54 (`ui/club-entry`, 10 files): `ClubLanding` and `ClubAuth` use the club theme (Uitsig green, SquashHub navy otherwise) through the new `ClubTheme`/`ClubEntry`; associations keep the old look. Same in light and dark (`.dark .member-pilot` skips `.club-entry-own`/`.club-entry-window`). Phone: bar colour page and list; computer: club panel left, form right, fees and scan codes open.
+- Behaviour kept: no sign-in, sign-up, reset, captcha or membership handler changed. Moved: the per-tab "← Back to Sign in" links and reset's "Back to login" are now the one top-left button ("Back to sign in"; "Back to home" only on the Log In tab). The visitor NSA question is an in-page Yes/No instead of `window.confirm`, with the same two outcomes. `ClubTheme` also sets the phone's `theme-color` to the club bar in the signed-in app.
+- Checks: full diff read; main files byte-identical to the PR head (index.css applied on main's version); 67 related tests passed; build OK; signed-out preview walk-through at Uitsig (phone) and CSIR (computer): landing, login, forgot password, visitor question and form, new member, every back button. Captcha does not run on the preview, so sign-in and sign-up with the picture puzzle are untested. Saved on main but NOT published until Willem decides. Web only; no Android Player impact. No database change.
+
 ## 2026-12-29 — PR #52 committee message as a Home row, PR #53 Door button on Courts
 
 - PR #52 (`ui/committee-row`, 3 files): in the member design the once-only "New for club committees" window no longer opens by itself; it is a lowest-priority Home notice (priority 7) whose Read opens the same window with the same words and buttons. Dismissal is still saved per person in `feature_notice_dismissals`. Associations keep the automatic window. Not shown while viewing as another member.

@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { Loader2, CreditCard, ShieldCheck, X } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { useAskFirst } from "@/components/AskFirst";
 import { Badge } from "@/components/ui/badge";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -68,6 +69,7 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
   const qc = useQueryClient();
   const { format: fmtMoney } = useClubCurrency();
   const money = (n: number) => fmtMoney(n, 2);
+  const [ask, askWindow] = useAskFirst();
   const [setupOpen, setSetupOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<FeeCategory | null>(null);
   
@@ -505,7 +507,7 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
   }
 
   async function cancelArrears(planId: string) {
-    if (!confirm("Stop the outstanding-balance part? Your membership payment continues unchanged.")) return;
+    if (!await ask({ title: "Stop the outstanding-balance part?", text: "Your membership payment continues unchanged.", yes: "Stop it" })) return;
     const { error } = await (supabase as any).rpc("cancel_arrears_plan", { p_plan_id: planId });
     if (error) { toast.error(error.message); return; }
     qc.invalidateQueries({ queryKey: ["arrears-plans", clubMemberId] });
@@ -585,7 +587,7 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
   }
 
   async function cancelMandate(mandateId: string) {
-    if (!confirm("Cancel this recurring card payment? You can set it up again later.")) return;
+    if (!await ask({ title: "Cancel this recurring card payment?", text: "You can set it up again later.", yes: "Cancel payment" })) return;
     try {
       const mandate = mandates.find((m) => m.id === mandateId);
       const fn = mandate?.gateway === "payfast" ? "payfast-cancel-mandate" : "stitch-cancel-mandate";
@@ -939,6 +941,7 @@ export default function PaymentMethodsCard({ clubId, clubMemberId, paymentGatewa
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {askWindow}
     </motion.div>
   );
 }

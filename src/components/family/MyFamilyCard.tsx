@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { useAskFirst } from "@/components/AskFirst";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -31,6 +32,7 @@ interface Props {
 }
 
 export function MyFamilyCard({ clubMemberId, clubId }: Props) {
+  const [ask, askWindow] = useAskFirst();
   const qc = useQueryClient();
   const { format: money } = useClubCurrency();
   const [open, setOpen] = useState(false);
@@ -195,7 +197,7 @@ export function MyFamilyCard({ clubMemberId, clubId }: Props) {
   };
 
   const remove = async (id: string) => {
-    if (!confirm("Remove this person from your family package? Their membership stays — the club will confirm their new category.")) return;
+    if (!await ask({ title: "Remove this person from your family package?", text: "Their membership stays — the club will confirm their new category.", yes: "Remove" })) return;
     const standard = (data?.categories || []).find((c) => !c.family_role);
     const { error } = await (supabase as any).rpc("family_remove_member", {
       _family_member_id: id,
@@ -356,6 +358,7 @@ export function MyFamilyCard({ clubMemberId, clubId }: Props) {
           </div>
         </DialogContent>
       </Dialog>
+      {askWindow}
     </motion.div>
   );
 }

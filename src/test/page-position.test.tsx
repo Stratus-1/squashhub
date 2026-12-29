@@ -49,3 +49,13 @@ it("waits for a page that is still loading, until the person moves it", () => {
   window.dispatchEvent(new Event("touchstart")); scroll(50);
   longest = 5000; vi.advanceTimersByTime(1000); expect(top).toBe(50);
 });
+
+it("keeps the restored position when late images move a page that already fits", () => {
+  scroll(1800); to("/events"); to(-1);
+  expect(top).toBe(1800);
+  scroll(2200); vi.advanceTimersByTime(100);
+  expect(top).toBe(1800);
+  vi.advanceTimersByTime(3000);
+  scroll(2300); vi.advanceTimersByTime(100);
+  expect(top).toBe(2300);
+});

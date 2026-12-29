@@ -1316,9 +1316,10 @@ body:has(.member-pilot-said) [data-sonner-toast]:not(:has(button, a)) { visibili
 .member-pilot-window > :not(:first-child, .flex-col-reverse, .member-pilot-said, button) { margin: 14px 18px; }
 .member-pilot-window > * { min-width: 0; }
 .member-pilot-window > * > .flex { flex-wrap: wrap; }
-.member-pilot-window > .flex-col-reverse { flex-direction: row; justify-content: stretch; gap: 10px; padding: 12px 18px calc(16px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid hsl(var(--border)); }
-.member-pilot-window > .flex-col-reverse > button { min-height: 52px; margin: 0; padding: 0 20px; border-radius: 8px; font-size: 1rem; font-weight: 600; }
-.member-pilot-window > .flex-col-reverse > button:last-child { flex: 1; }
+/* Next to each other. With long names each gets its own line, the answer above Cancel. */
+.member-pilot-window > .flex-col-reverse { flex-flow: row wrap-reverse; justify-content: stretch; gap: 10px; padding: 12px 18px calc(16px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid hsl(var(--border)); }
+.member-pilot-window > .flex-col-reverse > button { flex-grow: 1; max-width: 100%; height: auto; min-height: 52px; margin: 0; padding: 6px 20px; white-space: normal; border-radius: 8px; font-size: 1rem; font-weight: 600; }
+.member-pilot-window > .flex-col-reverse > button:last-child { flex: 999 1 auto; margin: 0; }
 .member-pilot-window > button:last-child { top: 10px; right: 8px; display: grid; place-content: center; width: 44px; height: 44px; color: hsl(var(--member-pilot-ivory)); background: none; border-radius: 50%; opacity: 1; }
 .member-pilot-window > button:last-child svg { width: 24px; height: 24px; }
 @media (max-width: 767px) {

@@ -1,3 +1,4 @@
+- [x] PR #55 (iPhone clock) and PR #56 (install row on Home, film of the taps): reviewed, merged into riverside-ui, same changes on main, published. Willem to check on his iPhone: add the icon again, then the sign-in puzzle.
 - [ ] Player app bridge migrations (100000, 110000, 140000, 160000, 170000): audited, NOT applied. 160000 needs 150000 (not on the list); 100000 changes web `end_booking_game` by one line. Waiting for Willem: add 150000 and accept the end_booking_game line?
 - [x] My Account: Monthly payments hidden once the membership fee is paid in full; "This month" statement keeps the 1 January fee line. Tests pass; not seen on screen as the member.
 - [ ] Uitsig 2027 fees: saved guest R55, peak cancel R2, peak no-show R56, SSA R315, Registration R100 lights credit (migration 0816). Waiting on Willem: no-show R56 vs R26, Northerns League R780 timing, Business category, visitors R105.

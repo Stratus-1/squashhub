@@ -1,3 +1,10 @@
+## 2026-12-29 — PR #55 iPhone clock and PR #56 install row on Home
+
+- PR #55 (`ui/below-clock`, `index.html` only): `apple-mobile-web-app-status-bar-style` `black-translucent` → `default`, so pages of the home-screen app on an iPhone start below the clock (it covered the sign-in puzzle's question). Read by iOS when the icon is added: existing icons must be added again. No effect in Safari, Android or the native apps.
+- PR #56 (`ui/install-guide`, 7 files): clubs get `InstallNotice` (one `HomeNotice` row, priority 5.5, hidden for good per device in `sh.install.noticeHidden`) instead of the `InstallPrompt` pop-up; associations and no-club pages keep the pop-up. iPhone Safari: `InstallGuide`, a drawn film of the five taps (Back / Pause / Next, still under reduced motion), also behind "Show me how" in Settings. Android/computer: the browser's own install question, same snooze/completed keys as before. Not shown in the installed app, native apps or previews.
+- Review: no booking, payment, permission, door or data code touched; no database change. Both patches applied cleanly to main.
+- Checks: install-notice, member-home-notices, member-home-day and pwa-install tests (19) pass, build OK; film played end to end in Settings at CSIR with an iPhone browser identity; no pop-up on Home. Not checked: a real iPhone, the row on Home (never shown in previews), the live sign-in puzzle under the new clock setting.
+
 ## 2026-12-29 — Player app bridge migrations: deployment audit, NOT applied
 
 - Request: apply only `20261229100000`, `…110000`, `…140000`, `…160000`, `…170000` through the versioned workflow, or stop and report.

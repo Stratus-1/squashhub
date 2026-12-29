@@ -20,10 +20,9 @@
 --   * a league week answer is taken only for the club's current or next league week.
 -- "Answer later" is not a server call on the website and has none here: nothing is saved.
 --
--- Name / phone / gender: the website saves these with the member's own row update (RLS policy
--- "Club admins can update members" + club_members_guard_self_fields). There is no web function
--- for it, so mobile_player_profile_completion_save runs that same single-row update as the
--- member's own login, repeats the policy's test, and touches those three columns only.
+-- Name / phone / gender are READ-ONLY here. The website saves them with the member's own row
+-- update under the row policy; there is no web function for it, so the Player app gets no save
+-- path and no competing writer. mobile_player_profile_completion only reports what is missing.
 -- Member number, address, ID number, fee category and league numbers are not in this contract.
 
 -- Internal: validates the Player API scope. Returns whether the login owns the selected member
@@ -345,7 +344,8 @@ BEGIN
 END;
 $function$;
 
--- 5. Profile completion: what the website's "Complete your profile" notice and date-of-birth gate read.
+-- 5. Profile completion (read only): what the website's "Complete your profile" notice and
+--    date-of-birth gate read. Name, phone and gender cannot be changed through the Player API.
 CREATE FUNCTION public.mobile_player_profile_completion(
   p_sync_secret text, p_account_user_id uuid, p_club_id uuid, p_member_id uuid)
 RETURNS jsonb
@@ -401,64 +401,7 @@ BEGIN
 END;
 $function$;
 
--- 6. Save name / phone / gender on the member's own record. NULL leaves a value as it is.
-CREATE FUNCTION public.mobile_player_profile_completion_save(
-  p_sync_secret text, p_account_user_id uuid, p_club_id uuid, p_member_id uuid,
-  p_name text DEFAULT NULL, p_phone text DEFAULT NULL, p_gender text DEFAULT NULL)
-RETURNS jsonb
-LANGUAGE plpgsql
-VOLATILE SECURITY DEFINER
-SET search_path TO 'public'
-AS $function$
-DECLARE
-  v_prev_sub text := current_setting('request.jwt.claim.sub', true);
-  v_prev_claims text := current_setting('request.jwt.claims', true);
-  v_name text := btrim(p_name);
-  v_phone text := btrim(p_phone);
-  v_role text;
-BEGIN
-  PERFORM public.mobile_player_question_scope(p_sync_secret, p_account_user_id, p_club_id, p_member_id, NULL, true);
-
-  IF p_name IS NULL AND p_phone IS NULL AND p_gender IS NULL THEN
-    RAISE EXCEPTION 'Nothing to save' USING ERRCODE = '22023';
-  END IF;
-  IF p_name IS NOT NULL AND (v_name = '' OR v_name = 'New Player' OR length(v_name) > 100) THEN
-    RAISE EXCEPTION 'Enter your name (at most 100 characters)' USING ERRCODE = '22023';
-  END IF;
-  IF p_phone IS NOT NULL AND (v_phone = '' OR length(v_phone) > 40) THEN
-    RAISE EXCEPTION 'Enter your mobile number' USING ERRCODE = '22023';
-  END IF;
-  IF p_gender IS NOT NULL AND p_gender NOT IN ('Men', 'Ladies') THEN
-    RAISE EXCEPTION 'Choose Men or Ladies' USING ERRCODE = '22023';
-  END IF;
-
-  -- The website's own-row update policy: the member's own login, and a captain or admin role
-  -- only when that login is a club admin.
-  SELECT m.role::text INTO v_role FROM public.club_members m
-   WHERE m.id = p_member_id AND m.club_id = p_club_id AND m.user_id = p_account_user_id FOR UPDATE;
-  IF NOT FOUND OR NOT (public.is_club_admin(p_account_user_id, p_club_id) OR v_role NOT IN ('admin', 'captain')) THEN
-    RAISE EXCEPTION 'These details cannot be changed here' USING ERRCODE = '42501';
-  END IF;
-
-  PERFORM set_config('request.jwt.claim.sub', p_account_user_id::text, true);
-  PERFORM set_config('request.jwt.claims',
-    jsonb_build_object('sub', p_account_user_id, 'role', 'authenticated')::text, true);
-
-  -- Runs under every existing club_members guard trigger as the member himself.
-  UPDATE public.club_members m
-     SET name = COALESCE(v_name, m.name),
-         phone = COALESCE(v_phone, m.phone),
-         gender = COALESCE(p_gender, m.gender)
-   WHERE m.id = p_member_id AND m.club_id = p_club_id AND m.user_id = p_account_user_id;
-
-  PERFORM set_config('request.jwt.claim.sub', COALESCE(v_prev_sub, ''), true);
-  PERFORM set_config('request.jwt.claims', COALESCE(v_prev_claims, ''), true);
-
-  RETURN public.mobile_player_profile_completion(p_sync_secret, p_account_user_id, p_club_id, p_member_id);
-END;
-$function$;
-
--- 7. Date of birth through member_birth_date_set. Fills a missing date only (p_replace = false).
+-- 6. Date of birth through member_birth_date_set. Fills a missing date only (p_replace = false).
 CREATE FUNCTION public.mobile_player_birth_date_set(
   p_sync_secret text, p_account_user_id uuid, p_club_id uuid, p_member_id uuid,
   p_target_member_id uuid, p_date_of_birth date)
@@ -508,8 +451,6 @@ REVOKE ALL ON FUNCTION public.mobile_player_league_interest_set(text, uuid, uuid
 GRANT EXECUTE ON FUNCTION public.mobile_player_league_interest_set(text, uuid, uuid, uuid, uuid, boolean) TO anon, service_role;
 REVOKE ALL ON FUNCTION public.mobile_player_profile_completion(text, uuid, uuid, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mobile_player_profile_completion(text, uuid, uuid, uuid) TO anon, service_role;
-REVOKE ALL ON FUNCTION public.mobile_player_profile_completion_save(text, uuid, uuid, uuid, text, text, text) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.mobile_player_profile_completion_save(text, uuid, uuid, uuid, text, text, text) TO anon, service_role;
 REVOKE ALL ON FUNCTION public.mobile_player_birth_date_set(text, uuid, uuid, uuid, uuid, date) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mobile_player_birth_date_set(text, uuid, uuid, uuid, uuid, date) TO anon, service_role;
 

@@ -13,7 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Banknote, X } from "lucide-react";
 
 const DISMISS_KEY = "sh.debit.prompt.dismissedUntil";
-type Fee = { amount: number | null; fee_label: string | null; paid_by_member_id?: string | null; invoice_issued_at?: string | null; invoice_due_date?: string | null; invoice_renewal_date?: string | null };
+type Fee = { id: string; fee_label: string | null; paid_by_member_id?: string | null; invoice_due_date?: string | null };
+type Entry = { fee_payment_id: string; debit: number | null; credit: number | null };
 
 /**
  * Shows the "Switch to a monthly debit order" prompt only when:
@@ -63,7 +64,7 @@ export default function DebitOrderPromptCard({ clubMemberId, notice = false }: {
           .eq("club_id", clubId).eq("debit_order_eligible", true),
         fromExt("national_body_fees").select("body_name, abbreviation")
           .eq("club_id", clubId).eq("debit_order_eligible", true),
-        supabase.from("club_member_fee_payments").select("amount, fee_label, paid_by_member_id, invoice_issued_at, invoice_due_date, invoice_renewal_date")
+        supabase.from("club_member_fee_payments").select("id, fee_label, paid_by_member_id, invoice_due_date")
           .eq("club_member_id", clubMemberId!).eq("paid", false)
           // What the club itself pays to the associations is not the member's.
           .not("fee_type", "in", "(club_payable_assoc,club_payable_national)"),
@@ -91,17 +92,22 @@ export default function DebitOrderPromptCard({ clubMemberId, notice = false }: {
         if (r.abbreviation) labels.add(String(r.abbreviation).toLowerCase());
       });
 
-      // Only this member's own fees that are due count, as on Account. One that is due later, or that
-      // somebody else pays, is taken off the balance too: what is left then can be a bar tab.
-      const later = (day?: string | null) => !!day && day.slice(0, 10) > todayJohannesburg();
+      // What the books hold for each fee, as on Account. An invoice that isn't sent yet can be in them or not.
+      const fees = (feesRes.data || []) as Fee[];
+      const { data: entries, error } = await fromExt("club_journal_entries").select("fee_payment_id, debit, credit")
+        .eq("club_member_id", clubMemberId!).eq("club_id", clubId).in("account", ["debtors", "member_credits"])
+        .in("fee_payment_id", fees.map((f) => f.id));
+      if (error) throw error;
+      const booked = (id: string) => ((entries || []) as Entry[]).reduce((sum, e) => e.fee_payment_id === id ? sum + Number(e.debit || 0) - Number(e.credit || 0) : sum, 0);
+
+      // Only this member's own fees that are due count. One that is due later, or that somebody else pays,
+      // is taken off the balance too: what is left then can be a bar tab.
+      const today = todayJohannesburg();
       let outstanding = 0, notNow = 0;
-      for (const f of (feesRes.data || []) as Fee[]) {
-        const amount = Number(f.amount || 0), lbl = String(f.fee_label || "").toLowerCase();
-        if (amount <= 0) continue;
-        if (later(f.invoice_due_date) || (f.paid_by_member_id && f.paid_by_member_id !== clubMemberId)) {
-          // An invoice that is not sent yet is not in the balance before its renewal date.
-          if (f.invoice_issued_at || !later(f.invoice_renewal_date ?? f.invoice_due_date)) notNow += amount;
-        } else if (lbl && [...labels].some((el) => lbl.includes(el))) outstanding += amount;
+      for (const f of fees) {
+        const lbl = String(f.fee_label || "").toLowerCase();
+        if ((f.invoice_due_date || "").slice(0, 10) > today || (f.paid_by_member_id && f.paid_by_member_id !== clubMemberId)) notNow += booked(f.id);
+        else if (lbl && [...labels].some((el) => lbl.includes(el))) outstanding += booked(f.id);
       }
 
       // Gate 3: fees must actually have been raised and be due.

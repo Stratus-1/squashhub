@@ -5,14 +5,14 @@ import { beforeEach, expect, it, vi } from "vitest";
 import DebitOrderPromptCard from "@/components/DebitOrderPromptCard";
 import { MemberHomeNotices } from "@/components/MemberHomeNotices";
 
-const server = vi.hoisted(() => ({ balance: null as object | null, fees: [] as object[] }));
+const server = vi.hoisted(() => ({ balance: null as object | null, fees: [] as object[], books: [] as object[] }));
 vi.mock("@/integrations/supabase/client", () => {
   const rows: Record<string, unknown> = {
     club_members: { club_id: "club" }, clubs: { payment_gateway: "payfast", payment_gateways: ["payfast"] }, club_recurring_settings: null,
     member_fee_categories: [{ name: "Full member" }],
   };
   const from = (table: string) => {
-    const query: any = { then: (done: any) => Promise.resolve({ data: table === "club_member_fee_payments" ? server.fees : rows[table] ?? [], error: null }).then(done) };
+    const query: any = { then: (done: any) => Promise.resolve({ data: table === "club_member_fee_payments" ? server.fees : table === "club_journal_entries" ? server.books : rows[table] ?? [], error: null }).then(done) };
     for (const step of ["select", "eq", "not", "in", "limit", "maybeSingle"]) query[step] = () => query;
     return query;
   };
@@ -43,22 +43,25 @@ it("is one notice, put away for 30 days with one tap, and can come back after th
   later.mockRestore();
 });
 
-const year = "2999-01-01", sent = "2020-01-01T00:00:00Z", fee = { amount: 650, fee_label: "Full member" };
+const later = "2999-01-01", past = "2020-01-01";
+/** A fee, and what the books hold for it. */
+const fee = (id: string, booked = 650, more = {}) => ({ id, booked, fee_label: "Full member", ...more });
 it.each([
-  ["what is owed", 650, [fee], "R650.00. Pay it all, or monthly."],
-  ["only the part that the account doesn't cover", 150, [fee], "R150.00. Pay it all, or monthly."],
-  ["never more than the fees, when there is a bar tab too", 780, [fee], "R650.00. Pay it all, or monthly."],
-  ["nothing when the account covers the fee", -340, [fee], null],
-  ["nothing when the amount is unknown", null, [fee], null],
-  ["nothing before the fee is due, also with a bar tab", 750, [{ ...fee, invoice_issued_at: sent, invoice_due_date: year }], null],
-  ["nothing for a bar tab while next year's invoice is not sent yet", 100, [{ ...fee, invoice_due_date: year }], null],
-  ["nothing when somebody else pays the fee", 650, [{ ...fee, paid_by_member_id: "parent" }], null],
-  ["what is due now, without what is due later", 1300, [fee, { ...fee, invoice_issued_at: sent, invoice_due_date: year }], "R650.00. Pay it all, or monthly."],
-  ["what is due now, when next year's invoice is not sent yet", 650, [fee, { ...fee, invoice_due_date: year }], "R650.00. Pay it all, or monthly."],
+  ["what is owed", 650, [fee("a")], "R650.00. Pay it all, or monthly."],
+  ["only the part that the account doesn't cover", 150, [fee("a")], "R150.00. Pay it all, or monthly."],
+  ["never more than the fees, when there is a bar tab too", 780, [fee("a")], "R650.00. Pay it all, or monthly."],
+  ["nothing when the account covers the fee", -340, [fee("a")], null],
+  ["nothing when the amount is unknown", null, [fee("a")], null],
+  ["nothing before the fee is due, also with a bar tab", 750, [fee("a", 650, { invoice_due_date: later })], null],
+  ["nothing for a bar tab while an invoice isn't in the books", 100, [fee("a", 0, { invoice_due_date: later }), fee("b", 0, { invoice_due_date: past })], null],
+  ["nothing when somebody else pays the fee", 750, [fee("a", 650, { paid_by_member_id: "parent" })], null],
+  ["what is due now, without what is due later", 1300, [fee("a"), fee("b", 650, { invoice_due_date: later })], "R650.00. Pay it all, or monthly."],
+  ["what is due now, when next year's invoice isn't in the books", 650, [fee("a"), fee("b", 0, { invoice_due_date: later })], "R650.00. Pay it all, or monthly."],
 ])("asks for %s", async (_, currentOwing, fees, text) => {
   // The server allows for relatives' fees too: that must not hide this member's own.
   server.balance = currentOwing === null ? null : { currentOwing, planAllowedDebt: 650 };
   server.fees = fees;
+  server.books = fees.map((f) => ({ fee_payment_id: f.id, debit: f.booked, credit: 0 }));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><MemoryRouter><MemberHomeNotices memberId="me"><DebitOrderPromptCard notice clubMemberId="me" /></MemberHomeNotices></MemoryRouter></QueryClientProvider>);
   await waitFor(() => expect(client.getQueryState(["debit-prompt", "me"])?.fetchStatus).toBe("idle"));

@@ -7699,3 +7699,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Test: `nix shell nixpkgs#postgresql -c bash supabase/tests/mobile-booking-tournament-titles/run.sh`; the fixture now uses the real column names and the live row-payload text. Live: a real Uitsig tournament booking returns all three labels; the same row with another club id, a fabricated booking id or a malformed link returns null labels; an ordinary booking returns null labels; wrong secret still `42501`.
 - Lesson: isolated database fixtures must copy real column names from the live schema; a stand-in table that invents columns proves nothing about apply.
 - Not verified: the GCP/Firebase `/api/mobile/player/home` relay (source not in this repository) and Android rendering.
+
+### 29 Dec 2026 — PR #61: monthly card payment date window
+- Reviewed and merged PR #61 into `riverside-ui` (merge commit `c746d7fc65b328fe09cbf416da1a033faa6a99ca`). Its scope is the setup window, the shared date helper and tests only: December no longer rolls a month too far, the next date is not the setup day, PayFast starts with today's UTC charge day, short months use their last day, and Stitch stays on day 1. Existing mandates and all server/database behaviour stay unchanged.
+- The `main` change was isolated rather than copying the branch files wholesale: the branch predated `membershipPaidInFull`, so the current paid-in-full rule, its UI and its tests were preserved. PR #62 (the new Account page) is not included.
+- Checks: 64 related payment tests and 29 assistant tests passed; the 15 recurring-payment tests also passed under both UTC and Africa/Johannesburg; `git diff --check`, platform build and the basic security scan passed. No real payment or mandate was created.

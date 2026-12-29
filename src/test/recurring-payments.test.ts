@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_RECURRING_SETTINGS, allowedPeriods, arrearsOfferOpen, clubRecurringAvailable,
-  hasMonthlyMembershipFee, monthlyInstalment, planChargeExtra, recurringGatewayFor, supportsRecurring,
+  hasMonthlyMembershipFee, monthlyInstalment, nextDebitDate, planChargeExtra, recurringGatewayFor, supportsRecurring,
 } from "@/lib/recurring-payments";
 
 const s = { ...DEFAULT_RECURRING_SETTINGS("c"), allowed_months: [3, 6, 12], arrears_enabled: true,
@@ -46,4 +46,13 @@ describe("recurring payments", () => {
     expect(planChargeExtra({ total_amount: 1000, monthly_extra: 333.34, amount_collected: 0 }, 100)).toBe(100);
     expect(planChargeExtra({ total_amount: 1000, monthly_extra: 333.34, amount_collected: 0 }, 0)).toBe(0);
   });
+});
+
+it("names the next day the card is charged, also from December into January", () => {
+  const next = (day: number, today: Date) => nextDebitDate(day, today).toDateString();
+  expect(next(1, new Date(2026, 11, 29, 17))).toBe("Fri Jan 01 2027");
+  expect(next(29, new Date(2026, 11, 29, 17))).toBe("Fri Jan 29 2027");
+  expect(next(31, new Date(2026, 11, 29, 17))).toBe("Thu Dec 31 2026");
+  expect(next(30, new Date(2027, 0, 31))).toBe("Sun Feb 28 2027");
+  expect(next(31, new Date(2027, 3, 10))).toBe("Fri Apr 30 2027");
 });

@@ -116,3 +116,10 @@ export function useClubRecurringSettings(clubId?: string | null) {
     },
   });
 }
+
+/** The next time the card is charged on this day of the month. Never today, because the first payment is taken today; a short month uses its last day. */
+export function nextDebitDate(day: number, today = new Date()): Date {
+  const inMonth = (month: number) => new Date(today.getFullYear(), month, Math.min(day, new Date(today.getFullYear(), month + 1, 0).getDate()));
+  const thisMonth = inMonth(today.getMonth());
+  return thisMonth > today ? thisMonth : inMonth(today.getMonth() + 1);
+}

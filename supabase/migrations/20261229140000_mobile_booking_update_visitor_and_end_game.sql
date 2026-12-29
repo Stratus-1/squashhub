@@ -189,4 +189,4 @@ END;
 $function$;
 
 REVOKE ALL ON FUNCTION public.mobile_player_end_booking_game(text, uuid, uuid, uuid, uuid, boolean) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.mobile_player_end_booking_game(text, uuid, uuid, uuid, uuid, boolean) TO service_role;
+GRANT EXECUTE ON FUNCTION public.mobile_player_end_booking_game(text, uuid, uuid, uuid, uuid, boolean) TO anon, service_role;

@@ -7567,5 +7567,5 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 
 ## 29 Dec 2026 — Player app: visitor on booking change, End game wrapper (source only)
 - `mobile_booking_update` gains `p_guest_name` (old 12-argument function dropped to avoid an ambiguous overload; same grants). Visitor rules stay with `mobile_booking_assert_ready`; fixture-label names are never changed; NULL keeps older callers' behaviour.
-- `mobile_player_end_booking_game` (service_role only) calls the existing `end_booking_game` as the member's own login via transaction-local JWT claims; no second writer, no fee input.
+- `mobile_player_end_booking_game` (execute: `anon` + `service_role` only, matching the publishable-key Firebase Player API bridge; `PUBLIC`/`authenticated` revoked) calls the existing `end_booking_game` as the member's own login via transaction-local JWT claims; no second writer, no fee input. The internal secret, active selected-club member/account ownership and booking club/player checks remain unchanged.
 - Not applied, not tested, not deployed or published; generated types refresh on apply. Daniel handover held for the consolidated batch.

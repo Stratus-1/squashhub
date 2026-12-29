@@ -7661,3 +7661,8 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - `mobile_booking_update` is now the 13-argument form only (`p_guest_name` defaults to NULL, so 12-argument callers still resolve). `end_booking_game` changed by one line: a stored `split` settles as shared.
 - New bridge RPCs are granted to `anon` + `service_role` only and check the internal secret; helpers (`mobile_player_question_scope`, `mobile_player_league_week_start`, `mobile_player_home_payload_notices_base`) are `service_role` only.
 - Not exercised with real calls: the internal secret is not available to the sandbox. The Firebase Player API must test each RPC after its deploy.
+
+### 2026-12-29 — PR 58: bottom bar floated on Account, Bar and More in the installed iPhone app
+- Cause: only Home and Courts let the page itself scroll; other member pages scrolled inside `#root` under the installed-app rule, which an iPhone shortens by the height of the clock.
+- Fix: three style rules in `src/index.css` extend the existing "page scrolls" rule to `.member-page`; Bar's Buy / My Tab tabs stay in view. Staff and administrator pages unchanged.
+- Checked at phone size with the installed-app rule forced on: Account, More and Settings scroll as the page with the bar at the bottom; Club Admin keeps the old behaviour. Not checked on a real installed iPhone.

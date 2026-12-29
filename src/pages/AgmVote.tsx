@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { useAskFirst } from "@/components/AskFirst";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Loader2, Lock, CheckCircle2 } from "lucide-react";
 
@@ -22,6 +23,7 @@ const fmt = (d?: string) =>
   d ? new Date(d).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", dateStyle: "full", timeStyle: "short" }) : "";
 
 export default function AgmVote() {
+  const [ask, askWindow] = useAskFirst();
   const { token = "" } = useParams();
   const [ballot, setBallot] = useState<Ballot | null>(null);
   const [declared, setDeclared] = useState(false);
@@ -46,7 +48,7 @@ export default function AgmVote() {
       setError(`Please choose (or abstain) for: ${missing.map((m) => m.title).join(", ")}`);
       return;
     }
-    if (!confirm("Submit your ballot? Votes cannot be changed afterwards.")) return;
+    if (!await ask({ title: "Submit your ballot?", text: "Votes cannot be changed afterwards.", yes: "Submit" })) return;
     setBusy(true);
     const payload: Record<string, string[] | null> = {};
     for (const [k, v] of Object.entries(choices)) payload[k] = v.includes("abstain") ? null : v;
@@ -162,6 +164,7 @@ export default function AgmVote() {
             {busy && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}Submit my ballot
           </Button>
           {ballot.preview && <p className="text-xs text-muted-foreground text-center">Test preview — submitting is switched off and no vote is recorded.</p>}
+          {askWindow}
         </>
       )}
     </>,

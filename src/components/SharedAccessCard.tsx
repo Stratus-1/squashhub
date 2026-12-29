@@ -2,6 +2,7 @@ import { useMemberFrame } from "@/lib/member-frame";
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { useAskFirst } from "@/components/AskFirst";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -32,6 +33,7 @@ type Delegation = {
 };
 
 export function SharedAccessCard({ clubMemberId, clubId, memberName }: Props) {
+  const [ask, askWindow] = useAskFirst();
   const qc = useQueryClient();
   const [grantOpen, setGrantOpen] = useState(false);
   const [memberNo, setMemberNo] = useState("");
@@ -202,8 +204,8 @@ export function SharedAccessCard({ clubMemberId, clubId, memberName }: Props) {
                           </Badge>
                         </div>
                         <Button size="sm" variant="ghost" className="h-7 px-2 text-destructive hover:text-destructive" disabled={revokeMutation.isPending}
-                          onClick={() => {
-                            if (confirm("Revoke this person's access?")) revokeMutation.mutate(d.id);
+                          onClick={async () => {
+                            if (await ask({ title: "Remove this person's access?", yes: "Remove access" })) revokeMutation.mutate(d.id);
                           }}>
                           {memberPage ? "Remove" : <Trash2 className="w-3 h-3" />}
                         </Button>
@@ -278,6 +280,7 @@ export function SharedAccessCard({ clubMemberId, clubId, memberName }: Props) {
           </div>
         </DialogContent>
       </Dialog>
+      {askWindow}
     </motion.div>
   );
 }

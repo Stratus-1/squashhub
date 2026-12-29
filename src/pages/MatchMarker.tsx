@@ -22,6 +22,7 @@ import {
 } from "@/hooks/use-champ-marker-lock";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { useAskFirst } from "@/components/AskFirst";
 import { useMemberContext } from "@/contexts/MemberContext";
 import { effectiveTournamentSettings, applyPlayoffSettings } from "@/lib/tournaments/effective-settings";
 import { isPlayoffGame } from "@/lib/tournaments/round-plan";
@@ -74,6 +75,7 @@ function serializeLiveScores(games: GameScore[], current?: { a: number; b: numbe
 }
 
 export default function MatchMarker() {
+  const [ask, askWindow] = useAskFirst();
   const [searchParams] = useSearchParams();
   const linkSource = searchParams.get("source");
   const linkMatchId = searchParams.get("matchId");
@@ -136,6 +138,8 @@ export default function MatchMarker() {
     if (id) supabase.functions.invoke("reflow-freed-court", { body: { tournament_match_id: id } }).catch(() => {});
     setTimeout(() => navigate("/tournaments"), 900);
   });
+  const offlineMatch = useRef<string>();
+  offlineMatch.current = offline.session?.matchId;
   const offlineMatchRef = useRef<string | null>(null);
   const { data: offlineFlag, isLoading: offlineFlagLoading } = useClubBetaFeature(
     tournamentMatchId ? (config?.clubId ?? md?.clubId) : undefined,
@@ -1044,8 +1048,9 @@ export default function MatchMarker() {
           {scoreMode === "offline" && (
             <OfflineScoringBanner status={offline.status} attention={offline.attention} onRetry={offline.retry}
               onHandOver={async () => {
-                if (!window.confirm("Hand over this match? All scores are sent and kept. Another phone can then open the match and carry on marking.")) return;
+                if (!await ask({ title: "Hand over this match?", text: "All scores are sent and kept. Another phone can then open the match and carry on marking.", yes: "Hand over" })) return;
                 const id = offline.session?.matchId;
+                if (offlineMatch.current !== id) return; // another match opened behind the question
                 await offline.release();
                 toast.success("Match handed over", { description: "Another phone can now open this match and carry on." });
                 if (id) navigate(`/tournament-live/${id}`, { replace: true });
@@ -1138,6 +1143,7 @@ export default function MatchMarker() {
         </AlertDialogContent>
       </AlertDialog>
 
+      {askWindow}
       <BackToDashboard />
     </div>
   );

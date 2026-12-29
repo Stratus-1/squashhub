@@ -7721,3 +7721,7 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Cause: the member Home opened the steps whenever the member number was empty; at a club with "Allocate to existing members onboarding who don't have a number yet" off, the steps never give an existing member a number, so they never stopped (five signed-in people live: Uitsig staff and one member, Hermanus, Northern Squash Association).
 - Fix: `Dashboard.tsx` opens the steps for a missing number only where that club setting is on; an unfinished own application still opens them everywhere. No database change.
 - Consequence: at a club with the setting off, a member added or imported without a number no longer gets the steps at all (same as members imported with a number).
+
+### 29 Dec 2026 — "Are you sure?" on member pages is a window in the club's colours (PR #64)
+- `useAskFirst` (`src/components/AskFirst.tsx`) replaces the browser's own box on member pages (shared access, monthly card payment and its outstanding-balance part, family package, saved GoBook/NSA login, match hand-over, AGM ballot); administrator pages keep the browser's box. Same questions, same action after yes; no server change.
+- Match hand-over re-checks that the same match is still open after the answer, because a window does not freeze the page behind it.

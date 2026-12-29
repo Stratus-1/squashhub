@@ -117,11 +117,11 @@ export function useClubRecurringSettings(clubId?: string | null) {
   });
 }
 
-/** The next time the card is charged on this day of the month. Never today, because the first payment is taken today; a short month uses its last day. */
+/** The next time the card is charged on this day of the month, with today in UTC, as the server counts. Never today, because the first payment is taken today; a short month uses its last day. */
 export function nextDebitDate(day: number, today = new Date()): Date {
-  const inMonth = (month: number) => new Date(today.getFullYear(), month, Math.min(day, new Date(today.getFullYear(), month + 1, 0).getDate()));
-  const thisMonth = inMonth(today.getMonth());
-  return thisMonth > today ? thisMonth : inMonth(today.getMonth() + 1);
+  const year = today.getUTCFullYear(), month = today.getUTCMonth();
+  const inMonth = (m: number) => new Date(year, m, Math.min(day, new Date(year, m + 1, 0).getDate()));
+  return inMonth(month) > new Date(year, month, today.getUTCDate()) ? inMonth(month) : inMonth(month + 1);
 }
 
 /**

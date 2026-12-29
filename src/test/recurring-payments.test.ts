@@ -57,6 +57,11 @@ it("names the next day the card is charged, also from December into January", ()
   expect(next(31, new Date(2027, 3, 10))).toBe("Fri Apr 30 2027");
 });
 
+it("counts the days as the server does, also just after midnight in South Africa", () => {
+  expect(nextDebitDate(1, new Date("2026-12-31T22:30:00Z")).toDateString()).toBe("Fri Jan 01 2027");
+  expect(nextDebitDate(31, new Date("2026-12-31T22:30:00Z")).toDateString()).toBe("Sun Jan 31 2027");
+});
+
 it("starts with a charge day that leaves a month between the first two payments, on every day of the year", () => {
   for (let day = 0; day < 731; day++) {
     const today = new Date(2027, 0, 1 + day, 12);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterAccountTransactions, isMoneyAccount, MONEY_ACCOUNTS } from "./account-transactions";
+import { filterAccountTransactions, isMoneyAccount, MONEY_ACCOUNTS, reconciliationRefs } from "./account-transactions";
 import { presetPeriod } from "@/components/club-admin/finance/PeriodPicker";
 
 type Row = { id: string; account: string; created_at: string; journal_ref: string | null };
@@ -38,6 +38,18 @@ describe("Transactions by Account", () => {
     expect(MONEY_ACCOUNTS).toEqual(["bank", "bank_current", "cash"]);
     expect(isMoneyAccount("bank_current")).toBe(true);
     expect(isMoneyAccount("debtors")).toBe(false);
+  });
+
+  it("select all targets only the visible unreconciled journals", () => {
+    const visible = filterAccountTransactions(rows, {
+      account: "bank_current",
+      from: "2026-11-01",
+      to: "2026-11-30",
+      reconciledRefs: new Set(["r-1"]),
+      showReconciled: false,
+    });
+    expect(visible.map((row) => row.id)).toEqual(["2"]);
+    expect(reconciliationRefs(visible)).toEqual(["r-2"]);
   });
 });
 

@@ -7931,3 +7931,8 @@ Merges into riverside-ui: #77 294ade7f9e70, #78 aa4d8ebbd32a, #79 39359296fc1a, 
 ## 2026-12-30 — Bank transactions: contra account moved next to REC
 - In "Transactions by Account" on a money account, the Contra account column now sits directly after the REC tick and before the Description, so the Treasurer can check an allocation without looking across the page.
 - The REC tick, the pencil editor and the debit/credit columns are unchanged; no postings or balances were touched. Verified on the signed-in Riverside Finance screen on desktop and a phone-sized viewport. Preview only, not published.
+
+## 2026-12-30 — Reviewed bulk reconciliation and unreconciliation
+- Finance → Transactions by Account now offers **Select all** on both money-account tabs. Not reconciled selections require a review and **Confirm & reconcile all**; Reconciled selections require a review and **Confirm & unreconcile all** before returning to Not reconciled.
+- The review lists every selected row with its date, contra account and amount. No reconciliation request is sent before confirmation; amounts, dates, contra accounts and individual REC behaviour are unchanged. Batch calls use the existing `admin_set_journal_reconciliation` authority once per unique journal reference, so multiple bank lines in one journal are not updated repeatedly.
+- Verification: six focused account-transaction tests pass; build OK. Signed-in Riverside desktop and phone checks passed for review, reconcile, unreconcile, tab movement and phone layout using mocked reconciliation writes and reads. No live reconciliation records or postings were changed. Preview only, not published.

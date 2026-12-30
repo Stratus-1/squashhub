@@ -56,7 +56,7 @@ import { JournalEntryDialog } from "./finance/JournalEntryDialog";
 import { LedgerReportDialog, type LedgerReportRequest } from "./finance/LedgerReportDialog";
 import { PeriodPicker, ALL_DATES, type Period } from "./finance/PeriodPicker";
 import { buildContraAccountKeys, CUSTOM_PREFIX, type LedgerAccountMeta } from "@/lib/finance/ledger-report";
-import { MONEY_ACCOUNTS, isMoneyAccount as moneyAccountOf, filterAccountTransactions } from "@/lib/finance/account-transactions";
+import { MONEY_ACCOUNTS, isMoneyAccount as moneyAccountOf, filterAccountTransactions, reconciliationRefs } from "@/lib/finance/account-transactions";
 import { CreditTransfersPanel } from "./finance/CreditTransfersPanel";
 import { mergeLedgerAudit, applyAuditView, AUDIT_VIEWS, countable, isDeleted, auditLabel, type AuditView, type AuditedEntry, type LedgerAuditRow } from "@/lib/finance/ledger-audit";
 
@@ -198,6 +198,8 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
   const [reclassAccount, setReclassAccount] = useState("");
   const [reclassNote, setReclassNote] = useState("");
   const [reclassBusy, setReclassBusy] = useState(false);
+  const [reconcileSelection, setReconcileSelection] = useState<{ entries: any[]; reconciled: boolean } | null>(null);
+  const [reconcileBusy, setReconcileBusy] = useState(false);
   const [txCardMethod, setTxCardMethod] = useState<CardMethod>("card_local");
   const gatewayPct = gatewayFeePercent(club, txCardMethod);
   const GATEWAY_FEE_RATE = gatewayPct / 100;
@@ -882,6 +884,41 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
     }
   };
 
+  /* Select all is only a reviewed batch over the currently filtered reconciliation tab. */
+  const confirmReconcileSelection = async () => {
+    if (!canChange) return toast.error("Financial access is view-only");
+    const selection = reconcileSelection;
+    const refs = reconciliationRefs(selection?.entries || []);
+    if (!selection || !refs.length) return toast.error("No transactions selected");
+    if (selection.entries.some((entry) => !String(entry.journal_ref || "").trim())) {
+      return toast.error("Some selected transactions have no journal reference and cannot be changed in a batch");
+    }
+    setReconcileBusy(true);
+    let completed = 0;
+    const action = selection.reconciled ? "reconciled" : "unreconciled";
+    try {
+      for (const journalRef of refs) {
+        const { error } = await rpcExt("admin_set_journal_reconciliation", {
+          _journal_ref: journalRef,
+          _reconciled: selection.reconciled,
+          _note: null,
+        });
+        if (error) throw error;
+        completed += 1;
+      }
+      const selectedCount = selection.entries.length;
+      toast.success(`${selectedCount} transaction${selectedCount === 1 ? "" : "s"} marked ${action}`);
+      setReconcileSelection(null);
+    } catch (err: any) {
+      toast.error(completed > 0
+        ? `Some selected transactions were marked ${action}. Please review the remaining entries.`
+        : err.message || `Could not mark the selected transactions ${action}`);
+    } finally {
+      setReconcileBusy(false);
+      queryClient.invalidateQueries({ queryKey: ["club-journal-entries", clubId, "reconciliations"] });
+    }
+  };
+
   /* Audit flag under a row: who deleted / reversed / edited it and when */
   const AuditNote = ({ entry }: { entry: AuditedEntry }) => {
     const a = entry.audit;
@@ -1148,6 +1185,50 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
       </Dialog>
 
 
+
+      {/* Treasurer: review every selected transaction before a batch reconciliation change */}
+      <Dialog open={reconcileSelection !== null} onOpenChange={(open) => { if (!open && !reconcileBusy) setReconcileSelection(null); }}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{reconcileSelection?.reconciled ? "Reconcile selected transactions?" : "Unreconcile selected transactions?"}</DialogTitle>
+            <DialogDescription>
+              {reconcileSelection && (
+                <>All <strong>{reconcileSelection.entries.length}</strong> transactions currently shown are selected. Review the list below before marking every one as {reconcileSelection.reconciled ? "reconciled" : "unreconciled"}.</>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          {reconcileSelection && (
+            <>
+              <p className="text-xs text-muted-foreground">
+                They will move to the <strong>{reconcileSelection.reconciled ? "Reconciled" : "Not reconciled"}</strong> tab. Amounts, dates and contra accounts will not change.
+              </p>
+              <div className="max-h-[45vh] overflow-y-auto rounded-md border divide-y" data-testid="reconciliation-selection-list">
+                {reconcileSelection.entries.map((entry: any) => {
+                  const contraKeys = contraAccountKeysByEntry.get(String(entry.id)) || [];
+                  const amount = Number(entry.debit || 0) || Number(entry.credit || 0);
+                  return (
+                    <div key={entry.id} className="flex items-start justify-between gap-3 px-3 py-2 text-xs" data-testid="reconciliation-selection-row">
+                      <div className="min-w-0">
+                        <p className="font-medium break-words">{entry.description || "No description"}</p>
+                        <p className="text-[10px] text-muted-foreground">
+                          {format(new Date(entry.created_at), "dd MMM yyyy HH:mm")} · {contraKeys.length > 0 ? contraKeys.map(getAccountLabel).join(", ") : "No contra account"}
+                        </p>
+                      </div>
+                      <span className="shrink-0 tabular-nums">{money(amount)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+          <DialogFooter>
+            <Button variant="outline" size="sm" disabled={reconcileBusy} onClick={() => setReconcileSelection(null)}>Cancel</Button>
+            <Button size="sm" disabled={reconcileBusy || !reconcileSelection?.entries.length} onClick={() => { void confirmReconcileSelection(); }}>
+              {reconcileBusy ? "Saving…" : reconcileSelection?.reconciled ? "Confirm & reconcile all" : "Confirm & unreconcile all"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {!statementOnly && <FinanceHub
         readOnly={!canChange}
@@ -1453,6 +1534,17 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
                     {label}
                   </Button>
                 ))}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  disabled={!canChange || filteredEntries.length === 0 || reconcileBusy}
+                  onClick={() => setReconcileSelection({ entries: filteredEntries, reconciled: reconTab === "not_reconciled" })}
+                  title={`Select all ${filteredEntries.length} transactions shown to ${reconTab === "not_reconciled" ? "reconcile" : "unreconcile"}`}
+                >
+                  Select all
+                </Button>
                 <span className="text-[10px] text-muted-foreground">
                   {reconTab === "not_reconciled"
                     ? "Waiting for the Treasurer to check"

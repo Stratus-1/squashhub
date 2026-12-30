@@ -43,3 +43,8 @@ export function filterAccountTransactions<T extends { account: string; created_a
     return true;
   });
 }
+
+/** Journal refs to reconcile after the Treasurer reviews a selected batch. */
+export function reconciliationRefs(entries: Array<{ journal_ref?: string | null }>): string[] {
+  return [...new Set(entries.map((entry) => String(entry.journal_ref || "").trim()).filter(Boolean))];
+}

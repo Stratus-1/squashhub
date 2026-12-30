@@ -958,3 +958,5 @@
 
 - [x] Mwansa booked at CSIR while owing R2,650 (30 Dec 2026): he holds the per-member "Free court lights" override, and the booking balance rule lets free-lights members book at zero or negative balances. His unpaid R2,650 is the 2027 renewal invoice, due 31 January 2027.
 - [x] Court QR low-credit block (Willem, 30 Dec 2026): Book and free-slot buttons now disable when the shared balance gate refuses; the server writer already enforced it. Free-lights and no-minimum members remain able to book. 47 focused tests and a stubbed browser check pass; no real booking, preview only.
+
+- [x] Finance bulk reconciliation (Willem, 30 Dec 2026): Select all on both Not reconciled and Reconciled now opens a full review and requires confirmation before reconciling or unreconciling the visible batch. Six focused tests, build and signed-in desktop/phone checks with mocked writes pass; live records untouched, preview only.

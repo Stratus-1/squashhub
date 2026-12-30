@@ -936,3 +936,4 @@
 - [x] Challenge court booking (Willem approved 30 Dec 2026): migration 0830 / ledger 837 books only the accepted challenge's saved court/date/time in the challenger's name under his own limits and light fees; acceptance and booking roll back together. Isolated suite and 26 focused tests pass; no real member acceptance exercised, not published.
 - [x] Scoring start PAR 15 best of 5 (Willem confirmed 30 Dec 2026): hand-set matches keep PR #79's defaults; league and tournament games keep their own rules.
 - [x] Move of a started game (Willem confirmed 30 Dec 2026): keep current behaviour; PR #80's limit stays switched off (`LIMIT_STARTED_MOVES`).
+- [x] Repeated Tournament link & QR after Finalise entries (30 Dec 2026): continue directly to Generate draw; keep early QR independent and completed-stage revisits read-only. Nine tests and signed-in preview navigation pass; not published.

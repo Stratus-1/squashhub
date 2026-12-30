@@ -222,7 +222,7 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
         <Card><CardContent className="space-y-2 p-4">
           <p className="text-xs text-muted-foreground">The tournament link is created with the tournament — every draw, reminder and entry email carries this same link. Print the QR for the venue.</p>
           <MatchDayAccessCard kind="tournament" competitionId={tournamentId} competitionName={h.name} />
-          {cur >= lifecycleIndex("finalise") && <Button disabled={h.stage === "finalise" && (prereqs.length > 0 || blockersFor(h, "finalise").length > 0)} onClick={() => { if (h.stage === "finalise") { if (payWarn && !confirm(`${payWarn}. Continue anyway?`)) return; advance("finalise", "generate"); } setQrOpen(false); setView(null); }}>Continue to {cur <= lifecycleIndex("generate") ? "Generate draw & fixtures" : "current stage"}<ChevronRight className="ml-1 h-4 w-4" /></Button>}
+          <Button onClick={() => { setQrOpen(false); setView(null); }}>Back to current stage<ChevronRight className="ml-1 h-4 w-4" /></Button>
         </CardContent></Card>
       )}
 
@@ -298,7 +298,7 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
                 {payWarn && <p className="text-destructive">{payWarn} — this doesn't block the draw because entries are confirmed without payment.</p>}
                 {why.length
                   ? <><Button disabled><Lock className="mr-1 h-4 w-4" />Generate draw & fixtures</Button><Button variant="outline" className="ml-2" onClick={() => onEditSetup("Guide")}>Review / Finalise Structure & Format</Button><p className="text-destructive">Blocked because: {why.join(" · ")}. Decide {why.length === 1 ? "it" : "them"} in setup to unlock.</p></>
-                  : <><Button onClick={() => { if (!payWarn || confirm(`${payWarn}. Continue anyway?`)) setQrOpen(true); }}>Continue to Tournament link &amp; QR<ChevronRight className="ml-1 h-4 w-4" /></Button>
+                  : <><Button onClick={() => { if (revisiting) { setView(null); return; } if (!payWarn || confirm(`${payWarn}. Continue anyway?`)) advance("finalise", "generate"); }}>{revisiting ? "Continue to current stage" : "Continue to Generate draw & fixtures"}<ChevronRight className="ml-1 h-4 w-4" /></Button>
                       <Button variant="outline" className="ml-2" onClick={() => onEditSetup("Guide")}>Review / Finalise Structure & Format</Button>
                       <p className="text-muted-foreground">Prerequisites are met. Next you confirm the final format, preview the draw and generate it.</p></>}
               </>;

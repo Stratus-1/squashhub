@@ -116,3 +116,19 @@ it("booking one match leaves the rest of the evening available to tournament pla
   expect(isSlotFreeForMatch("18:30", 30, 13, match, [...holds, booked])).toBe(true);
   expect(isSlotFreeForMatch("18:00", 30, 13, match, [...holds, booked])).toBe(false);
 });
+it("each block shows its own live booking state and why Book now is unavailable", () => {
+  const blocks = [block, { ...block, date: "2027-01-14" }, { ...block, date: "2027-01-15" }];
+  const view = render(<PlayByCourtBlocks blocks={blocks} onChange={vi.fn()} deadline={stage.deadline} courts={[]} minutes={30} onBook={vi.fn()} status={[{ booked: 5, total: 5 }, { booked: 0, total: 5 }, { booked: 2, total: 5 }]} />);
+  expect(screen.getByTestId("court-block-1-state")).toHaveTextContent("Booked — all 5 court slots reserved");
+  expect(screen.getByRole("button", { name: "Book now block 1" })).toBeDisabled();
+  expect(screen.getByTestId("court-block-2-state")).toHaveTextContent("Not booked yet");
+  expect(screen.getByRole("button", { name: "Book now block 2" })).toBeEnabled();
+  expect(screen.getByTestId("court-block-3-state")).toHaveTextContent("Partly booked — 2 of 5 court slots reserved");
+  expect(screen.getByRole("button", { name: "Book now block 3" })).toBeEnabled();
+  // A new, unsaved block is never reported as booked and says what to do first.
+  view.rerender(<PlayByCourtBlocks blocks={blocks} onChange={vi.fn()} deadline={stage.deadline} courts={[]} minutes={30} onBook={vi.fn()} bookingDisabled bookingDisabledReason="You have unsaved changes. Press Save & update fixtures, then Book now." status={[{ booked: 5, total: 5 }, null, null]} />);
+  expect(screen.getByTestId("court-block-2-state")).toHaveTextContent("Not booked yet");
+  expect(screen.getByTestId("court-block-2-state")).toHaveTextContent("You have unsaved changes");
+  expect(screen.getByTestId("court-block-1-state")).not.toHaveTextContent("unsaved");
+  cleanup();
+});

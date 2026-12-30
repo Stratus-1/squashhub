@@ -2,7 +2,7 @@ import { canonicalJson, setupChangedElsewhere, STALE_SETUP_MESSAGE } from "@/lib
 import { refreshedStages, removeCourtBlockFromStages } from "@/lib/smart-builder/schedule-refresh";
 import { PlayByCourtBlocks, type PlayByBlock } from "./PlayByCourtBlocks";
 import { courtSlots } from "@/lib/bookings/court-slots";
-import { bookableSlots, bookPlanSlots, slotsForPlayerBlock } from "@/lib/smart-builder/stage-bookings";
+import { bookableSlots, bookPlanSlots, loadPlanBookings, retirePlanReservations, slotsForPlayerBlock } from "@/lib/smart-builder/stage-bookings";
 import type { SquadRow } from "@/lib/juniors/squads";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
@@ -836,6 +836,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
     const all = bookableSlots(a.planId, stages);
     const result = await bookPlanSlots(clubId, a.planId, a.name?.trim() || "Club Championships", slotsForPlayerBlock(all, block), all);
     setBlockRevision((v) => v + 1);
+    if (result.conflicts.length && !result.booked) return `Nothing was booked: ${result.conflicts.map((c) => c.reason).join("; ")}`;
     return `Booked ${result.booked} court slots for this block.${result.conflicts.length ? ` ${result.conflicts.length} slots could not be booked: ${result.conflicts.map((c) => c.reason).join("; ")}` : ""}`;
   };
   const removeOneBlock = async (stageId: string, index: number) => {
@@ -851,9 +852,15 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
       const next = { ...saved, stages: removeCourtBlockFromStages(saved.stages ?? [], stageId, index) };
       await saveLifecycle(a.createdTournamentId, { ...cur, answers: next });
       serverBaselineRef.current = canonicalJson(next);
-      setSavedAnswersJson(JSON.stringify(next));
+      // Release every unused reservation of this plan that the saved schedule no longer
+      // holds, whatever interval or window it was booked with: nothing stale may remain.
+      if (saved.planId) await retirePlanReservations(clubId, saved.planId, bookableSlots(saved.planId, refreshedStages(next.stages ?? [])));
     }
-    setA((prev) => ({ ...prev, stages: removeCourtBlockFromStages(refreshedStages(prev.stages ?? []), stageId, index) }));
+    // The removal is saved. Keep "unsaved" true only for edits that were already pending.
+    const wasUnsaved = setupUnsaved;
+    const nextLocal = { ...a, stages: removeCourtBlockFromStages(refreshedStages(a.stages ?? []), stageId, index) };
+    setA(nextLocal);
+    if (!wasUnsaved && a.createdTournamentId) setSavedAnswersJson(JSON.stringify(nextLocal));
     setBlockRevision((v) => v + 1);
   };
   useEffect(() => { if (savedAnswersJson === null && serverReady && a.createdTournamentId) setSavedAnswersJson(answersJson); }, [serverReady, a.createdTournamentId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1134,6 +1141,23 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
   const seedFor = (k: string): SeedMethod | null => a.seedingOverrides?.[k] ?? a.seedingOverrides?.[k.split("::")[0]] ?? a.seeding;
   const seedExceptions = units.filter((u) => seedFor(u.key) !== a.seeding);
   const stages = useMemo(() => refreshedStages(a.stages ?? []), [a.stages]);
+  /** Live reservations of this plan, read from Court Bookings: a block is "booked" only when its rows exist. */
+  const planSlots = useMemo(() => (a.planId ? bookableSlots(a.planId, stages) : []), [a.planId, stages]);
+  const planSlotSig = planSlots.filter((x) => x.playerBlock).map((x) => x.externalId).join(",");
+  const [bookingRevision, setBookingRevision] = useState(0);
+  const [reservedKeys, setReservedKeys] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    if (!a.planId || !a.createdTournamentId || !planSlotSig) { setReservedKeys(null); return; }
+    let live = true;
+    loadPlanBookings(clubId, a.planId).then((rows: any[]) => { if (live) setReservedKeys(new Set(rows.map((r) => `${r.external_id}|${r.date}|${r.start_time}|${r.end_time}`))); })
+      .catch(() => { if (live) setReservedKeys(null); });
+    return () => { live = false; };
+  }, [clubId, a.planId, a.createdTournamentId, planSlotSig, blockRevision, bookingRevision]);
+  const blockStatus = (block: PlayByBlock) => {
+    if (!reservedKeys) return null;
+    const mine = slotsForPlayerBlock(planSlots, block);
+    return { total: mine.length, booked: mine.filter((x) => reservedKeys.has(`${x.externalId}|${x.date}|${x.start}|${x.end}`)).length };
+  };
   const setStages = (s: ClubStage[]) => setA({ ...a, stages: refreshedStages(s) });
   /** Play-offs ticked per category on the structure page are the source of truth for play-off stages here. */
   const structurePlayoffs = useMemo(() => plannedPlayoffsByUnit(a.originalStructure as Record<string, any> | undefined), [a.originalStructure]);
@@ -1356,6 +1380,8 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
       {s.mode === "play_by" && <div className="max-w-[220px] space-y-1"><Label>Deadline</Label><Input type="date" aria-label="Play-by deadline" value={s.deadline} onChange={(e) => updStage(s.id, { deadline: e.target.value })} /></div>}
       {s.mode === "play_by" && !usesGoBook && <PlayByCourtBlocks blocks={s.courtBlocks} deadline={s.deadline} courts={clubCourts} minutes={s.courtBlockMinutes ?? slotCfg.step} normalMinutes={slotCfg.step} normalSlots={normalCourtSlots}
         onBook={(i) => bookOneBlock(s.id, i)} onRemove={(i) => removeOneBlock(s.id, i)} bookingDisabled={!a.createdTournamentId || setupUnsaved || savingDraft || !serverReady}
+        bookingDisabledReason={!a.createdTournamentId ? "Complete the setup first; then these courts can be booked." : setupUnsaved ? "You have unsaved changes. Press Save & update fixtures, then Book now." : savingDraft ? "Saving…" : !serverReady ? "Loading the saved setup…" : undefined}
+        status={(s.courtBlocks ?? []).map(blockStatus)}
         onMinutesChange={(courtBlockMinutes) => updStage(s.id, { courtBlockMinutes })}
         onChange={(courtBlocks) => updStage(s.id, { courtBlocks, courtBlockMinutes: s.courtBlockMinutes ?? slotCfg.step })} />}
       {s.mode === "scheduled" && <div className="space-y-2">
@@ -3050,7 +3076,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                </div>
               <ConflictPanel conflicts={conflicts} onResolve={(c, pick) => setA(resolveConflict(a, c, pick) as StepAnswers)} />
               {stages.length > 0 && <div className="space-y-1 border-t border-border pt-3"><div className="text-sm font-semibold">Stage-by-stage plan</div><StageTable stages={stages.filter((s) => s.phase !== "playoff" || playoff.choice === "playoffs")} unitName={stageUnit} when={stageWhen} /></div>}
-              {a.planId && <StageCourtBookings key={blockRevision} clubId={clubId} planId={a.planId} label={a.name?.trim() || "Club Championships"} stages={stages.map((x) => ({ ...x, name: `${x.name} (${stageUnit(x.unit)})` }))} courtName={(id) => clubCourts.find((c) => c.id === String(id))?.name ?? `Court ${id}`}
+              {a.planId && <StageCourtBookings key={blockRevision} onChanged={() => setBookingRevision((v) => v + 1)} clubId={clubId} planId={a.planId} label={a.name?.trim() || "Club Championships"} stages={stages.map((x) => ({ ...x, name: `${x.name} (${stageUnit(x.unit)})` }))} courtName={(id) => clubCourts.find((c) => c.id === String(id))?.name ?? `Court ${id}`}
                 disabled={stages.some((s) => s.mode === "play_by" && s.courtBlocks !== undefined) && (!a.createdTournamentId || setupUnsaved || stages.some((s) => s.mode === "play_by" && s.courtBlocks?.some((b) => !b.date || !b.from || !b.to || b.from >= b.to || !b.courtIds.length || !s.deadline || b.date > s.deadline)))} />}
             </>
           )}

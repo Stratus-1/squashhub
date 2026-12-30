@@ -944,3 +944,4 @@
 - [x] Independent player-block interval: normal club slot plus 30/40/etc options; shared blocks deduplicated, grid/picker use encoded interval. Intercepted 40-minute booking and normal-slot editor checked; no real reservations created.
 
 - [x] Per-block Book now and Remove: selected-block booking; grouped removal persists and releases unused holds, protects other blocks/player matches. 24 tests and intercepted desktop/phone removal pass, build OK; real booking/native untested, not published.
+- [x] Court blocks: each block shows live Booked / Not booked status; removing a block releases its reservations and leaves no stale data (Willem, 30 Dec)

@@ -68,3 +68,6 @@ Collect only, do not send separately. Embedded tournament setup now shows Book/R
 
 ## Held addition — 30 Dec: direct tournament setup card shortcut
 Collect only, do not send separately. Embedded Club/Association tournament list places Manage and Edit tournament setup in a separate coloured row below main actions. Edit uses saved Step-by-Step setup and keeps the entered-player warning. Existing legacy/Diamond/completed-card behaviour unchanged; no native API or data rule change. 13 focused tests and intercepted signed-in CSIR desktop/phone checks pass. Web not published; real saves and physical Android untested.
+
+## Held addition — 30 Dec: court block booking state
+Collect only, do not send separately. Web tournament setup shows each court block's live booking state and releases all unused plan reservations when a block is removed. No native API, booking authority or light-fee change. Real booking and physical Android untested; web not published.

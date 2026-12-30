@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { bookableSlots, bookPlanSlots, findConflicts, loadPlanBookings, releasePlanBookings, type BookableStage, type SlotConflict } from "@/lib/smart-builder/stage-bookings";
 
 /** Explicit "Book courts now" for scheduled stages; otherwise the schedule stays a plan. */
-export function StageCourtBookings({ clubId, planId, label, stages, courtName, disabled = false }: { clubId: string; planId: string; label: string; stages: BookableStage[]; courtName: (id: number) => string; disabled?: boolean }) {
+export function StageCourtBookings({ clubId, planId, label, stages, courtName, disabled = false, onChanged }: { clubId: string; planId: string; label: string; stages: BookableStage[]; courtName: (id: number) => string; disabled?: boolean; onChanged?: () => void }) {
   const slots = bookableSlots(planId, stages);
   const sig = slots.map((s) => `${s.externalId}|${s.date}|${s.start}|${s.end}`).join(",");
   const [booked, setBooked] = useState<Set<string>>(new Set());
@@ -36,12 +36,12 @@ export function StageCourtBookings({ clubId, planId, label, stages, courtName, d
     try {
       const r = await bookPlanSlots(clubId, planId, label, slots);
       setNote(`Booked ${r.booked} court slot${r.booked === 1 ? "" : "s"}${r.removed ? `, removed ${r.removed} no longer in the schedule` : ""}${r.conflicts.length ? `. ${r.conflicts.length} not booked because of a clash.` : "."}`);
-      await refresh();
+      await refresh(); onChanged?.();
     } catch (e) { setNote(`Could not book courts: ${(e as Error).message}`); } finally { setBusy(false); }
   };
   const release = async () => {
     setBusy(true); setNote(null);
-    try { await releasePlanBookings(clubId, planId); setNote("All court bookings from this plan were released. The schedule stays as a plan."); await refresh(); }
+    try { await releasePlanBookings(clubId, planId); setNote("All court bookings from this plan were released. The schedule stays as a plan."); await refresh(); onChanged?.(); }
     catch (e) { setNote(`Could not release: ${(e as Error).message}`); } finally { setBusy(false); }
   };
 

@@ -46,7 +46,7 @@ import { canWatchSlot, dayFromSearch, watchForBooking, type SlotWatch } from "@/
 import { bookingActivityKind, bookingLightFeePayer, eventSettingsForBooking, newBookingPartnerDefaults, bookingLightSplitForPartner } from "@/lib/bookings/booking-presentation";
 import { isGameOn, isGameOver } from "@/lib/bookings/end-game";
 import { lateCancelRule } from "@/lib/peak-cancel-rules";
-import { bookingGridLabel, courtDay, isClosed } from "@/lib/bookings/court-day";
+import { bookingGridLabel, courtDay, isClosed, reservedSlotTap } from "@/lib/bookings/court-day";
 import { MemberBookingSheet, type BookingDraft } from "@/components/MemberBookingSheet";
 import { MemberBookingDetails } from "@/components/MemberBookingDetails";
 import { EndGameSheet } from "@/components/EndGameSheet";
@@ -369,7 +369,7 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
       const id = activeMember!.id;
       const { data } = await (supabase as any)
         .from("club_champs_matches")
-        .select("*, champ:champ_id(club_id, status, end_date, match_duration_minutes, court_ids), player_a:player_a_member_id(name), player_b:player_b_member_id(name)")
+        .select("*, champ:champ_id(name, club_id, status, end_date, match_duration_minutes, court_ids), player_a:player_a_member_id(name), player_b:player_b_member_id(name)")
         .or(`player_a_member_id.eq.${id},player_b_member_id.eq.${id},partner_a_member_id.eq.${id},partner_b_member_id.eq.${id}`)
         .not("status", "in", "(completed,forfeited,walkover,cancelled)");
       // Finished/cancelled tournaments never offer leftover fixtures to link.
@@ -2140,8 +2140,8 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
     if (booking) {
       if (isChampsReservation(booking as any) && myOpenChampMatches.length > 0) {
         setChampInitialSlot({ date: format(selectedDate, "yyyy-MM-dd"), courtId, time });
-        // Explicit link: one open match opens directly; several → member chooses.
-        if (myOpenChampMatches.length === 1) setChampSlotMatch(myOpenChampMatches[0]);
+        // A free tournament slot always asks which game it is for; other reserved slots open a single game directly.
+        if (reservedSlotTap(booking, myOpenChampMatches.length) === "direct") setChampSlotMatch(myOpenChampMatches[0]);
         else setChampPickerOpen(true);
         return;
       }
@@ -4308,16 +4308,19 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
       </Dialog>
       <Dialog open={champPickerOpen} onOpenChange={setChampPickerOpen}>
         <DialogContent className={cn("max-w-md", memberWindow)}>
-          <DialogHeader><DialogTitle>Which tournament match is this booking for?</DialogTitle></DialogHeader>
-          <div className="space-y-2">
+          <DialogHeader><DialogTitle>Which tournament match is this booking for?</DialogTitle>
+            <DialogDescription>Choose the game you want to play in this slot. Nothing is booked until you confirm the court and time.</DialogDescription></DialogHeader>
+          <div className="space-y-2" data-testid="champ-match-chooser">
             {myOpenChampMatches.map((m: any) => {
-              const opp = m.player_a_member_id === activeMember?.id ? m.player_b?.name : m.player_a?.name;
               const rn = uitsigLadiesBRoundFromDeadline(m.champ_id, m.group_number, m.play_by) ?? m.round_number;
               return (
                 <Button key={m.id} variant="outline" className="w-full justify-between h-auto py-3"
                   onClick={() => { setChampPickerOpen(false); setChampSlotMatch(m); }}>
-                  <span>vs {opp || "Opponent"}{rn ? ` · Round ${rn}` : ""}</span>
-                  {m.play_by && <span className="text-xs text-muted-foreground">Play by {String(m.play_by).slice(0, 10)}</span>}
+                  <span className="min-w-0 text-left whitespace-normal">
+                    <b className="block">{m.player_a?.name || m.placeholder_a || "TBD"} vs {m.player_b?.name || m.placeholder_b || "TBD"}</b>
+                    <small className="block text-muted-foreground">{[m.champ?.name, rn ? `Round ${rn}` : null].filter(Boolean).join(" · ")}</small>
+                  </span>
+                  {m.play_by && <span className="shrink-0 text-xs text-muted-foreground">Play by {String(m.play_by).slice(0, 10)}</span>}
                 </Button>
               );
             })}

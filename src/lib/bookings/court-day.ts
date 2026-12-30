@@ -31,6 +31,14 @@ const holdTournamentName = (booking: any): string | null => {
 };
 
 /** What a free tournament slot says on the grid: the tournament's own name where its hold carries one. */
+/**
+ * What a tap on a reserved tournament slot does for a member with `openMatches` unbooked games.
+ * A free tournament slot on Courts always asks which game it is for, even with one game, because the tap
+ * did not come from a fixture (owner rule, 30 Dec 2026); other reserved slots keep opening a single game directly.
+ */
+export const reservedSlotTap = (booking: any, openMatches: number): "details" | "choose" | "direct" =>
+  openMatches < 1 ? "details" : isFreeTournamentBlock(booking) || openMatches > 1 ? "choose" : "direct";
+
 export const freeTournamentSlotLabel = (booking: any) => {
   const name = holdTournamentName(booking);
   return name ? `Free ${name} slot` : "Free tournament slot";

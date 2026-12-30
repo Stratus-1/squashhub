@@ -1,6 +1,6 @@
 import { PageHeader } from "@/components/PageHeader";
 import { longDate, notYetDueInvoices, renewalInvoiceDate, todayJohannesburg } from "@/lib/invoices/invoice-date";
-import { accountDue, invoiceDate, shortDate, type DueLine } from "@/lib/account-due";
+import { accountDue, invoiceDate, invoicesUnchanged, shortDate, type DueLine } from "@/lib/account-due";
 import { MemberCreditTransfersCard, SendCreditButton } from "@/components/finance/MemberCreditTransfersCard";
 import { GoBookBalance } from "@/components/GoBookBalance";
 import { BackToDashboard } from "@/components/BackToDashboard";
@@ -136,12 +136,14 @@ export default function MyAccount() {
   const [payingDue, setPayingDue] = useState(false);
   /** Invoices that are not due yet, paid as themselves instead of by a top-up. */
   const [payInvoices, setPayInvoices] = useState<DueLine[]>([]);
+  /** The family member those invoices belong to, when they are not your own. */
+  const [payChild, setPayChild] = useState<{ id: string; name: string } | null>(null);
   const [topUpMethod, setTopUpMethod] = useState<"eft" | "card">("eft");
   const [topUpProof, setTopUpProof] = useState<File | null>(null);
   const proofRef = useRef<HTMLInputElement>(null);
   // However the window closes, the next one starts clean: a top-up must never pay an invoice.
   useEffect(() => {
-    if (!topUpOpen) { setTopUpFromGate(false); setPayingDue(false); setPayInvoices([]); }
+    if (!topUpOpen) { setTopUpFromGate(false); setPayingDue(false); setPayInvoices([]); setPayChild(null); }
   }, [topUpOpen]);
   const [payFeeId, setPayFeeId] = useState<string | null>(null);
   const [selectedFeeIds, setSelectedFeeIds] = useState<string[]>([]);
@@ -282,7 +284,7 @@ export default function MyAccount() {
   // Family members' own invoices this member may pay as the family's main member. They stay on
   // each member's account, so they never count in this member's balance or statement; paying goes
   // through the existing "pay for someone else" view of that member's account.
-  const { data: familyFees = [] } = useQuery({
+  const { data: familyFees = [], refetch: refetchFamily } = useQuery({
     queryKey: ["my-family-fees", clubMemberId],
     enabled: !!clubMemberId && !isPayingForOther,
     queryFn: async () => {
@@ -570,6 +572,8 @@ export default function MyAccount() {
     purpose: "fee" | "topup";
     fee_ids?: string[];
     description?: string;
+    /** Whose fee it is, when it is not the account on this page. */
+    memberId?: string;
   }) => {
     if (!clubId || !clubMemberId) throw new Error("No club membership found.");
     const gw = payGateway;
@@ -577,7 +581,7 @@ export default function MyAccount() {
       throw new Error("No supported online payment gateway is configured for this club.");
     }
     const res = await startClubCheckout(gw as GatewayId, {
-      clubId, clubMemberId,
+      clubId, clubMemberId: opts.memberId || clubMemberId,
       amount: opts.amount, purpose: opts.purpose,
       fee_ids: opts.fee_ids, description: opts.description,
       // Stitch online: hosted page offers card / Capitec Pay / instant EFT as enabled on the club's account.
@@ -620,6 +624,14 @@ export default function MyAccount() {
     mutationFn: async ({ amount, method }: { amount: number; method: string }) => {
       if (!clubId || !clubMemberId) throw new Error("No club membership found for this account.");
       const paidByTag = isPayingForOther ? ` (Paid by ${selfName})` : "";
+      if (payInvoices.length) {
+        // Somebody else can have paid it, or the club changed it, while this window was open. Without an answer nothing is paid.
+        const { data: now, error } = await (payChild ? refetchFamily() : refetchFees());
+        if (error) throw new Error("We can't check the invoice now. Try again.");
+        if (!invoicesUnchanged(payInvoices, now || [])) throw new Error("This invoice has changed. Close this window and look at your account again.");
+        await startOnlineCheckout({ amount, purpose: "fee", fee_ids: payInvoices.map((line) => line.id), memberId: payChild?.id, description: `Card payment: ${payInvoices.map((line) => line.label).join(", ")}${payChild ? ` (Paid by ${selfName})` : paidByTag}` });
+        return;
+      }
       if (isPayingForOther && (method === "eft" || method === "card")) {
         // A delegate paying for someone else: still allowed via Card/EFT, but never
         // top up the other person's wallet — the payment must settle outstanding
@@ -633,14 +645,6 @@ export default function MyAccount() {
         }
       }
 
-      if (payInvoices.length) {
-        // Somebody else can have paid it, or the club changed it, while this window was open. Without an answer nothing is paid.
-        const { data: now, error } = await refetchFees();
-        if (error) throw new Error("We can't check the invoice now. Try again.");
-        if (!payInvoices.every((line) => (now || []).some((f: any) => f.id === line.id && !f.paid && Number(f.amount) === line.amount))) throw new Error("This invoice has changed. Close this window and look at your account again.");
-        await startOnlineCheckout({ amount, purpose: "fee", fee_ids: payInvoices.map((line) => line.id), description: `Card payment: ${payInvoices.map((line) => line.label).join(", ")}` });
-        return;
-      }
       if (method === "card") {
         await startOnlineCheckout({
           amount,
@@ -820,11 +824,27 @@ export default function MyAccount() {
 
   const unpaidFees = combinedFees.filter((f: any) => !f.paid);
   const paidFees = combinedFees.filter((f: any) => f.paid);
-  // An invoice that is not due yet can only be paid as itself: your own, by card, through a gateway whose settlement books it once (Yoco and
+  // An invoice that is not due yet can only be paid as itself, on the page of the member it is for: by card, through a gateway whose settlement books it once (Yoco and
   // Paynow book it twice). Money put in the account does not settle it on its last day to pay, so a top-up or EFT may not be called paying it.
   const notDue = unpaidFees.filter((f: any) => notYetDueIds.has(f.id));
-  const payableEarly = !isPayingForOther && ["payfast", "stitch"].includes(String(payGateway)) ? notDue.filter((f: any) => f.club_member_id === clubMemberId) : [];
+  const booksInvoices = ["payfast", "stitch"].includes(String(payGateway));
+  const payableEarly = booksInvoices ? notDue.filter((f: any) => f.club_member_id === clubMemberId) : [];
   const dueWith = (early: boolean) => accountDue(creditBalance, unpaidFees.filter((f: any) => !notYetDueIds.has(f.id)), early ? payableEarly : []);
+  // "Pay for Kim" pays Kim's invoices from here. Their own page can't be read by somebody else once they have their own login, so it would show R0,00.
+  // It opens that page only where the club's gateway can't pay an invoice as itself.
+  const payForFamily = async (memberId: string) => {
+    const theirs = (familyFees as any[]).filter((f) => f.club_member_id === memberId);
+    // Looked up now and not from a cache: a monthly payment goes on after the invoice is paid, so it would be paid twice.
+    const { data: monthly, error } = await supabase.from("stitch_mandates").select("id").eq("club_member_id", memberId).in("status", ["active", "pending"]).limit(1);
+    if (error) { toast.error("Could not check for a monthly payment. Please try again."); return; }
+    if (monthly.length) { toast.info(`A monthly payment for ${theirs[0].member_name.split(" ")[0]} is already set up.`); return; }
+    if (!booksInvoices) { setViewAsMemberId(memberId); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    const lines: DueLine[] = theirs.map((f) => ({ id: f.id, label: f.fee_label, amount: Number(f.amount) }));
+    setPayChild({ id: memberId, name: theirs[0].member_name });
+    setPayInvoices(lines);
+    setTopUpAmount(lines.reduce((sum, line) => sum + line.amount, 0).toFixed(2));
+    setTopUpOpen(true);
+  };
   const isAccountPayment = payingDue || (creditBalance < 0 && Number(topUpAmount) === Math.abs(creditBalance));
   const selectedFeeTotal = unpaidFees
     .filter((f: any) => selectedFeeIds.includes(f.id))
@@ -927,8 +947,8 @@ export default function MyAccount() {
       <Dialog open={topUpOpen} onOpenChange={setTopUpOpen}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>{payInvoices.length ? "Pay your invoice" : isAccountPayment ? "Pay your account" : "Top up"}</DialogTitle>
-            <DialogDescription>{payInvoices.length ? payInvoices.map((line) => line.label).join(", ") : isAccountPayment ? "This is what you owe. You can pay another amount too." : "Add money to your account."}</DialogDescription>
+            <DialogTitle>{payChild ? `Pay for ${payChild.name.split(" ")[0]}` : payInvoices.length ? "Pay your invoice" : isAccountPayment ? "Pay your account" : "Top up"}</DialogTitle>
+            <DialogDescription>{payInvoices.length ? `${payChild ? `${payChild.name}: ` : ""}${payInvoices.map((line) => line.label).join(", ")}` : isAccountPayment ? "This is what you owe. You can pay another amount too." : "Add money to your account."}</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 mt-2">
@@ -944,7 +964,7 @@ export default function MyAccount() {
                 onChange={(e) => setTopUpAmount(e.target.value)}
               />
               <p className="text-sm text-muted-foreground">
-                {payInvoices.length ? "The whole invoice. It is paid straight away." : topUpFromGate ? "This is the least you need for your booking. With more, for example R100 or R200, you don't have to top up again soon." : isAccountPayment ? "Any amount from R10." : "Any amount from R10. With more, you pay less often."}
+                {payInvoices.length ? `${payInvoices.length > 1 ? `These ${payInvoices.length} invoices are` : "The whole invoice. It is"} paid straight away.` : topUpFromGate ? "This is the least you need for your booking. With more, for example R100 or R200, you don't have to top up again soon." : isAccountPayment ? "Any amount from R10." : "Any amount from R10. With more, you pay less often."}
               </p>
             </div>
 
@@ -980,7 +1000,7 @@ export default function MyAccount() {
 
             {byCard && (
               <>
-                <p className="text-sm text-muted-foreground">You pay on the secure page of {gatewayLabel(payGateway)}{payGateway === "stitch" ? ", by card, Capitec Pay or instant EFT" : ""}. Your account updates by itself once the payment is confirmed.</p>
+                <p className="text-sm text-muted-foreground">You pay on the secure page of {gatewayLabel(payGateway)}{payGateway === "stitch" ? ", by card, Capitec Pay or instant EFT" : ""}. {payChild ? `${payChild.name.split(" ")[0]}'s` : "Your"} account updates by itself once the payment is confirmed.</p>
                 {!payInvoices.length && <GatewayPicker />}
               </>
             )}
@@ -1166,7 +1186,7 @@ export default function MyAccount() {
     const comingLines = selectedStatementPeriod === "previous-month" ? [] : futureDueInvoices;
     const once = ({ total, invoices, later }: ReturnType<typeof accountDue>) => (
       <>
-        <p>By card{clubSecrets?.bank_name && !invoices.length ? " or EFT" : ""}. {!invoices.length ? "Bar, lights and fees are all paid from your account." : creditBalance > 0 ? `The ${money(creditBalance)} in your account stays there, for courts and the bar.` : "The invoice is paid straight away."}</p>
+        <p>By card{clubSecrets?.bank_name && !invoices.length ? " or EFT" : ""}. {!invoices.length ? "Bar, lights and fees are all paid from your account." : creditBalance > 0 ? `The ${money(creditBalance)} in ${isPayingForOther ? `${accountName}'s` : "your"} account stays there, for courts and the bar.` : "The invoice is paid straight away."}</p>
         <button type="button" className="member-due-pay" onClick={() => { setPayingDue(true); setPayInvoices(invoices); topUp(total); }}>Pay {money(total)}</button>
         {later.map((line) => <p key={line.id}>After this you can pay {line.label}, {money(line.amount)}, due by {shortDate(line.due)}.</p>)}
       </>
@@ -1222,8 +1242,8 @@ export default function MyAccount() {
             )}
             {bookingGate?.allowed && creditBalance < 0 && bookingGate.requiredBuffer > 0 && <p className="member-account-note">You can still book: this is within your credit or payment arrangement.</p>}
             {pendingTopUps.length > 0 && <p className="member-account-note">{pendingTopUps.length === 1 ? "1 EFT is" : `${pendingTopUps.length} EFTs are`} waiting for the club to confirm.</p>}
-            {/* A fee can be paid for somebody else once it counts in their balance: from its due date. */}
-            {isPayingForOther && futureDueInvoices.map((fee) => (
+            {/* Where it can't be paid as itself, a fee can be paid for somebody else once it counts in their balance: from its due date. */}
+            {isPayingForOther && !payableEarly.length && futureDueInvoices.map((fee) => (
               <p key={fee.id} className="member-account-note"><span><b>{fee.fee_label}, {money(Number(fee.amount))}.</b> Not due yet: you can pay it for {accountName} from {shortDate(fee.invoice_due_date)}.</span></p>
             ))}
             {clubId && clubMemberId && (
@@ -1247,7 +1267,7 @@ export default function MyAccount() {
                 }} />
               </div>
             )}
-            {!isPayingForOther && <FamilyFeesCard familyFees={familyFees as any[]} money={money} onPayFor={(memberId) => { setViewAsMemberId(memberId); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
+            {!isPayingForOther && <FamilyFeesCard familyFees={familyFees as any[]} money={money} onPayFor={payForFamily} />}
           </div>
 
           <section className="member-account-month" aria-labelledby="statement-title">
@@ -1430,7 +1450,7 @@ export default function MyAccount() {
             <FamilyFeesCard
               familyFees={familyFees as any[]}
               money={money}
-              onPayFor={(memberId) => { setViewAsMemberId(memberId); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+              onPayFor={payForFamily}
             />
           </div>
         </>

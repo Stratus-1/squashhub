@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountDue, shortDate } from "./account-due";
+import { accountDue, invoicesUnchanged, shortDate } from "./account-due";
 
 const fee = (id: string, amount: number) => ({ id, fee_label: id, amount, invoice_due_date: "2027-01-31" });
 
@@ -33,5 +33,12 @@ describe("what is still to pay", () => {
   });
   it("does not lose a cent to rounding", () => {
     expect(accountDue(-0.3, [fee("a", 0.1), fee("b", 0.2)])).toMatchObject({ total: 0.3, lines: [{ id: "a" }, { id: "b" }] });
+  });
+  it("pays an invoice only while it is still open for the same amount", () => {
+    const lines = [{ id: "a", label: "a", amount: 320 }, { id: "b", label: "b", amount: 50 }];
+    expect(invoicesUnchanged(lines, [{ id: "a", amount: "320.00" }, { id: "b", amount: 50, paid: false }, { id: "c", amount: 1 }])).toBe(true);
+    expect(invoicesUnchanged(lines, [{ id: "a", amount: 320 }, { id: "b", amount: 50, paid: true }])).toBe(false);
+    expect(invoicesUnchanged(lines, [{ id: "a", amount: 300 }, { id: "b", amount: 50 }])).toBe(false);
+    expect(invoicesUnchanged(lines, [{ id: "a", amount: 320 }])).toBe(false); // paid by somebody else: no longer in the list
   });
 });

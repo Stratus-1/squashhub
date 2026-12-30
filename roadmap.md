@@ -946,3 +946,5 @@
 
 - [x] Per-block Book now and Remove: selected-block booking; grouped removal persists and releases unused holds, protects other blocks/player matches. 24 tests and intercepted desktop/phone removal pass, build OK; real booking/native untested, not published.
 - [x] Court blocks: each block shows live Booked / Not booked status; removing a block releases its reservations and leaves no stale data (Willem, 30 Dec)
+
+- [x] Separate category main rounds: choose category when adding, preserve independent equal-number rounds and existing shared blocks.

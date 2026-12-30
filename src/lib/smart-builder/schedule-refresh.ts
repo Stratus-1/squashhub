@@ -1,3 +1,15 @@
+/** New groups are explicit; untagged saved category copies keep their legacy grouping. */
+export function mainRoundGroupKey(s: { id: string; name?: string; phase?: string; roundGroupId?: string }): string {
+  if ((s.phase ?? "main") !== "main") return `stage:${s.id}`;
+  return s.roundGroupId ? `group:${s.roundGroupId}` : s.name ? `legacy:${s.name}` : `stage:${s.id}`;
+}
+
+export function nextMainRoundName(stages: readonly { name?: string; phase?: string; unit?: string }[], units: readonly string[]): string {
+  const numbers = stages.filter(s => (s.phase ?? "main") === "main" && (!s.unit || units.includes("") || units.includes(s.unit)))
+    .map(s => /^Round\s+(\d+)$/i.exec(s.name ?? "")).filter(Boolean).map(m => Number(m![1]));
+  return `Round ${Math.max(0, ...numbers) + 1}`;
+}
+
 /** Explicit numbered rounds supersede the legacy aggregate "Rounds" block, per category. */
 export function refreshedStages<T extends { name?: string; phase?: string; unit?: string; mode?: string; date?: string; from?: string; to?: string; courtIds?: string[]; extraDays?: any[] }>(stages: readonly T[]): T[] {
   const explicit = new Set(stages.filter((s) => (s.phase ?? "main") === "main" && /^Round\s+\d+$/i.test(s.name ?? "")).map((s) => s.unit ?? ""));
@@ -6,9 +18,9 @@ export function refreshedStages<T extends { name?: string; phase?: string; unit?
 }
 
 /** Only unstarted, member-less plan reservations can be retired. Match-linked bookings stay protected. */
-export function removeCourtBlockFromStages<T extends { id: string; name?: string; phase?: string; courtBlocks?: any[] }>(stages: T[], stageId: string, index: number): T[] {
+export function removeCourtBlockFromStages<T extends { id: string; name?: string; phase?: string; roundGroupId?: string; courtBlocks?: any[] }>(stages: T[], stageId: string, index: number): T[] {
   const target = stages.find(s => s.id === stageId);
-  return stages.map(s => target && (s.id === stageId || ((target.phase ?? "main") === "main" && (s.phase ?? "main") === "main" && !!target.name && s.name === target.name))
+  return stages.map(s => target && mainRoundGroupKey(s) === mainRoundGroupKey(target)
     ? { ...s, courtBlocks: s.courtBlocks?.filter((_, i) => i !== index) } : s);
 }
 

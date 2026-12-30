@@ -69,7 +69,7 @@ export function StageScheduleOverview({ main, playoffs, statusOf, unitName, dayL
       <button type="button" onClick={() => onJump(s.id)} data-testid="timeline-chip"
         className={cn("min-w-0 rounded-lg border px-2 py-1 text-left text-xs transition-colors hover:bg-accent", STATUS_TONE[statusOf(s.id)])}
         aria-label={`${s.name}${s.unit ? ` (${unitName(s.unit)})` : ""}: ${when(s)} — ${STATUS_LABEL[statusOf(s.id)]}`}>
-        <span className="block font-bold">{s.phase === "playoff" ? stageBadge(s, 0) : `R${main.indexOf(s) + 1}`}{s.unit ? <span className="font-normal"> · {unitName(s.unit)}</span> : null}</span>
+        <span className="block font-bold">{s.phase === "playoff" ? stageBadge(s, 0) : `R${Number(stageBadge(s, main.indexOf(s)))}`}{s.unit ? <span className="font-normal"> · {unitName(s.unit)}</span> : null}</span>
         <span className="block whitespace-nowrap opacity-90">{when(s)}</span>
       </button>
     </li>

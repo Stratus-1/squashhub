@@ -1,10 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { refreshedStages, obsoleteReservationIds, removeCourtBlockFromStages } from "@/lib/smart-builder/schedule-refresh";
+import { refreshedStages, obsoleteReservationIds, removeCourtBlockFromStages, mainRoundGroupKey, nextMainRoundName } from "@/lib/smart-builder/schedule-refresh";
 import { bookableSlots } from "@/lib/smart-builder/stage-bookings";
 import { drawPlanOf } from "@/lib/smart-builder/step-draw";
 
 const block = { id: "old", name: "Rounds", phase: "main", unit: "Mens A", mode: "scheduled", date: "2027-01-12", from: "18:00", to: "20:30", courtIds: ["13"], extraDays: [{ date: "2027-01-14", from: "18:00", to: "20:30", courtIds: ["13"] }] };
 describe("schedule refresh", () => {
+  it("keeps A/B and C Round 1 independent while retaining explicitly shared category copies", () => {
+    const blocks = [{ date: "2099-01-12" }];
+    const a = { id: "a", name: "Round 1", unit: "A", roundGroupId: "ab", courtBlocks: blocks };
+    const b = { ...a, id: "b", unit: "B" };
+    const c = { ...a, id: "c", unit: "C", roundGroupId: "c" };
+    expect(mainRoundGroupKey(a)).toBe(mainRoundGroupKey(b));
+    expect(mainRoundGroupKey(a)).not.toBe(mainRoundGroupKey(c));
+    expect(removeCourtBlockFromStages([a, b, c], "a", 0).map(s => s.courtBlocks)).toEqual([[], [], blocks]);
+    expect(mainRoundGroupKey({ ...c, name: "Round 2" })).toBe(mainRoundGroupKey(c));
+    expect(mainRoundGroupKey({ ...a, roundGroupId: undefined })).not.toBe(mainRoundGroupKey(c));
+  });
+  it("numbers rounds within the chosen category, including skipped numbers", () => {
+    const stages = [1, 2, 3, 4].map(n => ({ name: `Round ${n}`, unit: "A" }))
+      .concat([1, 2, 4].map(n => ({ name: `Round ${n}`, unit: "B" })))
+      .concat([1, 2, 3].map(n => ({ name: `Round ${n}`, unit: "C" })));
+    expect(nextMainRoundName(stages.filter(s => s.unit !== "C"), ["C"])).toBe("Round 1");
+    expect(nextMainRoundName(stages, ["A"])).toBe("Round 5");
+    expect(nextMainRoundName(stages, ["B"])).toBe("Round 5");
+    expect(nextMainRoundName(stages, ["C"])).toBe("Round 4");
+    expect(nextMainRoundName([{ name: "Round 2", unit: "" }], ["C"])).toBe("Round 3");
+  });
   it("removing a grouped main-round block removes every displayed category copy, not other rounds", () => {
     const blocks = [{ date: "2099-01-12" }, { date: "2099-01-14" }];
     const stages = [{ id: "a", name: "Round 1", courtBlocks: blocks }, { id: "b", name: "Round 1", courtBlocks: blocks }, { id: "r2", name: "Round 2", courtBlocks: blocks }, { id: "po", name: "Round 1", phase: "playoff", courtBlocks: blocks }];

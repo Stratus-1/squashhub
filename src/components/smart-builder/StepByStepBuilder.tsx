@@ -1,5 +1,5 @@
 import { canonicalJson, setupChangedElsewhere, STALE_SETUP_MESSAGE } from "@/lib/smart-builder/stale-setup";
-import { refreshedStages, removeCourtBlockFromStages } from "@/lib/smart-builder/schedule-refresh";
+import { refreshedStages, removeCourtBlockFromStages, mainRoundGroupKey, nextMainRoundName } from "@/lib/smart-builder/schedule-refresh";
 import { PlayByCourtBlocks, type PlayByBlock } from "./PlayByCourtBlocks";
 import { courtSlots } from "@/lib/bookings/court-slots";
 import { bookableSlots, bookPlanSlots, loadPlanBookings, retirePlanReservations, slotsForPlayerBlock } from "@/lib/smart-builder/stage-bookings";
@@ -370,7 +370,7 @@ const PAIRING_LABEL: Record<PlayoffPairing, string> = {
 /** Pairing wording for a specific stage, so a Quarterfinal never shows Semifinal pairings. */
 const stagePairingLabel = (p: PlayoffPairing, stageName: string) => p === "crossover" ? crossoverLabel(stageName) : p === "same_position" ? samePositionLabel(stageName) : PAIRING_LABEL[p];
 type StageDay = { date: string; from: string; to: string; courtIds: string[] };
-type ClubStage = { id: string; unit: string; name: string; mode: StageMode; deadline: string; date: string; from: string; to: string; courtIds: string[]; courtBlocks?: PlayByBlock[]; courtBlockMinutes?: number; /** Further playing days for this round; day 1 is date/from/to/courtIds. */ extraDays?: StageDay[]; phase?: StagePhase; pairing?: PlayoffPairing; /** Playoffs: start automatically when the previous stage is complete, or wait for organiser confirmation. */ start?: "auto" | "confirm" };
+type ClubStage = { id: string; roundGroupId?: string; unit: string; name: string; mode: StageMode; deadline: string; date: string; from: string; to: string; courtIds: string[]; courtBlocks?: PlayByBlock[]; courtBlockMinutes?: number; /** Further playing days for this round; day 1 is date/from/to/courtIds. */ extraDays?: StageDay[]; phase?: StagePhase; pairing?: PlayoffPairing; /** Playoffs: start automatically when the previous stage is complete, or wait for organiser confirmation. */ start?: "auto" | "confirm" };
 const newStage = (name: string, mode: StageMode, unit = "", phase: StagePhase = "main"): ClubStage => ({ id: Math.random().toString(36).slice(2), unit, name, mode, deadline: "", date: "", from: "", to: "", courtIds: [], phase, ...(phase === "playoff" ? { pairing: "later" as PlayoffPairing } : {}) });
 /** Playoff stages are fixed standard rounds — organisers pick, never type arbitrary names. */
 const PLAYOFF_STAGE_NAMES = ["Quarterfinal", "Semifinal", "Final"] as const;
@@ -451,6 +451,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
   const serverBaselineRef = useRef<string | null>(null);
   /** Weeks between the previous main round and the next one added (copy-forward). */
   const [nextRoundGapWeeks, setNextRoundGapWeeks] = useState("1");
+  const [newRoundScope, setNewRoundScope] = useState("previous");
   useEffect(() => {
     if (!tournamentId) return;
     let live = true;
@@ -1197,8 +1198,8 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
     const raw = a.originalStructure as Record<string, any> | undefined, keys: string[] = raw?._unit_keys ?? [];
     return keys.filter((_, i) => raw?.league_playoff_bottom_half?.[String(i + 1)]);
   }, [a.originalStructure]);
-  /** Main-round copies sharing a name form one round shown as a single card; edits apply to every copy. */
-  const groupOf = (s: ClubStage) => (s.phase ?? "main") === "main" && s.name ? stages.filter((x) => (x.phase ?? "main") === "main" && x.name === s.name) : [s];
+  /** New independent category rounds never share edits just because their names match. */
+  const groupOf = (s: ClubStage) => stages.filter((x) => mainRoundGroupKey(x) === mainRoundGroupKey(s));
   const updStage = (id: string, p: Partial<ClubStage>) => {
     const s = stages.find((x) => x.id === id); if (!s) return;
     const ids = new Set(("unit" in p ? [s] : groupOf(s)).map((x) => x.id));
@@ -1225,7 +1226,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
   const mainStages = stages.filter((s) => (s.phase ?? "main") === "main");
   const playoffStages = stages.filter((s) => s.phase === "playoff");
   const mainRounds: ClubStage[][] = (() => { const out: ClubStage[][] = []; const by = new Map<string, ClubStage[]>();
-    for (const s of mainStages) { const k = s.name ? `n:${s.name}` : `i:${s.id}`; const g = by.get(k); if (g) g.push(s); else { const ng = [s]; by.set(k, ng); out.push(ng); } } return out; })();
+    for (const s of mainStages) { const k = mainRoundGroupKey(s); const g = by.get(k); if (g) g.push(s); else { const ng = [s]; by.set(k, ng); out.push(ng); } } return out; })();
   const suggestStages = () => {
     const main = [newStage("Round 1", "play_by", "", "main"), newStage("Round 2", "play_by", "", "main")];
     const startOf = (k: string): PlayoffStart => { const n = Number(a.unitEntries?.[k]) || 0; return n >= 8 ? "qf" : n >= 4 ? "sf" : n >= 2 ? "final" : "later"; };
@@ -1248,6 +1249,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
   const renderMainRounds = () => (
               <div className="space-y-3">
                 <div className="text-sm font-semibold">Main rounds</div>
+                <p className="text-xs text-muted-foreground">Choose the category before adding a round. Categories can have different round numbers and deadlines; matching names do not link separate rounds. Court blocks are still shared.</p>
                 {roundCounts.length > 0 && (
                   <table className="text-xs" data-testid="round-count-check">
                     <thead><tr className="text-left text-muted-foreground"><th className="pr-3">Category</th><th className="pr-3">Structure needs</th><th className="pr-3">Rounds created</th><th className="pr-3">With a date</th><th /></tr></thead>
@@ -1261,15 +1263,19 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                 {mainStages.length === 0 && <p className="text-xs text-muted-foreground">No main rounds yet.</p>}
                 {mainRounds.map((g, i) => renderStage(g[0], i))}
                 {(() => {
-                  const prevGroup = mainRounds[mainRounds.length - 1] ?? []; const prev = prevGroup[0];
+                  const lastGroup = mainRounds[mainRounds.length - 1] ?? [];
+                  const scope = newRoundScope === "previous" ? lastGroup.map(s => s.unit) : [newRoundScope === "all" ? "" : newRoundScope];
+                  const selectedUnits = scope.length ? scope : [""];
+                  const prevGroup = [...mainRounds].reverse().find(g => /^Round\s+\d+$/i.test(g[0].name) && g.length === selectedUnits.length && g.every(s => selectedUnits.includes(s.unit))) ?? [];
+                  const prev = prevGroup[0];
                   const canCopy = !!prev && (!!prev.date || !!prev.deadline || prev.mode === "later");
                   const shift = (d: string, w: number) => { if (!d) return d; const x = new Date(`${d}T12:00:00`); x.setDate(x.getDate() + w * 7); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
                   const add = () => {
-                    let n = mainRounds.length + 1; while (mainStages.some((x) => x.name === `Round ${n}`)) n++;
-                    const name = `Round ${n}`;
-                    if (!canCopy || !prev) { const ns = newStage(name, "play_by", "", "main"); setStageOpen((o) => ({ ...o, [ns.id]: true })); setStages([...stages, ns]); return; }
+                    const name = nextMainRoundName(mainStages, selectedUnits);
+                    const roundGroupId = crypto.randomUUID();
+                    if (!canCopy || !prev) { const ns = { ...newStage(name, "play_by", selectedUnits[0], "main"), roundGroupId }; setStageOpen((o) => ({ ...o, [ns.id]: true })); setStages([...stages, ns]); return; }
                     const w = Math.max(0, Math.min(52, Number(nextRoundGapWeeks) || 1));
-                    const copies: ClubStage[] = prevGroup.map((p) => ({ ...p, id: Math.random().toString(36).slice(2), name, deadline: shift(p.deadline, w), date: shift(p.date, w), courtIds: uniqueCourtIdStrings(p.courtIds),
+                    const copies: ClubStage[] = prevGroup.map((p) => ({ ...p, id: Math.random().toString(36).slice(2), roundGroupId, name, deadline: shift(p.deadline, w), date: shift(p.date, w), courtIds: uniqueCourtIdStrings(p.courtIds),
                       extraDays: p.extraDays?.map((d) => ({ ...d, date: shift(d.date, w), courtIds: uniqueCourtIdStrings(d.courtIds) })),
                       courtBlocks: p.courtBlocks?.map((d) => ({ ...d, date: shift(d.date, w), courtIds: uniqueCourtIdStrings(d.courtIds) })) }));
                     setStageOpen((o) => ({ ...o, [copies[0].id]: true }));
@@ -1277,6 +1283,13 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                   };
                   return (
                     <div className="flex flex-wrap items-center gap-2">
+                      <label className="flex items-center gap-2 text-xs">New round for
+                        <select aria-label="New round for" className="h-9 max-w-[240px] rounded-md border border-input bg-background px-2 text-sm" value={newRoundScope} onChange={e => setNewRoundScope(e.target.value)}>
+                          <option value="previous">{lastGroup.length ? `Same categories as ${lastGroup[0].name}` : "All categories"}</option>
+                          <option value="all">All categories</option>
+                          {units.map(u => <option key={u.key} value={u.key}>{u.base}</option>)}
+                        </select>
+                      </label>
                       <Button variant="outline" size="sm" onClick={add}><Plus className="mr-1 h-4 w-4" />Add main round</Button>
                       {canCopy && prev && (
                         <label className="flex items-center gap-2 text-xs text-muted-foreground">

@@ -71,3 +71,6 @@ Collect only, do not send separately. Embedded Club/Association tournament list 
 
 ## Held addition — 30 Dec: court block booking state
 Collect only, do not send separately. Web tournament setup shows each court block's live booking state and releases all unused plan reservations when a block is removed. No native API, booking authority or light-fee change. Real booking and physical Android untested; web not published.
+
+## Held addition — 30 Dec: independent category main rounds
+Collect only, do not send separately. Embedded organiser PWA adds New round for and preserves independent equal-number category stages through explicit roundGroupId in saved answers; legacy groups stay unchanged. Stage/timeline badges use actual round names. No native API, scoring, booking or fee changes; native setup editors, if any, must preserve the additive roundGroupId rather than merge by name. Desktop/phone preview checks passed without saving; real persistence and physical Android untested. Web not published.

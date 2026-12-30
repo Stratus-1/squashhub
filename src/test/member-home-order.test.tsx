@@ -21,9 +21,9 @@ vi.mock("@/hooks/use-member-access-gate", () => ({ useMemberAccessGate: () => ({
 vi.mock("@/hooks/use-member-home", () => ({ useMemberHome: () => data }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "login" } }) }));
 vi.mock("@/components/FamilyQuestions", () => ({ FamilyQuestions: () => null }));
-const home = (order: MenuPrefs = EMPTY_PREFS, bookingsEnabled = true) => (
+const home = (order: MenuPrefs = EMPTY_PREFS, bookingsEnabled = true, homeData = data) => (
   <QueryClientProvider client={new QueryClient()}><MemoryRouter>
-    <RiversideMemberHome club={{}} clubId="c" memberId="me" bookingsEnabled={bookingsEnabled} bookings={[]} fixtures={[]} data={data} order={order} onOrder={onOrder}
+    <RiversideMemberHome club={{}} clubId="c" memberId="me" bookingsEnabled={bookingsEnabled} bookings={[]} fixtures={[]} data={homeData} order={order} onOrder={onOrder}
       notices={<HomeNotice id="n" priority={1} title="Notice" />} moreNotices={<p>More prompts</p>} accountSlot={<p>Balance</p>} courtSlot={(before) => <section aria-label="Court bookings">{before}<h2>Courts</h2></section>} />
   </MemoryRouter></QueryClientProvider>
 );
@@ -53,6 +53,18 @@ describe("The order of the member Home", () => {
     const notice = screen.getByText("Notice"), first = screen.getByRole("heading", { level: 2, name: expected[0] });
     expect(notice.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByText("More prompts")).toHaveLength(1);
+  });
+
+  it("still shows an entry that has to be paid when Coming up for you is hidden", () => {
+    const unpaid = { ...data, unfinishedEntries: [{ id: "r1", champId: "cup", name: "Summer Cup", start: "2099-01-01", todo: "Entry fee not paid", action: "Pay" }] };
+    const { rerender } = render(home(prefs([], ["agenda"]), true, unpaid));
+    expect(parts()).not.toContain("Coming up for you");
+    expect(screen.getByRole("button", { name: "Pay: Summer Cup" })).toBeInTheDocument();
+    rerender(home(EMPTY_PREFS, true, { ...unpaid, lookOnly: true } as typeof data)); // an administrator only looks
+    expect(screen.getByText("Entry fee not paid")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pay: Summer Cup" })).toBeNull();
+    rerender(home(EMPTY_PREFS, true, unpaid));
+    expect(screen.getAllByRole("button", { name: "Pay: Summer Cup" })).toHaveLength(1);
   });
 
   it("keeps the choice when it closes, with one save", async () => {

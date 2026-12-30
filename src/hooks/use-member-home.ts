@@ -10,7 +10,7 @@ import { eventAttendanceKey, summariseEventAttendance, type EventAttendanceTarge
 import { isCurrentTournament, isPastTournament } from "@/lib/tournaments/lifecycle";
 import type { ReminderMatch } from "@/lib/tournaments/booking-reminder";
 import { finishedOn, resultsSince, type FinishedTournament, type PlayingInData } from "@/lib/playing-in";
-import { tournamentEntry, type EnteredTournament } from "@/lib/tournaments/member-agenda";
+import { tournamentEntry, unfinishedEntries, type EnteredTournament } from "@/lib/tournaments/member-agenda";
 
 export type Row = Record<string, any>;
 const orThrow = <T,>({ data, error }: { data: T | null; error: unknown }) => {
@@ -169,7 +169,6 @@ export function useMemberHome({ clubId, memberId, matches, events, tournaments, 
     enabled: tournaments && !!memberId,
   });
 
-  // Not the ones already accepted: those only still have to be paid, and that has its own card.
   const tournamentInvites = useTournamentInvites(tournaments && memberId ? [memberId] : []);
   const league = useLeagueWeekAvailability(leagues);
 
@@ -192,6 +191,7 @@ export function useMemberHome({ clubId, memberId, matches, events, tournaments, 
       && (champ.entry === "in" || champ.entry === "pending" || (!champ.entry && matches.some((match) => match.champ_id === champ.id)))) as EnteredTournament[],
     finishedTournaments: finishedTournaments.data || [],
     invitedTournaments,
+    unfinishedEntries: unfinishedEntries(tournamentInvites.data || []),
     /** Every current tournament of the club, also those the member is not in. */
     clubTournaments: clubTournaments.data || [],
     /** Nothing may be called empty before it has loaded. */
@@ -207,4 +207,6 @@ export type MemberHomeData = Omit<ReturnType<typeof useMemberHome>, "league" | "
   league: { weeks: LeagueWeek[] };
   /** Opens the question about this league week again. Left out for who may not answer. */
   askLeague?: (from: string) => void;
+  /** An administrator looks at someone's Home: nothing to pay or withdraw for them. */
+  lookOnly?: boolean;
 };

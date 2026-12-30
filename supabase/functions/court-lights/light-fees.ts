@@ -9,13 +9,22 @@ export type LightSessionChargeInput = {
 const money = (value: number) => Math.round(value * 100) / 100;
 
 /**
+ * The saved fee choice as settlement reads it. "shared" is the stored value; "split"
+ * is what older Player app and court-QR bookings saved for the same 50/50 choice.
+ */
+export function canonicalLightFeeSplit(stored?: string | null): string {
+  if (stored === "shared" || stored === "split") return "shared";
+  return stored || "booker";
+}
+
+/**
  * Actual account charges for a finished session. In a shared game each player
  * pays for half the time at his own category's rate, rounded independently.
  */
 export function lightSessionCharges(input: LightSessionChargeInput) {
   const hours = Math.max(1, input.durationMinutes) / 60;
   const booker = money(hours * Math.max(0, Number(input.bookerFeePerHour) || 0));
-  if (input.feeSplit !== "shared" || !input.hasOpponent) {
+  if (canonicalLightFeeSplit(input.feeSplit) !== "shared" || !input.hasOpponent) {
     return { booker, opponent: 0, total: booker };
   }
   const sharedHours = hours / 2;

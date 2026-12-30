@@ -10,12 +10,14 @@ import { cn } from "@/lib/utils";
 import { FixtureCalendar } from "@/components/tournaments/FixtureCalendar";
 import { swissRrDisplay } from "@/lib/tournaments/swiss-rr-display";
 import { RIVERSIDE_CLUB_ID } from "@/lib/tournaments/swiss-riverside-aabb-charts";
+import { SwissRoundHintsPanel } from "@/components/tournaments/SwissRoundHintsPanel";
+import { applyRoundHints, hintsAllowed, type SwissRoundHints } from "@/lib/tournaments/swiss-round-hints";
 import { buildSwissCalendar, type SwissCalendarEntry, buildProposedSwissGrid, movement, SWISS_FORMAT_LABEL, type StageScheduleConfig, type SwissProgressionModel } from "@/lib/tournaments/swiss-progression-view";
 
 const STATE_LABEL = { completed: "Played", scheduled: "To play", awaiting_opponent: "Opponent to be decided", bye: "Bye" } as const;
 
 /** Riverside pilot: read-only Swiss grid (default) or classic progression tables, in the shared viewer. */
-export function SwissProgressionPilotView({ title, model, clubId, positionalPreview = false, exactMensCChart = false, exactLadiesAChart = false, exactSixteenChart = false, classicStandings, calendar, stageSchedule, courtName, slots, appliedPlayBy, hideCalendar = false, stageNoun = "Swiss", formatNote, noRepeats = true, infoTournamentId, rrStandings }: { clubId?: string | null; rrStandings?: ReactNode; calendar?: ReactNode; exactMensCChart?: boolean; exactSixteenChart?: boolean; exactLadiesAChart?: boolean; infoTournamentId?: string | null; noRepeats?: boolean; appliedPlayBy?: Record<number, string>; hideCalendar?: boolean; slots?: Record<string, FixtureSchedule>; title: string; model: SwissProgressionModel; positionalPreview?: boolean; classicStandings?: ReactNode; stageSchedule?: StageScheduleConfig | null; courtName?: (id: number | string) => string; /** Wording for non-Swiss stages (e.g. "Round robin") so later-stage logs don't read as Swiss. */ stageNoun?: string; formatNote?: string }) {
+export function SwissProgressionPilotView({ title, model, clubId, positionalPreview = false, exactMensCChart = false, exactLadiesAChart = false, exactSixteenChart = false, classicStandings, calendar, stageSchedule, courtName, slots, appliedPlayBy, hideCalendar = false, stageNoun = "Swiss", formatNote, noRepeats = true, infoTournamentId, rrStandings, roundHints, onSaveRoundHints }: { /** Organiser round hints (preview only); the save handler is passed to organisers only. */ roundHints?: SwissRoundHints; onSaveRoundHints?: (hints: SwissRoundHints) => Promise<void>; clubId?: string | null; rrStandings?: ReactNode; calendar?: ReactNode; exactMensCChart?: boolean; exactSixteenChart?: boolean; exactLadiesAChart?: boolean; infoTournamentId?: string | null; noRepeats?: boolean; appliedPlayBy?: Record<number, string>; hideCalendar?: boolean; slots?: Record<string, FixtureSchedule>; title: string; model: SwissProgressionModel; positionalPreview?: boolean; classicStandings?: ReactNode; stageSchedule?: StageScheduleConfig | null; courtName?: (id: number | string) => string; /** Wording for non-Swiss stages (e.g. "Round robin") so later-stage logs don't read as Swiss. */ stageNoun?: string; formatNote?: string }) {
   const [mode, setMode] = useState<"grid" | "classic" | "calendar">("grid");
   const roundNums = model.rounds.map((r) => r.round);
   // Final standing locks when the Swiss stage's own rounds are complete — later follow-up stage games don't block it.
@@ -38,6 +40,9 @@ export function SwissProgressionPilotView({ title, model, clubId, positionalPrev
   const rr = swissRrDisplay(model, clubId);
   const kind = model.format === "positional" ? "fixed-position" : "score-based";
   const proposed = buildProposedSwissGrid(model, { finalSwissAdjacencyPreview: clubId === RIVERSIDE_CLUB_ID && infoTournamentId === "5899d31f-c829-4dfc-a1fd-d963648f1a3f" && title.includes("Ladies B"), factualOpeningRounds: clubId === RIVERSIDE_CLUB_ID && !!model.rrFinish?.enabled, schedule: stageSchedule, courtName, slots, appliedPlayBy, noRepeats, previewFinals: positionalPreview, exactMensCChart, mensCRemainderChart: infoTournamentId === "f954222a-0f0a-4d8c-ac7b-9c74042cc69e" && title.startsWith("Mens C"), exactLadiesAChart, exactSixteenChart });
+  const canHint = !!onSaveRoundHints && positionalPreview && !model.rrFinish?.enabled && hintsAllowed(model);
+  const [hintDraft, setHintDraft] = useState<SwissRoundHints>(roundHints ?? {});
+  const proposedRounds = canHint ? applyRoundHints(model, proposed.rounds, hintDraft) : proposed.rounds;
   const gridWrapRef = useRef<HTMLDivElement>(null);
   // Scroll the round track (inside the viewer) so the target column comes into view.
   const jumpTo = (sel: string, from?: Element | null) => {
@@ -93,12 +98,13 @@ export function SwissProgressionPilotView({ title, model, clubId, positionalPrev
           {rrColumn ? <section aria-label="Round Robin Standings" data-testid="rr-standings-top" className="rounded-md border border-border p-2 [&_table]:w-full">{rrStandings}</section> : null}
           {finalRankTable}
           {!positionalPreview ? <TournamentInteractiveViewer title={`${title} — ${stageNoun} grid (${kind})`} inlineHeight={420} wheelZoom="direct"><SwissPositionGrid model={model} rrGroupOf={rr.enabled ? rr.groupOf : undefined} rrLocked={rr.locked} afterRounds={null} /></TournamentInteractiveViewer> : <>
+          {canHint && <SwissRoundHintsPanel players={model.rows.length} rounds={model.totalRounds} saved={roundHints ?? {}} onDraft={setHintDraft} onSave={onSaveRoundHints!} />}
           <div className="space-y-1 text-xs">
             <h3 className="font-semibold">PREVIEW · Proposed fixed-position Swiss · {model.rows.length} entrants · {model.totalRounds} rounds</h3>
           </div>
           {proposed.issues.length && model.rrFinish?.enabled ? <p role="status" className="text-xs text-muted-foreground">{proposed.issues.join(" ")}</p> : null}{(
             <TournamentInteractiveViewer title={`${title} — PREVIEW proposed positional slots`} inlineHeight={420} defaultFit="none" wheelZoom="direct">
-              <SwissPositionGrid model={model} proposedRounds={proposed.rounds} rrGroupOf={rr.enabled ? rr.groupOf : undefined} rrLocked={rr.locked} afterRounds={null} />
+              <SwissPositionGrid model={model} proposedRounds={proposedRounds} rrGroupOf={rr.enabled ? rr.groupOf : undefined} rrLocked={rr.locked} afterRounds={null} />
             </TournamentInteractiveViewer>
           )}
           </>}

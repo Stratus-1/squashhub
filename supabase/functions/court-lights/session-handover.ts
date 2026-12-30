@@ -8,6 +8,21 @@ export type HandoverBooking = {
   end_time: string;
 };
 
+export const LIGHT_HANDOVER_OFF_MS = 2000;
+
+/** An accepted cloud command is not proof of OFF. Keep the old session until
+ * the reachable relay reports OFF, then leave a visible gap before any ON. */
+export async function confirmLightHandoverOff(args: {
+  readState: () => Promise<{ online: boolean | null; output: boolean | null }>;
+  sleep?: (ms: number) => Promise<void>;
+}): Promise<void> {
+  const state = await args.readState();
+  if (state.online !== true || state.output !== false) {
+    throw new Error("Waiting for the previous booking lights to confirm off before handover");
+  }
+  await (args.sleep ?? ((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms))))(LIGHT_HANDOVER_OFF_MS);
+}
+
 function inProgress(booking: HandoverBooking, today: string, timeNow: string): boolean {
   return booking.date === today && timeNow >= booking.start_time.slice(0, 5) && timeNow < booking.end_time.slice(0, 5);
 }

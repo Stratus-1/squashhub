@@ -10,6 +10,10 @@ export const invoiceDate = (fee: DueFee) => shortDate(renewalInvoiceDate(fee.inv
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 
+/** Looked at again just before paying: each invoice is still there, not paid, and the same amount. */
+export const invoicesUnchanged = (lines: DueLine[], now: { id: string; paid?: boolean | null; amount: number | string }[]) =>
+  lines.every((line) => now.some((fee) => fee.id === line.id && !fee.paid && Number(fee.amount) === line.amount));
+
 /**
  * What a member still has to pay, line by line: the open fees, then whatever else the balance holds, less what is in the account.
  * `balance` is the account's own number (minus = owing). `early` are fees that are invoiced but not due yet, so not in the balance.

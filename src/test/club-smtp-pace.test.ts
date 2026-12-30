@@ -57,3 +57,20 @@ describe("one hourly allowance for all club emails", () => {
     expect(attachmentGapWaitMs(10_000, 15_000)).toBe(0);
   });
 });
+
+import { clubSmtpRoomLeft } from "../../supabase/functions/_shared/club-smtp-pace";
+
+describe("campaign send pace", () => {
+  it("stops a club campaign once the mailbox has used its hour", () => {
+    expect(clubSmtpRoomLeft("smtp.gmail.com", null, 91)).toBe(0);
+    expect(clubSmtpRoomLeft("smtp.gmail.com", null, 5)).toBe(15);
+    expect(clubSmtpRoomLeft("smtp.gmail.com", null, 0)).toBe(20);
+  });
+  it("never caps a club that chose No limit", () => {
+    expect(clubSmtpRoomLeft("smtp.gmail.com", 0, 5000)).toBeNull();
+  });
+  it("uses the club's own number per hour", () => {
+    expect(clubSmtpRoomLeft("smtp.example.com", 50, 45)).toBe(5);
+    expect(clubSmtpRoomLeft("smtp.example.com", 50, 50)).toBe(0);
+  });
+});

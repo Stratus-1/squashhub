@@ -33,6 +33,8 @@
 
 - Event editing diffs the checklist against the saved non-left invitations: new ticks are inserted, unticked members are removed only through organiser/admin-checked `event_invitations_remove` (series row plus today-and-later event days; past days kept), using pure `invitationsToRemove`. Why: an edit must be able to shrink the invited group without touching past attendance or letting members remove others.
 
+- Looking as another member (family or admin) shows `ViewingAsRow`, which `PageHeader` puts below the top row and which stays in sight; the fixed `ViewingAsBanner` is only for pages without that header. Why: it covered the bell, the account menu and the door.
+
 - One-date event court releases use the locked organiser/club-admin/platform-admin RPC and occurrence release IDs; series rebooking and revival must respect those IDs. Why: releasing a court must not change future weeks, attendance or reclaim a member’s freed slot.
 
 - "Are you sure?" on a member page is `useAskFirst` (`AskFirst.tsx`): a window in the club's colours, and the browser's own question outside member pages. Why: `window.confirm` shows the web address as the asker, in the installed app too.

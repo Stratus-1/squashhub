@@ -1,3 +1,4 @@
+import { useMemberFrame } from "@/lib/member-frame";
 import { MonthlySetupActions } from "@/components/MonthlySetupReminder";
 import { notificationActions, messageWithoutActionLinks } from "@/lib/notification-actions";
 import { Card } from "@/components/ui/card";
@@ -51,6 +52,7 @@ function stripScripts(html: string) {
 }
 
 export default function Notifications() {
+  const memberPage = useMemberFrame();
   const { user } = useAuth();
   const { activeMember, linkedMembers } = useMemberContext();
   const queryClient = useQueryClient();
@@ -270,20 +272,21 @@ export default function Notifications() {
           if (!open) close();
         }}
       >
-        <DialogContent className="max-w-md p-0 overflow-hidden">
+        <DialogContent className={memberPage ? "member-notifications" : "max-w-md p-0 overflow-hidden"}>
           <div className="p-4 border-b flex items-center justify-between gap-3">
             <DialogHeader>
               <DialogTitle className="font-heading">{selected ? "Notification" : "Notifications"}</DialogTitle>
             </DialogHeader>
             <div className="flex items-center gap-2">
               {selected ? (
-                <Button variant="outline" size="sm" className="h-8 text-xs" onClick={onBackToList}>
+                <Button variant="outline" size="sm" className={memberPage ? "h-11 border-current bg-transparent px-4 text-base text-inherit" : "h-8 text-xs"} onClick={onBackToList}>
                   Back
                 </Button>
               ) : null}
-              <Button variant="outline" size="sm" className="h-8 text-xs" onClick={close}>
+              {/* The member window has its own cross. */}
+              {!memberPage && <Button variant="outline" size="sm" className="h-8 text-xs" onClick={close}>
                 Close
-              </Button>
+              </Button>}
             </div>
           </div>
 
@@ -386,9 +389,9 @@ export default function Notifications() {
                           Open
                         </Button>
                       ) : null}
-                      <Button variant="outline" onClick={onBackToList}>
+                      {!memberPage && <Button variant="outline" onClick={onBackToList}>
                         Back to list
-                      </Button>
+                      </Button>}
                     </div>
                   </div>
                 );
@@ -425,7 +428,7 @@ export default function Notifications() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2">
-                          <p className="text-sm font-semibold truncate">{notif.title}</p>
+                          <p className="text-sm font-semibold truncate">{memberPage ? <button type="button" className="text-left">{notif.title}</button> : notif.title}</p>
                           <span className="text-[10px] text-muted-foreground shrink-0">
                             {formatDistanceToNow(new Date(notif.created_at), { addSuffix: true })}
                           </span>
@@ -440,6 +443,7 @@ export default function Notifications() {
                         <button
                           className="p-1 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
                           title="Remove notification"
+                          aria-label="Remove notification"
                           onClick={(e) => {
                             e.stopPropagation();
                             removeNotification.mutate(notif.id);

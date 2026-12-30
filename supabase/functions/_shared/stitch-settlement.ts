@@ -78,9 +78,12 @@ export async function finalisePayment(admin: any, session: any) {
     const total = (fees || []).reduce((s: number, f: any) => s + Number(f.amount), 0);
     const isPartial = amount < total - 0.001;
     if (!isPartial) {
+      // The Stitch transaction above already posted Dr Bank / Cr Debtors.
+      // Mark the fee as already banked so the fee-paid trigger does not post
+      // a second "Fee paid" receipt.
       for (const f of fees || []) {
         await admin.from("club_member_fee_payments")
-          .update({ paid: true, paid_at: new Date().toISOString() }).eq("id", f.id);
+          .update({ paid: true, paid_at: new Date().toISOString(), settled_from_wallet: true }).eq("id", f.id);
       }
     } else {
       let remaining = amount;
@@ -91,7 +94,7 @@ export async function finalisePayment(admin: any, session: any) {
         const newAmount = feeAmt - deduction;
         if (newAmount <= 0) {
           await admin.from("club_member_fee_payments")
-            .update({ paid: true, paid_at: new Date().toISOString(), amount: 0 }).eq("id", f.id);
+            .update({ paid: true, paid_at: new Date().toISOString(), amount: 0, settled_from_wallet: true }).eq("id", f.id);
         } else {
           await admin.from("club_member_fee_payments").update({ amount: newAmount }).eq("id", f.id);
         }

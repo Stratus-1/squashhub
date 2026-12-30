@@ -1,7 +1,8 @@
 -- Isolated checks for championship labels on the two existing Player booking payloads.
 CREATE TABLE public.club_members(
-  id uuid PRIMARY KEY, club_id uuid NOT NULL, first_name text, last_name text, name text
+  id uuid PRIMARY KEY, club_id uuid NOT NULL, user_id uuid, name text
 );
+CREATE TABLE public.profiles(id uuid PRIMARY KEY, name text);
 CREATE TABLE public.courts(id integer PRIMARY KEY, club_id uuid NOT NULL, name text, venue_name text);
 CREATE TABLE public.bookings(
   id uuid PRIMARY KEY, club_id uuid NOT NULL, court_id integer NOT NULL,
@@ -9,7 +10,7 @@ CREATE TABLE public.bookings(
   date date NOT NULL, start_time time NOT NULL, end_time time NOT NULL,
   status text, booking_type text, is_friendly boolean, guest_name text,
   source text, external_id text, gobook_sync_status text, gobook_sync_error text,
-  challenge_id uuid, lights_requested boolean DEFAULT false, light_fee_split boolean,
+  challenge_id uuid, lights_requested boolean DEFAULT false, light_fee_split text,
   shelly_schedule_on_id text, shelly_schedule_off_id text, created_at timestamptz DEFAULT now()
 );
 CREATE TABLE public.tournaments(id uuid PRIMARY KEY, club_id uuid NOT NULL, name text, group_labels jsonb);
@@ -17,7 +18,8 @@ CREATE TABLE public.club_champs_matches(
   id uuid PRIMARY KEY, champ_id uuid NOT NULL, booking_id uuid,
   player_a_member_id uuid, player_b_member_id uuid,
   partner_a_member_id uuid, partner_b_member_id uuid,
-  group_number integer, bye boolean DEFAULT false
+  group_number integer, is_bye boolean DEFAULT false,
+  placeholder_a text, placeholder_b text
 );
 CREATE FUNCTION public.mobile_internal_secret_ok(p text) RETURNS boolean
 LANGUAGE sql STABLE AS $$ SELECT p = 'good' $$;
@@ -55,9 +57,15 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' A
       WHEN p_booking.lights_requested THEN 'requested'
       ELSE 'not_requested'
     END,
-    'canManage', (COALESCE(p_booking.source, 'squashhub') = 'squashhub' AND COALESCE(p_booking.status, 'active') = 'active'),
+    'canManage', (
+      COALESCE(p_booking.source, 'squashhub') = 'squashhub'
+      AND COALESCE(p_booking.status, 'active') = 'active'
+    ),
     'canCancel', COALESCE(p_booking.status, 'active') = 'active',
-    'canMove', (COALESCE(p_booking.source, 'squashhub') = 'squashhub' AND COALESCE(p_booking.status, 'active') = 'active'),
+    'canMove', (
+      COALESCE(p_booking.source, 'squashhub') = 'squashhub'
+      AND COALESCE(p_booking.status, 'active') = 'active'
+    ),
     'created_at', p_booking.created_at
   )
   FROM public.courts court
@@ -87,14 +95,17 @@ GRANT EXECUTE ON FUNCTION public.mobile_booking_row_payload(public.bookings) TO 
 REVOKE ALL ON FUNCTION public.mobile_player_home_payload_base(text,uuid,uuid,date,date) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.mobile_player_home_payload_base(text,uuid,uuid,date,date) TO service_role;
 
+INSERT INTO public.profiles VALUES ('bbbbbbbb-0000-0000-0000-000000000008','Pat Profile');
 INSERT INTO public.club_members VALUES
-  ('aaaaaaaa-0000-0000-0000-000000000001','11111111-0000-0000-0000-000000000001','Tiaan','Goosen','Tiaan Goosen'),
-  ('aaaaaaaa-0000-0000-0000-000000000002','11111111-0000-0000-0000-000000000001','Duane','Rossouw','Duane Rossouw'),
-  ('aaaaaaaa-0000-0000-0000-000000000003','11111111-0000-0000-0000-000000000001','Jane','Smith','Jane Smith'),
-  ('aaaaaaaa-0000-0000-0000-000000000004','11111111-0000-0000-0000-000000000001','John','Brown','John Brown'),
-  ('aaaaaaaa-0000-0000-0000-000000000005','11111111-0000-0000-0000-000000000001','Event','Creator','Event Creator'),
-  ('aaaaaaaa-0000-0000-0000-000000000006','22222222-0000-0000-0000-000000000001','Other','Club','Other Club'),
-  ('aaaaaaaa-0000-0000-0000-000000000007','11111111-0000-0000-0000-000000000001',NULL,NULL,'Mad Dog');
+  ('aaaaaaaa-0000-0000-0000-000000000001','11111111-0000-0000-0000-000000000001',NULL,'Tiaan Goosen'),
+  ('aaaaaaaa-0000-0000-0000-000000000002','11111111-0000-0000-0000-000000000001',NULL,'  Duane Rossouw '),
+  ('aaaaaaaa-0000-0000-0000-000000000003','11111111-0000-0000-0000-000000000001',NULL,'Jane Smith'),
+  ('aaaaaaaa-0000-0000-0000-000000000004','11111111-0000-0000-0000-000000000001',NULL,'John Brown'),
+  ('aaaaaaaa-0000-0000-0000-000000000005','11111111-0000-0000-0000-000000000001',NULL,'Event Creator'),
+  ('aaaaaaaa-0000-0000-0000-000000000006','22222222-0000-0000-0000-000000000001',NULL,'Other Club'),
+  ('aaaaaaaa-0000-0000-0000-000000000007','11111111-0000-0000-0000-000000000001',NULL,'Mad Dog'),
+  ('aaaaaaaa-0000-0000-0000-000000000008','11111111-0000-0000-0000-000000000001','bbbbbbbb-0000-0000-0000-000000000008',NULL),
+  ('aaaaaaaa-0000-0000-0000-000000000009','11111111-0000-0000-0000-000000000001',NULL,'Cher');
 INSERT INTO public.courts VALUES
   (1,'11111111-0000-0000-0000-000000000001','Court 1','Main venue'),
   (2,'22222222-0000-0000-0000-000000000001','Court 2','Other venue');
@@ -112,25 +123,30 @@ INSERT INTO public.club_champs_matches VALUES
   ('f0000000-0000-0000-0000-000000000006','11111111-1111-1111-1111-111111111111','e0000000-0000-0000-0000-000000000010',NULL,NULL,NULL,NULL,4,false),
   ('f0000000-0000-0000-0000-000000000007','11111111-1111-1111-1111-111111111111','e0000000-0000-0000-0000-000000000011',NULL,NULL,NULL,NULL,9,false),
   ('f0000000-0000-0000-0000-000000000008','11111111-1111-1111-1111-111111111111','e0000000-0000-0000-0000-000000000012','aaaaaaaa-0000-0000-0000-000000000007','aaaaaaaa-0000-0000-0000-000000000002',NULL,NULL,2,false);
+INSERT INTO public.club_champs_matches VALUES
+  ('f0000000-0000-0000-0000-000000000009','11111111-1111-1111-1111-111111111111','e0000000-0000-0000-0000-000000000014',NULL,NULL,NULL,NULL,2,false,' Position 1 ','Winner SF2'),
+  ('f0000000-0000-0000-0000-00000000000a','11111111-1111-1111-1111-111111111111','e0000000-0000-0000-0000-000000000015','aaaaaaaa-0000-0000-0000-000000000008','aaaaaaaa-0000-0000-0000-000000000009',NULL,NULL,2,false,'Position 3',NULL);
 
 INSERT INTO public.bookings(
   id,club_id,court_id,club_member_id,opponent_member_id,opponent_id,date,start_time,end_time,
   status,booking_type,is_friendly,guest_name,source,external_id,gobook_sync_status,gobook_sync_error,
   lights_requested,light_fee_split
 ) VALUES
-  ('e0000000-0000-0000-0000-000000000001','11111111-0000-0000-0000-000000000001',1,'aaaaaaaa-0000-0000-0000-000000000005',NULL,NULL,'2099-01-01','10:00','10:45','active','match',false,NULL,'club_event','champ:11111111-1111-1111-1111-111111111111:match:f0000000-0000-0000-0000-000000000001',NULL,NULL,true,true),
-  ('e0000000-0000-0000-0000-000000000002','11111111-0000-0000-0000-000000000001',1,'aaaaaaaa-0000-0000-0000-000000000005',NULL,NULL,'2099-01-01','11:00','11:45','active','match',false,NULL,'club_event','champ:11111111-1111-1111-1111-111111111111:match:f0000000-0000-0000-0000-000000000002',NULL,NULL,true,true),
-  ('e0000000-0000-0000-0000-000000000003','11111111-0000-0000-0000-000000000001',1,'aaaaaaaa-0000-0000-0000-000000000005',NULL,NULL,'2099-01-01','12:00','12:45','active','match',false,NULL,'club_event','champ:11111111-1111-1111-1111-111111111111:match:f0000000-0000-0000-0000-000000000003',NULL,NULL,true,true),
-  ('e0000000-0000-0000-0000-000000000004','11111111-0000-0000-0000-000000000001',1,'aaaaaaaa-0000-0000-0000-000000000005',NULL,NULL,'2099-01-01','13:00','13:45','active','match',false,NULL,'club_event','champ:11111111-1111-1111-1111-111111111111:match:f0000000-0000-0000-0000-000000000004',NULL,NULL,true,true),
-  ('e0000000-0000-0000-0000-000000000005','11111111-0000-0000-0000-000000000001',1,'aaaaaaaa-0000-0000-0000-000000000005',NULL,NULL,'2099-01-01','14:00','14:45','active','match',false,NULL,'club_event','champ:11111111-1111-1111-1111-111111111111:match:f0000000-0000-0000-0000-000000000005',NULL,NULL,true,true),
-  ('e0000000-0000-0000-0000-000000000006','11111111-0000-0000-0000-000000000001',1,'aaaaaaaa-0000-0000-0000-000000000005',NULL,'aaaaaaaa-0000-0000-0000-000000000002','2099-01-01','15:00','15:45','active','friendly',true,'Thursday Socials','club_event',NULL,'pending',NULL,false,false),
-  ('e0000000-0000-0000-0000-000000000007','11111111-0000-0000-0000-000000000001',1,'aaaaaaaa-0000-0000-0000-000000000005',NULL,NULL,'2099-01-01','16:00','16:45','active','match',false,NULL,'club_event','champ:not-a-uuid:match:not-a-uuid',NULL,NULL,false,false),
-  ('e0000000-0000-0000-0000-000000000008','22222222-0000-0000-0000-000000000001',2,'aaaaaaaa-0000-0000-0000-000000000006',NULL,NULL,'2099-01-01','10:00','10:45','active','match',false,NULL,'club_event','champ:11111111-1111-1111-1111-111111111111:match:f0000000-0000-0000-0000-000000000001',NULL,NULL,false,false),
-  ('e0000000-0000-0000-0000-000000000009','11111111-0000-0000-0000-000000000001',1,'aaaaaaaa-0000-0000-0000-000000000005',NULL,NULL,'2099-01-01','17:00','17:45','active','match',false,NULL,'club_event','champ:22222222-2222-2222-2222-222222222222:match:f0000000-0000-0000-0000-000000000001',NULL,NULL,false,false),
-  ('e0000000-0000-0000-0000-000000000010','11111111-0000-0000-0000-000000000001',1,'aaaaaaaa-0000-0000-0000-000000000005',NULL,NULL,'2099-01-01','18:00','18:45','active','match',false,NULL,'club_event','champ:11111111-1111-1111-1111-111111111111:match:f0000000-0000-0000-0000-000000000006',NULL,NULL,false,false),
-  ('e0000000-0000-0000-0000-000000000011','11111111-0000-0000-0000-000000000001',1,'aaaaaaaa-0000-0000-0000-000000000005',NULL,NULL,'2099-01-01','19:00','19:45','active','match',false,NULL,'club_event','champ:11111111-1111-1111-1111-111111111111:match:f0000000-0000-0000-0000-000000000007',NULL,NULL,false,false),
-  ('e0000000-0000-0000-0000-000000000012','11111111-0000-0000-0000-000000000001',1,'aaaaaaaa-0000-0000-0000-000000000005',NULL,NULL,'2099-01-01','20:00','20:45','active','match',false,NULL,'club_event','champ:11111111-1111-1111-1111-111111111111:match:f0000000-0000-0000-0000-000000000008',NULL,NULL,false,false),
-  ('e0000000-0000-0000-0000-000000000013','11111111-0000-0000-0000-000000000001',1,'aaaaaaaa-0000-0000-0000-000000000005',NULL,NULL,'2099-01-01','21:00','21:45','active','match',false,NULL,'club_event','champ:------------------------------------:match:------------------------------------',NULL,NULL,false,false);
+  ('e0000000-0000-0000-0000-000000000001','11111111-0000-0000-0000-000000000001',1,'aaaaaaaa-0000-0000-0000-000000000005',NULL,NULL,'2099-01-01','10:00','10:45','active','match',false,NULL,'club_event','champ:11111111-1111-1111-1111-111111111111:match:f0000000-0000-0000-0000-000000000001',NULL,NULL,true,'split'),
+  ('e0000000-0000-0000-0000-000000000002','11111111-0000-0000-0000-000000000001',1,'aaaaaaaa-0000-0000-0000-000000000005',NULL,NULL,'2099-01-01','11:00','11:45','active','match',false,NULL,'club_event','champ:11111111-1111-1111-1111-111111111111:match:f0000000-0000-0000-0000-000000000002',NULL,NULL,true,'split'),
+  ('e0000000-0000-0000-0000-000000000003','11111111-0000-0000-0000-000000000001',1,'aaaaaaaa-0000-0000-0000-000000000005',NULL,NULL,'2099-01-01','12:00','12:45','active','match',false,NULL,'club_event','champ:11111111-1111-1111-1111-111111111111:match:f0000000-0000-0000-0000-000000000003',NULL,NULL,true,'split'),
+  ('e0000000-0000-0000-0000-000000000004','11111111-0000-0000-0000-000000000001',1,'aaaaaaaa-0000-0000-0000-000000000005',NULL,NULL,'2099-01-01','13:00','13:45','active','match',false,NULL,'club_event','champ:11111111-1111-1111-1111-111111111111:match:f0000000-0000-0000-0000-000000000004',NULL,NULL,true,'split'),
+  ('e0000000-0000-0000-0000-000000000005','11111111-0000-0000-0000-000000000001',1,'aaaaaaaa-0000-0000-0000-000000000005',NULL,NULL,'2099-01-01','14:00','14:45','active','match',false,NULL,'club_event','champ:11111111-1111-1111-1111-111111111111:match:f0000000-0000-0000-0000-000000000005',NULL,NULL,true,'split'),
+  ('e0000000-0000-0000-0000-000000000006','11111111-0000-0000-0000-000000000001',1,'aaaaaaaa-0000-0000-0000-000000000005',NULL,'aaaaaaaa-0000-0000-0000-000000000002','2099-01-01','15:00','15:45','active','friendly',true,'Thursday Socials','club_event',NULL,'pending',NULL,false,'booker'),
+  ('e0000000-0000-0000-0000-000000000007','11111111-0000-0000-0000-000000000001',1,'aaaaaaaa-0000-0000-0000-000000000005',NULL,NULL,'2099-01-01','16:00','16:45','active','match',false,NULL,'club_event','champ:not-a-uuid:match:not-a-uuid',NULL,NULL,false,'booker'),
+  ('e0000000-0000-0000-0000-000000000008','22222222-0000-0000-0000-000000000001',2,'aaaaaaaa-0000-0000-0000-000000000006',NULL,NULL,'2099-01-01','10:00','10:45','active','match',false,NULL,'club_event','champ:11111111-1111-1111-1111-111111111111:match:f0000000-0000-0000-0000-000000000001',NULL,NULL,false,'booker'),
+  ('e0000000-0000-0000-0000-000000000009','11111111-0000-0000-0000-000000000001',1,'aaaaaaaa-0000-0000-0000-000000000005',NULL,NULL,'2099-01-01','17:00','17:45','active','match',false,NULL,'club_event','champ:22222222-2222-2222-2222-222222222222:match:f0000000-0000-0000-0000-000000000001',NULL,NULL,false,'booker'),
+  ('e0000000-0000-0000-0000-000000000010','11111111-0000-0000-0000-000000000001',1,'aaaaaaaa-0000-0000-0000-000000000005',NULL,NULL,'2099-01-01','18:00','18:45','active','match',false,NULL,'club_event','champ:11111111-1111-1111-1111-111111111111:match:f0000000-0000-0000-0000-000000000006',NULL,NULL,false,'booker'),
+  ('e0000000-0000-0000-0000-000000000011','11111111-0000-0000-0000-000000000001',1,'aaaaaaaa-0000-0000-0000-000000000005',NULL,NULL,'2099-01-01','19:00','19:45','active','match',false,NULL,'club_event','champ:11111111-1111-1111-1111-111111111111:match:f0000000-0000-0000-0000-000000000007',NULL,NULL,false,'booker'),
+  ('e0000000-0000-0000-0000-000000000012','11111111-0000-0000-0000-000000000001',1,'aaaaaaaa-0000-0000-0000-000000000005',NULL,NULL,'2099-01-01','20:00','20:45','active','match',false,NULL,'club_event','champ:11111111-1111-1111-1111-111111111111:match:f0000000-0000-0000-0000-000000000008',NULL,NULL,false,'booker'),
+  ('e0000000-0000-0000-0000-000000000013','11111111-0000-0000-0000-000000000001',1,'aaaaaaaa-0000-0000-0000-000000000005',NULL,NULL,'2099-01-01','21:00','21:45','active','match',false,NULL,'club_event','champ:------------------------------------:match:------------------------------------',NULL,NULL,false,'booker'),
+  ('e0000000-0000-0000-0000-000000000014','11111111-0000-0000-0000-000000000001',1,'aaaaaaaa-0000-0000-0000-000000000005',NULL,NULL,'2099-01-01','22:00','22:45','active','match',false,NULL,'club_event','champ:11111111-1111-1111-1111-111111111111:match:f0000000-0000-0000-0000-000000000009',NULL,NULL,false,'booker'),
+  ('e0000000-0000-0000-0000-000000000015','11111111-0000-0000-0000-000000000001',1,'aaaaaaaa-0000-0000-0000-000000000005',NULL,NULL,'2099-01-01','23:00','23:45','active','match',false,NULL,'club_event','champ:11111111-1111-1111-1111-111111111111:match:f0000000-0000-0000-0000-00000000000a',NULL,NULL,false,'booker');
 
 CREATE TEMP TABLE baseline_rows AS
   SELECT b.id, public.mobile_booking_row_payload(b) AS payload FROM public.bookings b;
@@ -156,16 +172,18 @@ BEGIN
   END IF;
 END $$;
 
--- 1–8. Exact web-calendar title mapping: singles, doubles, bye, TBD,
--- empty match, numeric category, trimmed category and fallback category.
-SELECT pg_temp.expect_label('e0000000-0000-0000-0000-000000000001','Tiaan Goosen vs Duane Rossouw','TGoosen v DRossouw','Uitsig Club Champs 2026 · Mens B · Singles');
-SELECT pg_temp.expect_label('e0000000-0000-0000-0000-000000000002','Tiaan Goosen / Jane Smith vs Duane Rossouw / John Brown','TGoosen / JSmith v DRossouw / JBrown','Uitsig Club Champs 2026 · Mens B · Singles');
-SELECT pg_temp.expect_label('e0000000-0000-0000-0000-000000000003','Tiaan Goosen (bye) vs TBD','TGoosen (bye) v TBD','Uitsig Club Champs 2026 · Mens B · Singles');
-SELECT pg_temp.expect_label('e0000000-0000-0000-0000-000000000004','TBD vs Duane Rossouw','TBD v DRossouw','Uitsig Club Champs 2026 · Mens B · Singles');
+-- 1–10. Exact web-calendar title mapping (booking-label.ts): singles, doubles, bye, TBD,
+-- empty match, numeric category, trimmed category, fallback category, placeholders, profile-name fallback.
+SELECT pg_temp.expect_label('e0000000-0000-0000-0000-000000000001','Tiaan Goosen vs Duane Rossouw','T. Goosen v D. Rossouw','Uitsig Club Champs 2026 · Mens B · Singles');
+SELECT pg_temp.expect_label('e0000000-0000-0000-0000-000000000002','Tiaan Goosen / Jane Smith vs Duane Rossouw / John Brown','T. Goosen / J. Smith v D. Rossouw / J. Brown','Uitsig Club Champs 2026 · Mens B · Singles');
+SELECT pg_temp.expect_label('e0000000-0000-0000-0000-000000000003','Tiaan Goosen (bye)','T. Goosen (bye)','Uitsig Club Champs 2026 · Mens B · Singles');
+SELECT pg_temp.expect_label('e0000000-0000-0000-0000-000000000004','TBD vs Duane Rossouw','TBD v D. Rossouw','Uitsig Club Champs 2026 · Mens B · Singles');
 SELECT pg_temp.expect_label('e0000000-0000-0000-0000-000000000005','Uitsig Club Champs 2026 · League 6','Uitsig Club Champs 2026 · League 6','Uitsig Club Champs 2026 · League 6');
 SELECT pg_temp.expect_label('e0000000-0000-0000-0000-000000000010','Uitsig Club Champs 2026 · Ladies A','Uitsig Club Champs 2026 · Ladies A','Uitsig Club Champs 2026 · Ladies A');
 SELECT pg_temp.expect_label('e0000000-0000-0000-0000-000000000011','Uitsig Club Champs 2026 · League 9','Uitsig Club Champs 2026 · League 9','Uitsig Club Champs 2026 · League 9');
-SELECT pg_temp.expect_label('e0000000-0000-0000-0000-000000000012','Mad Dog vs Duane Rossouw','Dog v DRossouw','Uitsig Club Champs 2026 · Mens B · Singles');
+SELECT pg_temp.expect_label('e0000000-0000-0000-0000-000000000012','Mad Dog vs Duane Rossouw','M. Dog v D. Rossouw','Uitsig Club Champs 2026 · Mens B · Singles');
+SELECT pg_temp.expect_label('e0000000-0000-0000-0000-000000000014','Position 1 vs Winner SF2','P. 1 v W. SF2','Uitsig Club Champs 2026 · Mens B · Singles');
+SELECT pg_temp.expect_label('e0000000-0000-0000-0000-000000000015','Pat Profile vs Cher','P. Profile v Cher','Uitsig Club Champs 2026 · Mens B · Singles');
 
 -- 9–13. Ordinary/malformed/cross-club/mismatched links stay null and cannot error or leak.
 SELECT pg_temp.expect_label('e0000000-0000-0000-0000-000000000006',NULL,NULL,NULL);

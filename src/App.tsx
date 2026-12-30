@@ -115,6 +115,7 @@ const LeagueGames = lazy(() => import("./pages/LeagueGames"));
 const LeagueGameDetail = lazy(() => import("./pages/LeagueGameDetail"));
 const AdminSupport = lazy(() => import("./pages/AdminSupport"));
 const ApprovalLink = lazy(() => import("./pages/ApprovalLink"));
+const CsirApplicationForms = lazy(() => import("./pages/CsirApplicationForms"));
 const SuperAdminLayout = lazy(() =>
   import("./components/admin/SuperAdminLayout").then((m) => ({ default: m.SuperAdminLayout })),
 );
@@ -458,28 +459,27 @@ function AppRoutes() {
   const isTvRoute = (routeLocation.pathname || "/").startsWith("/tv") || /^(\/courts-display\/[^/]+|\/courts|\/c\/[^/]+\/courts)$/.test(routeLocation.pathname || "/");
   const isMobileCheckout = routeLocation.pathname === "/mobile-checkout";
 
-  // Marketing / public-facing routes keep the dark navy+amber brand theme.
+  // Marketing / public-facing routes keep the dark navy+amber brand theme;
+  // a person who is logged in reads the legal pages in their own theme.
   // Everywhere else the app follows the person's own switch, and falls back to
   // the light or dark setting saved on their phone or computer.
   useEffect(() => {
     const p = routeLocation.pathname || "/";
     const isMarketingRoute =
-      (!user && p === "/") ||
+      (!user && ["/", "/terms", "/privacy", "/sla"].includes(p)) ||
       p === "/auth" ||
       p === "/auth/callback" ||
       p === "/reset-password" ||
       p === "/league" ||
       p === "/clubs" ||
 
-      p === "/terms" ||
-      p === "/privacy" ||
-      p === "/sla" ||
       p === "/lights" ||
       p.startsWith("/c/") ||
       p.startsWith("/tv") ||
       // Match Day screens reached via QR codes: a fresh scanner has no saved
       // theme preference, so force dark to match the venue screens.
-      p.startsWith("/md");
+      p.startsWith("/md") ||
+      p.startsWith("/csir-application");
 
     const apply = () => {
       const root = document.documentElement;
@@ -615,6 +615,8 @@ function AppRoutes() {
         <Route path="/vote/:token" element={<AgmVote />} />
         <Route path="/agm/:token" element={<AgmInvite />} />
         <Route path="/approve/:token" element={<ApprovalLink />} />
+        <Route path="/csir-application/:token" element={<CsirApplicationForms />} />
+        <Route path="/c/:subdomain/csir-application/:token" element={<CsirApplicationForms />} />
         <Route path="/club-document" element={<ProtectedRoute><ClubDocument /></ProtectedRoute>} />
         <Route path="/club-documents" element={<ProtectedRoute><ClubDocuments /></ProtectedRoute>} />
         <Route path="/nominate/:token" element={<AgmNominate />} />
@@ -726,6 +728,12 @@ function AppRoutes() {
           )}
           </SuspendedMemberGate>
         </Suspense>
+      {/* Mobile-only floating Super-Admin shortcut (desktop has it in the header) */}
+      {user && !isAdminRoute && !isTvRoute && !isMobileCheckout && (
+        <div className="md:hidden fixed top-2 right-2 z-50">
+          <SuperAdminMenu floating />
+        </div>
+      )}
       </DesktopShell>
       {showFooter && <SiteFooter compact={!!user} />}
       {user && !isAdminRoute && !isTvRoute && !isMobileCheckout && <MobileOnlyBottomNav />}
@@ -746,12 +754,6 @@ function AppRoutes() {
       {user && <RealtimeSync />}
       {user && <OutboxSync />}
       {!isMobileCheckout && <FeedbackFab />}
-      {/* Mobile-only floating Super-Admin shortcut (desktop has it in the header) */}
-      {user && !isAdminRoute && !isTvRoute && !isMobileCheckout && (
-        <div className="md:hidden fixed top-2 right-2 z-50">
-          <SuperAdminMenu />
-        </div>
-      )}
       
     </div>
   );

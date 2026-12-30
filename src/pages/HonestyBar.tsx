@@ -369,8 +369,8 @@ export default function HonestyBar() {
 
   if (!clubId || !club?.honesty_bar_enabled) {
     return (
-      <div className="bottom-nav-safe">
-        <PageHeader title={memberPage ? "Bar" : "Bar / POS"} backTo="/" />
+      <div className="bottom-nav-safe member-bar-page">
+        <PageHeader title="Bar / POS" backTo="/" />
         <div className="px-4 mt-8 text-center text-muted-foreground">
           <p>The honesty bar is not currently available at your club.</p>
         </div>
@@ -380,9 +380,9 @@ export default function HonestyBar() {
   }
 
   return (
-    <div className="bottom-nav-safe">
+    <div className="bottom-nav-safe member-bar-page">
       <SEO title="Bar / POS" description="Buy bar items — pay now or charge to your member account" path="/honesty-bar" noIndex />
-      <PageHeader title={memberPage ? "Bar" : "Bar / POS"} backTo="/" />
+      <PageHeader title="Bar / POS" backTo="/" />
 
       <div className="px-4 space-y-4 mt-2">
         {canSeeVisitors && cardSwipeEnabled && (

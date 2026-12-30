@@ -515,7 +515,7 @@ Deno.serve(async (req) => {
   }
   const { data: cfg } = await db
     .from("club_secrets")
-    .select("shelly_door_ble_mac, shelly_ble_control_password, shelly_door_channel, shelly_door_pulse_ms")
+    .select("shelly_door_ble_mac, shelly_ble_control_password, shelly_door_channel, shelly_door_pulse_ms, ble_fallback_enabled")
     .eq("club_id", body.clubId)
     .maybeSingle();
   if (!cfg?.shelly_door_ble_mac) return json(404, { error: "No Bluetooth door configured for this club" });
@@ -524,5 +524,7 @@ Deno.serve(async (req) => {
     shelly_ble_control_password: cfg.shelly_ble_control_password,
     shelly_door_channel: cfg.shelly_door_channel,
     shelly_door_pulse_ms: cfg.shelly_door_pulse_ms,
+    // The club's own Bluetooth-backup switch, read-only: anything but a saved true is false.
+    ble_fallback_enabled: cfg.ble_fallback_enabled === true,
   });
 });

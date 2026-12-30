@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it } from "vitest";
-import { HomeNotice, MAX_HOME_NOTICES, MemberHomeNotices, MoreHomeNotices } from "@/components/MemberHomeNotices";
+import { HomeNotice, MAX_HOME_NOTICES, MemberHomeNotices, MoreHomeNotices, useNoticeRoom } from "@/components/MemberHomeNotices";
 
 const home = (ids: string[], memberId = "me") => (
   <MemoryRouter>
@@ -12,6 +12,7 @@ const home = (ids: string[], memberId = "me") => (
   </MemoryRouter>
 );
 const titles = (region: string) => within(screen.getByRole("region", { name: region })).queryAllByTestId("home-notice").map((row) => row.querySelector("strong")!.textContent);
+function GameRoom({ visible }: { visible: boolean }) { useNoticeRoom(visible); return null; }
 
 describe("Notices at the top of the member Home", () => {
   beforeEach(() => localStorage.clear());
@@ -51,5 +52,17 @@ describe("Notices at the top of the member Home", () => {
     expect(words).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(words);
     expect(words).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("counts a game as one notice and keeps its space free for the visit after it goes", () => {
+    const view = (visible: boolean) => <MemoryRouter><MemberHomeNotices memberId="me"><GameRoom visible={visible} />
+      <section aria-label="Top">{[1, 2].map((id) => <HomeNotice key={id} id={String(id)} priority={id} title={`Notice ${id}`} />)}</section>
+      <section aria-label="Below"><MoreHomeNotices /></section>
+    </MemberHomeNotices></MemoryRouter>;
+    const { rerender } = render(view(true));
+    expect(titles("Top")).toEqual(["Notice 1"]);
+    expect(titles("Below")).toEqual(["Notice 2"]);
+    rerender(view(false));
+    expect(titles("Top")).toEqual(["Notice 1"]);
   });
 });

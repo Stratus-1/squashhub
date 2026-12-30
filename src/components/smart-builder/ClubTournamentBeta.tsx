@@ -2,10 +2,13 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, FlaskConical, Gem, Layers, ListChecks, Trash2, Wand2 } from "lucide-react";
 import { SmartTournamentBuilderCore, type BuilderNav } from "@/pages/admin/SmartTournamentBuilder";
-import { StepByStepBuilder } from "./StepByStepBuilder";
-import { clearDraft, readDraft } from "@/lib/smart-builder/step-storage";
+import { EMPTY_STEP_ANSWERS, StepByStepBuilder } from "./StepByStepBuilder";
+import { clearDraft, draftKey, readDraft } from "@/lib/smart-builder/step-storage";
+import { copyTournamentToDraft } from "@/lib/smart-builder/copy-tournament";
+import { hasPlanInProgress } from "@/lib/smart-builder/step-templates";
+import { toast } from "sonner";
 import { StepTournamentManagement } from "./StepTournamentManagement";
-import { TemplatePicker } from "./StepTemplates";
+import { TemplatePicker, reviewKey } from "./StepTemplates";
 import { Button } from "@/components/ui/button";
 import { fromExt } from "@/lib/supabase-ext";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -15,21 +18,18 @@ import { ClubChampsTab } from "@/components/club-admin/ClubChampsTab";
  * Club-context host for the Tournament Beta.
  *
  * Landing/entry: a single primary entry point — "Build your tournament step
- * by step" — which opens the Step-by-Step Builder directly. The old builder
- * ("Guide me" / "I know what I want" draft list) is NOT deleted: it stays
- * reachable as a fallback via `?legacy=1` on this tab, but is removed from
- * the normal visible Beta entry experience. The production/Current Builder
- * (SmartTournamentBuilder route) is untouched.
+ * by step" — which opens the Step-by-Step Builder directly. The previous
+ * builder is not offered here any more: only the Diamond League template
+ * opens its own existing setup, and "Copy" / "Template" on any tournament
+ * (also one made in the previous builder) starts a new step-by-step draft.
  */
 export function ClubTournamentBeta({ clubId, clubName, renderList }: {
   clubId: string; clubName?: string;
   /** Consolidated Tournaments home: the normal tournament list rendered under the start section; receives the Step-by-Step Manage opener. */
-  renderList?: (manage: (tournamentId: string) => void) => ReactNode;
+  renderList?: (manage: (tournamentId: string) => void, copy: (champ: Record<string, any>, withPlayers: boolean) => void) => ReactNode;
 }) {
   const home = !!renderList;
   const [searchParams, setSearchParams] = useSearchParams();
-  const legacy = searchParams.get("legacy") === "1";
-  const [legacyOpen, setLegacyOpen] = useState(false);
   const [stepByStepOpen, setStepByStepOpen] = useState(() => !!searchParams.get("setup"));
   /** Which setup the builder opens: a NEW tournament (null) or an existing tournament's setup. Never inferred. */
   // ?setup=<id>&step=Courts deep-links into an existing tournament's setup (e.g. from "Assign courts & times").
@@ -70,7 +70,26 @@ export function ClubTournamentBeta({ clubId, clubName, renderList }: {
   const navigate = useNavigate();
   const [diamondOpen, setDiamondOpen] = useState(false);
 
-  if (legacy) return <LegacyBetaHost clubId={clubId} clubName={clubName} open={legacyOpen} setOpen={setLegacyOpen} navigate={navigate} />;
+  /** "Copy" / "Template" on a tournament card: always a new step-by-step draft, whichever builder made the tournament. */
+  const copyToBuilder = async (champ: Record<string, any>, withPlayers: boolean) => {
+    try {
+      const { data: row, error } = await fromExt("tournaments").select("beta_lifecycle").eq("id", champ.id).eq("club_id", clubId).maybeSingle();
+      if (error) throw error;
+      const answers = (row as any)?.beta_lifecycle?.answers ?? null;
+      let entries: any[] = [];
+      if (withPlayers && !answers) {
+        const res = await fromExt("club_champs_entries").select("club_member_id,partner_member_id,group_number").eq("champ_id", champ.id);
+        if (res.error) throw res.error;
+        entries = res.data ?? [];
+      }
+      if (hasPlanInProgress(localStorage.getItem(draftKey(clubId)))
+        && !confirm("An unfinished new tournament draft exists on this device. Replace it with this copy? (Tournaments you already created are not affected.)")) return;
+      localStorage.setItem(draftKey(clubId), JSON.stringify(copyTournamentToDraft({ champ, answers, entries }, EMPTY_STEP_ANSWERS, withPlayers)));
+      localStorage.setItem(reviewKey(clubId), String(champ.name || "tournament"));
+      setEditTid(null); setManaging(null); setEditAt(answers ? "Summary" : null); setBuilderKey((k) => k + 1); setStepByStepOpen(true);
+      toast.success(withPlayers ? "Copied with players — set new dates and review" : "Copied — pick players and set new dates");
+    } catch (e: any) { toast.error(`Could not copy this tournament: ${e?.message || "try again"}`); }
+  };
 
   // Diamond League: the proven compact Diamond setup, data model and engine — never a Beta reinterpretation.
   if (diamondOpen) {
@@ -206,51 +225,7 @@ export function ClubTournamentBeta({ clubId, clubName, renderList }: {
         </AlertDialogContent>
       </AlertDialog>
     </div>
-    {renderList?.((id) => { setEditTid(null); setManaging(id); })}
-    </div>
-  );
-}
-
-/**
- * Fallback host for the pre-existing Beta builder (draft list with
- * "Guide me" / "I know what I want"). Kept intact for reference/fallback;
- * only reachable with `?legacy=1`.
- */
-function LegacyBetaHost({
-  clubId,
-  clubName,
-  open,
-  setOpen,
-  navigate,
-}: {
-  clubId: string;
-  clubName?: string;
-  open: boolean;
-  setOpen: (v: boolean) => void;
-  navigate: ReturnType<typeof useNavigate>;
-}) {
-  const [draftId, setDraftId] = useState<string | null>(null);
-  const nav: BuilderNav = {
-    openDraft: setDraftId,
-    backToList: () => { setDraftId(null); setOpen(false); },
-    exit: null,
-    afterCreate: (id: string) => navigate(`/beta-tournament/${id}`),
-  };
-  return (
-    <div className="dark rounded-xl bg-background p-4 text-foreground">
-      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Builder path">
-        <Button size="sm" variant={open ? "default" : "outline"} onClick={() => setOpen(true)}>
-          Current builder
-        </Button>
-        <Button size="sm" variant={open ? "outline" : "default"} onClick={() => setOpen(false)}>
-          Step by Step
-        </Button>
-      </div>
-      {open ? (
-        <SmartTournamentBuilderCore scope={{ kind: "club", clubId, clubName }} draftId={draftId} nav={nav} />
-      ) : (
-        <StepByStepBuilder clubId={clubId} clubName={clubName} />
-      )}
+    {renderList?.((id) => { setEditTid(null); setManaging(id); }, copyToBuilder)}
     </div>
   );
 }

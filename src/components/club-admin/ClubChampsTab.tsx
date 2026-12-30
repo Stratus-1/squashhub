@@ -18,6 +18,7 @@ import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
+import { isDiamondTournament } from "@/lib/tournaments/diamond-guard";
 import { fromExt } from "@/lib/supabase-ext";
 import { leaguePositionLabel, loadLeagueAverageScores, loadLeagueAverageStandings } from "@/lib/tournament-formats/league-average-handicap";
 import { supabase } from "@/integrations/supabase/client";
@@ -284,6 +285,8 @@ interface ClubChampsTabProps {
   hideCreateButton?: boolean;
   /** Manage for Step-by-Step (beta_lifecycle) tournaments: opens the Step-by-Step management, never the legacy wizard. */
   onManageBeta?: (tournamentId: string) => void;
+  /** "Copy" / "Template" starts a new Step-by-Step draft from this tournament. With it, the previous builder opens only for Diamond League. */
+  onCopyToBuilder?: (champ: Record<string, any>, withPlayers: boolean) => void;
 }
 
 /**
@@ -904,7 +907,7 @@ async function edgeErrorMessage(error: any, data: any, fallback: string): Promis
   return error?.message || fallback;
 }
 
-export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = null, scope = "club", participatingClubIds, launchDiamond = false, onLaunchExit, hideCreateButton = false, onManageBeta, structureOnly }: ClubChampsTabProps) {
+export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = null, scope = "club", participatingClubIds, launchDiamond = false, onLaunchExit, hideCreateButton = false, onManageBeta, onCopyToBuilder, structureOnly }: ClubChampsTabProps) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   // Pull the latest club-ladder positions (and entrant list) on demand — the
@@ -1130,7 +1133,7 @@ export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = nu
     if (!champ || !tournamentExtras?.[champ.id]) return; // setup details must be loaded first
     try { window.sessionStorage.removeItem("champs.openSetup"); } catch { /* ignore */ }
     if (onManageBeta && tournamentExtras[champ.id].beta_lifecycle) return; // a Step-by-Step tournament never opens in the older setup
-    void loadChampForEdit(champ);
+    void openOlderSetup(champ);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [champIdsKey, tournamentExtras]);
 
@@ -8882,6 +8885,30 @@ export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = nu
   };
 
   const [duplicateSource, setDuplicateSource] = useState<any>(null);
+  /** A tournament made in the previous builder (not Diamond League): its setup no longer opens there. */
+  const [previousBuilderChamp, setPreviousBuilderChamp] = useState<any>(null);
+  /** The previous builder is kept for Diamond League only; where no new builder is offered (platform list) it stays as it was. */
+  const openOlderSetup = async (champ: any) => {
+    if (!onCopyToBuilder) { await loadChampForEdit(champ); return; }
+    let diamond: boolean;
+    try { diamond = await isDiamondTournament(champ.id); } catch { toast.error("Could not open this tournament's setup. Please try again."); return; }
+    if (diamond) await loadChampForEdit(champ);
+    else setPreviousBuilderChamp(champ);
+  };
+  /** Manage / Set up on a card: Step-by-Step tournaments open their own management. */
+  const openSetupFor = (champ: any) => {
+    // Setup details not loaded yet: let the Step-by-Step management decide from the server (it hands older setups back here), never guess "older".
+    if (onManageBeta && (!tournamentExtras?.[champ.id] || tournamentExtras[champ.id].beta_lifecycle)) onManageBeta(champ.id);
+    else void openOlderSetup(champ);
+  };
+  /** Copy / Template: a new step-by-step draft; only Diamond League is copied in its own setup. */
+  const copyChamp = async (champ: any, includePlayers: boolean) => {
+    if (!onCopyToBuilder) { await duplicateChamp(champ, includePlayers); return; }
+    let diamond: boolean;
+    try { diamond = await isDiamondTournament(champ.id); } catch { toast.error("Could not copy this tournament. Please try again."); return; }
+    if (diamond) await duplicateChamp(champ, includePlayers);
+    else onCopyToBuilder(champ, includePlayers);
+  };
   const [governanceChamp, setGovernanceChamp] = useState<any>(null);
 
   const duplicateChamp = async (champ: any, includePlayers: boolean) => {
@@ -9422,8 +9449,9 @@ export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = nu
                             </div>}
                             <fieldset disabled={categoryLocked} className="min-w-0 border-0 p-0" aria-label={`${poolGroup?.label ?? groupLabels[key] ?? `Category ${gn}`} settings`}>
                             <div className="absolute -left-[3px] top-3 bottom-3 w-1 bg-amber-500 rounded-full" />
-                            <div className={cn("flex flex-wrap items-start justify-between gap-2", !collapsed && "mb-2")}>
-                              <div className="flex-1 min-w-fit">
+                            <div className={cn("flex flex-wrap items-start justify-end gap-2 sm:justify-between", !collapsed && "mb-2")}>
+                              {/* Phone: the heading takes the full width under the buttons; side by side it shrank to one letter per line. */}
+                              <div className="order-last min-w-0 flex-1 basis-full sm:order-none sm:min-w-fit sm:basis-0">
 
                                 <div
                                   data-category-heading
@@ -9887,7 +9915,7 @@ export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = nu
                                      <div className="text-[10px] font-bold uppercase tracking-wider text-teal-700 dark:text-teal-400">
                                        Swiss settings
                                      </div>
-                                     <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+                                     <p className="text-[11px] text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-1">
                                        <span className="whitespace-nowrap">Swiss rounds</span>
                                        <Input
                                          type="number"
@@ -9907,7 +9935,7 @@ export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = nu
                                          }}
                                          className={cn("h-7 w-16 text-xs", rounds <= 0 && "border-amber-500")}
                                        />
-                                       <span>
+                                       <span className="min-w-[9rem] flex-1">
                                         (recommended: {suggested}
                                         {entrants > 0 ? ` for ${perPool} players per ${pools > 1 ? "pool" : "draw"}` : ""}
                                         {rounds <= 0 ? "; required" : ""})
@@ -11158,10 +11186,8 @@ export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = nu
                         <Plus className="w-4 h-4 mr-1" /> <span className="truncate">Import entrants</span>
                       </Button>
                       <Button variant="outline" size="sm" className="w-full justify-center sm:w-auto" data-testid={`manage-${c.id}`} onClick={() => {
-                        // Step-by-Step tournaments reopen their own management; Diamond and legacy events keep the existing setup.
-                        // Setup details not loaded yet: let the Step-by-Step management decide from the server (it hands older setups back here), never guess "older".
-                        if (onManageBeta && (!tournamentExtras?.[c.id] || tournamentExtras[c.id].beta_lifecycle)) onManageBeta(c.id);
-                        else loadChampForEdit(c);
+                        // Step-by-Step tournaments reopen their own management; only Diamond League keeps the previous setup.
+                        openSetupFor(c);
                       }}>
                         <Pencil className="w-4 h-4 mr-1" /> Manage
                       </Button>
@@ -11219,7 +11245,7 @@ export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = nu
                 groupLabel={(gn) => (c as any)?.group_labels?.[String(gn)] || `Division ${gn}`}
                 playByForRound={(round, stage) => deadlineForStage(parseRoundDeadlines((c as any).round_play_by), round, stage, parseMilestones((c as any).milestone_play_by))}
                 mode="card"
-                onSetup={() => loadChampForEdit(c)}
+                onSetup={() => openSetupFor(c)}
               />
               </CardContent>
 
@@ -11275,12 +11301,25 @@ export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = nu
         </Dialog>
 
         <TournamentGovernanceDialog champ={governanceChamp} scope={scope} onOpenChange={(v) => !v && setGovernanceChamp(null)} />
+        <Dialog open={!!previousBuilderChamp} onOpenChange={(v) => !v && setPreviousBuilderChamp(null)}>
+          <DialogContent className="max-w-sm">
+            <DialogHeader><DialogTitle>Made in the previous builder</DialogTitle></DialogHeader>
+            <p className="py-2 text-sm text-muted-foreground">
+              <strong>{previousBuilderChamp?.name}</strong> was set up in the previous tournament builder, which is no longer used. Its games, results and entries stay as they are on the tournament page. To set it up again, copy it into the step-by-step builder.
+            </p>
+            <DialogFooter className="flex-col sm:flex-row gap-2">
+              <Button variant="outline" onClick={() => setPreviousBuilderChamp(null)}>Cancel</Button>
+              <Button variant="outline" onClick={() => { const c = previousBuilderChamp; setPreviousBuilderChamp(null); if (c) navigate(`/club-champs/${c.id}`); }}>View tournament</Button>
+              <Button onClick={() => { const c = previousBuilderChamp; setPreviousBuilderChamp(null); if (c) setDuplicateSource(c); }}>Copy into the new builder</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
         <Dialog open={!!duplicateSource} onOpenChange={(v) => !v && setDuplicateSource(null)}>
           <DialogContent className="max-w-sm">
             <DialogHeader><DialogTitle>Duplicate tournament</DialogTitle></DialogHeader>
             <div className="space-y-3 py-2 text-sm">
               <p className="text-muted-foreground">
-                Copy all settings from <strong>{duplicateSource?.name}</strong> into a new draft. You'll set new dates in the wizard.
+                Copy all settings from <strong>{duplicateSource?.name}</strong> into a new draft. You'll set new dates {onCopyToBuilder ? "in the step-by-step builder" : "in the wizard"}.
               </p>
               <p className="text-muted-foreground">Include the same players?</p>
             </div>
@@ -11288,12 +11327,12 @@ export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = nu
               <Button variant="outline" onClick={() => setDuplicateSource(null)}>Cancel</Button>
               <Button
                 variant="outline"
-                onClick={() => { const src = duplicateSource; setDuplicateSource(null); if (src) duplicateChamp(src, false); }}
+                onClick={() => { const src = duplicateSource; setDuplicateSource(null); if (src) void copyChamp(src, false); }}
               >
                 Without players
               </Button>
               <Button
-                onClick={() => { const src = duplicateSource; setDuplicateSource(null); if (src) duplicateChamp(src, true); }}
+                onClick={() => { const src = duplicateSource; setDuplicateSource(null); if (src) void copyChamp(src, true); }}
               >
                 With same players
               </Button>

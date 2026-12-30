@@ -7,6 +7,27 @@ const modelFor = (n: number, rounds: number) => buildSwissProgression({
 });
 
 describe("Proposed Swiss grid isolated from live score-based fixtures", () => {
+  it.each([20, 22])("CSIR %i-player category concludes after its configured three Swiss rounds", (n) => {
+    const preview = buildProposedSwissGrid(modelFor(n, 3));
+    expect(preview.issues).toEqual([]);
+    expect(preview.rounds.map((r) => r.round)).toEqual([1, 2, 3]);
+    for (const round of preview.rounds) {
+      expect(round.blocks.flatMap((b) => b.rows.map((r) => r.pos)).sort((a, b) => a - b))
+        .toEqual(Array.from({ length: n }, (_, i) => i + 1));
+    }
+    const matches = Array.from({ length: 3 }, (_, round) =>
+      Array.from({ length: n / 2 }, (_, i) => ({
+        id: `${round}-${i}`, round: round + 1, a: `p${i + 1}`,
+        b: `p${n / 2 + (i + round) % (n / 2) + 1}`,
+        winner: `p${i + 1}`, status: "completed", score: "3-0",
+      }))).flat();
+    const input = { seedOrder: Array.from({ length: n }, (_, i) => `p${i + 1}`), names: {}, totalRounds: 3 };
+    expect(buildSwissProgression({ ...input, matches: matches.filter((m) => m.round < 3) }).swissStageComplete).toBe(false);
+    const final = buildSwissProgression({ ...input, matches });
+    expect(final.swissStageComplete).toBe(true);
+    expect(final.totalRounds).toBe(3);
+    expect(final.configuredRounds).toBe(3);
+  });
   it("RR finish keeps Round 2 pairing slots through R3–5 even when later winners change rank", () => {
     const model = modelFor(18, 5);
     model.rrFinish = { enabled: true, groups: 3 };

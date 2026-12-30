@@ -3,6 +3,7 @@ import { useMatchDayDevice, useMdNavigate } from "@/contexts/MatchDayDevice";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fromExt, rpcExt } from "@/lib/supabase-ext";
+import { useMemberFrame } from "@/lib/member-frame";
 import { hydrateTournamentNames } from "@/lib/tournament-names";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/PageHeader";
@@ -62,6 +63,7 @@ export default function BellsMarker() {
   );
 
 
+  const memberPage = useMemberFrame();
   const { data: match, isLoading } = useQuery({
     queryKey: ["bells-match", matchId],
     queryFn: async () => {
@@ -158,6 +160,10 @@ export default function BellsMarker() {
   const liveSyncRef = useRef<number | null>(null);
   const hydratedRef = useRef(false);
   const liveSyncEnabledRef = useRef(false);
+  // Whoever only looked must not write an old score over that of the person marking.
+  const markedHereRef = useRef(false);
+  const leftRef = useRef(false);
+  useEffect(() => { markedHereRef.current = false; leftRef.current = false; }, [matchId]);
   const timerStateRef = useRef<{ bell_ends_at: string | null; bell_paused_seconds: number | null }>({
     bell_ends_at: null,
     bell_paused_seconds: null,
@@ -256,6 +262,7 @@ export default function BellsMarker() {
   // Persist live score to DB (debounced) so spectators can follow along.
   useEffect(() => {
     if (!hydratedRef.current || !match || finished || !liveSyncEnabledRef.current) return;
+    if (memberPage && !markedHereRef.current) return;
     if (liveSyncRef.current) window.clearTimeout(liveSyncRef.current);
     liveSyncRef.current = window.setTimeout(() => {
       rpcExt("sync_bells_match_state", {
@@ -274,7 +281,7 @@ export default function BellsMarker() {
     return () => {
       if (liveSyncRef.current) window.clearTimeout(liveSyncRef.current);
     };
-  }, [pointsA, pointsB, match, finished]);
+  }, [pointsA, pointsB, match, finished, memberPage]);
 
 
   // Countdown
@@ -416,9 +423,13 @@ export default function BellsMarker() {
     persistTimer({ bell_ends_at: null, bell_paused_seconds: remaining });
   };
 
-  const toggleStart = () => (running ? pauseTimer() : startTimer());
+  const toggleStart = () => {
+    markedHereRef.current = true;
+    if (running) pauseTimer(); else startTimer();
+  };
 
   const handleIncrement = (side: "a" | "b") => {
+    markedHereRef.current = true;
     if (finished) return;
     liveSyncEnabledRef.current = true;
     // Auto-start timer if marker forgot to press Start
@@ -465,6 +476,7 @@ export default function BellsMarker() {
   };
 
   const handleDecrement = (side: "a" | "b") => {
+    markedHereRef.current = true;
     if (finished) return;
     const floorA = Number(match?.handicap_a) || 0;
     const floorB = Number(match?.handicap_b) || 0;
@@ -499,6 +511,7 @@ export default function BellsMarker() {
 
 
   const resetAll = () => {
+    markedHereRef.current = true;
     const hcA = Number(match?.handicap_a) || 0;
     const hcB = Number(match?.handicap_b) || 0;
     liveSyncEnabledRef.current = false;
@@ -535,32 +548,42 @@ export default function BellsMarker() {
   // Leaving the marker only releases the active LIVE scorer. It must not stop
   // the Bells countdown or clear points, so another marker can take over.
   // Reset / Ring bell are the only controls that clear or finish the timer.
-  const handleLeave = async (to: string) => {
+  const handleLeave = async (to: string | number) => {
+    if (leftRef.current) return;
+    leftRef.current = true;
     if (liveSyncRef.current) {
       window.clearTimeout(liveSyncRef.current);
       liveSyncRef.current = null;
+    }
+    if (match && match.status !== "completed" && (markedHereRef.current || !memberPage)) {
+      liveSyncEnabledRef.current = false;
+      const timerState = timerStateRef.current;
+      const latest = scoreStateRef.current;
+      try {
+        const { error } = await rpcExt("sync_bells_match_state", {
+          _match_id: match.id,
+          _side_a_points: latest.pointsA,
+          _side_b_points: latest.pointsB,
+          _bell_ends_at: timerState.bell_ends_at,
+          _bell_paused_seconds: timerState.bell_paused_seconds,
+          _status: "scheduled",
+          _patch_timer: true,
+        });
+        if (error) throw error;
+      } catch (error: any) {
+        leftRef.current = false;
+        liveSyncEnabledRef.current = true;
+        toast.error("Could not save the last score. Please try Back again.", { description: error?.message });
+        return;
+      }
     }
     if (tickRef.current) {
       window.clearInterval(tickRef.current);
       tickRef.current = null;
     }
-    if (match && match.status !== "completed") {
-      liveSyncEnabledRef.current = false;
-      const timerState = timerStateRef.current;
-      const latest = scoreStateRef.current;
-      await rpcExt("sync_bells_match_state", {
-        _match_id: match.id,
-        _side_a_points: latest.pointsA,
-        _side_b_points: latest.pointsB,
-        _bell_ends_at: timerState.bell_ends_at,
-        _bell_paused_seconds: timerState.bell_paused_seconds,
-        _status: "scheduled",
-        _patch_timer: true,
-      });
-    }
     qc.invalidateQueries({ queryKey: ["club-champ-matches", match?.champ_id] });
     qc.invalidateQueries({ queryKey: ["tournaments-all-matches"] });
-    navigate(to, { replace: true });
+    if (typeof to === "number") navigate(to); else navigate(to, { replace: true });
   };
 
 
@@ -685,6 +708,7 @@ export default function BellsMarker() {
     onBadgeClick: () => void;
   }) => (
     <div
+      data-side={side}
       className={cn(
         "flex flex-col items-center justify-between rounded-2xl border p-2 sm:p-3",
         side === "a" ? "bg-primary/5 border-primary/30" : "bg-amber-500/5 border-amber-500/30",
@@ -742,21 +766,47 @@ export default function BellsMarker() {
     </div>
   );
 
+  // Player pulled out / injured: always available. On a member's page the score comes first.
+  const pulledOut = (
+    <Card className={memberPage ? undefined : "border-amber-500/60 bg-amber-50/60 dark:bg-amber-950/20"}>
+      <CardContent className="p-2 flex items-center justify-between gap-2">
+        <div className="flex items-start gap-2 min-w-0">
+          <UserX className={cn("w-4 h-4 shrink-0 mt-0.5", !memberPage && "text-amber-600 dark:text-amber-400")} />
+          <div className="min-w-0">
+            <p className="text-xs font-semibold leading-tight">Player pulled out?</p>
+            <p className="text-[10px] text-muted-foreground leading-tight">
+              Mark no show / injured to award the forfeit points.
+            </p>
+          </div>
+        </div>
+        <Button
+          onClick={() => setNoShowOpen(true)}
+          size="sm"
+          variant={memberPage ? "outline" : "default"}
+          className={cn("gap-1 h-8 shrink-0", !memberPage && "bg-amber-600 hover:bg-amber-700 text-white")}
+        >
+          <UserX className="w-3.5 h-3.5" /> No show
+        </Button>
+      </CardContent>
+    </Card>
+  );
+
   return (
     <div className="bottom-nav-safe">
       <SEO title="Bells Marker" description="Time-capped doubles tournament scorer" noIndex />
       <PageHeader
         title="Bells Scorer"
         subtitle={`${champ?.name} · ${getGroupLabel(champ, match.group_number)} · ${capMinutes} min cap`}
+        onBack={memberPage ? () => handleLeave(window.history.state?.idx > 0 ? -1 : "/tournaments") : undefined}
       />
 
-      <div className="px-3 mt-2 mb-16 max-w-2xl mx-auto space-y-2">
-        <button
+      <div className={cn("px-3 mt-2 mb-16 max-w-2xl mx-auto space-y-2", memberPage && "member-bells")}>
+        {!memberPage && <button
           onClick={() => handleLeave("/tournaments")}
           className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
         >
           <ArrowLeft className="w-3.5 h-3.5" /> Back to tournaments
-        </button>
+        </button>}
 
 
 
@@ -809,7 +859,7 @@ export default function BellsMarker() {
 
               )}
               {!finished && (
-                <Button onClick={ringBellNow} variant="destructive" size="sm" className="gap-1 h-8">
+                <Button onClick={ringBellNow} variant={memberPage ? "outline" : "destructive"} size="sm" className="gap-1 h-8">
                   <Bell className="w-3.5 h-3.5" /> Ring bell now
                 </Button>
               )}
@@ -820,28 +870,7 @@ export default function BellsMarker() {
           </CardContent>
         </Card>
 
-        {/* Player pulled out / injured — prominent, always available */}
-        <Card className="border-amber-500/60 bg-amber-50/60 dark:bg-amber-950/20">
-          <CardContent className="p-2 flex items-center justify-between gap-2">
-            <div className="flex items-start gap-2 min-w-0">
-              <UserX className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-              <div className="min-w-0">
-                <p className="text-xs font-semibold leading-tight">Player pulled out?</p>
-                <p className="text-[10px] text-muted-foreground leading-tight">
-                  Mark no show / injured to award the forfeit points.
-                </p>
-              </div>
-            </div>
-            <Button
-              onClick={() => setNoShowOpen(true)}
-              size="sm"
-              className="gap-1 h-8 bg-amber-600 hover:bg-amber-700 text-white shrink-0"
-            >
-              <UserX className="w-3.5 h-3.5" /> No show
-            </Button>
-          </CardContent>
-        </Card>
-
+        {!memberPage && pulledOut}
 
         {/* Hand-out / serve indicator */}
         {!finished && (
@@ -959,13 +988,14 @@ export default function BellsMarker() {
         <p className="text-[10px] text-muted-foreground text-center">
           Tap each pair's number (or +) to add a point. Ring the bell, then confirm the score to save.
         </p>
+        {memberPage && pulledOut}
       </div>
-      <div className="px-3 py-2 mt-2">
+      {!memberPage && <div className="px-3 py-2 mt-2">
         <Button variant="outline" className="w-full h-9 text-xs" onClick={() => handleLeave("/dashboard")}>
           <ArrowLeft className="w-3.5 h-3.5 mr-1.5" />
           Back to Dashboard
         </Button>
-      </div>
+      </div>}
 
 
       <NoShowInjuredDialog

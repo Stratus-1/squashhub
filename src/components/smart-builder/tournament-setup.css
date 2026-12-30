@@ -43,4 +43,14 @@
   .tournament-setup .tournament-setup-content .flex > div { min-width: 0; }
   .tournament-setup [data-testid^="handover-"] .flex.gap-2 { width: 100%; flex-direction: column; }
   .tournament-setup [data-testid^="handover-"] button { width: 100%; }
+  /* Phone: the structure page nests ten boxes, and their side padding left the settings about 100px wide.
+     Only side padding shrinks here; nothing is hidden or reordered. */
+  .rounded-xl.bg-background:has(> .tournament-setup) { padding: 6px; }
+  html .tournament-admin.tournament-setup.tournament-setup-row-pilot { padding-left: 0; padding-right: 0; }
+  .tournament-setup .tournament-setup-content { padding: 8px; }
+  html .tournament-setup .tournament-admin.original-structure-screen { padding-left: 0; padding-right: 0; }
+  .tournament-setup .original-structure-screen div.p-6,
+  .tournament-setup .original-structure-screen div.p-4,
+  .tournament-setup .original-structure-screen div.p-3 { padding-left: 8px; padding-right: 8px; }
+  .tournament-setup .original-structure-screen div.px-3 { padding-left: 6px; padding-right: 6px; }
 }

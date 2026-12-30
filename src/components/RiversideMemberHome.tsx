@@ -150,7 +150,7 @@ export function RiversideMemberHomeLive({ leaguesEnabled, answersEnabled, ...hom
     events: answersEnabled && home.eventsEnabled !== false, tournaments: answersEnabled && !!home.tournamentsEnabled, leagues: answersEnabled && leaguesEnabled,
   });
   const tournamentsOn = answersEnabled && !!home.tournamentsEnabled, leaguesOn = answersEnabled && leaguesEnabled;
-  const playing = usePlayingIn({ clubId: home.clubId, entered: data.enteredTournaments, tournaments: data.clubTournaments, matches: home.tournamentMatches || [], fixtures: leaguesOn ? home.fixtures : [] });
+  const playing = usePlayingIn({ clubId: home.clubId, entered: data.enteredTournaments || [], tournaments: data.clubTournaments || [], matches: home.tournamentMatches || [], fixtures: leaguesOn ? home.fixtures : [] });
   const gate = useMemberAccessGate();
   const leagueBlocked = gate.suspended && gate.blocks.includes("league");
   // Only your own invitations and your family's: an administrator looking at someone's Home can't answer for them.

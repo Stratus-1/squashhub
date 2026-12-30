@@ -138,7 +138,7 @@ Tested: one real GoBook booking and immediate cancellation at Durbanville throug
 - NOT checked: anything in the native Android app, saving of answers with real member accounts for the yearly league question and the Home order, real lights hardware, and whether the Player service already has routes for sections 2 to 5.
 
 
-## 12. Latest court QR parity — preview only, 28 December
+## 12. Latest court QR parity — SENT in day-end batch, now live
 
 The external court QR page now defaults to the same member day summary, day chooser and six-court grid, using the club-local clock. Now view and its one-minute idle return remain available. QR sign-in and booking/change/cancel run in a member-themed window over the courts; confirmations and the latest success/error appear inside that window.
 
@@ -149,3 +149,63 @@ Reference commit ca2e910ab; src/pages/CourtsDisplay.tsx, src/pages/CourtQrBookin
 Checks: 38 focused web tests; fictional six-court phone/desktop slot selection, court-only sign-in, confirmation/Not now and cancellation feedback passed; build OK. Not tested on native Android, real member bookings, live GoBook or light hardware. Not published yet.
 
 Android action: retain the native member Courts contract in section 6. If Android opens the external QR court link, verify its new window/date/court deep links and back/close behaviour without replacing QR identity with a broader app session. No separate Android QR booking writer or settings.
+
+## 13. SENT in day-end batch — automatic event lights, 28 December
+
+Willem removed the organiser's automatic-light choice. PWA Create/Edit Event no longer offers that switch; integrated clubs display the automatic-start note. The live server now forces automatic lighting on new active event bookings and event saves, scoped to the club's lighting integration. Cancelled bookings, manual switch-off and event light-fee sharing keep their existing behaviour. Maandae squash's active CSIR bookings from today onward were corrected without altering its manual light sessions.
+
+Android check: continue opening the PWA for organiser event management; do not offer an independent auto-lights setting or create a second lighting controller. Verify cancelled event courts do not request switch-on. Web phone/desktop and 16 focused tests passed; native Android and physical Shelly actuation untested. Server rule and data correction are live; UI release will be recorded once publication is requested. HOLD for Willem's consolidated end-of-day Slack batch, not sent separately.
+
+## 14. SENT in day-end batch — organiser actions from Home event shortcuts
+
+The PWA event-detail page reached from Home now offers the same existing organiser controls as More → Events: Edit event, Skip a date, Change courts for one date, Pause/Resume, Re-send invitation and Delete. It reuses the existing card, dialogs and writers; current-club organiser/admin checks and invitee/inspection restrictions stay unchanged. Pause/delete/skip refresh the detail view too.
+
+Android check: an organiser opening a Home event shortcut should reach the full existing PWA detail page, not an invitation-only/native editing substitute; preserve the event and occurrence link parameters. Do not grant additional permissions or duplicate event management. Actual CSIR Home shortcut and phone/desktop menu parity tested; 34 focused web tests pass, native Android untested. HOLD for the consolidated end-of-day Slack batch.
+
+## 15. SENT in day-end batch — two-second court-booking light handover
+
+LIVE server change: when separate bookings hand over one court, the existing controller now sends OFF, confirms the reachable relay reports OFF and keeps it off for at least two seconds before starting the next booking. The previous session stays open during confirmation/gap, allowing failed OFF/readback to retry without starting or billing a new session. One extended booking stays uninterrupted; each booking retains its own captured fees and end timer.
+
+Android check: keep the existing single server lighting authority; do not pre-empt the handover with a second automatic ON. Direct turn_on may return 409 asking the player to wait for the previous booking's light handover, or 500 on a failed session read; these are not relay_unreachable/Bluetooth fallback signals. No native API fields or independent settings added. Physical Android/Bluetooth, concurrent production runs and actual Shelly off/on timing remain untested. 53 focused checks including real-controller fictional-relay order and fake-clock two-second minimum passed; controller deployed. HOLD for Willem's consolidated end-of-day Slack batch.
+
+
+## 16. Day-end consolidated Slack batch — SENT 28 December 2026
+
+Sent via Willem's Slack to #squashhub-player-android-public, Slack ok=true, message timestamp 1798472165.972179. Covered sections 12–15 plus PR #32–#35 (Home lists and You're playing in), the saved days-ahead booking check (0804), automatic tournament link, device light/dark default and the still-open points. Release check at send time: main = published commit f749fa423 (15:11 UTC), no unpublished changes; shared member screens apply to every club, associations excluded. Android implementation and device checks await Daniel.
+
+## 17. HELD for the next batch — club logo (PRs #36–#39), 28 December
+
+- A club's `logo_url` may now end with `?back=white` or `?back=none` (what stands behind the logo on the dark top bar) and new uploads are named `logo-<time>.<ext>` instead of `logo.<ext>`. Load the address exactly as returned; do not add a second `?` and do not rebuild the address from the club id.
+- PWA shows the whole logo, never cropped: white behind it for `white` or no choice, the bar's own colour for `none` (Uitsig defaults to `none`). Match this where the Player app shows a club logo on a dark bar.
+- Browser tab icon and home-screen icons are web/PWA only; no native change.
+- Not tested: anything in the native app.
+
+## 18. HELD for the next batch — tournament winners on Home (PR #40), 28 December
+- Web/PWA Home only, display only: club members no longer get the "Championship round-up" pop-up. Entrants see "Won yesterday: …" (from 22:00 "Won today") under You're playing in; others one hideable line under At the club. Knocked-out names are no longer listed on Home; fixtures unchanged. Associations keep the pop-up.
+- Android: no API or data change. Only relevant if the Player app mirrors Home or shows its own round-up pop-up: then match this (one line, no pop-up). Not tested natively or with a live tournament.
+
+## 19. HELD for the next batch — End game (PR #41, migration 0808), 28 December
+- LIVE server rule: once an ordinary SquashHub game has started (source `squashhub`, no `external_id`, no `event_id`, `booking_type = match`, not linked to a tournament game), a member can no longer cancel it. `mobile_booking_cancel_preview` answers `canCancel: false` with reason "This game has already started and can no longer be cancelled. End it in SquashHub instead"; `mobile_booking_cancel` raises "This game has already started and can no longer be cancelled. End the game instead" (from `cancel_booking_checked`). Admins / booking managers still cancel. Show the reason; do not treat it as a connection error.
+- New web RPC `end_booking_game(_booking_id, _confirm)` (signed-in booker or partner only): without `_confirm` it returns the cost preview; with it the booking's `end_time` becomes the current minute, the booking stays `active`, `lights_requested` becomes false. There is no `mobile_` wrapper yet: the Player app has no End game. Say if one is wanted.
+- A booking's `end_time` may now be any minute (e.g. 18:17), not only a slot boundary: check the native grid, booked cards and "Past slot" logic cope. The rest of that slot cannot be rebooked; the web shows "Game ended" there.
+- Bluetooth light stop: `terminate` is unchanged; after End game the server closes an open session within about a minute.
+- Dormant: ending before anyone was seen is a no-show (club penalty to the booker, no grace wait) only on courts with arrival checks on; no court has that today.
+- Not tested: real lights, a real game in progress, anything natively.
+
+## 20. HELD for next consolidated batch — PRs #42/#43, 28 December
+- All-club web/PWA: own booking/lights is a card only on Home/Courts, not a fixed bar over every page. Door, Change court, Lights on/off and End game retain existing service calls; associations keep the banner. Home reserves one of its two notices. Native Bluetooth watcher remains mounted globally, independent of where the card appears.
+- Narrow web fixes: relay court cache isolated; lights-off prompt after two minutes; door opening does not hide lights/end-game; terminating another court’s session cannot shorten the current booking; bookings refresh after transfer/off. Full booking end is displayed. No server contract, migration or native code changed.
+- Own header/menu/profile without a photo uses a gender-based person outline (selected family member); uploaded photo wins; unknown gender uses man; other-player lists and associations retain initials. No additional data query.
+- Android: mirror presentation if applicable, preserve current caller/permission/fee authority; verify real light/door commands and Bluetooth, including card absent on other pages. Screen checks used fictional intercepted data on phone/desktop; physical hardware/native paths not tested. PRs #42/#43 merged into review branch; tested source saved on main. Full suite 5,871 passed, build OK; all-club publication requested, completion unconfirmed. Review branch refresh from main has a conflict; no work overwritten.
+
+## 21. HELD for next consolidated batch — PRs #44/#45/#46 (migration 0809), 28 December
+- **Play again after End game (live database, all clubs):** a game that was ended early no longer blocks the same players from a new web booking for the running time (`guard_player_double_booking`). Two games at the same time are still refused; the ended game's court stays taken until its next time.
+- **Android check needed:** `mobile_booking_assert_ready` still has its own overlap check ("You already have a booking that overlaps this time") and was NOT changed. A member who ends a game on the web cannot rebook the running time from the Player app until the original time passes. Decide with Willem whether the server check should follow the web rule; no native code change is needed either way.
+- **Web only, no Android work:** "Court N is free until HH:MM. You pay only for the lights you use." above Play now; "Customize Home" (was "Change home order") with a Simple courts choice saved in the existing menu preferences; monthly card payment prompt as one Home notice row.
+- **Not tested:** native app; rebooking after End game on a real court; Play now line and monthly row with live data.
+
+## 22. HELD for next consolidated batch — PR #47 (migration 0810), 28 December
+- **Rest of an ended game (web/PWA, all clubs that book in SquashHub):** once an ordinary game is ended early, Courts and Home show that court free again and anyone can book from the minute it stopped to the end of that time (a booking with an off-grid start, e.g. 20:52–21:30). The played minutes stay with the ended game; it is never merged.
+- **Live database (0810):** at clubs without back-to-back bookings, a booking that starts between two of the club's times is the same slot as the game before it; the slot after still counts. No other rule changed.
+- **Android check needed:** the Player app and the QR court board still show that time as taken, and `mobile_booking_assert_ready` is unchanged. Bookings with an off-grid start now exist: check that lists, cards and the court grid draw them correctly.
+- **Not tested:** native app; real court, lights or door with a booking that starts partway through a time.

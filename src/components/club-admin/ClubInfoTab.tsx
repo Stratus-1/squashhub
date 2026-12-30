@@ -15,7 +15,7 @@ import { CURRENCY_OPTIONS, getCurrencyOption } from "@/lib/currency";
 
 const FY_MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 import { iconProblem, isSvgUrl, SMALLEST_LOGO } from "@/lib/club-icon";
-import { logoBackOf, withLogoBack, type LogoBack } from "@/lib/club-theme";
+import { CLUB_THEME_NAMES, clubThemeName, logoBackOf, themePreview, withLogoBack, type ClubThemeName, type LogoBack } from "@/lib/club-theme";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ClubLogoPreview } from "./ClubLogoPreview";
 import { SetupSection } from "./setup/SetupSection";
@@ -39,7 +39,10 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const choice = useRef(0); // goes up with each choice, Cancel, Remove and Save: a picture still loading then comes too late
   const dropFile = () => { choice.current++; setLogoFile(null); };
-  const [logoBack, setLogoBack] = useState<LogoBack>(() => logoBackOf(club.id, club.logo_url));
+  // Empty until this admin chooses: the club can come in two parts, and what the first part lacks must never be saved over it.
+  const [chosenBack, setLogoBack] = useState<LogoBack | null>(null);
+  const logoBack = chosenBack ?? logoBackOf(club, club.logo_url);
+  const ownTheme = "theme" in club; // a database without the column has no choice to show, and could not save one
   const [noIcon, setNoIcon] = useState<ReturnType<typeof iconProblem>>(null);
 
   const initial = () => ({
@@ -57,6 +60,7 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
     general_management_member_id: (club as any).general_management_member_id || "",
     treasurer_member_id: club.treasurer_member_id || "",
     logo_url: club.logo_url || "",
+    theme: "" as ClubThemeName | "",
     show_delegates_on_landing: club.show_delegates_on_landing ?? true,
     currency_code: ((club as any).currency_code || "ZAR") as string,
     currency_symbol: ((club as any).currency_symbol || "R") as string,
@@ -68,10 +72,11 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
 
   const [form, setForm] = useState(initial);
 
+  const theme = form.theme || clubThemeName(club);
   useEffect(() => {
     setForm(initial());
     dropFile();
-    setLogoBack(logoBackOf(club.id, club.logo_url));
+    setLogoBack(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [club.id]);
 
@@ -81,7 +86,7 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
   const isEditing = (k: string) => !!editing[k];
   const startEdit = (k: string) => setEditing(p => ({ ...p, [k]: true }));
   const cancelEdit = (k: string) => {
-    dropFile(); setLogoBack(logoBackOf(club.id, club.logo_url)); // for every part: the whole form goes back
+    dropFile(); setLogoBack(null); // for every part: the whole form goes back
     setForm(initial()); setEditing(p => ({ ...p, [k]: false })); };
 
   const chooseLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -119,7 +124,7 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
         logo = supabase.storage.from("club-logos").getPublicUrl(path).data.publicUrl;
       }
       logo = logo && withLogoBack(logo, logoBack);
-      await updateClub.mutateAsync({ id: club.id, name: form.name.trim() || null, logo_url: logo || null });
+      await updateClub.mutateAsync({ id: club.id, name: form.name.trim() || null, logo_url: logo || null, ...(ownTheme && form.theme ? { theme: form.theme } : {}) });
       setLogoFile(null);
       setForm(p => ({ ...p, logo_url: logo }));
       setEditing(p => ({ ...p, identity: false }));
@@ -212,7 +217,7 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
 
       {step === "identity" && (
         <SetupSection
-          title="Club name & logo"
+          title={ownTheme ? "Club name, logo & colour" : "Club name & logo"}
           description="This is how the club is identified everywhere in the app."
           complete={!!form.name && !!form.logo_url}
           editing={isEditing("identity")}
@@ -257,6 +262,20 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
               </div>
             </div>
           </div>
+          {ownTheme && (
+            <div className="mt-4">
+              <Label id="club-colour" className="text-xs">Club colour</Label>
+              <RadioGroup value={theme} disabled={!isEditing("identity")} onValueChange={(v) => setForm(p => ({ ...p, theme: v as ClubThemeName }))} aria-labelledby="club-colour" className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {CLUB_THEME_NAMES.filter(([value]) => isEditing("identity") || value === theme).map(([value, title]) => (
+                  <label key={value} className={cn("flex min-h-[52px] items-center gap-3 rounded-md border px-3 py-2", isEditing("identity") && "cursor-pointer")}>
+                    <RadioGroupItem value={value} />
+                    <span aria-hidden="true" className="h-7 w-7 shrink-0 rounded-full border" style={{ background: `linear-gradient(135deg, hsl(${themePreview(value)["--member-pilot-navy"]}) 50%, hsl(${themePreview(value)["--primary"]}) 50%)` }} />
+                    <b className="text-sm">{title}</b>
+                  </label>
+                ))}
+              </RadioGroup>
+            </div>
+          )}
           {form.logo_url && (
             <div className="mt-4 space-y-4">
               {noIcon && isEditing("identity") && (
@@ -282,7 +301,7 @@ export function ClubInfoTab({ club, clubId }: { club: Club; clubId: string }) {
               )}
               <div>
                 <Label className="text-xs">{isEditing("identity") ? "Preview" : "In the app now"}</Label>
-                <ClubLogoPreview src={form.logo_url} back={logoBack} clubId={club.id} name={form.name || "Your club"} noIcon={!!noIcon} />
+                <ClubLogoPreview src={form.logo_url} back={logoBack} theme={theme} name={form.name || "Your club"} noIcon={!!noIcon} />
               </div>
               {isEditing("identity") && <p className="text-sm font-medium">Members see no change until you press Save. The icon on a phone follows with the next app update, for members who save the app again.</p>}
             </div>

@@ -90,8 +90,9 @@ import { topRowLabel, downloadStandingsLogPdf, downloadStandingsLogExcel, type S
 import { getPrintBranding } from "@/lib/tournaments/print-branding";
 import { ReplacePlayerDialog } from "@/components/tournaments/ReplacePlayerDialog";
 
-import { assignPools, poolsFromGames, poolStandings, pairNextRound, entityIdForEntry, type Entry as SwissEntry, type Match as SwissMatch } from "@/lib/swiss-pairing";
+import { assignPools, poolsFromGames, poolStandings, pairNextRound, hintedPairProposals, entityIdForEntry, type Entry as SwissEntry, type Match as SwissMatch } from "@/lib/swiss-pairing";
 import { plannedStandingsPools, standingsPoolCount } from "@/lib/tournaments/planned-standings-pools";
+import { preDrawEntryOrder } from "@/lib/tournaments/pre-draw-entry-order";
 import { isProvisionalSwissSlot, splitFixtures, tabFromParam, type TournamentTab } from "@/lib/tournaments/fixture-split";
 import { computeFinalPlacements, placementSlotLabel } from "@/lib/tournaments/final-standings";
 import { StructuredEnginePanel } from "@/components/smart-builder/StructuredEnginePanel";
@@ -108,6 +109,7 @@ import { usesUitsigMensCChart } from "@/lib/tournaments/swiss-uitsig-mens-c-char
 import { usesAabbEighteenChart, usesAabbSixteenChart, RIVERSIDE_CLUB_ID } from "@/lib/tournaments/swiss-riverside-aabb-charts";
 import { usesUitsigLadiesAChart } from "@/lib/tournaments/swiss-uitsig-ladies-a-chart";
 import { SwissProgressionPilotView } from "@/components/tournaments/SwissProgressionPilotView";
+import { readRoundHints, type SwissRoundHints } from "@/lib/tournaments/swiss-round-hints";
 import { SwissRrFinishStandings } from "@/components/tournaments/SwissRrFinishStandings";
 import { rrFinishStandings } from "@/lib/tournaments/swiss-rr-standings";
 import { swissRrDisplay } from "@/lib/tournaments/swiss-rr-display";
@@ -218,6 +220,28 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
     enabled: !!champId && !inlineStandings,
   });
   const arch = inlineStandings?.arch ?? fetchedArch;
+  // Organiser round hints: preview only. Saved beside the other Step-by-Step settings; never creates or changes games.
+  const saveRoundHints = async (gn: number, hints: SwissRoundHints) => {
+    if (!champId) return;
+    try {
+      const { count, error: countError } = await fromExt("club_champs_matches").select("id", { count: "exact", head: true }).eq("champ_id", champId).eq("group_number", gn);
+      if (countError) throw countError;
+      if (count) throw new Error("This category already has games, so its rounds can no longer be changed by hints.");
+      const { data: t, error: readError } = await fromExt("tournaments").select("beta_lifecycle").eq("id", champId).maybeSingle();
+      if (readError) throw readError;
+      const bl = (t as any)?.beta_lifecycle;
+      if (!bl || typeof bl !== "object") throw new Error("Round hints are not available for this tournament.");
+      const all = { ...(bl.round_hints ?? {}) };
+      if (Object.keys(hints).length) all[String(gn)] = hints; else delete all[String(gn)];
+      const { data: saved, error } = await fromExt("tournaments").update({ beta_lifecycle: { ...bl, round_hints: all } } as any).eq("id", champId).select("id");
+      if (error) throw error;
+      if (!saved?.length) throw new Error("The hints were not saved. Please check that you may manage this tournament.");
+      await qc.invalidateQueries({ queryKey: ["club-champ-arch", champId] });
+      toast.success("Round hints saved");
+    } catch (e: any) {
+      toast.error(e?.message || "Could not save the round hints");
+    }
+  };
   const isStructured = arch?.builder_architecture === "structured";
   // Organiser contact shown under the tournament name — display only.
   // The club_champs view has no beta_lifecycle; category renames (e.g. "Mixed 2" → "Mixed") live there.
@@ -507,8 +531,8 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
 
   // Entry list used for standings display only (real entries + accepted registrations).
   const standingsEntries = useMemo(
-    () => [...(displayEntries as any[]), ...provisionalEntries],
-    [displayEntries, provisionalEntries],
+    () => preDrawEntryOrder([...(displayEntries as any[]), ...provisionalEntries], arch?.beta_lifecycle?.answers, matches as any[]),
+    [displayEntries, provisionalEntries, arch?.beta_lifecycle?.answers, matches],
   );
 
   // Use the same regional league index as Allocate players for tied standings.
@@ -937,6 +961,14 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
         name: info.names.join(" & "),
       } as any);
     });
+
+    // Before any fixture exists, the organiser's saved player board is the Log's ranking.
+    if (rows.some((r: any) => r.setupRanked)) {
+      const planned = plannedPoolProjection(groupNum, poolCountFor(groupNum), isDoubles);
+      return rows.sort((a: any, b: any) => planned
+        ? planned.orderOf(a) - planned.orderOf(b)
+        : (a.order_index ?? 0) - (b.order_index ?? 0));
+    }
 
     // Swiss stages (structured or legacy): the SAME shared table the next-round pairing uses —
     // match wins, then Buchholz → Sonneborn-Berger (or the stage's configured order), then seed.
@@ -1463,7 +1495,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
       const classic = renderStandingsTable(rows, { poolLabels, historical: !!specDivision && !swissStageFor(gn) && divisionDone, statuses, complete: logComplete(gn, null) });
       const swissSt = swissStageFor(gn);
       if (!swissSt || !pilotViewerOn || !pilotSwissOn || isDoublesLeague(gn)) return classic;
-      const gEntries = (entries as any[]).filter((e: any) => e.group_number === gn).sort((a: any, b: any) => (a.order_index ?? 0) - (b.order_index ?? 0));
+      const gEntries = ((rows.some((r: any) => r.setupRanked) ? standingsEntries : entries) as any[]).filter((e: any) => e.group_number === gn).sort((a: any, b: any) => (a.order_index ?? 0) - (b.order_index ?? 0));
       const names: Record<string, string> = {};
       const withdrawnIds = new Set((registrations as any[]).filter((r: any) => r.withdrawn_keep_position).map((r: any) => r.club_member_id));
       rows.forEach((r: any) => { names[r.club_member_id] = withdrawnIds.has(r.club_member_id) ? `${r.name} (withdrawn – bye)` : r.name; });
@@ -1532,7 +1564,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
         matches: swissMatches.map((m: any) => ({ a: m.player_a_member_id, b: m.player_b_member_id, winner: m.winner_member_id, round: Number(m.round_number), status: m.status, score: m.score, game_scores: m.game_scores })) })
         .map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, name: names[r.id] ?? "Unknown player" })) })) : [];
       const rrStandings = rrGroups.length ? <SwissRrFinishStandings compact groups={rrGroups} fromRound={RR_FINISH_FROM_ROUND} /> : null;
-      return <SwissPilotBoundary fallback={classic}>{!riversidePreview && classic}<div className="mt-4"><SwissProgressionPilotView key={gn} clubId={champ.club_id} infoTournamentId={champId} title={getGroupLabel(labelChamp, gn)} model={model} positionalPreview={riversidePreview || exactMensCChart || exactLadiesAChart || exactSixteenChart} exactMensCChart={exactMensCChart} exactSixteenChart={exactSixteenChart} exactLadiesAChart={exactLadiesAChart} stageSchedule={swissSt.schedule ?? null} appliedPlayBy={appliedPlayByFor(gn)} slots={riversidePreview ? pilotSlotsFor(gn) : undefined} calendar={renderCategoryCalendar(gn)} classicStandings={riversidePreview || exactMensCChart || exactLadiesAChart ? classic : undefined} rrStandings={rrStandings} />{laterIsRR ? (
+      return <SwissPilotBoundary fallback={classic}>{!riversidePreview && classic}<div className="mt-4"><SwissProgressionPilotView key={gn} clubId={champ.club_id} infoTournamentId={champId} title={getGroupLabel(labelChamp, gn)} model={model} positionalPreview={riversidePreview || exactMensCChart || exactLadiesAChart || exactSixteenChart} exactMensCChart={exactMensCChart} exactSixteenChart={exactSixteenChart} exactLadiesAChart={exactLadiesAChart} stageSchedule={swissSt.schedule ?? null} appliedPlayBy={appliedPlayByFor(gn)} slots={riversidePreview ? pilotSlotsFor(gn) : undefined} calendar={renderCategoryCalendar(gn)} classicStandings={riversidePreview || exactMensCChart || exactLadiesAChart ? classic : undefined} rrStandings={rrStandings} roundHints={readRoundHints(arch?.beta_lifecycle?.round_hints?.[String(gn)])} onSaveRoundHints={canManage && arch?.beta_lifecycle && !inlineStandings ? (hints) => saveRoundHints(gn, hints) : undefined} />{laterIsRR ? (
           <div className="mt-6 space-y-4" data-testid={`stage2-progression-${gn}`}>
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="font-semibold">{getGroupLabel(labelChamp, gn)} · {laterLabel}</span>
@@ -1785,7 +1817,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
       const withdrawnIds = new Set((registrations as any[]).filter((r: any) => r.withdrawn_keep_position).map((r: any) => r.club_member_id));
       const names: Record<string, string> = {};
       rows.forEach((r: any) => { names[r.club_member_id] = withdrawnIds.has(r.club_member_id) ? `${r.name} (withdrawn – bye)` : r.name; });
-      const gEntries = (entries as any[]).filter((e: any) => Number(e.group_number) === gn).sort((a: any, b: any) => (a.order_index ?? 0) - (b.order_index ?? 0));
+      const gEntries = ((rows.some((r: any) => r.setupRanked) ? standingsEntries : entries) as any[]).filter((e: any) => Number(e.group_number) === gn).sort((a: any, b: any) => (a.order_index ?? 0) - (b.order_index ?? 0));
       const isLaterStage = (m: any) => m.stage_id && stageKindById.has(m.stage_id) && stageKindById.get(m.stage_id) !== "swiss";
       const seedOrder = [...new Set([...gEntries.map((e: any) => e.club_member_id), ...rows.map((r: any) => r.club_member_id)])].filter(Boolean);
       const model = buildSwissProgression({
@@ -2239,7 +2271,10 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
       if (entityRows.length < 2) throw new Error("Pool needs at least 2 players.");
 
       const standings = poolStandings(entityRows, matches as SwissMatch[], groupNumber, poolNumber, isDoubles);
-      const proposals = pairNextRound(standings);
+      // The organiser's saved hint for this round wins over the score-based pairing while it still fits
+      // the pool and avoids every rematch; otherwise the standard pairing stays.
+      const hints = readRoundHints((arch?.beta_lifecycle as any)?.round_hints?.[String(groupNumber)]);
+      const proposals = hintedPairProposals(standings, roundNumber, hints, Math.max(1, Number(swissRounds[String(groupNumber)]) || 0)) ?? pairNextRound(standings);
 
       const byMember = new Map(entityRows.map((r) => [r.entityId, r]));
       const rows = proposals.map((p) => {
@@ -2642,7 +2677,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
           })}
         </div>
         <p className="text-[10px] text-muted-foreground">
-          Current live Swiss engine (score-based): pairs each round by current score and avoids rematches. This is not the new fixed-position Swiss. Slots created as TBD — use “Reschedule TBD” above to place courts and times.
+          Current live Swiss engine (score-based): pairs each round by current score and avoids rematches. A saved round hint for this round is used instead while it still fits the pool. This is not the new fixed-position Swiss. Slots created as TBD — use “Reschedule TBD” above to place courts and times.
         </p>
       </div>
     );
@@ -2864,6 +2899,8 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
             if (error) { toast.error(error.message); return; }
             toast.success(`Confirmed ${ids.length} player${ids.length === 1 ? "" : "s"}`);
             qc.invalidateQueries({ queryKey: ["club-champ-registrations-all", champId] });
+            // Confirmed players join the list the draw is made from straight away.
+            qc.invalidateQueries({ queryKey: ["club-champ-entries", champId] });
           };
           const toggleConfirmed = async (r: any) => {
             const patch: any = r.confirmed_at
@@ -2872,6 +2909,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
             const { error } = await fromExt("club_champs_registrations").update(patch).eq("id", r.id);
             if (error) { toast.error(error.message); return; }
             qc.invalidateQueries({ queryKey: ["club-champ-registrations-all", champId] });
+            qc.invalidateQueries({ queryKey: ["club-champ-entries", champId] });
           };
           const toggleWithdrawnKeep = async (r: any) => {
             const on = !r.withdrawn_keep_position;

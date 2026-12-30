@@ -7,7 +7,7 @@ import { NOT_ANSWERED, shortDay, southernAfricaToday, type HomeInvitation, type 
 
 export type TournamentInvite = {
   id: string; champ_id: string; status: string; confirmed_at: string | null; invite_token: string | null;
-  champ: { name: string; start_date: string | null; entries_locked: boolean | null; registration_closes_at: string | null } | null;
+  champ: { name: string; start_date: string | null; entries_locked: boolean | null; registration_closes_at: string | null; match_type?: string | null; partner_mode?: string | null; league_match_types?: unknown } | null;
 };
 
 /** Something the member has not answered: an invitation, or whether they can play league. */

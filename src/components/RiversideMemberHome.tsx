@@ -9,7 +9,8 @@ import { FamilyQuestions } from "@/components/FamilyQuestions";
 import { MemberInvitePopup } from "@/components/MemberInvitePopup";
 import { MemberHomeAccount } from "@/components/MemberHomeAccount";
 import { PlayingCardPlace } from "@/components/PlayingCard";
-import { AtTheClub, ComingUp } from "@/components/MemberHomeLists";
+import { EntryToFinish, useEntryToFinish } from "@/components/EntryToFinish";
+import { AtTheClub, ComingUp, EntryRows } from "@/components/MemberHomeLists";
 import { PlayingIn } from "@/components/MemberHomePlaying";
 import { useMemberAccessGate } from "@/hooks/use-member-access-gate";
 import { useMemberHome, type MemberHomeData } from "@/hooks/use-member-home";
@@ -23,7 +24,7 @@ import { EMPTY_PREFS, type MenuPrefs } from "@/lib/menu-order";
 import { homeHorizon, memberAgenda, southernAfricaMinutes, southernAfricaToday } from "@/lib/member-pilot";
 import { toMin } from "@/lib/peak-hours";
 import { matchesNeedingBooking, type ReminderMatch } from "@/lib/tournaments/booking-reminder";
-import { isCourtOf, tournamentAgenda } from "@/lib/tournaments/member-agenda";
+import { isCourtOf, tournamentAgenda, withUnfinished } from "@/lib/tournaments/member-agenda";
 import { playingIn, tournamentNews } from "@/lib/playing-in";
 
 /**
@@ -85,6 +86,11 @@ export function RiversideMemberHome({
     : { competitions: [], moved: new Set<string>() };
   // Still loading: wait with tournament games, so that they don't jump from one part to the other.
   if (data?.playing && (data.loading || !data.playing.ready)) tournaments.rows.forEach((row) => moved.add(row.id));
+  // Accepted, but the entry fee or the partner is still open: on the tournament's own line, wherever that shows.
+  const waiting = !data || data.loading || (data.playing && !data.playing.ready);
+  const unfinished = waiting ? [] : (data.unfinishedEntries || []).filter((entry) => !competitions.some((competition) => competition.id === entry.champId));
+  const comingUp = withUnfinished(agenda, unfinished, today);
+  const [entryOpen, openEntry] = useEntryToFinish(), onEntry = data?.lookOnly ? undefined : openEntry;
   const news = data?.playing?.ready ? tournamentNews(data.playing, competitions, today) : [];
   const available = offered.filter((id) => id !== "playing" || competitions.length > 0);
   const { shown } = homeSections(available, order);
@@ -92,8 +98,8 @@ export function RiversideMemberHome({
     // A new day starts the courts again at today.
     <MemberCourtStage key={format(new Date(), "yyyy-MM-dd")} club={club} clubId={clubId} beforeCourts={before} memberId={memberId} simple={simpleCourts(order)} />;
   const part = (id: HomeSection) => <Fragment key={id}>
-    {id === "playing" && data && <PlayingIn competitions={competitions} data={data} />}
-    {id === "agenda" && <ComingUp rows={agenda} moved={moved} data={data} bookingsEnabled={bookingsEnabled} />}
+    {id === "playing" && data && <PlayingIn competitions={competitions} data={data} onEntry={onEntry} />}
+    {id === "agenda" && <ComingUp rows={comingUp} moved={moved} data={data} bookingsEnabled={bookingsEnabled} onEntry={onEntry} />}
     {id === "club" && data && <AtTheClub key={memberId} data={data} news={news} eventsEnabled={eventsEnabled} />}
     {id === "account" && <section aria-labelledby="member-pilot-account">
       <h2 id="member-pilot-account">Account</h2>
@@ -105,6 +111,7 @@ export function RiversideMemberHome({
   const above = shown.slice(0, Math.max(at, 0)), below = shown.slice(at + 1);
   const more = <>
     <MoreHomeNotices />
+    {!shown.includes("agenda") && unfinished.length > 0 && <EntryRows rows={comingUp.filter((row) => row.entry)} onEntry={onEntry} />}
     {moreNotices && <div className="member-pilot-notices">{moreNotices}</div>}
   </>;
   return (
@@ -128,6 +135,7 @@ export function RiversideMemberHome({
         </div>
       </div>
     </div>
+    {!!data?.unfinishedEntries?.length && !data.lookOnly && <EntryToFinish entries={data.unfinishedEntries} open={entryOpen} onOpen={openEntry} />}
     </MemberHomeNotices>
   );
 }
@@ -160,7 +168,7 @@ export function RiversideMemberHomeLive({ leaguesEnabled, answersEnabled, ...hom
   const mine = answersEnabled && peopleToAsk(linkedMembers, home.memberId ?? undefined, user?.id)[0]?.id === home.memberId;
   return <>
     {/* The order is yours, for your family's Home too, but not for a member you look at as an administrator. */}
-    <RiversideMemberHome {...home} data={{ ...data, playing: tournamentsOn || leaguesOn ? playing : undefined, askLeague: mine && !leagueBlocked ? (from) => askLeague(home.memberId, from) : undefined }} order={family ? home.order : undefined} onOrder={family ? home.onOrder : undefined} />
+    <RiversideMemberHome {...home} data={{ ...data, playing: tournamentsOn || leaguesOn ? playing : undefined, lookOnly: !mine, askLeague: mine && !leagueBlocked ? (from) => askLeague(home.memberId, from) : undefined }} order={family ? home.order : undefined} onOrder={family ? home.onOrder : undefined} />
     <FamilyQuestions>{({ due, answer, later }) => <MemberInvitePopup key={home.memberId} due={due} onAnswer={answer} onLater={later} />}</FamilyQuestions>
   </>;
 }

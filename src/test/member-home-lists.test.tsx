@@ -16,7 +16,7 @@ const champ = (over: Partial<OpenHomeTournament>): OpenHomeTournament => ({
 });
 const home = (over: Partial<MemberHomeData> = {}): MemberHomeData => ({
   clubId: "club", memberId: "me", partnerBookings: [], matchInfo: undefined, invitations: [], openEvents: [], openTournaments: [], enteredTournaments: [], finishedTournaments: [],
-  invitedTournaments: [], loading: false, failed: false, league: { weeks: [] }, ...over,
+  invitedTournaments: [], unfinishedEntries: [], loading: false, failed: false, league: { weeks: [] }, ...over,
 });
 const show = (ui: React.ReactNode) => render(<MemoryRouter>{ui}</MemoryRouter>);
 const row = (name: string) => within(screen.getByText(name).closest("li")!);
@@ -28,6 +28,15 @@ describe("Coming up for you and At the club", () => {
     vi.setSystemTime(new Date("2026-12-24T10:00:00Z"));
   });
   afterEach(() => vi.useRealTimers());
+
+  it("keeps an entry that is not paid in sight in a long list, with a button that opens it", () => {
+    const onEntry = vi.fn(), entry = { id: "r1", champId: "cup", name: "Summer Cup", start: "2027-03-20", todo: "Entry fee not paid", action: "Pay" };
+    const games = Array.from({ length: 7 }, (_, i) => ({ id: `g${i}`, date: `2027-01-0${i + 1}`, title: `Game ${i}`, subtitle: "", to: "/" }));
+    show(<ComingUp rows={[...games, { id: "entered-cup", date: "2027-03-20", title: "Summer Cup", subtitle: "", answer: entry.todo, to: "/club-champs/cup", entry }]} data={home()} bookingsEnabled onEntry={onEntry} />);
+    expect(screen.queryByText("Game 6")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Pay: Summer Cup" }));
+    expect(onEntry).toHaveBeenCalledWith("r1");
+  });
 
   it("says who booked, leaves out courts of an event and closings, and fills gaps with a placeholder", () => {
     const rows = memberAgenda([

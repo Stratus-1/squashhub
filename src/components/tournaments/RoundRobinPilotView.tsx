@@ -3,9 +3,10 @@ import { type ReactZoomPanPinchContentRef } from "react-zoom-pan-pinch";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { TournamentInteractiveViewer } from "@/components/tournaments/viewer/TournamentInteractiveViewer";
+import { TournamentInteractiveViewer, type TournamentInteractiveViewerProps } from "@/components/tournaments/viewer/TournamentInteractiveViewer";
 import { FixtureCalendar } from "@/components/tournaments/FixtureCalendar";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useMemberFrame } from "@/lib/member-frame";
 import { WhenTag } from "@/components/tournaments/SwissPositionGrid";
 import { Trophy } from "lucide-react";
 import { rrCurrentHonours, type RRPoolView, type RRRound } from "@/lib/tournaments/round-robin-view";
@@ -164,10 +165,16 @@ export function RoundRobinPilotView({ title, view, calendar, matrixOnly = false,
   );
 }
 
-/** Clean fixtures-by-round and live standings, shared by all clubs. */
+/** Member pages on a phone: swipe from round to round at a readable size, as tall as the round, instead of a small window to pan and zoom in. */
+function RoundsFrame({ swipe, ...viewer }: TournamentInteractiveViewerProps & { swipe: boolean }) {
+  return swipe
+    ? <section className="member-rounds" aria-label={viewer.title}><h3>Rounds</h3>{viewer.children}</section>
+    : <TournamentInteractiveViewer {...viewer} />;
+}
+
 /** Clean fixtures-by-round and live standings, shared by all clubs. Zoom (wheel, pinch or buttons) and drag to navigate; saved games are never touched. */
 export function RoundRobinCleanView({ view, group, groupLabel }: { view: RRPoolView; group: number; groupLabel: string }) {
-  const isMobile = useIsMobile();
+  const isMobile = useIsMobile(), swipe = useMemberFrame() && isMobile;
   const track = useRef<HTMLDivElement>(null);
   const api = useRef<ReactZoomPanPinchContentRef | null>(null);
   const frame = useRef<HTMLDivElement | null>(null);
@@ -203,7 +210,7 @@ export function RoundRobinCleanView({ view, group, groupLabel }: { view: RRPoolV
             </tr>); })}</tbody>
         </table></div>
       </section>
-      <TournamentInteractiveViewer title={`${groupLabel} — fixtures & standings`} inlineHeight={isMobile ? 150 : 520} compactMobileToolbar defaultFit="none" wheelZoom="direct" apiRef={api} frameRef={frame}>
+      <RoundsFrame title={`${groupLabel} — fixtures & standings`} swipe={swipe} inlineHeight={isMobile ? 150 : 520} compactMobileToolbar defaultFit="none" wheelZoom="direct" apiRef={api} frameRef={frame}>
       <div ref={track} className="flex gap-3 cursor-grab" data-testid="rr-round-track">
       <section className="flex shrink-0 gap-3" data-testid="rr-clean-fixtures">
         {rounds.map((rd) => (
@@ -251,7 +258,7 @@ export function RoundRobinCleanView({ view, group, groupLabel }: { view: RRPoolV
         ))}
       </section>
       </div>
-      </TournamentInteractiveViewer>
+      </RoundsFrame>
     </div>
   );
 }
@@ -285,7 +292,7 @@ function RrMatchRows({ m, tone }: { m: RRRound["matches"][number]; tone: number 
 
 /** All pools of one category in shared round tables, colour-banded per pool. Display only. */
 export function RoundRobinCombinedCleanView({ pools }: { pools: { view: RRPoolView; group: number; groupLabel: string }[] }) {
-  const isMobile = useIsMobile();
+  const isMobile = useIsMobile(), swipe = useMemberFrame() && isMobile;
   const track = useRef<HTMLDivElement>(null);
   const api = useRef<ReactZoomPanPinchContentRef | null>(null);
   const frame = useRef<HTMLDivElement | null>(null);
@@ -337,7 +344,7 @@ export function RoundRobinCombinedCleanView({ pools }: { pools: { view: RRPoolVi
           ); })}
         </table></div>
       </section>
-      <TournamentInteractiveViewer title="Pools — fixtures & standings" inlineHeight={isMobile ? 440 : 520} compactMobileToolbar defaultFit={isMobile ? "width" : "none"} wheelZoom="direct" apiRef={api} frameRef={frame}>
+      <RoundsFrame title="Pools — fixtures & standings" swipe={swipe} inlineHeight={isMobile ? 440 : 520} compactMobileToolbar defaultFit={isMobile ? "width" : "none"} wheelZoom="direct" apiRef={api} frameRef={frame}>
       <div ref={track} className="flex gap-3 cursor-grab" data-testid="rr-round-track">
       <section className="flex shrink-0 gap-3" data-testid="rr-clean-fixtures">
         {roundLabels.map((label, li) => {
@@ -377,7 +384,7 @@ export function RoundRobinCombinedCleanView({ pools }: { pools: { view: RRPoolVi
         ); })}
       </section>
       </div>
-      </TournamentInteractiveViewer>
+      </RoundsFrame>
     </div>
   );
 }

@@ -237,13 +237,16 @@ const roleColor: Record<string, string> = {
   admin: "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30",
 };
 
-export function HelpFaq({ roleFilter }: { roleFilter: string }) {
-  const [q, setQ] = useState("");
+/** With `search`, the page has one search for both, and labels only show between mixed questions. */
+export function HelpFaq({ roleFilter, search, forAdmins = true }: { roleFilter: string; search?: string; forAdmins?: boolean }) {
+  const [ownSearch, setQ] = useState("");
+  const q = search ?? ownSearch;
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return FAQS.filter((f) => {
       if (roleFilter !== "all" && f.role !== roleFilter) return false;
+      if (!forAdmins && f.role === "admin") return false;
       if (!needle) return true;
       return (
         f.q.toLowerCase().includes(needle) ||
@@ -251,7 +254,7 @@ export function HelpFaq({ roleFilter }: { roleFilter: string }) {
         f.category.toLowerCase().includes(needle)
       );
     });
-  }, [q, roleFilter]);
+  }, [q, roleFilter, forAdmins]);
 
   const grouped = useMemo(() => {
     const g: Record<string, Faq[]> = {};
@@ -270,7 +273,7 @@ export function HelpFaq({ roleFilter }: { roleFilter: string }) {
         </h2>
       </div>
 
-      <div className="relative mb-4 max-w-md">
+      {search === undefined && <div className="relative mb-4 max-w-md">
         <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
         <Input
           value={q}
@@ -278,7 +281,7 @@ export function HelpFaq({ roleFilter }: { roleFilter: string }) {
           placeholder="Search questions…"
           className="pl-9 h-9"
         />
-      </div>
+      </div>}
 
       {categories.length === 0 ? (
         <Card>
@@ -304,12 +307,12 @@ export function HelpFaq({ roleFilter }: { roleFilter: string }) {
                       >
                         <AccordionTrigger className="text-left text-sm font-medium hover:no-underline py-3 px-2">
                           <div className="flex items-start gap-2 pr-3">
-                            <Badge
+                            {(search === undefined || roleFilter === "all") && <Badge
                               variant="outline"
                               className={`text-[10px] shrink-0 mt-0.5 ${roleColor[f.role] || ""}`}
                             >
                               {roleLabel[f.role]}
-                            </Badge>
+                            </Badge>}
                             <span className="flex-1">{f.q}</span>
                           </div>
                         </AccordionTrigger>

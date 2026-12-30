@@ -1,3 +1,4 @@
+import { useMemberFrame } from "@/lib/member-frame";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Card } from "@/components/ui/card";
@@ -318,8 +319,8 @@ export function MarkerSetup({ onStart }: Props) {
   const [partnerB, setPartnerB] = useState<PlayerInfo>(emptyPlayer());
 
   const [matchType, setMatchType] = useState<MatchType>("friendly");
-  const [scoringFormat, setScoringFormat] = useState<ScoringFormat>("par11");
-  const [bestOf, setBestOf] = useState<BestOf>(3);
+  const [scoringFormat, setScoringFormat] = useState<ScoringFormat>("par15");
+  const [bestOf, setBestOf] = useState<BestOf>(5);
   const [playAllGames, setPlayAllGames] = useState(false);
   const [deuceRule, setDeuceRule] = useState<DeuceRule>("win_by_2");
 
@@ -818,8 +819,11 @@ export function MarkerSetup({ onStart }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingAutoStart, playersFromSource, canStart, playerA, playerB, partnerA, partnerB, isDoubles]);
 
+  const memberPage = useMemberFrame();
+  const plain = (kind: typeof source) => memberPage ? { variant: source === kind ? "default" as const : "outline" as const, "aria-pressed": source === kind } : {};
+
   return (
-    <div className="space-y-4">
+    <div className="member-marker-setup space-y-4">
       {/* Source selector */}
       {(
         <Card className="p-4 space-y-3">
@@ -827,7 +831,8 @@ export function MarkerSetup({ onStart }: Props) {
           <div className="grid grid-cols-2 gap-2">
             <Button
               size="sm"
-              className={`text-xs border transition-all ${
+              {...plain("manual")}
+              className={memberPage ? "" : `text-xs border transition-all ${
                 source === "manual"
                   ? "bg-gradient-to-br from-blue-500 to-indigo-600 text-white border-transparent shadow-md shadow-blue-500/30 hover:from-blue-500 hover:to-indigo-600"
                   : "bg-blue-500/10 text-blue-300 border-blue-500/30 hover:bg-blue-500/20 hover:text-blue-200"
@@ -839,7 +844,8 @@ export function MarkerSetup({ onStart }: Props) {
             </Button>
             <Button
               size="sm"
-              className={`text-xs border transition-all ${
+              {...plain("league")}
+              className={memberPage ? "" : `text-xs border transition-all ${
                 source === "league"
                   ? "bg-gradient-to-br from-emerald-500 to-teal-600 text-white border-transparent shadow-md shadow-emerald-500/30 hover:from-emerald-500 hover:to-teal-600"
                   : "bg-emerald-500/10 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20 hover:text-emerald-200"
@@ -853,7 +859,8 @@ export function MarkerSetup({ onStart }: Props) {
             </Button>
             <Button
               size="sm"
-              className={`text-xs border transition-all ${
+              {...plain("tournament")}
+              className={memberPage ? "" : `text-xs border transition-all ${
                 source === "tournament"
                   ? "bg-gradient-to-br from-amber-500 to-orange-600 text-white border-transparent shadow-md shadow-amber-500/30 hover:from-amber-500 hover:to-orange-600"
                   : "bg-amber-500/10 text-amber-300 border-amber-500/30 hover:bg-amber-500/20 hover:text-amber-200"
@@ -866,7 +873,8 @@ export function MarkerSetup({ onStart }: Props) {
             </Button>
             <Button
               size="sm"
-              className={`text-xs border transition-all ${
+              {...plain("booking")}
+              className={memberPage ? "" : `text-xs border transition-all ${
                 source === "booking"
                   ? "bg-gradient-to-br from-fuchsia-500 to-pink-600 text-white border-transparent shadow-md shadow-fuchsia-500/30 hover:from-fuchsia-500 hover:to-pink-600"
                   : "bg-fuchsia-500/10 text-fuchsia-300 border-fuchsia-500/30 hover:bg-fuchsia-500/20 hover:text-fuchsia-200"

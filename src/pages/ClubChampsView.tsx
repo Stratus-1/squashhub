@@ -1,3 +1,7 @@
+import { PageHeader } from "@/components/PageHeader";
+import { dayRange } from "@/lib/day-range";
+import { useMemberFrame } from "@/lib/member-frame";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { foldDoublesEntries } from "@/lib/tournaments/doubles-display-entries";
 import { hydrateTournamentNames } from "@/lib/tournament-names";
 import { stageSchedules, stageSchedulesForUnit } from "@/lib/tournaments/round-scheduling";
@@ -155,6 +159,7 @@ export interface InlineStandingsData {
 
 /** embeddedChampId: render only this tournament's progression/standings body (Riverside Tournaments pilot tab). Same data + logic as the full page. */
 export default function ClubChampsView({ inlineStandings, embeddedChampId }: { inlineStandings?: InlineStandingsData; embeddedChampId?: string } = {}) {
+  const memberPage = useMemberFrame(), isMobile = useIsMobile();
   const md = useMatchDayDevice();
   const { champId: routeChampId } = useParams<{ champId: string }>();
   const champId = inlineStandings?.champ.id ?? embeddedChampId ?? (md?.kind === "tournament" ? md.competitionId : routeChampId);
@@ -1066,6 +1071,8 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
 
   // Renders a standings <table>. Reused across My-Fixtures and All-Leagues views.
   const renderStandingsTable = (standings: any[], opts?: { highlightMe?: boolean; poolLabels?: Map<string, string>; historical?: boolean; statuses?: Map<string, HistoricalPoolStatus>; koStatus?: boolean; plain?: boolean; pilotPoolColours?: boolean; complete?: boolean }) => {
+    // The member design: the same rank colours, but soft ones, and none before the first result.
+    if (memberPage && !opts?.historical && !opts?.koStatus && !opts?.plain) opts = { ...opts, pilotPoolColours: true };
     const maxGames = Math.max(0, ...standings.map((s: any) => s.gamePoints?.length || 0));
     const highlightMe = opts?.highlightMe !== false;
     const poolLabels = opts?.poolLabels;
@@ -2721,14 +2728,21 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
     return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Tournament not found.</div>;
   }
 
+  const playedDates = dayRange(champ.start_date, champ.end_date);
+  const selfArranged = String((champ as any).scheduling_mode || "") === "self", longName = champ.name.length > 22;
+  const playedTimes = selfArranged ? "players arrange their own games"
+      : [(champ.play_days as number[] | null)?.map((d) => DAY_NAMES[d]).join(", "), champ.start_time && champ.end_time && `${champ.start_time.slice(0, 5)} to ${champ.end_time.slice(0, 5)}`].filter(Boolean).join(", ");
+  const playedWhen = [playedDates, playedTimes].filter(Boolean).join(" · ");
+
   if (inlineStandings) return renderAllGroups();
   if (embeddedChampId) return <div className="space-y-4" data-testid="embedded-progression">{renderAllGroups()}</div>;
 
 
   return (
-    <div className="min-h-screen bg-background p-4 md:p-8 pb-24">
-      <div className="max-w-5xl mx-auto space-y-6 print:space-y-4">
-        <div className="flex items-center justify-between print:hidden">
+    <div className={memberPage ? "member-tournament bottom-nav-safe" : "min-h-screen bg-background p-4 md:p-8 pb-24"}>
+      {memberPage && <div className="print:hidden"><PageHeader title={champ.name} subtitle={isMobile ? playedDates : playedWhen} backTo="/tournaments" /></div>}
+      <div className={memberPage ? "px-4 space-y-6 print:space-y-4" : "max-w-5xl mx-auto space-y-6 print:space-y-4"}>
+        {!memberPage && <div className="flex items-center justify-between print:hidden">
           <button onClick={() => window.history.length > 1 ? window.history.back() : (window.location.href = "/league-games")} className="text-sm text-muted-foreground hover:text-foreground flex items-center gap-1">
             <ArrowLeft className="w-4 h-4" /> Back
           </button>
@@ -2740,23 +2754,27 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
               <FileSpreadsheet className="w-4 h-4 mr-1" /> Export CSV
             </Button>
           </div>
-        </div>
+        </div>}
 
 
         <div className="hidden print:flex items-center justify-end gap-1.5 text-[10px] text-muted-foreground">
           <span className="max-w-52 text-right">{printBranding?.clubName}</span>
           {printBranding?.clubLogoUrl && <img src={printBranding.clubLogoUrl} alt="" className="h-8 w-8 object-contain" />}
         </div>
-        <div className="text-center">
-          <h1 className="text-2xl md:text-3xl font-bold font-heading">{champ.name}</h1>
-          <p className="text-muted-foreground">
-            {champ.start_date} to {champ.end_date}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            {String((champ as any).scheduling_mode || "") === "self"
-              ? "Players arrange their own games — no fixed court times"
-              : `${(champ.play_days as number[])?.map((d: number) => DAY_NAMES[d]).join(", ")} · ${champ.start_time?.slice(0, 5)} – ${champ.end_time?.slice(0, 5)}`}
-          </p>
+        <div className={memberPage && !organiserMeta?.name ? "hidden print:block" : "text-center"}>
+          <div className={memberPage ? "hidden print:block" : undefined}>
+            <h1 className="text-2xl md:text-3xl font-bold font-heading">{champ.name}</h1>
+            {memberPage ? <p className="text-muted-foreground">{playedWhen}</p> : <>
+              <p className="text-muted-foreground">
+                {champ.start_date} to {champ.end_date}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {String((champ as any).scheduling_mode || "") === "self"
+                  ? "Players arrange their own games — no fixed court times"
+                  : `${(champ.play_days as number[])?.map((d: number) => DAY_NAMES[d]).join(", ")} · ${champ.start_time?.slice(0, 5)} – ${champ.end_time?.slice(0, 5)}`}
+              </p>
+            </>}
+          </div>
           {organiserMeta?.name && (
             <p className="text-sm text-muted-foreground mt-1" data-testid="tournament-organiser-line">
               Organiser: {organiserMeta.name}
@@ -2764,6 +2782,8 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
             </p>
           )}
         </div>
+        {/* The top has one line for the name and one for the dates; what doesn't fit there stands here. */}
+        {memberPage && isMobile && (longName || playedTimes) && <p className="-mb-3 text-sm text-muted-foreground print:hidden">{longName && <strong className="block text-base text-foreground">{champ.name}</strong>}{playedTimes && (selfArranged ? "Players arrange their own games" : `Played on ${playedTimes}`)}</p>}
         <TournamentPlayerInfoNotice tournamentId={champId} />
 
         {canManage && (
@@ -3271,11 +3291,12 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
                       const lost = m.winner_member_id && m.winner_member_id !== myMemberId;
                       const isBye = isByeFixture(m);
 
-                      const dateLabel = m.scheduled_date ? format(new Date(m.scheduled_date), "EEE dd MMM") : isBye ? `Round ${m.round_number}` : "TBD";
-                      const timeLabel = isBye ? "—" : (m.scheduled_time?.slice(0, 5) || "TBD");
+                      const dateLabel = m.scheduled_date ? format(new Date(m.scheduled_date), "EEE dd MMM") : isBye ? `Round ${m.round_number}` : memberPage ? "No date yet" : "TBD";
+                      const timeLabel = isBye ? "—" : (m.scheduled_time?.slice(0, 5) || (memberPage ? "" : "TBD"));
                       const statusLabel = isBye
                         ? (byeHandling === "walkover_win" ? "Bye · walkover" : "Bye")
-                        : m.status === "completed" ? (won ? "Won" : lost ? "Lost" : "Played") : m.status;
+                        : m.status === "completed" ? (won ? "Won" : lost ? "Lost" : "Played")
+                        : memberPage ? (m.status === "in_progress" ? "On court now" : "To play") : m.status;
                       return (
                         <div key={m.id} className={cn(
                           "text-sm p-2 rounded",
@@ -3323,6 +3344,12 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
         ) : groupNumbers.length > 0 ? (
           <div className="space-y-4">{renderAllGroups()}</div>
         ) : null}
+        {memberPage && (
+          <div className="member-tournament-files print:hidden">
+            <Button variant="outline" onClick={() => window.print()}>Print or save as PDF</Button>
+            <Button variant="outline" onClick={exportCSV}>Save as a spreadsheet</Button>
+          </div>
+        )}
       </div>
 
       <NoShowInjuredDialog
@@ -4674,7 +4701,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
     const categoryViewsNode = activeCat ? (
       <Card key="category-views" className={cn("rounded-none overflow-hidden", activeCat.leading && "border-primary/40")}>
         {!embeddedChampId && pilotLayout && (
-          <div className="flex items-center justify-between gap-2 border-b px-3 py-2 text-sm">
+          <div className={cn("flex items-center justify-between gap-2 border-b px-3 py-2 text-sm", memberPage && "flex-wrap")}>
             <span className="font-medium">Progression &amp; Log</span>
             <Button size="sm" variant="outline" onClick={() => { try { window.localStorage.setItem("tournaments.pilotChamp", champ.id); } catch { /* ignore */ } window.location.assign("/tournaments"); }}>Upcoming &amp; past fixtures</Button>
           </div>
@@ -4831,6 +4858,21 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
     })() : null;
 
     const unitIssues = matchups.length ? validateStandingsUnits(arch?.builder_spec, entries as any[], matchups) : [];
+    // While it is being played a member comes for the standings and the games; the winners go on top once it is over.
+    const standingsFirst = memberPage && !isComplete;
+    const moreAbout = <>
+        {isStructured ? null : <TournamentProgressCard
+          champId={champId!}
+          canManage={canManage}
+          selfScheduled={String((champ as any)?.scheduling_mode || "") === "self"}
+          championScope={(champ as any)?.champion_scope || undefined}
+          groupLabel={(gn) => getGroupLabel(labelChamp, gn)}
+          onGeneratePlayoffs={enablePlayoffs ? () => generatePlayoffs.mutate({}) : undefined}
+        />}
+        {!diamondEvent && !isStructured && survivorsCard}
+        {!diamondEvent && winnersCard}
+        {!diamondEvent && woodenSpoonsCard}
+    </>;
     return (
       <>
         {unitIssues.length > 0 && (
@@ -4902,26 +4944,14 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
             document.getElementById("tournament-fixtures")?.scrollIntoView({ behavior: "smooth", block: "start" })
           }
         />}
-        {isStructured ? null : <TournamentProgressCard
-
-
-          champId={champId!}
-          canManage={canManage}
-          selfScheduled={String((champ as any)?.scheduling_mode || "") === "self"}
-          championScope={(champ as any)?.champion_scope || undefined}
-          groupLabel={(gn) => getGroupLabel(labelChamp, gn)}
-          onGeneratePlayoffs={enablePlayoffs ? () => generatePlayoffs.mutate({}) : undefined}
-        />}
-        {!diamondEvent && !isStructured && survivorsCard}
-        {!diamondEvent && winnersCard}
-
-        {!diamondEvent && woodenSpoonsCard}
+        {!standingsFirst && moreAbout}
         <div id="tournament-fixtures" className="space-y-4 scroll-mt-20">
           {!diamondEvent && categoryViewsNode}
           {!diamondEvent && standingsCards}
           {!pilotLayout && fixtureCards}
           {!pilotLayout && combinedFixtures}
         </div>
+        {standingsFirst && moreAbout}
         {diamondEvent && <DiamondStandings tournamentId={champId!} canManage={canManage} />}
         {isHandicapChamp && champ?.club_id && (
           <ChampLadderSuggestions

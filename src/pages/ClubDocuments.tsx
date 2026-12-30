@@ -28,7 +28,7 @@ export default function ClubDocuments() {
   return (
     <div className="min-h-screen bg-background pb-20">
       <PageHeader title="Club Documents" />
-      <div className="max-w-3xl mx-auto px-4 space-y-3">
+      <div className="member-documents max-w-3xl mx-auto px-4 space-y-3">
         <BackToDashboard />
         {(l1 || l2) ? (
           <div className="flex justify-center py-10"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>

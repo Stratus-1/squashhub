@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { homeHorizon } from "@/lib/member-pilot";
 import type { ReminderMatch } from "@/lib/tournaments/booking-reminder";
-import { isCourtOf, tournamentAgenda, tournamentEntry, type EnteredTournament } from "@/lib/tournaments/member-agenda";
+import { isCourtOf, tournamentAgenda, tournamentEntry, unfinishedEntries, withUnfinished, type EnteredTournament } from "@/lib/tournaments/member-agenda";
 
 const today = "2026-12-28";
 const cup = (over: Partial<EnteredTournament> = {}): EnteredTournament => ({ id: "cup", name: "Summer Cup", start_date: "2027-03-20", end_date: "2027-03-22", entry: "in", ...over });
@@ -68,5 +68,28 @@ describe("Tournaments in Coming up for you", () => {
     expect(tournamentEntry([{ ...partner, status: "cancelled" }, { ...me, status: "paid" }], false, "me")).toBe("in");
     expect(tournamentEntry([], true, "me")).toBe("in");
     expect(tournamentEntry([], false, "me")).toBeNull();
+  });
+});
+
+describe("Accepted, but not finished", () => {
+  const invite = (over = {}, champ = {}) => ({ id: "r1", champ_id: "cup", status: "pending_payment", confirmed_at: "2026-12-27", invite_token: null,
+    champ: { name: "Summer Cup", start_date: "2027-03-20", entries_locked: false, registration_closes_at: null, ...champ }, ...over });
+  it("knows what is still open", () => {
+    const todo = (over = {}, champ = {}) => unfinishedEntries([invite(over, champ)]).map((entry) => entry.todo);
+    expect(todo()).toEqual(["Entry fee not paid"]);
+    expect(todo({ status: "invited" }, { partner_mode: "players", match_type: "doubles" })).toEqual(["Choose your partner"]);
+    expect(todo({ status: "invited" }, { partner_mode: "players", match_type: "singles", league_match_types: { "1": "doubles" } })).toEqual(["Choose your partner"]);
+    expect(todo({ status: "invited", partner_member_id: "p" }, { partner_mode: "players", match_type: "doubles" })).toEqual([undefined]);
+    const both = { partner_mode: "players", match_type: "singles", league_match_types: { "1": "singles", "2": "doubles" } };
+    expect([[1], [2], [1, 2]].map((division_choices) => todo({ status: "invited", division_choices }, both)[0])).toEqual([undefined, "Choose your partner", "Choose your partner"]);
+    expect(todo({ status: "invited", division_choices: [2], division_partners: { "2": "p" } }, both)).toEqual([undefined]);
+    expect(todo({ confirmed_at: null })).toEqual([]); // not answered: the pop-up asks
+  });
+  it("is said on the line the tournament has already, and never lost without one", () => {
+    const entries = unfinishedEntries([invite()]);
+    const rows = withUnfinished(list([cup()]).rows, entries, today);
+    expect(rows.map((row) => [row.title, row.answer, row.entry?.id])).toEqual([["Summer Cup", "Entry fee not paid", "r1"]]);
+    expect(withUnfinished([], entries, today).map((row) => [row.date, row.subtitle, row.answer])).toEqual([["2027-03-20", "Starts this day", "Entry fee not paid"]]);
+    expect(withUnfinished([], unfinishedEntries([invite({}, { start_date: "2026-12-01" })]), today)[0]).toMatchObject({ date: today, subtitle: "Has started" });
   });
 });

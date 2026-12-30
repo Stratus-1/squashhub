@@ -339,7 +339,7 @@ export function NotificationActionModal() {
                 </Button>
               ))}
               {isTournamentInviteNotification(current) && (
-                <TournamentInviteActions key={current.id} notification={current} compact onResolved={() => advanceOrClose(current.id)} />
+                <TournamentInviteActions key={current.id} notification={current} onResolved={() => advanceOrClose(current.id)} />
               )}
               {!isTournamentInviteNotification(current) && isEventInviteNotification(current) && (
                 <EventInviteActions key={current.id} notification={current} onResolved={() => advanceOrClose(current.id)} />

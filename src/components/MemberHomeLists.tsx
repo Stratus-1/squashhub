@@ -3,33 +3,36 @@ import { Link } from "react-router-dom";
 import { format, parseISO } from "date-fns";
 import { leagueAnswer, leagueWeekDays, leagueWeekName, tournamentInviteRow } from "@/lib/member-invites";
 import { eventRow, inDateOrder, openEventRow, southernAfricaToday, tournamentRow, type MemberAgendaItem } from "@/lib/member-pilot";
+import type { UnfinishedEntry } from "@/lib/tournaments/member-agenda";
 import type { LeagueWeek } from "@/hooks/use-league-week-availability";
 import type { MemberHomeData } from "@/hooks/use-member-home";
 
-export type HomeRow = MemberAgendaItem & { onOpen?: () => void; onHide?: () => void };
+export type HomeRow = MemberAgendaItem & { onOpen?: () => void; onHide?: () => void; /** The word on its button, which does the same as a tap on the row. Such a row always shows, also in a long list. */ action?: string };
 
 /**
  * The rows of Coming up for you and At the club. They only inform: what is on, and what the member answered. Every
  * question is asked in MemberInvitePopup, so never give a row a yes or a no. A tap opens the page, or for league the
- * question, where the answer can be changed; Hide is for what needs no answer. Longer lists stay short until the member asks for the rest.
+ * question, where the answer can be changed, and for an entry that is not finished the window to pay or withdraw; Hide is for what needs no answer. Longer lists stay short until the member asks for the rest.
  */
 function HomeRows({ rows, limit }: { rows: HomeRow[]; limit: number }) {
   const [all, setAll] = useState(false);
+  const short = rows.filter((row, i) => i < limit || row.action);
   return <>
     <ul className="member-pilot-agenda">
-      {(all ? rows : rows.slice(0, limit)).map((row) => {
+      {(all ? rows : short).map((row) => {
         const date = parseISO(`${row.date}T12:00:00`), text = <><strong>{row.title}</strong><span>{row.subtitle}{row.answer && <>. <b>{row.answer}</b></>}</span></>;
         return (
           <li key={row.id}>
             <time dateTime={row.date}>{format(date, "EEE")}<b>{format(date, "d")}</b>{row.date.slice(0, 7) !== southernAfricaToday().slice(0, 7) && format(date, "MMM")}</time>
             <p>{row.onOpen ? <button type="button" onClick={row.onOpen}>{text}</button> : <Link to={row.to}>{text}</Link>}</p>
+            {row.action && <button type="button" className="member-pilot-hide" aria-label={`${row.action}: ${row.title}`} onClick={row.onOpen}>{row.action}</button>}
             {row.onHide && <button type="button" className="member-pilot-hide" aria-label={`Hide ${row.title}`} onClick={row.onHide}>Hide</button>}
           </li>
         );
       })}
     </ul>
-    {rows.length > limit && (
-      <button type="button" className="member-pilot-text-link" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show ${rows.length - limit} more`}</button>
+    {rows.length > short.length && (
+      <button type="button" className="member-pilot-text-link" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show ${rows.length - short.length} more`}</button>
     )}
   </>;
 }
@@ -44,11 +47,17 @@ export function answeredRow(row: MemberAgendaItem, data?: MemberHomeData): HomeR
   return week ? { ...row, answer: leagueAnswer(week), onOpen: row.picked && week.answer ? undefined : ask(week, data) } : row;
 }
 
+type AgendaRow = MemberAgendaItem & { entry?: UnfinishedEntry };
+const entryRow = (row: AgendaRow, onEntry?: (id: string) => void): HomeRow => row.entry && onEntry ? { ...row, action: row.entry.action, onOpen: () => onEntry(row.entry!.id) } : row;
+
+/** Only the entries that are not finished, for who took Coming up for you off their Home: what still has to be paid is never hidden. */
+export const EntryRows = ({ rows, onEntry }: { rows: AgendaRow[]; onEntry?: (id: string) => void }) => <HomeRows rows={rows.map((row) => entryRow(row, onEntry))} limit={5} />;
+
 /** `moved` are the rows that show in You're playing in instead. */
-export function ComingUp({ rows, moved, data, bookingsEnabled }: { rows: MemberAgendaItem[]; moved?: Set<string>; data?: MemberHomeData; bookingsEnabled: boolean }) {
+export function ComingUp({ rows, moved, data, bookingsEnabled, onEntry }: { rows: AgendaRow[]; moved?: Set<string>; data?: MemberHomeData; bookingsEnabled: boolean; onEntry?: (id: string) => void }) {
   const today = southernAfricaToday();
   const all: HomeRow[] = inDateOrder<HomeRow>([
-    ...rows.filter((row) => !moved?.has(row.id)).map((row) => answeredRow(row, data)),
+    ...rows.filter((row) => !moved?.has(row.id)).map((row) => entryRow(answeredRow(row, data), onEntry)),
     // Asked without a game of their own, such as a reserve.
     ...leagueWeeks(data).filter((week) => week.asked && !rows.some((row) => weekOf(row, data) === week)).map((week) => ({
       id: `league-${week.from}`, date: week.from > today ? week.from : today, title: leagueWeekName(week), subtitle: leagueWeekDays(week), answer: leagueAnswer(week), to: "/league-games", onOpen: ask(week, data),

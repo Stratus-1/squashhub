@@ -8,13 +8,12 @@ import { useTournamentInvites } from "@/hooks/use-tournament-invites";
  * linked members has an invite that hasn't been accepted, declined, paid
  * or cancelled yet.
  */
-export function DashboardTournamentInvitesCard({ acceptedOnly }: { /** The member design asks the question itself, in MemberInvitePopup: this leaves what still has to be paid. */ acceptedOnly?: boolean }) {
+export function DashboardTournamentInvitesCard() {
   const { linkedMembers, activeMember } = useMemberContext();
   // Shared family login: only the selected profile's own invitations show.
   const memberIds = activeMember?.id ? [activeMember.id] : linkedMembers.map((m) => m.id).filter(Boolean);
 
-  const { data = [] } = useTournamentInvites(memberIds);
-  const pending = acceptedOnly ? data.filter((r) => r.confirmed_at) : data;
+  const { data: pending = [] } = useTournamentInvites(memberIds);
 
   if (!pending.length) return null;
 

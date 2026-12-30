@@ -509,7 +509,7 @@ export function UpcomingFixturesTab({ platformAssocIds, clubTeamCodes, myTeamCod
               return (
                 <Card
                   key={f.id}
-                  className={`p-3 ${
+                  className={`member-league-game p-3 ${
                     inLineup
                       ? "border-2 border-primary border-l-[6px] bg-primary/20 dark:bg-primary/25 shadow-lg ring-1 ring-primary/40 backdrop-blur-sm"
                       : mine
@@ -517,7 +517,7 @@ export function UpcomingFixturesTab({ platformAssocIds, clubTeamCodes, myTeamCod
                       : "bg-card/80 backdrop-blur-sm"
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="member-league-row flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-1 mb-1">
                         {inLineup && (
@@ -541,7 +541,7 @@ export function UpcomingFixturesTab({ platformAssocIds, clubTeamCodes, myTeamCod
                           </Badge>
                         )}
                       </div>
-                      <div className="flex items-center gap-2 text-sm">
+                      <div className="member-league-teams flex items-center gap-2 text-sm">
                         <TeamLogo
                           logoUrl={teamLogoByCode?.[(f.home_team_code || "").toUpperCase()]}
                           name={fixtureSideName(f, "home", teamNameByCode)}
@@ -593,7 +593,7 @@ export function UpcomingFixturesTab({ platformAssocIds, clubTeamCodes, myTeamCod
                         )}
                       </div>
                     </div>
-                    <div className="flex flex-col gap-1.5 shrink-0 w-[110px] sm:w-auto">
+                    <div className="member-league-buttons flex flex-col gap-1.5 shrink-0 w-[110px] sm:w-auto">
                       {mine && !f.isTournament && (
                         <Button
                           size="sm"
@@ -723,7 +723,7 @@ export function UpcomingFixturesTab({ platformAssocIds, clubTeamCodes, myTeamCod
                     </div>
                   </div>
                   {showAvailability && fxWeek && (
-                    <div className="mt-2 pt-2 border-t border-border/50 flex items-center gap-2 flex-wrap">
+                    <div className="member-league-answer mt-2 pt-2 border-t border-border/50 flex items-center gap-2 flex-wrap">
                       <span className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">
                         Are you available this squash week?
                       </span>

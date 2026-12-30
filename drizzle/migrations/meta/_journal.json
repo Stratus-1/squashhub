@@ -5804,6 +5804,13 @@
       "when": 1798613594825,
       "tag": "0828_club_theme",
       "breakpoints": true
+    },
+    {
+      "idx": 829,
+      "version": "7",
+      "when": 1798625025091,
+      "tag": "0829_challenge_counter_accept_head_to_head",
+      "breakpoints": true
     }
   ]
 }

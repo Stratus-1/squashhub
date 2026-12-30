@@ -1,3 +1,4 @@
+import { useMemberFrame } from "@/lib/member-frame";
 import { useMemo, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
@@ -13,6 +14,7 @@ import { useMemberContext } from "@/contexts/MemberContext";
 import { useClubContext } from "@/contexts/ClubContext";
 import { fromExt } from "@/lib/supabase-ext";
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, LineChart, Line, CartesianGrid } from "recharts";
+import { format, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
 import { AppleStatsCard } from "@/components/AppleStatsCard";
 import { MatchOfTheWeekCard } from "@/components/MatchOfTheWeekCard";
@@ -36,6 +38,7 @@ function StatBox({ icon: Icon, label, value, className }: { icon: any; label: st
 }
 
 function ClubTab() {
+  const memberPage = useMemberFrame();
   const { data: analytics, isLoading } = useClubAnalytics(30);
 
   if (isLoading) {
@@ -69,9 +72,9 @@ function ClubTab() {
             <ResponsiveContainer width="100%" height={160}>
               <BarChart data={hourData}>
                 <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-                <YAxis tick={{ fontSize: 10 }} allowDecimals={false} />
+                <YAxis width={memberPage ? 34 : undefined} tick={{ fontSize: 10 }} allowDecimals={false} />
                 <Tooltip />
-                <Bar dataKey="bookings" fill="hsl(152, 60%, 28%)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="bookings" fill={memberPage ? "hsl(var(--primary))" : "hsl(152, 60%, 28%)"} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
@@ -101,6 +104,7 @@ function ClubTab() {
 }
 
 function PersonalTab() {
+  const memberPage = useMemberFrame();
   const { data: analytics, isLoading } = usePersonalAnalytics(90);
 
   if (isLoading) {
@@ -114,7 +118,7 @@ function PersonalTab() {
   if (!analytics) return <p className="text-sm text-muted-foreground text-center py-8">No data yet. Book some courts!</p>;
 
   const weeklyData = (analytics.weekly_performance || []).map((w) => ({
-    week: w.week?.slice(5, 10) || "",
+    week: !w.week ? "" : memberPage ? format(parseISO(w.week.slice(0, 10)), "d MMM") : w.week.slice(5, 10),
     matches: w.matches,
     wins: w.wins,
     winRate: w.matches > 0 ? Math.round((w.wins / w.matches) * 100) : 0,
@@ -143,11 +147,11 @@ function PersonalTab() {
             <p className="text-xs font-semibold font-heading mb-3">Win Rate Trend</p>
             <ResponsiveContainer width="100%" height={160}>
               <LineChart data={weeklyData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(120, 10%, 88%)" />
+                <CartesianGrid strokeDasharray="3 3" stroke={memberPage ? "hsl(var(--border))" : "hsl(120, 10%, 88%)"} />
                 <XAxis dataKey="week" tick={{ fontSize: 10 }} />
-                <YAxis tick={{ fontSize: 10 }} domain={[0, 100]} />
+                <YAxis width={memberPage ? 34 : undefined} tick={{ fontSize: 10 }} domain={[0, 100]} />
                 <Tooltip />
-                <Line type="monotone" dataKey="winRate" stroke="hsl(152, 60%, 28%)" strokeWidth={2} dot={{ r: 3 }} name="Win %" />
+                <Line type="monotone" dataKey="winRate" stroke={memberPage ? "hsl(var(--primary))" : "hsl(152, 60%, 28%)"} strokeWidth={2} dot={{ r: 3 }} name="Win %" />
               </LineChart>
             </ResponsiveContainer>
           </CardContent>
@@ -161,9 +165,9 @@ function PersonalTab() {
             <ResponsiveContainer width="100%" height={120}>
               <BarChart data={peakHourData}>
                 <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-                <YAxis tick={{ fontSize: 10 }} allowDecimals={false} />
+                <YAxis width={memberPage ? 34 : undefined} tick={{ fontSize: 10 }} allowDecimals={false} />
                 <Tooltip />
-                <Bar dataKey="sessions" fill="hsl(72, 95%, 50%)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="sessions" fill={memberPage ? "hsl(var(--primary))" : "hsl(72, 95%, 50%)"} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
@@ -192,6 +196,7 @@ function PersonalTab() {
 type Scope = "league" | "tournament" | "total";
 
 function PersonalStatsSnapshot() {
+  const memberPage = useMemberFrame();
   const { user } = useAuth();
   const { activeMember } = useMemberContext();
   const { club } = useClubContext();
@@ -266,7 +271,7 @@ function PersonalStatsSnapshot() {
       ? "League matches only."
       : scope === "tournament"
       ? "Club tournament matches only."
-      : "League + tournament combined (matches Dashboard).";
+      : memberPage ? "League and tournaments together" : "League + tournament combined (matches Dashboard).";
 
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-2">
@@ -317,7 +322,7 @@ function PersonalStatsSnapshot() {
 export default function Analytics() {
   return (
     <div className="bottom-nav-safe">
-      <PageHeader title="Analytics" subtitle="Club & personal insights" />
+      <PageHeader title={useMemberFrame() ? "Stats" : "Analytics"} subtitle="Club & personal insights" />
 
       <div className="px-4 mt-3 mb-3">
         <PersonalStatsSnapshot />

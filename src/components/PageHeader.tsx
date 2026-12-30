@@ -22,6 +22,7 @@ import { useMyClub, useMyClubMember } from "@/hooks/use-club";
 import { fromExt } from "@/lib/supabase-ext";
 import { MemberAccountMenu } from "@/components/MemberAccountMenu";
 import { isRiversideMemberPilot } from "@/lib/member-pilot";
+import { ViewingAsRow } from "@/components/ViewingAsBanner";
 import { MemberPilotTopBarSlot } from "@/components/MemberPilotTopNav";
 import { NoConnectionRow } from "@/components/NoConnectionRow";
 import { isMemberTab, useMemberFrame } from "@/lib/member-frame";
@@ -147,16 +148,19 @@ export function PageHeader({
       onRefresh={isStandalonePWA() ? () => window.location.reload() : undefined} onSignOut={() => signOut()}
     />
   </div>;
-  if (oneRow === "top-bar") return <MemberPilotTopBarSlot>{me}{titleAction}</MemberPilotTopBarSlot>;
+  if (oneRow === "top-bar") return <><MemberPilotTopBarSlot>{me}{titleAction}</MemberPilotTopBarSlot><ViewingAsRow /></>;
   if (oneRow === "phone") return (
-    <div className="member-pilot-bar">
-      <div>
-        {clubLogo && <img src={clubLogo} alt="" />}
-        <h1>{title}</h1>
-        {me}
-        {titleAction}
+    <>
+      <div className="member-pilot-bar">
+        <div>
+          {clubLogo && <img src={clubLogo} alt="" />}
+          <h1>{title}</h1>
+          {me}
+          {titleAction}
+        </div>
       </div>
-    </div>
+      <ViewingAsRow />
+    </>
   );
   // Every other member page: the same row, then the page's name on the same colour.
   if (memberPage) return (
@@ -170,6 +174,7 @@ export function PageHeader({
           </div></div>
         </>
       ) : <MemberPilotTopBarSlot>{me}</MemberPilotTopBarSlot>}
+      <ViewingAsRow />
       <div className="member-page-title"><div>
         {shouldShowBack && !isMemberTab(pathname) && (
           <button type="button" aria-label="Back" onClick={() => (canGoBack ? navigate(-1) : navigate(fallbackTo))}><ChevronLeft /></button>

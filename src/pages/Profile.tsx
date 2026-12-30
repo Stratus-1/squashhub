@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { MemberBirthDateField, type MemberBirthDateHandle } from "@/components/MemberBirthDateField";
 import { toTitleCase, formatPhoneNumber, validatePhoneNumber } from "@/lib/input-formatting";
 
@@ -9,6 +9,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { WindowMessages } from "@/components/WindowMessages";
+import { cn } from "@/lib/utils";
+import { useMemberFrame } from "@/lib/member-frame";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Loader2, Pencil, Camera, Trash2, ScanFace, CheckCircle2 } from "lucide-react";
 import { FaceEnrolmentDialog } from "@/components/FaceEnrolmentDialog";
@@ -27,6 +30,7 @@ import { skillLabel as skillTagLabel, normaliseSkills, parseOtherSkills } from "
 
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { format, parseISO } from "date-fns";
 import { LeagueInterestSwitch } from "@/components/LeagueInterestSwitch";
 
 import { useAuth } from "@/contexts/AuthContext";
@@ -74,6 +78,7 @@ export default function Profile() {
   const { activeMember } = useMemberContext();
   const { data: profile, isLoading } = useProfile();
   const { data: defaultClubMember, isLoading: memberLoading } = useMyClubMember();
+  const memberPage = useMemberFrame();
   const { data: clubData } = useMyClub();
   const clubId = clubData?.club?.id;
 
@@ -534,7 +539,7 @@ export default function Profile() {
 
   return (
     <Dialog open onOpenChange={(open) => (!open ? close() : null)}>
-      <DialogContent className="w-[calc(100vw-1rem)] sm:max-w-lg max-h-[calc(100dvh-2rem)] sm:max-h-[85dvh] overflow-y-auto overscroll-contain p-4 sm:p-6">
+      <DialogContent className={cn("w-[calc(100vw-1rem)] sm:max-w-lg max-h-[calc(100dvh-2rem)] sm:max-h-[85dvh] overflow-y-auto overscroll-contain p-4 sm:p-6", memberPage && "member-profile")}>
         <SEO title="Profile" description="Your profile details." path="/profile" noIndex />
         <DialogHeader>
           <DialogTitle>{mode === "edit" ? `Edit profile${isViewingSwitchedMember ? ` — ${activeMember?.name || ""}` : ""}` : `Profile details${isViewingSwitchedMember ? ` — ${activeMember?.name || ""}` : ""}`}</DialogTitle>
@@ -761,6 +766,7 @@ export default function Profile() {
               </>
             )}
 
+            {memberPage && <WindowMessages />}
             <DialogFooter>
               <Button variant="outline" onClick={() => { resetDraft(); leaveForm(); }} disabled={save.isPending}>Cancel</Button>
               {/* Given here, so it is skipped when the form was closed while it was still saving. */}
@@ -776,6 +782,11 @@ export default function Profile() {
 }
 
 /* ---------- View mode extracted for readability ---------- */
+/** "Label: value". The member design lays it out as a line, see .member-profile in index.css. */
+const Detail = ({ label, children }: { label: string; children: ReactNode }) => (
+  <p className="member-profile-detail text-xs text-muted-foreground"><span>{label}<i className="not-italic">: </i></span><span>{children}</span></p>
+);
+
 function ViewMode({
   profile,
   clubMember,
@@ -789,6 +800,7 @@ function ViewMode({
   close: () => void;
   setMode: (m: "edit") => void;
 }) {
+  const memberPage = useMemberFrame();
   const skillsCapEnabled = useHasCapability("skills");
   const { data: club } = useMyClub();
   const { format: fmtMoney } = useClubCurrency();
@@ -817,11 +829,25 @@ function ViewMode({
     },
   });
 
+  // The same answer the form uses: the member's own date, or only that there is one.
+  const { data: birth } = useQuery({
+    queryKey: ["member-birth-date", clubMember?.id],
+    enabled: memberPage && !!clubMember?.id,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).rpc("member_birth_date_get", { p_member_id: clubMember.id });
+      if (error) throw error;
+      return data as { on_record: boolean; age: number | null; date_of_birth: string | null; can_store: boolean };
+    },
+  });
+  // Member pages also show what isn't filled in yet, so the member sees what the club is missing.
+  const missing = memberPage ? <span className="font-normal text-muted-foreground">Not filled in</span> : null;
+  const addSkills = () => { setMode("edit"); window.setTimeout(() => document.getElementById("skills")?.scrollIntoView({ block: "start" }), 50); };
+
   const activeAffs = affiliations.filter((a) => a.active);
   const inactiveAffs = affiliations.filter((a) => !a.active);
 
   return (
-    <div className="space-y-4">
+    <div className="member-profile-view space-y-4">
       <Card className="border-border/60">
         <CardContent className="p-4 flex items-start gap-4">
           <div className="shrink-0">
@@ -830,8 +856,8 @@ function ViewMode({
           <div className="min-w-0 flex-1 space-y-0.5">
             <p className="text-base font-semibold font-heading truncate">{profile.name || "—"}</p>
             <p className="text-xs text-muted-foreground truncate">{email || "—"}</p>
-            {profile.phone && <p className="text-xs text-muted-foreground truncate">📱 {profile.phone}</p>}
-            {clubMember?.gender && <p className="text-xs text-muted-foreground">{clubMember.gender}</p>}
+            {profile.phone && <p className="text-xs text-muted-foreground truncate"><span className="member-profile-old">📱 </span>{profile.phone}</p>}
+            {clubMember?.gender && <p className="text-xs text-muted-foreground first-letter:uppercase">{clubMember.gender}</p>}
           </div>
         </CardContent>
       </Card>
@@ -841,17 +867,21 @@ function ViewMode({
           <CardContent className="p-4 space-y-1">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Club Details</p>
             {clubMember.club_member_number && (
-              <p className="text-xs text-muted-foreground">Member #: {clubMember.club_member_number}</p>
+              <Detail label="Member #">{clubMember.club_member_number}</Detail>
             )}
-            {skillLabel && <p className="text-xs text-muted-foreground">Skill: {skillLabel}</p>}
-            {feeCategory && <p className="text-xs text-muted-foreground">Fee: {feeCategory.name} ({fmtMoney(feeCategory.annual_fee)}/yr)</p>}
-            {clubMember.address && <p className="text-xs text-muted-foreground">Address: {clubMember.address}</p>}
-            {clubMember.id_number && <p className="text-xs text-muted-foreground">ID: •••••{clubMember.id_number.slice(-4)}</p>}
+            {memberPage && rank && <Detail label="Ladder">Number {rank}</Detail>}
+            {(skillLabel || missing) && <Detail label={memberPage ? "Skill level" : "Skill"}>{skillLabel || missing}</Detail>}
+            {feeCategory && <Detail label="Fee">{feeCategory.name} ({fmtMoney(feeCategory.annual_fee)}/yr)</Detail>}
+            {birth && birth.can_store !== false && <Detail label="Date of birth">{birth.date_of_birth ? format(parseISO(birth.date_of_birth), "d MMM yyyy") : birth.on_record ? "On record" : missing}</Detail>}
+            {(clubMember.address || missing) && <Detail label="Address">{clubMember.address || missing}</Detail>}
+            {clubMember.id_number && <Detail label="ID">•••••{clubMember.id_number.slice(-4)}</Detail>}
             <div className="pt-2"><LeagueInterestSwitch clubMemberId={clubMember.id} /></div>
           </CardContent>
         </Card>
       )}
 
+      {/* Beside the club details on a computer. */}
+      <div className="member-profile-side space-y-4">
       {clubMember && skillsCapEnabled && (() => {
         const tags = normaliseSkills((clubMember as any).skills);
         const others = parseOtherSkills((clubMember as any).skills_other);
@@ -862,13 +892,18 @@ function ViewMode({
           <Card className="border-border/60">
             <CardContent className="p-4 space-y-2">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Skills &amp; Expertise</p>
-              {empty ? (
+              {empty && memberPage ? (
+                <div className="space-y-3">
+                  <p className="text-xs text-muted-foreground">Coaching, refereeing, first aid, your own work: what could you help the club with?</p>
+                  <Button variant="outline" onClick={addSkills}>Add your skills</Button>
+                </div>
+              ) : empty ? (
                 <p className="text-xs text-muted-foreground">
                   Not completed yet — tap Edit to tell the club what you could help with.
                 </p>
               ) : (
                 <>
-                  {occupation && <p className="text-xs text-muted-foreground">Occupation: {occupation}</p>}
+                  {occupation && <Detail label="Occupation">{occupation}</Detail>}
                   {(tags.length > 0 || others.length > 0) && (
                     <div className="flex flex-wrap gap-1">
                       {tags.map((t) => (
@@ -879,9 +914,7 @@ function ViewMode({
                       ))}
                     </div>
                   )}
-                  <p className="text-xs text-muted-foreground">
-                    Willing to volunteer: {volunteer ? "Yes" : "No"}
-                  </p>
+                  <Detail label="Willing to volunteer">{volunteer ? "Yes" : "No"}</Detail>
                 </>
               )}
             </CardContent>
@@ -985,7 +1018,10 @@ function ViewMode({
       )}
 
       <ChangePasswordCard />
+      </div>
 
+      {/* Not behind the face scan: its own messages would then show where nobody sees them. */}
+      {memberPage && !showFaceEnrolment && <WindowMessages />}
       <DialogFooter>
         <Button variant="outline" onClick={close}>Done</Button>
         <Button className="gap-1.5" onClick={() => setMode("edit")}>

@@ -79,10 +79,12 @@ export async function settlePaynowSession(admin: any, session: any) {
     const isPartial = amount < total - 0.001;
 
     if (!isPartial) {
+      // The card transaction above already posted Dr Bank / Cr Debtors; mark the fee as
+      // already banked so the fee-paid trigger does not post a second receipt.
       for (const f of fees || []) {
         await admin
           .from("club_member_fee_payments")
-          .update({ paid: true, paid_at: new Date().toISOString() })
+          .update({ paid: true, paid_at: new Date().toISOString(), settled_from_wallet: true })
           .eq("id", f.id);
       }
     } else {
@@ -95,7 +97,7 @@ export async function settlePaynowSession(admin: any, session: any) {
         if (newAmount <= 0) {
           await admin
             .from("club_member_fee_payments")
-            .update({ paid: true, paid_at: new Date().toISOString(), amount: 0 })
+            .update({ paid: true, paid_at: new Date().toISOString(), amount: 0, settled_from_wallet: true })
             .eq("id", f.id);
         } else {
           await admin

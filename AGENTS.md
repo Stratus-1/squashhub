@@ -12,6 +12,7 @@
 - External auth failure requires re-authentication; why: no bypass.
 
 <!-- LOVABLE:BEGIN -->
+- Shared club member presentation uses DesktopShell’s MemberFrame context and scoped member-page styles; staff/association paths stay outside it and portals consume the same context. Why: one appearance authority without changing permissions or page actions.
 - Bar/shop GL routing follows club-scoped item division and preserves receipt idempotency; new purchases have one balanced journal per line, and division margins use sales less purchases rather than optional COGS; why: separate trading without double-counting costs or rewriting history.
 - Scope member-home and club bottom-nav presentation locally; deduplicate only mobile shortcuts, preserving desktop/association access and domain hooks.
 - Generate draw leaves player ordering and scheduling in setup; only format confirmation, read-only scoring and necessary pool allocation appear here; why: avoid conflicting copies.

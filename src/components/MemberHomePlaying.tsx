@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { TournamentWithdrawalAction } from "@/components/TournamentInviteActions";
 import { Link } from "react-router-dom";
 import { answeredRow } from "@/components/MemberHomeLists";
 import type { MemberHomeData } from "@/hooks/use-member-home";
@@ -35,6 +36,7 @@ function OneCompetition({ competition: { name, to, games, text, detail, answer, 
           <i>Live</i><span><strong>{game.title}</strong>{game.detail && <small>{game.detail}</small>}</span>{game.score && <b>{game.score}</b>}
         </Link>
       ))}
+      {to.startsWith("/club-champs/") && <TournamentWithdrawalAction champId={to.split("/")[2]} champName={name} />}
       <div>{links.map((link) => <Link key={link.label} className="member-pilot-small-button" to={link.to}>{link.label === "Fixtures" && live.length > LIVE ? `Fixtures, ${live.length} live` : link.label}</Link>)}</div>
     </li>
   );

@@ -8,6 +8,7 @@ import { poolFixtureIssues } from "./pool-boundaries";
 import { proposePairings } from "./paced-knockout";
 import { strictSwissPlan, swissStrictFromRound } from "./swiss-no-repeat";
 import { sequenceSwissRound } from "./swiss-sequencing";
+import { planHintRound, resolveHintRound, type SwissRoundHints } from "./swiss-round-hints";
 import { assertTournamentPairingWritable, swissSequencingEnabled, type SwissSequencingPolicy } from "./swiss-sequencing-policy";
 import { hybridSwissTable, rrFinishIssues, rrFinishOn, rrFinishRound, rrFinishRepeats, RR_FINISH_FROM_ROUND, TEN_REMAINDER_CHART, tenRemainderSlots, usesTenRemainderChart } from "./swiss-rr-finish";
 /**
@@ -47,6 +48,11 @@ export interface SpecDivision extends DivisionContract {
    */
   groupNumber?: number;
   entryGroups?: number[];
+  /**
+   * Organiser round hints for this category (`beta_lifecycle.round_hints`), keyed by round number.
+   * Generation follows a hint that fits the field; an unusable one leaves the standard pairing in place.
+   */
+  roundHints?: SwissRoundHints;
 }
 /** Stored group_number for a division's games. */
 export const divisionGroup = (spec: TournamentSpec, d: SpecDivision) => d.groupNumber ?? spec.divisions.indexOf(d) + 1;
@@ -164,13 +170,17 @@ export function mappedFixtures(tid: string, d: SpecDivision, st: PlannedStage, p
  */
 export function swissFirstRound(tid: string, d: SpecDivision, st: PlannedStage): EngineFixture[] {
   const ids = d.entrants.map((e) => e.id);
+  const mk = (a: string, b: string | null, i: number) => ({
+    tournamentId: tid, divisionId: d.divisionId, stageId: st.id, stageKind: "swiss" as const, roundId: `${st.id}:r1`, round: 1, poolId: null, slot: i + 1, a, b,
+  });
+  // The organiser's Round 1 hint (positions = the seeding) wins when it fits the field.
+  const hinted = d.roundHints ? resolveHintRound({ order: ids, round: 1, hints: d.roundHints, totalRounds: st.swissRounds ?? 1 }) : null;
+  if (hinted) return hinted.map(([a, b], i) => mk(a, b, i));
   const bye = ids.length % 2 ? ids.pop()! : null;
   const half = ids.length / 2;
   const pairs: Array<[string, string | null]> = ids.slice(0, half).map((a, i) => [a, ids[ids.length - 1 - i]]);
   if (bye) pairs.push([bye, null]);
-  return pairs.map(([a, b], i) => ({
-    tournamentId: tid, divisionId: d.divisionId, stageId: st.id, stageKind: "swiss", roundId: `${st.id}:r1`, round: 1, poolId: null, slot: i + 1, a, b,
-  }));
+  return pairs.map(([a, b], i) => mk(a, b, i));
 }
 
 function swissFixtures(tid: string, d: SpecDivision, st: PlannedStage, round: number, players: Array<{ id: string; points: number; seed: number }>, played: Set<string>): EngineFixture[] {
@@ -193,6 +203,24 @@ export function swissStandings(d: SpecDivision, st: PlannedStage, rows: FixtureR
 }
 
 /**
+ * The organiser's hint for the round about to be drawn, resolved to real matchups.
+ * Positions come from the standings going into the round, except a parts hint whose run started earlier,
+ * which keeps the order its parts were formed from. Null = no hint, or one this field cannot honour.
+ */
+function hintedSwissRound(d: SpecDivision, st: PlannedStage, round: number, rows: FixtureRow[], mine: FixtureRow[]): Array<[string, string | null]> | null {
+  if (!d.roundHints || rrFinishOn(st.rrFinish)) return null;
+  const total = st.swissRounds ?? round;
+  const plan = planHintRound(d.entrants.length, round, d.roundHints, total);
+  if (!plan || plan.issues.length) return null;
+  const from = plan.fixedFrom ?? round;
+  const order = from <= 1
+    ? d.entrants.map((e) => e.id)
+    : swissStandings(d, st, rows.filter((f) => (f.round ?? 0) < from)).map((t) => t.id);
+  const played = new Set(mine.flatMap((f) => (f.a && f.b ? [pairKey(f.a, f.b)] : [])));
+  return resolveHintRound({ order, round, hints: d.roundHints, totalRounds: total, played });
+}
+
+/**
  * Next Swiss round from the latest final results. Only ever Round N+1 after Round N is fully final
  * (shared `swissRoundGate`); never skips, never exceeds the configured count. Mirrored server-side.
  */
@@ -206,6 +234,12 @@ export function nextSwissRound(tid: string, d: SpecDivision, stageId: string, ro
   if (gate.state === "not_started") throw new IntegrityError("prereq", gate.message);
   if (gate.state === "in_progress") throw new IntegrityError("prereq", gate.message);
   if (gate.state === "finished") throw new IntegrityError("swiss_done", gate.message);
+  // A saved organiser hint for this round wins over the standard pairing when it fits the field.
+  const hinted = hintedSwissRound(d, st, gate.nextRound, rows, mine);
+  if (hinted) return hinted.map(([a, b], i) => ({
+    tournamentId: tid, divisionId: d.divisionId, stageId: st.id, stageKind: "swiss" as const,
+    roundId: `${st.id}:r${gate.nextRound}`, round: gate.nextRound, poolId: null, slot: i + 1, a, b,
+  }));
   if (rrFinishOn(st.rrFinish) && gate.nextRound >= RR_FINISH_FROM_ROUND) {
     const issues = rrFinishIssues(d.entrants.length, st.swissRounds, st.rrFinish.groups);
     if (issues.length) throw new IntegrityError("prereq", issues[0]);

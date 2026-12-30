@@ -188,7 +188,7 @@ export default function AssociationDashboard() {
       case "junior-squads": return juniorOrg ? <JuniorSquadsBoard orgId={juniorOrg.id} /> : null;
       case "leagues": return <AssociationLeaguesTab clubId={association.id} />;
       case "champs": return <ClubTournamentBeta clubId={association.id} clubName={(association as any)?.name}
-        renderList={(manage) => <TournamentPlanner mode="club" clubId={association.id} hideCreateButton onManageBeta={manage} />} />;
+        renderList={(manage, copy) => <TournamentPlanner mode="club" clubId={association.id} hideCreateButton onManageBeta={manage} onCopyToBuilder={copy} />} />;
       case "rankings": return <AssociationRankingsTab clubId={association.id} />;
       case "members": return juniorOrg ? <JuniorMembersTab orgId={juniorOrg.id} /> : <AssociationMembersTab clubId={association.id} />;
       case "users": return <UsersTab clubId={association.id} />;

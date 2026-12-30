@@ -262,9 +262,8 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent, showDashb
     booking_member_ids: [] as string[],
     reserve_courts: "" as "" | "yes" | "no",
     court_ids: [] as number[],
-    lights_auto_on: false,
   });
-  const lightsAutoOn = clubLightsAuto || form.lights_auto_on;
+  const lightsAutoOn = clubLightsAuto;
 
   const { data: slotSettings, isLoading: slotSettingsLoading } = useQuery({
     queryKey: ["event-court-slot-settings", clubId],
@@ -470,6 +469,11 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent, showDashb
   const visibleEvents = dashboardMember
     ? upcomingEvents.filter((event: any) => dashboardEventVisible(event, dashboardMember.memberId, dashboardMember.userId, rsvpData?.invitations || []))
     : upcomingEvents;
+  // Event detail uses the same card/actions as Events, scoped to the opened
+  // event and the existing organiser/admin check. Invitees keep their reply view.
+  const displayedEvents = editEvent
+    ? (editEvent.club_id === clubId && editEvent.status !== "cancelled" && (editEvent.created_by === user?.id || isAdmin) ? [editEvent] : [])
+    : visibleEvents;
 
   // Next upcoming (non-cancelled) occurrence per repeating event, so the list
   // shows the next date instead of the series' first date.
@@ -1269,6 +1273,7 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent, showDashb
     onSuccess: ({ cancelBookings, cancelledCount, cancelError }) => {
       queryClient.invalidateQueries({ queryKey: ["club-events"] });
       queryClient.invalidateQueries({ queryKey: ["club-events-list"] });
+      queryClient.invalidateQueries({ queryKey: ["club-event"] });
       queryClient.invalidateQueries({ queryKey: ["bookings"] });
       queryClient.invalidateQueries({ queryKey: ["club-event-booking-coverage"] });
       if (cancelBookings && cancelledCount === 0) {
@@ -1339,6 +1344,9 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent, showDashb
     },
     onSuccess: ({ skip, releasedCourts }) => {
       queryClient.invalidateQueries({ queryKey: ["club-event-instances"] });
+      queryClient.invalidateQueries({ queryKey: ["club-event-next-instance"] });
+      queryClient.invalidateQueries({ queryKey: ["club-event-next-dates"] });
+      queryClient.invalidateQueries({ queryKey: ["club-event-rsvp-counts"] });
       queryClient.invalidateQueries({ queryKey: ["bookings"] });
       queryClient.invalidateQueries({ queryKey: ["club-event-booking-coverage"] });
       toast.success(
@@ -1362,6 +1370,7 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent, showDashb
     onSuccess: (paused) => {
       queryClient.invalidateQueries({ queryKey: ["club-events"] });
       queryClient.invalidateQueries({ queryKey: ["club-events-list"] });
+      queryClient.invalidateQueries({ queryKey: ["club-event"] });
       toast.success(paused ? "Event paused — no more invitations until you resume it" : "Event resumed");
     },
     onError: (err: any) => toast.error(err.message || "Could not change the event"),
@@ -1400,7 +1409,6 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent, showDashb
       booking_member_ids: [],
       reserve_courts: courtIds.length > 0 ? "yes" : "no",
       court_ids: courtIds,
-      lights_auto_on: e.lights_auto_on ?? false,
     });
     setStep(1);
     setCreateOpen(true);
@@ -1851,7 +1859,6 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent, showDashb
       booking_member_ids: selfId ? [selfId] : [],
       reserve_courts: "",
       court_ids: [],
-      lights_auto_on: false,
     });
     setStep(1);
   };
@@ -1963,13 +1970,15 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent, showDashb
       )}
 
 
-      {eventsLoading ? (
+      </>}
+
+      {eventsLoading && !editEvent ? (
         <div className="flex justify-center py-4">
           <Loader2 className="w-4 h-4 animate-spin text-primary" />
         </div>
-      ) : visibleEvents && visibleEvents.length > 0 ? (
+      ) : displayedEvents && displayedEvents.length > 0 ? (
         <div className="space-y-2">
-          {visibleEvents.map((e: any) => {
+          {displayedEvents.map((e: any) => {
             const counts = rsvpCounts?.[e.id];
             // Members who left the group keep a "left" row so they are never
             // re-invited — treat them as if they aren't on the list.
@@ -2239,7 +2248,7 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent, showDashb
             );
           })}
         </div>
-      ) : (
+      ) : !editEvent ? (
         <Card className="p-4 text-center">
           <p className="text-xs text-muted-foreground">No active club events yet.</p>
           <p className="text-[11px] text-muted-foreground mt-1">
@@ -2252,8 +2261,7 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent, showDashb
           )}
 
         </Card>
-      )}
-      </>}
+      ) : null}
 
       {/* Create Event Dialog - Multi-step */}
       <Dialog open={createOpen} onOpenChange={(open) => { setCreateOpen(open); if (!open) resetForm(); }}>
@@ -2812,21 +2820,10 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent, showDashb
                   </p>
                 )}
 
-                {clubLightsAuto ? (
+                {clubLightsAuto && (
                   <p className="pt-2 border-t border-border text-[11px] text-muted-foreground" data-testid="event-lights-auto-note">
                     The court lights switch on automatically at the event start time.
                   </p>
-                ) : (
-                  <div className="flex items-center justify-between pt-2 border-t border-border">
-                    <div>
-                      <p className="text-xs font-medium">Auto switch on lights</p>
-                      <p className="text-[11px] text-muted-foreground">Automatically turn on court lights at event start time</p>
-                    </div>
-                    <Switch
-                      checked={form.lights_auto_on}
-                      onCheckedChange={(v) => setForm((f) => ({ ...f, lights_auto_on: v }))}
-                    />
-                  </div>
                 )}
               </div>
 

@@ -8,7 +8,7 @@ import { sendAppEmail } from '../_shared/send-app-email.ts'
 import { earlyBonusNote, recurringOffer } from './renewal-notes.ts'
 import { financialCaller, assertFinanceAdministrator } from '../_shared/chairman-finance.ts'
 import { authenticateCronRequest } from '../_shared/cron-auth.ts'
-import { attachmentGapWaitMs } from '../_shared/club-smtp-pace.ts'
+import { attachmentGapWaitMs, clubSmtpHasRoom, clubSmtpSentLastHour } from '../_shared/club-smtp-pace.ts'
 
 // Match the existing five-invoice Send all groups; wall time alone does not bound PDF CPU.
 const MAX_PDFS_PER_RUN = 5
@@ -116,6 +116,7 @@ Deno.serve(async (req) => {
   // Clubs whose mailbox has used this hour's allowance: their invoices stay unsent for a later hour.
   const fullClubs = new Set<string>()
   const waitingIds: string[] = []
+  const paceChecked = new Set<string>()
   // Start of the previous email that carried a PDF, to keep a steady gap between them.
   let lastAttachmentSendAt: number | null = null
   let pdfAttempts = 0
@@ -134,11 +135,22 @@ Deno.serve(async (req) => {
     if (!secrets) {
       const { data: s } = await supabase
         .from('club_secrets')
-        .select('bank_name, bank_account_name, bank_account_number, bank_branch_code, bank_reference')
+        .select('bank_name, bank_account_name, bank_account_number, bank_branch_code, bank_reference, smtp_host, smtp_hourly_limit')
         .eq('club_id', cm.club_id)
         .maybeSingle()
       secrets = s || {}
       clubSecretsCache.set(cm.club_id, secrets)
+    }
+
+    // Checked once per club before any PDF is made: the send runs every few minutes, and a club
+    // whose mailbox is still full this hour must cost that run nothing. The send itself rechecks.
+    if (!testEmail && !confirmMandateId && secrets.smtp_host && !paceChecked.has(cm.club_id)) {
+      paceChecked.add(cm.club_id)
+      try {
+        if (!clubSmtpHasRoom(String(secrets.smtp_host), secrets.smtp_hourly_limit, await clubSmtpSentLastHour(supabase, cm.club_id))) {
+          fullClubs.add(cm.club_id); waitingIds.push(r.id); continue
+        }
+      } catch (e) { console.warn('club mailbox pace pre-check failed', (e as Error).message) }
     }
 
     // Extra lines: the club's early payment bonus and, where offered, paying monthly instead.

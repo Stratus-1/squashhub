@@ -447,10 +447,84 @@ Live in Cloud (migrations 0770, 0771). Not tested from a physical Android device
 - `mobile_player_challenge_payload` / `mobile_player_challenge_create`, `events[].attendance` on `mobile_player_home_payload`, `rankings.sportyHq` on `mobile_player_competition_payload` are live. `mobile_ladder_challenge_eligibility` is internal (service role only).
 - `mobile_booking_availability` / `mobile_booking_assert_ready` compare booking hours as minutes of the day (last start 23:00 with 60-minute slots works).
 
-### Championship booking display titles (22 Dec 2026 — prepared, not applied)
-Prepared source: `supabase/tests/mobile-booking-tournament-titles/migration.sql`. It is deliberately outside the applied migration journal and has not changed the project database.
+### Championship booking display titles (live since 29 Dec 2026)
+Applied as `drizzle/migrations/0826_mobile_booking_tournament_titles.sql` (ledger ID 833), byte-identical to `supabase/tests/mobile-booking-tournament-titles/migration.sql`. Corrected before applying to the real columns (`club_champs_matches.is_bye`, `placeholder_a/b`, `club_members.name` with profile-name fallback); short titles use the web form `T. Goosen v D. Rossouw`, a bye reads `Name (bye)`, and an unknown player shows the slot placeholder.
 - Existing `mobile_booking_row_payload` gains nullable `champ_compact_title`, `champ_title` and `champ_context`, matching the web court calendar: compact competitors (`A v B`), full competitors (`A vs B`) and `Tournament · Category`. Doubles, byes, TBD opponents and unnamed matches follow `src/lib/tournaments/booking-label.ts`; non-tournament bookings keep null values.
 - Existing `mobile_player_home_payload_base.bookings` gains the same three values by reusing the row payload. Every legacy home field stays intact, including its `opponent_id` fallback. The attendance/notification wrappers preserve the bookings object.
 - Lookup requires the real booked row, an exact `champ:<tournament-uuid>:match:<match-uuid>` link and a tournament owned by that booking's club. No admin fields, new tables, new endpoints, settings or booking behaviour.
-- The GCP/Firebase `/api/mobile/player/home` source is not in this repository. The database wrappers will preserve the new fields after this SQL is applied, but pass-through by that external relay cannot be confirmed until its source or a real response is checked. No Firebase/GCP deployment was made.
+- The GCP/Firebase `/api/mobile/player/home` source is not in this repository. The database now returns the new fields, but pass-through by that external relay cannot be confirmed until its source or a real response is checked. No Firebase/GCP deployment was made.
 - Verification: `nix shell nixpkgs#postgresql -c bash supabase/tests/mobile-booking-tournament-titles/run.sh` passes against disposable PostgreSQL, including old-field equality, home/row agreement, malformed/cross-club/fabricated-link refusal, internal-secret errors, grants and function metadata.
+
+## Booking change with a visitor, and End game (source only, not applied — 29 Dec 2026)
+Migration `supabase/migrations/20261229140000_mobile_booking_update_visitor_and_end_game.sql`.
+- `mobile_booking_update(..., p_light_fee_split text DEFAULT 'booker', p_guest_name text DEFAULT NULL)`: one function (the 12-argument one is dropped), granted to `anon, authenticated, service_role` as before. `p_guest_name` omitted/NULL with no opponent member leaves the saved name; a given name is trimmed to 80 characters, checked by `mobile_booking_assert_ready` and saved; `''` removes the visitor; an opponent member clears it; a saved fixture label (league / round / `A — B`) is never changed.
+- `mobile_player_end_booking_game(p_sync_secret text, p_account_user_id uuid, p_club_id uuid, p_member_id uuid, p_booking_id uuid, p_confirm boolean DEFAULT false) RETURNS jsonb`. Execute is granted to `anon` and `service_role` only (the Firebase Player API uses the publishable key); `PUBLIC` and `authenticated` are revoked. Checks the secret, that the member is active at the club with `user_id = p_account_user_id`, and that the booking is at that club with the member as one of its players; then calls `end_booking_game` as that login and returns its result unchanged (`ended`, `already`, `no_show`, `penalty`, `penalty_is_mine`, `light_session_id`, `lights_since`, `lights_per_hour`, `lights_shared`, `may_switch_off`). `p_confirm = false` is the preview and writes nothing. Switching the lights off stays the existing separate court-lights step.
+
+## Home notices on `mobile_player_home_payload` (29 Dec 2026 — source only, NOT applied)
+
+Migration `supabase/migrations/20261229150000_mobile_player_home_notices.sql`. Same signature and grants; the current function is renamed to `mobile_player_home_payload_notices_base` (service role only) and every existing key is returned unchanged. One additive key:
+
+```
+homeNotices: {
+  asOf: timestamptz,
+  clubNotice: null | { message, expiresAt, stopBookings },
+  visitorPass: null | { noticeDue, live, pass: null | { id, status, passKind, amount, validFrom, validUntil } },
+  profileCompletion: null | { noticeDue, name, hasPhone, gender, genderOptions: ["Men","Ladies"], missing: ["name"|"phone"|"gender"], faceEnrolmentDue }
+}
+```
+
+- `clubNotice`: the club's one `club_control_notices` row, only while its message is not blank and `expiresAt` is in the future; `null` for a pending applicant (web `ClubControlNotice notice` / `activeControlNotice`). Web titles: "No new court bookings for now" when `stopBookings`, else "Club notice". The booking stop itself is enforced by the booking RPCs, not by this field.
+- `visitorPass`: `null` unless the member's role is visitor. `pass` is the newest pass (any state: `pending_payment`, `pending_approval`, `active`, `cancelled`, `expired`); `live` = active and inside its validity window; the web shows the notice when not live (web `VisitorPassNotice` / `isPassLive`).
+- `profileCompletion`: `null` for visitors. Member record first, the login profile as fallback for name and phone; the phone number itself is not returned (this RPC has no account id) — use `mobile_player_profile_completion` for values. Name/phone/gender stay read-only. `faceEnrolmentDue` only when nothing else is missing, the club requires it and no picture is saved (web `ProfileCompletionMeter`).
+- Not included: device-offline, account/suspension, monthly-payment and tournament court-booking notices; nothing from generic notifications. Push permission stays client-local Android state. Hiding a notice stays device-local (web keys: `club-note:<expiresAt>`, `visitor-pass:<id|none>:<status>`, `profile:<missing joined by comma|face>`).
+
+## Visitor pass options and purchase (29 Dec 2026 — source only, NOT applied)
+
+Migration `supabase/migrations/20261229160000_mobile_player_visitor_pass_purchase.sql` (apply after `20261229150000`). No table, column, web change or second charge writer.
+
+`homeNotices.visitorPass` on `mobile_player_home_payload` (same signature and grants) gains four read-only fields:
+
+```
+visitorPass: null | {
+  noticeDue, live, pass,                                   // unchanged
+  options: [{ feeCategoryId, kind: "day"|"three_day"|"month", name, amount, free }],
+  requiresApproval: boolean,
+  purchaseInProgress: boolean,
+  canPurchase: boolean
+}
+```
+
+- `options`: the club's **active** `member_fee_categories` rows with `visitor_pass_kind`, price = `annual_fee`, ordered day / 3-day / month (web `useVisitorPassOptions` + `VisitorPassCard` `offered`). Empty = the club sells no pass ("This club hasn't set up visitor passes yet"). `free` = active with amount 0 (web "Get pass").
+- `requiresApproval`: `clubs.visitor_pass_requires_approval`. `purchaseInProgress`: the same test `visitor_purchase_pass` uses (a `pending_payment` / `pending_approval` pass, or an `active` one not yet past `valid_until`). `canPurchase` is display only; the purchase call decides again.
+
+Purchase: `mobile_player_visitor_pass_purchase(p_sync_secret text, p_account_user_id uuid, p_club_id uuid, p_member_id uuid, p_pass_kind text, p_start_date date DEFAULT NULL) RETURNS jsonb`. Execute: `anon` and `service_role` only (`PUBLIC`, `authenticated` revoked). Suggested Player API route: `POST /api/mobile/player/visitor-pass/purchase` with body `{ passKind, startDate? }`; club, member and account come from the verified session, never the body. No amount is accepted.
+
+- Checks the secret, `p_pass_kind` in `day|three_day|month` (else `22023`), and exact web own-member ownership: `club_members.id = p_member_id`, `club_members.club_id = p_club_id`, and `club_members.user_id = p_account_user_id` (else `42501`). There is **no member-status filter**: suspended/other-status rows are not rejected by the bridge. It then calls the existing `visitor_purchase_pass(p_member_id, p_pass_kind, p_start_date)` as that verified login and returns `{ pass: { id, status, passKind, amount, validFrom, validUntil, requestedStartDate }, live, paymentDue, awaitingApproval }`.
+- Refusals come from `visitor_purchase_pass` unchanged (plain messages, default error code): "Visitor passes apply to visitors only", "Choose today or a later start date", "Choose a start date within the next six months", "This club does not offer that visitor pass", "You already have a visitor pass in progress".
+- Result states: paid pass → `pending_payment` with one unpaid `visitor_pass` fee row on the member account (pay through the existing account/checkout route; nothing is charged by this call); free pass → `active` at once, or `pending_approval` when the club requires approval; the existing committee email fires on `pending_approval` / `active` as on the web.
+
+## Booking message choices (29 Dec 2026 — source only, NOT applied)
+
+Migration `supabase/migrations/20261229170000_mobile_booking_message_choices.sql`. Needs live web migrations 0786–0789 (already live); independent of the other 29 Dec source-only migrations (`…100000`, `…140000`, `…150000`, `…160000`) and may be applied before or after them. No table, column, trigger, web change, send or charge is added. `mobile_booking_create` (12 arguments; execute `anon`, `authenticated`, `service_role`) is untouched, so old clients behave as before.
+
+**Options:** `mobile_booking_message_options(p_sync_secret text, p_club_id uuid, p_member_id uuid) RETURNS jsonb`, `STABLE`. Execute: `anon`, `service_role` only. Suggested route: `GET /api/mobile/player/booking-message-options` (club and member from the verified session). Checks the secret (`Unauthorized`, `42501`) and that the member row belongs to the club (`Member does not belong to selected club`, `42501`), then returns the web `booking_message_options` projection unchanged:
+
+```
+{ confirmationEnabled, reminderEnabled,            // club switches
+  confirmation: string[], reminder: string[],      // club default channels
+  hours,                                           // reminder lead time
+  smsEnabled, whatsappEnabled,
+  smsPayer: "club"|"member", whatsappPayer: "club"|"member",
+  smsRate, whatsappRate,                           // per message, per recipient
+  currency }
+```
+
+**Create with choices:** `mobile_booking_create_with_messages(<the same 12 arguments as mobile_booking_create, same order and defaults>, p_confirmation_channels text[] DEFAULT NULL, p_reminder_channels text[] DEFAULT NULL) RETURNS jsonb`. Execute: `anon`, `service_role` only. Suggested body addition on the existing create route: `messages?: { confirmation: string[], reminder: string[] }`. A new name, not an overload, so 12-argument calls never become ambiguous.
+
+- Checks secret and club/member as above, sets `app.booking_message_choices` for the transaction only, calls `mobile_booking_create` once, restores the setting. Sends nothing and posts nothing itself.
+- Both arrays omitted (`NULL`): identical to `mobile_booking_create` — `message_choices` stays `NULL`, the club's own channels apply.
+- Both arrays given, including `[]`: a real choice. `[]`/`[]` = no confirmation and no reminder for this booking (web quick-booking parity). Channels: `inapp`, `email`, `sms`, `whatsapp`; the 0786 trigger silently drops unknown values, SMS/WhatsApp the club has off, and a whole kind the club has off.
+- Only one array given: refused by the 0786 trigger, "Choose confirmation and reminder channels separately".
+- Payer and rate are never inputs: the trigger stamps `smsPayer`, `whatsappPayer`, `smsRate`, `whatsappRate` from the club at booking time; a member-paid message is charged to the booker for both players only when a send is logged as sent (`booking_message_charge_on_sent`).
+- Response: the `mobile_booking_create` object (`bookingId`, `status: "created"`, `booking`, `balance`, `gobookSync`) plus `messageChoices: null | { confirmation: string[], reminder: string[], smsPayer, whatsappPayer, smsRate, whatsappRate }` — the saved, cleaned value. All `mobile_booking_create` refusals pass through unchanged.
+- Choices cannot be changed after booking (the trigger keeps the saved value on update); `mobile_booking_update` has no choices argument.

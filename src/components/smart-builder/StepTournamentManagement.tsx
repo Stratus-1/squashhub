@@ -197,8 +197,8 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
           const done = h.completed.includes(l.key);
           const reachable = (done || i === cur) && l.key !== "planning";
           return (<Fragment key={l.key}>
-            {l.key === "generate" && (
-              // Not a lifecycle stage: always available, so the link/QR can be made before draws go out.
+            {l.key === "invite" && (
+              // Not a lifecycle stage: available before informing or inviting players.
               <li><button type="button" onClick={() => setQrOpen((o) => !o)} aria-pressed={qrOpen}
                 className={cn("flex items-center gap-1 rounded-full border px-2.5 py-1", qrOpen ? "border-primary bg-primary/10 font-semibold text-primary ring-2 ring-primary/60" : "border-primary/50 text-primary hover:bg-primary/10")}>
                 <QrCode className="h-3 w-3" />Tournament link &amp; QR</button></li>

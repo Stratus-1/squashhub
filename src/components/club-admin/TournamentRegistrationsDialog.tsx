@@ -164,7 +164,12 @@ export function TournamentRegistrationsDialog({ open, onOpenChange, champ, clubI
   const leagueLabel = (gn: number) =>
     String((champ as any)?.group_labels?.[String(gn)] || "").trim() || `League ${gn}`;
 
-  const invalidate = () => qc.invalidateQueries({ queryKey: ["champ-registrations", champId] });
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ["champ-registrations", champId] });
+    // An entered player joins the list the draw is made from straight away.
+    qc.invalidateQueries({ queryKey: ["champ-entries", champId] });
+    qc.invalidateQueries({ queryKey: ["club-champ-entries", champId] });
+  };
 
   const eligibleMembersForInvite = useMemo(() => {
     if (typedCategories) return members.filter((x: any) => !!chosenType && isPlayerEligibleForCategory(x.gender, chosenType));

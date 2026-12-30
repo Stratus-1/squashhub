@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 const migrations = [
   "drizzle/migrations/0741_event_typed_visitors_and_chosen_payer.sql",
   "drizzle/migrations/0743_event_only_visitors_not_club_records.sql",
+  "drizzle/migrations/0813_event_light_attendance_organiser_only.sql",
 ].map((file) => readFileSync(file, "utf8"));
 const port = process.env.EVENT_TYPED_VISITOR_TEST_PORT;
 const suite = port ? describe : describe.skip;

@@ -24,6 +24,7 @@ import { renderAsync } from "npm:@react-email/components@0.0.22";
 import { template as nominationTemplate } from "../_shared/transactional-email-templates/club-notification.tsx";
 import { nominationEmailData } from "../_shared/agm-nomination-email.ts";
 import { nominationQuotaApplies } from "../_shared/comms-email-quota.ts";
+import { clubSmtpHourlyLimit, clubSmtpRoomLeft, clubSmtpSentLastHour } from "../_shared/club-smtp-pace.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -323,12 +324,16 @@ Deno.serve(async (req) => {
     let transporter: any = null;
     let fromHeader = "";
     let useManagedEmail = false;
+    let smtpHost = "";
+    let smtpHourlySaved: unknown = null;
     let sigBlock = "", disclaimerBlock = "";
     if (channels.includes("email")) {
       const { data: secrets } = await admin
         .from("club_secrets")
-        .select("smtp_host,smtp_port,smtp_user,smtp_pass,sender_name,sender_email")
+        .select("smtp_host,smtp_port,smtp_user,smtp_pass,sender_name,sender_email,smtp_hourly_limit")
         .eq("club_id", campaign.club_id).maybeSingle();
+      smtpHost = String(secrets?.smtp_host ?? "");
+      smtpHourlySaved = secrets?.smtp_hourly_limit;
       if (!secrets?.smtp_host || !secrets?.smtp_user || !secrets?.smtp_pass || !secrets?.sender_email) {
         if (!Deno.env.get("LOVABLE_API_KEY")) {
           await admin.from("comms_campaigns").update({
@@ -359,6 +364,24 @@ Deno.serve(async (req) => {
     let outOfTime = false;
     let quotaRetryAt: string | null = null;
 
+    // A club's own mailbox is paced to its hourly allowance. A burst of logins in a
+    // couple of minutes makes Google refuse the rest ("454 4.7.0 Too many login
+    // attempts"), so when the allowance is used up the campaign stops and reschedules
+    // itself for the next hour instead of pushing on and losing members.
+    let mailboxRoom: number | null = null;
+    let mailboxHourlyLimit: number | null = null;
+    let mailboxQuotaRetryAt: string | null = null;
+    if (!useManagedEmail && transporter) {
+      const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+      const { count: campaignSent } = await admin.from("comms_deliveries")
+        .select("id", { count: "exact", head: true })
+        .eq("club_id", campaign.club_id).eq("channel", "email").eq("status", "sent")
+        .gte("created_at", since);
+      const sentLastHour = (await clubSmtpSentLastHour(admin, campaign.club_id)) + (campaignSent ?? 0);
+      mailboxRoom = clubSmtpRoomLeft(smtpHost, smtpHourlySaved, sentLastHour);
+      mailboxHourlyLimit = clubSmtpHourlyLimit(smtpHost, smtpHourlySaved);
+    }
+
     // Re-dispatch (retry) never re-sends to a recipient/channel already delivered.
     const { data: prior } = await admin.from("comms_deliveries")
       .select("club_member_id,channel").eq("campaign_id", campaignId).eq("status", "sent");
@@ -386,6 +409,7 @@ Deno.serve(async (req) => {
 
     for (const m of recipients) {
       if (Date.now() > deadline && channels.some((c) => !alreadySent.has(`${m.id}:${c}`))) { outOfTime = true; break; }
+      if (mailboxQuotaRetryAt) break;
       // Scheduled sends/retries re-expand the audience; also catch suspensions mid-send.
       if (campaign.audience_type === "all" || campaign.audience_filter?.purpose === "agm_nominations") {
         const { data: fresh } = await admin.from("club_members")
@@ -579,11 +603,18 @@ Deno.serve(async (req) => {
                 sent++; await logDelivery({ ...base, target: m.email, status: "sent" });
               }
             } else {
+              if (mailboxRoom !== null && mailboxRoom <= 0) {
+                // Allowance used up: stop here and let the scheduled runner resume
+                // the campaign once the hour has passed.
+                mailboxQuotaRetryAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+                break;
+              }
               await transporter.sendMail({
                 from: fromHeader, to: m.email, subject: rendered.subject, html,
                 text: rendered.text,
               });
               sent++; await logDelivery({ ...base, target: m.email, status: "sent" });
+              if (mailboxRoom !== null) mailboxRoom--;
               await new Promise((r) => setTimeout(r, 250)); // pace the mailbox
             }
           } else if (ch === "whatsapp") {
@@ -686,9 +717,22 @@ Deno.serve(async (req) => {
           }
         } catch (err) {
           failed++;
-          await logDelivery({ ...base, status: "failed", error_message: String((err as Error)?.message || err).slice(0, 500) });
+          // A failed row still names who it was for, so the delivery log stays readable.
+          const failedTarget = ch === "email" ? (m.email ?? null)
+            : ch === "whatsapp" || ch === "sms" ? (normalisePhone(m.phone) ?? null)
+            : (m.user_id ?? null);
+          await logDelivery({ ...base, target: failedTarget, status: "failed", error_message: String((err as Error)?.message || err).slice(0, 500) });
         }
       }
+    }
+
+    if (mailboxQuotaRetryAt) {
+      await admin.from("comms_campaigns").update({
+        status: "scheduled", scheduled_for: mailboxQuotaRetryAt,
+        sent_count: sent, failed_count: failed, skipped_count: skipped,
+        last_error: `Waiting for the club mailbox allowance: maximum ${mailboxHourlyLimit} emails per hour`,
+      }).eq("id", campaignId);
+      return json({ ok: true, status: "scheduled", scheduled_for: mailboxQuotaRetryAt, sent, failed, skipped, channels, recipients: recipients.length });
     }
 
     if (quotaRetryAt) {

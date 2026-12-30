@@ -29,14 +29,14 @@ export function shouldFillEntryPlaces(currentPlaces: string[], removed: string[]
   return currentPlaces.length === 0 && entered.length > 0 && !(removed ?? []).includes(id);
 }
 
-/** Stable signature of the player list, used for the Saved / Unsaved changes label. */
-export function picksSignature(picks: Picks, removed: string[] | undefined): string {
+/** Stable signature of the player list and optional entry choice, used for the Saved / Unsaved changes label. */
+export function picksSignature(picks: Picks, removed: string[] | undefined, autoEnter?: boolean): string {
   const p = Object.keys(picks).sort().map((id) => {
     const v = picks[id];
     const l = Array.isArray(v) ? [...v].sort() : v ? [v] : [];
     return `${id}:${l.join(",")}`;
   });
-  return `${p.join("|")}#${[...(removed ?? [])].sort().join(",")}`;
+  return `${p.join("|")}#${[...(removed ?? [])].sort().join(",")}${autoEnter === undefined ? "" : `#auto-enter:${autoEnter}`}`;
 }
 
 export interface GameLite { status: string | null; winner_member_id: string | null; score: string | null; is_bye: boolean | null }

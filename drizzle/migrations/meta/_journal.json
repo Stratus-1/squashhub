@@ -5636,6 +5636,174 @@
       "when": 1798449240428,
       "tag": "0804_enforce_booking_days_ahead_on_save",
       "breakpoints": true
+    },
+    {
+      "idx": 805,
+      "version": "7",
+      "when": 1798453418540,
+      "tag": "0805_ensure_tournament_link_for_emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 806,
+      "version": "7",
+      "when": 1798457794617,
+      "tag": "0806_auto_enter_unanswered_invitations",
+      "breakpoints": true
+    },
+    {
+      "idx": 807,
+      "version": "7",
+      "when": 1798469261589,
+      "tag": "0807_event_lights_always_automatic",
+      "breakpoints": true
+    },
+    {
+      "idx": 808,
+      "version": "7",
+      "when": 1798482379958,
+      "tag": "0808_end_game",
+      "breakpoints": true
+    },
+    {
+      "idx": 809,
+      "version": "7",
+      "when": 1798488917987,
+      "tag": "0809_play_again_after_end_game",
+      "breakpoints": true
+    },
+    {
+      "idx": 810,
+      "version": "7",
+      "when": 1798495101752,
+      "tag": "0810_book_the_rest_after_end_game",
+      "breakpoints": true
+    },
+    {
+      "idx": 811,
+      "version": "7",
+      "when": 1798495538722,
+      "tag": "0811_auto_entered_players_on_draw_list",
+      "breakpoints": true
+    },
+    {
+      "idx": 812,
+      "version": "7",
+      "when": 1798496498279,
+      "tag": "0812_entered_players_on_draw_list",
+      "breakpoints": true
+    },
+    {
+      "idx": 813,
+      "version": "7",
+      "when": 1798499567313,
+      "tag": "0813_event_light_attendance_organiser_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 814,
+      "version": "7",
+      "when": 1798539928637,
+      "tag": "0814_csir_membership_application_forms",
+      "breakpoints": true
+    },
+    {
+      "idx": 815,
+      "version": "7",
+      "when": 1798541360257,
+      "tag": "0815_csir_membership_forms_crypto_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 816,
+      "version": "7",
+      "when": 1798544498218,
+      "tag": "0816_registration_fee_lights_credit",
+      "breakpoints": true
+    },
+    {
+      "idx": 817,
+      "version": "7",
+      "when": 1798548656780,
+      "tag": "0817_mobile_booking_shared_light_fee",
+      "breakpoints": true
+    },
+    {
+      "idx": 818,
+      "version": "7",
+      "when": 1798548663823,
+      "tag": "0818_mobile_player_questions_profile_bridge",
+      "breakpoints": true
+    },
+    {
+      "idx": 819,
+      "version": "7",
+      "when": 1798548677021,
+      "tag": "0819_mobile_booking_update_visitor_and_end_game",
+      "breakpoints": true
+    },
+    {
+      "idx": 820,
+      "version": "7",
+      "when": 1798548683327,
+      "tag": "0820_mobile_player_home_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 821,
+      "version": "7",
+      "when": 1798548698334,
+      "tag": "0821_mobile_player_visitor_pass_purchase",
+      "breakpoints": true
+    },
+    {
+      "idx": 822,
+      "version": "7",
+      "when": 1798548713915,
+      "tag": "0822_mobile_booking_message_choices",
+      "breakpoints": true
+    },
+    {
+      "idx": 823,
+      "version": "7",
+      "when": 1798557607435,
+      "tag": "0823_csir_forms_email_single_greeting",
+      "breakpoints": true
+    },
+    {
+      "idx": 824,
+      "version": "7",
+      "when": 1798557649352,
+      "tag": "0824_csir_forms_email_single_greeting",
+      "breakpoints": true
+    },
+    {
+      "idx": 825,
+      "version": "7",
+      "when": 1798562482475,
+      "tag": "0825_mobile_player_home_preferences",
+      "breakpoints": true
+    },
+    {
+      "idx": 826,
+      "version": "7",
+      "when": 1798569811944,
+      "tag": "0826_mobile_booking_tournament_titles",
+      "breakpoints": true
+    },
+    {
+      "idx": 827,
+      "version": "7",
+      "when": 1798609726805,
+      "tag": "0827_chairman_public_tournament_self_entry",
+      "breakpoints": true
+    },
+    {
+      "idx": 828,
+      "version": "7",
+      "when": 1798613594825,
+      "tag": "0828_club_theme",
+      "breakpoints": true
     }
   ]
 }

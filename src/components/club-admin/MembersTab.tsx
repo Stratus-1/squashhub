@@ -34,6 +34,7 @@ import { useClubCurrency } from "@/hooks/use-currency";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { MemberActivationPanel, MemberActivationButton } from "./MemberActivationPanel";
 import { PendingApplicationsPanel } from "./PendingApplicationsPanel";
+import { CsirMembershipFormsPanel } from "./CsirMembershipFormsPanel";
 import { AffiliateMemberDialog } from "./AffiliateMemberDialog";
 import { CompetitionStatusDialog } from "./CompetitionStatusDialog";
 import { MemberStandingDialog, type MemberStanding } from "./MemberStandingDialog";
@@ -1107,6 +1108,7 @@ export function MembersTab({ clubId }: { clubId: string }) {
       <FeeAgeCheckPanel clubId={clubId} onOpenMember={canEditMembers ? (id) => { const m = (members as any[]).find(x => x.id === id); if (m) setEditMember(m); } : undefined} />
       <FeeAgeMovesPanel clubId={clubId} canApprove={canEditMembers || canManageFees} />
       <PendingApplicationsPanel clubId={clubId} canApprove={canApproveMembers} />
+      <CsirMembershipFormsPanel clubId={clubId} />
       {canEditMembers && <MemberActivationPanel clubId={clubId} members={allMembersRaw.filter(m => m.role !== "staff") as any} />}
 
       <BulkMembershipTypesDialog clubId={clubId} open={bulkTypesOpen} onOpenChange={setBulkTypesOpen} members={members} feeCategories={feeCategories} />

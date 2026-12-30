@@ -9,16 +9,18 @@ import { DRAW_CTA_LABEL, champIdFromUrl, drawCtaCopy, tournamentDestinationUrl, 
  * Round-draw CTA: tournament id comes from the notification data, the
  * /club-champs/<id> link, or (queued outbox sends, which carry no data) the
  * recipient's latest round-draw notification. Uses the tournament's existing
- * persistent Match Day token — never mints a new one.
+ * persistent Match Day token, created once when a running tournament has none.
  */
 async function resolveTournamentDestination(champId: string): Promise<string | null> {
   const { data: champ } = await supabaseAdmin.from("club_champs").select("club_id").eq("id", champId).maybeSingle();
   if (!champ) return null;
   const { data: club } = await supabaseAdmin.from("clubs").select("subdomain").eq("id", (champ as any).club_id).maybeSingle();
   const sub = (club as any)?.subdomain ?? null;
-  const { data: access } = await supabaseAdmin.from("match_day_access").select("token")
-    .eq("competition_kind", "tournament").eq("competition_id", champId).eq("status", "active").maybeSingle();
-  return (access as any)?.token ? tournamentDestinationUrl((access as any).token, sub) : tournamentFallbackUrl(champId, sub);
+  // The outside link is created on the spot when a running tournament has none
+  // (a link the organiser switched off, or a finished tournament, returns nothing).
+  const { data: token, error } = await supabaseAdmin.rpc("ensure_tournament_link", { _champ_id: champId });
+  if (error) console.warn("[email-notifications] tournament link", error.message);
+  return typeof token === "string" && token ? tournamentDestinationUrl(token, sub) : tournamentFallbackUrl(champId, sub);
 }
 
 async function resolveDrawCta(data: any, notifUrl: string): Promise<{ url: string; copy: string } | null> {

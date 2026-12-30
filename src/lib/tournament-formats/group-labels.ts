@@ -27,17 +27,23 @@ export function getGroupLabel(
   groupNumber: number | null | undefined,
 ): string {
   if (groupNumber == null) return "";
-  const answers = champ?.beta_lifecycle?.answers;
+  // Structured tournaments keep the discipline in the stored division label for
+  // identity, but the Structure screen's category name is the display authority.
+  // Use it for every category, including one that has not been renamed.
+  const source = renameSource(champ);
+  const answers = source?.answers;
   const keys: string[] = answers?.originalStructure?._unit_keys ?? [];
   const key = keys[groupNumber - 1];
-  const renamed = key ? answers?.categoryLabels?.[key] : undefined;
-  if (typeof renamed === "string" && renamed.trim()) return renamed.trim();
-  // Rows read from the club_champs view carry no setup answers; `category_renames` (attachCategoryRenames)
-  // supplies the organiser's rename so every screen shows the current category name.
-  const slim = renameSource(champ);
-  if (slim && !answers) {
-    const shown = displayRawGroupLabel(slim, (champ as any)?.group_labels?.[String(groupNumber)], groupNumber);
-    if (typeof shown === "string" && shown.trim() && !/^\d+$/.test(shown.trim())) return shown.trim();
+  if (key) {
+    const labels = answers?.categoryLabels ?? {};
+    const own = typeof labels[key] === "string" ? labels[key].trim() : "";
+    if (own) return own;
+    const [parent, child] = key.split("::");
+    if (child) {
+      const parentName = typeof labels[parent] === "string" && labels[parent].trim() ? labels[parent].trim() : parent;
+      return `${parentName} › ${child}`;
+    }
+    return parent;
   }
   const raw =
     champ && (champ as any).group_labels

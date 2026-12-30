@@ -201,6 +201,7 @@ import { useTournamentGovernance, syncTournamentVenues } from "@/hooks/use-tourn
 import { deriveVenueRows } from "@/lib/tournaments/venues";
 import { getTournamentFormat } from "@/lib/tournament-formats";
 import { getGroupLabel } from "@/lib/tournament-formats/group-labels";
+import { StructureRoundsInput } from "@/components/smart-builder/StructureRoundsInput";
 import {
   playoffMatchesForBracket, buildPlayoffPlaceholders, countPlayoffPlaceholders,
   DEFAULT_PLAYOFF_MODE, isPlayoffMode, type PlayoffMode,
@@ -9917,18 +9918,16 @@ export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = nu
                                      </div>
                                      <p className="text-[11px] text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-1">
                                        <span className="whitespace-nowrap">Swiss rounds</span>
-                                       <Input
-                                         type="number"
+                                       <StructureRoundsInput
+                                         label={`${key} Swiss rounds`}
                                          min={1}
                                          max={20}
                                          placeholder={String(suggested)}
-                                         aria-label={`${key} Swiss rounds`}
-                                         value={rounds > 0 ? String(rounds) : ""}
-                                         onChange={(e) => {
-                                           const v = Number(e.target.value);
+                                         value={rounds}
+                                         onChange={(v) => {
                                            setSwissRounds((m) => {
                                              const next = { ...m };
-                                             if (v > 0) next[key] = Math.min(20, Math.round(v));
+                                             if (v && v > 0) next[key] = v;
                                              else delete next[key];
                                              return next;
                                            });

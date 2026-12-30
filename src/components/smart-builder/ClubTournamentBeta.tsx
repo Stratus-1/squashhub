@@ -26,7 +26,7 @@ import { ClubChampsTab } from "@/components/club-admin/ClubChampsTab";
 export function ClubTournamentBeta({ clubId, clubName, renderList }: {
   clubId: string; clubName?: string;
   /** Consolidated Tournaments home: the normal tournament list rendered under the start section; receives the Step-by-Step Manage opener. */
-  renderList?: (manage: (tournamentId: string) => void, copy: (champ: Record<string, any>, withPlayers: boolean) => void) => ReactNode;
+  renderList?: (manage: (tournamentId: string, editSetup?: boolean) => void, copy: (champ: Record<string, any>, withPlayers: boolean) => void) => ReactNode;
 }) {
   const home = !!renderList;
   const [searchParams, setSearchParams] = useSearchParams();
@@ -44,6 +44,7 @@ export function ClubTournamentBeta({ clubId, clubName, renderList }: {
   const [editAt, setEditAt] = useState<"Summary" | "Messaging" | "Courts" | "Guide" | "Schedule" | null>(() => (searchParams.get("setup") && searchParams.get("step") === "Courts" ? "Courts" : null));
   // ?manage=<id> deep-links straight into Manage (e.g. Standings "Review & approve next round").
   const [managing, setManaging] = useState<string | null>(() => searchParams.get("manage"));
+  const [requestSetupEdit, setRequestSetupEdit] = useState(false);
   // The address always names the tournament actually open in Manage, so a reload or shared link never opens another one.
   useEffect(() => {
     if ((searchParams.get("manage") ?? null) === managing) return;
@@ -104,10 +105,10 @@ export function ClubTournamentBeta({ clubId, clubName, renderList }: {
   if (managing) {
     return (
       <div className="rounded-xl bg-background p-4 text-foreground">
-        <StepTournamentManagement key={managing} clubId={clubId} tournamentId={managing}
-          onBack={() => { setManaging(null); setEditTid(null); }}
+        <StepTournamentManagement key={managing} clubId={clubId} tournamentId={managing} requestSetupEdit={requestSetupEdit}
+          onBack={() => { setRequestSetupEdit(false); setManaging(null); setEditTid(null); }}
           onUnavailable={() => { try { window.sessionStorage.setItem("champs.openSetup", managing); } catch { /* ignore */ } setManaging(null); setEditTid(null); }}
-          onEditSetup={(at) => { setEditTid(managing); setManaging(null); setEditAt(at ?? "Summary"); setBuilderKey((k) => k + 1); setStepByStepOpen(true); }} />
+          onEditSetup={(at) => { setRequestSetupEdit(false); setEditTid(managing); setManaging(null); setEditAt(at ?? "Summary"); setBuilderKey((k) => k + 1); setStepByStepOpen(true); }} />
       </div>
     );
   }
@@ -225,7 +226,7 @@ export function ClubTournamentBeta({ clubId, clubName, renderList }: {
         </AlertDialogContent>
       </AlertDialog>
     </div>
-    {renderList?.((id) => { setEditTid(null); setManaging(id); }, copyToBuilder)}
+    {renderList?.((id, editSetup = false) => { setRequestSetupEdit(editSetup); setEditTid(null); setManaging(id); }, copyToBuilder)}
     </div>
   );
 }

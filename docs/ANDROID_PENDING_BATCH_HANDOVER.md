@@ -65,3 +65,6 @@ Collect only, do not send separately. The embedded Courts PWA now labels an empt
 
 ## Held addition — 30 Dec: selected court-block feedback
 Collect only, do not send separately. Embedded tournament setup now shows Book/Remove progress and completion/error only inside the selected court block. No native API, booking authority, light fee or reservation-selection change. 18 focused web tests pass; desktop/phone browser checks use synthetic blocks and a deferred callback. Real booking and physical Android untested; web not published.
+
+## Held addition — 30 Dec: direct tournament setup card shortcut
+Collect only, do not send separately. Embedded Club/Association tournament list places Manage and Edit tournament setup in a separate coloured row below main actions. Edit uses saved Step-by-Step setup and keeps the entered-player warning. Existing legacy/Diamond/completed-card behaviour unchanged; no native API or data rule change. 13 focused tests and intercepted signed-in CSIR desktop/phone checks pass. Web not published; real saves and physical Android untested.

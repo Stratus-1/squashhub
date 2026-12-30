@@ -1,6 +1,6 @@
 import { CategoryProgressPanel } from "./CategoryProgressPanel";
 import { UnavailabilityList } from "@/components/tournaments/PlayerUnavailabilityCard";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Check, ChevronRight, Pencil, ArrowLeft, Lock, RotateCcw, ListChecks } from "lucide-react";
@@ -38,9 +38,11 @@ const money = (c: number) => `R${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
  * Completed stages stay clickable (revisiting never undoes later progress); future stages are locked.
  * Payment status comes from club_champs_registrations.status (the tournament's normal payment flow).
  */
-export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, onBack, onUnavailable }: {
+export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, onBack, onUnavailable, requestSetupEdit = false }: {
   /** Called once when this tournament has no Step-by-Step management (older setup): the host opens its existing setup instead. */
   onUnavailable?: () => void;
+  /** Card shortcut: uses the same entered-player warning as the existing Edit button. */
+  requestSetupEdit?: boolean;
   clubId: string; tournamentId: string; onEditSetup: (at?: "Summary" | "Messaging" | "Guide" | "Schedule") => void; onBack: () => void;
 }) {
   const [h, setH] = useState<Handover | null>(() => loadHandover(clubId, tournamentId));
@@ -106,6 +108,13 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
   const [qrOpen, setQrOpen] = useState(false); // must stay above the early returns below
   const [noticeSlot, setNoticeSlot] = useState<HTMLElement | null>(null); // last section of the page: the draw message editor
   useEffect(() => { if (h?.feeDue) loadConfirmNeedsPay(tournamentId).then(setNeedPay).catch(() => {}); }, [tournamentId, h?.feeDue]);
+  const setupEditRequested = useRef(false);
+  useEffect(() => {
+    if (!requestSetupEdit || setupEditRequested.current || rebuilding || diamond !== false || !h || !life) return;
+    setupEditRequested.current = true;
+    if (lifecycleIndex(h.stage) >= lifecycleIndex("registrations")) setEditWarn("default");
+    else onEditSetup();
+  }, [requestSetupEdit, rebuilding, diamond, h, life, onEditSetup]);
   if (diamond !== false) return diamond ? <div className="text-sm">Diamond League keeps its existing tournament view. <Link className="underline" to={`/club-champs/${tournamentId}`}>Open tournament</Link></div> : null;
   if (!h && rebuilding) return <div className="text-sm text-muted-foreground">Loading tournament…</div>;
   if (!h) return <div className="text-sm">This tournament's management record isn't on this device. <Button variant="link" onClick={onBack}>Back</Button></div>;

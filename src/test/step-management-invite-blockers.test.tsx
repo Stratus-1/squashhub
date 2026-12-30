@@ -45,6 +45,22 @@ afterEach(cleanup);
 const open = () => render(<MemoryRouter><StepTournamentManagement clubId="test-club" tournamentId="test-tournament" onEditSetup={mocks.edit} onBack={vi.fn()} /></MemoryRouter>);
 
 describe("invitation blockers remain visible and actionable", () => {
+  it("opens setup directly from the card before entries without changing the lifecycle", async () => {
+    render(<MemoryRouter><StepTournamentManagement clubId="test-club" tournamentId="test-tournament" requestSetupEdit onEditSetup={mocks.edit} onBack={vi.fn()} /></MemoryRouter>);
+    await waitFor(() => expect(mocks.edit).toHaveBeenCalledExactlyOnceWith());
+    expect(mocks.saveLife).not.toHaveBeenCalled();
+  });
+  it("keeps the entered-player warning on the direct card shortcut", async () => {
+    if (!mocks.handover) throw new Error("Missing fixture");
+    mocks.handover.stage = "generate";
+    mocks.handover.completed = ["planning", "invite", "registrations", "finalise"];
+    render(<MemoryRouter><StepTournamentManagement clubId="test-club" tournamentId="test-tournament" requestSetupEdit onEditSetup={mocks.edit} onBack={vi.fn()} /></MemoryRouter>);
+    await screen.findByText("Players are already entered");
+    expect(mocks.edit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Edit anyway" }));
+    expect(mocks.edit).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(mocks.saveLife).not.toHaveBeenCalled();
+  });
   it("advances finalised entries directly to the draw without visiting QR", async () => {
     if (!mocks.handover) throw new Error("Missing fixture");
     mocks.handover.stage = "finalise";

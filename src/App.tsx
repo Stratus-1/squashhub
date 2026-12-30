@@ -459,22 +459,20 @@ function AppRoutes() {
   const isTvRoute = (routeLocation.pathname || "/").startsWith("/tv") || /^(\/courts-display\/[^/]+|\/courts|\/c\/[^/]+\/courts)$/.test(routeLocation.pathname || "/");
   const isMobileCheckout = routeLocation.pathname === "/mobile-checkout";
 
-  // Marketing / public-facing routes keep the dark navy+amber brand theme.
+  // Marketing / public-facing routes keep the dark navy+amber brand theme;
+  // a person who is logged in reads the legal pages in their own theme.
   // Everywhere else the app follows the person's own switch, and falls back to
   // the light or dark setting saved on their phone or computer.
   useEffect(() => {
     const p = routeLocation.pathname || "/";
     const isMarketingRoute =
-      (!user && p === "/") ||
+      (!user && ["/", "/terms", "/privacy", "/sla"].includes(p)) ||
       p === "/auth" ||
       p === "/auth/callback" ||
       p === "/reset-password" ||
       p === "/league" ||
       p === "/clubs" ||
 
-      p === "/terms" ||
-      p === "/privacy" ||
-      p === "/sla" ||
       p === "/lights" ||
       p.startsWith("/c/") ||
       p.startsWith("/tv") ||

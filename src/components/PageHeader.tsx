@@ -52,6 +52,8 @@ interface PageHeaderProps {
   profileTo?: string;
   showBack?: boolean;
   backTo?: string;
+  /** The page closes something of its own instead of going to the previous page. */
+  onBack?: () => void;
   actionsOnly?: boolean;
   showHelp?: boolean;
   /** Optional extra control shown in the header's icon row (e.g. Edit dashboard). */
@@ -74,6 +76,7 @@ export function PageHeader({
   profileTo = "/profile",
   showBack,
   backTo,
+  onBack,
   actionsOnly = false,
   showHelp = false,
   actions,
@@ -177,7 +180,7 @@ export function PageHeader({
       <ViewingAsRow />
       <div className="member-page-title"><div>
         {shouldShowBack && !isMemberTab(pathname) && (
-          <button type="button" aria-label="Back" onClick={() => (canGoBack ? navigate(-1) : navigate(fallbackTo))}><ChevronLeft /></button>
+          <button type="button" aria-label="Back" onClick={() => (onBack ? onBack() : canGoBack ? navigate(-1) : navigate(fallbackTo))}><ChevronLeft /></button>
         )}
         <div><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>
         {actions}
@@ -198,7 +201,7 @@ export function PageHeader({
               variant="ghost"
               size="icon"
               className="h-9 w-9 -ml-2 mt-0.5 shrink-0"
-              onClick={() => (canGoBack ? navigate(-1) : navigate(fallbackTo))}
+              onClick={() => (onBack ? onBack() : canGoBack ? navigate(-1) : navigate(fallbackTo))}
               aria-label="Back"
             >
               <ChevronLeft className="w-5 h-5" />

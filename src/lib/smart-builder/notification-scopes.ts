@@ -1,3 +1,4 @@
+import { displayRawGroupLabel } from "@/lib/tournament-formats/group-labels";
 import { supabase } from "@/integrations/supabase/client";
 import { drawNoticeKey, drawNoticeSent, type DrawScope } from "@/lib/smart-builder/draw-notice";
 
@@ -15,7 +16,7 @@ const cleanLabel = (l: string) => l.replace(/ · Singles$| · Doubles$/, "");
 
 /** Pure: groups saved fixtures into category × round/stage scopes; categories without games get a template-only scope. */
 export function buildNotificationScopes(matches: MatchRow[], divisions: Division[], betaLifecycle: any): NotificationScope[] {
-  const labels = new Map<number, string>(divisions.map((d) => [Number(d.groupNumber), cleanLabel(String(d.label ?? ""))]));
+  const labels = new Map<number, string>(divisions.map((d) => [Number(d.groupNumber), cleanLabel(String(displayRawGroupLabel(betaLifecycle, String(d.label ?? ""), Number(d.groupNumber)) ?? ""))]));
   const groups = new Map<string, { g: number | null; round: number; stageKey?: string; stageName?: string; games: number }>();
   for (const m of matches) {
     if (m.round_number == null) continue;

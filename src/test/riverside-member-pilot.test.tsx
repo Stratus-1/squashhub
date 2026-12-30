@@ -186,6 +186,18 @@ describe("Riverside member visual pilot", () => {
     expect(screen.getByRole("link", { name: "Book Court 2 at 18:00" })).toHaveTextContent("Court 2Free");
   });
 
+  it("opens a tapped court on Home instead of leaving it, and leaves a new tab to the browser", () => {
+    const onOpen = vi.fn();
+    render(<MemoryRouter><MemberCourtStageView club={{ booking_slot_minutes: 30 }} memberId="me" startAt="18:00:00" courts={[{ id: 1, name: "Court 1" }]} bookings={[]}
+      dayOffset={0} onDayOffsetChange={() => {}} onOpen={onOpen} opening={{ date: "2026-12-23", court: 1, time: "18:00" }} /></MemoryRouter>);
+    const court = screen.getByRole("link", { name: "Book Court 1 at 18:00" });
+    expect(court).toHaveAttribute("aria-busy", "true");
+    expect(fireEvent.click(court)).toBe(false); // the link is not followed
+    expect(onOpen).toHaveBeenCalledWith({ date: "2026-12-23", court: 1, time: "18:00" });
+    fireEvent.click(court, { ctrlKey: true });
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
   it("scopes the Courts and Account presentation without changing their actions", () => {
     const bookings = source("src/pages/Bookings.tsx");
     const account = source("src/pages/MyAccount.tsx");

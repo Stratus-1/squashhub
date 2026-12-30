@@ -1,6 +1,6 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { addDays, format } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,6 +14,12 @@ import { memberLightFeePerHour } from "@/lib/bookings/category-rules";
 import { clubSlotStarts, isPeakSlot, toHHMM, toMin } from "@/lib/peak-hours";
 import { southernAfricaMinutes } from "@/lib/member-pilot";
 import { cn } from "@/lib/utils";
+import type { HomeTap } from "@/pages/Bookings";
+
+/** The Courts page, for its windows: booking, changing and cancelling follow one set of rules, wherever they are opened. */
+const loadBookings = () => import("@/pages/Bookings");
+const Bookings = lazy(loadBookings);
+const courtLink = ({ date, court, time }: HomeTap) => `/bookings?date=${date}&court=${court}&time=${time}`;
 
 export function PilotCourtArtwork({ courtName, occupied }: { courtName: string; occupied: boolean }) {
   const number = courtName.match(/\d+/)?.[0] || courtName.trim().slice(0, 1).toUpperCase();
@@ -117,9 +123,20 @@ export function MemberCourtStage({ club, clubId, beforeCourts, memberId, simple 
   });
   // Without the bookings every court would look free. Old data stays when a refresh fails. Offline the request waits (`isPaused`) and is no error.
   const failed = ((bookingsError || bookingsWait) && !fetched) || ((courtsError || courtsWait) && !courtList);
+  // A tapped court opens its window over Home. The page behind it is fetched early, so that the first tap is quick.
+  const [tap, setTap] = useState<HomeTap & { at: number } | null>(null), [opening, setOpening] = useState<HomeTap | null>(null);
+  useEffect(() => { const early = setTimeout(() => { loadBookings().catch(() => {}); }, 2000); return () => clearTimeout(early); }, []);
+  const tappedAt = useRef(0), navigate = useNavigate();
+  const openCourt = (next: HomeTap) => {
+    if (opening) { if (Date.now() - tappedAt.current > 5000) navigate(courtLink(next)); return; } // a second tap changes nothing, unless it takes very long
+    tappedAt.current = Date.now();
+    setOpening(next);
+    loadBookings().then(() => setTap({ ...next, at: tappedAt.current }), () => window.location.assign(courtLink(next))); // not fetched, such as just after an update: the page itself
+  };
   return <MemberCourtStageView club={club} courts={courtList ?? []} bookings={bookings} onRetry={failed ? () => { void refetchBookings(); void refetchCourts(); } : undefined} otherDays={{ [dayOffset - 1]: before, [dayOffset + 1]: after, 0: today }}
     courtsLoading={courtsLoading} bookingsLoading={bookingsLoading} dayOffset={dayOffset} onDayOffsetChange={setDayOffset}
-    beforeCourts={beforeCourts} memberId={memberId} simple={simple} startAt={ownToday?.start_time} />;
+    beforeCourts={beforeCourts} memberId={memberId} simple={simple} startAt={ownToday?.start_time}
+    onOpen={openCourt} opening={opening} windows={tap && <Suspense fallback={null}><Bookings key={tap.at} tap={tap} onOpened={() => setOpening(null)} /></Suspense>} />;
 }
 
 /** One day's times in the strip, each with a square per court. */
@@ -149,7 +166,7 @@ function PaysOnlyLights({ club, memberId, time }: Pick<Parameters<typeof MemberC
 }
 
 export function MemberCourtStageView({
-  club, courts, bookings: dayBookings, otherDays = {}, courtsLoading = false, bookingsLoading = false, onRetry, dayOffset, onDayOffsetChange, beforeCourts, memberId, startAt, simple = false,
+  club, courts, bookings: dayBookings, otherDays = {}, courtsLoading = false, bookingsLoading = false, onRetry, dayOffset, onDayOffsetChange, beforeCourts, memberId, startAt, simple = false, onOpen, opening, windows,
 }: {
   club: any;
   courts: Court[];
@@ -166,6 +183,10 @@ export function MemberCourtStageView({
   startAt?: string | null;
   /** Plain squares instead of the drawings: the member's choice in Customize Home. */
   simple?: boolean;
+  /** Opens a court's window here. Without it a court is a link to the Courts page. */
+  onOpen?: (tap: HomeTap) => void;
+  opening?: HomeTap | null;
+  windows?: ReactNode;
 }) {
   const [chosenTime, setChosenTime] = useState<string | null>(null);
   const railRef = useRef<HTMLDivElement>(null);
@@ -291,10 +312,23 @@ export function MemberCourtStageView({
     railRef.current?.classList.remove("is-dragging");
   };
 
+  const courtProps = (court: number, time: string, day: string) => {
+    const tap: HomeTap = { date: day, court, time };
+    return {
+      to: courtLink(tap), "aria-busy": (!!opening && opening.court === court && opening.time === time && opening.date === day) || undefined,
+      onClick: (event: MouseEvent) => {
+        if (!onOpen || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        onOpen(tap);
+      },
+    };
+  };
+
   return (
     <section className="member-pilot-stage" aria-label="Court bookings">
       <div className="member-pilot-stage-inner">
         {beforeCourts}
+        {windows}
 
         <div className="member-pilot-when">
           <div><span>{dayName(dayOffset)}</span><h1>{isNow ? "Now" : selected}</h1></div>
@@ -319,7 +353,7 @@ export function MemberCourtStageView({
               : state === "own" ? ["You", other].filter(Boolean).join(" and ")
               : booking ? [booking.player_name, booking.opponent_name].filter(Boolean).join(" and ") || "Booked" : "Ended";
             return (
-              <Link key={court.id} to={`/bookings?${dateQuery}${ended ? "" : `&court=${court.id}&time=${selected}`}`} className={cn("member-pilot-court", `is-${state}`)}
+              <Link key={court.id} {...(ended ? { to: `/bookings?${dateQuery}` } : courtProps(court.id, selected, format(date, "yyyy-MM-dd")))} className={cn("member-pilot-court", `is-${state}`)}
                 aria-label={`${state === "free" ? "Book" : "View"} ${court.name} at ${selected}`}>
                 {simple ? <b>{court.name}</b> : <StageCourtArt courtName={court.name} state={ended ? "closed" : state} pose={(Math.floor(toMin(selected) / slotMinutes) + index * 3 + dayOffset) % 4} />}
                 <span>{names}</span>
@@ -341,7 +375,7 @@ export function MemberCourtStageView({
         <div className="member-pilot-stage-actions">
           {onRetry && <><p role="alert">We can’t get the courts now. Check your connection.</p><button type="button" className="member-pilot-button primary" onClick={onRetry}>Try again</button></>}
           {playNowCourt && <p>{playNowCourt.name} is free until {playNowUntil}.{club?.lights_integration_enabled && <PaysOnlyLights club={club} memberId={memberId} time={nowSlot!} />}</p>}
-          {playNowCourt && <Link className="member-pilot-button primary" to={`/bookings?date=${format(new Date(), "yyyy-MM-dd")}&court=${playNowCourt.id}&time=${nowSlot}`}>Play now</Link>}
+          {playNowCourt && <Link className="member-pilot-button primary" {...courtProps(playNowCourt.id, nowSlot!, format(new Date(), "yyyy-MM-dd"))}>Play now</Link>}
           <Link className="member-pilot-button secondary" to={`/bookings?${dateQuery}`}>See whole day</Link>
         </div>
       </div>

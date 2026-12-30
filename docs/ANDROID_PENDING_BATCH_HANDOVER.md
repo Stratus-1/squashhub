@@ -54,3 +54,7 @@ Web Stages & scheduling now chooses First slot / Last slot (included) from norma
 
 ## Held addition — 30 Dec: per-block Book now / Remove
 Embedded organiser PWA now has per-block Book now (save setup first) and Remove (confirmed, persists grouped-stage removal and releases unused holds). Book targets only the block from the canonical shared grid, keeping other bookings. Remove protects player/started/shared independent reservations; failure keeps row for retry. No native/API changes; 24 web tests and intercepted desktop/phone removal pass. Real booking, physical Android and charges untested; web not published. Collect only.
+
+
+## Held addition — 30 Dec: club league captain visibility
+Collect only, do not send separately. Web Club Admin Members now filters Club league captains and shows a labelled crown. Member Communications offers League captains only with a named recipient preview. Captain status follows the club’s current/future unarchived team appointments (leagues.captain_member_id or registration is_captain), never old role labels or another club. No new permission, native API or appointment changes. Existing embedded PWA inherits these controls; if native later exposes them it must share the same projection, not maintain a separate captain flag. Sender deployed; web not published. 53 focused tests and synthetic signed-in desktop/phone checks pass. Real sending and native/physical phone checks untested; no messages sent.

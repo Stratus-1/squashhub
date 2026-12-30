@@ -5811,6 +5811,13 @@
       "when": 1798625025091,
       "tag": "0829_challenge_counter_accept_head_to_head",
       "breakpoints": true
+    },
+    {
+      "idx": 830,
+      "version": "7",
+      "when": 1798625879692,
+      "tag": "0830_challenge_acceptance_books_court",
+      "breakpoints": true
     }
   ]
 }

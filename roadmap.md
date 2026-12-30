@@ -933,6 +933,6 @@
 
 - [x] Grant Williams CSIR free tournament invitation: reproduced the public-path Chairman guard; migration 0827 (ledger 834) adds the existing private own-entry context only. Isolated security/entry tests and 48 related tests pass; simulated browser acceptance passes. Live definition/hash checked; his registration remains invited and untouched. Grant’s real retry remains untested.
 - [x] PRs #77–81 reviewed and applied on main (30 Dec 2026); head-to-head error and accepting a suggested challenge time corrected (migration 0829, ledger 836).
-- [ ] Challenge court booking (waits on Willem): may the player who accepts book the court in the challenger's name? Until answered no court is booked and the app still says it is.
-- [ ] Scoring start PAR 15 best of 5 (waits on Willem): in use from PR #79; revert `MarkerSetup` defaults to PAR 11 best of 3 if he says keep.
-- [ ] Move of a started game (waits on Willem): PR #80's limit is switched off (`LIMIT_STARTED_MOVES`).
+- [x] Challenge court booking (Willem approved 30 Dec 2026): migration 0830 / ledger 837 books only the accepted challenge's saved court/date/time in the challenger's name under his own limits and light fees; acceptance and booking roll back together. Isolated suite and 26 focused tests pass; no real member acceptance exercised, not published.
+- [x] Scoring start PAR 15 best of 5 (Willem confirmed 30 Dec 2026): hand-set matches keep PR #79's defaults; league and tournament games keep their own rules.
+- [x] Move of a started game (Willem confirmed 30 Dec 2026): keep current behaviour; PR #80's limit stays switched off (`LIMIT_STARTED_MOVES`).

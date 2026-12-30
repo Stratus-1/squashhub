@@ -948,3 +948,6 @@
 - [x] Court blocks: each block shows live Booked / Not booked status; removing a block releases its reservations and leaves no stale data (Willem, 30 Dec)
 
 - [x] Separate category main rounds: choose category when adding, preserve independent equal-number rounds and existing shared blocks.
+
+- [ ] CSIR 2027 Club Champs (reported 30 Dec 2026, not yet investigated beyond the screenshot): play-by games for Mens A and Mens B were given a date, time and court (Tue 12 Jan 18:00 / 18:30, Courts 2-4) inside the shared court block. Play-by rounds must never be timetabled; players book their own slot. Find which draw/scheduling path placed them, stop it, and clear the times on unplayed, un-booked games only after Willem confirms.
+- [ ] Same tournament: category still shows the old name "Mens A 2" on Tournament Games. A category rename must update every place the name is shown (games list, round selectors, stages).

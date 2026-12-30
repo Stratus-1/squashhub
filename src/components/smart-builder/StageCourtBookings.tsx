@@ -11,16 +11,22 @@ export function StageCourtBookings({ clubId, planId, label, stages, courtName }:
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
-  const refresh = async () => {
+  const refresh = async (isCurrent = () => true) => {
     try {
       const rows = await loadPlanBookings(clubId, planId);
       // Booked only when the reservation still matches the planned date/time.
-      setBooked(new Set(rows.filter((r: any) => slots.some((s) => s.externalId === r.external_id && s.date === r.date && s.start === r.start_time && s.end === r.end_time)).map((r: any) => r.external_id)));
-      setConflicts(await findConflicts(clubId, slots));
+      const nextBooked = new Set<string>(rows.filter((r: any) => slots.some((s) => s.externalId === r.external_id && s.date === r.date && s.start === r.start_time && s.end === r.end_time)).map((r: any) => r.external_id));
+      const nextConflicts = await findConflicts(clubId, slots);
+      if (isCurrent()) { setBooked(nextBooked); setConflicts(nextConflicts); }
     } catch { /* read failure: keep showing as planned */ }
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { void refresh(); }, [clubId, planId, sig]);
+  useEffect(() => {
+    let current = true;
+    setBooked(new Set()); setConflicts([]); setNote(null);
+    void refresh(() => current);
+    return () => { current = false; };
+  }, [clubId, planId, sig]);
 
   if (slots.length === 0) return <p className="text-xs text-muted-foreground">Court bookings: add a scheduled stage with a date, time window and courts to be able to book courts now. Until then nothing is reserved.</p>;
 

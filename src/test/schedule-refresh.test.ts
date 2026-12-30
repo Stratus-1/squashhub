@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { refreshedStages, obsoleteReservationIds } from "@/lib/smart-builder/schedule-refresh";
+import { bookableSlots } from "@/lib/smart-builder/stage-bookings";
+import { drawPlanOf } from "@/lib/smart-builder/step-draw";
+
+const block = { id: "old", name: "Rounds", phase: "main", unit: "Mens A", mode: "scheduled", date: "2027-01-12", from: "18:00", to: "20:30", courtIds: ["13"], extraDays: [{ date: "2027-01-14", from: "18:00", to: "20:30", courtIds: ["13"] }] };
+describe("schedule refresh", () => {
+  it("play-by rounds supersede the old timed block only in their own category", () => {
+    const rounds = [1, 2, 3].map((n) => ({ ...block, id: `r${n}`, name: `Round ${n}`, mode: "play_by", deadline: `2027-01-${n + 15}` }));
+    const other = { ...block, id: "other", unit: "Beginners" };
+    const stages = refreshedStages([block, ...rounds, other]);
+    expect(stages.map((s) => s.id)).toEqual(["r1", "r2", "r3", "other"]);
+    expect(stages[0]).toMatchObject({ deadline: "2027-01-16", date: "", from: "", courtIds: [], extraDays: [] });
+    expect(bookableSlots("p", stages).map((s) => s.stageId)).toEqual(["other", "other"]);
+    expect((drawPlanOf({ stages: [block, ...rounds] }) as any).stages).toEqual(stages.slice(0, 3));
+    expect(refreshedStages(stages)).toEqual(stages);
+  });
+  it("keeps legacy-only and explicit timed rounds and play-offs", () => {
+    expect(refreshedStages([block])).toEqual([block]);
+    const timed = { ...block, name: "Round 1", id: "new" };
+    const final = { ...block, id: "final", phase: "playoff" };
+    expect(refreshedStages([block, timed, final])).toEqual([timed, final]);
+  });
+  it("retires removed and changed future empty reservations, not members, linked games or started slots", () => {
+    const row = { id: "old", external_id: "sbs:p:old:13", date: "2027-01-12", start_time: "18:00:00", end_time: "20:30:00", court_id: 13, user_id: null, club_member_id: null };
+    const rows = [row, { ...row, id: "member", club_member_id: "m" }, { ...row, id: "user", user_id: "u" }, { ...row, id: "linked" }, { ...row, id: "started", date: "2026-12-29" }];
+    expect(obsoleteReservationIds(rows, [], new Set(["linked"]), "2026-12-30T12:00:00")).toEqual(["old"]);
+    const slots = bookableSlots("p", [block]);
+    expect(obsoleteReservationIds([row], slots, new Set(), "2026-12-30T12:00:00")).toEqual([]);
+    expect(obsoleteReservationIds([row], slots.map((s) => ({ ...s, start: "19:00:00" })), new Set(), "2026-12-30T12:00:00")).toEqual(["old"]);
+  });
+});

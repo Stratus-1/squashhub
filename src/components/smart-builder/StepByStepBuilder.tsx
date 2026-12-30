@@ -1,4 +1,5 @@
 import { canonicalJson, setupChangedElsewhere, STALE_SETUP_MESSAGE } from "@/lib/smart-builder/stale-setup";
+import { refreshedStages } from "@/lib/smart-builder/schedule-refresh";
 import type { SquadRow } from "@/lib/juniors/squads";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
@@ -424,7 +425,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
       const doublesEntry = saved.doublesEntry !== undefined ? saved.doublesEntry : legacy === "later" || !legacy ? null : legacy !== "separate";
       const doublesCover = saved.fee?.doublesCover !== undefined ? saved.fee.doublesCover : legacy === "later" || !legacy ? null : legacy === "one_pays";
       const { doublesPay: _oldRule, ...savedFee } = saved.fee ?? {};
-      return { ...EMPTY, ...saved, scoringOverrides: saved.scoringOverrides ?? {}, playoff: { ...DEFAULT_PLAYOFF, ...saved.playoff }, playoffOverrides: saved.playoffOverrides ?? {}, format: { ...DEFAULT_FORMAT, ...saved.format }, formatOverrides: saved.formatOverrides ?? {}, doublesEntry, fee: { ...DEFAULT_FEE, ...savedFee, doublesCover } } as StepAnswers;
+      return { ...EMPTY, ...saved, stages: refreshedStages(saved.stages ?? []), scoringOverrides: saved.scoringOverrides ?? {}, playoff: { ...DEFAULT_PLAYOFF, ...saved.playoff }, playoffOverrides: saved.playoffOverrides ?? {}, format: { ...DEFAULT_FORMAT, ...saved.format }, formatOverrides: saved.formatOverrides ?? {}, doublesEntry, fee: { ...DEFAULT_FEE, ...savedFee, doublesCover } } as StepAnswers;
   };
   /** True when this device already holds the plan for the tournament being edited. */
   const [hasLocalPlan] = useState(() => {
@@ -1098,8 +1099,8 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
   const isChamps = a.kind === "period";
   const seedFor = (k: string): SeedMethod | null => a.seedingOverrides?.[k] ?? a.seedingOverrides?.[k.split("::")[0]] ?? a.seeding;
   const seedExceptions = units.filter((u) => seedFor(u.key) !== a.seeding);
-  const stages = a.stages ?? [];
-  const setStages = (s: ClubStage[]) => setA({ ...a, stages: s });
+  const stages = useMemo(() => refreshedStages(a.stages ?? []), [a.stages]);
+  const setStages = (s: ClubStage[]) => setA({ ...a, stages: refreshedStages(s) });
   /** Play-offs ticked per category on the structure page are the source of truth for play-off stages here. */
   const structurePlayoffs = useMemo(() => plannedPlayoffsByUnit(a.originalStructure as Record<string, any> | undefined), [a.originalStructure]);
   /** Play-offs ticked anywhere on the structure page: that category cannot be left on "Decide later". */

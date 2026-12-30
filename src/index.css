@@ -1456,6 +1456,35 @@ body:has(.member-pilot-said) [data-sonner-toast]:not(:has(button, a)) { visibili
   .member-pilot-links a > span, .member-pilot-links button > span { max-width: 52%; }
 }
 
+/* The Bar: one item per line, so the menu is short and the picture, the price and the buttons stand together. */
+.member-page .member-bar-blocked { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-left: 4px solid hsl(var(--destructive)); border-radius: 10px; }
+.member-page .member-bar-blocked strong { display: block; }
+.member-page .member-bar-divisions { display: flex; gap: 22px; padding: 0; background: none; border-radius: 0; }
+.member-page .member-bar-divisions > button { min-height: 44px; padding: 4px 0; background: none; border-radius: 0; box-shadow: none; font-size: 1.06rem; }
+.member-page .member-bar-divisions > button[aria-pressed] { min-width: 0; border-radius: 0 !important; }
+.member-page .member-bar-divisions > button[aria-pressed="true"] { color: hsl(var(--foreground)); box-shadow: inset 0 -3px hsl(var(--primary)); }
+/* A fade says there is more on that side. On the right the padding is as wide as the fade, so the last one ends clear of it. */
+.member-page .member-bar-kinds { display: flex; gap: 8px; margin-inline: -16px; padding: 0 64px 0 16px; overflow-x: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(to left, transparent, #000 64px, #000 calc(100% - var(--fade-left, 0px)), transparent); mask-image: linear-gradient(to left, transparent, #000 64px, #000 calc(100% - var(--fade-left, 0px)), transparent); }
+.member-page .member-bar-kinds[data-scrolled] { --fade-left: 64px; }
+.member-page .member-bar-kinds > button { flex: none; min-height: 46px; padding: 8px 14px; border-radius: 8px; font-size: 1rem; }
+.member-page .member-bar-kinds > button > span:first-child { font-size: 1.15rem; }
+.member-page .member-bar-items { grid-template-columns: 1fr; gap: 0 40px; }
+.member-page .member-bar-items > div { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 0 14px; min-height: 76px; padding: 9px 0; background: none; border: 0; border-bottom: 1px solid hsl(var(--border)); border-radius: 0; }
+.member-page .member-bar-items > div > div:first-child { grid-row: 1 / 3; width: 56px; height: 56px; }
+.member-page .member-bar-items > div > p { min-height: 0; overflow-wrap: anywhere; font-size: 1.06rem; line-height: 1.25; text-align: left; }
+.member-page .member-bar-items > div > p:first-of-type { align-self: end; font-weight: 600; }
+.member-page .member-bar-items > div > p:last-of-type:not(:first-of-type) { align-self: start; font-size: 1rem; font-weight: 400; }
+.member-page .member-bar-items > div > div:last-child { width: auto; }
+.member-page .member-bar-items > div > .gap-1.justify-center { grid-area: 1 / 3 / 3 / 4; }
+.member-page .member-bar-items > div > .flex-col { grid-area: 2 / 2 / 3 / 4; margin-top: 6px; }
+.member-page .member-bar-items button { min-width: 44px; height: 44px; font-size: 1rem; }
+.member-page .member-bar-items button + span { width: 28px; font-size: 1.06rem; }
+.member-page .member-bar-submit { position: sticky; z-index: 10; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); min-height: 52px; font-size: 1.06rem; box-shadow: 0 0 0 6px hsl(var(--background)); }
+.member-page [role="tabpanel"] .divide-y .truncate { white-space: normal; }
+@media (min-width: 768px) {
+  .member-page .member-bar-items { grid-template-columns: 1fr 1fr; }
+  .member-page .member-bar-submit { bottom: 16px; }
+}
 /* Riverside's Home. Scoped, because every club's QR court pages use the .member-pilot-stage rules above. */
 .dark .member-pilot .member-home { --primary: 44 91% 58%; --primary-foreground: 223 74% 12%; --muted-foreground: 207 22% 78%; }
 /* The one row at the top of Home on a phone. */

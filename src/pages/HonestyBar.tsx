@@ -1,3 +1,4 @@
+import { useMemberFrame } from "@/lib/member-frame";
 import { spiritMixers, withSpiritMixers } from "@/lib/bar-spirit-menu";
 import { shopPrice } from "@/lib/shop/special-price";
 import { showBarChargeError } from "@/lib/bar-charge-toast";
@@ -72,6 +73,7 @@ export default function HonestyBar() {
   const { activeMember, isAdmin } = useMemberContext();
   const isSuperAdmin = useIsSuperAdmin();
   const canSeeVisitors = false;
+  const memberPage = useMemberFrame();
   const clubId = club?.id;
   const memberId = activeMember?.id;
   const { format: fmtMoney } = useClubCurrency();
@@ -358,11 +360,17 @@ export default function HonestyBar() {
     groupedByCategory.unshift({ value: "_specials", label: "Specials", division: activeDivision, items: specials });
   }
   const visibleCategory = groupedByCategory.find(g => g.value === selectedCategory) ?? groupedByCategory[0];
+  const menuCode = (
+    <Button variant="outline" className="w-full h-10 gap-2 text-sm" onClick={() => setQrOpen(true)}>
+      <QrCode className="w-4 h-4" />
+      Show / share Menu QR code
+    </Button>
+  );
 
   if (!clubId || !club?.honesty_bar_enabled) {
     return (
       <div className="bottom-nav-safe">
-        <PageHeader title="Bar / POS" backTo="/" />
+        <PageHeader title={memberPage ? "Bar" : "Bar / POS"} backTo="/" />
         <div className="px-4 mt-8 text-center text-muted-foreground">
           <p>The honesty bar is not currently available at your club.</p>
         </div>
@@ -374,7 +382,7 @@ export default function HonestyBar() {
   return (
     <div className="bottom-nav-safe">
       <SEO title="Bar / POS" description="Buy bar items — pay now or charge to your member account" path="/honesty-bar" noIndex />
-      <PageHeader title="Bar / POS" backTo="/" />
+      <PageHeader title={memberPage ? "Bar" : "Bar / POS"} backTo="/" />
 
       <div className="px-4 space-y-4 mt-2">
         {canSeeVisitors && cardSwipeEnabled && (
@@ -416,14 +424,7 @@ export default function HonestyBar() {
           </Button>
         )}
 
-        <Button
-          variant="outline"
-          className="w-full h-10 gap-2 text-sm"
-          onClick={() => setQrOpen(true)}
-        >
-          <QrCode className="w-4 h-4" />
-          Show / share Menu QR code
-        </Button>
+        {!memberPage && menuCode}
 
         {canSeeVisitors && <CounterModeCard clubId={clubId} />}
 
@@ -452,9 +453,15 @@ export default function HonestyBar() {
           </TabsList>
 
           <TabsContent value="shop" className="space-y-4 mt-4">
-            <AccountChargeWarning show={accountPreview.blocked} />
+            {!memberPage && <AccountChargeWarning show={accountPreview.blocked} />}
+            {memberPage && accountPreview.blocked && (
+              <div role="alert" className="member-bar-blocked">
+                <p><strong>Not enough in your account</strong> Top up first, or pay another way.</p>
+                <Button asChild size="sm"><Link to="/my-account">Top up</Link></Button>
+              </div>
+            )}
             {/* Choose which kind of item to browse. */}
-            <div className="grid gap-1 rounded-lg bg-muted p-1" style={{ gridTemplateColumns: `repeat(${Math.max(divisions.length, 1)}, minmax(0, 1fr))` }}>
+            <div className="member-bar-divisions grid gap-1 rounded-lg bg-muted p-1" style={{ gridTemplateColumns: `repeat(${Math.max(divisions.length, 1)}, minmax(0, 1fr))` }}>
               {divisions.map(d => (
                 <Button
                   key={d.key}
@@ -473,7 +480,8 @@ export default function HonestyBar() {
             </div>
              {/* Pick one category at a time; keep the cart when switching. */}
              {groupedByCategory.length > 0 && (
-               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-8 gap-2" role="group" aria-label="Product categories">
+               <div className="member-bar-kinds grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-8 gap-2" role="group" aria-label="Product categories"
+                 onScroll={(e) => e.currentTarget.toggleAttribute("data-scrolled", e.currentTarget.scrollLeft > 8)}>
                 {groupedByCategory.map(g => (
                    <Button
                     key={g.value}
@@ -502,7 +510,7 @@ export default function HonestyBar() {
                     <span className="text-base">{BAR_CATEGORY_EMOJI[group.value] || "📦"}</span>
                     <h3 className="text-sm font-semibold">{group.label}</h3>
                   </div>
-                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-7 2xl:grid-cols-9 gap-2 xl:gap-1.5">
+                   <div className="member-bar-items grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-7 2xl:grid-cols-9 gap-2 xl:gap-1.5">
                     {[...groupForPos(group.items.filter(i => !buddyItems.some(b => b.id === i.id)) as unknown as InventoryItem[], items as unknown as InventoryItem[]),
                       ...group.items.filter(i => buddyItems.some(b => b.id === i.id)).map(item => ({ key: `m:${item.id}`, title: item.name, options: [{ item: item as unknown as InventoryItem, label: item.name }], isSpecial: false }))].map(entry => {
                       const first = entry.options[0].item;
@@ -562,7 +570,7 @@ export default function HonestyBar() {
             })}
 
             {cartCount > 0 && (
-              <Button className="w-full h-11 text-sm gap-2" onClick={() => submitCart()} disabled={submitting || !memberId || orderModeLoading || orderModeError || typeof orderProcess !== "boolean"}>
+              <Button className="member-bar-submit w-full h-11 text-sm gap-2" onClick={() => submitCart()} disabled={submitting || !memberId || orderModeLoading || orderModeError || typeof orderProcess !== "boolean"}>
               <ShoppingCart className="w-4 h-4" /> {submitting ? "Adding…" : orderProcess ? "Place order" : "Add to my tab"} · {money(cartTotal)}
               </Button>
             )}
@@ -724,6 +732,12 @@ export default function HonestyBar() {
 
 
 
+      {memberPage && (
+        <div className="space-y-2 px-4 pt-6 pb-6">
+          <p className="text-muted-foreground">A visitor without the app? They scan this code, and order and pay on their own phone.</p>
+          {menuCode}
+        </div>
+      )}
       <BackToDashboard />
       <OrderOptionsDialog open={orderOptionsOpen} onOpenChange={setOrderOptionsOpen} busy={submitting} onConfirm={(o) => submitCart(o)} />
     </div>

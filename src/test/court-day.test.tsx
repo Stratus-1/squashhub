@@ -19,15 +19,18 @@ describe("one day of courts", () => {
   it("distinguishes explicit free tournament blocks from member and ordinary bookings", () => {
     const hold = { id: "hold", court_id: 1, start_time: "18:00:00", end_time: "18:30:00", external_booker_name: "Club Championships — CSIR", external_id: "sbs:p:player-block:2027-01-15:1:18:00:00", source: "club_event" };
     expect(isFreeTournamentBlock(hold)).toBe(true);
-    expect(bookingGridLabel(hold).event).toBe("Free tournament slot");
+    expect(bookingGridLabel(hold).event).toBe("Free CSIR slot");
+    expect(bookingGridLabel({ ...hold, external_booker_name: "Club Championships — Club Champs 2027" }).event).toBe("Free Club Champs 2027 slot");
+    expect(bookingGridLabel({ ...hold, external_booker_name: "Club Championships" }).event).toBe("Free tournament slot");
     expect(isFreeTournamentBlock({ ...hold, club_member_id: "player" })).toBe(false);
     expect(isFreeTournamentBlock({ ...hold, external_id: "legacy" })).toBe(false);
     expect(isFreeTournamentBlock({ ...hold, is_champ: true })).toBe(false);
     expect(isFreeTournamentBlock({ ...hold, external_id: `${hold.external_id}:40` })).toBe(false);
     const onBooking = vi.fn();
     render(<MemberCourtsGrid day={new Date(2027, 0, 15)} club={{}} courts={[{ id: 1, name: "Court 1" }]} courtDays={courtDay(plain, [1], [hold])} rows={times} slotMinutes={30} watches={[]} onFree={vi.fn()} onBooking={onBooking} describe={() => "Free tournament slot"} />);
-    const button = screen.getByRole("button", { name: /Court 1, 18:00 to 18:30, Free tournament slot/ });
+    const button = screen.getByRole("button", { name: /Court 1, 18:00 to 18:30, Free CSIR slot/ });
     expect(button).toHaveAttribute("data-member-day-slot", "free");
+    expect(screen.getByText("Free CSIR slot")).toBeVisible();
     expect(screen.getByText("No light fee · Tap to book your match")).toBeVisible();
     fireEvent.click(button);
     expect(onBooking).toHaveBeenCalledWith(hold);

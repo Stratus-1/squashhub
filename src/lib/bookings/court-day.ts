@@ -24,6 +24,18 @@ export const isFreeTournamentBlock = (booking: any) => isChampionshipHold(bookin
   && !booking.user_id && !booking.club_member_id && !booking.opponent_id && !booking.opponent_member_id
   && (Number(String(booking.external_id).split(":").at(-1)) < 15 || toMin(booking.end_time) - toMin(booking.start_time) >= Number(String(booking.external_id).split(":").at(-1)));
 
+/** The tournament's own name off its court hold: "Club Championships — CSIR Champs 2027" becomes "CSIR Champs 2027". */
+const holdTournamentName = (booking: any): string | null => {
+  const rest = String(booking?.external_booker_name ?? "").trim().replace(/^\s*club\s+championships?\b\s*[\u2014\u2013-]\s*/i, "").trim();
+  return rest && !/^club\s+championships?\b$/i.test(rest) ? rest : null;
+};
+
+/** What a free tournament slot says on the grid: the tournament's own name where its hold carries one. */
+export const freeTournamentSlotLabel = (booking: any) => {
+  const name = holdTournamentName(booking);
+  return name ? `Free ${name} slot` : "Free tournament slot";
+};
+
 export function courtDay(
   layout: { rows: string[]; cell: (courtId: number, time: string) => number | null },
   courtIds: number[], bookings: DayBooking[],
@@ -126,7 +138,7 @@ export function bookingGridLabel(booking: any): { isEvent: boolean; event: strin
   const isClubEvent = booking?.source === "club_event" && (!!title || isTournament || isFreeTournamentBlock(booking));
   const isEvent = isClubEvent || isTournament || (!!booking?.is_club_booking && !!title) || isLeague || looksLikeEvent;
   const event = !isEvent ? null
-    : isFreeTournamentBlock(booking) ? "Free tournament slot"
+    : isFreeTournamentBlock(booking) ? freeTournamentSlotLabel(booking)
     : booking?.champ_compact_title
       || (isLeague ? formatLeagueLabel(title)
         // Club events read "Event name – Event", without the club name in front.

@@ -58,3 +58,7 @@ Embedded organiser PWA now has per-block Book now (save setup first) and Remove 
 
 ## Held addition — 30 Dec: club league captain visibility
 Collect only, do not send separately. Web Club Admin Members now filters Club league captains and shows a labelled crown. Member Communications offers League captains only with a named recipient preview. Captain status follows the club’s current/future unarchived team appointments (leagues.captain_member_id or registration is_captain), never old role labels or another club. No new permission, native API or appointment changes. Existing embedded PWA inherits these controls; if native later exposes them it must share the same projection, not maintain a separate captain flag. Sender deployed; web not published. 53 focused tests and synthetic signed-in desktop/phone checks pass. Real sending and native/physical phone checks untested; no messages sent.
+
+
+## Held addition — 30 Dec: free court slots name their tournament
+Collect only, do not send separately. The embedded Courts PWA now labels an empty tournament block with the tournament's own name ("Free Club Champs 2027 slot") instead of "Free tournament slot", read from the hold's saved external_booker_name. Wording only: no new field, API or charge rule, and a hold without a name keeps the generic wording. 38 web tests and intercepted signed-in desktop/phone checks pass. Physical Android and real bookings untested; web not published.

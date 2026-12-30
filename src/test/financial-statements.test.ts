@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { thisFinancialYear, previousFinancialYear } from "@/lib/finance/financial-year";
 import { buildBalanceSheet } from "@/lib/finance/balance-sheet";
+import { incomeExpenseTotals } from "@/lib/finance/income-expense-totals";
 
 describe("financial year periods (year end February)", () => {
   it("this financial year runs 1 March to today", () => {
@@ -44,5 +45,34 @@ describe("balance sheet from trial balance", () => {
     expect(bs.equity.find(e => e.key === "accumulated_surplus")!.amount).toBe(300);
     expect(bs.equity.find(e => e.key === "current_surplus")!.amount).toBe(-100);
     expect(bs.balanced).toBe(true);
+  });
+});
+
+
+describe("Finance summary income and expenses by financial year", () => {
+  const accounts: Record<string, { category: string; normal: "Dr" | "Cr" }> = {
+    membership_income: { category: "Income", normal: "Cr" },
+    rent: { category: "Expense", normal: "Dr" },
+    bank_current: { category: "Asset", normal: "Dr" },
+  };
+  const entries = [
+    { account: "membership_income", debit: 0, credit: 1000, created_at: "2026-03-01T12:00:00+02:00" },
+    { account: "membership_income", debit: 100, credit: 0, created_at: "2026-06-01T12:00:00+02:00" },
+    { account: "rent", debit: 250, credit: 0, created_at: "2026-06-02T12:00:00+02:00" },
+    { account: "rent", debit: 0, credit: 50, created_at: "2026-06-03T12:00:00+02:00" },
+    { account: "bank_current", debit: 9999, credit: 0, created_at: "2026-06-03T12:00:00+02:00" },
+    { account: "membership_income", debit: 0, credit: 5000, created_at: "2026-12-31T12:00:00+02:00" },
+    { account: "membership_income", debit: 0, credit: 800, created_at: "2025-04-01T12:00:00+02:00" },
+    { account: "rent", debit: 400, credit: 0, created_at: "2025-05-01T12:00:00+02:00" },
+  ];
+
+  it("shows this financial year to date on each account's normal side", () => {
+    const period = thisFinancialYear(2, new Date(2026, 11, 30));
+    expect(incomeExpenseTotals(entries, accounts, period)).toEqual({ income: 900, expenses: 200 });
+  });
+
+  it("shows the previous complete financial year separately, without balance-sheet accounts", () => {
+    const period = previousFinancialYear(2, new Date(2026, 11, 30));
+    expect(incomeExpenseTotals(entries, accounts, period)).toEqual({ income: 800, expenses: 400 });
   });
 });

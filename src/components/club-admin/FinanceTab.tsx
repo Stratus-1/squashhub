@@ -38,6 +38,7 @@ import { LedgerReconciliationDialog } from "./LedgerReconciliationDialog";
 import { IncomeStatementTab } from "./IncomeStatementTab";
 import { BalanceSheetTab } from "./BalanceSheetTab";
 import { thisFinancialYear, previousFinancialYear } from "@/lib/finance/financial-year";
+import { incomeExpenseTotals } from "@/lib/finance/income-expense-totals";
 import { OpeningBalancesDialog } from "./OpeningBalancesDialog";
 import { BankStatementImportDialog } from "./BankStatementImportDialog";
 import { BankingPanel } from "./BankingPanel";
@@ -572,8 +573,10 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
     w.document.close();
   };
 
-  const totalIncome = ALL_ACCOUNTS.filter(a => CHART_OF_ACCOUNTS[a].category === "Income").reduce((s, a) => s + getBalance(a), 0);
-  const totalExpenses = ALL_ACCOUNTS.filter(a => CHART_OF_ACCOUNTS[a].category === "Expense").reduce((s, a) => s + getBalance(a), 0);
+  const summaryCurrentFy = thisFinancialYear(fyEndMonth);
+  const summaryPreviousFy = previousFinancialYear(fyEndMonth);
+  const currentIncomeExpenses = incomeExpenseTotals(journalEntries || [], CHART_OF_ACCOUNTS, summaryCurrentFy);
+  const previousIncomeExpenses = incomeExpenseTotals(journalEntries || [], CHART_OF_ACCOUNTS, summaryPreviousFy);
   const bankBalance = getBalance("bank_current");
   const cashBalance = getBalance("cash");
 
@@ -1048,17 +1051,25 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
       {!statementOnly && <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Card className="p-4 text-center">
           <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">Total Income</p>
+          <p className="mt-1 text-[10px] text-muted-foreground" title={`${summaryCurrentFy.from} to ${summaryCurrentFy.to}`}>This financial year</p>
           <p className="text-xl font-bold tabular-nums text-green-600">
-            {money(totalIncome)}
+            {money(currentIncomeExpenses.income)}
           </p>
-          <p className="text-[10px] text-muted-foreground">Revenue received</p>
+          <div className="mt-2 border-t pt-2">
+            <p className="text-[10px] text-muted-foreground" title={`${summaryPreviousFy.from} to ${summaryPreviousFy.to}`}>Previous financial year</p>
+            <p className="text-sm font-semibold tabular-nums text-muted-foreground">{money(previousIncomeExpenses.income)}</p>
+          </div>
         </Card>
         <Card className="p-4 text-center">
           <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">Total Expenses</p>
-          <p className={cn("text-xl font-bold tabular-nums", totalExpenses > 0 ? "text-destructive" : "text-muted-foreground")}>
-            {money(totalExpenses)}
+          <p className="mt-1 text-[10px] text-muted-foreground" title={`${summaryCurrentFy.from} to ${summaryCurrentFy.to}`}>This financial year</p>
+          <p className={cn("text-xl font-bold tabular-nums", currentIncomeExpenses.expenses > 0 ? "text-destructive" : "text-muted-foreground")}>
+            {money(currentIncomeExpenses.expenses)}
           </p>
-          <p className="text-[10px] text-muted-foreground">Costs paid</p>
+          <div className="mt-2 border-t pt-2">
+            <p className="text-[10px] text-muted-foreground" title={`${summaryPreviousFy.from} to ${summaryPreviousFy.to}`}>Previous financial year</p>
+            <p className="text-sm font-semibold tabular-nums text-muted-foreground">{money(previousIncomeExpenses.expenses)}</p>
+          </div>
         </Card>
         <Card className="p-4 text-center">
           <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">Bank</p>

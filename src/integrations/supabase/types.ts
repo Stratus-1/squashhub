@@ -8780,6 +8780,42 @@ export type Database = {
         }
         Relationships: []
       }
+      club_journal_reconciliations: {
+        Row: {
+          actor_name: string | null
+          club_id: string
+          journal_ref: string
+          note: string | null
+          reconciled_at: string
+          reconciled_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_name?: string | null
+          club_id: string
+          journal_ref: string
+          note?: string | null
+          reconciled_at?: string
+          reconciled_by?: string | null
+        }
+        Update: {
+          actor_name?: string | null
+          club_id?: string
+          journal_ref?: string
+          note?: string | null
+          reconciled_at?: string
+          reconciled_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_journal_reconciliations_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_meeting_events: {
         Row: {
           actor_user_id: string | null
@@ -27412,6 +27448,15 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_reclassify_bank_contra: {
+        Args: {
+          _account: string
+          _custom_account_id: string
+          _journal_ref: string
+          _note?: string
+        }
+        Returns: Json
+      }
       admin_reorder_ladder: {
         Args: { gender_filter: string; player_ids: string[] }
         Returns: undefined
@@ -27449,6 +27494,10 @@ export type Database = {
       admin_set_cross_gender_ladder: {
         Args: { p_club_id: string; p_member_ids: string[] }
         Returns: undefined
+      }
+      admin_set_journal_reconciliation: {
+        Args: { _journal_ref: string; _note?: string; _reconciled: boolean }
+        Returns: Json
       }
       admin_set_member_standing: {
         Args: {

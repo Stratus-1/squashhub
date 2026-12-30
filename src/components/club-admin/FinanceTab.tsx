@@ -54,6 +54,7 @@ import { JournalEntryDialog } from "./finance/JournalEntryDialog";
 import { LedgerReportDialog, type LedgerReportRequest } from "./finance/LedgerReportDialog";
 import { PeriodPicker, ALL_DATES, type Period } from "./finance/PeriodPicker";
 import { buildContraAccountKeys, CUSTOM_PREFIX, type LedgerAccountMeta } from "@/lib/finance/ledger-report";
+import { MONEY_ACCOUNTS, isMoneyAccount as moneyAccountOf, filterAccountTransactions } from "@/lib/finance/account-transactions";
 import { CreditTransfersPanel } from "./finance/CreditTransfersPanel";
 import { mergeLedgerAudit, applyAuditView, AUDIT_VIEWS, countable, isDeleted, auditLabel, type AuditView, type AuditedEntry, type LedgerAuditRow } from "@/lib/finance/ledger-audit";
 
@@ -188,6 +189,13 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
   const queryClient = useQueryClient();
   const { data: members } = useClubMembers(clubId);
   const [accountFilter, setAccountFilter] = useState<string>("all");
+  // By-account view: period filter, Treasurer check tab, and the re-allocation dialog.
+  const [acctPeriod, setAcctPeriod] = useState<Period>(ALL_DATES);
+  const [reconTab, setReconTab] = useState<"not_reconciled" | "reconciled">("not_reconciled");
+  const [reclassEntry, setReclassEntry] = useState<any | null>(null);
+  const [reclassAccount, setReclassAccount] = useState("");
+  const [reclassNote, setReclassNote] = useState("");
+  const [reclassBusy, setReclassBusy] = useState(false);
   const [txCardMethod, setTxCardMethod] = useState<CardMethod>("card_local");
   const gatewayPct = gatewayFeePercent(club, txCardMethod);
   const GATEWAY_FEE_RATE = gatewayPct / 100;
@@ -384,6 +392,23 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
     },
     enabled: !!clubId,
   });
+  // Who has checked each bank entry (Treasurer reconciliation). Finance readers only.
+  const { data: reconciliations = [] } = useQuery({
+    queryKey: ["club-journal-entries", clubId, "reconciliations"],
+    queryFn: async () => {
+      const { data, error } = await fromExt("club_journal_reconciliations")
+        .select("journal_ref, reconciled_at, actor_name, note")
+        .eq("club_id", clubId);
+      if (error) { console.warn("Reconciliation status unavailable", error.message); return []; }
+      return (data || []) as Array<{ journal_ref: string; reconciled_at: string; actor_name: string | null; note: string | null }>;
+    },
+    enabled: !!clubId,
+  });
+  const reconByRef = useMemo(
+    () => new Map(reconciliations.map((r) => [String(r.journal_ref), r])),
+    [reconciliations],
+  );
+
   // Display preference only (never affects totals); remembered on this device.
   const [auditView, setAuditViewState] = useState<AuditView>(() => {
     try {
@@ -551,9 +576,17 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
   const bankBalance = getBalance("bank_current");
   const cashBalance = getBalance("cash");
 
-  const filteredEntries = accountFilter === "all"
-    ? (journalEntries || [])
-    : (journalEntries || []).filter((e: any) => e.account === accountFilter);
+  /* By-account view: the chosen account inside the chosen period. For a bank or cash
+   * account the Treasurer's check also splits the list into Not reconciled and
+   * Reconciled, so nothing is counted as verified before somebody has looked at it. */
+  const isMoneyAccount = moneyAccountOf(accountFilter);
+  const filteredEntries = filterAccountTransactions(journalEntries || [], {
+    account: accountFilter,
+    from: acctPeriod.from,
+    to: acctPeriod.to,
+    reconciledRefs: isMoneyAccount ? new Set(reconByRef.keys()) : undefined,
+    showReconciled: reconTab === "reconciled",
+  });
   const contraAccountKeysByEntry = useMemo(
     () => buildContraAccountKeys(journalEntries || []),
     [journalEntries],
@@ -776,6 +809,75 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
     }
   };
 
+  /* ─── Treasurer: re-allocate a bank entry to a different ledger account ───
+   * The bank amount, date and description stay untouched; only the other side of the
+   * entry moves. The server re-checks the club Finance permission, locks the group and
+   * records who changed it, from what, to what. */
+  const reclassGroups = useMemo(() => {
+    const cats = ["Income", "Expense", "Asset", "Liability"] as const;
+    return [
+      ...cats.map(cat => ({
+        heading: cat,
+        options: ALL_ACCOUNTS
+          .filter(a => CHART_OF_ACCOUNTS[a].category === cat && !MONEY_ACCOUNTS.includes(a as string))
+          .sort((a, b) => compareLabel(CHART_OF_ACCOUNTS[a].label, CHART_OF_ACCOUNTS[b].label))
+          .map(a => ({ value: a as string, label: CHART_OF_ACCOUNTS[a].label })),
+      })),
+      {
+        heading: "Club accounts",
+        options: customAccounts.filter((a: any) => a.is_active).map((a: any) => ({ value: `custom:${a.id}`, label: a.name as string })),
+      },
+    ];
+  }, [customAccounts]);
+
+  const openReclass = (entry: any) => {
+    const contraKeys = contraAccountKeysByEntry.get(String(entry.id)) || [];
+    setReclassEntry(entry);
+    setReclassAccount(contraKeys[0] || "");
+    setReclassNote("");
+  };
+
+  const submitReclass = async () => {
+    if (!canChange) return toast.error("Financial access is view-only");
+    if (!reclassEntry || !reclassAccount) return toast.error("Choose an account");
+    setReclassBusy(true);
+    try {
+      const customId = reclassAccount.startsWith("custom:") ? reclassAccount.slice(7) : null;
+      const { error } = await rpcExt("admin_reclassify_bank_contra", {
+        _journal_ref: reclassEntry.journal_ref,
+        _account: customId ? null : reclassAccount,
+        _custom_account_id: customId,
+        _note: reclassNote.trim() || null,
+      });
+      if (error) throw error;
+      toast.success("Allocation changed");
+      setReclassEntry(null);
+      queryClient.invalidateQueries({ queryKey: ["club-journal-entries"] });
+      queryClient.invalidateQueries({ queryKey: ["club-bank-txns-existing"] });
+    } catch (err: any) {
+      toast.error(err.message || "Could not change the allocation");
+    } finally {
+      setReclassBusy(false);
+    }
+  };
+
+  /* Treasurer check: records who verified this bank entry and when. */
+  const setReconciled = async (entry: any, reconciled: boolean) => {
+    if (!canChange) return toast.error("Financial access is view-only");
+    try {
+      const { error } = await rpcExt("admin_set_journal_reconciliation", {
+        _journal_ref: entry.journal_ref,
+        _reconciled: reconciled,
+        _note: null,
+      });
+      if (error) throw error;
+      toast.success(reconciled ? "Marked reconciled" : "Reconciliation removed");
+      queryClient.invalidateQueries({ queryKey: ["club-journal-entries", clubId, "reconciliations"] });
+    } catch (err: any) {
+      toast.error(err.message || "Could not update the reconciliation");
+    }
+  };
+
   /* Audit flag under a row: who deleted / reversed / edited it and when */
   const AuditNote = ({ entry }: { entry: AuditedEntry }) => {
     const a = entry.audit;
@@ -986,6 +1088,52 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
         clubId={clubId}
         accounts={CHART_OF_ACCOUNTS as any}
       />
+
+      {/* Treasurer: change which ledger account a bank entry is allocated to */}
+      <Dialog open={!!reclassEntry} onOpenChange={(v) => { if (!v) setReclassEntry(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Change the allocated account</DialogTitle>
+            <DialogDescription>
+              The bank amount and date stay exactly as they are. Only the account this entry
+              is allocated to changes, and the correction is recorded.
+            </DialogDescription>
+          </DialogHeader>
+          {reclassEntry && (
+            <div className="space-y-3">
+              <div className="rounded-md border bg-muted/40 px-3 py-2 text-xs">
+                <p className="font-medium truncate">{reclassEntry.description}</p>
+                <p className="text-muted-foreground">
+                  {format(new Date(reclassEntry.created_at), "dd MMM yyyy")} ·{" "}
+                  {money(Number(reclassEntry.debit || 0) || Number(reclassEntry.credit || 0))}
+                </p>
+              </div>
+              <SearchableAccountPicker
+                value={reclassAccount}
+                onChange={setReclassAccount}
+                groups={reclassGroups}
+                placeholder="Select the account…"
+              />
+              <div className="space-y-1">
+                <Label className="text-[10px] text-muted-foreground">Note (optional)</Label>
+                <Textarea
+                  value={reclassNote}
+                  onChange={(e) => setReclassNote(e.target.value)}
+                  placeholder="Why is this being re-allocated?"
+                  className="text-xs"
+                  rows={2}
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setReclassEntry(null)}>Cancel</Button>
+            <Button size="sm" disabled={reclassBusy || !reclassAccount} onClick={submitReclass}>
+              {reclassBusy ? "Saving…" : "Save allocation"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
 
 
@@ -1276,8 +1424,30 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
 
                 </SelectContent>
               </Select>
+              <PeriodPicker value={acctPeriod} onChange={setAcctPeriod} fyEndMonth={fyEndMonth} />
               <Button size="sm" variant="outline" className="h-8 gap-1" onClick={() => setLedgerReportRequest({ account: accountFilter })}><Download className="w-3.5 h-3.5" /> Report / download</Button>
             </div>
+
+            {isMoneyAccount && (
+              <div className="flex items-center gap-2 flex-wrap">
+                {([["not_reconciled", "Not reconciled"], ["reconciled", "Reconciled"]] as const).map(([key, label]) => (
+                  <Button
+                    key={key}
+                    size="sm"
+                    variant={reconTab === key ? "default" : "outline"}
+                    className="h-7 text-xs"
+                    onClick={() => setReconTab(key)}
+                  >
+                    {label}
+                  </Button>
+                ))}
+                <span className="text-[10px] text-muted-foreground">
+                  {reconTab === "not_reconciled"
+                    ? "Waiting for the Treasurer to check"
+                    : "Checked and verified by treasury"}
+                </span>
+              </div>
+            )}
 
             {accountFilter === "all" ? (
               <p className="text-sm text-muted-foreground">Select an account above to view its transactions.</p>
@@ -1286,6 +1456,9 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
             ) : (() => {
               const totalDebit = filteredEntries.reduce((s: number, e: any) => s + Number(e.debit || 0), 0);
               const totalCredit = filteredEntries.reduce((s: number, e: any) => s + Number(e.credit || 0), 0);
+              const cols = isMoneyAccount
+                ? "grid-cols-[minmax(0,1fr)_170px_80px_80px_210px]"
+                : "grid-cols-[minmax(0,1fr)_180px_80px_80px]";
               return (
                 <>
                   <div className="grid grid-cols-3 gap-2">
@@ -1294,18 +1467,20 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
                     <Card className="p-2"><p className="text-[10px] text-muted-foreground">Total Credit</p><p className="text-sm font-semibold text-destructive tabular-nums">{money(totalCredit)}</p></Card>
                   </div>
                   <div className="overflow-x-auto border rounded-lg">
-                    <div className="min-w-[640px]">
-                      <div className="grid grid-cols-[minmax(0,1fr)_180px_80px_80px] gap-1 px-3 py-2 bg-muted/60 border-b text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    <div className={isMoneyAccount ? "min-w-[860px]" : "min-w-[640px]"}>
+                      <div className={cn("grid gap-1 px-3 py-2 bg-muted/60 border-b text-[10px] font-semibold uppercase tracking-wide text-muted-foreground", cols)}>
                         <span>Description</span>
                         <span>Contra account</span>
                         <span className="text-right">Debit</span>
                         <span className="text-right">Credit</span>
+                        {isMoneyAccount && <span>Reconciliation</span>}
                       </div>
                       <div className="divide-y max-h-[500px] overflow-y-auto">
                         {filteredEntries.map((entry: any) => {
                           const contraKeys = contraAccountKeysByEntry.get(String(entry.id)) || [];
+                          const recon = reconByRef.get(String(entry.journal_ref || ""));
                           return (
-                            <div key={entry.id} className="grid grid-cols-[minmax(0,1fr)_180px_80px_80px] gap-1 px-3 py-2 text-xs items-center">
+                            <div key={entry.id} className={cn("grid gap-1 px-3 py-2 text-xs items-center", cols)}>
                               <div className="min-w-0">
                                 <p className="truncate font-medium">{entry.description}</p>
                                 <p className="text-[10px] text-muted-foreground">
@@ -1317,6 +1492,15 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
                                 {contraKeys.length > 0 ? contraKeys.map((key) => (
                                   <p key={key} className="truncate" title={getAccountLabel(key)}>{getAccountLabel(key)}</p>
                                 )) : <span className="text-muted-foreground">—</span>}
+                                {isMoneyAccount && canChange && contraKeys.length === 1 && (
+                                  <button
+                                    type="button"
+                                    className="text-[10px] text-primary underline underline-offset-2"
+                                    onClick={() => openReclass(entry)}
+                                  >
+                                    Change account
+                                  </button>
+                                )}
                               </div>
                               <span className={cn("text-right tabular-nums", Number(entry.debit) > 0 && "text-green-600 font-medium")}>
                                 {Number(entry.debit) > 0 ? money(Number(entry.debit)) : ""}
@@ -1324,6 +1508,25 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
                               <span className={cn("text-right tabular-nums", Number(entry.credit) > 0 && "text-destructive font-medium")}>
                                 {Number(entry.credit) > 0 ? money(Number(entry.credit)) : ""}
                               </span>
+                              {isMoneyAccount && (
+                                <div className="min-w-0 text-[10px]" data-testid="reconciliation-cell">
+                                  {recon ? (
+                                    <div className="flex items-center gap-1 flex-wrap">
+                                      <Badge variant="outline" className="text-[10px]">Reconciled</Badge>
+                                      <span className="text-muted-foreground truncate">
+                                        {recon.actor_name || "—"} · {format(new Date(recon.reconciled_at), "dd MMM yyyy")}
+                                      </span>
+                                      {canChange && (
+                                        <button type="button" className="text-primary underline underline-offset-2" onClick={() => setReconciled(entry, false)}>Undo</button>
+                                      )}
+                                    </div>
+                                  ) : canChange ? (
+                                    <Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={() => setReconciled(entry, true)}>Mark reconciled</Button>
+                                  ) : (
+                                    <span className="text-muted-foreground">Not reconciled</span>
+                                  )}
+                                </div>
+                              )}
                             </div>
                           );
                         })}

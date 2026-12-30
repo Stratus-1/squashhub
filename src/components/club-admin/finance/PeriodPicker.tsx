@@ -13,6 +13,7 @@ export function presetPeriod(preset: string, fyEndMonth: number, now: Date = new
   if (preset === "prev_fy") return { preset, ...previousFinancialYear(fyEndMonth, now) };
   if (preset === "this_month") return { preset, from: f(new Date(now.getFullYear(), now.getMonth(), 1)), to: f(new Date(now.getFullYear(), now.getMonth() + 1, 0)) };
   if (preset === "last_month") return { preset, from: f(new Date(now.getFullYear(), now.getMonth() - 1, 1)), to: f(new Date(now.getFullYear(), now.getMonth(), 0)) };
+  if (preset === "last_three_months") return { preset, from: f(new Date(now.getFullYear(), now.getMonth() - 2, 1)), to: f(now) };
   return ALL_DATES;
 }
 
@@ -28,6 +29,7 @@ export function PeriodPicker({ value, onChange, fyEndMonth }: { value: Period; o
           <SelectItem value="prev_fy">Previous Financial Year</SelectItem>
           <SelectItem value="this_month">This Month</SelectItem>
           <SelectItem value="last_month">Last Month</SelectItem>
+          <SelectItem value="last_three_months">Last Three Months</SelectItem>
           <SelectItem value="custom">Custom</SelectItem>
         </SelectContent>
       </Select>

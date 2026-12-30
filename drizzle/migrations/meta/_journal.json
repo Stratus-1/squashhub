@@ -5825,6 +5825,27 @@
       "when": 1798628963101,
       "tag": "0831_free_play_by_tournament_block_lights",
       "breakpoints": true
+    },
+    {
+      "idx": 832,
+      "version": "7",
+      "when": 1798645698445,
+      "tag": "0832_add_bank_reconciliation_and_contra_reallocate",
+      "breakpoints": true
+    },
+    {
+      "idx": 833,
+      "version": "7",
+      "when": 1798646017609,
+      "tag": "0833_fix_bank_contra_reallocate_uuid_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 834,
+      "version": "7",
+      "when": 1798646045193,
+      "tag": "0834_allow_reclassify_action_in_ledger_audit_log",
+      "breakpoints": true
     }
   ]
 }

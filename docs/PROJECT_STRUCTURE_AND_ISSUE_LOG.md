@@ -7901,3 +7901,11 @@ Merges into riverside-ui: #77 294ade7f9e70, #78 aa4d8ebbd32a, #79 39359296fc1a, 
 ## 2026-12-30 — Bank transactions show their contra account
 - Finance bank/cash balances open Transactions by Account, which now has a separate Contra account column. It resolves the other lines sharing the same journal reference, labels club-created accounts, lists multiple contra accounts once each and leaves ungrouped legacy lines blank. Presentation only: no journal postings, member accounts or balances changed.
 - Verified: seven ledger-report tests pass, including income, expense, custom-account, multiple-contra and ungrouped cases. Signed-in CSIR preview shows Accounts Receivable and Payment Gateway Fees beside the matching bank lines; desktop and 390px phone layouts checked. Not published.
+
+## 30 Dec 2026 — Bank transactions: contra column, Treasurer re-allocation, reconciliation tabs
+
+- The list opened from the bank balance now shows the matching **Contra account** on every line, including club-created ledger accounts.
+- The Treasurer can **change the allocated account** on a bank entry: the bank amount and date stay, only the other side moves, and the correction is written to the ledger audit log.
+- **Reconciled** now means the Treasurer has checked the entry, with who and when recorded. Money accounts split into **Not reconciled** and **Reconciled** tabs.
+- Period filters added to that list: This Month, Last Month, Last Three Months, This Financial Year, Previous Financial Year, Custom.
+- Server side: `club_journal_reconciliations` table plus `admin_reclassify_bank_contra` and `admin_set_journal_reconciliation`, both guarded by the club finance-writer check and the Chairman financial-write guard.

@@ -1,3 +1,5 @@
+import { MemberFigures } from "@/components/MemberFigures";
+import { useMemberFrame } from "@/lib/member-frame";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
@@ -50,9 +52,18 @@ export function AppleStatsCard({
   footer?: React.ReactNode;
   className?: string;
 }) {
+  const memberPage = useMemberFrame();
   const r1 = ring(44, progress.played);
   const r2 = ring(30, progress.wins);
   const r3 = ring(16, progress.winPct);
+
+  if (memberPage) return (
+    <section className="member-stats">
+      <header><h2>{title}</h2>{rightHeader}{subtitle && <p>{subtitle}</p>}</header>
+      <MemberFigures items={[{ label: ringLabel, value: ringValue }, ...tiles]} />
+      {footer}
+    </section>
+  );
 
   return (
     <Card

@@ -1,8 +1,10 @@
+import { useAskFirst } from "@/components/AskFirst";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMatchDayDevice, useMdNavigate } from "@/contexts/MatchDayDevice";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { hasActiveMarkerSession, MARKER_CONFIG_KEY, MARKER_STATE_KEY } from "@/lib/marker-storage";
 import { PageHeader } from "@/components/PageHeader";
+import { useMemberFrame } from "@/lib/member-frame";
 import { BackToDashboard } from "@/components/BackToDashboard";
 import { MarkerSetup, type MarkerConfig } from "@/components/marker/MarkerSetup";
 import { MarkerScoreboard, type GameScore } from "@/components/marker/MarkerScoreboard";
@@ -22,7 +24,6 @@ import {
 } from "@/hooks/use-champ-marker-lock";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { useAskFirst } from "@/components/AskFirst";
 import { useMemberContext } from "@/contexts/MemberContext";
 import { effectiveTournamentSettings, applyPlayoffSettings } from "@/lib/tournaments/effective-settings";
 import { isPlayoffGame } from "@/lib/tournaments/round-plan";
@@ -1001,7 +1002,7 @@ export default function MatchMarker() {
     <div className="bottom-nav-safe">
       <SEO title="Match Marker | SquashHub" description="Live squash scoring and marking tool for referees" />
       <PageHeader
-        title="Match Marker"
+        title={useMemberFrame() ? "Score a match" : "Match Marker"}
         subtitle={config ? `${config.playerA.name} vs ${config.playerB.name}` : "Set up the match to begin scoring"}
       />
 

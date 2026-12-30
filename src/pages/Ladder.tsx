@@ -1,3 +1,4 @@
+import { useMemberFrame } from "@/lib/member-frame";
 import { PageHeader } from "@/components/PageHeader";
 import { BackToDashboard } from "@/components/BackToDashboard";
 import { SEO } from "@/components/SEO";
@@ -869,6 +870,8 @@ export default function Ladder() {
       </section>
     );
 
+  const memberPage = useMemberFrame();
+  const showMyChallenges = memberPage && !!myMemberId;
   const renderColumn = (title: string, list: LadderPlayer[]) => {
     if (config.format === "pyramid" && viewMode === "pyramid") return renderPyramid(title, list);
     const filtered = applyFilter(list);
@@ -876,10 +879,10 @@ export default function Ladder() {
 
       <div>
         <h2 className="text-sm font-heading font-bold text-foreground mb-2 uppercase tracking-wide">
-          {title} — Ranked players
+          {title}{!memberPage && " — Ranked players"}
           <span className="text-muted-foreground font-normal ml-1.5">({filtered.length})</span>
         </h2>
-        <div className="space-y-1.5">
+        <div className="member-lines space-y-1.5">
           {filtered.map((player, index) => (
             <LadderPlayerCard
               key={player.id}
@@ -946,7 +949,7 @@ export default function Ladder() {
                 <span className="text-muted-foreground font-normal">({sec.players.length})</span>
                 <span className="h-px flex-1 bg-primary/20" />
               </h3>
-              <div className="space-y-1.5">
+              <div className="member-lines space-y-1.5">
                 {sec.players.map((player, index) => (
                   <LadderPlayerCard
                     key={player.id}
@@ -981,13 +984,19 @@ export default function Ladder() {
     <div className="bottom-nav-safe">
       <SEO title="Player Ladder" description="See the latest squash ladder rankings." path="/ladder" noIndex />
       <PageHeader
-        title="Player Ladder"
+        title={memberPage ? "Ladder" : "Player Ladder"}
         subtitle={`${ladderRows ? `${(players || []).length} players ranked · ` : ""}${describeLadderRule(config)}`}
       />
 
-      {/* Controls: filter chip + group toggle */}
-      {leaguesList.length > 0 && !isLoading && !isLadderSettingsLoading && (
+      {/* Controls: my challenges + filter chip + group toggle */}
+      {(leaguesList.length > 0 || showMyChallenges) && !isLoading && !isLadderSettingsLoading && (
         <div className="px-4 mt-3 flex flex-wrap items-center gap-3">
+          {/* The only way to that page besides a message about a challenge. */}
+          {showMyChallenges && (
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => navigate("/challenges")}>
+              <Swords className="w-3.5 h-3.5" /> My challenges
+            </Button>
+          )}
           {activeLeagueChip && (
             <button
               type="button"
@@ -998,11 +1007,11 @@ export default function Ladder() {
               <X className="w-3 h-3" />
             </button>
           )}
-          <label className="ml-auto inline-flex items-center gap-2 text-[11px] text-muted-foreground cursor-pointer">
+          {leaguesList.length > 0 && <label className="ml-auto inline-flex items-center gap-2 text-[11px] text-muted-foreground cursor-pointer">
             <Layers className="w-3.5 h-3.5" />
             <span>Group by league</span>
             <Switch checked={groupByLeague} onCheckedChange={setGroupByLeague} />
-          </label>
+          </label>}
         </div>
       )}
 
@@ -1164,6 +1173,7 @@ export default function Ladder() {
             <DialogDescription>{blockedChallenge.description}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
+            {memberPage && myOpenOutgoing > 0 && <Button variant="outline" onClick={() => navigate("/challenges")}>My challenges</Button>}
             <Button onClick={() => setBlockedChallenge((s) => ({ ...s, open: false }))}>OK</Button>
           </DialogFooter>
         </DialogContent>

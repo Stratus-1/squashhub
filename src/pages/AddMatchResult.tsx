@@ -1,3 +1,5 @@
+import { useMemberFrame } from "@/lib/member-frame";
+import { cn } from "@/lib/utils";
 import { useState, useMemo, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -27,7 +29,6 @@ import { supabase } from "@/integrations/supabase/client";
 type MatchType = "friendly" | "league" | "ladder" | "club_champs" | "tournament";
 type ScoringFormat = "par7" | "par11" | "par15" | "english9";
 type BestOf = 3 | 5;
-type DeuceRule = "win_by_2" | "sudden_death";
 
 type GameScore = { playerA: string; playerB: string };
 
@@ -49,7 +50,7 @@ const MATCH_TYPES: { value: MatchType; label: string; description: string }[] = 
 
 const SCORING_FORMATS: { value: ScoringFormat; label: string; maxScore: number; description: string }[] = [
   { value: "par7", label: "PAR 7", maxScore: 7, description: "Point-a-rally to 7" },
-  { value: "par11", label: "PAR 11", maxScore: 11, description: "Point-a-rally to 11 (standard)" },
+  { value: "par11", label: "PAR 11", maxScore: 11, description: "Point-a-rally to 11" },
   { value: "par15", label: "PAR 15", maxScore: 15, description: "Point-a-rally to 15" },
   { value: "english9", label: "English 9", maxScore: 9, description: "Hand-in/hand-out to 9" },
 ];
@@ -67,24 +68,13 @@ function getMaxScore(format: ScoringFormat) {
   return SCORING_FORMATS.find((f) => f.value === format)?.maxScore ?? 11;
 }
 
-function determineGameWinner(scoreA: number, scoreB: number, format: ScoringFormat, deuceRule: DeuceRule = "win_by_2"): "a" | "b" | null {
-  const target = getMaxScore(format);
-  if (deuceRule === "sudden_death") {
-    // At deuce, next point wins (no need for 2-point lead)
-    if (scoreA >= target && scoreA > scoreB) return "a";
-    if (scoreB >= target && scoreB > scoreA) return "b";
-    // Both at target-1 or above and tied → not won yet
-    if (scoreA >= target - 1 && scoreB >= target - 1 && scoreA === scoreB) return null;
-    if (scoreA >= target) return "a";
-    if (scoreB >= target) return "b";
-    return null;
-  }
-  if (scoreA >= target && scoreA - scoreB >= 2) return "a";
-  if (scoreB >= target && scoreB - scoreA >= 2) return "b";
-  return null;
+/** The result is all that is kept, so both ways to end a tie count: two points clear, or the next point. */
+function determineGameWinner(scoreA: number, scoreB: number, format: ScoringFormat): "a" | "b" | null {
+  if (scoreA === scoreB || Math.max(scoreA, scoreB) < getMaxScore(format)) return null;
+  return scoreA > scoreB ? "a" : "b";
 }
 
-function computeMatchResult(games: GameScore[], format: ScoringFormat, deuceRule: DeuceRule = "win_by_2") {
+function computeMatchResult(games: GameScore[], format: ScoringFormat) {
   let gamesA = 0;
   let gamesB = 0;
   const validGames: { a: number; b: number; winner: "a" | "b" }[] = [];
@@ -92,7 +82,7 @@ function computeMatchResult(games: GameScore[], format: ScoringFormat, deuceRule
   for (const g of games) {
     const a = parseInt(g.playerA) || 0;
     const b = parseInt(g.playerB) || 0;
-    const winner = determineGameWinner(a, b, format, deuceRule);
+    const winner = determineGameWinner(a, b, format);
     if (winner) {
       validGames.push({ a, b, winner });
       if (winner === "a") gamesA++;
@@ -141,6 +131,7 @@ function PlayerSelector({
   visitorSearch?: string;
   onVisitorSearchChange?: (s: string) => void;
 }) {
+  const memberPage = useMemberFrame();
   const filteredMembers = useMemo(() => {
     let list = availableMembers;
     if (excludeUserId) {
@@ -251,7 +242,7 @@ function PlayerSelector({
                           <Badge variant="outline" className="text-[10px]">#{p.rank}</Badge>
                         )}
                         {p.gender && (
-                          <span className="text-[10px] text-muted-foreground">{p.gender}</span>
+                          <span className={cn("text-[10px] text-muted-foreground", memberPage && "first-letter:uppercase")}>{p.gender}</span>
                         )}
                         {!p.user_id && (
                           <span className="text-[10px] text-muted-foreground">No account</span>
@@ -429,15 +420,17 @@ export default function AddMatchResult() {
 
   // Match settings
   const [matchType, setMatchType] = useState<MatchType>("friendly");
-  const [scoringFormat, setScoringFormat] = useState<ScoringFormat>("par11");
+  const [scoringFormat, setScoringFormat] = useState<ScoringFormat>("par15");
   const [bestOf, setBestOf] = useState<BestOf>(5);
-  const [deuceRule, setDeuceRule] = useState<DeuceRule>("win_by_2");
   const [matchDate, setMatchDate] = useState(urlMatchDate || new Date().toISOString().split("T")[0]);
 
   // Scores
   const [games, setGames] = useState<GameScore[]>(
     Array.from({ length: 5 }, () => ({ playerA: "", playerB: "" }))
   );
+  /** The result alone is enough, such as "3-1" (player 1 first). The points of each game are a choice. */
+  const [result, setResult] = useState<string | null>(null);
+  const [withPoints, setWithPoints] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const myName = useMemo(() => {
@@ -537,19 +530,20 @@ export default function AddMatchResult() {
   );
 
   // Match result computation
-  const { gamesA, gamesB, validGames } = useMemo(
-    () => computeMatchResult(games.slice(0, bestOf), scoringFormat, deuceRule),
-    [games, bestOf, scoringFormat, deuceRule]
-  );
+  const { gamesA, gamesB, validGames } = useMemo(() => {
+    if (withPoints) return computeMatchResult(games.slice(0, bestOf), scoringFormat);
+    const [a, b] = (result || "0-0").split("-").map(Number);
+    return { gamesA: a, gamesB: b, validGames: [] };
+  }, [games, bestOf, scoringFormat, withPoints, result]);
 
   const neededToWin = Math.ceil(bestOf / 2);
   const matchWinner = gamesA >= neededToWin ? "a" : gamesB >= neededToWin ? "b" : null;
   const matchComplete = matchWinner !== null;
 
   const scoreString = useMemo(() => {
-    if (validGames.length === 0) return null;
+    if (gamesA + gamesB === 0) return null;
     return `${gamesA}-${gamesB}`;
-  }, [gamesA, gamesB, validGames]);
+  }, [gamesA, gamesB]);
 
   const gameScoresJson = useMemo(() => {
     if (validGames.length === 0) return null;
@@ -816,27 +810,11 @@ export default function AddMatchResult() {
                     className="flex-1"
                     onClick={() => {
                       setBestOf(n);
+                      setResult(null);
                       setGames(Array.from({ length: 5 }, (_, i) => games[i] || { playerA: "", playerB: "" }));
                     }}
                   >
                     Best of {n}
-                  </Button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <Label className="text-xs">Deuce Rule</Label>
-              <div className="flex gap-2 mt-1">
-                {([{ value: "win_by_2", label: "Win by 2" }, { value: "sudden_death", label: "Sudden Death" }] as const).map((opt) => (
-                  <Button
-                    key={opt.value}
-                    variant={deuceRule === opt.value ? "default" : "outline"}
-                    size="sm"
-                    className="flex-1"
-                    onClick={() => setDeuceRule(opt.value)}
-                  >
-                    {opt.label}
                   </Button>
                 ))}
               </div>
@@ -881,12 +859,29 @@ export default function AddMatchResult() {
         {step === 3 && (
           <Card className="p-4 space-y-4">
             <div>
-              <h3 className="text-sm font-semibold font-heading">Game Scores</h3>
+              <h3 className="text-sm font-semibold font-heading">{withPoints ? "Game Scores" : "Who won?"}</h3>
               <p className="text-xs text-muted-foreground mt-1">
                 {SCORING_FORMATS.find((f) => f.value === scoringFormat)?.label} · Best of {bestOf} · {player1Name} vs {player2Name}
               </p>
             </div>
 
+            {!withPoints && [["a", player1Name], ["b", player2Name]].map(([side, name]) => (
+              <div key={side} role="group" aria-label={`${name} won`}>
+                <p className="text-sm font-semibold truncate mb-1.5">{name} won</p>
+                <div className="flex gap-2">
+                  {Array.from({ length: neededToWin }, (_, lost) => {
+                    const value = side === "a" ? `${neededToWin}-${lost}` : `${lost}-${neededToWin}`;
+                    return (
+                      <Button key={value} variant={result === value ? "default" : "outline"} aria-pressed={result === value} className="flex-1 h-12 text-lg font-bold tabular-nums" onClick={() => setResult(value)}>
+                        {neededToWin}-{lost}
+                      </Button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+
+            {withPoints && <>
             {/* Score header */}
             <div className="grid grid-cols-[1fr_auto_1fr] gap-2 items-center">
               <div className="text-center">
@@ -905,11 +900,11 @@ export default function AddMatchResult() {
               const game = games[i];
               const a = parseInt(game.playerA) || 0;
               const b = parseInt(game.playerB) || 0;
-              const winner = determineGameWinner(a, b, scoringFormat, deuceRule);
+              const winner = determineGameWinner(a, b, scoringFormat);
               const previousGamesComplete = i === 0 || games.slice(0, i).every((g) => {
                 const ga = parseInt(g.playerA) || 0;
                 const gb = parseInt(g.playerB) || 0;
-                return determineGameWinner(ga, gb, scoringFormat, deuceRule) !== null;
+                return determineGameWinner(ga, gb, scoringFormat) !== null;
               });
 
               const gamesBeforeThis = games.slice(0, i);
@@ -917,7 +912,7 @@ export default function AddMatchResult() {
               for (const g of gamesBeforeThis) {
                 const ga = parseInt(g.playerA) || 0;
                 const gb = parseInt(g.playerB) || 0;
-                const w = determineGameWinner(ga, gb, scoringFormat, deuceRule);
+                const w = determineGameWinner(ga, gb, scoringFormat);
                 if (w === "a") winsA++;
                 if (w === "b") winsB++;
               }
@@ -981,6 +976,11 @@ export default function AddMatchResult() {
                 </p>
               </div>
             </div>
+            </>}
+
+            <Button variant="outline" className="w-full" onClick={() => setWithPoints(!withPoints)}>
+              {withPoints ? "Leave the points out" : "Add the points of each game (optional)"}
+            </Button>
 
             <div className="flex gap-2">
               <Button variant="outline" className="flex-1" onClick={() => setStep(2)}>

@@ -7910,6 +7910,9 @@ Merges into riverside-ui: #77 294ade7f9e70, #78 aa4d8ebbd32a, #79 39359296fc1a, 
 - Period filters added to that list: This Month, Last Month, Last Three Months, This Financial Year, Previous Financial Year, Custom.
 - Server side: `club_journal_reconciliations` table plus `admin_reclassify_bank_contra` and `admin_set_journal_reconciliation`, both guarded by the club finance-writer check and the Chairman financial-write guard.
 
+- Presentation refinement (Willem, 30 Dec 2026): **REC** is now the first column, with a tick to reconcile or untick to remove the check; the verifier and date remain beside it. A pencil icon replaces the "Change account" text link and opens the same contra-account editor.
+- Verified on the signed-in Riverside Finance screen: REC is first, ticking moves an entry to Reconciled and unticking restores it, the pencil opens its editor, and the REC tick remains visible at 390px. The checked entry was restored to its original unreconciled state; no postings or balances changed. Build OK; preview only, not published.
+
 ## 2026-12-30 — Court QR page now blocks low-credit bookings
 - Willem approved applying the app's available-credit rule to the court QR page. The Book button and free-slot buttons are disabled when `court_qr_booking_day.account.bookingAllowed` is false; `book()` also refuses to open the confirmation from a stale screen. `MemberCourtsGrid` gained an optional `freeDisabled` prop, defaulting to the existing behaviour everywhere else.
 - Correction to the earlier Mwansa investigation: the server was not missing the balance check. `court_qr_booking_book` delegates to `mobile_booking_create`, which calls `mobile_booking_assert_ready`; that applies `mobile_booking_balance_gate` after the booking-cap checks. Mwansa was allowed because his free-lights entitlement makes that gate allow him. The UI was the gap.

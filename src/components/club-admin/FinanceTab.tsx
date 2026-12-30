@@ -7,6 +7,7 @@ import { SetupSteps, SetupStepNav, type SetupStep } from "@/components/club-admi
 
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,7 +20,7 @@ import { fromExt, rpcExt } from "@/lib/supabase-ext";
 import { postJournal } from "@/lib/post-journal";
 import { postMemberCorrection, CORRECTION_UP_KEY, CORRECTION_DOWN_KEY } from "@/lib/finance/member-outstanding";
 import { findPossibleDuplicates } from "@/lib/finance/duplicate-transaction";
-import { CheckCircle2, XCircle, Clock, Wallet, BookOpen, Plus, ListTree, Send, AlertTriangle, Trash2, Undo2, Receipt, MoreHorizontal, Search, ArrowLeft, CalendarDays, FileText, Layers, BarChart3, ChevronRight, Building2, Banknote, Landmark, Download } from "lucide-react";
+import { CheckCircle2, XCircle, Clock, Wallet, BookOpen, Plus, ListTree, Send, AlertTriangle, Trash2, Undo2, Receipt, MoreHorizontal, Search, ArrowLeft, CalendarDays, FileText, Layers, BarChart3, ChevronRight, Building2, Banknote, Landmark, Download, Pencil } from "lucide-react";
 import { format } from "date-fns";
 import { useClubCurrency } from "@/hooks/use-currency";
 import { RecurringPendingPanel } from "./RecurringPendingPanel";
@@ -1457,7 +1458,7 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
               const totalDebit = filteredEntries.reduce((s: number, e: any) => s + Number(e.debit || 0), 0);
               const totalCredit = filteredEntries.reduce((s: number, e: any) => s + Number(e.credit || 0), 0);
               const cols = isMoneyAccount
-                ? "grid-cols-[minmax(0,1fr)_170px_80px_80px_210px]"
+                ? "grid-cols-[150px_minmax(0,1fr)_180px_80px_80px]"
                 : "grid-cols-[minmax(0,1fr)_180px_80px_80px]";
               return (
                 <>
@@ -1469,11 +1470,11 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
                   <div className="overflow-x-auto border rounded-lg">
                     <div className={isMoneyAccount ? "min-w-[860px]" : "min-w-[640px]"}>
                       <div className={cn("grid gap-1 px-3 py-2 bg-muted/60 border-b text-[10px] font-semibold uppercase tracking-wide text-muted-foreground", cols)}>
+                        {isMoneyAccount && <span title="Reconciled">REC</span>}
                         <span>Description</span>
                         <span>Contra account</span>
                         <span className="text-right">Debit</span>
                         <span className="text-right">Credit</span>
-                        {isMoneyAccount && <span>Reconciliation</span>}
                       </div>
                       <div className="divide-y max-h-[500px] overflow-y-auto">
                         {filteredEntries.map((entry: any) => {
@@ -1481,6 +1482,24 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
                           const recon = reconByRef.get(String(entry.journal_ref || ""));
                           return (
                             <div key={entry.id} className={cn("grid gap-1 px-3 py-2 text-xs items-center", cols)}>
+                              {isMoneyAccount && (
+                                <div className="flex items-start gap-2 text-[10px]" data-testid="reconciliation-cell">
+                                  <Checkbox
+                                    checked={!!recon}
+                                    disabled={!canChange}
+                                    onCheckedChange={(checked) => { void setReconciled(entry, checked === true); }}
+                                    aria-label={`Reconciled: ${entry.description}`}
+                                    title={canChange ? (recon ? "Remove reconciliation" : "Mark as reconciled") : "Financial access is view-only"}
+                                    className="mt-0.5"
+                                  />
+                                  {recon && (
+                                    <div className="min-w-0 leading-tight text-muted-foreground">
+                                      <p className="truncate">{recon.actor_name || "—"}</p>
+                                      <p>{format(new Date(recon.reconciled_at), "dd MMM yyyy")}</p>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
                               <div className="min-w-0">
                                 <p className="truncate font-medium">{entry.description}</p>
                                 <p className="text-[10px] text-muted-foreground">
@@ -1489,18 +1508,26 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
                                 </p>
                               </div>
                               <div className="min-w-0 text-[11px]" data-testid="contra-account-cell">
-                                {contraKeys.length > 0 ? contraKeys.map((key) => (
-                                  <p key={key} className="truncate" title={getAccountLabel(key)}>{getAccountLabel(key)}</p>
-                                )) : <span className="text-muted-foreground">—</span>}
-                                {isMoneyAccount && canChange && contraKeys.length === 1 && (
-                                  <button
-                                    type="button"
-                                    className="text-[10px] text-primary underline underline-offset-2"
-                                    onClick={() => openReclass(entry)}
-                                  >
-                                    Change account
-                                  </button>
-                                )}
+                                <div className="flex items-center gap-1">
+                                  <div className="min-w-0 flex-1">
+                                    {contraKeys.length > 0 ? contraKeys.map((key) => (
+                                      <p key={key} className="truncate" title={getAccountLabel(key)}>{getAccountLabel(key)}</p>
+                                    )) : <span className="text-muted-foreground">—</span>}
+                                  </div>
+                                  {isMoneyAccount && canChange && contraKeys.length === 1 && (
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-6 w-6 shrink-0"
+                                      aria-label={`Edit contra account: ${entry.description}`}
+                                      title="Edit contra account"
+                                      onClick={() => openReclass(entry)}
+                                    >
+                                      <Pencil className="h-3.5 w-3.5" />
+                                    </Button>
+                                  )}
+                                </div>
                               </div>
                               <span className={cn("text-right tabular-nums", Number(entry.debit) > 0 && "text-green-600 font-medium")}>
                                 {Number(entry.debit) > 0 ? money(Number(entry.debit)) : ""}
@@ -1508,25 +1535,6 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
                               <span className={cn("text-right tabular-nums", Number(entry.credit) > 0 && "text-destructive font-medium")}>
                                 {Number(entry.credit) > 0 ? money(Number(entry.credit)) : ""}
                               </span>
-                              {isMoneyAccount && (
-                                <div className="min-w-0 text-[10px]" data-testid="reconciliation-cell">
-                                  {recon ? (
-                                    <div className="flex items-center gap-1 flex-wrap">
-                                      <Badge variant="outline" className="text-[10px]">Reconciled</Badge>
-                                      <span className="text-muted-foreground truncate">
-                                        {recon.actor_name || "—"} · {format(new Date(recon.reconciled_at), "dd MMM yyyy")}
-                                      </span>
-                                      {canChange && (
-                                        <button type="button" className="text-primary underline underline-offset-2" onClick={() => setReconciled(entry, false)}>Undo</button>
-                                      )}
-                                    </div>
-                                  ) : canChange ? (
-                                    <Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={() => setReconciled(entry, true)}>Mark reconciled</Button>
-                                  ) : (
-                                    <span className="text-muted-foreground">Not reconciled</span>
-                                  )}
-                                </div>
-                              )}
                             </div>
                           );
                         })}

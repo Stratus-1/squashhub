@@ -42,6 +42,7 @@ import { ReplacePlayerDialog } from "@/components/tournaments/ReplacePlayerDialo
 import { eliminatedMemberIds } from "@/lib/tournaments/survivors";
 import { getTournamentFormat } from "@/lib/tournament-formats";
 import { getGroupLabel } from "@/lib/tournament-formats/group-labels";
+import { attachCategoryRenames } from "@/lib/tournament-formats/category-renames";
 import { useProjectedFixturesForChamps } from "@/hooks/use-projected-champ-fixtures";
 import { playoffHeadingText } from "@/lib/smart-builder/playoff-placeholders";
 import { structuredMatchups, matchupForMatchGroup, matchupHeading, type StructuredMatchup } from "@/lib/tournaments/structured-matchups";
@@ -171,7 +172,7 @@ export default function Tournaments() {
         .eq("club_id", clubId!)
         .order("start_date");
       if (error) throw error;
-      const own = data || [];
+      const own: any = await attachCategoryRenames((data || []) as any[]);
       // Also include tournaments hosted by OTHER clubs that this login's member of
       // THIS club is entered in (e.g. inter-club league get-togethers), so visiting
       // players see and can mark their games. Memberships of other clubs never count:
@@ -190,7 +191,7 @@ export default function Tournaments() {
         .filter((id: any) => id && !ownIds.has(id));
       if (!extraIds.length) return own;
       const { data: extra } = await fromExt("club_champs").select("*").in("id", extraIds as string[]);
-      return [...own, ...(extra || [])].sort((a: any, b: any) =>
+      return [...own, ...(await attachCategoryRenames(extra || []))].sort((a: any, b: any) =>
         String(a.start_date || "").localeCompare(String(b.start_date || "")));
     },
     enabled: !!clubId,

@@ -7,6 +7,7 @@
  */
 import { normaliseSchedulingPrefs, planPrefWaves, prefsActive } from "@/lib/tournaments/scheduling-prefs";
 import { uniqueCourtIds } from "@/lib/tournaments/court-ids";
+import { isPlayByRound, stageGroups, stageRound } from "./stage-units";
 
 export type SessionDay = { date: string; from: string; to: string; courtIds: Array<string | number> };
 export type SlotAssignment = { id: string; scheduled_date: string; scheduled_time: string; court_id: number };
@@ -39,7 +40,9 @@ export function placeGamesInSessions(gameIds: string[], days: SessionDay[], slot
 
 /**
  * Applies the setup's scheduled sessions (Stages & scheduling: "Scheduled" rounds with days, times, courts)
- * to that round's generated games. Main-phase stage N = round N. Never moves a played, booked or already-timed game,
+ * to that round's generated games. A stage places only its OWN category's games for its own round (an untagged
+ * legacy stage N = round N for every category); games whose category chose "Play by a date" for that round are
+ * never given a time. Never moves a played, booked or already-timed game,
  * and never places a game on a court/time already held by another game (any tournament) or an active booking
  * (except the tournament's own "sbs:" session reservation, which is the room games go into).
  */
@@ -66,12 +69,14 @@ export async function applySetupSessions(db: any, tournamentId: string) {
     const s = stages[i];
     if (s.mode !== "scheduled") continue;
     const days: SessionDay[] = [{ date: s.date, from: s.from, to: s.to, courtIds: s.courtIds ?? [] }, ...(s.extraDays ?? [])];
+    const round = stageRound(stages, s);
+    const groups = stageGroups(ans, s);
     const { data: ms } = await db.from("club_champs_matches")
       .select("id, status, winner_member_id, booking_id, scheduled_time, group_number, player_a_member_id, player_b_member_id, partner_a_member_id, partner_b_member_id, created_at")
-      .eq("champ_id", tournamentId).eq("round_number", i + 1).order("created_at").order("id");
-    const open = ((ms ?? []) as any[]).filter((m) => m.player_a_member_id && m.player_b_member_id && !m.winner_member_id && !m.booking_id && !m.scheduled_time
+      .eq("champ_id", tournamentId).eq("round_number", round).order("created_at").order("id");
+    const open = ((ms ?? []) as any[]).filter((m) => (!groups || groups.has(Number(m.group_number))) && !isPlayByRound(ans, Number(m.group_number), round) && m.player_a_member_id && m.player_b_member_id && !m.winner_member_id && !m.booking_id && !m.scheduled_time
       && !["completed", "confirmed", "in_progress", "live", "walkover", "forfeit"].includes(String(m.status ?? "").toLowerCase()));
-    if (!slot) { results.push({ round: i + 1, name: s.name, games: open.length, placed: 0, slots: 0, unplaced: open.length, noSlot: true }); continue; }
+    if (!slot) { results.push({ round, name: s.name, games: open.length, placed: 0, slots: 0, unplaced: open.length, noSlot: true }); continue; }
     const dates = Array.from(new Set(days.map((d) => d.date).filter(Boolean)));
     const courts = Array.from(new Set(days.flatMap((d) => (d.courtIds ?? []).map(Number)).filter(Number.isFinite)));
     const busy: BusyCell[] = [...placedNow];
@@ -94,7 +99,7 @@ export async function applySetupSessions(db: any, tournamentId: string) {
       const prefGames = open.map((m) => {
         const people = [m.player_a_member_id, m.partner_a_member_id, m.player_b_member_id, m.partner_b_member_id].filter(Boolean);
         const groups = [...new Set([entryGroup.get(m.player_a_member_id), entryGroup.get(m.player_b_member_id)].filter((g): g is number => g != null))];
-        return { id: m.id, round: i + 1, people, groups: groups.length ? groups : [Number(m.group_number) || 0] };
+        return { id: m.id, round, people, groups: groups.length ? groups : [Number(m.group_number) || 0] };
       });
       const prefBusy = busy.map((b) => ({ date: b.date, courtId: Number(b.court), start: b.start, end: b.end }));
       const plan = planPrefWaves({ games: prefGames, days: days as any, minutes: slot, busy: prefBusy, prefs, keyOf });
@@ -113,7 +118,7 @@ export async function applySetupSessions(db: any, tournamentId: string) {
       if (error) throw new Error(error.message);
       placedNow.push({ date: p.scheduled_date, court: p.court_id, start: p.scheduled_time, end: toHHMM(toMin(p.scheduled_time) + slot) });
     }
-    results.push({ round: i + 1, name: s.name, games: open.length, placed: placed.length, slots, unplaced, ...(note ? { note } : {}) });
+    results.push({ round, name: s.name, games: open.length, placed: placed.length, slots, unplaced, ...(note ? { note } : {}) });
   }
   return results;
 }

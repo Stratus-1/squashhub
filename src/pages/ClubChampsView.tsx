@@ -47,7 +47,8 @@ import { divisionPools } from "@/lib/tournaments/active-draw";
 import { formatLabelForGroup, scoringLabelForGroup } from "@/lib/tournaments/format-label";
 
 import { getTournamentFormat } from "@/lib/tournament-formats";
-import { getGroupLabel } from "@/lib/tournament-formats/group-labels";
+import { getGroupLabel, shownGroupLabel } from "@/lib/tournament-formats/group-labels";
+import { attachCategoryRenames } from "@/lib/tournament-formats/category-renames";
 import { loadLeagueAverageStandings } from "@/lib/tournament-formats/league-average-handicap";
 import { SwapFixtureButton } from "@/components/tournaments/SwapFixtureButton"
 import { isByeFixture } from "@/lib/tournaments/bye-side";
@@ -184,7 +185,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
     queryFn: async () => {
       const { data, error } = await fromExt("club_champs").select("*").eq("id", champId!).single();
       if (error) throw error;
-      return data;
+      return (await attachCategoryRenames([data]))[0];
     },
     enabled: !!champId && !inlineStandings,
   });
@@ -2427,7 +2428,7 @@ export default function ClubChampsView({ inlineStandings, embeddedChampId }: { i
         topQualifiersByLeague:
           ((champ as any)?.swiss_knockout_qualifiers as Record<number, number>) || undefined,
 
-        leagueLabels: (groupNumbers as number[]).map((gn) => (champ as any)?.group_labels?.[String(gn)] || `League ${gn}`),
+        leagueLabels: (groupNumbers as number[]).map((gn) => shownGroupLabel(champ, gn) || `League ${gn}`),
       });
 
 

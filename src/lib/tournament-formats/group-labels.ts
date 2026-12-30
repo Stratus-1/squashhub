@@ -7,8 +7,23 @@
  * `"6"` reads as `League 6` while `"Ladies"` stays `Ladies`. Falls back to
  * `League {groupNumber}` when no label is configured.
  */
+export type CategoryRenames = { keys: string[]; labels: Record<string, string> };
+
+/** The setup answers that hold category renames: the full lifecycle when loaded, else the slim attached copy. */
+export function renameSource(champ: any): any | null {
+  if (champ?.beta_lifecycle?.answers) return champ.beta_lifecycle;
+  const r: CategoryRenames | undefined = champ?.category_renames;
+  return r ? { answers: { categoryLabels: r.labels ?? {}, originalStructure: { _unit_keys: r.keys ?? [] } } } : null;
+}
+
+/** A stored category label as it must be shown: the organiser's current name, never a superseded one. */
+export function shownGroupLabel(champ: any, groupNumber: number | null | undefined): string | null {
+  const raw = groupNumber == null ? null : (champ?.group_labels?.[String(groupNumber)] ?? null);
+  return displayRawGroupLabel(renameSource(champ), raw, groupNumber);
+}
+
 export function getGroupLabel(
-  champ: { group_labels?: Record<string, string> | any | null; beta_lifecycle?: any } | null | undefined,
+  champ: { group_labels?: Record<string, string> | any | null; beta_lifecycle?: any; category_renames?: CategoryRenames | null } | null | undefined,
   groupNumber: number | null | undefined,
 ): string {
   if (groupNumber == null) return "";
@@ -17,6 +32,13 @@ export function getGroupLabel(
   const key = keys[groupNumber - 1];
   const renamed = key ? answers?.categoryLabels?.[key] : undefined;
   if (typeof renamed === "string" && renamed.trim()) return renamed.trim();
+  // Rows read from the club_champs view carry no setup answers; `category_renames` (attachCategoryRenames)
+  // supplies the organiser's rename so every screen shows the current category name.
+  const slim = renameSource(champ);
+  if (slim && !answers) {
+    const shown = displayRawGroupLabel(slim, (champ as any)?.group_labels?.[String(groupNumber)], groupNumber);
+    if (typeof shown === "string" && shown.trim() && !/^\d+$/.test(shown.trim())) return shown.trim();
+  }
   const raw =
     champ && (champ as any).group_labels
       ? ((champ as any).group_labels as Record<string, string>)[String(groupNumber)]

@@ -115,6 +115,7 @@ import { Geolocation } from "@capacitor/geolocation";
 import { champMatchToBookingLabel } from "@/lib/tournaments/booking-label";
 import { projectCourtFixtures } from "@/lib/tournaments/projected-court-fixtures";
 import { getGroupLabel } from "@/lib/tournament-formats/group-labels";
+import { attachCategoryRenames } from "@/lib/tournament-formats/category-renames";
 import { visitorBookingDecision } from "@/lib/visitor-pass";
 import { isVisitorWithoutLivePass } from "@/lib/booking-visible-players";
 import { ScheduleMatchDialog } from "@/components/tournaments/ScheduleMatchDialog";
@@ -891,7 +892,10 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
       // A fixture belongs to its own club's grid only — other clubs' tournaments
       // scheduled the same date must never leak into this club's courts.
       const myChampId = myClub?.id;
-      const rows = (data || []).filter((m: any) => !myChampId || m.champ?.club_id === myChampId);
+      const ownRows = (data || []).filter((m: any) => !myChampId || m.champ?.club_id === myChampId);
+      // Organiser renames: show each category's current name on the court grid.
+      const renamed = new Map((await attachCategoryRenames(ownRows.map((m: any) => m.champ).filter(Boolean))).map((c: any) => [c.id, c]));
+      const rows = ownRows.map((m: any) => (m.champ?.id && renamed.has(m.champ.id) ? { ...m, champ: renamed.get(m.champ.id) } : m));
       return rows.map((m: any) => {
         const tournamentName = m.champ?.name || "Tournament";
         const start = String(m.scheduled_time || "").slice(0, 5);
@@ -945,7 +949,8 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
     enabled: !!myClub?.id,
     staleTime: 60_000,
     queryFn: async () => {
-      const { data: champs } = await (supabase as any).from("club_champs").select("*").eq("club_id", myClub!.id).neq("status", "completed");
+      const { data: rawChamps } = await (supabase as any).from("club_champs").select("*").eq("club_id", myClub!.id).neq("status", "completed");
+      const champs = await attachCategoryRenames((rawChamps ?? []) as any[]);
       const [{ data: courts }] = await Promise.all([supabase.from("courts").select("id, name, active").eq("club_id", myClub!.id).order("id")]);
       const activeCourts = ((courts ?? []) as any[]).filter((c) => c.active !== false);
       const out: any[] = [];

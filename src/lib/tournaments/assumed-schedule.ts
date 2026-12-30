@@ -7,6 +7,7 @@
  * games at once. Soft: minimum rest (relaxed per game only when nothing else fits, and reported).
  * All-or-nothing: if any game cannot be placed nothing is written and the conflicts are returned.
  */
+import { isPlayByRound } from "@/lib/smart-builder/stage-units";
 import { fromExt } from "@/lib/supabase-ext";
 import { unitKeyOf } from "@/lib/smart-builder/step-draw";
 import { bellsSlotMinutes, planDays, type TimedDay } from "./formal-stage-schedule";
@@ -239,7 +240,10 @@ export async function loadAssumed(champId: string): Promise<AssumeLoad> {
   const koMin = new Map<string, number>();
   for (const m of all) if (stageOf(m) === "ko") koMin.set(keyOf(m), Math.min(koMin.get(keyOf(m)) ?? Infinity, Number(m.round_number) || 1));
   const phaseOf = (m: any) => (isPO(m) ? 10 + (PO_RANK[stageOf(m)] ?? 1) : stageOf(m) === "ko" ? (Number(m.round_number) || 1) - (koMin.get(keyOf(m)) ?? 1) : 0);
-  const games: AssumeGame[] = all.filter(movable).map((m) => ({
+  // A category's "Play by a date" round is never timetabled: its players book their own time.
+  const answers: any = (t as any)?.beta_lifecycle?.answers ?? null;
+  const playBy = (m: any) => phaseOf(m) === 0 && isPlayByRound(answers, Number(m.group_number) || 1, Number(m.round_number) || 1);
+  const games: AssumeGame[] = all.filter((m) => movable(m) && !playBy(m)).map((m) => ({
     id: m.id, round: Number(m.round_number) || 1, pool: m.pool_number != null ? Number(m.pool_number) : null,
     unitKey: keyOf(m), doubles: dblOf(m), people: people(m), bellsMinutes: bellsMinutesFor(plan, keyOf(m)), phase: phaseOf(m),
     label: m.stage_label ?? undefined,

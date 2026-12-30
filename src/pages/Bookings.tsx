@@ -2109,7 +2109,9 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
   const bookingClash = clashing && `${bookFor ? `${bookFor.name} already plays` : "You already play"} on ${getCourtName(Number(clashing.booking.court_id))} at ${String(clashing.booking.start_time).slice(0, 5)}.`;
 
   // A game that is on can only go on at another court, in the same time.
-  const movingNow = () => !!moveSource && hasStarted(moveSource);
+  // Held until the owner decides (30 Dec 2026): limiting the move of a game that has started is a new booking rule, so it stays off and moves work as before.
+  const LIMIT_STARTED_MOVES = false;
+  const movingNow = () => LIMIT_STARTED_MOVES && !!moveSource && hasStarted(moveSource);
   const canMoveTo = (time: string) => !movingNow() || isSlotInProgress(format(selectedDate, "yyyy-MM-dd"), time, slotMinutes);
   // While moving, the bar that says so and the row of that booking are in sight.
   const moveId = moveSource && String((moveSource as any).id);
@@ -2305,7 +2307,7 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
     return {
       isBooker, isOpponent, isGoBookBooking, isPast, canManageBooking, watch, canWatch, partner, canEnd,
       // The new booking is made first, so a game that is on can only move where the club lets somebody have two courts at once.
-      canMove: isGoBookBooking || !hasStarted(bd) || !!(myClub as any)?.allow_simultaneous_court_bookings,
+      canMove: !LIMIT_STARTED_MOVES || isGoBookBooking || !hasStarted(bd) || !!(myClub as any)?.allow_simultaneous_court_bookings,
       mayChange: !isPast && !canEnd && (canManageBooking || isGoBookBooking), managesOthers: canManageOthers,
       canEnterResult: isPast && !bd.is_blocked && (isBooker || isOpponent || isMemberAdmin),
       canLinkChamp: !bd.is_champ && !String(bd.id || "").startsWith("champ-") && !isChampsReservation(bd) && myOpenChampMatches.length > 0,

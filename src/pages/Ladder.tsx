@@ -984,7 +984,7 @@ export default function Ladder() {
     <div className="bottom-nav-safe">
       <SEO title="Player Ladder" description="See the latest squash ladder rankings." path="/ladder" noIndex />
       <PageHeader
-        title={memberPage ? "Ladder" : "Player Ladder"}
+        title="Player Ladder"
         subtitle={`${ladderRows ? `${(players || []).length} players ranked · ` : ""}${describeLadderRule(config)}`}
       />
 

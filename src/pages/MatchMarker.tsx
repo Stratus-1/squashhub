@@ -1002,7 +1002,7 @@ export default function MatchMarker() {
     <div className="bottom-nav-safe">
       <SEO title="Match Marker | SquashHub" description="Live squash scoring and marking tool for referees" />
       <PageHeader
-        title={useMemberFrame() ? "Score a match" : "Match Marker"}
+        title={useMemberFrame() ? "Score a Match" : "Match Marker"}
         subtitle={config ? `${config.playerA.name} vs ${config.playerB.name}` : "Set up the match to begin scoring"}
       />
 

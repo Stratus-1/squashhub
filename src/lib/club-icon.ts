@@ -1,5 +1,5 @@
 // Also read by the build (vite-plugin-club-manifests.ts), which doesn't know the "@/" shortcut: keep the imports relative.
-import { clubLogoColour, logoBackOf } from "./club-theme";
+import { clubLogoColour, logoBackOf, type ThemedClub } from "./club-theme";
 
 /** An iPhone's icon is 180 pixels and the logo fills 0.85 of it: a smaller logo would be blown up and blurred. */
 export const SMALLEST_LOGO = 153;
@@ -13,7 +13,7 @@ export function iconProblem(width: number, height: number, isSvg = false): "long
 
 export const isSvgUrl = (url: string) => /\.svg($|[?#])/i.test(url);
 
-export const clubIconColour = (clubId: string, logoUrl: string) => `hsl(${clubLogoColour(clubId, logoBackOf(clubId, logoUrl))})`;
+export const clubIconColour = (club: ThemedClub, logoUrl: string) => `hsl(${clubLogoColour(club, logoBackOf(club, logoUrl))})`;
 
 /** Where a logo stands in a square icon. Android may cut an icon to a circle, 0.8 of it wide: `round` keeps every corner inside. */
 export function placeLogo(size: number, width: number, height: number, round = false) {

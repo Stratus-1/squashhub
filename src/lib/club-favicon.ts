@@ -3,7 +3,7 @@ import { clubIconColour, iconProblem, isSvgUrl, placeLogo } from "@/lib/club-ico
 const SIZE = 64;
 
 /** The club's logo as the icon of the browser tab. Without a logo that fits, SquashHub's own icon stays. */
-export async function applyClubFavicon(club: { id: string; logo_url: string | null }): Promise<void> {
+export async function applyClubFavicon(club: { id: string; logo_url: string | null; theme?: string | null }): Promise<void> {
   if (!club.logo_url) return;
   const logo = new Image();
   logo.crossOrigin = "anonymous"; // or the canvas may not be read
@@ -14,7 +14,7 @@ export async function applyClubFavicon(club: { id: string; logo_url: string | nu
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = SIZE;
   const draw = canvas.getContext("2d")!;
-  draw.fillStyle = clubIconColour(club.id, club.logo_url);
+  draw.fillStyle = clubIconColour(club, club.logo_url);
   draw.roundRect(0, 0, SIZE, SIZE, 10);
   draw.fill();
   draw.imageSmoothingQuality = "high";

@@ -4,7 +4,7 @@ import { PlayByCourtBlocks, type PlayByBlock } from "./PlayByCourtBlocks";
 import { courtSlots } from "@/lib/bookings/court-slots";
 import { bookableSlots, bookPlanSlots, loadPlanBookings, retirePlanReservations, slotsForPlayerBlock } from "@/lib/smart-builder/stage-bookings";
 import type { SquadRow } from "@/lib/juniors/squads";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { loadPlayerNames } from "@/lib/smart-builder/player-names";
 import { reconcileFixedStages, scheduleTimedRounds } from "@/lib/tournaments/formal-stage-schedule";
@@ -31,30 +31,32 @@ import { assertTournamentPairingWritable, isFrozenUitsigTournament } from "@/lib
  * the structure picks (e.g. planned play-offs) appear lost. Games/bookings untouched.
  */
 async function persistStructureAnswers(tid: string | null | undefined, answers: any, nameOnly = false, baseline?: { current: string | null }) {
-  if (!tid || !answers) return;
+  if (!tid || !answers) return true;
   try {
     assertTournamentPairingWritable(tid);
     const cur = await loadLifecycle(tid);
-    if (!cur) return;
+    if (!cur) return false;
     if (baseline && setupChangedElsewhere(cur.answers, baseline.current)) throw new Error(STALE_SETUP_MESSAGE);
     const plan = drawPlanOf(answers);
     await saveLifecycle(tid, { ...cur, answers, format_plan: nameOnly ? cur.format_plan : plan });
     if (baseline) baseline.current = canonicalJson(answers);
-    if (nameOnly) return;
+    if (nameOnly) return true;
     const added = await attachTimelinePlayoffs(tid, plan);
     const n = await createPlannedPlayoffFixtures(tid, plan);
     if (added || n) toast.success(`Planned play-offs added to the running tournament${n ? ` — ${n} play-off fixtures created (players to be decided)` : ""}.`);
+    return true;
   } catch (e: any) {
     toast.error(`Structure kept on this device, but couldn't be saved to the tournament: ${e?.message ?? "unknown error"}`);
+    return false;
   }
 }
 
 async function pushStructureRoundsLive(clubId: string, tid: string | null | undefined, answers: any) {
-  if (!tid || !answers) return;
-  if (isFrozenUitsigTournament(tid)) return;
+  if (!tid || !answers) return true;
+  if (isFrozenUitsigTournament(tid)) return false;
   try {
     const { data: t } = await fromExt("tournaments").select("builder_spec, builder_architecture, swiss_rounds").eq("id", tid).eq("club_id", clubId).maybeSingle();
-    if (!t?.builder_spec || t.builder_architecture !== "structured") return;
+    if (!t?.builder_spec || t.builder_architecture !== "structured") return true;
     const { data: ms } = await fromExt("club_champs_matches").select("group_number, round_number").eq("champ_id", tid);
     const created: Record<number, number> = {};
     (ms ?? []).forEach((m: any) => { const g = Number(m.group_number); created[g] = Math.max(created[g] ?? 0, Number(m.round_number) || 0); });
@@ -62,13 +64,23 @@ async function pushStructureRoundsLive(clubId: string, tid: string | null | unde
     const source = answers;
     const r = syncSwissRoundsToSpec(t.builder_spec, source, created);
     r.blocked.forEach((msg) => toast.error(msg));
-    if (r.blocked.length) return;
-    if (r.spec === t.builder_spec) return;
-    // The available structured_commit is append-only and refuses existing stage changes.
-    // Separate REST updates are not atomic: do not partially apply spec/config/round mirrors.
-    toast.warning("Structure draft saved only. Applying changes to the running tournament requires a reviewed, all-or-nothing settings update; existing games are unchanged.");
+    if (r.blocked.length) return false;
+    // Only round counts are applied here; RR-finish changes still need separate live-stage review.
+    const roundCounts: Record<string, number> = {};
+    for (const d of r.spec.divisions ?? []) {
+      const stage = (d.stages ?? []).find((st: any) => st.kind === "swiss" && Number(st.order ?? 0) === 0);
+      if (stage?.swissRounds) roundCounts[String(d.groupNumber)] = Number(stage.swissRounds);
+    }
+    const { error } = await (supabase as any).rpc("sync_structure_swiss_rounds", {
+      p_tid: tid, p_expected_answers: answers, p_rounds: roundCounts,
+    });
+    if (error) throw error;
+    if (r.spec.divisions.some((d: any, i: number) => JSON.stringify(d.stages?.map((s: any) => s.rrFinish)) !== JSON.stringify(t.builder_spec.divisions[i]?.stages?.map((s: any) => s.rrFinish)))) toast.warning("Round-robin finish changes remain a draft and require a reviewed live-stage update.");
+    if (r.changes.length) toast.success("Swiss round counts saved. Progression & Log now follows Structure; existing games are unchanged.");
+    return true;
   } catch (e: any) {
     toast.error(`Structure saved, but the running tournament wasn't updated: ${e?.message ?? "unknown error"}`);
+    return false;
   }
 }
 import { milestoneFor, configuredPathText } from "@/lib/tournaments/paced-knockout";
@@ -422,6 +434,15 @@ const dayParts = (d: string) => {
 export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, tournamentId }: { clubId: string; clubName?: string; onCompleted?: (tournamentId: string) => void; initialStep?: StepKey;
   /** Editing an existing tournament's setup. Absent = a NEW tournament (the club's unfinished draft only, never an existing tournament). */
   tournamentId?: string }) {
+  const queryClient = useQueryClient();
+  const saveStructure = async (next: StepAnswers) => {
+    const tid = tournamentId ?? next.createdTournamentId;
+    const nameOnly = categoryLabelOnlyChange(a, next);
+    setA(next);
+    if (!await persistStructureAnswers(tid, next, nameOnly, serverBaselineRef)) return;
+    await pushStructureRoundsLive(clubId, tid, next);
+    if (tid) await queryClient.invalidateQueries({ predicate: (q) => q.queryKey.includes(tid) });
+  };
   const [key, setKey] = useState(() => { migrateLegacy(clubId); return tournamentId ? tournamentKey(tournamentId) : draftKey(clubId); });
   const normalise = (saved: Partial<StepAnswers> & { fee?: Partial<FeeCfg> & { doublesPay?: string } }): StepAnswers => {
       const legacy = saved.fee?.doublesPay;
@@ -890,6 +911,8 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
       const snapshot = answersJson;
       await saveLifecycle(tid, { ...cur, answers: JSON.parse(snapshot), format_plan: JSON.parse(drawPlanJson), ...(partnerPayAnswer === undefined ? {} : { partner_pay: partnerPayAnswer }) });
       serverBaselineRef.current = canonicalJson(JSON.parse(snapshot));
+      if (!await pushStructureRoundsLive(clubId, tid, JSON.parse(snapshot))) return;
+      await queryClient.invalidateQueries({ predicate: (q) => q.queryKey.includes(tid) });
       const { attached, made } = await updateTournamentFixtures(tid, JSON.parse(drawPlanJson));
       setSavedAnswersJson(snapshot);
       toast.success(attached || made ? `Setup saved and fixtures updated${made ? ` — ${made} play-off fixtures created` : ""}. Existing games, results and bookings unchanged.` : "Setup saved. Fixtures already up to date; existing games and court bookings unchanged.");
@@ -1920,7 +1943,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
           )}
 
           {cardStructure && cur === "Structure" && !serverReady && <p className="text-xs text-muted-foreground" role="status">Loading the saved tournament structure…</p>}
-          {cardStructure && cur === "Structure" && serverReady && <CardStructureEditor key={`structure-${tournamentId ?? "new"}`} clubId={clubId} answers={a} junior={isJuniorBody} onSave={(next) => { const nameOnly = categoryLabelOnlyChange(a, next); setA(next); void persistStructureAnswers(tournamentId ?? a.createdTournamentId, next, nameOnly, serverBaselineRef); if (!nameOnly) void pushStructureRoundsLive(clubId, tournamentId ?? a.createdTournamentId, next); }} onDirtyChange={setRowStructureDirty} />}
+          {cardStructure && cur === "Structure" && serverReady && <CardStructureEditor key={`structure-${tournamentId ?? "new"}`} clubId={clubId} answers={a} junior={isJuniorBody} onSave={(next) => { void saveStructure(next); }} onDirtyChange={setRowStructureDirty} />}
           {cardStructure && cur === "StructureReview" && <CardStructureReview answers={a} onSave={setA} onDirtyChange={setRowStructureDirty} dirty={rowStructureDirty} onEdit={() => go("Structure")} />}
           {isStruct && <>
             <Q t="Tournament structure" h="One place for categories, subcategories/pools and every stage each category will play. Match scoring lives in Match format." />

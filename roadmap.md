@@ -960,3 +960,5 @@
 - [x] Court QR low-credit block (Willem, 30 Dec 2026): Book and free-slot buttons now disable when the shared balance gate refuses; the server writer already enforced it. Free-lights and no-minimum members remain able to book. 47 focused tests and a stubbed browser check pass; no real booking, preview only.
 
 - [x] Finance bulk reconciliation (Willem, 30 Dec 2026): Select all on both Not reconciled and Reconciled now opens a full review and requires confirmation before reconciling or unreconciling the visible batch. Six focused tests, build and signed-in desktop/phone checks with mocked writes pass; live records untouched, preview only.
+
+- [x] Structure Swiss round counts reach Progression & Log on explicit save, including re-saving an already changed count; atomic three-mirror update with stale/permission/game guards. Focused and isolated tests and mocked-write CSIR phone/desktop checks passed; no live records changed, frontend unpublished.

@@ -33505,6 +33505,10 @@ export type Database = {
         }
       }
       sync_committee_fee_category: { Args: { _club: string }; Returns: number }
+      sync_structure_swiss_rounds: {
+        Args: { p_expected_answers: Json; p_rounds: Json; p_tid: string }
+        Returns: undefined
+      }
       take_tournament_snapshot: {
         Args: { _label: string; _tid: string }
         Returns: string

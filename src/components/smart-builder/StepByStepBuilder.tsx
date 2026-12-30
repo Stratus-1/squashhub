@@ -554,6 +554,8 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
   const [pairDraft, setPairDraft] = useState<Record<string, string[]>>({});
   /** Stages & scheduling: which stage cards the organiser has expanded/collapsed (view-only). */
   const [stageOpen, setStageOpen] = useState<Record<string, boolean>>({});
+  /** Stages & scheduling presentation only: phone tabs; both columns remain visible on wide screens. */
+  const [scheduleSection, setScheduleSection] = useState<"settings" | "results">("settings");
   /** Category board shown across the whole screen (device-local view choice, not saved). */
   const [boardFull, setBoardFull] = useState(false);
   // Presentation state only: never included in answers or persisted tournament setup.
@@ -1565,7 +1567,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
       <p className="text-xs text-muted-foreground">Your chosen structure is not changed unless you click "Use recommendation".</p>
       <div className="rounded-md border border-border bg-background/40 p-2 text-xs" data-testid="field-breakdown">
         <div className="mb-1 font-medium">Every group — expected vs picked</div>
-        {units.map((u) => <div key={u.key} className="flex justify-between gap-2"><span>{u.base}</span><span className="text-muted-foreground">expected {Number(a.unitEntries?.[u.key]) || "?"} · picked {unitPicked(u.key)} · planned {formatDetail(formatFor(u.key))}</span></div>)}
+        {units.map((u) => <div key={u.key} className="grid gap-1"><span>{u.base}</span><span className="text-muted-foreground">expected {Number(a.unitEntries?.[u.key]) || "?"} · picked {unitPicked(u.key)} · planned {formatDetail(formatFor(u.key))}</span></div>)}
       </div>
       {fieldReview.map(({ c, est, act }) => (
         <div key={c} className="space-y-1">
@@ -2992,8 +2994,17 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
 
           {cur === "Schedule" && (
             <>
-              {!drawSaved && renderFieldReview()}
               <Q t="How will each stage be scheduled?" h="This is the whole timeline, from Round 1 to the final. Playoffs follow once a category's rounds are done — no separate question needed." />
+              <div className="flex gap-2 rounded-lg border border-border bg-muted/30 p-1 xl:hidden" role="group" aria-label="Stages & scheduling sections">
+                <Button type="button" size="sm" variant={scheduleSection === "settings" ? "default" : "ghost"} aria-pressed={scheduleSection === "settings"} className="flex-1" onClick={() => setScheduleSection("settings")}>Settings</Button>
+                <Button type="button" size="sm" variant={scheduleSection === "results" ? "default" : "ghost"} aria-pressed={scheduleSection === "results"} className="flex-1" onClick={() => setScheduleSection("results")}>Results & bookings</Button>
+              </div>
+              <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]" data-testid="schedule-workspace">
+              <section className={cn("min-w-0 space-y-5", scheduleSection === "results" && "hidden xl:block")} aria-label="Stage settings" data-testid="schedule-settings">
+                <div className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2">
+                  <h3 className="text-sm font-semibold">Stage settings</h3>
+                  <p className="text-xs text-muted-foreground">Set match times, rounds and playoffs here. The resulting schedule stays beside them on a wide screen.</p>
+                </div>
               <div className="space-y-3 rounded-lg border border-border p-3" aria-label="Scheduling assumptions">
                 <div><div className="font-semibold">Match time per slot</div>
                   <p className="text-xs text-muted-foreground">Court-time estimates used by the "Will this round fit?" guide and court planning. Planning only — they don't change scoring or time-capped rules.</p></div>
@@ -3014,13 +3025,9 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                   {!!a.scheduling?.blockName?.trim() && !/^\s*club championship/i.test(a.scheduling.blockName) && <span className="block text-xs text-destructive">For now the name must start with "Club Championship" so court bookings can use the block.</span>}
                 </label>}
               </div>
-              <StageScheduleOverview main={mainStages} playoffs={playoff.choice === "playoffs" ? playoffStages : []} statusOf={stageStatusOf} unitName={stageUnit} dayLabel={fmtDay}
-                courtName={(id) => clubCourts.find((c) => c.id === String(id))?.name ?? `Court ${id}`} onJump={jumpToStage}
-                capacityText={(id) => { const s = stages.find((x) => x.id === id); const c = s ? capacityOf(s) : null; return c ? `~${c.matches} matches / ${c.slots} slots` : null; }} />
                 {drawSaved && <>
                 <p className="rounded-md border border-primary/40 bg-primary/5 px-3 py-2 text-xs" data-testid="schedule-running-note">The draw has been generated. Add or adjust the next round's dates, times and courts here; saving never regenerates or deletes existing games — new rounds' games are drawn from Manage Tournament.</p>
                 {renderMainRounds()}
-                {renderFieldReview()}
                 {tournamentId && <RoundSchedulingEditor clubId={clubId} tournamentId={tournamentId} draftStages={stages} onStagePatch={(id, p) => updStage(id, p as any)} />}
                </>}
               <div className="rounded-lg border border-dashed border-border p-3 text-sm text-muted-foreground">Play by a date: players arrange and book their own match before the deadline. Optional court blocks reserve evenings for players without assigning match times. Scheduled: a set date, time window and courts. Categories progress independently through main rounds. Stage names are a plan; the real rounds come from the format you confirm after registrations close.</div>
@@ -3074,10 +3081,22 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                 })}
                 </>}
                </div>
+              </section>
+              <aside className={cn("min-w-0 space-y-4", scheduleSection === "settings" && "hidden xl:block")} aria-label="Schedule results and bookings" data-testid="schedule-results">
+                <div className="rounded-lg border border-border bg-muted/30 px-3 py-2">
+                  <h3 className="text-sm font-semibold">Schedule results</h3>
+                  <p className="text-xs text-muted-foreground">Review the timeline, court fit and reservations produced by the settings.</p>
+                </div>
+              <StageScheduleOverview main={mainStages} playoffs={playoff.choice === "playoffs" ? playoffStages : []} statusOf={stageStatusOf} unitName={stageUnit} dayLabel={fmtDay}
+                courtName={(id) => clubCourts.find((c) => c.id === String(id))?.name ?? `Court ${id}`} onJump={jumpToStage}
+                capacityText={(id) => { const s = stages.find((x) => x.id === id); const c = s ? capacityOf(s) : null; return c ? `~${c.matches} matches / ${c.slots} slots` : null; }} />
+              {renderFieldReview()}
               <ConflictPanel conflicts={conflicts} onResolve={(c, pick) => setA(resolveConflict(a, c, pick) as StepAnswers)} />
               {stages.length > 0 && <div className="space-y-1 border-t border-border pt-3"><div className="text-sm font-semibold">Stage-by-stage plan</div><StageTable stages={stages.filter((s) => s.phase !== "playoff" || playoff.choice === "playoffs")} unitName={stageUnit} when={stageWhen} /></div>}
               {a.planId && <StageCourtBookings key={blockRevision} onChanged={() => setBookingRevision((v) => v + 1)} clubId={clubId} planId={a.planId} label={a.name?.trim() || "Club Championships"} stages={stages.map((x) => ({ ...x, name: `${x.name} (${stageUnit(x.unit)})` }))} courtName={(id) => clubCourts.find((c) => c.id === String(id))?.name ?? `Court ${id}`}
                 disabled={stages.some((s) => s.mode === "play_by" && s.courtBlocks !== undefined) && (!a.createdTournamentId || setupUnsaved || stages.some((s) => s.mode === "play_by" && s.courtBlocks?.some((b) => !b.date || !b.from || !b.to || b.from >= b.to || !b.courtIds.length || !s.deadline || b.date > s.deadline)))} />}
+              </aside>
+              </div>
             </>
           )}
 

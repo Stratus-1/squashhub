@@ -549,32 +549,40 @@ export default function BellsMarker() {
   // the Bells countdown or clear points, so another marker can take over.
   // Reset / Ring bell are the only controls that clear or finish the timer.
   const handleLeave = async (to: string | number) => {
+    if (leftRef.current) return;
+    leftRef.current = true;
     if (liveSyncRef.current) {
       window.clearTimeout(liveSyncRef.current);
       liveSyncRef.current = null;
-    }
-    if (tickRef.current) {
-      window.clearInterval(tickRef.current);
-      tickRef.current = null;
     }
     if (match && match.status !== "completed" && (markedHereRef.current || !memberPage)) {
       liveSyncEnabledRef.current = false;
       const timerState = timerStateRef.current;
       const latest = scoreStateRef.current;
-      await rpcExt("sync_bells_match_state", {
-        _match_id: match.id,
-        _side_a_points: latest.pointsA,
-        _side_b_points: latest.pointsB,
-        _bell_ends_at: timerState.bell_ends_at,
-        _bell_paused_seconds: timerState.bell_paused_seconds,
-        _status: "scheduled",
-        _patch_timer: true,
-      });
+      try {
+        const { error } = await rpcExt("sync_bells_match_state", {
+          _match_id: match.id,
+          _side_a_points: latest.pointsA,
+          _side_b_points: latest.pointsB,
+          _bell_ends_at: timerState.bell_ends_at,
+          _bell_paused_seconds: timerState.bell_paused_seconds,
+          _status: "scheduled",
+          _patch_timer: true,
+        });
+        if (error) throw error;
+      } catch (error: any) {
+        leftRef.current = false;
+        liveSyncEnabledRef.current = true;
+        toast.error("Could not save the last score. Please try Back again.", { description: error?.message });
+        return;
+      }
+    }
+    if (tickRef.current) {
+      window.clearInterval(tickRef.current);
+      tickRef.current = null;
     }
     qc.invalidateQueries({ queryKey: ["club-champ-matches", match?.champ_id] });
     qc.invalidateQueries({ queryKey: ["tournaments-all-matches"] });
-    if (leftRef.current) return; // Back pressed twice while the score was being saved
-    leftRef.current = true;
     if (typeof to === "number") navigate(to); else navigate(to, { replace: true });
   };
 

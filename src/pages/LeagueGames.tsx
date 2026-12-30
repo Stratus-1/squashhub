@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fromExt } from "@/lib/supabase-ext";
 import { PageHeader } from "@/components/PageHeader";
+import { useMemberFrame } from "@/lib/member-frame";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SEO } from "@/components/SEO";
 import { BackToDashboard } from "@/components/BackToDashboard";
@@ -235,6 +236,7 @@ export default function LeagueGames() {
     return new Set([code]);
   }, [myPrimaryLeagueReg, selectedAssocId]);
 
+  const memberPage = useMemberFrame();
   const showSwitcher = associations.length > 1;
 
   // Hide Fill-Up Leagues based on the CLUB's setting (Club Admin → Leagues).
@@ -258,7 +260,7 @@ export default function LeagueGames() {
     <div className="bottom-nav-safe">
       <SEO title="League Games" description="Upcoming league fixtures, lineups & standings" path="/league-games" noIndex />
       <PageHeader
-        title={md ? md.name : "League Games"}
+        title={md ? md.name : memberPage ? "Leagues" : "League Games"}
         showBack={md ? false : undefined}
         subtitle={md ? `${md.clubName} · Match Day${md.court != null ? ` · ${md.courts.find((c) => c.id === md.court)?.name ?? `Court ${md.court}`}` : " · All courts"}` : "Fixtures, lineups & standings"}
       />

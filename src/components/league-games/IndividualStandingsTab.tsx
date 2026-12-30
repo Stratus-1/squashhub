@@ -8,6 +8,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button";
 import { Users, RefreshCw } from "lucide-react";
 import { rankTint } from "@/lib/rank-tint";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { useMemberFrame } from "@/lib/member-frame";
 
 type ClubLeague = {
   id: string;
@@ -44,6 +46,8 @@ const CURRENT_YEAR = new Date().getFullYear();
 
 export function IndividualStandingsTab({ clubId, associationId, platformAssocId, clubLeagues, isDoubles }: Props) {
   const queryClient = useQueryClient();
+  const memberPage = useMemberFrame();
+  const phone = useIsMobile() && memberPage;
   const [seasonYear, setSeasonYear] = useState<string>(String(CURRENT_YEAR));
 
   // Resolve platform association id if not supplied
@@ -411,7 +415,7 @@ export function IndividualStandingsTab({ clubId, associationId, platformAssocId,
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className={phone ? "member-player-filters" : "flex flex-wrap items-center gap-2"}>
         <Select value={viewMode} onValueChange={(v) => setViewMode(v as "position" | "overall")}>
           <SelectTrigger className="h-8 w-[180px] text-xs">
             <SelectValue />
@@ -473,7 +477,9 @@ export function IndividualStandingsTab({ clubId, associationId, platformAssocId,
         </Button>
 
         <span className="text-[11px] text-muted-foreground ml-auto">
-          Sorted by net game contribution · ladder rank breaks ties
+          {phone
+            ? "P played, W won, L lost. Sorted by games won minus games lost (+/−); ladder rank breaks ties."
+            : "Sorted by net game contribution · ladder rank breaks ties"}
         </span>
       </div>
 
@@ -513,7 +519,33 @@ export function IndividualStandingsTab({ clubId, associationId, platformAssocId,
     </div>
   );
 
+  // A second of two who won every match is not bad news: on member pages only the +/− has a colour.
+  function tint(rank: number, total: number) { return memberPage ? undefined : rankTint(rank, total); }
+
   function renderTable(list: PlayerRow[]) {
+    if (phone) return (
+      <table className="member-player-table">
+        <thead>
+          <tr><th>#</th><th>{isDoubles ? "Pair" : "Player"}</th><th>P</th><th>W</th><th>L</th><th>Games</th><th>+/−</th></tr>
+        </thead>
+        <tbody>
+          {list.map((r, i) => (
+            <tr key={`${r.player_code}@${r.position ?? 0}`} style={tint(i, list.length)}>
+              <td>{i + 1}</td>
+              <td>
+                <b>{r.name}</b>
+                <small>{[!r.player_code.startsWith("NAME:") && r.player_code, ...r.team_codes, r.ladder_position && `ladder ${r.ladder_position}`].filter(Boolean).join(" · ")}</small>
+              </td>
+              <td>{r.played}</td>
+              <td>{r.won}</td>
+              <td>{r.lost}</td>
+              <td>{r.gamesWon}–{r.gamesLost}</td>
+              <td className={r.diff > 0 ? "text-primary" : r.diff < 0 ? "text-destructive" : undefined}><b>{r.diff > 0 ? `+${r.diff}` : r.diff < 0 ? `−${-r.diff}` : 0}</b></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    );
     return (
       <Table>
         <TableHeader>
@@ -535,7 +567,7 @@ export function IndividualStandingsTab({ clubId, associationId, platformAssocId,
         </TableHeader>
         <TableBody>
           {list.map((r, i) => (
-            <TableRow key={`${r.player_code}@${r.position ?? 0}`} style={rankTint(i, list.length)}>
+            <TableRow key={`${r.player_code}@${r.position ?? 0}`} style={tint(i, list.length)}>
               <TableCell className="text-center text-xs text-muted-foreground">{i + 1}</TableCell>
               <TableCell className="text-xs">
                 <div className="flex items-center gap-2">

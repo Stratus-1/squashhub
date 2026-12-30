@@ -1,3 +1,5 @@
+import { dayRange } from "@/lib/day-range";
+import { useMemberFrame } from "@/lib/member-frame";
 import { isTournamentViewPilotClub } from "@/lib/tournaments/pilot-clubs";
 import { hiddenFromPlayers } from "@/lib/tournaments/daily-schedule";
 import { allocateAllFixedStages, scheduleTimedRounds } from "@/lib/tournaments/formal-stage-schedule";
@@ -14,7 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Trophy, ChevronRight, Loader2, Calendar, User, BarChart3, Gavel, Settings2, Printer, BellRing, GripVertical, MoreVertical, Plus, Trash2, Eraser, PauseCircle } from "lucide-react";
-import { ClipboardCheck, CalendarClock, Search, X } from "lucide-react";
+import { ClipboardCheck, CalendarClock, Search, SlidersHorizontal, X } from "lucide-react";
 import { fixtureHasPlayer } from "@/lib/tournaments/fixture-player-search";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AddSlotDialog } from "@/components/tournaments/AddSlotDialog";
@@ -89,7 +91,10 @@ import { divisionGroup } from "@/lib/tournaments/engine-service";
 
 const GENDER_LABELS: Record<string, string> = { men: "Men's", ladies: "Ladies'", mixed: "Mixed", open: "Open" };
 
+const stateInWords: Record<string, string> = { draft: "Not started", in_progress: "In progress", completed: "Completed", cancelled: "Cancelled" };
+
 export default function Tournaments() {
+  const memberPage = useMemberFrame();
   const navigate = useMdNavigate();
   const md = useMatchDayDevice();
   const { club: contextClub } = useClubContext();
@@ -702,6 +707,9 @@ export default function Tournaments() {
   const [poolFilter, setPoolFilter] = useState<string>("all");
   const [dateFilter, setDateFilter] = useState<string>("all");
   const [playerSearch, setPlayerSearch] = useState("");
+  // On a phone the choices stand behind one button, so the games start higher.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersOn = [champFilter, dateFilter, poolFilter].filter((f) => f !== "all").length;
   const [printScheduleOpen, setPrintScheduleOpen] = useState(false);
   const gamesCardRef = useRef<HTMLDivElement | null>(null);
   // "round" (default) | "slot" | "flat"
@@ -1581,7 +1589,7 @@ export default function Tournaments() {
 
     const bKey = bucketKeyOf(m);
     const bMeta = buckets.find((x) => x.key === bKey) || null;
-    const color = bucketColor(bKey);
+    const color = memberPage ? null : bucketColor(bKey);
     const rowStyle = color
       ? { borderLeft: `4px solid ${color.border}`, backgroundColor: color.bg }
       : undefined;
@@ -1644,7 +1652,7 @@ export default function Tournaments() {
         }}
 
         className={cn(
-          "w-full flex flex-col sm:flex-row sm:items-center gap-2 text-sm p-2 rounded transition-all",
+          "member-fixture w-full flex flex-col sm:flex-row sm:items-center gap-2 text-sm p-2 rounded transition-all",
           today && !color ? "bg-primary/10 border border-primary/20" : (today && color ? "ring-1 ring-primary/40" : !color && "bg-muted/50"),
           armed && "cursor-grabbing",
           isDragging && "opacity-40",
@@ -1674,11 +1682,14 @@ export default function Tournaments() {
           onClick={() => navigate(`/club-champs/${m.champ_id}`)}
           className="flex flex-wrap items-center gap-x-2 gap-y-1 flex-1 min-w-0 text-left hover:opacity-80"
         >
-          <Calendar className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-          <span className="text-muted-foreground shrink-0">
-            {matchDate ? format(matchDate, "EEE dd MMM") : isPlayoffGame(m) && !playBy ? "Date to be set" : "TBD"}
-          </span>
-          <span className="text-muted-foreground shrink-0">{m.scheduled_time?.slice(0, 5) || ""}</span>
+          {/* On a member's page the line above the games already says when. */}
+          {!(memberPage && matchDate && m.scheduled_time) && <>
+            <Calendar className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+            <span className="text-muted-foreground shrink-0">
+              {matchDate ? format(matchDate, "EEE dd MMM") : isPlayoffGame(m) && !playBy ? "Date to be set" : "TBD"}
+            </span>
+            <span className="text-muted-foreground shrink-0">{m.scheduled_time?.slice(0, 5) || ""}</span>
+          </>}
           {playBy && (
             <span
               title={playBy.label}
@@ -1747,7 +1758,7 @@ export default function Tournaments() {
           {m.court && (
             <Badge
               variant="outline"
-              className={cn("text-[10px] shrink-0 font-semibold", tint?.badge)}
+              className={cn("text-[10px] shrink-0 font-semibold", !memberPage && tint?.badge)}
             >
               {m.court.name}
             </Badge>
@@ -2150,19 +2161,19 @@ ${branding}
                 value="upcoming"
                 className={`${fixturesPilot ? "whitespace-normal leading-tight text-xs sm:text-sm" : "text-sm"} py-2.5 font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md transition-all`}
               >
-                🗓️ {fixturesPilot ? "Upcoming Fixtures" : `Current${champs.length > 0 ? ` (${champs.length})` : ""}`}
+                {memberPage ? "" : "🗓️ "}{fixturesPilot ? "Upcoming Fixtures" : `Current${champs.length > 0 ? ` (${champs.length})` : ""}`}
               </TabsTrigger>
               <TabsTrigger
                 value="standings"
                 className={`${fixturesPilot ? "whitespace-normal leading-tight text-xs sm:text-sm" : "text-sm"} py-2.5 font-semibold border-2 border-amber-500/60 data-[state=active]:bg-amber-500 data-[state=active]:text-white data-[state=active]:border-amber-500 data-[state=active]:shadow-md transition-all`}
               >
-                🏆 {fixturesPilot ? "Progression & Log" : "Standings"}
+                {memberPage ? "" : "🏆 "}{fixturesPilot ? "Progression & Log" : "Standings"}
               </TabsTrigger>
               <TabsTrigger
                 value="past"
                 className={`${fixturesPilot ? "whitespace-normal leading-tight text-xs sm:text-sm" : "text-sm"} py-2.5 font-semibold border-2 border-slate-500/60 data-[state=active]:bg-slate-700 data-[state=active]:text-white data-[state=active]:border-slate-700 data-[state=active]:shadow-md transition-all`}
               >
-                ✓ {fixturesPilot ? "Past Fixtures" : `Past${pastChamps.length > 0 ? ` (${pastChamps.length})` : ""}`}
+                {memberPage ? "" : "✓ "}{fixturesPilot ? "Past Fixtures" : `Past${pastChamps.length > 0 ? ` (${pastChamps.length})` : ""}`}
               </TabsTrigger>
             </TabsList>
 
@@ -2227,17 +2238,17 @@ ${branding}
                                 navigate(`/club-champs/${champ.id}`);
                               }
                             }}
-                            className="w-full flex items-center justify-between gap-2 p-2 rounded bg-muted/50 hover:bg-muted text-left cursor-pointer"
+                            className="member-row w-full flex items-center justify-between gap-2 p-2 rounded bg-muted/50 hover:bg-muted text-left cursor-pointer"
                           >
                             <div className="min-w-0">
                               <p className="text-sm font-medium truncate">{champ.name}</p>
                               <p className="text-[11px] text-muted-foreground">
-                                {GENDER_LABELS[champ.gender] || champ.gender} {isDoubles ? "Doubles" : "Singles"} · {champ.start_date} to {champ.end_date}
+                                {GENDER_LABELS[champ.gender] || champ.gender} {isDoubles ? "Doubles" : "Singles"} · {memberPage ? dayRange(champ.start_date, champ.end_date) : `${champ.start_date} to ${champ.end_date}`}
                               </p>
                             </div>
                             <div className="flex items-center gap-1.5 shrink-0">
-                              {regOpen && <Badge variant="default" className="text-[10px]">Open</Badge>}
-                              <Badge variant="secondary" className="text-[10px]">{champ.status}</Badge>
+                              {regOpen && (!(memberPage && champ.status === "in_progress") || closesAt) && <Badge variant="default" className="text-[10px]">{memberPage ? "Entries open" : "Open"}</Badge>}
+                              {!(memberPage && regOpen && champ.status === "draft") && <Badge variant="secondary" className="text-[10px]">{memberPage ? stateInWords[champ.status] ?? champ.status : champ.status}</Badge>}
                               <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />
                             </div>
                           </div>
@@ -2326,7 +2337,12 @@ ${branding}
                 </CardHeader>
                 <CardContent>
                   {(buckets.length > 1 || availableDates.length > 1 || champFilter !== "all" || upcomingMatches.length > 1) && (
-                    <div className="mb-3 flex flex-col sm:flex-row sm:items-center gap-2">
+                    <div className={cn("mb-3 flex flex-col sm:flex-row sm:items-center gap-2", memberPage && "member-filters", filtersOpen && "is-open")}>
+                      {memberPage && (
+                        <Button variant="outline" size="sm" className="member-filters-button sm:hidden" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
+                          <SlidersHorizontal className="w-4 h-4" /> Filter{filtersOn > 0 && ` (${filtersOn})`}
+                        </Button>
+                      )}
                       <label className="text-xs text-muted-foreground shrink-0">Filter:</label>
                       {champs.length > 1 && !fixturesPilot && (
                         <Select value={champFilter} onValueChange={setChampFilter}>
@@ -2534,13 +2550,13 @@ ${branding}
                 return (
 
                   <Card key={champ.id}>
-                    <CardHeader className="pb-2 flex-row items-center justify-between space-y-0">
+                    <CardHeader className={cn("flex-row items-center justify-between space-y-0", memberPage ? "py-3" : "pb-2")}>
                       <div>
                         <CardTitle className="text-sm flex items-center gap-2">
                           <Trophy className="w-4 h-4 text-primary" /> {champ.name}
                         </CardTitle>
                         <p className="text-xs text-muted-foreground mt-0.5">
-                          {GENDER_LABELS[champ.gender] || champ.gender} ·{" "}
+                          {(!memberPage || champ.gender) && <>{GENDER_LABELS[champ.gender] || champ.gender} ·{" "}</>}
                           {(() => { const v = Object.values(champ.league_match_types || {}).map((x: any) => String(x).toLowerCase()); const d = champ.match_type === "doubles" || v.includes("doubles"); const sg = champ.match_type !== "doubles" && (v.length === 0 || v.includes("singles")); return d && sg && v.length ? "Singles and Doubles" : d ? "Doubles" : "Singles"; })()}
                         </p>
                       </div>
@@ -2553,11 +2569,11 @@ ${branding}
                         <BarChart3 className="w-3.5 h-3.5" /> View Standings
                       </Button>
                     </CardHeader>
-                    <CardContent className="pt-0">
+                    {!memberPage && <CardContent className="pt-0">
                       <p className="text-xs text-muted-foreground">
                         Tap <span className="font-medium">View Standings</span> to open the full standings table.
                       </p>
-                    </CardContent>
+                    </CardContent>}
 
                   </Card>
                 );
@@ -2605,7 +2621,7 @@ ${branding}
                           <p className="text-[11px] text-muted-foreground mt-0.5">
                             {GENDER_LABELS[champ.gender] || champ.gender} {isDoubles ? "Doubles" : "Singles"}
                             {" · "}
-                            {champ.start_date} to {champ.end_date}
+                            {memberPage ? dayRange(champ.start_date, champ.end_date) : `${champ.start_date} to ${champ.end_date}`}
                           </p>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
@@ -2616,8 +2632,8 @@ ${branding}
                             {isCancelledTournament(champ)
                               ? "Cancelled"
                               : champ.status === "completed"
-                                ? "completed"
-                                : "ended"}
+                                ? (memberPage ? "Completed" : "completed")
+                                : (memberPage ? "Ended" : "ended")}
                           </Badge>
                           <Button
                             variant="outline"

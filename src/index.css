@@ -1637,6 +1637,27 @@ body:has(.member-pilot-said) [data-sonner-toast]:not(:has(button, a)) { visibili
 .member-pilot-messages > header + ul > li > div > button.is-yes { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); border-color: hsl(var(--primary)); }
 @media (hover: hover) { .member-pilot-messages > header + ul > li > button:hover { background: hsl(var(--secondary)); } }
 
+/* Notifications: a window that fills a phone, with a line between the messages. */
+@media (max-width: 767px) {
+  .member-pilot-window.member-notifications { inset: 0; height: 100dvh; max-height: none; border-radius: 0; align-content: start; }
+  .member-pilot-window.member-notifications > :first-child { padding-top: calc(18px + env(safe-area-inset-top, 0px)); }
+  .member-pilot-window.member-notifications > button:last-child { top: calc(10px + env(safe-area-inset-top, 0px)); }
+}
+.member-pilot-window.member-notifications > .overflow-y-auto { max-height: none; margin: 0; padding: 0; overflow: visible; }
+.member-notifications > .overflow-y-auto > div > .cursor-pointer { margin: 0; padding: 14px 18px; background: none; border: 0; border-bottom: 1px solid hsl(var(--border)); border-radius: 0; }
+.member-notifications > .overflow-y-auto > div > .cursor-pointer.bg-primary\/5 { background: hsl(var(--primary) / .07); }
+.member-notifications > .overflow-y-auto > .space-y-3 { padding: 18px; }
+.member-notifications > .overflow-y-auto > .space-y-3 > .bg-card { padding: 0; background: none; border: 0; }
+.member-notifications .truncate { overflow: visible; white-space: normal; }
+.member-notifications .flex:has(> .font-semibold.truncate) { flex-wrap: wrap; gap: 0; }
+.member-notifications .flex > .font-semibold.truncate { flex: 1 0 100%; }
+.member-pilot-window.member-notifications > :first-child { display: flex; padding-right: 64px; }
+@media (min-width: 768px) { .member-pilot-window.member-notifications { width: 640px; max-width: 640px; } }
+.member-pilot-window.member-notifications :is(.text-xs, .text-sm) { font-size: 1rem; line-height: 1.4; }
+.member-pilot-window.member-notifications :is(.text-\[10px\], .text-\[11px\]) { font-size: .9rem; }
+.member-notifications button[title="Remove notification"] { display: grid; place-content: center; width: 44px; height: 44px; margin: -10px -10px 0 0; }
+.member-notifications button[title="Remove notification"] svg { width: 18px; height: 18px; }
+.member-pilot-window.member-notifications > .overflow-y-auto > :not(.space-y-3) { margin-top: 0; }
 /* "Customize Home": the button at the bottom of Home, and its sheet. */
 .member-pilot-order-open { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 50px; margin-top: 40px; padding: 0 20px; color: hsl(var(--primary)); background: hsl(var(--card)); border: 1.5px solid hsl(var(--primary)); border-radius: 8px; font-weight: 600; }
 .member-pilot-order-open svg { width: 20px; height: 20px; }

@@ -8,7 +8,7 @@ import { PeakTimeIndicator } from "@/components/PeakTimeIndicator";
 import { ClubControlNotice } from "@/components/ClubControlNotice";
 import { MemberHomeNotices } from "@/components/MemberHomeNotices";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { startClubCheckout, readReturnSession, pollStitchPayment, clearPendingClubSession, clearReturnParams } from "@/lib/club-payments";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/PageHeader";
@@ -265,14 +265,26 @@ function DateChips({ selectedDate, onSelect, isAdmin, isSuperAdmin, daysAhead = 
 }
 
 
-export default function Bookings() {
-  const [selectedDate, setSelectedDate] = useState(() => dayFromSearch(window.location.search));
+/** This booking's time is running now. */
+const hasStarted = (b: any) => {
+  const [from, to] = [b.start_time, b.end_time].map((t) => timeToMinutes(String(t || "")));
+  return isSlotInProgress(String(b.date), String(b.start_time).slice(0, 5), to - from);
+};
+
+/** A court tapped on Home. */
+export type HomeTap = { date: string; court: number; time: string };
+
+/** The Courts page. With `tap` it is only its windows: Home opens them over itself, with all the same rules. `onOpened` tells Home that the tap is answered. */
+export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: () => void } = {}) {
+  const [selectedDate, setSelectedDate] = useState(() => tap ? parseISO(tap.date) : dayFromSearch(window.location.search));
   useLinkedDay(setSelectedDate);
   const [bookingDetails, setBookingDetails] = useState<any | null>(null);
   const [memberSearchOpen, setMemberSearchOpen] = useState(false);
   const [visitorSearchOpen, setVisitorSearchOpen] = useState(false);
   const [bookForOpen, setBookForOpen] = useState(false);
   const [bookingDialog, setBookingDialog] = useState<BookingDraft | null>(null);
+  // Over Home, after its windows are closed, nothing is asked again every half minute.
+  const every = (ms: number) => (tap && !bookingDetails && !bookingDialog ? false : ms);
   const [calendarPrompt, setCalendarPrompt] = useState<{
     open: boolean;
     bookingId: string;
@@ -369,7 +381,7 @@ export default function Bookings() {
   const { data: champsHoldDates = [] } = useQuery({
     queryKey: ["bookings-champs-hold-dates", myClub?.id, todayStr],
     enabled: !!myClub?.id,
-    refetchInterval: 30_000,
+    refetchInterval: every(30_000),
     queryFn: async () => {
       const { data } = await fromExt("bookings")
         .select("date, external_booker_name, user_id, opponent_id, club_member_id, opponent_member_id")
@@ -387,7 +399,7 @@ export default function Bookings() {
   // object handed to this page can come from several sources (membership join,
   // tenant context) and some of those carry a reduced column set, which used to
   // make the "setup not finished" warning vanish after a hard refresh.
-  const { data: bookingSettings } = useQuery({
+  const { data: bookingSettings, isFetched: settingsFetched } = useQuery({
     queryKey: ["club-booking-provider", myClub?.id],
     queryFn: async () => {
       const { data } = await fromExt("clubs")
@@ -552,7 +564,7 @@ export default function Bookings() {
   const pendingRestoredRef = useRef(false);
 
   useEffect(() => {
-    if (pendingRestoredRef.current) return;
+    if (tap || moveSource || pendingRestoredRef.current) return; // not over a court that was tapped just now, nor during a move, which would cancel the moved booking: it waits
     if (!myClub?.id || !activeMember?.id) return;
     let raw: string | null = null;
     try {
@@ -582,7 +594,7 @@ export default function Bookings() {
   const [searchParams, setSearchParams] = useSearchParams();
   const visitorReturnHandledRef = useRef(false);
   useEffect(() => {
-    if (visitorReturnHandledRef.current) return;
+    if (tap || visitorReturnHandledRef.current) return;
     const ret = readReturnSession(searchParams, "/bookings");
     if (!ret || ret.gateway !== "stitch") return;
     visitorReturnHandledRef.current = true;
@@ -667,7 +679,10 @@ export default function Bookings() {
       setSavingPartner(false);
     }
   };
-  const [moveSource, setMoveSource] = useState<any | null>(null);
+  const location = useLocation();
+  const [moveSource, setMoveSource] = useState<any | null>(() => (tap ? null : (location.state as { move?: any } | null)?.move ?? null));
+  // Taken over once: a reload must not start the same move again.
+  useEffect(() => { if (!tap && (location.state as { move?: any } | null)?.move) navigate(location.pathname + location.search, { replace: true, state: null }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const queryClient = useQueryClient();
 
   const handleSyncGobook = async () => {
@@ -726,7 +741,7 @@ export default function Bookings() {
   // Keep the visible day in step with GoBook while API mode is on.
   const gobookSyncedDayRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!gobookApiMode || !myClub?.id) return;
+    if (tap || !gobookApiMode || !myClub?.id) return; // from Home the member goes on to the page itself, which does this
     const key = `${myClub.id}:${dateStr}`;
     if (gobookSyncedDayRef.current === key) return;
     gobookSyncedDayRef.current = key;
@@ -772,7 +787,7 @@ export default function Bookings() {
       }
       return null;
     },
-    refetchInterval: 60_000,
+    refetchInterval: every(60_000),
   });
   const hasGobookCreds = !!gobookCredInfo;
   const gobookCredsInvalid =
@@ -823,7 +838,7 @@ export default function Bookings() {
       return data || [];
     },
     enabled: !!user && !!myClub?.id,
-    refetchInterval: 30000,
+    refetchInterval: every(30000),
   });
   // Admin manual lights: the lights currently on for the booking that is open.
   const canSwitchLightsManually = !!(isMemberAdmin || isSuperAdmin) && lightsIntegrationEnabled;
@@ -841,7 +856,7 @@ export default function Bookings() {
       return (data as any[])?.[0] ?? null;
     },
     enabled: !!manualLightsBookingId,
-    refetchInterval: 30000,
+    refetchInterval: every(30000),
   });
   const { data: champsSaved = [], isFetched: champsFetched } = useQuery({
     queryKey: ["club-champs-bookings", dateStr, myClub?.id],
@@ -1155,7 +1170,7 @@ export default function Bookings() {
     enabled: !!user && !!bookingClubId,
     // A member approved while this page is open (e.g. a new family member)
     // must appear without a manual refresh.
-    refetchInterval: 60_000,
+    refetchInterval: every(60_000),
   });
 
   // "Book for another member": the server decides (club admins, committee, or the permission).
@@ -1270,6 +1285,10 @@ export default function Bookings() {
     }
     if (notOpenYet) {
       toast.error(notOpenYet);
+      return;
+    }
+    if (!canMoveTo(bookingDialog.time)) {
+      toast.error("The game you are moving has started. It can only go to another court in the same time.");
       return;
     }
     if (!hasPlayingMembership(activeMember) && !bookFor) {
@@ -2089,6 +2108,21 @@ export default function Bookings() {
     && !(bookingSlotInProgress && isGameOver(format(selectedDate, "yyyy-MM-dd"), booking))) : undefined;
   const bookingClash = clashing && `${bookFor ? `${bookFor.name} already plays` : "You already play"} on ${getCourtName(Number(clashing.booking.court_id))} at ${String(clashing.booking.start_time).slice(0, 5)}.`;
 
+  // A game that is on can only go on at another court, in the same time.
+  const movingNow = () => !!moveSource && hasStarted(moveSource);
+  const canMoveTo = (time: string) => !movingNow() || isSlotInProgress(format(selectedDate, "yyyy-MM-dd"), time, slotMinutes);
+  // While moving, the bar that says so and the row of that booking are in sight.
+  const moveId = moveSource && String((moveSource as any).id);
+  useEffect(() => {
+    if (tap || !memberPilot || !moveId || isLoading || !courts.length) return;
+    const row = gridLayout.rows.filter((time) => timeToMinutes(time) <= timeToMinutes(String((moveSource as any).start_time))).pop();
+    const bar = document.getElementById("moving-booking"), at = document.getElementById(`court-time-${row}`);
+    if (!bar || !at) return;
+    const bothFit = at.getBoundingClientRect().top - bar.getBoundingClientRect().top < window.innerHeight - 260;
+    (bothFit ? bar : at).scrollIntoView({ block: bothFit ? "start" : "center" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [moveId, isLoading, courts.length]);
+
   // A tap on the grid: a booking opens its details, a free time the booking form.
   const openSlot = (courtId: number, time: string, booking?: any) => {
     if (booking) {
@@ -2117,6 +2151,10 @@ export default function Bookings() {
       return;
     }
 
+    if (!canMoveTo(time)) {
+      toast.info("This game is on now. Choose another court in the same time.");
+      return;
+    }
     toast.dismiss("move-booking"); // it would cover the form's buttons
     // When in "move" mode, prefill duration from the source booking so we re-book the same length
     let prefillDuration = slotMinutes;
@@ -2126,7 +2164,7 @@ export default function Bookings() {
       if (s && e) {
         const [sh, sm] = s.split(":").map(Number);
         const [eh, em] = e.split(":").map(Number);
-        const mins = (eh * 60 + em) - (sh * 60 + sm);
+        const mins = (eh * 60 + em) - (movingNow() ? timeToMinutes(time) : sh * 60 + sm);
         if (mins > 0) prefillDuration = mins as any;
       }
     }
@@ -2148,25 +2186,33 @@ export default function Bookings() {
     });
   };
 
-  // Opened from a court on Home (`?date=…&court=…&time=…`): show that time's form or booking, once.
+  // A court tapped on Home, or a link to one (`?date=…&court=…&time=…`): show that time's form or booking, once.
   const linkOpenedRef = useRef(false);
   useEffect(() => {
     if (linkOpenedRef.current || !memberPilot || isLoading || rulesLoading || !champsFetched || !courts.length) return;
+    if (tap && !settingsFetched) return;
     linkOpenedRef.current = true;
-    const court = Number(searchParams.get("court")), time = searchParams.get("time");
+    const court = tap?.court ?? Number(searchParams.get("court")), time = tap?.time ?? searchParams.get("time");
     if (!court || !time) return;
-    const rest = new URLSearchParams(searchParams);
-    rest.delete("court"); rest.delete("time");
-    setSearchParams(rest, { replace: true });
+    if (tap) {
+      onOpened?.();
+      // The page itself has more to tell here than a window can.
+      if (dayFailed || isPendingApplicant || bookingProviderActive || externalSetupIncomplete) { navigate(`/bookings?date=${tap.date}&court=${court}&time=${time}`); return; }
+    } else {
+      const rest = new URLSearchParams(searchParams);
+      rest.delete("court"); rest.delete("time");
+      setSearchParams(rest, { replace: true });
+    }
     const start = timeToMinutes(time), on = courtDays.find((c) => c.courtId === court);
     const slot = on?.free.find((f) => f.start === start);
     if (slot && slot.end > minutesInto(selectedDate)) openSlot(court, slot.time);
     else {
       const block = on?.taken.find((t) => t.start <= start && t.end > start);
       if (block) openSlot(court, time, block.booking);
+      else if (tap) navigate(`/bookings?date=${tap.date}`);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [memberPilot, isLoading, rulesLoading, champsFetched, courts.length]);
+  }, [memberPilot, isLoading, rulesLoading, champsFetched, courts.length, settingsFetched]);
 
   const canGoOn = isMemberAdmin || isSuperAdmin || isWithinBookingWindow(addDays(selectedDate, 1), new Date(), bookingDaysAhead(rulesClub));
   const courtsDayProps = {
@@ -2258,6 +2304,8 @@ export default function Bookings() {
     const canEnd = (isBooker || isOpponent) && isGameOn(bd);
     return {
       isBooker, isOpponent, isGoBookBooking, isPast, canManageBooking, watch, canWatch, partner, canEnd,
+      // The new booking is made first, so a game that is on can only move where the club lets somebody have two courts at once.
+      canMove: isGoBookBooking || !hasStarted(bd) || !!(myClub as any)?.allow_simultaneous_court_bookings,
       mayChange: !isPast && !canEnd && (canManageBooking || isGoBookBooking), managesOthers: canManageOthers,
       canEnterResult: isPast && !bd.is_blocked && (isBooker || isOpponent || isMemberAdmin),
       canLinkChamp: !bd.is_champ && !String(bd.id || "").startsWith("champ-") && !isChampsReservation(bd) && myOpenChampMatches.length > 0,
@@ -2270,7 +2318,7 @@ export default function Bookings() {
   const { data: lateCancel, isLoading: lateCancelLoading, isError: lateCancelUnknown } = useQuery({
     queryKey: ["booking-late-cancel", lateCancelId],
     enabled: !!lateCancelId,
-    refetchInterval: 30_000,
+    refetchInterval: every(30_000),
     retry: 1,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("booking_peak_late_status", { _booking_id: lateCancelId! });
@@ -2318,9 +2366,11 @@ export default function Bookings() {
     });
   };
   const startMove = () => {
-    setMoveSource(bookingDetails);
+    // Choosing another time needs the whole day: from Home it goes on in Courts.
+    if (tap) navigate(`/bookings?date=${bookingDetails.date}`, { state: { move: bookingDetails } });
+    else setMoveSource(bookingDetails);
     setBookingDetails(null);
-    toast.info("Pick a new empty slot in the grid to move this booking to.", { id: "move-booking" });
+    if (!memberPilot) toast.info("Pick a new empty slot in the grid to move this booking to.", { id: "move-booking" }); // a member's page has the bar, and a message would lie over the times
   };
   const cancelHere = async () => {
     try {
@@ -2486,7 +2536,7 @@ export default function Bookings() {
             : "The lights are off. Switching them on charges your own member account.",
         } : undefined}
         result={details.canEnterResult ? enterResult : undefined} share={details.isBooker ? shareBooking : undefined}
-        move={mayChange && (!permission || permission.allowed) ? startMove : undefined}
+        move={mayChange && details.canMove && (!permission || permission.allowed) ? startMove : undefined}
         endGame={details.canEnd ? () => setEndingGame(String(bd.id)) : undefined}
         cannotCancel={mayChange && permission && !permission.canClearLocally ? permission.reason : noCancel}
         cancel={!mayChange || noCancel ? undefined
@@ -2506,7 +2556,8 @@ export default function Bookings() {
   })();
 
   return (
-    <div className={cn("bottom-nav-safe", memberPilot && "member-pilot-bookings")}>
+    <div className={tap ? "contents" : cn("bottom-nav-safe", memberPilot && "member-pilot-bookings")}>
+      {!tap && <>
       {memberPilot && <PageHeader title={myClub?.name || "SquashHub"} oneRow={isMobile ? "phone" : "top-bar"} titleAction={isPendingApplicant === false && <DashboardDeviceControls menu />} />}
       {memberPilot && (
         <MemberCourtsTop {...courtsDayProps} onDay={setSelectedDate} daysAhead={bookingDaysAhead(rulesClub)} canGoOn={canGoOn}
@@ -2773,7 +2824,7 @@ export default function Bookings() {
 
       {/* Move-booking banner */}
       {moveSource && (
-        <div className="px-4 mt-3">
+        <div id="moving-booking" className="px-4 mt-3 scroll-mt-24">
           <Card className="border-primary/50 bg-primary/10">
             <CardContent className="p-3 flex items-start gap-3">
               <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center shrink-0">
@@ -2781,7 +2832,7 @@ export default function Bookings() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold">
-                  Moving booking — pick a new empty slot below
+                  {movingNow() ? "Moving a game that is on: choose another court in the same time" : "Moving booking — pick a new empty slot below"}
                 </p>
                 <p className="text-[12px] text-muted-foreground mt-1 leading-relaxed">
                   {`From ${getCourtName((moveSource as any).court_id) || "court"} · ${String((moveSource as any).date)} ${String((moveSource as any).start_time || "").slice(0,5)}`}
@@ -2966,7 +3017,7 @@ export default function Bookings() {
           <Loader2 className="w-6 h-6 animate-spin text-primary" />
         </div>
       ) : memberPilot && dayFailed ? null : memberPilot ? (
-        <MemberCourtsGrid {...courtsDayProps} userId={user?.id} rows={gridLayout.rows} slotMinutes={slotMinutes} watches={slotWatches} describe={describeBooking} />
+        <MemberCourtsGrid {...courtsDayProps} courtDays={movingNow() ? courtDays.map((c) => ({ ...c, free: c.free.filter((f) => canMoveTo(f.time)) })) : courtDays} userId={user?.id} rows={gridLayout.rows} slotMinutes={slotMinutes} watches={slotWatches} describe={describeBooking} />
       ) : (
         <motion.div
           ref={rowsScrollRef}
@@ -3163,6 +3214,7 @@ export default function Bookings() {
           </div>
         </motion.div>
       )}
+      </>}
 
       {memberPilot && !endGame && memberDetails}
       {endGame}
@@ -3488,7 +3540,7 @@ export default function Bookings() {
                         <Mail className="w-3.5 h-3.5" /> Share
                       </Button>
                   )}
-                  {mayChange && (() => {
+                  {mayChange && details.canMove && (() => {
                     const bd: any = bookingDetails;
                     if (isGoBookBooking && !gobookRowPermission(bd).allowed) return null;
                     return (

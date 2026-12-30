@@ -928,6 +928,7 @@ body:has(.admin-contrast) [role="dialog"] {
 }
 .member-pilot-court.is-free > span { color: hsl(var(--member-pilot-ivory)); font-weight: 700; }
 .member-pilot-court.is-ended { opacity: .65; }
+.member-pilot-stage a[aria-busy=true] { opacity: .55; transition: opacity .15s ease .15s; }
 .member-pilot-court-art { display: block; width: 100%; height: auto; border-radius: 6px; transition: transform .15s ease; }
 .member-pilot-court:active .member-pilot-court-art { transform: scale(.97); }
 .member-pilot-court-art .court-roof { fill: hsl(150 8% 82%); }

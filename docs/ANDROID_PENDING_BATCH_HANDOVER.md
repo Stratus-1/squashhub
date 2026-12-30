@@ -51,3 +51,6 @@ Collect only; do not send separately. Web Settings pre-ticks sharing only for cu
 
 ## Held addition — 30 Dec: normal-slot selection for play-by block windows
 Web Stages & scheduling now chooses First slot / Last slot (included) from normal club court slots, showing each full range, instead of typed times. Last slot saves its end; the independent game interval remains. Embedded PWA inherits it. Existing saved off-grid values stay intact until an organiser changes them. No API/schema/native code changes. Sixteen focused tests and synthetic unsaved desktop/phone editor checks pass; live saving/physical Android untested, web not published. Collect only for the authorised consolidated batch.
+
+## Held addition — 30 Dec: per-block Book now / Remove
+Embedded organiser PWA now has per-block Book now (save setup first) and Remove (confirmed, persists grouped-stage removal and releases unused holds). Book targets only the block from the canonical shared grid, keeping other bookings. Remove protects player/started/shared independent reservations; failure keeps row for retry. No native/API changes; 24 web tests and intercepted desktop/phone removal pass. Real booking, physical Android and charges untested; web not published. Collect only.

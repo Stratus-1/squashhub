@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { PlayByCourtBlocks } from "@/components/smart-builder/PlayByCourtBlocks";
 import { bookableSlots, internalOverlaps } from "@/lib/smart-builder/stage-bookings";
@@ -41,6 +41,26 @@ it("retains existing off-grid windows on viewing rather than rescheduling them",
   render(<PlayByCourtBlocks blocks={[block]} onChange={change} deadline={stage.deadline} courts={[]} minutes={30} normalMinutes={60} normalSlots={courtSlots({ booking_slot_minutes: 60, booking_open_time: "18:00", booking_last_slot_time: "21:00" })} />);
   expect(screen.getByRole("combobox", { name: "Court block 1 last slot" })).toHaveValue("20:30");
   expect(change).not.toHaveBeenCalled(); cleanup();
+});
+it("Book now targets its own block and Remove waits for the saved release action", async () => {
+  const book = vi.fn().mockResolvedValue("Booked 2 court slots for this block."), remove = vi.fn().mockResolvedValue(undefined), change = vi.fn();
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  render(<PlayByCourtBlocks blocks={[block, { ...block, date: "2027-01-14" }]} onChange={change} deadline={stage.deadline} courts={[]} minutes={30} onBook={book} onRemove={remove} />);
+  fireEvent.click(screen.getByRole("button", { name: "Book now block 2" }));
+  await waitFor(() => expect(book).toHaveBeenCalledWith(1));
+  await screen.findByText("Booked 2 court slots for this block.");
+  fireEvent.click(screen.getByRole("button", { name: "Remove block 1" }));
+  await waitFor(() => expect(remove).toHaveBeenCalledWith(0));
+  expect(change).not.toHaveBeenCalled(); cleanup(); vi.restoreAllMocks();
+});
+it("failed release keeps the block available for retry", async () => {
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  const change = vi.fn();
+  render(<PlayByCourtBlocks blocks={[block]} onChange={change} deadline={stage.deadline} courts={[]} minutes={30} onRemove={vi.fn().mockRejectedValue(new Error("Could not release reservations"))} bookingDisabled onBook={vi.fn()} />);
+  expect(screen.getByRole("button", { name: "Book now block 1" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Remove block 1" }));
+  await screen.findByText("Could not release reservations"); expect(change).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Remove block 1" })).toBeEnabled(); cleanup(); vi.restoreAllMocks();
 });
 it("40-minute blocks ignore a club's normal hourly grid, retaining the unbookable remainder", () => {
   const slots = bookableSlots("p", [{ ...stage, courtBlockMinutes: 40 }]);

@@ -1,7 +1,8 @@
 import { canonicalJson, setupChangedElsewhere, STALE_SETUP_MESSAGE } from "@/lib/smart-builder/stale-setup";
-import { refreshedStages } from "@/lib/smart-builder/schedule-refresh";
+import { refreshedStages, removeCourtBlockFromStages } from "@/lib/smart-builder/schedule-refresh";
 import { PlayByCourtBlocks, type PlayByBlock } from "./PlayByCourtBlocks";
 import { courtSlots } from "@/lib/bookings/court-slots";
+import { bookableSlots, bookPlanSlots, slotsForPlayerBlock } from "@/lib/smart-builder/stage-bookings";
 import type { SquadRow } from "@/lib/juniors/squads";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
@@ -825,6 +826,36 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
   /** Last answers written to the tournament by an explicit save; drives the unsaved-changes indicator. */
   const [savedAnswersJson, setSavedAnswersJson] = useState<string | null>(null);
   const setupUnsaved = !!a.createdTournamentId && savedAnswersJson !== null && savedAnswersJson !== answersJson;
+  const [blockRevision, setBlockRevision] = useState(0);
+  const bookOneBlock = async (stageId: string, index: number) => {
+    if (!a.createdTournamentId || !a.planId || setupUnsaved) throw new Error("Save setup before booking this block.");
+    const cur = await loadLifecycle(a.createdTournamentId);
+    if (!cur || setupChangedElsewhere(cur.answers, serverBaselineRef.current)) throw new Error(STALE_SETUP_MESSAGE);
+    const stage = stages.find((s) => s.id === stageId), block = stage?.courtBlocks?.[index];
+    if (!block) throw new Error("This block is no longer available.");
+    const all = bookableSlots(a.planId, stages);
+    const result = await bookPlanSlots(clubId, a.planId, a.name?.trim() || "Club Championships", slotsForPlayerBlock(all, block), all);
+    setBlockRevision((v) => v + 1);
+    return `Booked ${result.booked} court slots for this block.${result.conflicts.length ? ` ${result.conflicts.length} slots could not be booked: ${result.conflicts.map((c) => c.reason).join("; ")}` : ""}`;
+  };
+  const removeOneBlock = async (stageId: string, index: number) => {
+    const localStage = stages.find((s) => s.id === stageId);
+    const block = localStage?.courtBlocks?.[index];
+    if (!block) return;
+    if (a.createdTournamentId) {
+      const cur = await loadLifecycle(a.createdTournamentId);
+      if (!cur || setupChangedElsewhere(cur.answers, serverBaselineRef.current)) throw new Error(STALE_SETUP_MESSAGE);
+      const saved = cur.answers as any;
+      // Index remains stable while editing this row; remove its saved window even
+      // if its local time/courts have just been changed and not yet saved.
+      const next = { ...saved, stages: removeCourtBlockFromStages(saved.stages ?? [], stageId, index) };
+      await saveLifecycle(a.createdTournamentId, { ...cur, answers: next });
+      serverBaselineRef.current = canonicalJson(next);
+      setSavedAnswersJson(JSON.stringify(next));
+    }
+    setA((prev) => ({ ...prev, stages: removeCourtBlockFromStages(refreshedStages(prev.stages ?? []), stageId, index) }));
+    setBlockRevision((v) => v + 1);
+  };
   useEffect(() => { if (savedAnswersJson === null && serverReady && a.createdTournamentId) setSavedAnswersJson(answersJson); }, [serverReady, a.createdTournamentId]); // eslint-disable-line react-hooks/exhaustive-deps
   /**
    * The ONE explicit save pipeline used by every save button (Stages & Scheduling, footer, Summary):
@@ -1324,6 +1355,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
       </div>
       {s.mode === "play_by" && <div className="max-w-[220px] space-y-1"><Label>Deadline</Label><Input type="date" aria-label="Play-by deadline" value={s.deadline} onChange={(e) => updStage(s.id, { deadline: e.target.value })} /></div>}
       {s.mode === "play_by" && !usesGoBook && <PlayByCourtBlocks blocks={s.courtBlocks} deadline={s.deadline} courts={clubCourts} minutes={s.courtBlockMinutes ?? slotCfg.step} normalMinutes={slotCfg.step} normalSlots={normalCourtSlots}
+        onBook={(i) => bookOneBlock(s.id, i)} onRemove={(i) => removeOneBlock(s.id, i)} bookingDisabled={!a.createdTournamentId || setupUnsaved || savingDraft || !serverReady}
         onMinutesChange={(courtBlockMinutes) => updStage(s.id, { courtBlockMinutes })}
         onChange={(courtBlocks) => updStage(s.id, { courtBlocks, courtBlockMinutes: s.courtBlockMinutes ?? slotCfg.step })} />}
       {s.mode === "scheduled" && <div className="space-y-2">
@@ -3018,7 +3050,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                </div>
               <ConflictPanel conflicts={conflicts} onResolve={(c, pick) => setA(resolveConflict(a, c, pick) as StepAnswers)} />
               {stages.length > 0 && <div className="space-y-1 border-t border-border pt-3"><div className="text-sm font-semibold">Stage-by-stage plan</div><StageTable stages={stages.filter((s) => s.phase !== "playoff" || playoff.choice === "playoffs")} unitName={stageUnit} when={stageWhen} /></div>}
-              {a.planId && <StageCourtBookings clubId={clubId} planId={a.planId} label={a.name?.trim() || "Club Championships"} stages={stages.map((x) => ({ ...x, name: `${x.name} (${stageUnit(x.unit)})` }))} courtName={(id) => clubCourts.find((c) => c.id === String(id))?.name ?? `Court ${id}`}
+              {a.planId && <StageCourtBookings key={blockRevision} clubId={clubId} planId={a.planId} label={a.name?.trim() || "Club Championships"} stages={stages.map((x) => ({ ...x, name: `${x.name} (${stageUnit(x.unit)})` }))} courtName={(id) => clubCourts.find((c) => c.id === String(id))?.name ?? `Court ${id}`}
                 disabled={stages.some((s) => s.mode === "play_by" && s.courtBlocks !== undefined) && (!a.createdTournamentId || setupUnsaved || stages.some((s) => s.mode === "play_by" && s.courtBlocks?.some((b) => !b.date || !b.from || !b.to || b.from >= b.to || !b.courtIds.length || !s.deadline || b.date > s.deadline)))} />}
             </>
           )}

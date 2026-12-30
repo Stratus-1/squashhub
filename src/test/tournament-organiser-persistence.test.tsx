@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, waitFor } from "@testing-library/react";
 import { saveLifecycle, loadLifecycle } from "@/lib/smart-builder/step-handover";
 import { TournamentOrganiserField } from "@/components/smart-builder/TournamentOrganiserField";
+import { bookableSlots } from "@/lib/smart-builder/stage-bookings";
 
 const state = vi.hoisted(() => ({ life: null as any, updates: [] as any[], bookings: [] as any[], bookingUpdates: [] as any[], linked: [] as any[], ids: [] as string[] }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (table: string) => {
@@ -37,6 +38,20 @@ describe("organiser persistence and permission separation", () => {
     await waitFor(() => expect(view.getByRole("combobox").textContent).toContain("Committee member"));
     expect(onChange).not.toHaveBeenCalled();
     expect(state.updates).toHaveLength(0);
+  });
+  it("removing a saved block releases only its unused slots and retains shared and player bookings", async () => {
+    const first = { date: "2099-01-12", from: "18:00", to: "20:00", courtIds: ["13"] };
+    const second = { ...first, date: "2099-01-14" };
+    const stage = { id: "r1", name: "Round 1", unit: "Mens A", mode: "play_by", date: "", from: "", to: "", courtIds: [], deadline: "2099-01-16", courtBlockMinutes: 30, courtBlocks: [first, second] };
+    const shared = { ...stage, id: "r2", unit: "Mens B", courtBlocks: [{ ...first, from: "19:00" }] };
+    state.life = { stage: "running", completed: [], answers: { planId: "p", stages: [stage, shared] } };
+    state.bookings = bookableSlots("p", [stage, shared]).map(s => ({ id: s.externalId, external_id: s.externalId, date: s.date, start_time: s.start, end_time: s.end, court_id: s.courtId, user_id: null, club_member_id: null }));
+    const player = state.bookings.find(r => r.start_time === "18:00:00");
+    state.linked = [{ booking_id: player.id }];
+    await saveLifecycle("champs", { ...state.life, answers: { planId: "p", stages: [{ ...stage, courtBlocks: [second] }, shared] } });
+    expect(state.ids).toEqual(["sbs:p:player-block:2099-01-12:13:18:30:00:30"]);
+    expect(state.bookingUpdates).toEqual([{ status: "cancelled" }]);
+    expect(state.life.answers.stages[0].courtBlocks).toEqual([second]);
   });
   it("reads the saved organiser back with the tournament answers without changing other lifecycle settings", async () => {
     const organiser = { memberId: "kaylee", name: "Kaylee Hunt" };

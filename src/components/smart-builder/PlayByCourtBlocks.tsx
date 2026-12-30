@@ -2,11 +2,22 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { courtSlots } from "@/lib/bookings/court-slots";
+import { useState } from "react";
 export type PlayByBlock = { date: string; from: string; to: string; courtIds: string[] };
-export function PlayByCourtBlocks({ blocks, onChange, deadline, courts, minutes, normalMinutes = 60, normalSlots = courtSlots({ booking_slot_minutes: normalMinutes }), onMinutesChange, disabled }: {
+export function PlayByCourtBlocks({ blocks, onChange, deadline, courts, minutes, normalMinutes = 60, normalSlots = courtSlots({ booking_slot_minutes: normalMinutes }), onMinutesChange, disabled, onBook, onRemove, bookingDisabled = false }: {
   blocks?: PlayByBlock[]; onChange: (blocks: PlayByBlock[] | undefined) => void; deadline: string;
   courts: { id: string; name: string }[]; minutes: number; normalMinutes?: number; normalSlots?: ReturnType<typeof courtSlots>; onMinutesChange?: (minutes: number) => void; disabled?: boolean;
+  onBook?: (index: number) => Promise<string>; onRemove?: (index: number) => Promise<void>; bookingDisabled?: boolean;
 }) {
+  const [busy, setBusy] = useState<number | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const act = async (i: number, action: () => Promise<string | void>) => {
+    if (busy !== null) return;
+    setBusy(i); setNote(null);
+    try { const result = await action(); if (result) setNote(result); }
+    catch (e) { setNote((e as Error).message || "Could not update this block. Please try again."); }
+    finally { setBusy(null); }
+  };
   return <div className="space-y-2 rounded border border-border p-3" data-testid="play-by-court-blocks">
     <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={blocks !== undefined} disabled={disabled} onChange={(e) => onChange(e.target.checked ? [{ date: "", from: "", to: "", courtIds: [] }] : undefined)} />Reserve courts for players</label>
     <p className="text-xs text-muted-foreground">Optional tournament-only court blocks. Players choose their own match time before the deadline; the draw is not given a court or time.</p>
@@ -15,7 +26,7 @@ export function PlayByCourtBlocks({ blocks, onChange, deadline, courts, minutes,
         <option value={normalMinutes}>Normal court slot — {normalMinutes} minutes</option>
         {[15,20,30,35,40,45,60,90].filter((n) => n !== normalMinutes).map((n) => <option key={n} value={n}>{n} minutes</option>)}
       </select><span className="text-xs text-muted-foreground">Minutes per booking inside these blocks only; ordinary court slots stay unchanged.</span></Label>
-      <p className="text-xs text-muted-foreground">Save setup, then press Book courts now below. Available bookings use this block’s {minutes} minute interval; booking one match leaves the other slots available. A shorter remainder at the end stays reserved, but cannot be booked as a full game.</p>
+      <p className="text-xs text-muted-foreground">Save setup, then press Book now beside each block. Available bookings use this block’s {minutes} minute interval; booking one match leaves the other slots available. Remove releases unused reservations, not players’ booked matches.</p>
       {blocks.map((block, i) => {
         const update = (patch: Partial<PlayByBlock>) => onChange(blocks.map((b, j) => i === j ? { ...b, ...patch } : b));
         return <div key={i} className="space-y-2 rounded border border-border p-2">
@@ -31,7 +42,8 @@ export function PlayByCourtBlocks({ blocks, onChange, deadline, courts, minutes,
               {block.to && !normalSlots.some((s) => s.end === block.to && (!block.from || s.start >= block.from)) && <option value={block.to}>Saved end — {block.to}</option>}
               {normalSlots.filter((s) => !block.from || s.start >= block.from).map((s) => <option key={s.end} value={s.end}>{s.start}–{s.end}</option>)}
             </select></Label>
-            <Button size="sm" variant="outline" onClick={() => { if (window.confirm(`Remove court block${block.date ? ` on ${block.date}` : ""}?`)) onChange(blocks.filter((_, j) => j !== i)); }}>Remove block {i + 1}</Button>
+            {onBook && <Button size="sm" aria-label={`Book now block ${i + 1}`} disabled={disabled || bookingDisabled || busy !== null || !block.date || !block.from || !block.to || block.from >= block.to || !block.courtIds.length || !deadline || block.date > deadline} onClick={() => void act(i, () => onBook(i))}>{busy === i ? "Updating…" : "Book now"}</Button>}
+            <Button size="sm" variant="outline" disabled={disabled || busy !== null} onClick={() => { if (window.confirm(`Remove court block${block.date ? ` on ${block.date}` : ""} and release its unused reservations? Players’ booked matches will stay.`)) { if (onRemove) void act(i, () => onRemove(i)); else onChange(blocks.filter((_, j) => j !== i)); } }}>Remove block {i + 1}</Button>
           </div>
           <p className="text-xs text-muted-foreground">Choose the first and last normal court slots. The whole last slot is included; match bookings inside use the interval chosen above.</p>
           <div className="flex flex-wrap gap-1">{courts.map((court) => <Button key={court.id} type="button" size="sm" variant={block.courtIds.includes(court.id) ? "default" : "outline"} aria-pressed={block.courtIds.includes(court.id)} onClick={() => update({ courtIds: block.courtIds.includes(court.id) ? block.courtIds.filter((id) => id !== court.id) : [...block.courtIds, court.id] })}>{court.name}</Button>)}</div>
@@ -39,6 +51,7 @@ export function PlayByCourtBlocks({ blocks, onChange, deadline, courts, minutes,
         </div>;
       })}
       <Button size="sm" variant="outline" onClick={() => onChange([...blocks, { date: "", from: "", to: "", courtIds: [] }])}>Add court block</Button>
+      {note && <p className="text-xs" role="status">{note}</p>}
     </>}
   </div>;
 }

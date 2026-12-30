@@ -89,8 +89,8 @@ export async function findConflicts(clubId: string, slots: StageSlot[]): Promise
 }
 
 /** Books free slots, skips conflicts, removes this plan's reservations no longer in the schedule. */
-export async function bookPlanSlots(clubId: string, planId: string, label: string, slots: StageSlot[]) {
-  const stale = await retirePlanReservations(clubId, planId, slots);
+export async function bookPlanSlots(clubId: string, planId: string, label: string, slots: StageSlot[], keepSlots = slots) {
+  const stale = await retirePlanReservations(clubId, planId, keepSlots);
   const conflicts = await findConflicts(clubId, slots);
   const blocked = new Set(conflicts.map((c) => c.externalId));
   const free = slots.filter((s) => !blocked.has(s.externalId));
@@ -106,6 +106,11 @@ export async function bookPlanSlots(clubId: string, planId: string, label: strin
     if (error) conflicts.push({ ...s, reason: error.message }); else booked++;
   }
   return { booked, conflicts, removed: stale };
+}
+
+/** Select from the canonical shared grid, never rebuild a competing grid for one block. */
+export function slotsForPlayerBlock(slots: StageSlot[], block: { date: string; from: string; to: string; courtIds: string[] }) {
+  return slots.filter((s) => s.playerBlock && s.date === block.date && block.courtIds.includes(String(s.courtId)) && s.start < hhmmss(block.to) && s.end > hhmmss(block.from));
 }
 
 export async function retirePlanReservations(clubId: string, planId: string, slots: StageSlot[]) {

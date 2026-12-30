@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { refreshedStages, obsoleteReservationIds } from "@/lib/smart-builder/schedule-refresh";
+import { refreshedStages, obsoleteReservationIds, removeCourtBlockFromStages } from "@/lib/smart-builder/schedule-refresh";
 import { bookableSlots } from "@/lib/smart-builder/stage-bookings";
 import { drawPlanOf } from "@/lib/smart-builder/step-draw";
 
 const block = { id: "old", name: "Rounds", phase: "main", unit: "Mens A", mode: "scheduled", date: "2027-01-12", from: "18:00", to: "20:30", courtIds: ["13"], extraDays: [{ date: "2027-01-14", from: "18:00", to: "20:30", courtIds: ["13"] }] };
 describe("schedule refresh", () => {
+  it("removing a grouped main-round block removes every displayed category copy, not other rounds", () => {
+    const blocks = [{ date: "2099-01-12" }, { date: "2099-01-14" }];
+    const stages = [{ id: "a", name: "Round 1", courtBlocks: blocks }, { id: "b", name: "Round 1", courtBlocks: blocks }, { id: "r2", name: "Round 2", courtBlocks: blocks }, { id: "po", name: "Round 1", phase: "playoff", courtBlocks: blocks }];
+    const next = removeCourtBlockFromStages(stages, "a", 0);
+    expect(next.map(s => s.courtBlocks)).toEqual([[blocks[1]], [blocks[1]], blocks, blocks]);
+  });
   it("play-by rounds supersede the old timed block only in their own category", () => {
     const rounds = [1, 2, 3].map((n) => ({ ...block, id: `r${n}`, name: `Round ${n}`, mode: "play_by", deadline: `2027-01-${n + 15}` }));
     const other = { ...block, id: "other", unit: "Beginners" };

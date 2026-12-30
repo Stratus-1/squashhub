@@ -12303,6 +12303,50 @@ export type Database = {
           },
         ]
       }
+      court_qr_booking_graces: {
+        Row: {
+          booking_id: string
+          club_id: string
+          member_id: string
+          used_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          booking_id: string
+          club_id: string
+          member_id: string
+          used_at?: string
+        }
+        Update: {
+          booking_id?: string
+          club_id?: string
+          member_id?: string
+          used_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "court_qr_booking_graces_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: true
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "court_qr_booking_graces_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "court_qr_booking_graces_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: true
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       court_qr_booking_sessions: {
         Row: {
           club_id: string

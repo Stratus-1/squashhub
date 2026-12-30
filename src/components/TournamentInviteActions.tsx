@@ -4,6 +4,8 @@ import { entryDueCents, ownEvents, feeBreakdownLabel } from "@/lib/tournaments/e
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TournamentInviteRegisterDialog } from "@/components/tournaments/TournamentInviteRegisterDialog";
 import { entryHasDoubles } from "@/lib/tournaments/doubles";
+import { shortDate } from "@/lib/account-due";
+import { isSupportedGateway } from "@/lib/club-payments";
 import { inviteePath, withdrawalInfo, type InvitePayload } from "@/lib/tournaments/invite-link";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -33,7 +35,6 @@ type Props = {
   champId?: string;
   registrationId?: string;
   champ?: any;
-  compact?: boolean;
   className?: string;
   onResolved?: () => void;
 };
@@ -49,7 +50,7 @@ export function isTournamentInviteNotification(notification?: { type?: string | 
   return notification?.type === "tournament_invite" || notification?.type === "tournament_partner_invite";
 }
 
-export function TournamentInviteActions({ notification, champId, registrationId, champ: champProp, compact, className, onResolved }: Props) {
+export function TournamentInviteActions({ notification, champId, registrationId, champ: champProp, className, onResolved }: Props) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -152,6 +153,7 @@ export function TournamentInviteActions({ notification, champId, registrationId,
   const paymentMethods = (champ?.payment_methods || []) as string[];
   const acceptsCard = paymentMethods.includes("card");
   const acceptsEft = paymentMethods.includes("eft");
+  const payWays = [acceptsCard && isSupportedGateway(clubInfo?.payment_gateway) && "card", acceptsEft && "EFT"].filter(Boolean).join(" or ");
   const yocoReady = acceptsCard && clubInfo?.payment_gateway === "yoco";
   // A fee charged to the member account (or otherwise settled) counts as entered,
   // even if the row's status still says pending_payment.
@@ -356,7 +358,7 @@ export function TournamentInviteActions({ notification, champId, registrationId,
     const scheduleRows = selfScheduled
       ? [
           "Players arrange their own games — no fixed court times",
-          ...deadlines.map((d) => `${d.label} to be played by ${d.date}`),
+          ...deadlines.map((d) => `${d.label} to be played by ${shortDate(d.date)}`),
         ]
       : [
           `${(champ.play_days as number[] | undefined)?.map((d) => DAY_NAMES[d]).join(", ") || "Tournament days"} · ${String(champ.start_time || "").slice(0, 5)} – ${String(champ.end_time || "").slice(0, 5)}`,
@@ -364,13 +366,13 @@ export function TournamentInviteActions({ notification, champId, registrationId,
     const useTotal = entrySummary.totalDueCents != null && entrySummary.eventLabels.length > 0;
     return [
       entrySummary.eventLabels.length ? entrySummary.eventLabels.join(" · ") : `${GENDER_LABELS[champ.gender] || champ.gender} ${champ.match_type === "doubles" ? "Doubles" : "Singles"}`,
-      `${champ.start_date} to ${champ.end_date}`,
+      champ.end_date && champ.end_date !== champ.start_date ? `${shortDate(champ.start_date)} to ${shortDate(champ.end_date)}` : shortDate(champ.start_date),
       ...scheduleRows,
       paymentRequired
-        ? `${useTotal ? `Total due: ${formatMoney(entrySummary.totalDueCents!)}` : `${feeBreakdownLabel(eventFeeCents, feeEvents, formatMoney, feeTiers)} entry fee`}${acceptsEft ? " · EFT accepted" : ""}`
+        ? `${useTotal ? `Total due: ${formatMoney(entrySummary.totalDueCents!)}` : `${feeBreakdownLabel(eventFeeCents, feeEvents, formatMoney, feeTiers)} entry fee`}${payWays ? ` · by ${payWays}` : ""}`
         : "No entry fee",
     ].filter(Boolean);
-  }, [acceptsEft, champ, entryFeeCents, eventFeeCents, feeEvents, feeTiers, paymentRequired, entrySummary.eventLabels.join("|"), entrySummary.totalDueCents]);
+  }, [payWays, champ, entryFeeCents, eventFeeCents, feeEvents, feeTiers, paymentRequired, entrySummary.eventLabels.join("|"), entrySummary.totalDueCents]);
 
 
   if (champLoading || regLoading) {
@@ -391,12 +393,12 @@ export function TournamentInviteActions({ notification, champId, registrationId,
             <Trophy className="w-4 h-4" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold truncate">{champ.name}</p>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-base font-semibold break-words">{champ.name}</p>
+            <p className="text-sm text-muted-foreground">
               You're not registered yet. Open the tournament to register{paymentRequired ? ` (${formatMoney(entryFeeCents)} entry)` : ""}.
             </p>
-            <Button size="sm" className="h-8 text-xs mt-3 w-full" onClick={openTournament}>
-              Register / View Tournament <ArrowRight className="w-3 h-3 ml-1" />
+            <Button className="h-auto min-h-12 whitespace-normal text-base font-semibold mt-3 w-full" onClick={openTournament}>
+              Register / View Tournament <ArrowRight className="w-4 h-4 ml-1" />
             </Button>
           </div>
         </div>
@@ -417,21 +419,21 @@ export function TournamentInviteActions({ notification, champId, registrationId,
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-sm font-semibold truncate">{champ.name}</p>
-              <p className="text-[11px] text-muted-foreground">{isPartnerInvite ? "Doubles partner invite" : "Tournament invitation"}</p>
+              <p className="text-base font-semibold break-words">{champ.name}</p>
+              <p className="text-sm text-muted-foreground">{isPartnerInvite ? "Doubles partner invite" : "Tournament invitation"}</p>
               {sharedLogin && playerName && (
-                <p className="text-xs font-semibold text-foreground mt-0.5">For {playerName}</p>
+                <p className="text-sm font-semibold text-foreground mt-0.5">For {playerName}</p>
               )}
             </div>
-            <Badge variant={isAccepted ? "default" : isDeclined ? "secondary" : "outline"} className="text-[10px] shrink-0">
+            <Badge variant={isAccepted ? "default" : isDeclined ? "secondary" : "outline"} className="text-xs shrink-0">
               {isDeclined ? "Declined" : isAccepted ? (status === "pending_eft" ? "EFT pending" : "Accepted") : paymentRequired ? "Payment due" : "Awaiting reply"}
             </Badge>
           </div>
 
-          <div className={cn("grid gap-1 mt-2", compact ? "text-[11px]" : "text-xs")}>
+          <div className="grid gap-1 mt-2 text-sm">
             {detailRows.map((row) => (
               <div key={row} className="flex items-center gap-1.5 text-muted-foreground">
-                <CalendarClock className="w-3 h-3 shrink-0" />
+                <CalendarClock className="w-4 h-4 shrink-0" />
                 <span>{row}</span>
               </div>
             ))}
@@ -442,48 +444,46 @@ export function TournamentInviteActions({ notification, champId, registrationId,
             return (
             <>
               {doublesPickPartner && (
-                <p className="text-[11px] text-muted-foreground mt-2">
+                <p className="text-sm text-muted-foreground mt-2">
                   This is a doubles tournament — you'll confirm your attendance <span className="font-medium text-foreground">and select your partner</span> (if you've agreed with someone already) in the next step.
                 </p>
               )}
               {confirmDecline ? (
                 // Declining is never one tap — a mis-tap must not remove someone.
-                <div className="mt-3 space-y-2 rounded-md border border-destructive/40 bg-destructive/5 p-2.5">
-                  <p className="text-[11px]">
+                <div className="mt-3 space-y-2 rounded-lg border border-destructive/40 bg-destructive/5 p-2.5">
+                  <p className="text-sm">
                     Are you sure you don't want to play in {champ?.name || "this tournament"}? The organiser
                     will be told you are not entering.
                   </p>
                   <div className="flex gap-2">
-                    <Button size="sm" variant="outline" className="h-8 text-xs flex-1" disabled={respond.isPending} onClick={() => setConfirmDecline(false)}>
+                    <Button variant="outline" className="h-auto min-h-12 whitespace-normal text-base font-semibold flex-1" disabled={respond.isPending} onClick={() => setConfirmDecline(false)}>
                       No, go back
                     </Button>
                     <Button
-                      size="sm"
-                      variant="destructive"
-                      className="h-8 text-xs flex-1"
+                        variant="destructive"
+                      className="h-auto min-h-12 whitespace-normal text-base font-semibold flex-1"
                       disabled={respond.isPending}
                       onClick={() => {
                         setConfirmDecline(false);
                         respond.mutate(false);
                       }}
                     >
-                      {respond.isPending ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : "Yes, I'm not playing"}
+                      {respond.isPending ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : "Yes, I'm not playing"}
                     </Button>
                   </div>
                 </div>
               ) : (
                 <div className="flex flex-col sm:flex-row gap-2 mt-3">
                   <Button
-                    size="sm"
-                    className="h-8 text-xs flex-1"
+                    className="h-auto min-h-12 whitespace-normal text-base font-semibold flex-1"
                     disabled={respond.isPending}
                     onClick={() => (isPartnerInvite ? respond.mutate(true) : openEntry())}
                   >
-                    {respond.isPending ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : paymentRequired ? <CreditCard className="w-3 h-3 mr-1" /> : <CheckCircle className="w-3 h-3 mr-1" />}
+                    {respond.isPending ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : paymentRequired ? <CreditCard className="w-4 h-4 mr-1" /> : <CheckCircle className="w-4 h-4 mr-1" />}
                     {isPartnerInvite ? "Accept Partner" : doublesPickPartner ? (paymentRequired ? `Confirm & select partner · ${formatMoney(entryFeeCents)}` : "Confirm attendance & select partner") : paymentRequired ? `Register to accept · ${formatMoney(entryFeeCents)}` : "Register to accept"}
                   </Button>
-                  <Button size="sm" variant="outline" className="h-8 text-xs flex-1" disabled={respond.isPending} onClick={() => setConfirmDecline(true)}>
-                    <XCircle className="w-3 h-3 mr-1" /> Decline
+                  <Button variant="outline" className="h-auto min-h-12 whitespace-normal text-base font-semibold flex-1" disabled={respond.isPending} onClick={() => setConfirmDecline(true)}>
+                    <XCircle className="w-4 h-4 mr-1" /> Decline
                   </Button>
                 </div>
               )}
@@ -493,13 +493,13 @@ export function TournamentInviteActions({ notification, champId, registrationId,
 
           {/* Accepted but still owing / still needs a partner — reopen the sheet */}
           {isAccepted && !isPartnerInvite && (status === "pending_payment" || status === "pending_eft" || (champDoubles && champ?.partner_mode === "players" && !registration?.partner_member_id)) && (
-            <div className="mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5 space-y-2">
-              <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
+            <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 space-y-2">
+              <p className="text-sm font-medium text-amber-700 dark:text-amber-400">
                 {status === "pending_payment" || status === "pending_eft"
                   ? "Accepted — not entered yet. Pay your entry fee to confirm your place."
                   : "You're in — one more step: select your doubles partner. If you've agreed with someone, pick them now; otherwise come back and do it any time before the draw."}
               </p>
-              <Button size="sm" className="h-8 text-xs w-full" onClick={openEntry}>
+              <Button className="h-auto min-h-12 whitespace-normal text-base font-semibold w-full" onClick={openEntry}>
                 {champDoubles && champ?.partner_mode === "players" ? (status === "pending_payment" || status === "pending_eft" ? "Select partner & pay" : "Select my doubles partner") : (status === "pending_payment" || status === "pending_eft" ? "Pay entry fee / upload proof" : "Select my doubles partner")}
               </Button>
             </div>
@@ -507,7 +507,7 @@ export function TournamentInviteActions({ notification, champId, registrationId,
 
           {isAccepted && !isDeclined && !isPartnerInvite && (
             <TournamentWithdrawalAction champId={champ.id} champName={champ.name} registration={registration}
-              doubles={champDoubles} entryFeeCents={eventFeeCents} onResolved={onResolved} />
+              doubles={champDoubles} entryFeeCents={eventFeeCents} onResolved={onResolved} className="mt-3 w-full" />
           )}
 
           {!isPartnerInvite && (
@@ -531,9 +531,10 @@ export function TournamentInviteActions({ notification, champId, registrationId,
     </Card>
   );
 }
+
 /** One protected withdrawal control for both Home layouts and invitation cards. */
-export function TournamentWithdrawalAction({ champId, champName, registration: suppliedRegistration, doubles = false, entryFeeCents = 0, onResolved }: {
-  champId: string; champName: string; registration?: any; doubles?: boolean; entryFeeCents?: number; onResolved?: () => void;
+export function TournamentWithdrawalAction({ champId, champName, registration: suppliedRegistration, doubles = false, entryFeeCents = 0, onResolved, className }: {
+  champId: string; champName: string; registration?: any; doubles?: boolean; entryFeeCents?: number; onResolved?: () => void; className?: string;
 }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -600,40 +601,40 @@ export function TournamentWithdrawalAction({ champId, champName, registration: s
   });
 
   if (!canWithdraw) return null;
+  if (!confirmWithdraw) {
+    return (
+      <button type="button" className={cn("member-pilot-small-button", className)} onClick={() => {
+        // If the server requires an identity check, use the existing
+        // invite page's verification fields rather than bypassing it.
+        if (withdrawalPayload?.verification_kind && withdrawalPayload.verification_kind !== "none") {
+          onResolved?.();
+          navigate(inviteePath(String(registration.invite_token)));
+        } else {
+          setConfirmWithdraw(true);
+        }
+      }}>
+        Withdraw
+      </button>
+    );
+  }
   return (
-
-            <div className="mt-3">
-              {confirmWithdraw ? (
-                <div className="space-y-2 rounded-md border border-destructive/40 bg-destructive/5 p-2.5">
-                  <p className="text-xs">
-                    Pull out of {champName}? You'll be taken out of the draw.
-                    {doubles || registration?.partner_member_id ? " Your partner will be told." : ""}
-                    {Math.max(entryFeeCents, withdrawalPayload?.entry_fee_cents || 0) > 0 ? " Any entry fee already paid is not refunded." : ""}
-                  </p>
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="outline" className="h-8 text-xs flex-1" disabled={withdrawEntry.isPending} onClick={() => setConfirmWithdraw(false)}>
-                      Keep my entry
-                    </Button>
-                    <Button size="sm" variant="destructive" className="h-8 text-xs flex-1" disabled={withdrawEntry.isPending} onClick={() => withdrawEntry.mutate()}>
-                      {withdrawEntry.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : "Yes, withdraw"}
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <Button size="sm" variant="outline" className="h-8 text-xs w-full" onClick={() => {
-                  // If the server requires an identity check, use the existing
-                  // invite page's verification fields rather than bypassing it.
-                  if (withdrawalPayload?.verification_kind && withdrawalPayload.verification_kind !== "none") {
-                    onResolved?.();
-                    navigate(inviteePath(String(registration.invite_token)));
-                  } else {
-                    setConfirmWithdraw(true);
-                  }
-                }}>
-                  <XCircle className="w-3 h-3 mr-1" /> Withdraw
-                </Button>
-              )}
-            </div>
-
+    <div className={cn("col-span-full space-y-3", className)}>
+      <p>
+        <strong className="block font-semibold">Withdraw from {champName}?</strong>
+        <span>
+          You'll be taken out of the draw.
+          {doubles || registration?.partner_member_id ? " Your partner will be told." : ""}
+          {Math.max(entryFeeCents, withdrawalPayload?.entry_fee_cents || 0) > 0 ? " Any entry fee already paid is not refunded." : ""}
+        </span>
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="outline" className="h-12 text-base font-semibold" autoFocus disabled={withdrawEntry.isPending} onClick={() => setConfirmWithdraw(false)}>
+          Keep my entry
+        </Button>
+        <Button variant="destructive" className="h-12 text-base font-semibold" disabled={withdrawEntry.isPending} onClick={() => withdrawEntry.mutate()}>
+          {withdrawEntry.isPending ? <Loader2 className="w-4 h-4 animate-spin" aria-label="Withdrawing" /> : "Yes, withdraw"}
+        </Button>
+      </div>
+    </div>
   );
 }

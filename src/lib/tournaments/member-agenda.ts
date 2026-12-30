@@ -1,6 +1,8 @@
+import type { TournamentInvite } from "@/lib/member-invites";
 import { homeHorizon, type MemberAgendaItem } from "@/lib/member-pilot";
 import type { ReminderMatch } from "./booking-reminder";
 import { eliminatedSide } from "./elimination";
+import { entryHasDoubles } from "./doubles";
 import { classifyEntrant, type EntrantRowLike } from "./entrant-status";
 import { mySide, type FixtureLike } from "./my-fixtures";
 import { isMatchTerminal, isParticipant, isUnscheduled } from "./self-schedule";
@@ -77,6 +79,39 @@ export function tournamentAgenda({ matches, entered, info, memberId, today }: {
   });
 
   return { rows: [...games, ...lines], shown };
+}
+
+/** Accepted, but not finished: `todo` is what the member still has to do, if we know it. `action` is the word on its button. */
+export type UnfinishedEntry = { id: string; champId: string; name: string; start: string | null; todo?: string; action: string };
+
+/** The invitations this member accepted and that still ask for something. */
+export function unfinishedEntries(invites: (TournamentInvite & { partner_member_id?: string | null; division_choices?: number[] | null; division_partners?: unknown })[]): UnfinishedEntry[] {
+  return invites.filter((entry) => entry.confirmed_at).map((entry) => {
+    const { champ } = entry;
+    const unpaid = entry.status === "pending_payment"; // the window has its Pay button for this status only
+    // Entered for singles only, in a tournament that has doubles too, needs no partner.
+    const types = champ?.league_match_types as Record<string, string> | null | undefined, entered = entry.division_choices?.length && types ? entry.division_choices.map((group) => types[String(group)]) : types;
+    const alone = !entry.partner_member_id && !Object.keys(entry.division_partners || {}).length && champ?.partner_mode === "players" && entryHasDoubles(champ.match_type, entered);
+    return {
+      id: entry.id, champId: entry.champ_id, name: champ?.name || "Tournament", start: champ?.start_date || null,
+      ...(unpaid ? { todo: "Entry fee not paid", action: "Pay" } : alone ? { todo: "Choose your partner", action: "Partner" } : { action: "Open" }),
+    };
+  });
+}
+
+/** Coming up for you with these entries in it: the line the tournament has already, or else one of its own, so that a fee is never hidden. */
+export function withUnfinished(rows: MemberAgendaItem[], entries: UnfinishedEntry[], today: string): (MemberAgendaItem & { entry?: UnfinishedEntry })[] {
+  const id = (entry: UnfinishedEntry) => `entered-${entry.champId}`;
+  return [
+    ...rows.map((row) => {
+      const entry = entries.find((one) => id(one) === row.id);
+      return entry ? { ...row, answer: entry.todo || row.answer, entry } : row;
+    }),
+    ...entries.filter((entry) => !rows.some((row) => row.id === id(entry))).map((entry) => {
+      const ahead = !!entry.start && entry.start >= today;
+      return { id: id(entry), date: ahead ? entry.start! : today, title: entry.name, subtitle: ahead ? "Starts this day" : entry.start ? "Has started" : "No date yet", answer: entry.todo || "You’ve entered", to: `/club-champs/${entry.champId}`, entry };
+    }),
+  ];
 }
 
 /** The court of one of these games. */

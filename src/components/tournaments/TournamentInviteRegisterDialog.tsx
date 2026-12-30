@@ -1,5 +1,6 @@
 import { useChampEntrySummary } from "@/hooks/use-champ-entry-summary";
 import { PlayerUnavailabilityCard } from "@/components/tournaments/PlayerUnavailabilityCard";
+import { shortDate } from "@/lib/account-due";
 import { entryDueCents, ownEvents, feeBreakdownLabel } from "@/lib/tournaments/entry-fee";
 import { useChampFeeTiers } from "@/hooks/use-champ-fee-tiers";
 import { useTournamentEntrySafeguards } from "@/hooks/use-tournament-entry-safeguards";
@@ -312,7 +313,7 @@ export function TournamentInviteRegisterDialog({
         purpose: "tournament",
         champ_registration_id: registration.id,
         description: `${champ.name} entry fee`,
-        returnPath: `${window.location.pathname}?ctx=tournament`,
+        returnPath: `${window.location.pathname}?ctx=tournament&yoco_registration=${registration.id}`, // read back for every gateway: which entry was paid
       });
       if (paymentGateway === "stitch" && (res as any)?.keptOpen && (res as any)?.session_id) {
         toast.info("Complete the payment in the Stitch tab — this page will update automatically.");
@@ -395,7 +396,7 @@ export function TournamentInviteRegisterDialog({
   const selfScheduled = String((champ as any).scheduling_mode || "") === "self";
   const detailRows = [
     entrySummary.eventLabels.length ? entrySummary.eventLabels.join(" · ") : `${GENDER_LABELS[champ.gender] || champ.gender} ${isDoubles ? "Doubles" : "Singles"}`,
-    `${champ.start_date} to ${champ.end_date}`,
+    champ.end_date && champ.end_date !== champ.start_date ? `${shortDate(champ.start_date)} to ${shortDate(champ.end_date)}` : shortDate(champ.start_date),
     selfScheduled
       ? "Players arrange their own games — no fixed court times"
       : `${(champ.play_days as number[] | undefined)?.map((d) => DAY_NAMES[d]).join(", ") || "Tournament days"} · ${String(champ.start_time || "").slice(0, 5)} – ${String(champ.end_time || "").slice(0, 5)}`,
@@ -411,7 +412,7 @@ export function TournamentInviteRegisterDialog({
           <DialogTitle className="text-base">{champ.name}</DialogTitle>
           <DialogDescription className="text-xs">
             {(registration as any)?.player?.name ? <span className="block font-semibold text-foreground">For {(registration as any).player.name}</span> : null}
-            {paymentRequired ? "Register and pay to accept this invitation." : "Accept this invitation to play."}
+            {accepted ? (feeOutstanding ? "Pay your entry fee to confirm your place." : "Your entry") : paymentRequired ? "Register and pay to accept this invitation." : "Accept this invitation to play."}
           </DialogDescription>
         </DialogHeader>
 
@@ -534,8 +535,7 @@ export function TournamentInviteRegisterDialog({
           ) : (
             <div className="flex items-center gap-2 text-xs text-primary">
               <Check className="w-3 h-3" />
-              <span>{paymentRequired ? (settled ? "Registered and paid" : "Registered — payment outstanding") : "You're in"}</span>
-              <Badge variant="outline" className="text-[10px] ml-auto">{status || "confirmed"}</Badge>
+              <span>{!paymentRequired ? "You're in" : status === "waived" ? "Registered — no entry fee to pay" : settled ? "Registered and paid" : status === "pending_eft" ? "Registered — waiting for your EFT" : "Registered — payment outstanding"}</span>
             </div>
           )}
 

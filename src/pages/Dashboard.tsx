@@ -763,7 +763,6 @@ export default function Dashboard() {
             )}
             <LinkExistingMembershipCard />
             {familySwitcher}
-            <DashboardTournamentInvitesCard acceptedOnly />
             {!isPendingApplicant && !isViewingAs && <BirthDatePromptCard clubMemberId={myMemberId} />}
             <DashboardRouterCard />
             {myClubMember?.id && <LeagueStatusLine clubMemberId={myClubMember.id} />}

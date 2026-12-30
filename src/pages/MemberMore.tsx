@@ -25,18 +25,18 @@ export default function MemberMore() {
   const play = [
     flags.hasLeagues && { to: "/league-games", label: "Leagues", detail: "Fixtures and standings" },
     flags.tournamentsEnabled && { to: "/tournaments", label: "Tournaments", detail: "Draws and results" },
-    { to: "/match-marker", label: "Score a match", detail: "Live scoring" },
-    flags.ladderEnabled && { to: "/ladder", label: "Ladder", detail: "Positions and challenges" },
+    { to: "/match-marker", label: "Score a Match", detail: "Live scoring" },
+    flags.ladderEnabled && { to: "/ladder", label: "Club Ladderboard", detail: "Your position and challenges" },
     { to: "/analytics", label: "Stats", detail: "Your playing record" },
   ].filter(Boolean) as MoreItem[];
   const adminLinks = flags.hasAnyAdminAccess && !flags.isAssociation
     ? [{ to: "/club-admin", label: "Club Admin", detail: "Members, courts, fees and club setup" }]
     : [];
   const clubLinks = [
-    flags.honestyBarEnabled && { to: "/honesty-bar", label: "Bar", detail: "Your tab and menu" },
+    flags.honestyBarEnabled && { to: "/honesty-bar", label: "Bar / POS", detail: "Your tab and menu" },
     flags.eventsEnabled && { to: "/events", label: "Events", detail: toAnswer ? `${toAnswer} to answer` : "Invitations and calendar", now: !!toAnswer },
     { to: "/club-documents", label: "Club documents", detail: "Shared by your club" },
-    { to: "/updates", label: "News", detail: "What's new in the app" },
+    { to: "/updates", label: "Updates from SquashHub", detail: "Club and SquashHub news" },
   ].filter(Boolean) as MoreItem[];
   const you: MoreItem[] = [
     { to: "/profile", label: "Profile", detail: "Your details and picture" },

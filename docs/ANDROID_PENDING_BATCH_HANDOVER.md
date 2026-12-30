@@ -62,3 +62,6 @@ Collect only, do not send separately. Web Club Admin Members now filters Club le
 
 ## Held addition — 30 Dec: free court slots name their tournament
 Collect only, do not send separately. The embedded Courts PWA now labels an empty tournament block with the tournament's own name ("Free Club Champs 2027 slot") instead of "Free tournament slot", read from the hold's saved external_booker_name. Wording only: no new field, API or charge rule, and a hold without a name keeps the generic wording. 38 web tests and intercepted signed-in desktop/phone checks pass. Physical Android and real bookings untested; web not published.
+
+## Held addition — 30 Dec: selected court-block feedback
+Collect only, do not send separately. Embedded tournament setup now shows Book/Remove progress and completion/error only inside the selected court block. No native API, booking authority, light fee or reservation-selection change. 18 focused web tests pass; desktop/phone browser checks use synthetic blocks and a deferred callback. Real booking and physical Android untested; web not published.

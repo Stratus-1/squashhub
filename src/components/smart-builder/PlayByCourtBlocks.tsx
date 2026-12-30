@@ -9,13 +9,13 @@ export function PlayByCourtBlocks({ blocks, onChange, deadline, courts, minutes,
   courts: { id: string; name: string }[]; minutes: number; normalMinutes?: number; normalSlots?: ReturnType<typeof courtSlots>; onMinutesChange?: (minutes: number) => void; disabled?: boolean;
   onBook?: (index: number) => Promise<string>; onRemove?: (index: number) => Promise<void>; bookingDisabled?: boolean;
 }) {
-  const [busy, setBusy] = useState<number | null>(null);
-  const [note, setNote] = useState<string | null>(null);
-  const act = async (i: number, action: () => Promise<string | void>) => {
+  const [busy, setBusy] = useState<{ index: number; kind: "book" | "remove" } | null>(null);
+  const [note, setNote] = useState<{ index: number; text: string } | null>(null);
+  const act = async (i: number, kind: "book" | "remove", action: () => Promise<string | void>) => {
     if (busy !== null) return;
-    setBusy(i); setNote(null);
-    try { const result = await action(); if (result) setNote(result); }
-    catch (e) { setNote((e as Error).message || "Could not update this block. Please try again."); }
+    setBusy({ index: i, kind }); setNote(null);
+    try { const result = await action(); if (result) setNote({ index: i, text: result }); }
+    catch (e) { setNote({ index: i, text: (e as Error).message || "Could not update this block. Please try again." }); }
     finally { setBusy(null); }
   };
   return <div className="space-y-2 rounded border border-border p-3" data-testid="play-by-court-blocks">
@@ -29,7 +29,7 @@ export function PlayByCourtBlocks({ blocks, onChange, deadline, courts, minutes,
       <p className="text-xs text-muted-foreground">Save setup, then press Book now beside each block. Available bookings use this block’s {minutes} minute interval; booking one match leaves the other slots available. Remove releases unused reservations, not players’ booked matches.</p>
       {blocks.map((block, i) => {
         const update = (patch: Partial<PlayByBlock>) => onChange(blocks.map((b, j) => i === j ? { ...b, ...patch } : b));
-        return <div key={i} className="space-y-2 rounded border border-border p-2">
+        return <div key={i} className="space-y-2 rounded border border-border p-2" data-testid={`court-block-${i + 1}`}>
           <div className="flex flex-wrap gap-2 items-end">
             <Label>Evening<Input type="date" aria-label={`Court block ${i + 1} date`} max={deadline || undefined} value={block.date} onChange={(e) => update({ date: e.target.value })} /></Label>
             <Label>First slot<select className="block h-9 rounded border border-input bg-background px-2 text-sm" aria-label={`Court block ${i + 1} first slot`} value={block.from} disabled={disabled} onChange={(e) => update({ from: e.target.value })}>
@@ -42,16 +42,17 @@ export function PlayByCourtBlocks({ blocks, onChange, deadline, courts, minutes,
               {block.to && !normalSlots.some((s) => s.end === block.to && (!block.from || s.start >= block.from)) && <option value={block.to}>Saved end — {block.to}</option>}
               {normalSlots.filter((s) => !block.from || s.start >= block.from).map((s) => <option key={s.end} value={s.end}>{s.start}–{s.end}</option>)}
             </select></Label>
-            {onBook && <Button size="sm" aria-label={`Book now block ${i + 1}`} disabled={disabled || bookingDisabled || busy !== null || !block.date || !block.from || !block.to || block.from >= block.to || !block.courtIds.length || !deadline || block.date > deadline} onClick={() => void act(i, () => onBook(i))}>{busy === i ? "Updating…" : "Book now"}</Button>}
-            <Button size="sm" variant="outline" disabled={disabled || busy !== null} onClick={() => { if (window.confirm(`Remove court block${block.date ? ` on ${block.date}` : ""} and release its unused reservations? Players’ booked matches will stay.`)) { if (onRemove) void act(i, () => onRemove(i)); else onChange(blocks.filter((_, j) => j !== i)); } }}>Remove block {i + 1}</Button>
+            {onBook && <Button size="sm" aria-label={`Book now block ${i + 1}`} disabled={disabled || bookingDisabled || busy !== null || !block.date || !block.from || !block.to || block.from >= block.to || !block.courtIds.length || !deadline || block.date > deadline} onClick={() => void act(i, "book", () => onBook(i))}>{busy?.index === i && busy.kind === "book" ? "Booking…" : "Book now"}</Button>}
+            <Button size="sm" variant="outline" disabled={disabled || busy !== null} onClick={() => { if (window.confirm(`Remove court block${block.date ? ` on ${block.date}` : ""} and release its unused reservations? Players’ booked matches will stay.`)) { if (onRemove) void act(i, "remove", () => onRemove(i)); else onChange(blocks.filter((_, j) => j !== i)); } }}>{busy?.index === i && busy.kind === "remove" ? "Removing…" : `Remove block ${i + 1}`}</Button>
           </div>
+          {busy?.index === i && <p className="text-xs" role="status">{busy.kind === "book" ? "Booking this block only…" : "Releasing this block’s unused reservations…"}</p>}
+          {note?.index === i && <p className="text-xs" role="status">{note.text}</p>}
           <p className="text-xs text-muted-foreground">Choose the first and last normal court slots. The whole last slot is included; match bookings inside use the interval chosen above.</p>
           <div className="flex flex-wrap gap-1">{courts.map((court) => <Button key={court.id} type="button" size="sm" variant={block.courtIds.includes(court.id) ? "default" : "outline"} aria-pressed={block.courtIds.includes(court.id)} onClick={() => update({ courtIds: block.courtIds.includes(court.id) ? block.courtIds.filter((id) => id !== court.id) : [...block.courtIds, court.id] })}>{court.name}</Button>)}</div>
           {(!block.date || !block.from || !block.to || block.from >= block.to || !block.courtIds.length || (deadline && block.date > deadline)) && <p className="text-xs text-destructive">Choose a date on or before the deadline, a valid time window and at least one court.</p>}
         </div>;
       })}
       <Button size="sm" variant="outline" onClick={() => onChange([...blocks, { date: "", from: "", to: "", courtIds: [] }])}>Add court block</Button>
-      {note && <p className="text-xs" role="status">{note}</p>}
     </>}
   </div>;
 }

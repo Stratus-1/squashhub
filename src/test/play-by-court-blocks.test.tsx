@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { PlayByCourtBlocks } from "@/components/smart-builder/PlayByCourtBlocks";
 import { bookableSlots, internalOverlaps } from "@/lib/smart-builder/stage-bookings";
@@ -61,6 +61,27 @@ it("failed release keeps the block available for retry", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Remove block 1" }));
   await screen.findByText("Could not release reservations"); expect(change).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "Remove block 1" })).toBeEnabled(); cleanup(); vi.restoreAllMocks();
+});
+it("shows booking progress and its result only beside the selected block", async () => {
+  let finish!: (message: string) => void;
+  const book = vi.fn(() => new Promise<string>((resolve) => { finish = resolve; }));
+  render(<PlayByCourtBlocks blocks={[block, { ...block, date: "2027-01-14" }, { ...block, date: "2027-01-15" }]} onChange={vi.fn()} deadline={stage.deadline} courts={[]} minutes={30} onBook={book} />);
+  fireEvent.click(screen.getByRole("button", { name: "Book now block 2" }));
+  const selected = within(screen.getByTestId("court-block-2"));
+  expect(selected.getByRole("status")).toHaveTextContent("Booking this block only…");
+  expect(selected.getByRole("button", { name: "Book now block 2" })).toHaveTextContent("Booking…");
+  for (const index of [1, 3]) {
+    const other = within(screen.getByTestId(`court-block-${index}`));
+    expect(other.queryByRole("status")).not.toBeInTheDocument();
+    expect(other.getByRole("button", { name: `Book now block ${index}` })).toHaveTextContent("Book now");
+    fireEvent.click(other.getByRole("button", { name: `Book now block ${index}` }));
+  }
+  expect(book).toHaveBeenCalledExactlyOnceWith(1);
+  await act(async () => finish("Booked 4 court slots for this block."));
+  expect(selected.getByRole("status")).toHaveTextContent("Booked 4 court slots for this block.");
+  expect(within(screen.getByTestId("court-block-1")).queryByRole("status")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Book now block 3" })).toBeEnabled();
+  cleanup();
 });
 it("40-minute blocks ignore a club's normal hourly grid, retaining the unbookable remainder", () => {
   const slots = bookableSlots("p", [{ ...stage, courtBlockMinutes: 40 }]);

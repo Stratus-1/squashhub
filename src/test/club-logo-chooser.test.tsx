@@ -92,3 +92,21 @@ it("ignores a picture that finishes loading after Cancel", async () => {
   await act(async () => loaded());
   expect(screen.getByAltText("Club logo")).toHaveAttribute("src", OLD);
 });
+
+it("never saves a colour nobody chose, also when the club's own one arrives later", async () => {
+  const client = new QueryClient(), club = { id: "c1", name: "Test club", logo_url: OLD };
+  const page = (more: object) => <QueryClientProvider client={client}><ClubInfoTab club={{ ...club, ...more } as never} clubId="c1" /></QueryClientProvider>;
+  const { rerender } = render(page({}));
+  expect(screen.queryByRole("radio", { name: "Navy" })).not.toBeInTheDocument();
+  rerender(page({ theme: "wine" }));
+  expect(screen.getByRole("radio", { name: "Wine red" })).toBeChecked();
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+  expect(update.mock.calls[0][0]).not.toHaveProperty("theme");
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Purple" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+  expect(update.mock.calls[1][0]).toMatchObject({ theme: "purple" });
+});

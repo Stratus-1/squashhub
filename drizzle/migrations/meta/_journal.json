@@ -5797,6 +5797,13 @@
       "when": 1798609726805,
       "tag": "0827_chairman_public_tournament_self_entry",
       "breakpoints": true
+    },
+    {
+      "idx": 828,
+      "version": "7",
+      "when": 1798613594825,
+      "tag": "0828_club_theme",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { CLUB_THEMES, clubBarColour, clubThemeCss } from "@/lib/club-theme";
+import { CLUB_THEME_NAMES, CLUB_THEMES, PREVIEW, clubBarColour, clubThemeCss, clubThemeName } from "@/lib/club-theme";
 import { RIVERSIDE_MEMBER_PILOT_CLUB_ID } from "@/lib/member-pilot";
 
 const css = readFileSync("src/index.css", "utf8");
@@ -39,6 +39,22 @@ describe("club themes", () => {
     expect(uitsig).toMatch(/^\.member-pilot,\.member-pilot \.member-home\{[^}]*--primary:142 58% 26%;/);
     expect(uitsig).toMatch(/body:has\(\.member-pilot-home,\.member-pilot-bookings,\.member-page-title,\.club-entry-own\)\{background-color:hsl\(155 59% 15%\);\}$/);
     expect(uitsig).toMatch(/\}\.dark \.member-pilot:where\(:not\(\.club-entry-own, \.club-entry-window\)\),\.dark \.member-pilot \.member-home\{[^}]*--primary:140 46% 66%;/);
+  });
+
+  it("follows what the club saved, and only a theme that exists", () => {
+    const uitsig = "d8397b8a-60d3-4c4b-afee-25dab218bf19";
+    expect(clubThemeName({ id: "another-club", theme: "wine" })).toBe("wine");
+    expect(clubThemeName({ id: uitsig, theme: "squashhub" })).toBe("squashhub");
+    expect(clubThemeCss({ id: uitsig, theme: "squashhub" })).toBe("");
+    for (const theme of [null, undefined, "", "constructor", "}body{display:none"]) {
+      expect(clubThemeName({ id: uitsig, theme })).toBe("uitsig");
+      expect(clubThemeName({ id: "another-club", theme })).toBe("squashhub");
+    }
+    expect(CLUB_THEME_NAMES.map(([name]) => name).sort()).toEqual(Object.keys(CLUB_THEMES).sort());
+  });
+
+  it("previews SquashHub's colours as index.css has them", () => {
+    for (const [name, colour] of Object.entries(PREVIEW)) expect(base[name], name).toBe(colour);
   });
 
   describe.each(Object.entries(CLUB_THEMES))("%s", (_name, theme) => {

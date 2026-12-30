@@ -11417,6 +11417,7 @@ export type Database = {
           subdomain: string | null
           suspension_rules: NonNullable<Json>
           tenant_type: string
+          theme: string | null
           treasurer_member_id: string | null
           updated_at: string
           uses_gobook: boolean
@@ -11618,6 +11619,7 @@ export type Database = {
           subdomain?: string | null
           suspension_rules?: NonNullable<Json>
           tenant_type?: string
+          theme?: string | null
           treasurer_member_id?: string | null
           updated_at?: string
           uses_gobook?: boolean
@@ -11818,6 +11820,7 @@ export type Database = {
           subdomain?: string | null
           suspension_rules?: NonNullable<Json>
           tenant_type?: string
+          theme?: string | null
           treasurer_member_id?: string | null
           updated_at?: string
           uses_gobook?: boolean
@@ -26590,6 +26593,7 @@ export type Database = {
           subdomain: string | null
           suspension_rules: NonNullable<Json>
           tenant_type: string
+          theme: string | null
           treasurer_member_id: string | null
           updated_at: string
           uses_gobook: boolean
@@ -30570,6 +30574,7 @@ export type Database = {
           show_delegates_on_landing: boolean
           subdomain: string
           tenant_type: string
+          theme: string
           treasurer_member_id: string
           visitor_home_clubs_enabled: boolean
         }[]

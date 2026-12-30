@@ -1,0 +1,10 @@
+CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+CREATE SCHEMA auth;
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT nullif(current_setting('test.uid',true),'')::uuid $$;
+CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql AS $$ SELECT current_setting('test.role',true) $$;
+CREATE TABLE public.clubs(id uuid PRIMARY KEY, name text, logo_url text, address text,email text,phone text,subdomain text,tenant_type text,nsa_club_id text,chairman_member_id uuid,secretary_member_id uuid,club_captain_member_id uuid,treasurer_member_id uuid,show_delegates_on_landing boolean,visitor_home_clubs_enabled boolean,created_at timestamptz);
+CREATE TABLE club_members(club_id uuid,user_id uuid,role text);
+CREATE FUNCTION public.is_club_admin(u uuid,c uuid) RETURNS boolean LANGUAGE sql AS $$ SELECT EXISTS(SELECT 1 FROM club_members WHERE club_id=c AND user_id=u AND role='admin') $$;
+CREATE FUNCTION public.get_public_club_by_subdomain(text) RETURNS TABLE(id uuid) LANGUAGE sql AS $$ SELECT id FROM clubs $$;
+INSERT INTO clubs(id,name,subdomain) VALUES ('00000000-0000-0000-0000-000000000001','Test one','one'),('00000000-0000-0000-0000-000000000002','Test two','two');
+INSERT INTO club_members VALUES ('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000011','admin'),('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000012','member');

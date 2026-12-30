@@ -1173,6 +1173,16 @@ body:has(.member-viewing-as, .member-profile) .viewing-as-bar { display: none; }
 .member-page button.border.bg-background:hover { color: hsl(var(--primary)); background: hsl(var(--primary) / .08); }
 .member-pilot-window .uppercase { text-transform: none; letter-spacing: 0; }
 .member-pilot-window .shadow-sm { box-shadow: none; }
+/* Club documents: a name uses the whole width, with View and Download below it on a phone. */
+.member-page .member-documents .bg-card { background: none; border: 0; border-radius: 0; }
+.member-page .member-documents .bg-card > div:first-child { padding: 8px 0; background: none; font: 700 1.3rem/1.2 'Barlow Semi Condensed','Barlow',sans-serif; }
+.member-page .member-documents li { flex-wrap: wrap; gap: 8px; padding: 12px 0; }
+.member-page .member-documents li > button:first-child { flex: 1 1 100%; padding: 0; }
+.member-page .member-documents li > button:not(:first-child) { padding: 0 14px; font-size: 1rem; }
+.member-page .member-documents :is(.truncate, .line-clamp-3) { display: block; overflow: visible; white-space: normal; }
+.member-page .member-documents .text-\[13px\] { font-size: 1.06rem; font-weight: 600; }
+.member-page .member-documents :is(.text-\[11px\], .text-\[10px\]) { font-size: .95rem; line-height: 1.35; }
+@media (min-width: 768px) { .member-page > div > .member-documents { max-width: none; } .member-page .member-documents li { flex-wrap: nowrap; } .member-page .member-documents li > button:first-child { flex: 1 1 auto; } }
 /* Lines with an amount: what is to pay, and the statement. */
 .member-lines { margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
 .member-lines > li { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 60px; padding: 9px 0; border-bottom: 1px solid hsl(var(--border)); line-height: 1.3; }

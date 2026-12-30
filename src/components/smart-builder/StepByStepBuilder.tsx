@@ -1,6 +1,7 @@
 import { canonicalJson, setupChangedElsewhere, STALE_SETUP_MESSAGE } from "@/lib/smart-builder/stale-setup";
 import { refreshedStages } from "@/lib/smart-builder/schedule-refresh";
 import { PlayByCourtBlocks, type PlayByBlock } from "./PlayByCourtBlocks";
+import { courtSlots } from "@/lib/bookings/court-slots";
 import type { SquadRow } from "@/lib/juniors/squads";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
@@ -510,6 +511,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
       .then(({ data }: any) => setSlotCfg({ step: Number(data?.booking_slot_minutes) || 30, open: data?.booking_open_time ?? null, last: data?.booking_last_slot_time ?? null }));
   }, [clubId]);
   const slotStarts = useMemo(() => buildSlots(15, slotCfg.open ? `${slotCfg.open}`.slice(0, 3) + "00" : null, slotCfg.last), [slotCfg]);
+  const normalCourtSlots = useMemo(() => courtSlots({ booking_slot_minutes: slotCfg.step, booking_open_time: slotCfg.open, booking_last_slot_time: slotCfg.last }), [slotCfg]);
   /** Tournament time windows use 15-minute steps from the opening hour; valid end times: every slot start after the first, plus one step past the last slot. */
   const slotEnds = useMemo(() => {
     const ends = slotStarts.slice(1);
@@ -1321,7 +1323,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
         {(["play_by", "scheduled", "later"] as const).map((m) => <Button key={m} type="button" size="sm" variant={s.mode === m ? "default" : "outline"} aria-pressed={s.mode === m} onClick={() => updStage(s.id, { mode: m })}>{m === "play_by" ? "Play by a date" : m === "scheduled" ? "Play on scheduled date/time" : "Decide later"}</Button>)}
       </div>
       {s.mode === "play_by" && <div className="max-w-[220px] space-y-1"><Label>Deadline</Label><Input type="date" aria-label="Play-by deadline" value={s.deadline} onChange={(e) => updStage(s.id, { deadline: e.target.value })} /></div>}
-      {s.mode === "play_by" && !usesGoBook && <PlayByCourtBlocks blocks={s.courtBlocks} deadline={s.deadline} courts={clubCourts} minutes={s.courtBlockMinutes ?? slotCfg.step} normalMinutes={slotCfg.step}
+      {s.mode === "play_by" && !usesGoBook && <PlayByCourtBlocks blocks={s.courtBlocks} deadline={s.deadline} courts={clubCourts} minutes={s.courtBlockMinutes ?? slotCfg.step} normalMinutes={slotCfg.step} normalSlots={normalCourtSlots}
         onMinutesChange={(courtBlockMinutes) => updStage(s.id, { courtBlockMinutes })}
         onChange={(courtBlocks) => updStage(s.id, { courtBlocks, courtBlockMinutes: s.courtBlockMinutes ?? slotCfg.step })} />}
       {s.mode === "scheduled" && <div className="space-y-2">

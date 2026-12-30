@@ -4,6 +4,7 @@ import { PlayByCourtBlocks } from "@/components/smart-builder/PlayByCourtBlocks"
 import { bookableSlots, internalOverlaps } from "@/lib/smart-builder/stage-bookings";
 import { refreshedStages } from "@/lib/smart-builder/schedule-refresh";
 import { champsSlotStarts, isSlotFreeForMatch } from "@/lib/tournaments/self-schedule";
+import { courtSlots } from "@/lib/bookings/court-slots";
 const block = { date: "2027-01-12", from: "18:00", to: "20:30", courtIds: ["13"] };
 const stage = { id: "r1", unit: "Mens A", name: "Round 1", mode: "play_by", deadline: "2027-01-16", date: "", from: "", to: "", courtIds: [], courtBlocks: [block], courtBlockMinutes: 30 };
 it("court blocks are optional, not a change to the play-by mode", () => {
@@ -20,6 +21,26 @@ it("offers the saved normal slot alongside a 40-minute independent interval", ()
   fireEvent.change(screen.getByRole("combobox", { name: "Court block booking interval" }), { target: { value: "40" } });
   expect(change).toHaveBeenCalledWith(40);
   cleanup();
+});
+it("selects whole normal slots and includes the last one without changing the match interval", () => {
+  const change = vi.fn(), interval = vi.fn();
+  const normalSlots = courtSlots({ booking_slot_minutes: 45, booking_open_time: "18:15", booking_last_slot_time: "20:30" });
+  const initial = { ...block, from: "", to: "" };
+  const view = render(<PlayByCourtBlocks blocks={[initial]} onChange={change} deadline={stage.deadline} courts={[]} minutes={30} normalMinutes={45} normalSlots={normalSlots} onMinutesChange={interval} />);
+  fireEvent.change(screen.getByRole("combobox", { name: "Court block 1 first slot" }), { target: { value: "19:00" } });
+  expect(change).toHaveBeenLastCalledWith([{ ...initial, from: "19:00" }]);
+  view.rerender(<PlayByCourtBlocks blocks={[{ ...initial, from: "19:00" }]} onChange={change} deadline={stage.deadline} courts={[]} minutes={30} normalMinutes={45} normalSlots={normalSlots} onMinutesChange={interval} />);
+  const last = screen.getByRole("combobox", { name: "Court block 1 last slot" });
+  expect(Array.from(last.querySelectorAll("option")).map(o => o.textContent)).toEqual(["Choose slot…", "19:00–19:45", "19:45–20:30", "20:30–21:15"]);
+  fireEvent.change(last, { target: { value: "21:15" } });
+  expect(change).toHaveBeenLastCalledWith([{ ...initial, from: "19:00", to: "21:15" }]);
+  expect(interval).not.toHaveBeenCalled(); cleanup();
+});
+it("retains existing off-grid windows on viewing rather than rescheduling them", () => {
+  const change = vi.fn();
+  render(<PlayByCourtBlocks blocks={[block]} onChange={change} deadline={stage.deadline} courts={[]} minutes={30} normalMinutes={60} normalSlots={courtSlots({ booking_slot_minutes: 60, booking_open_time: "18:00", booking_last_slot_time: "21:00" })} />);
+  expect(screen.getByRole("combobox", { name: "Court block 1 last slot" })).toHaveValue("20:30");
+  expect(change).not.toHaveBeenCalled(); cleanup();
 });
 it("40-minute blocks ignore a club's normal hourly grid, retaining the unbookable remainder", () => {
   const slots = bookableSlots("p", [{ ...stage, courtBlockMinutes: 40 }]);

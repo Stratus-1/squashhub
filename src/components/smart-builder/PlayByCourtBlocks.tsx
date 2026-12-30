@@ -1,10 +1,11 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { courtSlots } from "@/lib/bookings/court-slots";
 export type PlayByBlock = { date: string; from: string; to: string; courtIds: string[] };
-export function PlayByCourtBlocks({ blocks, onChange, deadline, courts, minutes, normalMinutes = 60, onMinutesChange, disabled }: {
+export function PlayByCourtBlocks({ blocks, onChange, deadline, courts, minutes, normalMinutes = 60, normalSlots = courtSlots({ booking_slot_minutes: normalMinutes }), onMinutesChange, disabled }: {
   blocks?: PlayByBlock[]; onChange: (blocks: PlayByBlock[] | undefined) => void; deadline: string;
-  courts: { id: string; name: string }[]; minutes: number; normalMinutes?: number; onMinutesChange?: (minutes: number) => void; disabled?: boolean;
+  courts: { id: string; name: string }[]; minutes: number; normalMinutes?: number; normalSlots?: ReturnType<typeof courtSlots>; onMinutesChange?: (minutes: number) => void; disabled?: boolean;
 }) {
   return <div className="space-y-2 rounded border border-border p-3" data-testid="play-by-court-blocks">
     <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={blocks !== undefined} disabled={disabled} onChange={(e) => onChange(e.target.checked ? [{ date: "", from: "", to: "", courtIds: [] }] : undefined)} />Reserve courts for players</label>
@@ -20,10 +21,19 @@ export function PlayByCourtBlocks({ blocks, onChange, deadline, courts, minutes,
         return <div key={i} className="space-y-2 rounded border border-border p-2">
           <div className="flex flex-wrap gap-2 items-end">
             <Label>Evening<Input type="date" aria-label={`Court block ${i + 1} date`} max={deadline || undefined} value={block.date} onChange={(e) => update({ date: e.target.value })} /></Label>
-            <Label>From<Input type="time" aria-label={`Court block ${i + 1} from`} value={block.from} onChange={(e) => update({ from: e.target.value })} /></Label>
-            <Label>To<Input type="time" aria-label={`Court block ${i + 1} to`} value={block.to} onChange={(e) => update({ to: e.target.value })} /></Label>
+            <Label>First slot<select className="block h-9 rounded border border-input bg-background px-2 text-sm" aria-label={`Court block ${i + 1} first slot`} value={block.from} disabled={disabled} onChange={(e) => update({ from: e.target.value })}>
+              <option value="">Choose slot…</option>
+              {block.from && !normalSlots.some((s) => s.start === block.from) && <option value={block.from}>Saved start — {block.from}</option>}
+              {normalSlots.map((s) => <option key={s.start} value={s.start}>{s.start}–{s.end}</option>)}
+            </select></Label>
+            <Label>Last slot (included)<select className="block h-9 rounded border border-input bg-background px-2 text-sm" aria-label={`Court block ${i + 1} last slot`} value={block.to} disabled={disabled} onChange={(e) => update({ to: e.target.value })}>
+              <option value="">Choose slot…</option>
+              {block.to && !normalSlots.some((s) => s.end === block.to && (!block.from || s.start >= block.from)) && <option value={block.to}>Saved end — {block.to}</option>}
+              {normalSlots.filter((s) => !block.from || s.start >= block.from).map((s) => <option key={s.end} value={s.end}>{s.start}–{s.end}</option>)}
+            </select></Label>
             <Button size="sm" variant="outline" onClick={() => { if (window.confirm(`Remove court block${block.date ? ` on ${block.date}` : ""}?`)) onChange(blocks.filter((_, j) => j !== i)); }}>Remove block {i + 1}</Button>
           </div>
+          <p className="text-xs text-muted-foreground">Choose the first and last normal court slots. The whole last slot is included; match bookings inside use the interval chosen above.</p>
           <div className="flex flex-wrap gap-1">{courts.map((court) => <Button key={court.id} type="button" size="sm" variant={block.courtIds.includes(court.id) ? "default" : "outline"} aria-pressed={block.courtIds.includes(court.id)} onClick={() => update({ courtIds: block.courtIds.includes(court.id) ? block.courtIds.filter((id) => id !== court.id) : [...block.courtIds, court.id] })}>{court.name}</Button>)}</div>
           {(!block.date || !block.from || !block.to || block.from >= block.to || !block.courtIds.length || (deadline && block.date > deadline)) && <p className="text-xs text-destructive">Choose a date on or before the deadline, a valid time window and at least one court.</p>}
         </div>;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAccountLedgers, ledgerReport } from "./ledger-report";
+import { buildAccountLedgers, buildContraAccountKeys, ledgerReport } from "./ledger-report";
 import { reportCsv, reportPdf, reportWorkbook } from "./report-export";
 
 const accounts = [
@@ -19,6 +19,31 @@ const entries = [
 const dayOf = (iso: string) => iso.slice(0, 10);
 
 describe("account ledger report", () => {
+  it("finds the income or expense contra account for each bank line", () => {
+    const lines = [
+      { id: "bank-in", journal_ref: "receipt", created_at: "2026-10-20T10:00:00", account: "bank_current", debit: 1000, credit: 0 },
+      { id: "income", journal_ref: "receipt", created_at: "2026-10-20T10:00:00", account: "membership_income", debit: 0, credit: 1000 },
+      { id: "bank-out", journal_ref: "payment", created_at: "2026-10-21T10:00:00", account: "bank_current", debit: 0, credit: 200 },
+      { id: "expense", journal_ref: "payment", created_at: "2026-10-21T10:00:00", account: "general_expense", custom_account_id: "c1", debit: 200, credit: 0 },
+    ];
+    const contra = buildContraAccountKeys(lines);
+    expect(contra.get("bank-in")).toEqual(["membership_income"]);
+    expect(contra.get("bank-out")).toEqual(["custom:c1"]);
+  });
+
+  it("lists every distinct contra account and leaves ungrouped lines blank", () => {
+    const lines = [
+      { id: "bank", journal_ref: "multi", created_at: "2026-10-20T10:00:00", account: "bank_current", debit: 300, credit: 0 },
+      { id: "debtors-1", journal_ref: "multi", created_at: "2026-10-20T10:00:00", account: "debtors", debit: 0, credit: 100 },
+      { id: "debtors-2", journal_ref: "multi", created_at: "2026-10-20T10:00:00", account: "debtors", debit: 0, credit: 100 },
+      { id: "income", journal_ref: "multi", created_at: "2026-10-20T10:00:00", account: "fee_income", debit: 0, credit: 100 },
+      { id: "ungrouped", created_at: "2026-10-20T10:00:00", account: "bank_current", debit: 50, credit: 0 },
+    ];
+    const contra = buildContraAccountKeys(lines);
+    expect(contra.get("bank")).toEqual(["debtors", "fee_income"]);
+    expect(contra.has("ungrouped")).toBe(false);
+  });
+
   it("carries the balance before the From date as the opening balance and runs it through the period", () => {
     const [bank] = buildAccountLedgers({ entries, accounts, accountKey: "bank_current", from: "2026-11-01", to: "2026-11-30", dayOf });
     expect(bank.opening).toBe(1000);

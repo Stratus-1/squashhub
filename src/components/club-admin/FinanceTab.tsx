@@ -24,7 +24,7 @@ import { format } from "date-fns";
 import { useClubCurrency } from "@/hooks/use-currency";
 import { RecurringPendingPanel } from "./RecurringPendingPanel";
 import { nextDueDate, FREQUENCY_LABEL, type RecurringFrequency } from "@/lib/finance/recurring";
-import { useState, useRef, useEffect, type ReactNode, type ComponentType } from "react";
+import { useState, useRef, useEffect, useMemo, type ReactNode, type ComponentType } from "react";
 import { cn } from "@/lib/utils";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
@@ -53,7 +53,7 @@ import { ReportDownloadMenu } from "./finance/ReportDownloadMenu";
 import { JournalEntryDialog } from "./finance/JournalEntryDialog";
 import { LedgerReportDialog, type LedgerReportRequest } from "./finance/LedgerReportDialog";
 import { PeriodPicker, ALL_DATES, type Period } from "./finance/PeriodPicker";
-import { CUSTOM_PREFIX, type LedgerAccountMeta } from "@/lib/finance/ledger-report";
+import { buildContraAccountKeys, CUSTOM_PREFIX, type LedgerAccountMeta } from "@/lib/finance/ledger-report";
 import { CreditTransfersPanel } from "./finance/CreditTransfersPanel";
 import { mergeLedgerAudit, applyAuditView, AUDIT_VIEWS, countable, isDeleted, auditLabel, type AuditView, type AuditedEntry, type LedgerAuditRow } from "@/lib/finance/ledger-audit";
 
@@ -554,6 +554,10 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
   const filteredEntries = accountFilter === "all"
     ? (journalEntries || [])
     : (journalEntries || []).filter((e: any) => e.account === accountFilter);
+  const contraAccountKeysByEntry = useMemo(
+    () => buildContraAccountKeys(journalEntries || []),
+    [journalEntries],
+  );
 
   const linkedTxId = (() => { try { return new URLSearchParams(window.location.search).get("tx"); } catch { return null; } })();
 
@@ -1289,30 +1293,41 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
                     <Card className="p-2"><p className="text-[10px] text-muted-foreground">Total Debit</p><p className="text-sm font-semibold text-green-600 tabular-nums">{money(totalDebit)}</p></Card>
                     <Card className="p-2"><p className="text-[10px] text-muted-foreground">Total Credit</p><p className="text-sm font-semibold text-destructive tabular-nums">{money(totalCredit)}</p></Card>
                   </div>
-                  <div className="overflow-hidden border rounded-lg">
-                    <div className="grid grid-cols-[1fr_80px_80px] gap-1 px-3 py-2 bg-muted/60 border-b text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                      <span>Description</span>
-                      <span className="text-right">Debit</span>
-                      <span className="text-right">Credit</span>
-                    </div>
-                    <div className="divide-y max-h-[500px] overflow-y-auto">
-                      {filteredEntries.map((entry: any) => (
-                        <div key={entry.id} className="grid grid-cols-[1fr_80px_80px] gap-1 px-3 py-2 text-xs items-center">
-                          <div className="min-w-0">
-                            <p className="truncate font-medium">{entry.description}</p>
-                            <p className="text-[10px] text-muted-foreground">
-                              {format(new Date(entry.created_at), "dd MMM yyyy HH:mm")}
-                              {entry.club_member_id && ` · ${getMemberName(entry.club_member_id)}`}
-                            </p>
-                          </div>
-                          <span className={cn("text-right tabular-nums", Number(entry.debit) > 0 && "text-green-600 font-medium")}>
-                            {Number(entry.debit) > 0 ? money(Number(entry.debit)) : ""}
-                          </span>
-                          <span className={cn("text-right tabular-nums", Number(entry.credit) > 0 && "text-destructive font-medium")}>
-                            {Number(entry.credit) > 0 ? money(Number(entry.credit)) : ""}
-                          </span>
-                        </div>
-                      ))}
+                  <div className="overflow-x-auto border rounded-lg">
+                    <div className="min-w-[640px]">
+                      <div className="grid grid-cols-[minmax(0,1fr)_180px_80px_80px] gap-1 px-3 py-2 bg-muted/60 border-b text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        <span>Description</span>
+                        <span>Contra account</span>
+                        <span className="text-right">Debit</span>
+                        <span className="text-right">Credit</span>
+                      </div>
+                      <div className="divide-y max-h-[500px] overflow-y-auto">
+                        {filteredEntries.map((entry: any) => {
+                          const contraKeys = contraAccountKeysByEntry.get(String(entry.id)) || [];
+                          return (
+                            <div key={entry.id} className="grid grid-cols-[minmax(0,1fr)_180px_80px_80px] gap-1 px-3 py-2 text-xs items-center">
+                              <div className="min-w-0">
+                                <p className="truncate font-medium">{entry.description}</p>
+                                <p className="text-[10px] text-muted-foreground">
+                                  {format(new Date(entry.created_at), "dd MMM yyyy HH:mm")}
+                                  {entry.club_member_id && ` · ${getMemberName(entry.club_member_id)}`}
+                                </p>
+                              </div>
+                              <div className="min-w-0 text-[11px]" data-testid="contra-account-cell">
+                                {contraKeys.length > 0 ? contraKeys.map((key) => (
+                                  <p key={key} className="truncate" title={getAccountLabel(key)}>{getAccountLabel(key)}</p>
+                                )) : <span className="text-muted-foreground">—</span>}
+                              </div>
+                              <span className={cn("text-right tabular-nums", Number(entry.debit) > 0 && "text-green-600 font-medium")}>
+                                {Number(entry.debit) > 0 ? money(Number(entry.debit)) : ""}
+                              </span>
+                              <span className={cn("text-right tabular-nums", Number(entry.credit) > 0 && "text-destructive font-medium")}>
+                                {Number(entry.credit) > 0 ? money(Number(entry.credit)) : ""}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
                 </>
@@ -2664,5 +2679,3 @@ function FinanceHub({ readOnly = false, allow = { enter: true, bill: true, bank:
     </div>
   );
 }
-
-

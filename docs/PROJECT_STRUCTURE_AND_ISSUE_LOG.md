@@ -7897,3 +7897,7 @@ Merges into riverside-ui: #77 294ade7f9e70, #78 aa4d8ebbd32a, #79 39359296fc1a, 
 ## 2026-12-30 — Member reference names on unlinked bank receipts
 - Exact unique club member numbers in description/reference add name and number to the import preview, saved bank transaction and both journal descriptions. Unknown, ambiguous and partial numbers are not guessed. Selected-member and name-only controls retain their allocation rules; unlinked lights receipts still default to Accounts Receivable with no member balance movement. Member list reads every club-scoped page rather than truncating at the Data API cap. Original references/fingerprints remain unchanged.
 - Regression coverage: bank-name-only-receipt.test.ts and bank-statement.test.ts. No real statement imported; not published.
+
+## 2026-12-30 — Bank transactions show their contra account
+- Finance bank/cash balances open Transactions by Account, which now has a separate Contra account column. It resolves the other lines sharing the same journal reference, labels club-created accounts, lists multiple contra accounts once each and leaves ungrouped legacy lines blank. Presentation only: no journal postings, member accounts or balances changed.
+- Verified: seven ledger-report tests pass, including income, expense, custom-account, multiple-contra and ungrouped cases. Signed-in CSIR preview shows Accounts Receivable and Payment Gateway Fees beside the matching bank lines; desktop and 390px phone layouts checked. Not published.

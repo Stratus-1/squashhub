@@ -1513,6 +1513,60 @@ body:has(.member-pilot-said) [data-sonner-toast]:not(:has(button, a)) { visibili
   .member-pilot-sheet { top: 92px; right: max(16px, calc(50% - 524px)); bottom: auto; left: auto; width: 350px; max-height: calc(100dvh - 108px); border-radius: 12px; animation-name: member-pilot-sheet-down; }
 }
 @media (prefers-reduced-motion: reduce) { .member-pilot-sheet, .member-pilot.member-pilot-window[data-state] { animation: none; } }
+/* Profile: a window that fills a phone. Headings and lines, no boxes in boxes. */
+@media (max-width: 767px) {
+  .member-pilot-window.member-profile { inset: 0; height: 100dvh; max-height: none; border-radius: 0; align-content: start; }
+  .member-pilot-window.member-profile > :first-child { padding-top: calc(18px + env(safe-area-inset-top, 0px)); }
+  .member-pilot-window.member-profile > button:last-child { top: calc(10px + env(safe-area-inset-top, 0px)); }
+}
+.member-pilot-window :is(.member-profile-old, .member-profile-detail i) { display: none; }
+.member-profile .member-profile-view .bg-card { padding: 0; background: none; border: 0; border-radius: 0; }
+.member-profile :is(.member-profile-view > .bg-card:not(:first-child), .member-profile-side > .bg-card) { margin: 0; padding: 18px 0 14px; border-top: 1px solid hsl(var(--border)); }
+.member-profile :is(.member-profile-view, .member-profile-side) > .bg-card > div { padding: 0; }
+.member-profile .member-profile-view > .bg-card:first-child { padding-bottom: 14px; }
+.member-profile .member-profile-view > .bg-card:first-child > div { align-items: center; }
+.member-profile .member-profile-view > .bg-card:first-child .truncate { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+.member-profile .member-profile-view > .bg-card:first-child p { font-size: 1rem; }
+.member-profile .member-profile-view > .bg-card:first-child p:first-child { font: 700 1.5rem/1.15 'Barlow Semi Condensed','Barlow',sans-serif; }
+.member-profile .font-semibold.uppercase { color: hsl(var(--foreground)); font: 700 1.25rem/1.2 'Barlow Semi Condensed','Barlow',sans-serif; }
+.member-pilot-window .member-profile-view .text-xs, .member-pilot-window .member-profile-view .text-\[11px\] { font-size: 1rem; line-height: 1.4; }
+.member-pilot-window .member-profile-detail { display: flex; justify-content: space-between; gap: 20px; padding: 9px 0; border-bottom: 1px solid hsl(var(--border)); }
+.member-pilot-window .member-profile-detail > :last-child { min-width: 0; color: hsl(var(--foreground)); font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.member-pilot-window .member-profile-detail + div label { padding: 0; border: 0; }
+.member-pilot-window.member-profile > div > .flex-col-reverse { position: sticky; bottom: 0; flex-direction: row; justify-content: stretch; gap: 10px; margin: 18px -18px -14px; padding: 12px 18px calc(14px + env(safe-area-inset-bottom, 0px)); background: hsl(var(--popover)); border-top: 1px solid hsl(var(--border)); }
+.member-pilot-window.member-profile > div > .flex-col-reverse button { flex: 1; min-height: 52px; margin: 0; border-radius: 8px; font-size: 1.06rem; font-weight: 600; }
+.member-profile :is(input:not([type="checkbox"], [type="file"]), select) { height: 48px; border-radius: 8px; font-size: 1rem; }
+.member-profile input[type="checkbox"] { width: 22px; height: 22px; accent-color: hsl(var(--primary)); }
+.member-profile label { font-size: 1rem; font-weight: 600; }
+.member-profile label .text-muted-foreground { font-weight: 400; }
+.member-profile #avatar-picker button.rounded-full { width: 36px; height: 36px; }
+.member-profile #avatar-picker .w-20 { width: 104px; height: 104px; }
+.member-profile #avatar-picker button:not(.rounded-full) { height: 44px; padding: 0 16px; font-size: 1rem; }
+.member-pilot-window .member-profile-view .member-profile-detail:last-child { border: 0; }
+.member-pilot-window.member-profile .font-semibold.uppercase { font: 700 1.3rem/1.2 'Barlow Semi Condensed','Barlow',sans-serif; }
+.member-pilot-window.member-profile #skills .overflow-y-auto { max-height: none; }
+.member-pilot-window.member-profile #skills .overflow-y-auto .uppercase { margin-top: 10px; color: hsl(var(--muted-foreground)); font: 600 1rem/1.3 'Barlow',sans-serif; }
+.member-pilot-window.member-profile #skills button.rounded-full:not([role="switch"]) { min-height: 38px; padding: 0 14px; font-size: 1rem; }
+/* What was saved, or why not, just above the buttons: never over them. */
+.member-profile .member-pilot-said { position: sticky; z-index: 1; bottom: calc(78px + env(safe-area-inset-bottom, 0px)); margin: 0 -18px; }
+.member-pilot-window.member-profile .member-pilot-said:has(p) + .flex-col-reverse { margin-top: 0; }
+@media (min-width: 768px) {
+  /* A computer has the width: two columns, so the most is in sight without scrolling. */
+  .member-pilot-window.member-profile { width: min(900px, calc(100vw - 48px)); max-width: none; padding: 0; }
+  .member-pilot-window.member-profile > div:is(.member-profile-view, .space-y-3) { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 40px; align-items: start; margin: 18px 28px 0; }
+  .member-pilot-window.member-profile > div:is(.member-profile-view, .space-y-3) > * { grid-column: 1 / -1; min-width: 0; margin-top: 0 !important; }
+  .member-pilot-window.member-profile > .space-y-3 > .space-y-1\.5, .member-pilot-window.member-profile > .member-profile-view > :is(.bg-card:not(:first-child), .member-profile-side) { grid-column: span 1; }
+  .member-pilot-window.member-profile > :first-child { padding-inline: 28px 60px; }
+  /* !important, because all small text is 14px on a computer, headings too. */
+  .member-pilot-window.member-profile .member-profile-view .text-xs { font-size: 1rem !important; }
+  .member-pilot-window.member-profile .font-semibold.uppercase, .member-pilot-window.member-profile .member-profile-view .font-semibold.uppercase { font-size: 1.3rem !important; }
+  .member-pilot-window.member-profile > div > :is(.member-pilot-said, .flex-col-reverse) { margin-inline: -28px; padding-inline: 28px; }
+  .member-pilot-window.member-profile > div > .member-pilot-said { margin-block: 0 -16px; padding: 0; }
+  .member-pilot-window.member-profile > div > .member-pilot-said p { padding-inline: 28px; }
+  .member-pilot-window.member-profile #skills .overflow-y-auto .uppercase { font-size: 1rem !important; }
+  .member-pilot-window.member-profile > div > .flex-col-reverse { justify-content: flex-end; margin-block: 0 !important; }
+  .member-pilot-window.member-profile > div > .flex-col-reverse button { flex: 0 1 200px; }
+}
 /* The invitation pop-up: the same sheet, but as high as every other dialog, so the last one opened is on top. */
 .member-pilot-invites-shade, .member-pilot-invites { z-index: 50; }
 .member-pilot-invites > .member-pilot-card { grid-template-columns: minmax(0,1fr) auto; }

@@ -12,7 +12,8 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PlayCircle, Search, Clock, GraduationCap } from "lucide-react";
 import { SEO } from "@/components/SEO";
 import { BackToDashboard } from "@/components/BackToDashboard";
-import { useIsSuperAdmin } from "@/hooks/use-club";
+import { useIsClubAdmin, useIsSuperAdmin } from "@/hooks/use-club";
+import { useSidebarFlags } from "@/hooks/use-sidebar-flags";
 import { useNavigate } from "react-router-dom";
 import { HelpFaq } from "@/components/help/HelpFaq";
 
@@ -78,12 +79,19 @@ function fmtDuration(seconds: number | null) {
 
 export default function Help() {
   const [query, setQuery] = useState("");
-  const [roleFilter, setRoleFilter] = useState<string>("all");
+  const [chosenRole, setRoleFilter] = useState<string>();
+  // A member first sees what is for members; the rest is one tap away, and a search looks everywhere.
+  const memberPage = useMemberFrame();
+  const isClubAdmin = useIsClubAdmin();
+  // What only administrators can do would confuse a member, who has none of those buttons.
+  const { hasAnyAdminAccess } = useSidebarFlags();
+  const forAdmins = !memberPage || hasAnyAdminAccess;
+  const roleFilter = chosenRole ?? (memberPage && !isClubAdmin && !query.trim() ? "member" : "all");
   const [playing, setPlaying] = useState<HelpVideo | null>(null);
   const isSuperAdmin = useIsSuperAdmin();
   const navigate = useNavigate();
 
-  const { data: videos = [], isLoading } = useQuery({
+  const { data: allVideos = [], isLoading } = useQuery({
     queryKey: ["help-videos"],
     queryFn: async () => {
       const { data, error } = await (supabase as any)
@@ -97,7 +105,9 @@ export default function Help() {
     },
   });
 
-  const memberPage = useMemberFrame();
+  const videos = useMemo(() => allVideos.filter((v) => forAdmins || v.role_tag !== "admin"), [allVideos, forAdmins]);
+  const noVideos = memberPage && !isLoading && videos.length === 0;
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return videos.filter((v) => {
@@ -126,7 +136,7 @@ export default function Help() {
   return (
     <div className="min-h-screen bg-background pb-24">
       <SEO title="Help & Tutorials" description="Short, focused how-to videos for running your squash club on SquashHub." path="/help" noIndex />
-      {memberPage && <PageHeader title="Help" subtitle="Short videos, and answers to common questions" actions={isSuperAdmin ? <Button size="sm" variant="outline" onClick={() => navigate("/admin/help")}>Manage videos</Button> : undefined} />}
+      {memberPage && <PageHeader title="Help" subtitle={noVideos ? "Answers to common questions" : "Short videos, and answers to common questions"} actions={isSuperAdmin ? <Button size="sm" variant="outline" className="h-11 border-current bg-transparent px-4 text-base text-inherit" onClick={() => navigate("/admin/help")}>Manage videos</Button> : undefined} />}
       <div className={memberPage ? "max-w-6xl mx-auto px-4" : "max-w-6xl mx-auto px-4 pt-6"}>
         {!memberPage && <div className="flex items-start justify-between gap-3 mb-4">
           <div>
@@ -160,14 +170,14 @@ export default function Help() {
               <TabsTrigger value="all">All</TabsTrigger>
               <TabsTrigger value="member">Members</TabsTrigger>
               <TabsTrigger value="captain">Captains</TabsTrigger>
-              <TabsTrigger value="admin">Admins</TabsTrigger>
+              {forAdmins && <TabsTrigger value="admin">Admins</TabsTrigger>}
             </TabsList>
           </Tabs>
         </div>
 
         {isLoading ? (
           <div className="text-sm text-muted-foreground py-10 text-center">Loading tutorials…</div>
-        ) : filtered.length === 0 ? (
+        ) : noVideos ? null : filtered.length === 0 ? (
           <Card>
             <CardContent className="py-12 text-center">
               <PlayCircle className="w-10 h-10 mx-auto text-muted-foreground mb-3" />
@@ -195,7 +205,7 @@ export default function Help() {
                       >
                         <div className="relative aspect-video bg-muted">
                           {thumb ? (
-                            <img src={thumb} alt={v.title} className="w-full h-full object-cover" loading="lazy" />
+                            <img src={thumb} alt={v.title} className="w-full h-full object-cover" loading="lazy" onError={(e) => { e.currentTarget.hidden = true; }} />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center">
                               <PlayCircle className="w-12 h-12 text-muted-foreground" />
@@ -213,9 +223,9 @@ export default function Help() {
                         <CardContent className="p-3">
                           <div className="flex items-start justify-between gap-2 mb-1">
                             <h3 className="text-sm font-semibold leading-snug line-clamp-2">{v.title}</h3>
-                            <Badge variant="outline" className={`text-[10px] shrink-0 ${roleColor[v.role_tag] || ""}`}>
+                            {!(memberPage && roleFilter !== "all") && <Badge variant="outline" className={`text-[10px] shrink-0 ${roleColor[v.role_tag] || ""}`}>
                               {roleLabel[v.role_tag] || v.role_tag}
-                            </Badge>
+                            </Badge>}
                           </div>
                           {v.description && (
                             <p className="text-xs text-muted-foreground line-clamp-2">{v.description}</p>
@@ -230,7 +240,7 @@ export default function Help() {
           </div>
         )}
 
-        <HelpFaq roleFilter={roleFilter} />
+        <HelpFaq roleFilter={roleFilter} forAdmins={forAdmins} search={memberPage ? query : undefined} />
       </div>
 
 

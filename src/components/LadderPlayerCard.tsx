@@ -1,3 +1,4 @@
+import { useMemberFrame } from "@/lib/member-frame";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -72,6 +73,7 @@ export function LadderPlayerCard({
   const getInitials = (name: string) =>
     name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
 
+  const memberPage = useMemberFrame();
   return (
     <motion.div
       initial={{ opacity: 0, x: -10 }}
@@ -81,7 +83,8 @@ export function LadderPlayerCard({
       <Card
         className={cn(
           "p-2.5 flex items-center gap-2 cursor-pointer hover:bg-muted/30 transition-colors",
-          highlightChallengeable && "ring-1 ring-primary/40 bg-primary/5"
+          highlightChallengeable && "ring-1 ring-primary/40 bg-primary/5",
+          "member-ladder-row", isMe && "is-me"
         )}
         role="button"
         tabIndex={0}
@@ -149,7 +152,7 @@ export function LadderPlayerCard({
           </div>
           <div className="flex items-center gap-1.5 mt-0.5">
             <span className="text-[10px] text-muted-foreground">
-              {player.wins}W-{player.losses}L
+              {!memberPage ? `${player.wins}W-${player.losses}L` : player.wins + player.losses ? `${player.wins} won, ${player.losses} lost` : "No games yet"}
             </span>
             {player.matches_played > 0 && (
               <span className="text-[10px] text-primary font-medium flex items-center gap-0.5">

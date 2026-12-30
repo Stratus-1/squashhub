@@ -1,3 +1,6 @@
+import { format } from "date-fns";
+import { MemberFigures } from "@/components/MemberFigures";
+import { useMemberFrame } from "@/lib/member-frame";
 import { PageHeader } from "@/components/PageHeader";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { StatCard } from "@/components/StatCard";
@@ -26,7 +29,11 @@ function initialsFromName(name: string) {
     .slice(0, 2);
 }
 
+const score = (own?: number | null, other?: number | null) => own || other ? `${own ?? 0}-${other ?? 0}` : null;
+const readable = (date?: string | null) => date ? format(new Date(`${date.slice(0, 10)}T12:00:00`), "d MMM yyyy") : null;
+
 export default function PlayerProfile() {
+  const memberPage = useMemberFrame();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { id } = useParams();
@@ -419,11 +426,13 @@ export default function PlayerProfile() {
         .filter(Boolean)
     : [];
 
+  const aboutKnown = !!(bio || location || homeClub || dominantHand || yearsPlaying != null || playingStyle || favoriteShot || (showAvailability && availability));
+
   return (
     <div className="bottom-nav-safe">
-      <PageHeader title="Player Profile" subtitle={playerLadderPosition ? `Rank #${playerLadderPosition}` : "Unranked"} />
+      <PageHeader title={(memberPage && player.name) || "Player Profile"} subtitle={!playerLadderPosition ? "Unranked" : memberPage ? `Number ${playerLadderPosition} on the ladder` : `Rank #${playerLadderPosition}`} />
 
-      <div className="px-4 sm:px-6 lg:px-[5%] mt-3 space-y-4 pb-4">
+      <div className="member-player px-4 sm:px-6 lg:px-[5%] mt-3 space-y-4 pb-4">
         <Card className="overflow-hidden">
           <div className="h-1 bg-gradient-to-r from-primary via-accent to-transparent" />
           <CardContent className="p-4">
@@ -431,7 +440,7 @@ export default function PlayerProfile() {
               <div className="flex items-center gap-3 min-w-0">
                 <PlayerAvatar initials={initials} rank={playerLadderPosition} size="md" avatarUrl={(player as any)?.avatar_url || null} />
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold truncate">{player.name || "Player"}</p>
+                  <p className="member-player-name text-sm font-semibold truncate">{player.name || "Player"}</p>
                   <p className="text-xs text-muted-foreground truncate">
                     {displayPlayed} played · {displayWins}W {displayLosses}L · {winRate}% win
                   </p>
@@ -466,7 +475,21 @@ export default function PlayerProfile() {
           </CardContent>
         </Card>
 
-        <Card className="p-4 overflow-hidden border-primary/15 bg-gradient-to-br from-fuchsia-500/10 via-background to-sky-500/10">
+        {memberPage && <MemberFigures items={[
+          { label: "Played", value: displayPlayed },
+          { label: "Won", value: displayWins },
+          { label: "Lost", value: displayLosses },
+          { label: "Win rate", value: displayPlayed > 0 ? `${winRate}%` : "–" },
+          ...(showAdvanced ? [
+            { label: "Streak", value: squashTotals?.current_streak || nsaStats?.current_streak },
+            { label: "Sets", value: score(squashTotals?.sets_for, squashTotals?.sets_against) || score(nsaStats?.sets_for, nsaStats?.sets_against) },
+            { label: "Points", value: score(squashTotals?.points_for, squashTotals?.points_against) || score(nsaStats?.points_for, nsaStats?.points_against) },
+            { label: "Minutes a game", value: squashTotals?.avg_duration_min },
+            { label: "Last game", value: readable(squashTotals?.last_match_date || nsaStats?.last_match_date) },
+            { label: "Last five", value: (player as any)?.form_last5 },
+          ].filter((item) => item.value) : []),
+        ]} />}
+        {!memberPage && <Card className="p-4 overflow-hidden border-primary/15 bg-gradient-to-br from-fuchsia-500/10 via-background to-sky-500/10">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-sm font-semibold font-heading">Performance</p>
@@ -582,9 +605,9 @@ export default function PlayerProfile() {
               </div>
             </div>
           </div>
-        </Card>
+        </Card>}
 
-      {showAdvanced ? (
+      {showAdvanced && !memberPage ? (
         <>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <StatCard
@@ -720,7 +743,7 @@ export default function PlayerProfile() {
                           </p>
                         </TableCell>
                         <TableCell className="p-3 text-sm text-right text-muted-foreground tabular-nums">
-                          {r.last_match_date || "—"}
+                          {(memberPage ? readable(r.last_match_date) : r.last_match_date) || "—"}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -742,8 +765,8 @@ export default function PlayerProfile() {
               <>
                 {bio ? (
                   <p className="text-sm leading-relaxed">{bio}</p>
-                ) : (
-                  <p className="text-sm text-muted-foreground">No bio yet.</p>
+                ) : !(memberPage && aboutKnown) && (
+                  <p className="text-sm text-muted-foreground">{memberPage ? "Nothing filled in yet." : "No bio yet."}</p>
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -819,7 +842,7 @@ export default function PlayerProfile() {
                           vs {m.opponent_name}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {m.match_date} · {m.court_name || "Court"}
+                          {memberPage ? readable(m.match_date) : m.match_date} · {m.court_name || "Court"}
                         </p>
                         {m.sets_text && (
                           <p className="text-[11px] text-muted-foreground mt-1">
@@ -858,7 +881,7 @@ export default function PlayerProfile() {
         </div>
       )}
 
-      {showTraining ? (
+      {memberPage && !(showTraining && (player as any)?.strava_connected) ? null : showTraining ? (
         <div>
           <Card className="p-4 overflow-hidden border-primary/15 bg-gradient-to-br from-rose-500/10 via-background to-sky-500/10">
             <div className="flex items-start justify-between gap-3">
@@ -948,7 +971,8 @@ export default function PlayerProfile() {
         </div>
       )}
 
-      <div className="pt-1">
+      {/* The member page has Back at the top. */}
+      {!memberPage && <div className="pt-1">
         <Button
           variant="outline"
           className="w-full"
@@ -959,7 +983,7 @@ export default function PlayerProfile() {
         >
           Back
         </Button>
-      </div>
+      </div>}
 
       </div>
     </div>
@@ -967,6 +991,7 @@ export default function PlayerProfile() {
 }
 
 function AboutItem({ label, value }: { label: string; value: string | null }) {
+  if (useMemberFrame() && !value) return null;
   return (
     <div className="rounded-md border bg-muted/20 p-3 cursor-default">
       <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p>

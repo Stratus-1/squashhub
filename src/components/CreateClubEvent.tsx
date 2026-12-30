@@ -1988,7 +1988,7 @@ export function CreateClubEvent({ onClose, dashboardMember, editEvent, showDashb
             const recLabel = e.recurrence && e.recurrence !== "once" ? e.recurrence : null;
 
             return (
-              <Card key={e.id}>
+              <Card key={e.id} className="member-event">
                 <CardContent className="p-3 space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <Link

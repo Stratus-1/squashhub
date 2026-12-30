@@ -9,7 +9,7 @@ export default function Updates() {
   const { club } = useClubContext();
   if (useMemberFrame()) return (
     <div className="bottom-nav-safe">
-      <PageHeader title="Updates" subtitle="What's new in the app, from the SquashHub team" />
+      <PageHeader title="News" subtitle="What's new in the app, from the SquashHub team" />
       <div className="mx-auto w-full max-w-3xl px-4"><PlatformUpdatesInbox clubId={club?.id ?? ""} /></div>
     </div>
   );

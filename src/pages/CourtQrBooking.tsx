@@ -25,6 +25,7 @@ type Partner = { id: string; display_name: string };
 type Upcoming = { id: string; date: string; start_time: string; end_time: string; court: string; with: string | null; late_fee: number; locked: boolean };
 
 const errorMessage = (error: unknown) => error && typeof error === "object" && "message" in error ? String(error.message ?? "") : "";
+const CREDIT_BLOCK_MESSAGE = "Your available credit is too low to book. Please go to My Account in the SquashHub app and top up.";
 const dayLabel = (iso: string) => format(parseISO(iso), "EEE d MMM");
 
 function PartnerSearch({ token, onPick }: { token: string; onPick: (m: Partner) => void }) {
@@ -237,6 +238,11 @@ function BookingPanel({ displayToken, session, picked, manageTime, targetDate, o
 
   function book(courtId: number, courtName: string, time: string) {
     if (busy) return;
+    // The shared server writer refuses this too; never let a stale screen open the confirmation.
+    if (day.data?.account?.bookingAllowed === false) {
+      notify(CREDIT_BLOCK_MESSAGE, true);
+      return;
+    }
     if (!partner && day.data?.rules?.soloAllowed === false) {
       notify("Select a partner. Your club does not allow solo bookings for your membership type.", true);
       return;
@@ -289,6 +295,7 @@ function BookingPanel({ displayToken, session, picked, manageTime, targetDate, o
 
   const open = openCourtSlots(day.data);
   const closedWhy = closedDayReason(day.data);
+  const creditBlocked = day.data?.account?.bookingAllowed === false;
   // The slot tapped on the court schedule (today only), offered first when the member may book it.
   const pickedCourt = picked && date === pickedDay ? open.find((c) => c.courtId === picked.courtId) : undefined;
   const pickedOpen = !!pickedCourt && pickedCourt.times.includes(picked!.time);
@@ -349,7 +356,7 @@ function BookingPanel({ displayToken, session, picked, manageTime, targetDate, o
           {day.data.account.bookingAllowed && day.data.account.creditRequired === false && (
             <p className="font-semibold text-success">{day.data.account.freeLights ? "Your court lights are free, so you can book without credit." : "You can book without credit."}</p>
           )}
-          {!day.data.account.bookingAllowed && <p role="alert" className="text-destructive">Your available credit is too low to book. Please go to My Account in the SquashHub app and top up.</p>}
+          {!day.data.account.bookingAllowed && <p role="alert" className="text-destructive">{CREDIT_BLOCK_MESSAGE}</p>}
         </div>
       )}
 
@@ -428,7 +435,7 @@ function BookingPanel({ displayToken, session, picked, manageTime, targetDate, o
             <div className="space-y-2 rounded-md border border-accent/60 bg-accent/10 p-3">
               <p className="text-sm">You chose <span className="font-semibold">{pickedCourt!.name} at {picked.time}</span> {pickedDay === session.today ? "today" : `on ${dayLabel(pickedDay)}`}. <span className="font-semibold">It is not booked yet</span> — press the button below to book it.</p>
               {pickedSlotStarted && <p className="text-sm font-semibold text-accent">{startedSlotExplanation}{day.data.account?.freeLights ? " Your free court-light allowance still applies." : ""}</p>}
-              <Button className="w-full" disabled={busy} onClick={() => book(pickedCourt!.courtId, pickedCourt!.name, picked.time)}>Book {pickedCourt!.name} at {picked.time}</Button>
+              <Button className="w-full" disabled={busy || creditBlocked} onClick={() => book(pickedCourt!.courtId, pickedCourt!.name, picked.time)}>Book {pickedCourt!.name} at {picked.time}</Button>
             </div>
           ) : (
             <p role="status" className="rounded-md border border-border p-3 text-sm">The slot you chose ({picked.time}) cannot be booked{closedWhy ? `: ${closedWhy}` : ""}. Choose another slot below.</p>
@@ -439,7 +446,7 @@ function BookingPanel({ displayToken, session, picked, manageTime, targetDate, o
         {day.data && !open.length && <p className="text-xs text-muted-foreground">{closedWhy ? `Nothing to book on this day: ${closedWhy}.` : "No open slots on this day."}</p>}
         {day.data && <section aria-label="Choose from the court schedule">
           <MemberCourtsGrid day={parseISO(date)} club={board.data?.club ?? {}} courts={scheduleCourts} courtDays={schedule}
-            rows={scheduleRows} slotMinutes={slotMinutes} watches={[]} nowMinutes={-1}
+            rows={scheduleRows} slotMinutes={slotMinutes} watches={[]} nowMinutes={-1} freeDisabled={creditBlocked}
             hint="Tap a free court time to book. Taken times show the court schedule."
             describe={booking => booking.player_name || booking.block_reason || "Not available"}
             onFree={(courtId, time) => { if (!busy) book(courtId, scheduleCourts.find(c => c.id === courtId)!.name, time); }}

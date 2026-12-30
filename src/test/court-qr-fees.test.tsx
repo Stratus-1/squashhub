@@ -4,18 +4,19 @@ import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CourtQrBooking from "@/pages/CourtQrBooking";
 
-const mock = vi.hoisted(() => ({ rpc: vi.fn(), solo: true }));
+const mock = vi.hoisted(() => ({ rpc: vi.fn(), solo: true, account: null as any }));
 vi.mock("@/lib/supabase-ext", () => ({ rpcExt: mock.rpc }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 beforeEach(() => {
   mock.solo = true;
+  mock.account = null;
   mock.rpc.mockReset().mockImplementation(async (name: string) => ({ error: null, data: {
     court_display_board: null,
     court_qr_booking_state: { enabled: true },
     court_qr_booking_sign_in: { ok: true, token: "session", name: "Test member", today: "2026-12-22", daysAhead: 0 },
     booking_message_options: { confirmationEnabled: true, reminderEnabled: true, confirmation: ["inapp"], reminder: [], hours: 3, smsEnabled: true, whatsappEnabled: true, smsPayer: "member", whatsappPayer: "member", smsRate: .3, whatsappRate: .45, currency: "ZAR" },
     court_qr_booking_mine: [],
-    court_qr_booking_day: { rules: { soloAllowed: mock.solo }, courts: [{ courtId: 1, slots: [{ startTime: "18:00", available: true }] }], courtNames: { "1": "Court 1" } },
+    court_qr_booking_day: { rules: { soloAllowed: mock.solo }, courts: [{ courtId: 1, slots: [{ startTime: "18:00", available: true }] }], courtNames: { "1": "Court 1" }, account: mock.account ?? undefined },
     court_qr_booking_search: [{ id: "partner", display_name: "Test partner" }],
     court_qr_booking_book: { bookingId: "saved" },
   }[name] }));
@@ -72,6 +73,21 @@ describe("external booking fee choice", () => {
     fireEvent.click(screen.getAllByRole("checkbox", { name: "SMS — R0.30 per SMS segment" })[0]);
     fireEvent.click(screen.getAllByRole("checkbox", { name: "WhatsApp — R0.45 per message" })[1]);
     expect(await book()).toMatchObject({ _message_choices: { confirmation: ["inapp", "sms"], reminder: ["whatsapp"] } });
+  });
+  it("disables the Book button and free slots when available credit is too low", async () => {
+    mock.account = { balance: -50, availableToSpend: -50, bookingAllowed: false, currency: "ZAR", creditRequired: true, freeLights: false };
+    await open("/courts-display/display/book?court=1&time=18:00");
+    expect(screen.getByText("Your available credit is too low to book. Please go to My Account in the SquashHub app and top up.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Book Court 1 at 18:00" })).toBeDisabled();
+    expect(screen.getByTestId("booking-open-slot-1-18:00")).toBeDisabled();
+    expect(mock.rpc.mock.calls.some(([name]) => name === "court_qr_booking_book")).toBe(false);
+  });
+  it("still lets a free-lights member book with a negative balance", async () => {
+    mock.account = { balance: -50, availableToSpend: -50, bookingAllowed: true, currency: "ZAR", creditRequired: false, freeLights: true };
+    await open();
+    expect(screen.getByText("Your court lights are free, so you can book without credit.")).toBeVisible();
+    expect(screen.getByTestId("booking-open-slot-1-18:00")).toBeEnabled();
+    expect(await book()).toMatchObject({ _court_id: 1, _start_time: "18:00" });
   });
   it("requires a partner when the effective solo rule says no", async () => {
     mock.solo = false; await open();

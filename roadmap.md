@@ -956,3 +956,4 @@
 - Open: Beginners Run (2027 Club Champs, CSIR) — keep the fixed evenings or play by a date; Willem decides later. Until then its games are placed on those evenings at draw generation.
 
 - [x] Mwansa booked at CSIR while owing R2,650 (30 Dec 2026): he holds the per-member "Free court lights" override, and the booking balance rule lets free-lights members book at zero or negative balances. His unpaid R2,650 is the 2027 renewal invoice, due 31 January 2027.
+- [x] Court QR low-credit block (Willem, 30 Dec 2026): Book and free-slot buttons now disable when the shared balance gate refuses; the server writer already enforced it. Free-lights and no-minimum members remain able to book. 47 focused tests and a stubbed browser check pass; no real booking, preview only.

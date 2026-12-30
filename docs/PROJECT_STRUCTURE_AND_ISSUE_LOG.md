@@ -7909,3 +7909,9 @@ Merges into riverside-ui: #77 294ade7f9e70, #78 aa4d8ebbd32a, #79 39359296fc1a, 
 - **Reconciled** now means the Treasurer has checked the entry, with who and when recorded. Money accounts split into **Not reconciled** and **Reconciled** tabs.
 - Period filters added to that list: This Month, Last Month, Last Three Months, This Financial Year, Previous Financial Year, Custom.
 - Server side: `club_journal_reconciliations` table plus `admin_reclassify_bank_contra` and `admin_set_journal_reconciliation`, both guarded by the club finance-writer check and the Chairman financial-write guard.
+
+## 2026-12-30 — Court QR page now blocks low-credit bookings
+- Willem approved applying the app's available-credit rule to the court QR page. The Book button and free-slot buttons are disabled when `court_qr_booking_day.account.bookingAllowed` is false; `book()` also refuses to open the confirmation from a stale screen. `MemberCourtsGrid` gained an optional `freeDisabled` prop, defaulting to the existing behaviour everywhere else.
+- Correction to the earlier Mwansa investigation: the server was not missing the balance check. `court_qr_booking_book` delegates to `mobile_booking_create`, which calls `mobile_booking_assert_ready`; that applies `mobile_booking_balance_gate` after the booking-cap checks. Mwansa was allowed because his free-lights entitlement makes that gate allow him. The UI was the gap.
+- Free-lights members and membership types with no minimum balance remain bookable with a negative balance. No database, booking, balance or server-function change was needed.
+- Verified: 47 focused tests pass (`court-qr-fees`, `court-day`, `riverside-member-pilot`); a stubbed browser check shows low-credit controls disabled and free-lights controls enabled. No real booking was made. The isolated `court-qr-unregistered` rerun could not start because local `initdb` lacks `dict_snowball`; live function definitions were read instead. Preview only, not published.

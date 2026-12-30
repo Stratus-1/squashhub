@@ -192,9 +192,11 @@ const Name = ({ children }: { children: string }) => {
 
 /** Every time of the day, a column per court. A long game or closing is one block, as tall as it lasts. */
 export function MemberCourtsGrid({
-  day, club, courts, courtDays, memberId, userId, onFree, onBooking, rows, slotMinutes, watches, describe, hint, nowMinutes, notOpenYet,
+  day, club, courts, courtDays, memberId, userId, onFree, onBooking, rows, slotMinutes, watches, describe, hint, nowMinutes, notOpenYet, freeDisabled = false,
 }: Shared & {
   userId?: string | null; rows: string[]; slotMinutes: number; watches: SlotWatch[];
+  /** Keep free times visible but not bookable, e.g. when the member must top up first. */
+  freeDisabled?: boolean;
   /** What a mouse shows on a booking. */
   describe: (booking: DayBooking) => string;
   /** Public QR boards do not offer the signed-in waiting list. */ hint?: string; nowMinutes?: number;
@@ -274,7 +276,7 @@ export function MemberCourtsGrid({
               {[...(notOpenYet ? [] : court.free.filter((slot) => slot.end > Math.max(now, from))), ...court.taken.filter((slot) => slot.end > from)]
                 .sort((a, b) => a.start - b.start)
                 .map((slot) => ("booking" in slot ? block(slot) : (
-                  <button key={slot.time} type="button" data-member-day-slot="free" data-testid={`booking-open-slot-${court.courtId}-${slot.time}`} style={at(slot.start, slot.end)}
+                  <button key={slot.time} type="button" disabled={freeDisabled} data-member-day-slot="free" data-testid={`booking-open-slot-${court.courtId}-${slot.time}`} style={at(slot.start, slot.end)}
                     aria-label={`${courts.find((c) => c.id === court.courtId)?.name}, ${slot.time}, free${isPeakSlot(day, slot.time, club) ? ", peak time" : ""}`}
                     onClick={() => onFree(court.courtId, slot.time)}>Free</button>
                 )))}

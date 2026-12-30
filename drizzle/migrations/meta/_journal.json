@@ -5790,6 +5790,13 @@
       "when": 1798569811944,
       "tag": "0826_mobile_booking_tournament_titles",
       "breakpoints": true
+    },
+    {
+      "idx": 827,
+      "version": "7",
+      "when": 1798609726805,
+      "tag": "0827_chairman_public_tournament_self_entry",
+      "breakpoints": true
     }
   ]
 }

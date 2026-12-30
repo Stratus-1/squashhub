@@ -3,6 +3,7 @@
 // one enforces who may see what server-side. Service-client reads are always
 // narrowed to the caller's own records or records they are entitled to see.
 import type { Ctx } from "./actions.ts";
+import { categoryDisplayLabel } from "./category-label.ts";
 
 export type AssistCtx = Ctx & {
   clubName: string | null;
@@ -158,7 +159,7 @@ export const READ_TOOLS: { name: string; description: string; parameters: Json; 
     description: "Divisions/groups, entrants (with partners and pools), whether play has started, draw lock, match counts and a simple win/loss table for one tournament.",
     parameters: { type: "object", properties: { tournament_id: { type: "string" } }, required: ["tournament_id"], additionalProperties: false },
     async run(c, a) {
-      const { data: t } = await c.admin.from("tournaments").select("id,name,status,start_date,end_date,club_id,participating_club_ids,match_type,group_labels,draw_locked,clubs:club_id(name)").eq("id", s(a?.tournament_id)).maybeSingle();
+      const { data: t } = await c.admin.from("tournaments").select("id,name,status,start_date,end_date,club_id,participating_club_ids,match_type,group_labels,draw_locked,clubs:club_id(name),category_names:beta_lifecycle->answers->categoryLabels,category_keys:beta_lifecycle->answers->originalStructure->_unit_keys").eq("id", s(a?.tournament_id)).maybeSingle();
       if (!t) return { error: "Tournament not found." };
       if (!(await canSeeTournament(c, t as any))) return { error: "You don't have access to this tournament." };
       const [{ data: entries }, { data: matches }] = await Promise.all([
@@ -166,7 +167,12 @@ export const READ_TOOLS: { name: string; description: string; parameters: Json; 
         c.admin.from("club_champs_matches").select(MATCH_COLS).eq("champ_id", t.id).limit(1000),
       ]);
       const n = await names(c, (entries ?? []).flatMap((e: any) => [e.club_member_id, e.partner_member_id]));
-      const labels = (t as any).group_labels ?? {};
+      const stored = (t as any).group_labels ?? {};
+      // Organiser renames win over the name a category was first saved under.
+      const labels: Record<string, string> = {};
+      for (const [g, raw] of Object.entries(stored)) {
+        labels[g] = categoryDisplayLabel((t as any).category_keys, (t as any).category_names, typeof raw === "string" ? raw : null, Number(g)) ?? String(raw ?? "");
+      }
       const ms = (matches ?? []) as any[];
       const tally = new Map<string, { w: number; l: number }>();
       for (const m of ms) if (m.winner_member_id && !m.is_bye) {
@@ -181,6 +187,7 @@ export const READ_TOOLS: { name: string; description: string; parameters: Json; 
         play_started: ms.some(played),
         matches: { total: ms.filter((m) => !m.is_bye).length, played: ms.filter((m) => !m.is_bye && played(m)).length },
         you_can_manage: await canManageTournament(c, t as any),
+        divisions: Object.entries(labels).map(([g, name]) => ({ group: Number(g), name })),
         entrants: (entries ?? []).map((e: any) => ({
           player: n.get(e.club_member_id) ?? "Unknown", partner: e.partner_member_id ? n.get(e.partner_member_id) ?? "Unknown" : null,
           division: labels?.[String(e.group_number)] ?? (e.group_number != null ? `Group ${e.group_number}` : null), pool: e.pool_number,

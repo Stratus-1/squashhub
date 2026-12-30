@@ -1,10 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { accountAfterMemberRemoval, bankContraPosting, isLightsOnlyReceipt, nameOnlyDescription, suggestAccount } from "@/lib/finance/bank-statement";
+import { accountAfterMemberRemoval, bankContraPosting, bankReceiptDescription, isLightsOnlyReceipt, nameOnlyDescription, suggestAccount } from "@/lib/finance/bank-statement";
 
 const allocation = { account: "debtors", custom_account_id: null };
 
 describe("bank receipt recorded by name only", () => {
   const receipt = (description: string, amount = 300) => ({ description, amount, txn_date: "2026-10-22", reference: null, balance: null, fingerprint: description });
+
+  const members = [{ id: "m1", name: "Piet Nel", member_number: "3557" }, { id: "m2", name: "Willem Botha", member_number: "3404" }];
+
+  it.each(["3557 Ligte", "Absa Bank 3557lights"])("names the exact reference in %s without linking an account", (description) => {
+    const row = receipt(description);
+    expect(bankReceiptDescription(row, members, null)).toBe(`${description} — Piet Nel (3557)`);
+    expect(bankContraPosting({ amount: row.amount, memberId: null, allocation })).toEqual({ ...allocation, club_member_id: null });
+  });
+
+  it("looks in the reference column and names mixed receipts without changing their allocation", () => {
+    expect(bankReceiptDescription({ ...receipt("Lights"), reference: "3557" }, members, null)).toBe("Lights — Piet Nel (3557)");
+    const row = receipt("3404 Subs & Lights");
+    expect(bankReceiptDescription(row, members, null)).toBe("3404 Subs & Lights — Willem Botha (3404)");
+    expect(suggestAccount(row).account).toBe("membership_income");
+  });
+
+  it("never guesses missing, partial, duplicate or multiple member references", () => {
+    for (const text of ["135570 Lights", "9999 Lights", "3557 3404 Lights", "Piet Lights"]) {
+      expect(bankReceiptDescription(receipt(text), members, null)).toBe(text);
+    }
+    expect(bankReceiptDescription(receipt("3557 Lights"), [...members, { id: "m3", name: "Other Nel", member_number: "3557" }], null)).toBe("3557 Lights");
+  });
+
+  it("keeps linked receipts and money out unchanged, while name-only uses the chosen member", () => {
+    expect(bankReceiptDescription(receipt("3557 Lights"), members, "m1")).toBe("3557 Lights");
+    expect(bankReceiptDescription(receipt("3557 Lights"), members, "m2", true)).toBe("3557 Lights — Willem Botha (3404)");
+    expect(bankReceiptDescription(receipt("3557 Lights", -100), members, null)).toBe("3557 Lights");
+  });
 
   it.each(["3557 Ligte", "2161 Lights Brandon", "Absa Bank 3122lights"])("defaults unlinked %s to Accounts Receivable", (description) => {
     const row = receipt(description);

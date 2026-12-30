@@ -827,6 +827,27 @@ export function nameOnlyDescription(
   return `${base} — ${member.name}${num ? ` (${num})` : ""}`;
 }
 
+/** Reference-only lookup: never guess a name or change the member allocation. */
+export function bankReceiptDescription(
+  row: { description: string; reference?: string | null; amount: number },
+  members: Array<{ id: string; name: string; member_number?: string | null }>,
+  memberId: string | null,
+  nameOnly = false,
+): string {
+  if (memberId) {
+    return nameOnly
+      ? nameOnlyDescription(row.description, members.find((m) => m.id === memberId))
+      : row.description || "Bank transaction";
+  }
+  if (row.amount <= 0) return row.description || "Bank transaction";
+  const text = `${row.description} ${row.reference || ""}`;
+  const matches = members.filter((m) => {
+    const number = (m.member_number || "").trim();
+    return /^\d+$/.test(number) && new RegExp(`(^|\\D)${number}(\\D|$)`).test(text);
+  });
+  return nameOnlyDescription(row.description, matches.length === 1 ? matches[0] : null);
+}
+
 /** A money-in line that only mentions lights (not subs/fees as well). */
 export function isLightsOnlyReceipt(row: { description: string; reference?: string | null; amount: number }): boolean {
   if (!(row.amount > 0)) return false;

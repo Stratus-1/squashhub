@@ -7893,3 +7893,7 @@ Merges into riverside-ui: #77 294ade7f9e70, #78 aa4d8ebbd32a, #79 39359296fc1a, 
 ## 2026-12-30 — Lights-only bank receipts default to Accounts Receivable
 - Owner approved all-club default for money-in lights-only lines with no member selected. suggestAccount now returns debtors; clearing an auto-matched member applies the same default unless the account was explicitly chosen or supplied by a remembered rule. Mixed subs/lights, money-out and linked member receipts retain existing treatment. No imported records or live ledger entries changed.
 - Regression coverage: bank-name-only-receipt.test.ts and bank-statement.test.ts. Real statement import not exercised; web not published.
+
+## 2026-12-30 — Member reference names on unlinked bank receipts
+- Exact unique club member numbers in description/reference add name and number to the import preview, saved bank transaction and both journal descriptions. Unknown, ambiguous and partial numbers are not guessed. Selected-member and name-only controls retain their allocation rules; unlinked lights receipts still default to Accounts Receivable with no member balance movement. Member list reads every club-scoped page rather than truncating at the Data API cap. Original references/fingerprints remain unchanged.
+- Regression coverage: bank-name-only-receipt.test.ts and bank-statement.test.ts. No real statement imported; not published.

@@ -28,7 +28,7 @@ import {
   suggestAccount,
   accountAfterMemberRemoval,
   suggestMember,
-  nameOnlyDescription,
+  bankReceiptDescription,
   isLightsOnlyReceipt,
   bankContraPosting,
   summarise,
@@ -196,12 +196,18 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
   const { data: members = [] } = useQuery({
     queryKey: ["club-members-lite", clubId],
     queryFn: async () => {
-      const { data, error } = await fromExt("club_members")
-        .select("id, name, club_member_number")
-        .eq("club_id", clubId)
-        .limit(2000);
-      if (error) throw error;
-      return (data || []).map((m: any) => ({ id: m.id, name: m.name || "", member_number: m.club_member_number }));
+      const members: any[] = [];
+      for (;;) {
+        const { data, error } = await fromExt("club_members")
+          .select("id, name, club_member_number")
+          .eq("club_id", clubId)
+          .order("id")
+          .range(members.length, members.length + 499);
+        if (error) throw error;
+        if (!data?.length) break;
+        members.push(...data);
+      }
+      return members.map((m: any) => ({ id: m.id, name: m.name || "", member_number: m.club_member_number }));
     },
     enabled: open && !!clubId,
   });
@@ -499,12 +505,10 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
       const txnRows = selected.map((d, index) => {
         const allocation = allocations[index];
         const journal_ref = postToLedger ? crypto.randomUUID() : null;
+        const desc = bankReceiptDescription(d, members, d.memberId, d.nameOnly);
         if (journal_ref) {
           const created_at = new Date(`${d.txn_date}T12:00:00`).toISOString();
           const amt = Math.abs(d.amount);
-          const desc = d.nameOnly
-            ? nameOnlyDescription(d.description, members.find((m: any) => m.id === d.memberId))
-            : d.description || "Bank transaction";
           const contra = bankContraPosting({ amount: d.amount, memberId: d.memberId, nameOnly: d.nameOnly, allocation });
           const bankLine = {
             club_id: clubId,
@@ -536,7 +540,7 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
           club_id: clubId,
           statement_id: stmt.id,
           txn_date: d.txn_date,
-          description: d.description,
+          description: desc,
           reference: d.reference,
           amount: d.amount,
           balance: d.balance,
@@ -755,7 +759,7 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
                         </td>
                         <td className="p-2 tabular-nums whitespace-nowrap">{d.txn_date}</td>
                         <td className="p-2">
-                          <span className={cn("line-clamp-1", d.discarded && "line-through")}>{d.description}</span>
+                          <span className={cn("line-clamp-1", d.discarded && "line-through")}>{bankReceiptDescription(d, members, d.memberId, d.nameOnly)}</span>
                           <div className="flex gap-1 mt-0.5 flex-wrap">
                             {d.duplicate !== "none" && (
                               <Badge variant="outline" title={d.dupReason ?? undefined} className="text-[9px] border-amber-500/50 text-amber-600 max-w-[260px] truncate">

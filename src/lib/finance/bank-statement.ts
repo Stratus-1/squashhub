@@ -807,3 +807,38 @@ export function parseTextStatement(text: string, fallbackYear?: number): ParsedB
 }
 
 
+
+
+/**
+ * Money a member paid into the bank for something kept outside SquashHub
+ * (e.g. court lights loaded on GoBook): recorded with the member's name for
+ * reference only, never on the member's account.
+ */
+export function nameOnlyDescription(
+  description: string,
+  member: { name: string; member_number?: string | null } | null | undefined,
+): string {
+  const base = (description || "Bank transaction").trim();
+  if (!member?.name) return base;
+  const num = (member.member_number || "").trim();
+  return `${base} — ${member.name}${num ? ` (${num})` : ""}`;
+}
+
+/** A money-in line that only mentions lights (not subs/fees as well). */
+export function isLightsOnlyReceipt(row: { description: string; reference?: string | null; amount: number }): boolean {
+  if (!(row.amount > 0)) return false;
+  const text = `${row.description} ${row.reference || ""}`;
+  return /(lights?|ligte?)/i.test(text) && !/(subs?\b|membership|ledegeld|fees?\b)/i.test(text);
+}
+
+/** Which account and member a bank line's contra entry carries. */
+export function bankContraPosting(input: {
+  amount: number;
+  memberId: string | null;
+  nameOnly?: boolean;
+  allocation: { account: string; custom_account_id: string | null };
+}): { account: string; custom_account_id: string | null; club_member_id: string | null } {
+  if (input.nameOnly) return { ...input.allocation, club_member_id: null };
+  if (input.memberId && input.amount > 0) return { account: "debtors", custom_account_id: null, club_member_id: input.memberId };
+  return { ...input.allocation, club_member_id: input.memberId };
+}

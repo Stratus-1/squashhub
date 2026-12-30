@@ -27,6 +27,9 @@ import {
   type LedgerBankMove,
   suggestAccount,
   suggestMember,
+  nameOnlyDescription,
+  isLightsOnlyReceipt,
+  bankContraPosting,
   summarise,
   ruleKey,
   type ParsedBankRow,
@@ -61,6 +64,8 @@ type Draft = ParsedBankRow & {
   dupReason: string | null;
   account: string;
   memberId: string | null;
+  /** member named in the description only — nothing goes on the member's account */
+  nameOnly?: boolean;
   key: string;
   discarded: boolean;
   fromRule: boolean;
@@ -306,7 +311,7 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
         : p;
     setDrafts((prev) =>
       prev.map((p, idx) => {
-        if (idx === index) return { ...toMembership(p), memberId, touched: true };
+        if (idx === index) return { ...toMembership(p), memberId, nameOnly: memberId ? p.nameOnly : false, touched: true };
         if (p.touched || p.key !== target.key) return p;
         return { ...toMembership(p), memberId };
       }),
@@ -317,6 +322,21 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
         .catch(() => {});
     }
   };
+
+  /** Name the member in the description only: Accounts Receivable, nothing on the member's account. */
+  const setNameOnly = (indexes: number[], on: boolean) => {
+    const set = new Set(indexes);
+    setDrafts((prev) =>
+      prev.map((p, idx) =>
+        set.has(idx) && p.memberId && p.amount > 0
+          ? { ...p, nameOnly: on, account: on ? "debtors" : p.account, touched: true, accountLocked: true }
+          : p,
+      ),
+    );
+  };
+  const lightsLines = drafts
+    .map((d, i) => (d.memberId && !d.nameOnly && !d.discarded && isLightsOnlyReceipt(d) ? i : -1))
+    .filter((i) => i >= 0);
 
   /** Discard a line and remember that this narrative should be discarded in future. */
   const toggleDiscard = (index: number) => {
@@ -478,7 +498,10 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
         if (journal_ref) {
           const created_at = new Date(`${d.txn_date}T12:00:00`).toISOString();
           const amt = Math.abs(d.amount);
-          const desc = d.description || "Bank transaction";
+          const desc = d.nameOnly
+            ? nameOnlyDescription(d.description, members.find((m: any) => m.id === d.memberId))
+            : d.description || "Bank transaction";
+          const contra = bankContraPosting({ amount: d.amount, memberId: d.memberId, nameOnly: d.nameOnly, allocation });
           const bankLine = {
             club_id: clubId,
             journal_ref,
@@ -487,22 +510,21 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
             debit: d.amount > 0 ? amt : 0,
             credit: d.amount < 0 ? amt : 0,
             description: desc,
-            club_member_id: d.memberId,
+            club_member_id: contra.club_member_id,
           };
           // Money received from a chosen member settles THEIR account (the fee
           // was already recognised as income when it was raised), so it must
           // credit debtors to appear on the member's statement.
-          const memberReceipt = !!d.memberId && d.amount > 0;
           const contraLine = {
             club_id: clubId,
             journal_ref,
             created_at,
-            account: memberReceipt ? "debtors" : allocation.account,
-            custom_account_id: memberReceipt ? null : allocation.custom_account_id,
+            account: contra.account,
+            custom_account_id: contra.custom_account_id,
             debit: d.amount < 0 ? amt : 0,
             credit: d.amount > 0 ? amt : 0,
             description: desc,
-            club_member_id: d.memberId,
+            club_member_id: contra.club_member_id,
           };
           journalRows.push(bankLine, contraLine);
         }
@@ -518,7 +540,7 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
           status: postToLedger ? "posted" : "unmatched",
           matched_account: allocation.account,
           matched_custom_account_id: allocation.custom_account_id,
-          matched_member_id: d.memberId,
+          matched_member_id: d.nameOnly ? null : d.memberId,
           journal_ref,
         };
       });
@@ -693,6 +715,17 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
                 </div>
               </div>
 
+              {lightsLines.length > 0 && (
+                <div className="flex items-center justify-between gap-2 rounded border border-amber-500/40 bg-amber-500/5 p-2 text-xs">
+                  <span>
+                    {lightsLines.length} lights payment{lightsLines.length === 1 ? "" : "s"} from members. If these lights were loaded outside SquashHub (e.g. GoBook), record the name only so the member is not credited again.
+                  </span>
+                  <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs" onClick={() => setNameOnly(lightsLines, true)}>
+                    Name only for all {lightsLines.length}
+                  </Button>
+                </div>
+              )}
+
               <ScrollArea className="h-[380px] rounded border">
                 <table className="w-full text-xs">
                   <thead className="sticky top-0 bg-background border-b">
@@ -758,6 +791,15 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
                               ))}
                             </SelectContent>
                           </Select>
+                          {d.memberId && d.amount > 0 && (
+                            <label
+                              className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground"
+                              title="Puts the member's name in the description and posts to Accounts Receivable. Nothing goes on the member's account."
+                            >
+                              <Checkbox checked={!!d.nameOnly} onCheckedChange={(v) => setNameOnly([i], !!v)} />
+                              Name only, not on member account
+                            </label>
+                          )}
                         </td>
                         <td className="p-2 text-right">
                           <Button

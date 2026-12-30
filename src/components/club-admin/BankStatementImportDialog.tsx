@@ -26,6 +26,7 @@ import {
   isOpeningBalanceLine,
   type LedgerBankMove,
   suggestAccount,
+  accountAfterMemberRemoval,
   suggestMember,
   nameOnlyDescription,
   isLightsOnlyReceipt,
@@ -306,6 +307,9 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
     // member EFTs are almost always subs. Only applied while the line still sits
     // on the generic fallback (fee_income) so explicit choices/rules are kept.
     const toMembership = (p: Draft) =>
+      !memberId
+        ? { ...p, account: accountAfterMemberRemoval(p, p.account, !!p.accountLocked || !!p.fromRule) }
+        :
       memberId && p.amount > 0 && p.account === "fee_income"
         ? { ...p, account: "membership_income" }
         : p;

@@ -389,6 +389,9 @@ const RULES: Array<{ re: RegExp; account: string; sign?: "in" | "out" }> = [
 export function suggestAccount(row: ParsedBankRow, opts?: { memberMatched?: boolean }): AccountGuess {
   const text = `${row.description} ${row.reference || ""}`;
   const isIn = row.amount > 0;
+  if (!opts?.memberMatched && isLightsOnlyReceipt(row)) {
+    return { account: "debtors", confidence: "high" };
+  }
   // Money in from a recognised member defaults to their membership/subs payment —
   // unless the narrative clearly says it is for something specific (bar, lights,
   // wifi, tournament), in which case the keyword rule below wins.
@@ -829,6 +832,15 @@ export function isLightsOnlyReceipt(row: { description: string; reference?: stri
   if (!(row.amount > 0)) return false;
   const text = `${row.description} ${row.reference || ""}`;
   return /(lights?|ligte?)/i.test(text) && !/(subs?\b|membership|ledegeld|fees?\b)/i.test(text);
+}
+
+/** Clearing a member reapplies the lights default without overriding a chosen account. */
+export function accountAfterMemberRemoval(
+  row: Parameters<typeof isLightsOnlyReceipt>[0],
+  account: string,
+  accountChosen: boolean,
+): string {
+  return !accountChosen && isLightsOnlyReceipt(row) ? "debtors" : account;
 }
 
 /** Which account and member a bank line's contra entry carries. */

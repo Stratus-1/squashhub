@@ -1,4 +1,4 @@
-import { Input } from "@/components/ui/input";
+import { StructureRoundsInput } from "./StructureRoundsInput";
 import { Badge } from "@/components/ui/badge";
 
 /** One row per category/subcategory (stable unit key, e.g. "Mens::A"). */
@@ -39,9 +39,9 @@ export function SwissCategoryRoundsPanel({ rows, onChange, liveDraw }: {
                   <td className="pr-2">{r.isSwiss ? sug ?? "—" : "—"}</td>
                   <td className="pr-2">
                     {r.isSwiss ? (
-                      <Input type="number" min={1} className="h-7 w-20" aria-label={`Swiss rounds for ${r.label}`}
-                        value={r.selected ?? ""} placeholder={sug ? String(sug) : ""}
-                        onChange={(e) => { const n = Math.floor(Number(e.target.value)); if (n >= 1) onChange(r.key, n); }} />
+                      <StructureRoundsInput min={1} className="h-7 w-20" label={`Swiss rounds for ${r.label}`}
+                        value={r.selected} placeholder={sug ? String(sug) : ""}
+                        onChange={(v) => { if (v != null) onChange(r.key, v); }} />
                     ) : <span className="text-muted-foreground">Not Swiss — unchanged</span>}
                     {over && <div className="text-destructive">Max {max} for {r.entrants} entrants</div>}
                     {r.isSwiss && sug != null && r.selected != null && r.selected > sug && !over && <div className="text-muted-foreground">Above suggestion — repeat opponents more likely</div>}

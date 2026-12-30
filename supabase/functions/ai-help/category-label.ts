@@ -5,19 +5,14 @@
 export function categoryDisplayLabel(
   keys: unknown, labels: unknown, raw: string | null | undefined, groupNumber: number | null | undefined,
 ): string | null {
-  if (raw == null || groupNumber == null) return raw ?? null;
+  if (groupNumber == null) return raw ?? null;
   const key = Array.isArray(keys) ? keys[groupNumber - 1] : undefined;
-  if (typeof key !== "string" || !key || !labels || typeof labels !== "object" || Array.isArray(labels)) return raw;
-  const map = labels as Record<string, unknown>;
+  if (typeof key !== "string" || !key) return raw ?? null;
+  const map = labels && typeof labels === "object" && !Array.isArray(labels) ? labels as Record<string, unknown> : {};
   const named = (k: string) => String(map[k] ?? "").trim();
-  let disp: string;
   if (key.includes("::")) {
     const [parent, child] = key.split("::");
-    disp = named(key) || `${named(parent) || parent} › ${child}`;
-  } else {
-    disp = named(key) || key;
+    return named(key) || `${named(parent) || parent} › ${child}`;
   }
-  const keyDisp = key.split("::").join(" › ");
-  if (disp === keyDisp) return raw;
-  return raw.startsWith(keyDisp) ? disp + raw.slice(keyDisp.length) : raw;
+  return named(key) || key;
 }

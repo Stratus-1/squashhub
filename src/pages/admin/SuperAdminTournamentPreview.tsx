@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { StructureRoundsInput } from "@/components/smart-builder/StructureRoundsInput";
 import { SwissPositionGrid } from "@/components/tournaments/SwissPositionGrid";
 import { buildSnapshotPreview, type Decisions, type Simulation, type Snapshot } from "@/lib/tournaments/snapshot-preview";
 import { buildSwissProgression } from "@/lib/tournaments/swiss-progression-view";
@@ -64,7 +65,7 @@ export default function SuperAdminTournamentPreview() {
       <section className="space-y-1">
         <h3 className="font-semibold">Owner decisions applied</h3>
         <div className="flex flex-wrap gap-3 text-xs">
-          <label>Swiss rounds <Input type="number" min={1} max={8} value={dec.swissRounds} onChange={(e) => setDec({ ...dec, swissRounds: Number(e.target.value) || 5 })} className="inline w-16" /></label>
+          <label>Swiss rounds <StructureRoundsInput min={1} max={8} label="Snapshot Swiss rounds" value={dec.swissRounds} onChange={(v) => { if (v != null) setDec({ ...dec, swissRounds: v }); }} className="inline w-16" /></label>
           <label><input type="checkbox" checked={dec.moveRrToStageDates} onChange={(e) => setDec({ ...dec, moveRrToStageDates: e.target.checked })} /> Move out-of-window rounds to their stage dates</label>
           <label><input type="checkbox" checked={dec.treatMissingOpponentAsBye} onChange={(e) => setDec({ ...dec, treatMissingOpponentAsBye: e.target.checked })} /> Missing opponent = bye</label>
         </div>

@@ -59,24 +59,20 @@ export function getGroupLabel(
 
 
 /**
- * Raw stored category label with the organiser's rename applied to its unit-key
- * prefix, keeping any suffix ("Mixed 2 · Doubles" → "Mixed · Doubles").
- * Mirrors SQL `tournament_group_display_label` so app, emails and notices agree.
+ * Resolve a stored category label to the organiser's Structure name. Structured
+ * categories use their unit key/category label exactly; legacy labels without
+ * Structure keys remain unchanged.
  */
 export function displayRawGroupLabel(beta: any, raw: string | null | undefined, groupNumber: number | null | undefined): string | null {
-  if (raw == null || groupNumber == null || !beta) return raw ?? null;
+  if (groupNumber == null || !beta) return raw ?? null;
   const key: string | undefined = beta?.answers?.originalStructure?._unit_keys?.[groupNumber - 1];
+  if (!key) return raw ?? null;
   const labels = beta?.answers?.categoryLabels;
-  if (!key || !labels || typeof labels !== "object") return raw;
-  let disp: string;
+  const map = labels && typeof labels === "object" && !Array.isArray(labels) ? labels as Record<string, unknown> : {};
+  const named = (k: string) => String(map[k] ?? "").trim();
   if (key.includes("::")) {
     const [parent, child] = key.split("::");
-    const own = String(labels[key] ?? "").trim();
-    disp = own || `${String(labels[parent] ?? "").trim() || parent} › ${child}`;
-  } else {
-    disp = String(labels[key] ?? "").trim() || key;
+    return named(key) || `${named(parent) || parent} › ${child}`;
   }
-  const keyDisp = key.split("::").join(" › ");
-  if (disp === keyDisp) return raw;
-  return raw.startsWith(keyDisp) ? disp + raw.slice(keyDisp.length) : raw;
+  return named(key) || key;
 }

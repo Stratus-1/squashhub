@@ -10,20 +10,22 @@ export function StructureRoundsInput({
   max = 20,
   placeholder,
   className,
+  disabled = false,
 }: {
-  value: number;
+  value: number | null;
   onChange: (value: number | null) => void;
   label: string;
   min?: number;
   max?: number;
   placeholder?: string;
   className?: string;
+  disabled?: boolean;
 }) {
   const [focused, setFocused] = useState(false);
-  const [draft, setDraft] = useState(value > 0 ? String(value) : "");
+  const [draft, setDraft] = useState(value && value > 0 ? String(value) : "");
 
   useEffect(() => {
-    if (!focused) setDraft(value > 0 ? String(value) : "");
+    if (!focused) setDraft(value && value > 0 ? String(value) : "");
   }, [value, focused]);
 
   const valid = (text: string) => {
@@ -34,6 +36,7 @@ export function StructureRoundsInput({
 
   return (
     <Input
+      disabled={disabled}
       type="text"
       inputMode="numeric"
       pattern="[0-9]*"
@@ -60,7 +63,7 @@ export function StructureRoundsInput({
           onChange(n);
           setDraft(String(n));
         } else {
-          setDraft(value > 0 ? String(value) : "");
+          setDraft(value && value > 0 ? String(value) : "");
         }
       }}
     />

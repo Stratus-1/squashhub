@@ -8,11 +8,11 @@ const labels = { "Mens A 2": "Mens A" };
 const beta = { answers: { categoryLabels: labels, originalStructure: { _unit_keys: keys } } };
 
 describe("help assistant category names", () => {
-  it("shows the organiser's rename, keeping the suffix", () => {
-    expect(categoryDisplayLabel(keys, labels, "Mens A 2 · Singles", 1)).toBe("Mens A · Singles");
+  it("shows the organiser's Structure name without the stored suffix", () => {
+    expect(categoryDisplayLabel(keys, labels, "Mens A 2 · Singles", 1)).toBe("Mens A");
   });
-  it("leaves categories that were never renamed alone", () => {
-    expect(categoryDisplayLabel(keys, labels, "Mens B · Singles", 2)).toBe("Mens B · Singles");
+  it("uses the Structure key for categories that were never renamed", () => {
+    expect(categoryDisplayLabel(keys, labels, "Mens B · Singles", 2)).toBe("Mens B");
     expect(categoryDisplayLabel(null, null, "Ladies", 1)).toBe("Ladies");
   });
   it("agrees with the screens' rule", () => {

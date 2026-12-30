@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from "react";
 import { ChevronDown, ChevronRight, Copy, Info, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { StructureRoundsInput } from "./StructureRoundsInput";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { COMPETITION_CATEGORIES } from "@/lib/leagues/category";
@@ -98,7 +99,7 @@ export function StructureRowsEditor({ answers, onSave, onDirtyChange, visualEnab
     if (!first) return null;
     return <div className="space-y-2 py-2 pl-6" aria-label={`Format for ${key}`}>
       <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2">
-        {first.kind === "swiss" && <Input className="h-7 w-20 text-xs" type="number" min={1} max={15} aria-label={`${key} Swiss rounds`} value={first.rounds ?? ""} onChange={(e) => patchStage(key, 0, { rounds: Number(e.target.value) || null })} />}
+        {first.kind === "swiss" && <StructureRoundsInput className="h-7 w-20 text-xs" min={1} max={15} label={`${key} Swiss rounds`} value={first.rounds ?? null} onChange={(v) => patchStage(key, 0, { rounds: v })} />}
         {(first.kind === "pools" || first.kind === "round_robin") && <><Input className="h-7 w-16 text-xs" type="number" min={1} aria-label={`${key} pool count`} value={first.pools ?? 1} onChange={(e) => { const p = Math.max(1, Number(e.target.value) || 1); setKind(key, p > 1 ? "pools" : "round_robin"); patchStage(key, 0, { pools: p, kind: p > 1 ? "pools" : "round_robin", poolNames: poolNamesFor(first, p) }); }} /><span className="text-xs">pools</span></>}
         {first.kind === "monrad" && <span className="text-[11px] text-muted-foreground">{monradNote(unitCapacity(draft, key, Number(draft.unitEntries[key]) || 0).stages[0].entrants) ?? "Enter expected entries"}</span>}
       </div>
@@ -134,7 +135,7 @@ export function StructureRowsEditor({ answers, onSave, onDirtyChange, visualEnab
         <td className="p-1.5">{parentOnly ? <span className="tabular-nums">{categoryEstimate(draft, cat)} total</span> : <Input className="h-7 w-20 text-xs" type="number" min={2} step={1} aria-label={`${key} expected entries`} value={draft.unitEntries[key] ?? draft.guide?.expected?.[key] ?? ""} onChange={(e) => update((a) => setEstimate(a, cat, key, e.target.value))} />}<div className="mt-1 text-[11px] text-muted-foreground">{disc === "doubles" ? "pairs" : "players"}</div></td>
         <td className="min-w-28 p-1.5">{!isSub ? <Button variant="ghost" size="sm" className="h-8 whitespace-nowrap" disabled={hasPeople(cat)} onClick={() => addSub(cat)}><Plus className="mr-1 h-3 w-3" />{subs.length ? `${subs.length} subdivisions` : "Subdivision"}</Button> : "—"}</td>
         <td className="p-2">{parentOnly ? <span className="text-xs text-muted-foreground">Per subdivision ↓</span> : <><select className={`${control} w-full`} aria-label={`${key} initial format`} value={initialValue} onChange={(e) => { const k = (e.target.value || null) as StageKind | null; showHelp(k); setKind(key, k === "round_robin" && first?.kind === "pools" ? "pools" : k); }}>{kinds.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}</select>
-          {first?.kind === "swiss" && <Input className="mt-1 h-8 w-20 text-xs" type="number" min={1} max={15} aria-label={`${key} Swiss rounds`} placeholder="Rounds" value={first.rounds ?? ""} onChange={(e) => patchStage(key, 0, { rounds: Number(e.target.value) || null })} />}
+          {first?.kind === "swiss" && <StructureRoundsInput className="mt-1 h-8 w-20 text-xs" min={1} max={15} label={`${key} Swiss rounds`} placeholder="Rounds" value={first.rounds ?? null} onChange={(v) => patchStage(key, 0, { rounds: v })} />}
           {first?.kind === "monrad" && <span className="mt-1 block text-[11px] text-muted-foreground">{monradNote(Number(draft.unitEntries[key]) || 0) ?? "Enter expected entries"}</span>}
           {(first?.kind === "pools" || first?.kind === "round_robin") && <div className="mt-1 flex items-center gap-1"><Input className="h-8 w-16 text-xs" type="number" min={1} aria-label={`${key} pool count`} value={first.pools ?? 1} onChange={(e) => { const p = Math.max(1, Number(e.target.value) || 1); setKind(key, p > 1 ? "pools" : "round_robin"); patchStage(key, 0, { pools: p, kind: p > 1 ? "pools" : "round_robin", poolNames: poolNamesFor(first, p) }); }} /><span className="text-xs">pools</span></div>}
           {sizes.length > 0 && <><span className="text-[11px] text-muted-foreground">{sizes.join(" / ")} entries · {rrMatchCount(sizes, first?.rrTopology)} {first?.rrTopology?.mode && first.rrTopology.mode !== "within" ? `${first.rrTopology.mode} matches` : "within-pool matches"}</span><Button size="sm" variant="ghost" className="h-7 px-0" onClick={() => setOpen((o) => ({ ...o, [key]: true }))}>Who plays whom?</Button></>}</>}</td>

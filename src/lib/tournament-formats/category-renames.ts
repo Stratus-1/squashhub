@@ -18,7 +18,7 @@ export async function attachCategoryRenames<T extends { id?: string | null }>(ro
     if (error || !data) return list;
     const by = new Map<string, CategoryRenames>();
     for (const t of data as any[]) {
-      if (t.labels && typeof t.labels === "object" && Array.isArray(t.keys) && Object.keys(t.labels).length) by.set(t.id, { keys: t.keys, labels: t.labels });
+      if (Array.isArray(t.keys) && t.keys.length) by.set(t.id, { keys: t.keys, labels: t.labels && typeof t.labels === "object" ? t.labels : {} });
     }
     return list.map((r) => (r.id && by.has(r.id) ? { ...r, category_renames: by.get(r.id) } : r));
   } catch { return list; }

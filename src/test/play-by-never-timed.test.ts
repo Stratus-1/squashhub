@@ -74,7 +74,7 @@ describe("a renamed category shows its current name", () => {
   const renames = { keys: answers.originalStructure._unit_keys, labels: answers.categoryLabels };
   it("uses the rename on rows that carry no setup answers", () => {
     expect(getGroupLabel({ ...view, category_renames: renames }, 1)).toBe("Mens A");
-    expect(shownGroupLabel({ ...view, category_renames: renames }, 1)).toBe("Mens A · Singles");
+    expect(shownGroupLabel({ ...view, category_renames: renames }, 1)).toBe("Mens A");
     expect(getGroupLabel({ ...view, category_renames: renames }, 2)).toBe("Mens B");
   });
   it("keeps the stored name when nothing was renamed", () => {

@@ -5860,6 +5860,13 @@
       "when": 1798646862637,
       "tag": "0836_fix_court_qr_grace_gate_alias",
       "breakpoints": true
+    },
+    {
+      "idx": 837,
+      "version": "7",
+      "when": 1798667925007,
+      "tag": "0837_structure_category_names_exact",
+      "breakpoints": true
     }
   ]
 }

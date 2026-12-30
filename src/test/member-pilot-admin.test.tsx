@@ -6,6 +6,7 @@ import MemberMore from "@/pages/MemberMore";
 import { BottomNav } from "@/components/BottomNav";
 
 const mocks = vi.hoisted(() => ({
+  invitations: [] as { invitation_member_id: string; status: string; can_reply: boolean }[],
   contextClub: { id: "11111111-1111-1111-1111-111111111111" } as { id: string } | null,
   membershipClub: { id: "11111111-1111-1111-1111-111111111111", name: "Riverside" } as { id: string; name: string } | null,
   flags: {
@@ -29,6 +30,8 @@ vi.mock("@/hooks/use-club", () => ({
     isLoading: false,
   }),
 }));
+vi.mock("@/contexts/MemberContext", () => ({ useMemberContext: () => ({ activeMember: { id: "me" } }) }));
+vi.mock("@/hooks/use-event-invitations", () => ({ useEventInvitations: () => ({ data: mocks.invitations }) }));
 vi.mock("@/components/ThemeToggle", () => ({ ThemeToggle: () => null }));
 vi.mock("@/components/SuperAdminMenu", () => ({ SuperAdminMenu: () => null }));
 vi.mock("@/components/PageHeader", () => ({ PageHeader: ({ title }: { title: string }) => <h1>{title}</h1> }));
@@ -126,6 +129,27 @@ describe("Riverside pilot Club Admin access", () => {
     mocks.flags.isAssociation = true;
     renderNavigation();
     expect(screen.queryByRole("link", { name: /Club Admin/ })).not.toBeInTheDocument();
+  });
+
+  it("says in More how many invitations wait for an answer", () => {
+    mocks.invitations = [{ invitation_member_id: "me", status: "invited", can_reply: true }, { invitation_member_id: "me", status: "invited", can_reply: false }, { invitation_member_id: "me", status: "confirmed", can_reply: true }];
+    render(<MemoryRouter><MemberMore /></MemoryRouter>);
+    expect(screen.getByRole("link", { name: /^Events/ })).toHaveTextContent("1 to answer");
+    mocks.invitations = [];
+  });
+
+  it("keeps every More destination and its existing menu name in the new groups", () => {
+    render(<MemoryRouter><MemberMore /></MemoryRouter>);
+    for (const title of ["Play", "Club", "You"]) expect(screen.getByRole("heading", { name: title })).toBeVisible();
+    const links = [
+      ["Leagues", "/league-games"], ["Tournaments", "/tournaments"], ["Score a Match", "/match-marker"],
+      ["Club Ladderboard", "/ladder"], ["Stats", "/analytics"], ["Bar / POS", "/honesty-bar"],
+      ["Events", "/events"], ["Club documents", "/club-documents"], ["Updates from SquashHub", "/updates"],
+      ["Profile", "/profile"], ["Settings", "/settings"],
+    ] as const;
+    for (const [label, href] of links) {
+      expect(screen.getByRole("link", { name: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) })).toHaveAttribute("href", href);
+    }
   });
 
   it("keeps the enabled Bar in desktop navigation, More and phone shortcuts", () => {

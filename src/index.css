@@ -1090,6 +1090,7 @@ body:has(.admin-contrast) [role="dialog"] {
 }
 .member-pilot-links a > span, .member-pilot-links button > span { display: inline-flex; align-items: center; color: hsl(var(--muted-foreground)); font-size: 14px; font-weight: 400; text-align: right; }
 .member-pilot-links svg { width: 15px; height: 15px; }
+.member-pilot-links span.is-now { color: hsl(var(--primary)); font-weight: 600; }
 
 .member-pilot-more main { max-width: 1080px; margin: 0 auto; padding: 8px 16px 30px; }
 .member-pilot-more-columns { display: grid; gap: 24px; }
@@ -1443,7 +1444,7 @@ body:has(.member-pilot-said) [data-sonner-toast]:not(:has(button, a)) { visibili
   /* Every part keeps the full width; its rows fill two columns, and an odd last row takes both. */
   .member-pilot-parts :is(.member-pilot-agenda, .member-pilot-playing, .member-pilot-cash) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 56px; }
   .member-pilot-parts :is(.member-pilot-agenda, .member-pilot-playing, .member-pilot-cash) li:last-child:nth-child(odd) { grid-column: 1/-1; }
-  .member-pilot-more main { padding: 20px 24px 36px; }
+  .member-pilot-more main { max-width: none; padding: 20px 16px 36px; }
   .member-pilot-more-columns { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 52px; }
 }
 @media (max-width: 767px) {

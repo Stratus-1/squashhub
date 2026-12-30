@@ -1,3 +1,5 @@
+- [x] PR #67 (More grouped as Play / Club / You, unanswered Events count): reviewed, existing menu names kept, merged into riverside-ui 89ef7afe063f; 51 related tests and signed-in phone check pass; same reviewed source on main, not yet published.
+- [x] PR #69 (phone Super Admin shield no longer covers member pages): reviewed and merged into riverside-ui 0b909aeb47c6; picture menu retains Super Admin/clubs, Club Admin and moderators unchanged; same reviewed source on main, not yet published. No Android code impact.
 - [x] PR #57 (clearer note about the club's icon in Club Admin): reviewed, merged into riverside-ui, same change on main, published.
 - [x] PR #59 (club logo inside the downloaded QR code): reviewed, merged into riverside-ui, same change on main, published.
 - [x] PR #55 (iPhone clock) and PR #56 (install row on Home, film of the taps): reviewed, merged into riverside-ui, same changes on main, published. Willem to check on his iPhone: add the icon again, then the sign-in puzzle.

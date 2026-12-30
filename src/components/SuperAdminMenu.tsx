@@ -20,6 +20,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { useMemberFrame } from "@/lib/member-frame";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
@@ -64,7 +65,9 @@ function buildClubUrl(subdomain: string | null): string {
   return `${protocol}//${subdomain}.${root}${portSuffix}/`;
 }
 
-export function SuperAdminMenu() {
+/** `floating`: over the page on a phone. Not on a member page, where the menu under your picture has the console and every club. */
+export function SuperAdminMenu({ floating }: { floating?: boolean }) {
+  const memberPage = useMemberFrame();
   const { data: roles } = useMyRoles();
   const { subdomain: currentSubdomain } = useClubContext();
   const [switchOpen, setSwitchOpen] = useState(false);
@@ -94,7 +97,7 @@ export function SuperAdminMenu() {
     );
   }, [clubs, search]);
 
-  if (!isSuperAdmin) return null;
+  if (!isSuperAdmin || (floating && memberPage && roles?.includes("admin"))) return null;
 
   const goToAdminPanel = () => {
     // Super-admin panel lives on the root host (no club subdomain)

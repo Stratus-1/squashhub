@@ -5,6 +5,9 @@ import { useState, useMemo, useRef, useCallback, useEffect, type CSSProperties, 
 import { useParams, useNavigate, useSearchParams, Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useMemberFrame } from "@/lib/member-frame";
+import { LiveScore, LiveScoreLine } from "@/components/LiveScore";
+import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -269,6 +272,7 @@ function SignaturePad({ onSave, label }: { onSave: (data: string) => void; label
 }
 
 export default function LeagueGameDetail() {
+  const memberPage = useMemberFrame();
   const { fixtureId } = useParams<{ fixtureId: string }>();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -2547,6 +2551,10 @@ export default function LeagueGameDetail() {
   // Standings reads stored fixture totals — when association rules change,
   // run the admin recalc to bring stored totals back in sync.
   const displaySummary = summary;
+  // On member pages the code stands under the name and the buttons under the two players, so the scores have the whole width. A wide screen has a column for them (--score-buttons).
+  const scoreColumns = memberPage
+    ? `26px 22px minmax(0,1fr) repeat(${bestOf}, clamp(20px, 6.4vw, 60px)) clamp(20px, 6.4vw, 60px) clamp(28px, 8vw, 60px) var(--score-buttons,)`
+    : `24px 20px 48px minmax(0,1fr) ${Array(bestOf).fill('22px').join(' ')} 22px 28px 48px`;
 
 
 
@@ -2562,6 +2570,41 @@ export default function LeagueGameDetail() {
     const gamesToWin = bestOf === 5 ? 3 : 2;
     let hw = 0, aw = 0;
     for (const s of vPos.scores) { if (s.home > s.away) hw++; else if (s.away > s.home) aw++; }
+    if (memberPage) {
+      const homeTeam = teamNamesByCode?.[(fixture.home_team_code || "").toUpperCase()] || fixture.home_team_code || "";
+      const awayTeam = teamNamesByCode?.[(fixture.away_team_code || "").toUpperCase()] || fixture.away_team_code || "";
+      const nameOf = (p: PositionEntry, side: "home" | "away") => (side === "home" ? p.homeName || p.homeCode : p.awayName || p.awayCode) || "—";
+      const gamesOf = (p: PositionEntry) => p.scores.map((s) => ({ a: s.home, b: s.away }));
+      const nowOf = (p: PositionEntry) => (p.currentGame ? { a: p.currentGame.home, b: p.currentGame.away } : null);
+      const others = positions.map((p, i) => ({ p, i })).filter(({ p, i }) => i !== vIdx && (p.homeName || p.homeCode) && (p.awayName || p.awayCode));
+      return (
+        <div className="bottom-nav-safe">
+          <SEO title="Live View" description="Live spectator view" path={`/league-games/${fixtureId}`} noIndex />
+          <PageHeader title={vPos.completed ? "Result" : isLockFresh || cur ? "Live score" : "Score"} subtitle={`${homeTeam} v ${awayTeam} · match ${vIdx + 1}`} onBack={() => setViewingPosition(null)} />
+          <div className="member-live-score px-4 space-y-3">
+            <Card>
+              <CardContent className="p-4 sm:p-6 space-y-4">
+                {isLockFresh && <p className="flex flex-wrap items-center gap-2"><span className="live-indicator text-[11px] px-2.5 py-1"><Radio className="w-3 h-3" /> LIVE</span>{lock && <span className="text-muted-foreground">Being marked by <strong>{lock.user_name}</strong></span>}</p>}
+                <LiveScore a={{ name: nameOf(vPos, "home"), team: homeTeam }} b={{ name: nameOf(vPos, "away"), team: awayTeam }} games={gamesOf(vPos)}
+                  now={vPos.completed ? null : nowOf(vPos) ?? (isLockFresh ? { a: 0, b: 0 } : null)} bestOf={bestOf} />
+                <p className="text-muted-foreground">{vPos.isForfeit ? <>Forfeit: {vPos.forfeitSide === "home" ? nameOf(vPos, "home") : nameOf(vPos, "away")} did not play. </> : null}Best of {bestOf}: the first to win {gamesToWin} games.{!vPos.completed && " You’re only watching: the score updates by itself."}</p>
+              </CardContent>
+            </Card>
+            {others.length > 0 && (
+              <section>
+                <h2>The other matches</h2>
+                {others.map(({ p, i }) => {
+                  // Opened by a marker, also before the first point.
+                  const opened = markerLocksFresh.has(`${fixtureId}|${i + 1}`);
+                  return <LiveScoreLine key={i} a={nameOf(p, "home")} b={nameOf(p, "away")} where={p.isForfeit ? "Forfeit" : p.completed ? "Finished" : p.currentGame || opened ? "On court now" : p.scores.length ? null : "Still to play"}
+                    games={gamesOf(p)} now={p.completed ? null : nowOf(p) ?? (opened ? { a: 0, b: 0 } : null)} onOpen={() => setViewingPosition(i)} />;
+                })}
+              </section>
+            )}
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="bottom-nav-safe">
         <SEO title="Live View" description="Live spectator view" path={`/league-games/${fixtureId}`} noIndex />
@@ -2727,6 +2770,8 @@ export default function LeagueGameDetail() {
     const pos = positions[manualEntry];
     // A game is "decided" once one side has scored more than the other (i.e. a clear winner).
     const isDecided = (s: { home: number; away: number }) => s.home !== s.away && (s.home > 0 || s.away > 0);
+    // The game being typed stays open: after the first digit, 1–0 already looks decided.
+    const keepOpen = (gi: number) => setManualUnlocked((prev) => new Set(prev).add(gi));
     const closeOverlay = () => {
       // Never save an empty 0–0 game row as if it were played.
       const realScores = dropEmptyGames(pos.scores);
@@ -2740,13 +2785,14 @@ export default function LeagueGameDetail() {
     return (
       <div className="bottom-nav-safe">
         <SEO title="Enter Scores" description="Manual scores" path={`/league-games/${fixtureId}`} noIndex />
-        <div className="px-4 pt-4 space-y-3 max-w-md mx-auto">
-          <div className="flex items-center gap-2">
+        {memberPage && <PageHeader title="Enter the scores" subtitle={`${fixture.home_team_code} v ${fixture.away_team_code} · match ${manualEntry + 1}`} onBack={closeOverlay} />}
+        <div className={cn("px-4 pt-4 space-y-3 max-w-md", !memberPage && "mx-auto")}>
+          {!memberPage && <div className="flex items-center gap-2">
             <Button variant="ghost" size="sm" onClick={closeOverlay}>
               <ArrowLeft className="w-4 h-4 mr-1" /> Back
             </Button>
             <span className="text-sm font-semibold">Position {manualEntry + 1} — Manual Scores</span>
-          </div>
+          </div>}
           <div className="text-sm mb-1">
             <span className="font-medium">{pos.homeName || pos.homeCode}</span>
             <span className="text-muted-foreground mx-2">vs</span>
@@ -2771,7 +2817,7 @@ export default function LeagueGameDetail() {
                 <Input
                   type="number" min={0} inputMode="numeric" value={s.home === 0 ? "" : s.home}
                   placeholder="0"
-                  onFocus={(e) => e.currentTarget.select()}
+                  onFocus={(e) => { keepOpen(gi); e.currentTarget.select(); }}
                   onChange={(e) => {
                     const v = e.target.value;
                     updateScore(manualEntry, gi, "home", v === "" ? 0 : parseInt(v) || 0);
@@ -2783,7 +2829,7 @@ export default function LeagueGameDetail() {
                 <Input
                   type="number" min={0} inputMode="numeric" value={s.away === 0 ? "" : s.away}
                   placeholder="0"
-                  onFocus={(e) => e.currentTarget.select()}
+                  onFocus={(e) => { keepOpen(gi); e.currentTarget.select(); }}
                   onChange={(e) => {
                     const v = e.target.value;
                     updateScore(manualEntry, gi, "away", v === "" ? 0 : parseInt(v) || 0);
@@ -2794,7 +2840,7 @@ export default function LeagueGameDetail() {
                 {locked ? (
                   <Button
                     variant="ghost" size="sm" className="h-7 px-2 text-[10px]"
-                    onClick={() => setManualUnlocked((prev) => { const n = new Set(prev); n.add(gi); return n; })}
+                    onClick={() => keepOpen(gi)}
                     title="Unlock to edit completed game"
                   >
                     Edit
@@ -2819,7 +2865,7 @@ export default function LeagueGameDetail() {
               variant="default"
               size="sm"
               className="w-full"
-              onClick={() => addGame(manualEntry)}
+              onClick={() => { setManualUnlocked(new Set()); addGame(manualEntry); }}
             >
               + Add Game {pos.scores.length + 1}
             </Button>
@@ -2955,13 +3001,18 @@ export default function LeagueGameDetail() {
   return (
     <div className="bottom-nav-safe">
       <SEO title="League Scorecard" description="League fixture scorecard" path={`/league-games/${fixtureId}`} noIndex />
-      <PageHeader title="League Scorecard" subtitle={`${homeCode} vs ${awayCode}`} backTo={md ? leagueGamesHome : undefined} />
+      <PageHeader
+        title={memberPage ? `${homeTeamName || homeCode} v ${awayTeamName || awayCode}` : "League Scorecard"}
+        subtitle={memberPage ? `League game · ${format(parseISO(fixture.fixture_date), "EEE d MMM")}` : `${homeCode} vs ${awayCode}`}
+        backTo={md ? leagueGamesHome : undefined}
+        actions={memberPage ? <RotateToggle className="member-rotate md:hidden" /> : undefined}
+      />
 
-      <div className="px-3 pt-2 flex justify-end">
+      {!memberPage && <div className="px-3 pt-2 flex justify-end">
         <RotateToggle />
-      </div>
+      </div>}
 
-      <div className="px-3 space-y-3 pb-8">
+      <div className={cn("px-3 space-y-3 pb-8", memberPage && "member-scorecard")}>
         {/* LIVE NOW banner — quick-jump to any position currently being marked */}
         {isLiveNow && (() => {
           const liveItems: { idx: number; userName?: string; score?: { home: number; away: number } }[] = [];
@@ -3025,6 +3076,7 @@ export default function LeagueGameDetail() {
                   <span className="text-xs font-semibold opacity-90 truncate">{homeTeamName}</span>
                 )}
                 <NsaPenaltyBadge fixtureId={fixture.nsa_fixture_id} teamSide="home" teamCode={homeCode} />
+                {memberPage && setupDone && <strong className="member-team-total">{displaySummary.homeTotal}</strong>}
               </div>
             </div>
             <div className="p-2 bg-accent text-accent-foreground">
@@ -3038,6 +3090,7 @@ export default function LeagueGameDetail() {
                   <span className="text-xs font-semibold opacity-90 truncate">{awayTeamName}</span>
                 )}
                 <NsaPenaltyBadge fixtureId={fixture.nsa_fixture_id} teamSide="away" teamCode={awayCode} />
+                {memberPage && setupDone && <strong className="member-team-total">{displaySummary.awayTotal}</strong>}
               </div>
             </div>
           </div>
@@ -3218,19 +3271,19 @@ export default function LeagueGameDetail() {
                 <th className="p-0" colSpan={bestOf + 6}>
                   <div className="grid items-center"
                     style={setupDone
-                      ? { gridTemplateColumns: `24px 20px 48px minmax(0,1fr) ${Array(bestOf).fill('22px').join(' ')} 22px 28px 48px` }
+                      ? { gridTemplateColumns: scoreColumns }
                       : { gridTemplateColumns: '28px 24px 72px 1fr 32px' }
                     }>
                     <span className="p-1 text-left">#</span>
                     <span className="p-1 text-left"></span>
-                    <span className="p-1 text-left">Code</span>
+                    {!(memberPage && setupDone) && <span className="p-1 text-left">Code</span>}
                     <span className="p-1 text-left">Player</span>
                     {setupDone && Array.from({ length: bestOf }, (_, i) => (
                       <span key={i} className="p-1 text-center">{i + 1}</span>
                     ))}
                     {setupDone && <span className="p-1 text-center">G</span>}
                     {setupDone && <span className="p-1 text-center" title="Total points">P</span>}
-                    <span className="p-1"></span>
+                    {!(memberPage && setupDone) && <span className="p-1"></span>}
                   </div>
                 </th>
               </tr>
@@ -3276,6 +3329,23 @@ export default function LeagueGameDetail() {
                   : homeAhead
                   ? "bg-rose-500/15 text-rose-700 dark:text-rose-300 rounded px-1"
                   : "";
+                const swapButton = (side: "home" | "away") => {
+                  const rights = rightsForPosition(idx, side);
+                  if (!rights.canCaptainEdit && !rights.canAdminCorrect) return null;
+                  const correction = rights.canAdminCorrect;
+                  return (
+                    <button
+                      onClick={() => setSwapTarget({ idx, side, correction })}
+                      aria-label={`${correction ? "Correct" : "Replace"} the ${side} player of match ${idx + 1}`}
+                      className={cn("rounded p-0.5 hover:bg-accent", correction ? "text-amber-600 hover:text-amber-700" : "text-muted-foreground hover:text-primary")}
+                      title={correction
+                        ? "Admin correction: change the recorded player (score stays as played)"
+                        : "Replace player"}
+                    >
+                      <ArrowLeftRight className="w-3.5 h-3.5" />
+                    </button>
+                  );
+                };
                 return (
                   <tr key={idx} className={cn("border-t", pos.isForfeit && "bg-destructive/10")}>
                     <td className="p-0" colSpan={bestOf + 6}>
@@ -3288,10 +3358,10 @@ export default function LeagueGameDetail() {
                           pos.isForfeit && pos.forfeitSide === "home" && "bg-destructive/20 text-destructive line-through"
                         )}
                         style={setupDone
-                          ? { gridTemplateColumns: `24px 20px 48px minmax(0,1fr) ${Array(bestOf).fill('22px').join(' ')} 22px 28px 48px` }
+                          ? { gridTemplateColumns: scoreColumns }
                           : { gridTemplateColumns: '28px 24px 72px 1fr 88px' }
                         }>
-                        <span className="p-1 text-center font-bold text-sm border-r row-span-2">{idx + 1}</span>
+                        <span className={cn("p-1 text-center font-bold text-sm border-r", !(memberPage && setupDone) && "row-span-2")}>{idx + 1}</span>
                         <SlotDragHandle side="home" idx={idx} code={pos.homeCode} name={pos.homeName} enabled={canEditLineup && !setupDone && !!pos.homeCode}>
                           <span className="text-xs font-black text-center bg-primary text-primary-foreground py-1 block">H</span>
                         </SlotDragHandle>
@@ -3394,9 +3464,11 @@ export default function LeagueGameDetail() {
                           </>
                         ) : (
                           <>
-                            <span className="text-[9px] font-mono px-1 text-muted-foreground truncate">{pos.homeCode}</span>
+                            {!memberPage && <span className="text-[9px] font-mono px-1 text-muted-foreground truncate">{pos.homeCode}</span>}
                             <span className="text-xs px-1 font-medium flex items-center gap-1 min-w-0">
                               <span className={cn("truncate transition-colors", homeNameTint)}>{pos.homeName || "—"}</span>
+                              {memberPage && <small>{pos.homeCode}</small>}
+                              {memberPage && swapButton("home")}
                               {isCaptainCode(pos.homeCode, "home") && (
                                 <Badge className="text-[9px] px-1 py-0 h-4 bg-amber-500 text-white font-bold shrink-0" title="Team captain">C</Badge>
                               )}
@@ -3418,24 +3490,9 @@ export default function LeagueGameDetail() {
                             ))}
                             <span className="text-center text-xs font-bold py-0.5">{(pos.completed || pos.scores.length > 0) ? pr.homeWins : ""}</span>
                             <span className="text-center text-xs font-bold py-0.5 text-primary">{(pos.completed || pos.scores.length > 0) ? homeTotalPts : ""}</span>
-                            <span className="flex items-center justify-center gap-0.5">
-                              {(() => {
-                                const rights = rightsForPosition(idx, "home");
-                                if (!rights.canCaptainEdit && !rights.canAdminCorrect) return null;
-                                const correction = rights.canAdminCorrect;
-                                return (
-                                  <button
-                                    onClick={() => setSwapTarget({ idx, side: "home", correction })}
-                                    className={cn("rounded p-0.5 hover:bg-accent", correction ? "text-amber-600 hover:text-amber-700" : "text-muted-foreground hover:text-primary")}
-                                    title={correction
-                                      ? "Admin correction: change the recorded player (score stays as played)"
-                                      : "Replace player"}
-                                  >
-                                    <ArrowLeftRight className="w-3.5 h-3.5" />
-                                  </button>
-                                );
-                              })()}
-                              {!isSubmitted && !pos.isForfeit && (pos.completed || pos.scores.length > 0) && (
+                            <span className="member-score-buttons flex items-center justify-center gap-0.5">
+                              {!memberPage && swapButton("home")}
+                              {!memberPage && !isSubmitted && !pos.isForfeit && (pos.completed || pos.scores.length > 0) && (
                                 <>
                                   <button
                                     onClick={() => setManualEntry(idx)}
@@ -3488,7 +3545,7 @@ export default function LeagueGameDetail() {
                           pos.isForfeit && pos.forfeitSide === "away" && "bg-destructive/20 text-destructive line-through"
                         )}
                         style={setupDone
-                          ? { gridTemplateColumns: `24px 20px 48px minmax(0,1fr) ${Array(bestOf).fill('22px').join(' ')} 22px 28px 48px` }
+                          ? { gridTemplateColumns: scoreColumns }
                           : { gridTemplateColumns: '28px 24px 72px 1fr 88px' }
                         }>
                         <span></span>
@@ -3594,9 +3651,11 @@ export default function LeagueGameDetail() {
                           </>
                         ) : (
                           <>
-                            <span className="text-[9px] font-mono px-1 text-muted-foreground truncate">{pos.awayCode}</span>
+                            {!memberPage && <span className="text-[9px] font-mono px-1 text-muted-foreground truncate">{pos.awayCode}</span>}
                             <span className="text-xs px-1 font-medium flex items-center gap-1 min-w-0">
                               <span className={cn("truncate transition-colors", awayNameTint)}>{pos.awayName || "—"}</span>
+                              {memberPage && <small>{pos.awayCode}</small>}
+                              {memberPage && swapButton("away")}
                               {isCaptainCode(pos.awayCode, "away") && (
                                 <Badge className="text-[9px] px-1 py-0 h-4 bg-amber-500 text-white font-bold shrink-0" title="Team captain">C</Badge>
                               )}
@@ -3619,23 +3678,8 @@ export default function LeagueGameDetail() {
                             <span className="text-center text-xs font-bold py-0.5">{(pos.completed || pos.scores.length > 0) ? pr.awayWins : ""}</span>
                             <span className="text-center text-xs font-bold py-0.5 text-primary">{(pos.completed || pos.scores.length > 0) ? awayTotalPts : ""}</span>
                             {/* Action buttons */}
-                            <span className="flex items-center justify-center gap-0.5">
-                              {(() => {
-                                const rights = rightsForPosition(idx, "away");
-                                if (!rights.canCaptainEdit && !rights.canAdminCorrect) return null;
-                                const correction = rights.canAdminCorrect;
-                                return (
-                                  <button
-                                    onClick={() => setSwapTarget({ idx, side: "away", correction })}
-                                    className={cn("rounded p-0.5 hover:bg-accent", correction ? "text-amber-600 hover:text-amber-700" : "text-muted-foreground hover:text-primary")}
-                                    title={correction
-                                      ? "Admin correction: change the recorded player (score stays as played)"
-                                      : "Replace player"}
-                                  >
-                                    <ArrowLeftRight className="w-3.5 h-3.5" />
-                                  </button>
-                                );
-                              })()}
+                            <span className="member-score-buttons flex items-center justify-center gap-0.5">
+                              {!memberPage && swapButton("away")}
                               {(() => {
                                 const lockKey = `${fixtureId}|${idx + 1}`;
                                 const lock = markerLocks[lockKey];
@@ -3650,7 +3694,7 @@ export default function LeagueGameDetail() {
                                         className="bg-destructive text-destructive-foreground rounded p-0.5 hover:bg-destructive/90 live-slow-pulse"
                                         title={`Live · ${lock.user_name} is marking — tap to view`}
                                       >
-                                        <Eye className="w-3.5 h-3.5" />
+                                        <Eye className="w-3.5 h-3.5" />{memberPage && "Watch"}
                                       </button>
                                     </TooltipTrigger>
                                     <TooltipContent side="left" className="max-w-[220px]">
@@ -3678,7 +3722,7 @@ export default function LeagueGameDetail() {
                                           )}
                                           title={hasResumableMarker ? "Resume live game" : "Mark game live"}
                                         >
-                                          <Play className="w-3.5 h-3.5" />
+                                          <Play className="w-3.5 h-3.5" />{memberPage && (hasResumableMarker ? "Resume" : "Mark")}
                                         </button>
                                       </TooltipTrigger>
                                       <TooltipContent side="left" className="max-w-[220px]">
@@ -3688,9 +3732,11 @@ export default function LeagueGameDetail() {
                                       </TooltipContent>
                                     </Tooltip>
                                   )}
-                                  {hasPlayers && (
+                                  {(hasPlayers || (memberPage && pos.scores.length > 0)) && (
                                     <button
                                       onClick={() => {
+                                        // Member pages have one button for both: a next game is added in the window itself.
+                                        if (memberPage && pos.scores.length > 0) { setManualEntry(idx); return; }
                                         const gamesToWin = bestOf === 5 ? 3 : 2;
                                         let hw = 0, aw = 0;
                                         for (const s of pos.scores) { if (s.home > s.away) hw++; else if (s.away > s.home) aw++; }
@@ -3708,7 +3754,7 @@ export default function LeagueGameDetail() {
                                       title="Enter scores manually"
                                     >
                                       <Edit3 className="w-4 h-4" />
-                                      <span className="text-[10px] font-semibold">Enter result</span>
+                                      <span className="text-[10px] font-semibold">{memberPage && pos.scores.length > 0 ? "Edit scores" : "Enter result"}</span>
                                     </button>
                                   )}
                                   {(pos.completed || pos.scores.length > 0) && (
@@ -3736,7 +3782,7 @@ export default function LeagueGameDetail() {
                                     className="bg-primary/80 text-primary-foreground rounded p-0.5 hover:bg-primary"
                                     title="Re-mark this game live"
                                   >
-                                    <Play className="w-3.5 h-3.5" />
+                                    <Play className="w-3.5 h-3.5" />{memberPage && "Mark again"}
                                   </button>
                                   <button
                                     onClick={() => setManualEntry(idx)}
@@ -4189,7 +4235,7 @@ export default function LeagueGameDetail() {
       </div>
 
       <div className="px-4 py-4 mt-4">
-        <Button
+        {!memberPage && <Button
           variant="outline"
           className="w-full h-10 text-sm"
           onClick={() => {
@@ -4201,7 +4247,7 @@ export default function LeagueGameDetail() {
         >
           <ChevronLeft className="w-4 h-4 mr-1.5" />
           Back
-        </Button>
+        </Button>}
       </div>
 
 

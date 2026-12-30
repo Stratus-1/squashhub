@@ -10,6 +10,7 @@
  * round-generation hook every other surface uses, so clicking twice can never
  * create a duplicate round.
  */
+import { useMemberFrame } from "@/lib/member-frame";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -75,6 +76,7 @@ export function TournamentNextActionBar({
   playByForRound,
   className,
 }: Props) {
+  const memberPage = useMemberFrame();
   const navigate = useNavigate();
   const { data: rounds = [] } = useChampRounds(champId);
   const { data: matches = [] } = useQuery({
@@ -219,7 +221,8 @@ export function TournamentNextActionBar({
               {na.status}
             </Badge>
           </div>
-          <p className="text-xs text-foreground">{na.headline}</p>
+          {/* Closing it is the organiser's job, so a player only reads that it is over. */}
+          <p className="text-xs text-foreground">{canManage || !memberPage ? na.headline : na.headline.replace(/ Close the tournament when you are ready\.$/, "")}</p>
           {queueNote && <p className="text-[11px] font-medium text-foreground">{queueNote}</p>}
           {na.disabled && na.blockedReason && (
             <p className="text-[11px] text-muted-foreground">Outstanding: {na.blockedReason}</p>

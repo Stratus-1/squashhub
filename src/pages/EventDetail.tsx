@@ -4,6 +4,7 @@ import { EventGuestRecordBook } from "@/components/EventGuestRecordBook";
 import { PlayerEventInvitations } from "@/components/PlayerEventInvitations";
 import { CreateClubEvent } from "@/components/CreateClubEvent";
 import { Card } from "@/components/ui/card";
+import { useMemberFrame } from "@/lib/member-frame";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SEO } from "@/components/SEO";
@@ -39,6 +40,7 @@ function localDate(date: string, time: string | null) {
 }
 
 export default function EventDetail() {
+  const memberPage = useMemberFrame();
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const addressedInstanceId = searchParams.get("instance");
@@ -172,6 +174,7 @@ export default function EventDetail() {
   const displayDate = (nextInstance as any)?.instance_date || event.start_date;
   const starts = localDate(displayDate, event.start_time);
   const ends = localDate(displayDate, event.end_time);
+  const when = `${starts ? format(starts, "EEE, d MMM yyyy · HH:mm") : "Date to be confirmed"}${ends ? ` – ${format(ends, "HH:mm")}` : ""}`;
   const cancelled = String(event.status).toLowerCase() === "cancelled";
   const eventUrlPath = `/events/${event.id}`;
   const seoDescription = (event.description || "").replace(/\s+/g, " ").trim().slice(0, 160) || "Upcoming club event.";
@@ -179,17 +182,16 @@ export default function EventDetail() {
   return (
     <div className="bottom-nav-safe">
       <SEO title={event.title} description={seoDescription} path={eventUrlPath} type="article" noIndex />
-      <PageHeader title="Event" subtitle={event.title} />
+      <PageHeader title={memberPage ? event.title : "Event"} subtitle={memberPage ? when : event.title} backTo={memberPage ? "/events" : undefined} />
 
       <div className="px-4 sm:px-6 lg:px-[5%] mt-3 space-y-3 mb-20">
         <Card className="p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-sm font-semibold font-heading">{event.title}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {starts ? format(starts, "EEE, d MMM yyyy · HH:mm") : "Date to be confirmed"}
-                {ends ? ` – ${format(ends, "HH:mm")}` : ""}
-              </p>
+              {memberPage ? <h2 className="font-semibold">About this event</h2> : <>
+                <p className="text-sm font-semibold font-heading">{event.title}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{when}</p>
+              </>}
             </div>
             {cancelled ? (
               <Badge variant="secondary" className="bg-destructive/10 text-destructive">Cancelled</Badge>
@@ -216,9 +218,9 @@ export default function EventDetail() {
         <EventVisitingPlayers eventId={id} />
         <EventGuestRecordBook eventId={id} />
 
-        <Button variant="outline" onClick={() => navigate("/events")}>
+        {!memberPage && <Button variant="outline" onClick={() => navigate("/events")}>
           Back to events
-        </Button>
+        </Button>}
       </div>
     </div>
   );

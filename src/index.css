@@ -1243,6 +1243,132 @@ body:has(.member-viewing-as, .member-profile) .viewing-as-bar { display: none; }
 .member-pilot-menu { color: hsl(var(--popover-foreground)); background: hsl(var(--popover)); border-radius: 10px; }
 .member-pilot-menu :is([role="option"], [role="menuitem"]) { min-height: 44px; font-size: 1rem; }
 
+/* A tournament: one card deep, and the club's colour instead of one per group. */
+.member-tournament .bg-card { border-color: hsl(var(--border)); border-radius: 10px; }
+.member-tournament .bg-card .bg-card { background: none; border: 0; }
+@media (max-width: 767px) { .member-tournament .bg-card > :is(.p-6, [class*="px-6"]) { padding-right: 14px; padding-left: 14px; } }
+.member-rounds h3 { margin: 6px 0 8px; font-size: 1.06rem; font-weight: 600; }
+.member-rounds [data-testid="rr-round-track"] { overflow-x: auto; scroll-snap-type: x proximity; cursor: auto; }
+.member-rounds section { min-width: 100%; }
+.member-rounds .round-panel { width: calc(100vw - 72px); scroll-snap-align: start; font-size: .95rem; }
+.member-rounds .round-panel:only-child { width: 100%; }
+.member-rounds .round-panel :is(td, tr:last-child > th) { padding: 7px 5px; }
+.member-rounds .round-panel :is(td, th) { white-space: normal; }
+.member-rounds .round-panel td:last-child { min-width: 58px; }
+.member-tournament .riverside-category-selector { padding: 14px; background: none; border: 0; }
+.member-tournament .riverside-category-selector .category-options { gap: 8px; padding: 0; }
+.member-tournament .riverside-category-selector .category-option { min-height: 46px; padding: 8px 16px; color: hsl(var(--primary)); background: none; border: 1.5px solid hsl(var(--primary)); border-radius: 8px; font-size: 1rem !important; }
+.member-tournament .riverside-category-selector .category-option[aria-pressed="true"] { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); }
+.member-tournament :is(.text-amber-600, .text-amber-700, .text-emerald-600) { color: inherit; }
+@media (max-width: 639px) {
+  .member-filters { flex-flow: row wrap; }
+  .member-filters > label { display: none; }
+  .member-filters > .relative { order: -1; flex: 1 1 0; }
+  .member-filters:not(.is-open) > :not(.relative, .member-filters-button) { display: none; }
+  .member-filters-button { gap: 6px; }
+}
+.member-tournament-files { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.member-tournament-files > button { flex: 1 1 140px; }
+.member-tournament :is([class*="bg-amber-"], [class*="bg-orange-"], [class*="bg-emerald-5"]):has(> [aria-expanded]) { background: hsl(var(--card)); border-color: hsl(var(--border)); border-radius: 10px; }
+.member-tournament div[aria-expanded] { min-height: 56px; padding-top: 12px; padding-bottom: 12px; }
+.member-tournament div[aria-expanded] :is(h3, span) { color: inherit; }
+/* League games: who plays whom first, then what you can do, in one row of buttons. */
+.member-page .member-league-game { padding: 16px; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: 10px; box-shadow: none; }
+.member-page .member-league-game.border-l-\[6px\] { border-left: 4px solid hsl(var(--primary)); }
+.member-page .member-league-teams { gap: 10px; margin: 6px 0 8px; font-size: 1.25rem; line-height: 1.15; }
+.member-page .member-league-teams .text-primary { color: hsl(var(--muted-foreground)); }
+.member-page .member-league-teams .font-bold.text-primary { color: hsl(var(--primary)); }
+@media (max-width: 767px) {
+  .member-page .member-league-row { flex-direction: column; gap: 14px; }
+  .member-page .member-league-row > div { width: 100%; }
+  .member-page .member-league-buttons { flex-flow: row wrap; gap: 8px; }
+  .member-page .member-league-buttons > button { flex: 1 1 30%; min-height: 46px; padding: 6px 10px; justify-content: center; text-align: center; }
+  .member-page .member-league-buttons > div { flex-basis: 100%; }
+  .member-page .member-league-answer > span { flex: 1 0 100%; }
+  .member-page .member-league-answer > button { flex: 1; }
+}
+/* Player standings on a phone: the whole name, and every number fits without sliding. */
+.member-player-filters { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center; }
+.member-player-filters > button { width: 100%; }
+@media (max-width: 379px) { .member-player-filters > button { padding: 0 8px; font-size: 0.875rem; } }
+.member-player-filters > button:last-of-type { order: 2; }
+.member-player-filters > span { grid-column: 1 / 3; order: 1; margin: 0; font-size: 0.8125rem; line-height: 1.35; }
+.member-player-table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+.member-player-table th { padding: 6px 3px; color: hsl(var(--muted-foreground)); font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
+.member-player-table td { padding: 9px 3px; border-top: 1px solid hsl(var(--border)); text-align: center; white-space: nowrap; }
+.member-player-table :is(th, td):nth-child(n+3) { min-width: 26px; }
+.member-player-table :is(th, td):first-child { width: 28px; padding-left: 8px; }
+.member-player-table :is(th, td):last-child { padding-right: 12px; }
+.member-player-table :is(th, td):nth-child(2) { width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.member-player-table b { font-weight: 600; line-height: 1.2; }
+.member-player-table small { display: block; margin-top: 1px; color: hsl(var(--muted-foreground)); font-size: 0.8125rem; }
+/* One league game: the two teams in the club's colour, then a quiet table. */
+/* A row that opens something: a line, not a box in a box. */
+.member-page .member-row { min-height: 60px; padding: 10px 0; background: none; border-bottom: 1px solid hsl(var(--border)); border-radius: 0; }
+.member-page .member-row .truncate { white-space: normal; }
+.member-page .member-row:last-child { border-bottom: 0; }
+.member-scorecard .bg-accent.text-accent-foreground.p-2 { color: hsl(var(--foreground)); background: hsl(var(--muted)); }
+.member-scorecard .tracking-widest { font-weight: 600; letter-spacing: 0; }
+.member-scorecard .font-mono { font-family: inherit; }
+.member-scorecard .text-green-700 { color: inherit; }
+.member-scorecard .font-medium > button { min-width: 36px; min-height: 36px; display: inline-grid; place-items: center; }
+.member-scorecard .member-team-total { margin-left: auto; font-size: 1.9rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.member-scorecard thead span { font-size: .9rem; }
+.member-scorecard tbody .grid > span { font-size: 1rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+@media (max-width: 359px) { .member-scorecard tbody .grid > span { font-size: .92rem; } }
+.member-scorecard tbody .grid > span.font-medium { flex-wrap: wrap; padding: 6px; }
+.member-scorecard tbody .grid > .font-medium > .truncate { white-space: normal; overflow-wrap: anywhere; }
+.member-scorecard tbody .grid > .font-medium > small { color: hsl(var(--muted-foreground)); font-size: .85rem; font-weight: 400; }
+.member-scorecard tbody .grid > .ring-accent\/40 { padding: 6px 0; color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); box-shadow: none; animation: none; font-weight: 700; }
+.member-scorecard .member-score-buttons { grid-column: 1 / -1; flex-wrap: wrap; justify-content: flex-start; gap: 6px; padding: 2px 8px 6px; }
+.member-scorecard .member-score-buttons:empty { display: none; }
+.member-scorecard .member-score-buttons button { min-height: 38px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 11px; border-radius: 8px; font-size: .95rem; font-weight: 600; }
+.member-scorecard .member-score-buttons button span { font-size: inherit; font-weight: inherit; }
+@media (min-width: 1024px) {
+  .member-scorecard { --score-buttons: 372px; }
+  .member-scorecard .member-score-buttons { grid-column: auto; padding: 4px 8px; }
+}
+@media (max-width: 767px) {
+  .member-page .member-page-title button.border.border-input.member-rotate { flex: none; width: 40px; min-height: 40px; height: 40px; padding: 0; color: inherit; background: none; border: 1px solid hsl(var(--member-pilot-soft) / .35); border-radius: 50%; font-size: 0; }
+  .member-page .member-page-title button.border.border-input.member-rotate svg { width: 20px; height: 20px; margin: 0; }
+}
+/* The scoreboard of one match: a column for every game that can be played, the game in play the largest. */
+.member-score { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: center; font-variant-numeric: tabular-nums; }
+.member-score thead th { padding: 6px 0; color: hsl(var(--muted-foreground)); font-size: clamp(.8rem, 3.8vw, .95rem); font-weight: 500; }
+.member-score thead .is-now { color: hsl(var(--primary)); font-weight: 700; }
+.member-score tbody { border-top: 1px solid hsl(var(--border)); }
+.member-score tbody th { padding: 12px 0 0; font-size: 1.3rem; font-weight: 600; line-height: 1.2; text-align: left; overflow-wrap: anywhere; }
+.member-score tbody th small, .member-score-line small { display: block; color: hsl(var(--muted-foreground)); font-size: .95rem; font-weight: 400; }
+.member-score td { height: 62px; color: hsl(var(--muted-foreground)); font-size: 1.6rem; line-height: 1; }
+.member-score td.is-won { color: hsl(var(--foreground)); font-weight: 700; }
+.member-score td.is-now { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); font-size: clamp(1.8rem, 10vw, 2.5rem); font-weight: 700; }
+.member-score td.is-games { color: hsl(var(--foreground)); font-size: 2rem; font-weight: 700; }
+.member-live-score h2 { margin: 22px 0 4px; font-size: 1.15rem; font-weight: 600; }
+.member-score-line { width: 100%; min-height: 64px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid hsl(var(--border)); font-size: 1rem; line-height: 1.3; text-align: left; }
+.member-score-line strong { font-weight: 600; }
+.member-score-line > span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.member-score-line b { font-size: 1.35rem; }
+.member-score-line em { margin-left: 8px; color: hsl(var(--primary)); font-style: normal; font-weight: 700; }
+@media (min-width: 768px) {
+  .member-live-score { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr); align-items: start; gap: 0 40px; }
+  .member-live-score > .flex { grid-column: 1 / -1; }
+  .member-live-score h2 { margin-top: 0; }
+  .member-score td { height: 96px; font-size: 2.4rem; }
+  .member-score td.is-now { font-size: 4rem; }
+  .member-score td.is-games { font-size: 3rem; }
+  .member-score tbody th { font-size: 1.6rem; }
+}
+/* The games of every tournament: one line each, in one colour. */
+.member-page .member-fixture { padding: 12px 0; border-radius: 0; background: none; border: 0; border-bottom: 1px solid hsl(var(--border)); }
+.member-page .member-fixture > button:first-of-type > .font-medium { flex-basis: 100%; font-size: 1.1rem; font-weight: 600; }
+.member-page .member-fixture > button:first-of-type > :is(.border, .rounded-full) { max-width: 100%; padding: 0; border: 0; background: none; color: hsl(var(--muted-foreground)); font-size: .95rem; font-weight: 400; }
+.member-page .member-fixture > button.shrink-0 { height: 44px; padding: 0 16px; border-radius: 8px; font-size: 1rem; animation: none; box-shadow: none; }
+.member-page .member-fixture > button.bg-accent { color: hsl(var(--primary)); background: none; border: 1.5px solid hsl(var(--primary)); }
+@media (max-width: 639px) {
+  .member-page .member-fixture { flex-flow: row wrap; }
+  .member-page .member-fixture > button:first-of-type { flex-basis: 100%; }
+  .member-page .member-fixture > button.shrink-0 { flex: 1 1 130px; padding: 0 8px; }
+}
 /* Courts: the day and where its gaps are, the days to choose from as tabs, then every time. */
 .member-pilot-bookings { min-height: calc(100svh - 78px); background: hsl(var(--background)); }
 .member-pilot-bookings > :not(.member-pilot-stage, .member-pilot-days) { max-width: 1128px; margin-right: auto; margin-left: auto; }

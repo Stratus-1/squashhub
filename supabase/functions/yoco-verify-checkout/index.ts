@@ -207,7 +207,7 @@ Deno.serve(async (req) => {
         for (const f of fees || []) {
           await admin
             .from("club_member_fee_payments")
-            .update({ paid: true, paid_at: new Date().toISOString() })
+            .update({ paid: true, paid_at: new Date().toISOString(), settled_from_wallet: true })
             .eq("id", f.id);
         }
       } else {
@@ -220,7 +220,7 @@ Deno.serve(async (req) => {
           if (newAmount <= 0) {
             await admin
               .from("club_member_fee_payments")
-              .update({ paid: true, paid_at: new Date().toISOString(), amount: 0 })
+              .update({ paid: true, paid_at: new Date().toISOString(), amount: 0, settled_from_wallet: true })
               .eq("id", f.id);
           } else {
             await admin

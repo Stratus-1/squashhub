@@ -3809,12 +3809,14 @@ export type Database = {
           user_id: string | null
           visitor_fee_charged_at: string | null
           _booking_arrival_checked: boolean | null
+          _booking_can_be_ended: boolean | null
           _booking_observation_enabled: boolean | null
           booking_notice_data: Json | null
           mobile_booking_row_payload: Json | null
         }
         ComputedFields:
           | "_booking_arrival_checked"
+          | "_booking_can_be_ended"
           | "_booking_observation_enabled"
           | "booking_notice_data"
           | "mobile_booking_row_payload"
@@ -6609,8 +6611,9 @@ export type Database = {
           whatsapp_group_opt_in: boolean
           withdrawn_keep_position: boolean
           withdrawn_reason: string | null
+          _champ_registration_is_entered: boolean | null
         }
-        ComputedFields: never
+        ComputedFields: "_champ_registration_is_entered"
         Insert: {
           champ_id: string
           club_member_id: string
@@ -11414,6 +11417,7 @@ export type Database = {
           subdomain: string | null
           suspension_rules: NonNullable<Json>
           tenant_type: string
+          theme: string | null
           treasurer_member_id: string | null
           updated_at: string
           uses_gobook: boolean
@@ -11615,6 +11619,7 @@ export type Database = {
           subdomain?: string | null
           suspension_rules?: NonNullable<Json>
           tenant_type?: string
+          theme?: string | null
           treasurer_member_id?: string | null
           updated_at?: string
           uses_gobook?: boolean
@@ -11815,6 +11820,7 @@ export type Database = {
           subdomain?: string | null
           suspension_rules?: NonNullable<Json>
           tenant_type?: string
+          theme?: string | null
           treasurer_member_id?: string | null
           updated_at?: string
           uses_gobook?: boolean
@@ -12409,6 +12415,85 @@ export type Database = {
             columns: ["club_id"]
             isOneToOne: false
             referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      csir_membership_form_submissions: {
+        Row: {
+          access_pdf_path: string | null
+          club_id: string
+          club_member_id: string
+          committee_emailed_at: string | null
+          committee_recipients: string[]
+          created_at: string
+          details: NonNullable<Json>
+          email_error: string | null
+          form_year: number
+          guardian_signature_path: string | null
+          id: string
+          invitation_sent_at: string | null
+          membership_pdf_path: string | null
+          signature_path: string | null
+          status: string
+          submitted_at: string | null
+          token_hash: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_pdf_path?: string | null
+          club_id: string
+          club_member_id: string
+          committee_emailed_at?: string | null
+          committee_recipients?: string[]
+          created_at?: string
+          details?: NonNullable<Json>
+          email_error?: string | null
+          form_year?: number
+          guardian_signature_path?: string | null
+          id?: string
+          invitation_sent_at?: string | null
+          membership_pdf_path?: string | null
+          signature_path?: string | null
+          status?: string
+          submitted_at?: string | null
+          token_hash: string
+          updated_at?: string
+        }
+        Update: {
+          access_pdf_path?: string | null
+          club_id?: string
+          club_member_id?: string
+          committee_emailed_at?: string | null
+          committee_recipients?: string[]
+          created_at?: string
+          details?: NonNullable<Json>
+          email_error?: string | null
+          form_year?: number
+          guardian_signature_path?: string | null
+          id?: string
+          invitation_sent_at?: string | null
+          membership_pdf_path?: string | null
+          signature_path?: string | null
+          status?: string
+          submitted_at?: string | null
+          token_hash?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "csir_membership_form_submissions_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "csir_membership_form_submissions_club_member_id_fkey"
+            columns: ["club_member_id"]
+            isOneToOne: false
+            referencedRelation: "club_members"
             referencedColumns: ["id"]
           },
         ]
@@ -18438,6 +18523,7 @@ export type Database = {
       national_body_fees: {
         Row: {
           abbreviation: string | null
+          account_credit_on_payment: number
           active: boolean
           billing_period: string
           body_name: string
@@ -18461,6 +18547,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           abbreviation?: string | null
+          account_credit_on_payment?: number
           active?: boolean
           billing_period?: string
           body_name?: string
@@ -18483,6 +18570,7 @@ export type Database = {
         }
         Update: {
           abbreviation?: string | null
+          account_credit_on_payment?: number
           active?: boolean
           billing_period?: string
           body_name?: string
@@ -21374,6 +21462,49 @@ export type Database = {
           created_at?: string
           details?: NonNullable<Json>
           id?: string
+        }
+        Relationships: []
+      }
+      registration_fee_credits: {
+        Row: {
+          amount: number
+          club_id: string
+          club_member_id: string
+          credit_txn_id: string | null
+          fee_label: string
+          fee_payment_id: string
+          granted_at: string
+          id: string
+          journal_ref: string | null
+          reversal_txn_id: string | null
+          reversed_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          club_id: string
+          club_member_id: string
+          credit_txn_id?: string | null
+          fee_label?: string
+          fee_payment_id: string
+          granted_at?: string
+          id?: string
+          journal_ref?: string | null
+          reversal_txn_id?: string | null
+          reversed_at?: string | null
+        }
+        Update: {
+          amount?: number
+          club_id?: string
+          club_member_id?: string
+          credit_txn_id?: string | null
+          fee_label?: string
+          fee_payment_id?: string
+          granted_at?: string
+          id?: string
+          journal_ref?: string | null
+          reversal_txn_id?: string | null
+          reversed_at?: string | null
         }
         Relationships: []
       }
@@ -26134,6 +26265,15 @@ export type Database = {
         }
         Returns: boolean
       }
+      _booking_can_be_ended: {
+        Args: {
+          _b: Omit<
+            Database["public"]["Tables"]["bookings"]["Row"],
+            Database["public"]["Tables"]["bookings"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
       _booking_category_rule: {
         Args: { _member: string }
         Returns: {
@@ -26237,6 +26377,15 @@ export type Database = {
         }
         Returns: string
       }
+      _champ_registration_is_entered: {
+        Args: {
+          r: Omit<
+            Database["public"]["Tables"]["club_champs_registrations"]["Row"],
+            Database["public"]["Tables"]["club_champs_registrations"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
       _champ_row_unlocked: {
         Args: {
           m: Omit<
@@ -26245,6 +26394,10 @@ export type Database = {
           >
         }
         Returns: boolean
+      }
+      _champ_sync_entered_registration: {
+        Args: { p_registration_id: string }
+        Returns: undefined
       }
       _champ_unavailability_allowed: {
         Args: { p_champ_id: string }
@@ -26440,6 +26593,7 @@ export type Database = {
           subdomain: string | null
           suspension_rules: NonNullable<Json>
           tenant_type: string
+          theme: string | null
           treasurer_member_id: string | null
           updated_at: string
           uses_gobook: boolean
@@ -26591,6 +26745,18 @@ export type Database = {
           >
         }
         Returns: undefined
+      }
+      _csir_membership_form_committee_recipients: {
+        Args: { p_club_id: string }
+        Returns: {
+          club_member_id: string
+          email: string
+          name: string
+        }[]
+      }
+      _csir_membership_forms_invite: {
+        Args: { _member_id: string; _test_email?: string }
+        Returns: string
       }
       _early_payment_bonus_due: { Args: { _fee: string }; Returns: number }
       _event_guest_can_manage: { Args: { _event_id: string }; Returns: boolean }
@@ -26941,6 +27107,7 @@ export type Database = {
         Args: { _member_id: string; _test_email?: string }
         Returns: number
       }
+      _mobile_home_prefs_normalise: { Args: { p_raw: Json }; Returns: Json }
       _notify_event_light_attendance: {
         Args: { _instance_id: string }
         Returns: undefined
@@ -26989,6 +27156,7 @@ export type Database = {
         }
         Returns: number
       }
+      _registration_fee_credit_due: { Args: { _fee: string }; Returns: number }
       _sa_id_dob: { Args: { _id: string }; Returns: string }
       _safe_date: { Args: { p: string }; Returns: string }
       _settle_member_renewal_invoices: {
@@ -27003,6 +27171,10 @@ export type Database = {
           p_start: string
         }
         Returns: number
+      }
+      _step_sync_entry_rows: {
+        Args: { p_registration_id: string }
+        Returns: undefined
       }
       _tournament_entry_pilot: { Args: { p_champ: string }; Returns: boolean }
       _tournament_join_can_activate: {
@@ -29753,6 +29925,10 @@ export type Database = {
         Returns: Json
       }
       early_payment_bonus_settings: { Args: { _club: string }; Returns: Json }
+      end_booking_game: {
+        Args: { _booking_id: string; _confirm?: boolean }
+        Returns: Json
+      }
       ensure_invite_short_code: { Args: { p_token: string }; Returns: string }
       ensure_office_role_templates: {
         Args: { p_club_id: string }
@@ -29774,6 +29950,7 @@ export type Database = {
           registration_id: string
         }[]
       }
+      ensure_tournament_link: { Args: { _champ_id: string }; Returns: string }
       event_court_release_options: {
         Args: { _event_id: string }
         Returns: Json
@@ -30397,6 +30574,7 @@ export type Database = {
           show_delegates_on_landing: boolean
           subdomain: string
           tenant_type: string
+          theme: string
           treasurer_member_id: string
           visitor_home_clubs_enabled: boolean
         }[]
@@ -31554,6 +31732,25 @@ export type Database = {
         }
         Returns: Json
       }
+      mobile_booking_create_with_messages: {
+        Args: {
+          p_club_id: string
+          p_confirmation_channels?: string[]
+          p_court_id: number
+          p_date: string
+          p_duration_minutes: number
+          p_guest_name?: string
+          p_is_friendly?: boolean
+          p_light_fee_split?: string
+          p_lights_requested?: boolean
+          p_member_id: string
+          p_opponent_member_id?: string
+          p_reminder_channels?: string[]
+          p_start_time: string
+          p_sync_secret: string
+        }
+        Returns: Json
+      }
       mobile_booking_detail_payload: {
         Args: {
           p_booking_id: string
@@ -31564,6 +31761,10 @@ export type Database = {
         Returns: Json
       }
       mobile_booking_history_payload: {
+        Args: { p_club_id: string; p_member_id: string; p_sync_secret: string }
+        Returns: Json
+      }
+      mobile_booking_message_options: {
         Args: { p_club_id: string; p_member_id: string; p_sync_secret: string }
         Returns: Json
       }
@@ -31583,6 +31784,7 @@ export type Database = {
           p_court_id: number
           p_date: string
           p_duration_minutes: number
+          p_guest_name?: string
           p_is_friendly?: boolean
           p_light_fee_split?: string
           p_lights_requested?: boolean
@@ -31669,6 +31871,17 @@ export type Database = {
         }
         Returns: Json
       }
+      mobile_player_birth_date_set: {
+        Args: {
+          p_account_user_id: string
+          p_club_id: string
+          p_date_of_birth: string
+          p_member_id: string
+          p_sync_secret: string
+          p_target_member_id: string
+        }
+        Returns: Json
+      }
       mobile_player_challenge_create: {
         Args: {
           p_challenger_member_id: string
@@ -31695,6 +31908,30 @@ export type Database = {
       }
       mobile_player_competition_payload_sportyhq_base: {
         Args: { p_club_id: string; p_member_id: string; p_sync_secret: string }
+        Returns: Json
+      }
+      mobile_player_end_booking_game: {
+        Args: {
+          p_account_user_id: string
+          p_booking_id: string
+          p_club_id: string
+          p_confirm?: boolean
+          p_member_id: string
+          p_sync_secret: string
+        }
+        Returns: Json
+      }
+      mobile_player_event_invitation_reply: {
+        Args: {
+          p_account_user_id: string
+          p_club_id: string
+          p_event_id: string
+          p_instance_id: string
+          p_member_id: string
+          p_status: string
+          p_sync_secret: string
+          p_target_member_id: string
+        }
         Returns: Json
       }
       mobile_player_home_payload: {
@@ -31724,6 +31961,102 @@ export type Database = {
           p_member_id: string
           p_sync_secret: string
           p_to?: string
+        }
+        Returns: Json
+      }
+      mobile_player_home_payload_notices_base: {
+        Args: {
+          p_club_id: string
+          p_from?: string
+          p_member_id: string
+          p_sync_secret: string
+          p_to?: string
+        }
+        Returns: Json
+      }
+      mobile_player_home_preferences_get: {
+        Args: {
+          p_account_user_id: string
+          p_club_id: string
+          p_member_id: string
+          p_sync_secret: string
+        }
+        Returns: Json
+      }
+      mobile_player_home_preferences_set: {
+        Args: {
+          p_account_user_id: string
+          p_club_id: string
+          p_member_id: string
+          p_preferences: Json
+          p_sync_secret: string
+        }
+        Returns: Json
+      }
+      mobile_player_league_interest_set: {
+        Args: {
+          p_account_user_id: string
+          p_club_id: string
+          p_interested: boolean
+          p_member_id: string
+          p_sync_secret: string
+          p_target_member_id: string
+        }
+        Returns: Json
+      }
+      mobile_player_league_week_respond: {
+        Args: {
+          p_account_user_id: string
+          p_club_id: string
+          p_member_id: string
+          p_response: string
+          p_sync_secret: string
+          p_target_member_id: string
+          p_week_start: string
+        }
+        Returns: Json
+      }
+      mobile_player_league_week_start: {
+        Args: { p_club_id: string }
+        Returns: string
+      }
+      mobile_player_profile_completion: {
+        Args: {
+          p_account_user_id: string
+          p_club_id: string
+          p_member_id: string
+          p_sync_secret: string
+        }
+        Returns: Json
+      }
+      mobile_player_question_scope: {
+        Args: {
+          p_account_user_id: string
+          p_club_id: string
+          p_member_id: string
+          p_sync_secret: string
+          p_target_member_id: string
+          p_write: boolean
+        }
+        Returns: Json
+      }
+      mobile_player_questions_payload: {
+        Args: {
+          p_account_user_id: string
+          p_club_id: string
+          p_member_id: string
+          p_sync_secret: string
+        }
+        Returns: Json
+      }
+      mobile_player_visitor_pass_purchase: {
+        Args: {
+          p_account_user_id: string
+          p_club_id: string
+          p_member_id: string
+          p_pass_kind: string
+          p_start_date?: string
+          p_sync_secret: string
         }
         Returns: Json
       }
@@ -32365,6 +32698,11 @@ export type Database = {
       register_players_for_champ: {
         Args: { p_champ_id: string; p_entries: Json; p_payer_member_id: string }
         Returns: Json
+      }
+      registration_fee_credit_grant: { Args: { _fee: string }; Returns: string }
+      registration_fee_credit_reverse: {
+        Args: { _fee: string }
+        Returns: string
       }
       registration_partner_for: {
         Args: {

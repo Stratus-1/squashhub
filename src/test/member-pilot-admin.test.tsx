@@ -138,6 +138,20 @@ describe("Riverside pilot Club Admin access", () => {
     mocks.invitations = [];
   });
 
+  it("keeps every More destination and its existing menu name in the new groups", () => {
+    render(<MemoryRouter><MemberMore /></MemoryRouter>);
+    for (const title of ["Play", "Club", "You"]) expect(screen.getByRole("heading", { name: title })).toBeVisible();
+    const links = [
+      ["Leagues", "/league-games"], ["Tournaments", "/tournaments"], ["Score a Match", "/match-marker"],
+      ["Club Ladderboard", "/ladder"], ["Stats", "/analytics"], ["Bar / POS", "/honesty-bar"],
+      ["Events", "/events"], ["Club documents", "/club-documents"], ["Updates from SquashHub", "/updates"],
+      ["Profile", "/profile"], ["Settings", "/settings"],
+    ] as const;
+    for (const [label, href] of links) {
+      expect(screen.getByRole("link", { name: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) })).toHaveAttribute("href", href);
+    }
+  });
+
   it("keeps the enabled Bar in desktop navigation, More and phone shortcuts", () => {
     render(<MemoryRouter><MemberPilotTopNav clubName="Riverside" /><MemberMore /><BottomNav /></MemoryRouter>);
     const links = screen.getAllByRole("link", { name: /^Bar/ });

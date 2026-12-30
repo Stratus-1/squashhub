@@ -30,9 +30,11 @@ interface TournamentPlannerProps {
   hideCreateButton?: boolean;
   /** Manage handler for tournaments built with the Step-by-Step builder. */
   onManageBeta?: (tournamentId: string) => void;
+  /** Copy / Template starts a new Step-by-Step draft (the previous builder then opens only for Diamond League). */
+  onCopyToBuilder?: (champ: Record<string, any>, withPlayers: boolean) => void;
 }
 
-export function TournamentPlanner({ mode, clubId, dark = false, hideCreateButton = false, onManageBeta }: TournamentPlannerProps) {
+export function TournamentPlanner({ mode, clubId, dark = false, hideCreateButton = false, onManageBeta, onCopyToBuilder }: TournamentPlannerProps) {
   const { data: orgs = [] } = useOwnerOrganisations();
   const { data: clubs = [] } = useHostClubs();
   const isSuperAdmin = useIsSuperAdmin();
@@ -288,6 +290,7 @@ export function TournamentPlanner({ mode, clubId, dark = false, hideCreateButton
              participatingClubIds={Array.from(extraClubIds).filter((id) => venueChoices.some((c) => c.id === id))}
             hideCreateButton={hideCreateButton}
             onManageBeta={onManageBeta}
+            onCopyToBuilder={onCopyToBuilder}
           />
         </div>
       ) : (

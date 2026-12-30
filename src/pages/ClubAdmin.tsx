@@ -317,7 +317,7 @@ export default function ClubAdmin() {
       case "champs":
       case "champs_beta":
         return <ClubTournamentBeta clubId={club.id} clubName={(club as any)?.name}
-          renderList={(manage) => <TournamentPlanner mode="club" clubId={club.id} hideCreateButton onManageBeta={manage} />} />;
+          renderList={(manage, copy) => <TournamentPlanner mode="club" clubId={club.id} hideCreateButton onManageBeta={manage} onCopyToBuilder={copy} />} />;
       case "bar": return <HonestyBarTab club={club} clubId={club.id} />;
       case "access": return <AccessControlTab club={club} clubId={club.id} />;
       // IoT owns device registration end to end: each door/gate/gadget keeps

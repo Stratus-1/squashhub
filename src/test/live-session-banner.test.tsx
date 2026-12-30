@@ -1,19 +1,19 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { beforeEach, expect, it, vi } from "vitest";
 import { LiveSessionBanner } from "@/components/LiveSessionBanner";
 import { PlayingCardPlace } from "@/components/PlayingCard";
 
-const { answers, asked, bookings, club, door } = vi.hoisted(() => ({ door: { on: false }, club: { id: "c1", lights_integration_enabled: true, light_fee_per_hour: 40, tenant_type: "club" }, answers: {} as Record<string, unknown>, asked: [] as string[], bookings: [] as object[] }));
+const { answers, asked, bookings, club, door, updates } = vi.hoisted(() => ({ updates: vi.fn(), door: { on: false }, club: { id: "c1", lights_integration_enabled: true, light_fee_per_hour: 40, tenant_type: "club" }, answers: {} as Record<string, unknown>, asked: [] as string[], bookings: [] as object[] }));
 vi.mock("@/lib/supabase-ext", () => ({ rpcExt: vi.fn(), fromExt: (table: string) => {
   asked.push(table);
   const query: object = new Proxy({}, { get: (_, key) => (key === "then" ? (done: (answer: unknown) => void) => done(answers[table]) : () => query) });
   return query;
 } }));
 vi.mock("@/integrations/supabase/client", () => {
-  const query: object = new Proxy({}, { get: (_, key) => (key === "then" ? (done: (answer: unknown) => void) => done({ data: [{ id: 1, name: "Court 1", relay_device_id: "r1" }, { id: 2, name: "Court 2", relay_device_id: "r2" }], error: null }) : () => query) });
-  return { supabase: { from: () => query } };
+  const query: object = new Proxy({}, { get: (_, key) => (key === "then" ? (done: (answer: unknown) => void) => done({ data: [{ id: 1, name: "Court 1", relay_device_id: "r1" }, { id: 2, name: "Court 2", relay_device_id: "r2" }], error: null }) : (...args: unknown[]) => { if (key === "update") updates(...args); return query; }) });
+  return { supabase: { from: () => query, functions: { invoke: async () => ({ data: { fee_charged: 0, duration_minutes: 1 }, error: null }) } } };
 });
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1" } }) }));
 vi.mock("@/contexts/MemberContext", () => ({ useMemberContext: () => ({ activeMember: { id: "me" } }) }));
@@ -41,6 +41,7 @@ beforeEach(() => {
   club.tenant_type = "club";
   door.on = false;
   localStorage.clear();
+  updates.mockClear();
   asked.length = 0;
   return () => vi.useRealTimers();
 });
@@ -110,4 +111,14 @@ it("keeps the lights and End game after the door was opened from the card", asyn
   fireEvent.click(screen.getByRole("button", { name: "Open door" }));
   await vi.waitFor(() => expect(screen.queryByRole("button", { name: /door|opening/i })).toBeNull());
   expect(screen.getByRole("button", { name: "End game" })).toBeVisible();
+});
+
+it.each([true, false])("only shortens the current booking when its own lights are switched off: %s", async (ownLights) => {
+  answers.club_champs_matches = { data: [{ id: "m1" }], error: null };
+  if (!ownLights) answers.light_sessions = { data: [{ id: "l2", booking_id: "other", court_id: 2, started_at: new Date().toISOString(), fee_per_hour: 40, status: "active" }], error: null };
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: /^Lights off$/ }));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: "Lights off?" })).getByRole("button", { name: /^Lights off$/ }));
+  await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(updates).toHaveBeenCalledTimes(ownLights ? 1 : 0);
 });

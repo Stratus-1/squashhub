@@ -1,3 +1,92 @@
+## 2026-12-29 — PR #57 clearer note about the club's icon
+
+- PR #57 (`ui/logo-words`, 2 files, words only, no database change): the amber note in Club Admin → Club → Identity, shown while editing a logo that is too small or too long to be an icon, now says the logo can be used in the app, that only the phone and browser-tab icon will be SquashHub's, that the icon is made from the logo, and that a picture of `SMALLEST_LOGO` pixels or more is enough (512 is a tip). Which logos can be an icon is unchanged.
+- `src/test/club-logo-chooser.test.tsx` updated for the new words; passes on main. Not checked on screen here.
+- Merged into `riverside-ui`; same change on main for every club.
+
+## 2026-12-29 — PR #59 club logo inside the downloaded QR code
+
+- PR #59 (`ui/qr-logo`, 2 files, no database change): `ClubQrShareCard` gives the code the logo as data through `squareLogo` (whole logo centred in a square, own shape kept), because a drawing saved as a picture cannot fetch another picture; the old QR PNG had a white hole and a long logo was pressed square. If the logo cannot be read the code keeps the plain logo address as before.
+- `generateClubQrPoster` removes the logo from its copy of the code, because the poster draws the logo itself; the poster is unchanged.
+- Checked on main at CSIR: QR PNG downloaded from Club Admin → Club, logo is in the file, a QR reader reads the club address. Not checked: the poster file, and a club whose logo cannot be read.
+- Merged into `riverside-ui`; same change on main for every club.
+
+## 2026-12-29 — PR #55 iPhone clock and PR #56 install row on Home
+
+- PR #55 (`ui/below-clock`, `index.html` only): `apple-mobile-web-app-status-bar-style` `black-translucent` → `default`, so pages of the home-screen app on an iPhone start below the clock (it covered the sign-in puzzle's question). Read by iOS when the icon is added: existing icons must be added again. No effect in Safari, Android or the native apps.
+- PR #56 (`ui/install-guide`, 7 files): clubs get `InstallNotice` (one `HomeNotice` row, priority 5.5, hidden for good per device in `sh.install.noticeHidden`) instead of the `InstallPrompt` pop-up; associations and no-club pages keep the pop-up. iPhone Safari: `InstallGuide`, a drawn film of the five taps (Back / Pause / Next, still under reduced motion), also behind "Show me how" in Settings. Android/computer: the browser's own install question, same snooze/completed keys as before. Not shown in the installed app, native apps or previews.
+- Review: no booking, payment, permission, door or data code touched; no database change. Both patches applied cleanly to main.
+- Checks: install-notice, member-home-notices, member-home-day and pwa-install tests (19) pass, build OK; film played end to end in Settings at CSIR with an iPhone browser identity; no pop-up on Home. Not checked: a real iPhone, the row on Home (never shown in previews), the live sign-in puzzle under the new clock setting.
+
+## 2026-12-29 — Player app bridge migrations: deployment audit, NOT applied
+
+- Request: apply only `20261229100000`, `…110000`, `…140000`, `…160000`, `…170000` through the versioned workflow, or stop and report.
+- Ledgers: the project applies through Drizzle (`drizzle.__drizzle_migrations`, 823 rows, newest = `0816_registration_fee_lights_credit`, 817 journal entries all applied, none pending, so nothing unrelated would replay). `supabase_migrations.schema_migrations` stopped at `20261001144525` (1,295 rows) and is no longer written; that is the "latest 2026-10-01" a connector reports. Known Drizzle history findings (6 unmatched rows, 2 unlisted files `0205`/`0319`, 3 missing snapshots) do not block new migrations.
+- Blocker: `…160000` raises `Apply 20261229150000_mobile_player_home_notices.sql first` — it needs `mobile_player_home_payload_notices_base`, created only by `…150000`, which was not on the list and is not live.
+- Flag: `…100000` replaces the web function `end_booking_game` (one line: a stored `split` also settles as shared). Live `split` bookings: 2 in total, none active from today.
+- Audit of the rest: `mobile_booking_create`, `mobile_booking_update` and `end_booking_game` in `…100000` equal the live definitions except their one intended line; `…140000` differs from `…100000` only by the visitor-name lines; every function the bridges call exists live with the expected arguments; none of the new function names exists yet; `bookings.message_choices` and trigger `zz_booking_message_choices` are live.
+- Smallest safe plan: apply byte for byte, in order, `…100000`, `…110000`, `…140000`, `…150000`, `…160000`, `…170000` (six files, functions only). Nothing was applied.
+
+## 2026-12-29 — Monthly payments hidden once the fee is paid in full; 1 January fee line in "This month"
+
+- Report (Willem, Alexander Frow at CSIR): after paying the 2027 renewal in full, My Account still offered "Set up monthly card payment", and the statement did not show the fee itself.
+- Cause 1: `PaymentMethodsCard` offered the member's category whenever it had a fee, without looking at whether the membership fee was already paid.
+- Fix 1: `membershipPaidInFull` (`src/lib/recurring-payments.ts`): no unpaid `renewal`/`club` fee and a paid one whose fee year still runs. The section is hidden then, unless a monthly payment is active/pending or the club's outstanding-balance offer is open. Offered again three months before the next renewal, or when a new membership invoice is unpaid. My Account only; emails, links and the server writers unchanged.
+- Cause 2: the fee line exists (Dr debtors R2,650, dated on the 1 January 2027 renewal date by design); the default "This month" view dropped lines dated after the month, so the last line showed R2,998.01 credit instead of the real R348.01.
+- Fix 2: `filterStatementPeriod` "this-month" keeps lines dated ahead. Balances and the other periods unchanged. No data changed.
+- Tests: `recurring-payments.test.ts`, `statement-period.test.ts` (19 pass).
+
+## 2026-12-29 — PR #54 club page and login in the club's own colours
+
+- PR #54 (`ui/club-entry`, 10 files): `ClubLanding` and `ClubAuth` use the club theme (Uitsig green, SquashHub navy otherwise) through the new `ClubTheme`/`ClubEntry`; associations keep the old look. Same in light and dark (`.dark .member-pilot` skips `.club-entry-own`/`.club-entry-window`). Phone: bar colour page and list; computer: club panel left, form right, fees and scan codes open.
+- Behaviour kept: no sign-in, sign-up, reset, captcha or membership handler changed. Moved: the per-tab "← Back to Sign in" links and reset's "Back to login" are now the one top-left button ("Back to sign in"; "Back to home" only on the Log In tab). The visitor NSA question is an in-page Yes/No instead of `window.confirm`, with the same two outcomes. `ClubTheme` also sets the phone's `theme-color` to the club bar in the signed-in app.
+- Checks: full diff read; main files byte-identical to the PR head (index.css applied on main's version); 67 related tests passed; build OK; signed-out preview walk-through at Uitsig (phone) and CSIR (computer): landing, login, forgot password, visitor question and form, new member, every back button. Captcha does not run on the preview, so sign-in and sign-up with the picture puzzle are untested. Web only; no Android Player impact. No database change.
+- Published 29 Dec 2026 on Willem's go. Live check: the served bundle contains the club-entry styles; Uitsig on a phone shows the green club page with its logo and white buttons, CSIR on a computer shows the navy club panel beside the form with fees and scan codes open. Sign-in and sign-up with the picture puzzle still untested by the agent — Willem does that once himself.
+
+## 2026-12-29 — PR #52 committee message as a Home row, PR #53 Door button on Courts
+
+- PR #52 (`ui/committee-row`, 3 files): in the member design the once-only "New for club committees" window no longer opens by itself; it is a lowest-priority Home notice (priority 7) whose Read opens the same window with the same words and buttons. Dismissal is still saved per person in `feature_notice_dismissals`. Associations keep the automatic window. Not shown while viewing as another member.
+- PR #53 (`ui/door-courts`, 1 file): Courts renders the same `DashboardDeviceControls menu` in its top row as Home, hidden for pending applicants. Arrival auto-open therefore also runs while Courts is open; permissions and the once-per-arrival memory are unchanged.
+- Known gap (not fixed): Courts decides "not pending" from the member row query, so a person with no member row at the club (e.g. Super Admin looking at Riverside) sees Door on Home but not on Courts. Members with a row are unaffected.
+- Checks: both diffs read in full; files on main byte-identical to the PR heads; 72 focused tests passed; build OK. Signed-in check at Riverside saw Door on Home; Door on Courts was not seen because the test login has no Riverside member row. No door was opened. No database change. Web only; no Android Player impact.
+
+## 2026-12-29 — Uitsig 2027 fee structure and registration lights credit
+- Request: bring Uitsig's saved fees in line with the committee's 2027 fee document; keep five free guest bookings; add court credit to the once-off registration fee.
+- New for all clubs (0 until set): `national_body_fees.account_credit_on_payment` on a registration fee; `registration_fee_credits` + trigger `zz_registration_fee_credit_on_fee` give the credit once when the registration fee is paid and reverse it when unpaid (Dr membership income / Cr debtors, no bank). Migration `drizzle/migrations/0816_registration_fee_lights_credit.sql`; Fees dialog field "Court lights credit included".
+- Uitsig data: guest fee 50 → 55, peak late-cancel 50 → 2, peak no-show 50 → 56 (awaiting Willem: 56 or 26), SSA 300 → 315 (2027), Registration credit 100. Existing charges untouched.
+- Held for Willem's answers: Northerns League R780, Business category, visitors R105. Not supported: separate non-peak no-show amount.
+- Tests: `src/test/registration-fee-credit-db.test.ts` (disposable PostgreSQL, `REG_CREDIT_TEST_SOCKET`). Fees screen not checked in the browser (test login has no Uitsig admin session).
+- Android: no Player app change.
+
+## 2026-12-29 — Stitch fee receipt duplicated the member credit
+
+- **Reported:** Alexander Frow's CSIR statement showed one real R2,650 Stitch receipt plus a second R2,650 "Fee paid" receipt. The same pattern was found on Zelda Coetzee's R2,580 Uitsig Stitch payment.
+- **Cause:** `finalisePayment` in `supabase/functions/_shared/stitch-settlement.ts` inserted the confirmed Stitch member-credit transaction (which posts Bank / Debtors), then marked the fee paid without `settled_from_wallet`. `journal_fee_payment_received` therefore posted a second Bank / Debtors receipt. PayFast already used the `settled_from_wallet` safeguard.
+- **Owner-approved correction:** first reversed only duplicate journal groups `e37e9dce-797b-40bc-b2a9-fdc63d4a5484` (CSIR R2,650) and `55e8561f-6a8f-4242-8a36-18c63cd5a1d0` (Uitsig R2,580). At Willem's follow-up request, permanently deleted both duplicate groups, their reversal groups (`b2e93a97-02c8-40bc-ad4f-e98c3bf0a6fd` and `880a9d63-7d17-4939-a3d6-f6c8088d7485`), the reversal audit rows and the deletion audit traces. Verified zero remaining rows in the journal and both audit stores for all four references. The real Stitch receipts, renewal fees, early-payment bonuses and all other entries were retained. Alexander remains R348.01 credit. Zelda is now R69.88 credit because a separate real R300 Stitch wallet top-up completed at 11:31:34 UTC; the deletion itself did not change either balance.
+- **Prevention:** full and partial-completed Stitch fee updates now set `settled_from_wallet: true`; ordinary partial payments remain unchanged. New `src/test/stitch-fee-settlement.test.ts` covers full, partial-completed and partial-unpaid cases (3 tests passed).
+- **Release:** deployed `stitch-verify-payment`, `stitch-webhook` and `stitch-sweep-pending-payments` with the shared fix. No live purchase was made. Saved on main as 625b6f07e. Daniel handover held for the consolidated batch: native checkout uses the same web settlement; no native API change, physical native payment untested.
+
+## 2026-12-29 — PR #51 Home club-fee due date
+- Reviewed both changed files and all seven commits. The shared Home notice now uses the invoice's own payment due date: "Club fee due by 31 Jan 2027" before that day and "Club fee overdue" afterwards. It requests only the member's own uncovered eligible fee amount, excludes unsent/family-paid/club-payable fees, and sends Top up to the existing Account page. No fee, payment, booking, permission, database or native API writer changed.
+- This is an owner-requested display-calculation correction, not a Riverside-only pilot change. The existing monthly-payment eligibility gates and non-Home prompt remain in place; the early future-due notice is Home-only. Dismissal lasts to the due day or 30 days for a future fee, and one week once due.
+- Checks on an isolated copy of latest main plus the exact PR files: 62 focused tests passed / 8 optional DB cases skipped; full suite 5,972 passed / 529 skipped; production build OK. Physical Android/iOS not exercised. Merged into riverside-ui as 3d2ba4d682b9937b5f6301cf111dbeb51f0b2860; same reviewed source applied to main for all clubs as ea3a2fed4. Publication requested at https://squashhub.lovable.app; completion unconfirmed.
+- Daniel handover held for the consolidated batch: web/PWA Home fee-notice wording and amount only; no native API or payment contract change. Check embedded-web Home if used; physical native display untested.
+
+## 2026-12-29 — Home tournament withdrawal and CSIR renewal date correction
+- Accepted invitation cards and the current Home You're playing in block share `TournamentWithdrawalAction`. Read the personal invite's authoritative permission/deadline/revocation policy; explicit Keep my entry / Yes, withdraw confirmation; use existing `withdraw_tournament_entry_public`, retaining its identity and fee safeguards. Where verification is needed, open the existing personal invite page. Refresh registration, tournament and Home lists after success.
+- Real signed-in CSIR Home: desktop 1280×1800 and phone 384×749 open and cancel the confirmation; no player withdrawn. Tests cover both layouts, named family entry, organiser refusal, passed deadline, revoked token, identity-check handoff and server refusal. No draw, match, result or payment rule changed.
+- CSIR Student setting incorrectly renewed on 31 January. Owner requested 1 January: atomically corrected that setting, ten 2027 invoice renewal dates and twenty matching assessment dates, with eleven audit records. Amounts, due dates, email timestamps and member-credit spending remain unchanged; no emails resent. Verified all 102 CSIR and 215 Uitsig renewal invoices due 31 January 2027 are now dated 1 January. Uitsig dates were already correct; historical 2026 rows untouched.
+- Daniel handover (held for consolidated batch): web/PWA Home now offers protected tournament withdrawal using the existing public-invite RPC and verification flow; no native API changes. Native Player parity/physical-device checks untested. Invoice dates corrected live; web change saved on main 8d7fa4f64 and publication requested for all clubs (completion unconfirmed). 99 focused tests passed / 4 optional DB cases skipped, build OK, basic security scan clear.
+
+## 2026-12-29 — PRs #48/#49 page position and desktop pop-ups
+- Reviewed every change: page-position handling only; existing links, booking/payment/permission rules, club/association scope and database unchanged.
+- #48 corrected before merge: late-loading images could shift an already restored phone page. Retain the saved position for the existing bounded three-second retry, stopping on user interaction. Added a failing-then-passing regression case.
+- Browser check: real public navigation at 1280×1800 and 384×749 opens Privacy at top and restores Home (6357 / 8662px); real shared Dialog in an isolated browser mount preserves desktop heading alignment with scrollbar-gutter auto. No records changed. Installed PWA, physical Android/iOS and all member pages not independently exercised.
+- Checks: full suite 5,925 passed / 522 skipped before final focused correction; all 25 focused tests pass afterwards; platform build OK.
+- Merged into riverside-ui in order: #48 97a747113, #49 b80006846. Same display fixes saved on main for all-club release.
+- Publication requested at https://squashhub.lovable.app; deployment completion unconfirmed. Preserving main → riverside-ui refresh refused by GitHub (409 conflict); both PR merges retained, no overwrite.
+- Daniel handover held for end-of-day batch: native Player code unchanged; check PWA/embedded web navigation and Back, including #root scrolling; physical devices untested; publication requested.
+
 ## 2026-12-27 — Ryno PR #25 Home order reviewed and merged
 - Reviewed all eight changed files, including shared menu-preference callers in Club Admin and the sidebar. Existing action destinations, booking/payment/permission/device rules remain unchanged.
 - Members may reorder or hide Home parts; notices stay above them and at least one part remains visible. Administrator inspection retains the default layout without editing another member's preferences.
@@ -7293,3 +7382,386 @@ No Frills Doubles join page showed all NSA clubs although the organiser selected
 - Resolved overlapping MemberCourtsDay changes by retaining public-board/hint/clock support alongside notOpenYet; kept both UI and server booking-window documentation. No new schema or booking/tournament data writes in this integration. Full-suite verification and publication pending.
 - Signed-in CSIR Home (actual csi subdomain) checked at 384×820 and 1280×1800: Thursday Socials appears once, no event-court rows; desktop shows the entered 2027 Club Champs line. Notification reads were stubbed empty to avoid changing the real notification state; no replies or bookings made.
 - Owner clarified 6000-series CSIR numbers are wrong: audited data-only correction Piet Pompies 6000 → 3560, Casey Daniels 6001 → 3561. Both verified; no CSIR 6000-series remains, next allocation 3562. Member records and other clubs preserved.
+
+- Combined release validation: 772 test files / 5,792 tests passed, 66 files / 495 tests skipped; latest platform build OK. Basic security checks returned no findings; deep code analysis not run. Review branch refreshed with a history-preserving resolved integration as a9ab9b47a3207345614f0e23ece732a49dd6accd; publication requested next.
+
+### 28 Dec 2026 — Remaining CSIR CSI-number correction
+- Compared both original Members Details spreadsheets: Alouise Campher and the remaining CSI-numbered members have no individual name match; Riley’s email matches Grantham, not Riley, so his father’s 3200 was not reused.
+- On Willem’s request, corrected 13 remaining members to unused plain club numbers 3562–3574 using an audited, club-scoped data update. Verified all 13, no duplicate CSIR numbers, next allocation 3575. No birth dates, memberships, accounts or league numbers changed.
+- Alouise Campher remains CSI0010 pending her existing number or permission to allocate a new one. No app code change or publication required.
+
+## 28 Dec 2026 — Tournament emails must carry the outside tournament link
+- Willem: the CSIR "Tournament entry confirmed" email's "View tournament & score match" button opened the signed-in page. Cause: 2027 Club Champs was created 18 Dec, before the 21 Dec automatic-link trigger (0762), so it had no Match Day link when the email left (09:08 UTC); its link was only created at 10:20 UTC.
+- Migration 0805: service-role-only `ensure_tournament_link(champ_id)` returns the active link and creates it (audited) when a not-completed tournament has no link row; revoked links and completed tournaments return nothing. `email-notifications` `resolveTournamentDestination` now calls it (entry-confirmed and round-draw emails), deployed.
+- Backfill: no open tournament was left without a link (39 completed ones untouched). Not verified: a real email send after the change.
+
+## 28 Dec 2026 — Tournament link before contacting players
+- Moved the always-available Tournament link & QR tab before Invite / Inform players. Existing lifecycle, later draw continuation, link controls and messaging remain unchanged.
+- CSIR 2027 Club Champs has one active outside link; automatic creation remains the existing tournament-create rule, not an action required in this tab.
+
+## 28 Dec 2026 — Club campaigns paced to the mailbox hourly allowance
+- CSIR 2027 Club Champs invitation: 108 emails, 91 sent, 16 refused by Google ("454 4.7.0 Too many login attempts"), 1 skipped. Cause: the campaign pushed 108 logins through the club's Gmail in about two minutes with no hourly allowance applied.
+- send-comms-campaign now counts the club mailbox's emails for the hour (notifications, invoices and earlier campaign sends) and stops at the club's allowance, rescheduling the campaign for the next hour instead of continuing. Clubs choosing No limit stay uncapped. 11 focused pace tests pass.
+- Failed delivery rows now record the recipient address; they were previously written without it, so the delivery log's Recipient column was blank.
+- Resend: campaign put back in the queue on Willem's approval; it rescheduled to 11:40 UTC because the hour's allowance was already used. Only the 16 unsent members will receive it. Not yet verified: the actual 11:40 send.
+
+## 28 Dec 2026 — Visible admin-selected automatic entry
+- Moved the existing auto-entry choice below the player-selection board, before Save/Next, and named it “Auto-enter all those selected by admin”. Admin-only fields show the existing automatic-entry rule read-only.
+- Included the effective auto-entry choice in the saved/unsaved player-list signature, so changing only this choice enables Save players. Existing confirmation, fee and entrant-writing rules remain unchanged.
+- Verification: 24 auto-entry/player-save/management tests passed; signed-in CSIR desktop and phone showed the option below the board, and changing only the tick enabled Save players. Original tick restored; no live setup save. Existing admin Pull out action retained; 22 withdrawal/removal checks passed, no real withdrawal exercised.
+
+## 28 Dec 2026 — Auto-enter skipped players who were already invited
+- Cause: `step_sync_admin_entrants` entered a selected player only when he had no registration or a cancelled one; a player with an unanswered invitation only had his category updated, so ticking “Auto-enter all those selected by admin” after invitations went out entered nobody.
+- Fix (migration 0806): with auto-enter on, an unanswered invitation (`status = invited`, `confirmed_at` null) for a selected, placed player becomes an organiser entry; never marked paid, fee rules as for other organiser entries. Answered, paid, declined and withdrawn rows unchanged.
+- CSIR 2027 Club Champs: the 47 selected, placed, unanswered invitations were entered with an audit row (`auto_enter_selected_players`); 50 entered in total, 58 unselected invitations and one unplaced selected player left as they were; no fee, no notification.
+
+## 28 Dec 2026 — Pre-draw Log follows saved picked-player ranking
+- The Log mixed real entry insertion order with accepted invitations (all provisional rows had the same order), ignoring `answers.seedOrder` from Pick / Allocate players.
+- Display-only projection now applies the saved category/unit ranking to entered players before fixtures exist, including provisional registrations and folded doubles teams. Unranked entrants follow the ranked ones; existing pool placement remains authoritative. Categories with fixtures retain their original standings and seed handling; no draw, entry or result writes.
+- Verified the actual CSIR 2027 Club Champs Log in all three categories and at phone width against saved positions. 23 focused ranking/Swiss display tests pass; platform build OK. Physical Android not tested; PWA Log change collected for the day-end Daniel handover.
+
+## 28 Dec 2026 — PR #34: Home day rollover and ended partner bookings
+- Reviewed Ryno's PR #34 (`ui/home-day` → `riverside-ui`, 3 files: `src/components/RiversideMemberHome.tsx`, `src/components/AGENTS.md`, `src/test/member-home-day.test.tsx`). Display only on club member Home; associations, bookings, payments, permissions and database unchanged.
+- `RiversideMemberHomeLive` now checks the clock every minute and on app reopening (`useAppOpening`), drops ended bookings (including partner-booked games and midnight-ending games) and past league fixtures from Coming up for you, and keys `MemberCourtStage` by date so Today moves to the new day overnight.
+- Verified with 24 focused tests (`member-home-day`, `member-home-lists`, `member-home-order`) and build OK. Applied to `main` for all-club release and collected for Daniel's end-of-day Android Slack handover.
+
+## 28 Dec 2026 — PR #35: Tournaments & league ("You're playing in") on club Home
+- Reviewed Ryno's PR #35 (`ui/playing-in` → `riverside-ui`, 18 files). Read-only, display-only on club member Home; associations, bookings, entries, payments, scoring, permissions and database unchanged.
+- Adds the **You're playing in** section right under the courts for members entered in a tournament (from 2 weeks before start until 3 days after end) or playing in a league within 2 weeks, with next games, live scores (only while a marker lock is fresh, pausing polls when hidden), Fixtures/Log/See who entered/See the results links, one hideable live line in At the club for non-entrants, and support in **Change home order** (hiding returns games to Coming up for you). Also filters unreleased daily-schedule matches out of `useChampBookingReminder`.
+- Fixed a minor test-mock compatibility gap with PR #34 (`member-home-day.test.tsx` missing `finishedTournaments`/`clubTournaments`) and added defensive fallbacks in `RiversideMemberHomeLive`.
+- Verified with 43 focused tests across 7 files (`playing-in`, `live-markers-background`, `champ-booking-nudge`, `member-home-lists`, `member-home-order`, `member-home-day`, `member-agenda`) and build OK. Merged into `riverside-ui` (`34b6d0105`), applied to `main` for all-club release, and collected for Daniel's end-of-day Android Slack handover. Real-club live scoring remains untested until the first live tournament.
+
+## 28 Dec 2026 — Event lights are automatic, no organiser switch
+- Maandae squash (CSIR Court 2, 16:00–17:00) and its active bookings had automatic lights disabled despite the club integration being enabled. Today's light sessions were manual; no physical relay state was inferred from them.
+- Removed the automatic-light switch and draft preference from Create/Edit Event. Integrated clubs show the automatic-start note; all create/edit/court-restoration writers keep requesting lights from club settings.
+- Migration 0807 enforces automatic lights on event saves and new active, same-club active-event bookings through the existing insert-only controller trigger. Ordinary/imported booking policy, cancellation filtering, manual switch-off, light-fee sharing, permissions and the minute sweep remain unchanged.
+- Audited correction: Maandae's event plus today's and future active bookings now request lights; its past booking and existing manual sessions untouched. Other active integrated events' old flags corrected, with future-only booking correction. Clubs without integration and cancelled bookings untouched.
+- Verified 16 focused tests, including real SQL triggers in disposable PostgreSQL (automatic event save, cancelled booking/event, cross-club rejection, no integration, manual-off preservation and ordinary/import regression). Signed in as Willem, checked Maandae Edit Event on 1280px desktop and 384px phone without saving; automatic notice visible, no switch. Build OK. Physical Shelly actuation not tested.
+- Daniel: held for the consolidated end-of-day Slack update; Android organiser management continues opening the existing PWA, no new native lighting authority.
+
+## 28 Dec 2026 — Home event shortcut keeps organiser actions
+- EventDetail passed `editEvent` to CreateClubEvent, whose edit-only branch suppressed the shared event card with Skip a date, Change courts, Pause/Resume, Re-send invitation and Delete. The Events menu rendered that card normally.
+- The detail view now reuses the existing card/actions for only the opened, non-cancelled event in the current club, under the same organiser/admin checks; Edit event remains. Invitees and inspection keep their existing reply-only paths. No booking, event, permission or notification writer changed.
+- Existing pause/delete now refresh the detail record; skipping refreshes next occurrence/date/count displays as well as the existing Events/booking views. No live week was skipped, event paused/deleted or invitation sent during checks.
+- Verified 34 focused tests (4 new real-component organiser action tests, plus visibility and court-rebooking regression suites), build OK. Signed in as Willem, actual CSIR Home → Thursday Socials shortcut exposes all existing organiser controls; menu Events parity and populated Skip a date dialog checked at 1280px and 384px. Native Android untested; collected for Daniel's held consolidated handover.
+
+## 28 Dec 2026 — Visible two-second handover between court bookings
+- Cause: the sweep closed the previous booking's session without sending OFF when the next booking wanted lights, relying on Shelly's end timer. No visible gap was guaranteed.
+- The existing controller now sends OFF, requires the reachable relay to report OFF and waits at least 2,000 ms before closing the previous session and switching ON for the next booking. OFF failure or unreadable/offline state retains the previous session for retry; missing saved club credentials also block the handover. No second scheduler or lighting authority introduced.
+- Direct non-manual turn_on refuses another booking's open session (409), and a failed lookup returns 500 before relay commands. Same-booking extensions skip the handover. Closing still uses the prior booking's scheduled end and captured per-player rates; the next session keeps its own booking and end timer. Existing QR court moves stay unchanged.
+- Verified: 53 focused tests including the real handler with fictional relays, OFF → readback → 2,000 ms → ON order, fake-clock minimum gap, unknown/offline/OFF refusal, prior-player charge and end timestamp, extended-booking continuity, direct-switch bypass/read failure and existing move/manual/timer/pacing safeguards. Platform build OK. court-lights successfully deployed to Lovable Cloud; physical Shelly timing, concurrent production runs and native Android/Bluetooth are not exercised. No real relay command, booking or charge was made by the checks.
+- Android handover collected in section 15 of the existing consolidated batch; not sent pending Willem's batch authorisation.
+
+## 28 Dec 2026 — Club logo PRs #36–#39 (top bar, browser tab, Club Admin preview, home-screen icon)
+- Reviewed all 15 files, including the commits pushed at 16:00 UTC after Willem's hold (a late-loading picture is ignored after Cancel/Remove/Save; preview carries the member styles). Vercel reports the latest heads deployed.
+- Member top bars show the whole logo (white behind it by default; Uitsig's theme uses its own green). The browser tab icon is drawn in the browser from the club logo. Club Admin → Club → Identity previews a chosen logo and uploads only on Save, under a new file name (`<club>/logo-<time>.<ext>`, same bucket and policies, checked: club admins may insert under their club folder); the "Behind the logo" choice is kept at the end of `logo_url` (`?back=white|none`), read only through `src/lib/club-theme.ts`. Nothing else parses or rebuilds `logo_url`. No database change.
+- Build: `vite-plugin-club-manifests.ts` draws 180/192/512/512-round PNGs per club into `/club-icons/` from logos in our own storage only; any failure leaves that club on SquashHub's icons. `@napi-rs/canvas` is present only through pdfjs-dist; if it goes missing every club silently keeps SquashHub's icons and `club-icons-build.test.ts` fails.
+- `index.html` no longer carries a static manifest link, `application-name` or `apple-mobile-web-app-title`; the inline script adds one manifest link (club's own on a club address). Manifest `id`/`start_url`/`scope` unchanged, so installed apps keep their identity.
+- Checked with current logos: a real build makes icons for 12 of 14 tenants with a logo; CSIR (125×152, under the 153px rule) and Uitsig (300×90, too long) keep SquashHub's tab and phone icon until a suitable logo is uploaded. No current club logo is light-on-transparent, so white behind it hides nothing. Associations keep their screens and logo page; their tab and home-screen icon also follow their logo.
+- Signed-in checks at 1280 and 384 px for CSIR, Riverside, Nelspruit and Uitsig; Club Admin choose → preview → Cancel at CSIR without saving. Not tested: real upload to storage, installing on a real iPhone/Android from the live site.
+- Full suite 5,847 passed / 496 skipped, typecheck OK. Merged in order into `riverside-ui` (#36 f6845b38a, #37 697315012, #38 a866729a9, #39 cb43b850e); main f2919af0f.
+
+## 28 Dec 2026 — Renewal invoices: paced follow-up send every 10 minutes
+- Report (Willem): CSIR invoices not going out; paced bulk send appeared to fail. Facts: 105 CSIR renewal invoices created 15:xx UTC; Send all at 16:04 UTC sent 19 from the club Gmail (allowance 20/hour, automatic) and left 85 pending for the unattended send. Nothing failed.
+- Cause: the unattended send ran once an hour (minute 30) while the allowance is a rolling 60 minutes, so a run landing inside the hour of the previous batch was refused and the next chance was a full hour later: in practice 20 every two hours, and only 09:00–19:59 Johannesburg.
+- Change: managed schedule 942 (`send-renewal-invoices-hourly`, name kept) now runs `3-59/10 * * * *`. `send-renewal-invoices` checks the club mailbox allowance once per club before building any PDF, so a run for a full club costs no PDF or SMTP login; `sendAppEmail` still enforces the allowance. Daytime window, 20/hour automatic allowance, five PDFs per request and statuses unchanged.
+- Verification: 27 focused tests (new: full mailbox makes no PDF and no send). Deployed; the 17:23 UTC run sent 20 CSIR invoices (38 sent, 66 pending of which one is dated 17 Jan 2027 and two have no email address). Remaining go from 09:03 Johannesburg on 29 Dec. Android Player: no impact.
+
+## 28 Dec 2026 — PR #40: yesterday's knockout winners on Home instead of the round-up pop-up
+- Ryno's PR #40 (`ui/round-up` → `riverside-ui`, head `6de9a53d`, 9 files, +62/−21). Reviewed in full: display only. Club members no longer get the Dashboard round-up toast (`useChampDailyToast` off where the member Home applies; associations keep it). Entrants see "Won yesterday/today: …" in You're playing in; others one hideable line under At the club (`tournamentNews`, replaces `liveElsewhere`). New read-only query in `use-playing-in.ts` (that day's completed/walkover matches of running tournaments, names through existing `tournament_member_names`); same `winnersOn`/`digestDate` rule as the pop-up. No writes, permissions, links or database change.
+- No longer shown on Home: knocked-out names and the first-visit "all winners so far" list; fixtures still show both.
+- Applied to `main` by hand for two hunks (context differed from the review branch). Not seen with live data: no running tournament had knockout results on 27 Dec. Android Player: display-only web Home; no native work unless Daniel mirrors Home.
+- PR #40 merged into `riverside-ui` as `33cc048b2` after the full suite passed (5,849 passed, 496 skipped); publication requested.
+
+### 2026-12-28 — PR #41 End game (migration 0808)
+- Reviewed: NOT display-only. New `end_booking_game`; `cancel_booking_checked` and `mobile_booking_cancel_preview` refuse a member's cancel of a started ordinary game (live definitions matched the PR's base exactly apart from that rule); six booking triggers recreated with an `app.ending_game` condition (all still enabled; `prevent_booking_participant_overlaps_trigger` and `bookings_time_boundaries` do not exist live, so those parts did nothing).
+- Checks: 8 isolated PostgreSQL tests (`nix shell nixpkgs#postgresql`, `END_GAME_TEST_PORT`), 49 focused tests, full suite 5,860 passed with one unrelated timing failure in `menu-prefs.test.tsx` that passes alone (3/3). Sweep in `court-lights` compares HH:MM, so a mid-slot end closes the session on the next run.
+- Open for Willem: End-game no-show has no grace wait and charges the booker even when the partner ends it; dormant (no court has `arrival_check_enabled`). Player app has no End game. Not tested with real lights or a live game.
+- Merged into riverside-ui (8a242c2b4), migration applied live, publication requested.
+
+## 28 Dec 2026 — PRs #42/#43: inline game card and own-member portrait
+- Reviewed every file in PR #42 (10) and #43 (5). No migration or server change. All clubs use the card on Home/Courts only; associations keep the existing banner and initials. Uploaded photos retain priority, own header/menu/profile fallback follows the selected member’s gender; other-player lists unchanged.
+- PR #42 includes narrow client corrections, not solely styling: isolates court-relay query cache, waits two minutes before the lights-off prompt, preserves lights/end-game after door opening, shortens only the booking attached to the terminated session, refreshes bookings after actions, and shows the full booking end. Existing command handlers and authorization preserved.
+- Focused checks: 42 passed including added same-booking termination guards and Home notice-room retention. Signed-in browser with intercepted fictional bookings/courts/sessions: 1280×1800 and 384×728 Home/Courts card, End game, Change court window, off-state Lights on, male/female portraits, Settings without an overlay. No real booking, charge, door or relay command issued. Native Android/Bluetooth untested.
+- Existing Change court availability limitation reported by contributor was not expanded in this display review. Full suite 5,871 passed / 504 skipped, zero failures; build OK. PRs merged into riverside-ui (42: 6109fd846, 43: 603aa4cf3), tested source on main 7d20779b4. Refresh of riverside-ui from main refused with 409 Merge conflict; no contributor history overwritten. Publication requested for https://squashhub.lovable.app (completion not confirmed); Android handover held for the next consolidated batch.
+
+## 28 Dec 2026 — PRs #44/#45/#46: Play now line, play again after End game (migration 0809), Customize Home, monthly payment row
+- #44 is a rule change, not display only. Live fault (since 0808): an ended game keeps its played minutes, so `guard_player_double_booking` refused the same players a new booking for the running time. Owner delegated the decision; approved and applied.
+- The PR's 0809 as sent would have failed on the live database: it casts `public.prevent_booking_participant_overlaps()` to regprocedure, and that function does not exist live (only `guard_player_double_booking` does). Reproduced on a throwaway PostgreSQL (ERROR function does not exist). Corrected file skips a rule that is not installed (`to_regprocedure`), otherwise identical; the PR's 3 isolated database tests pass with it, and it is a no-op when run twice. Applied through the migration tool; live definition verified (one added condition, still SECURITY DEFINER, 36 triggers on bookings, trigger enabled).
+- Rule now: a booking is not refused because of the same player's game whose end time has passed, provided the new booking still has time to run. Two running or two future games at the same time are still refused; the court's own overlap rule (`prevent_overlapping_bookings`) is untouched, so the ended game's court stays taken until its next time.
+- Known remaining difference: the Player app's `mobile_booking_assert_ready` has its own "You already have a booking that overlaps this time" check and was not changed, so a member who ends a game on the web cannot rebook the running time from Android until the original time passes. Reported to the owner; in Daniel's held handover.
+- #44 display: "Court N is free until HH:MM." above Play now, plus "You pay only for the lights you use." only where the member (not a visitor) pays a light fee for the running time at a lights-integrated club.
+- #45 display only: "Change home order" renamed "Customize Home"; courts can be shown Simple (no drawings) — saved in the existing menu preferences (`groups.courts`), no schema change; footer keeps the room for the phone bottom bar once instead of twice (`SiteFooter` `withBottomNav` prop removed, CSS `:has` rules).
+- #46 display only: monthly card payment prompt is a Home notice row (priority 4.5, 30-day put-away as before, Set up opens the same My Account section); associations keep the block.
+- Checks: 61 focused tests + 3 isolated database tests pass; signed-in CSIR check at 1280 and 384 px (Customize Home window, With players/Simple choice, no old block, footer room 72px with the bottom bar and 0 without). No preference was saved during the check. Play now line and monthly row not seen with live data (no free running slot; nothing due on the test login).
+
+## 28 Dec 2026 — CSIR A/B three-round Swiss conclusion
+- Owner requested CSIR Group A and B Swiss pairing/projections conclude after three rounds, not five or six. Saved stagePlans and formatOverrides already confirmed three; originalStructure also had 3 for groups 1/2, but tournaments.swiss_rounds retained 5. The non-structured log/projection reads that older column; builder_spec is null.
+- Audited, club- and tournament-scoped data correction sets only swiss_rounds keys 1 and 2 to 3 for CSIR 2027 Club Champs (57663b20-1a68-409e-9f2d-07a92515d443). No games or rounds exist; no generation, bookings, results, entries, messages or other-club settings changed. Group 3 round-robin settings preserved.
+- Verified live values 1=3, 2=3, correction audit count 1, games 0. Signed-in phone/desktop actual CSIR log shows A (20 entrants) and B (22 entrants) with exactly rounds 1–3 and no R4/R5/R6. 44 focused tests pass, including new 20/22-player coverage and final-after-R3 checks; build OK. Real tournament completion remains untested because no games exist. No app runtime code or pairing engine changes, no publication required for the live data correction.
+
+### 28 Dec 2026 — Swiss round hints (organiser preview)
+- Request (Willem): standard Swiss proposal first, then per-round hints: up to 4 example pairings by position, or divide the field into 2–4 parts that play among themselves. All clubs, categories with no games.
+- Built: pure `src/lib/tournaments/swiss-round-hints.ts`, `SwissRoundHintsPanel` inside `SwissProgressionPilotView`, save in `ClubChampsView` to `tournaments.beta_lifecycle.round_hints` (refused when the category has games or the tournament has no `beta_lifecycle`).
+- Not changed: draw generation, round counts, fixtures, bookings, member view. Hints are a saved proposal only.
+- Checks: 17 tests in `src/test/swiss-round-hints.test.tsx`; signed-in CSIR page at 1280 and 384 px with saving blocked (nothing written).
+
+### 28 Dec 2026 — Tournament structure page on a phone
+- Report (Willem, screenshot): settings squeezed to about 100px wide; "recommended" text and category badges wrapped one letter per line.
+- Cause: ten nested boxes each with side padding; the category heading used `min-w-fit` beside its buttons while the setup page allows wrapping anywhere.
+- Fix (display only, phone widths under 640px): side padding reduced in `tournament-setup.css`; category heading takes the full width under the Collapse/Duplicate buttons; the Swiss rounds line wraps. Content width 107px → 243px at a 384px screen. Desktop unchanged; no setting, save or rule touched.
+
+### 28 Dec 2026 — CSIR: two renewal invoices re-priced after a late move to Pensioner 60+
+- Hilton Fisher (INV-2027-00353) and Carin Pretorius (INV-2027-00314) were moved to Pensioner 60+ after the 2027 batch was generated. Their invoices were unsent but already on the member account, so Generate / Regenerate skips them (`invoice_issued_at` set).
+- Data correction on Willem's instruction: amount R2,650 → R1,325 and label → Pensioner 60+ with exact-prior-value guards; one "Fee category corrected" journal pair per invoice (original lines kept); `audit_events` action `renewal_invoice_category_corrected`. Both emailed through the club mailbox at 21:47 UTC by a one-off schedule that was deleted afterwards.
+- Not changed: Generate / Regenerate still does not re-price an unsent invoice that is already on the member account when the member's category changes afterwards.
+
+### 28 Dec 2026 — Swiss draw now follows the organiser's saved round hints
+- Question: "will the draws now follow the progression log?" They did not: hints were preview only.
+- `swiss-round-hints.ts` gains `resolveHintRound` (positions -> real player ids, refuses an out-of-range
+  field or a repeat opponent). `engine-service.ts` reads `SpecDivision.roundHints` in `swissFirstRound`
+  and `nextSwissRound`; `structured-persist.ts` `loadEntrants` attaches them from
+  `beta_lifecycle.round_hints[<game group>]`.
+- CSIR's 2027 Club Champs is `builder_architecture = 'legacy'`, so its "Pool A · Pair round N" button uses
+  `swiss-pairing.ts` instead. `hintedPairProposals` applies the same hint there, ahead of `pairNextRound`.
+- A hint that no longer fits the field or would repeat an opponent leaves the standard pairing in place.
+- Checked with CSIR's own saved hints (R1 1 v 5, R2 1 v 3, R3 1 v 2): with today's 3 entrants the hint
+  cannot apply and the standard pairing stays; with 5 entrants Round 1 becomes 1v5, 2v4, 3 bye.
+- 13 new tests in `src/test/swiss-round-hints-draw.test.ts`; full suite 5,912 passed / 507 skipped; build OK.
+- No fixtures, results, bookings or round counts changed. Not published.
+
+## 28 Dec 2026 — PR #47: book the rest of a game that was ended (migration 0810)
+- Fault: after End game the court stayed closed until the next time, and Courts drew a cut-off "You" block.
+- Web: `courtDay(..., now)` and Home leave an ended ordinary game (`hasLeftCourt`) out of the time that is on; `FreeSlot.from` starts the new booking where the game stopped; `useCreateBooking` never merges into a game that is over; `minutesInto` reads the club's clock. GoBook/external clubs, tournament games, the QR board and the Player app still show the time as taken.
+- Database 0810 (applied live, identical to the PR file): `enforce_no_back_to_back_booking` treats a booking that starts between two club times as the same slot; verified one occurrence of the patched condition live beforehand, SECURITY DEFINER/search_path kept, 36 booking triggers on. `bookings_time_boundaries` does not exist live, so that part did nothing. Blocking clubs: Nelspruit, Meyerton, Durbanville (GoBook, unaffected on screen).
+- Also in the PR: the back-to-back check in the form uses the chosen length; manual admin lights are not offered on a past booking without a session.
+- Checks: 5 isolated database tests on a throwaway PostgreSQL; full suite and build recorded in roadmap. Not tried on a real court or with real lights.
+
+## 28 Dec 2026 — Auto-entered players were missing from the list the draw reads (migration 0811)
+- Report: CSIR 2027 Club Champs showed 3 players per category to the draw while the logs showed all selected players. My earlier statement that the categories "have only 3 players" was wrong: it read `club_champs_entries`.
+- Cause: `step_sync_admin_entrants` confirmed registrations but never wrote `club_champs_entries`; only the invitation-link paths (`apply_registration_division_choices`) did. Step-by-Step Generate draw rewrites the list from all active registrations, but the legacy "Pair round" button and pre-draw lists read the table directly.
+- Fix: `_step_sync_entry_rows(registration)` (service-only helper; singles row per category, pairs through `champ_sync_pair_entries`, follows a category change, does nothing once games exist), called from every entering branch of `step_sync_admin_entrants`. Backfilled auto-entered players at tournaments without games: CSIR draw list 3/3/1 → 20/22/9, audit event `auto_entered_players_added_to_draw_list`.
+- Test: `src/test/auto-enter-draw-list-db.test.ts` (isolated PostgreSQL, 3 cases, migration run twice).
+- Still not writing the list before the draw (listed to Willem, not changed): organiser "Confirm all" in ClubChampsView, "Invite player" in TournamentRegistrationsDialog, members' own entry from the app (`register_players_for_champ`, `register_doubles_pair`, register card) and payment settlements.
+
+## 29 Dec 2026 — Previous tournament builder retired except for Diamond League
+- Owner rule: the old builder is not used; only the Diamond League template keeps it; copied or re-used old tournaments open in the step-by-step builder.
+- Entry points found and changed (Club Admin + Association hosts): card Manage, the next-action "Set up" button and the `champs.openSetup` hand-back (all via `openSetupFor`/`openOlderSetup` in `ClubChampsTab`), Copy / Template (`copyChamp`), and the hidden `?legacy=1` host in `ClubTournamentBeta` (removed).
+- Conversion: `src/lib/smart-builder/copy-tournament.ts` builds a new draft either like a template (step-by-step source) or from the old saved columns through `answersFromOriginalStructure`; players and pairs only when asked. Nothing is written to the source tournament or the database.
+- Live data at the time: one open tournament without a step-by-step record (Caledon "Jhb club champs", no games).
+- Not changed: Super Admin platform list (`SuperAdminTournaments` → `TournamentPlanner mode="platform"`) still offers the previous builder.
+- Tests: `src/test/copy-tournament.test.ts` (4), two added to `step-landing-routing.test.tsx`; signed-in desktop check on the Caledon tournament (Manage → notice → copy → new builder at Type with 7 categories).
+
+## 29 Dec 2026 — Every way of entering reaches the draw list at once (migration 0812)
+- Request: close the remaining paths listed under 0811 (Confirm all, Invite player, members' own entry alone or with a partner, online-paid entries).
+- Fix: one rule in the database instead of one per path. `trg_registration_sync_draw_list` (AFTER INSERT OR UPDATE on `club_champs_registrations`) calls `_champ_sync_entered_registration` when a row becomes entered or its categories/partners change. "Entered" = `_champ_registration_is_entered`, the SQL mirror of `isEnteredRegistration` (confirmed, registered, organiser source, paid/waived, on account; never cancelled/declined/withdrawn).
+- Scope guards: step-by-step tournaments only (`beta_lifecycle` set), no games yet, never Diamond League. A pair is listed once and only when both players are entered and name each other; a category change follows. A failure while listing is a warning and never blocks the entry or its payment. Helpers are service-only.
+- Found by the test: the first version returned NULL (not false) for an unanswered invitation and listed it; fixed with `coalesce(..., false)` before applying.
+- Backfill: entered players at tournaments without games (live effect: one Gordons Bay test tournament; CSIR already complete).
+- Web: Confirm all, the confirm toggle and the Registrations window refresh the entries list.
+- Test: `src/test/entered-players-draw-list-db.test.ts` (isolated PostgreSQL, 9 cases, migration run twice; `nix shell nixpkgs#postgresql_17`, port in `ENTRY_LIST_TEST_PORT`).
+- Not exercised: the real screens, a real member entry and a real online payment.
+
+## 29 Dec 2026 — Maandae squash light fees handed back to the organiser (data correction)
+- Report: Willem switched the event's court lights on by hand for the 28 Dec Maandae squash occurrence and said it was his mistake; Christiaan (the organiser) should allocate the fees.
+- Cause: `light_sessions.manual_by_member_id` names the switching admin as sole payer and `_event_instance_light_sessions` excludes those rows, so the event's shared total was R0 and `event_lights_pending` never offered the "Confirm who played" prompt.
+- Fix (data only, no rule change): cleared `manual_by_member_id` on the two completed sessions of the event's own Court 13 booking (`86a009a0…`), so R32.09 now counts towards the event split. Audit event `event_light_sessions_reassigned_to_event`.
+- Checked: no other club/event has an unsettled attendees-split day whose only lights were switched on by hand.
+- Verified: signed-in Events page shows "Confirm who played — Maandae squash · Mon 28 Dec 2026 · Court lights R32.09"; the dialog lists Christiaan (confirmed), Kobus and Mario (no reply) with equal shares. Not submitted.
+- Reversal (owner approved "Yes, reverse it"): removed the two charges (R9.92, R22.17) and their two "Free court lights – paid by the club" offsets from `member_credit_transactions`, the eight matching `club_journal_entries` lines, and the two `light_fee_sponsorships` rows that had drawn R32.09 from the free-lights allowance. Audit event `event_light_charge_reversed_from_admin`.
+- Verified after the reversal: the Events prompt still shows "Confirm who played — Maandae squash · Mon 28 Dec 2026 · Court lights R32.09"; the account page no longer lists the 17min/38min Court 2 lines. The only manual switch-on left on the account is his own personal 22:00 Court 12 booking (R0.58, offset by free lights) — not an event.
+- Not done: the attendance was not submitted, so no player has been charged yet.
+
+## 29 Dec 2026 — Event light-fee attendance limited to organiser and Super Admin
+- Willem's decision: the post-event "Confirm who played" prompt is for the event organiser and Super Admin only, not every club admin.
+- Migration 0813 narrows `event_lights_pending`, `event_lights_attendance` and `event_lights_settle` together. Other club admins no longer see the prompt, open its attendance list or submit it; organisers and Super Admin retain access.
+- Fee splitting, visiting-player charges, event timing, the once-per-day settlement guard and the Chairman financial-write restriction are unchanged. The Maandae squash R32.09 attendance remains unsettled.
+- Test: `src/test/event-light-attendance-access-db.test.ts` on disposable PostgreSQL verifies organiser and Super Admin access, and club-admin/stranger refusal for the prompt, attendance list and submission.
+- Signed-in browser check: Willem (CSIR club admin + Super Admin) still sees the Maandae R32.09 prompt, opens the three-player attendance list and closes it with Later; no attendance or charges submitted.
+- Android handover (hold for the next consolidated batch): no native code changed; Daniel should check the organiser event-attendance flow opened from Android still follows this backend rule. Backend live; Android/PWA-on-device path untested.
+
+
+## 29 Dec 2026 — PR #50 shared member-page frame
+- Reviewed all 25 changed files: presentation-only, no migrations or domain writer changes. Club Admin, counter, match-day and association presentation retain their own paths. Home navigation replaces redundant Back to Dashboard; title Back retains the existing navigation/fallback.
+- Applied exact reviewed hunks to main. Full suite: 5,928 passed / 522 skipped; platform build OK; diff check clean.
+- Browser: seven member pages, light/dark, 1280×1800 and 384×749; shared title, Back, no horizontal overflow; XP Board tab changes; Create Event window opens/closes without saving; Club Admin has neither member-page nor member-page-title.
+- Initial live Riverside desktop check passed; later checks stubbed unread notifications and a failing identity lookup to exclude unrelated prompts. Uitsig public club lookup was supplied in the browser only to test its distinct green palette; other page data remained live. These are appearance checks, not evidence of unaffected identity/notification flows. No hosted data changed.
+- Physical iPhone/Android safe-area appearance untested. Daniel handover held for end-of-day: shared web/PWA/embedded member pages only, no native Player code; verify Back, menus and windows on physical devices.
+
+- #50 merged into riverside-ui as 8b135629b, source committed on main 6504862ca. Basic security scan clear; publication requested for every club at https://squashhub.lovable.app (completion unconfirmed). Preserving riverside-ui refresh from main returned 409; contributor work was not overwritten.
+
+## 29 Dec 2026 — CSIR invoices for Grant’s removed members
+- Request: identify members removed by Grant Williams and delete their issued invoices. `member_suspension_log` confirms today's resigned actions for Gayle Wall, Piet Pompies and Terence Ratshidaho; other resigned members were not attributed to Grant or changed.
+- Data-only correction: deleted Gayle's unsent unpaid 2027 invoice INV-2027-00350 (R2,650) and Terence's INV-2027-00308 (R1,420), plus their four invoice assessment journal lines. Piet had no fee/invoice rows. No payments, member records or other clubs changed.
+- Guard: atomic exact-ID/club/amount/number/year/status checks, Grant's removal history, no sent email, no payments or queued outbox references, exactly four assessment lines. Original invoices and journal rows retained in two `audit_events` records (`removed_member_unsent_invoice_deleted`); existing journal deletion audit preserved.
+- Verified live after correction: zero remaining target invoices, zero target journal lines, two preserved audit records. No app changes or publication needed; physical-device checks not applicable.
+
+
+## 29 Dec 2026 — Issued invoices visible on My Account before payment is due
+- Owner request: show membership invoice amounts immediately, with the saved renewal/invoice date and payment due date; CSIR and Uitsig explicitly included. Shared My Account now lists issued unpaid future-due invoices above Account Statement, independent of emailing and statement period.
+- The existing future-due exclusion remains in statement balances, available spending and booking eligibility. No invoice, journal, account, payment, settlement, email or database rule changed; family payer/delegation rules remain unchanged.
+- Live data check: CSIR has 92 issued invoices dated 1 January and 10 dated 31 January, all due 31 January; Uitsig has 214 issued invoices dated 1 January, due 31 January. Saved dates are displayed, not corrected or replaced.
+- Verification: 57 focused invoice/date, statement, booking-gate, assistant and tournament tests passed (4 disposable PostgreSQL cases skipped); platform build OK; basic security scan clear. Signed-in browser shows Sonja’s real CSIR R1,325 invoice dated 1 January / due 31 January, across statement periods and phone/desktop light/dark views; available balance R140 unchanged by displaying it, and no duplicate invoice in current balance statement.
+- Uitsig’s real member invoice screen was not verified: the requester has no active Uitsig account in this browser (an identity question also appeared on the first visit); no identity link accepted or altered. Shared display and real Uitsig invoice dates verified separately. Physical Android/iPhone checks untested.
+- Daniel handover held for the consolidated batch: web/PWA My Account shows future-due issued invoices without affecting available spending. Native Player finance/display untouched; Daniel should check equivalent invoice visibility with its existing dates and balances. No native API changes.
+
+## 2026-12-29 — Player app shared light fee stored as `shared` (implementation pass, NOT applied)
+- Mismatch: the web stores a 50/50 light fee as `light_fee_split = 'shared'`; `mobile_booking_create` / `mobile_booking_update` stored the Player app's `split` unchanged, and `court-lights` + `end_booking_game` only share for `shared`, so the booker paid the whole fee.
+- Prepared, not applied: `supabase/migrations/20261229100000_mobile_booking_shared_light_fee.sql` (same signatures; `split`/`shared` → `shared` only with an opponent member, else `booker`; `end_booking_game` reads stored `split` as shared). `court-lights` reads stored `split` as shared via `canonicalLightFeeSplit` (not deployed).
+- Tests written, not yet run: `src/test/mobile-shared-light-fee-db.test.ts` (opt-in `MOBILE_SHARED_LIGHT_FEE_TEST_PORT`), additions in `src/test/court-light-category-fees.test.ts`.
+- Live at time of writing: 2 stored `split` rows, both past and cancelled; no backfill. No booking, session, account or journal row changed.
+- Android handover (held for Daniel's batch): after this is applied, booking responses return `light_fee_split: "shared"` instead of `"split"`; the app may keep sending either value.
+- Source-only review (29 Dec, owner confirmation): no backfill; the two past cancelled rows and historical account/journal data remain untouched. Android accepts both returned strings; court-QR `split` remains an explicit 50/50 choice with an opponent member.
+- Compared replacements with 0772 + the 0779 ownership patch, 0771 and 0808: only the create/update fee-choice expressions and End game's shared-choice predicate differ (apart from SQL dollar-quote delimiters). Signatures, defaults, definer/search path, readiness/ownership checks and existing grants are preserved; both court-lights close paths use the same compatibility helper and opponent-member guard. No additional functional edit required; tests remain unrun, migration unapplied and function undeployed. Before a later release, recheck deployed function drift and apply the staged migration together with the court-lights release.
+
+### 29 Dec 2026 — Player app bridge for member questions and profile completion (written, NOT applied)
+- `supabase/migrations/20261229110000_mobile_player_questions_profile_bridge.sql`: secret-gated wrappers `mobile_player_questions_payload`, `mobile_player_event_invitation_reply`, `mobile_player_league_week_respond`, `mobile_player_league_interest_set`, `mobile_player_profile_completion`, `mobile_player_birth_date_set` (+ internal `mobile_player_question_scope`, `mobile_player_league_week_start`). Each save calls the existing web function as the member's own login (0717 adapter pattern); no table, no web UI change.
+- Narrowing only: own login required for every write (view-as reads an empty list), family answers only for same-club members on the same login, league week limited to current/next week, date of birth fill-only.
+- Revision (29 Dec, owner decision): `mobile_player_profile_completion_save` and its grants removed before any apply. Name/phone/gender are read-only in the Player contract because the website has no save function for them and Android must not add a competing writer. Remaining wrappers re-checked against `my_event_invitations` / `my_event_invitation_reply`, `member_league_status`, `set_league_interest`, `respond_league_week_availability`, `member_birth_date_get/set`, `peopleToAsk`, `ownEventInvitations`, `eventInvite` and `useLeagueWeekAvailability`: no functional change needed.
+- Known limits: automatic arrears suspension is worked out in the browser only and is not mirrored in the question list; tournament invitations are not in this payload; the SA ID six-digit prefix option is a screen choice, the server takes a date only; write wrappers accept an answer for an unasked week/person exactly as the web functions do.
+- Not run, not applied, not deployed, no tests written. Daniel handover held for the batch: contract below is a proposal until the migration is applied.
+
+## 29 Dec 2026 — CSIR new-member membership and access-card forms
+- Owner decisions: for new CSIR applicants only, send the private form link when the application is complete; send signed forms to the squash committee only, not the CSIR Sports Club office address. Existing members are excluded. A full 13-digit SA ID or a passport is required; a saved six-digit birth-date prefix alone is not enough.
+- Built: `csir_membership_form_submissions` (private RLS), private `csir-application-forms` storage, `_csir_membership_forms_invite` hooked into the existing completed-application notification trigger, and `csir-application-forms` for token load, electronic signature, PDF generation, downloads and committee delivery. The original four-page membership form and one-page access-card form are preserved; Squash Club is ticked and CSIR host/authorised sections remain blank.
+- Web: `/csir-application/:token` and `/c/:subdomain/csir-application/:token`; Club Admin → Members has a CSIR forms panel with signed status, downloads and committee resend. Applicant details are not written back to `club_members`; only approvers can read submission rows.
+- Live: migration 0814 applied, private bucket and templates created, function deployed. `csir_membership_forms_live` remains false. No live form emails were sent and no outbox rows exist.
+- Verification: 10 focused Vitest checks and 2 Deno PDF tests pass; build OK. Stubbed desktop/phone form checks passed. A controlled live submission generated both signed PDFs with delivery held; its submission, audit row and three files were removed. A passport-only controlled request passed ID validation and stopped at the intentionally missing signature; that row was removed. Invalid tokens and blank PDF endpoints were checked live.
+- Not yet done: Willem must approve the test invitation and its links before the live switch is turned on. No physical Android/iPhone check; no native Player code changed. Daniel handover is held for the consolidated batch.
+- Final suite result: 5,948 passed, 529 skipped, 3 failed in `bar-payroll-accounting.test.ts` because database connection slots were exhausted; the suite is not green. No payroll code changed or live-database retry attempted. New CSIR frontend files pass targeted lint; full lint remains blocked by existing errors. CSIR source saved in commit `2307f2835`; web publication remains held.
+- Test invitation approved by Willem and sent 29 Dec 2026 10:50 UTC to his saved CSIR address only. The first attempt exposed unqualified `gen_random_bytes` / `digest` calls under the function's `search_path = public`; the whole attempt rolled back. Migration 0815 (`20261229130000_csir_membership_forms_crypto_schema.sql`) qualifies them as `extensions.gen_random_bytes` / `extensions.digest` without changing signatures, recipients, grants or delivery rules.
+- Test fixture: one temporary zero-fee `CSIR Form Test` pending applicant, no login and no real applicant email. Committee notification was suppressed only for fixture creation; readback confirms no fee rows, application notices or other emails. The test outbox row is sent, `invitation_sent_at` remains null and `csir_membership_forms_live` remains false. The production private link opened the form with both SA ID and passport fields. Keep the temporary applicant until Willem finishes testing, then remove it; no live applicant or committee form email has been sent.
+
+## 29 Dec 2026 — Chris Muller CSIR early-payment bonus
+- Owner confirmed the existing R1,325 “EFT - C Muller” receipt pays Chris Muller's full 2027 membership fee and requested the 10% bonus. Live CSIR settings confirmed enabled, 10%, 2027, pay-by 31 January.
+- Cause confirmed from live fee and settlement function: the manual EFT credited his account, but the renewal was still unpaid; generic account receipts deliberately do not automatically settle future-due renewals. No change to that rule.
+- Guarded data-only correction marked the existing renewal paid at the receipt timestamp with `settled_from_wallet = true`, preventing another bank receipt. The existing bonus trigger granted R132.50 once; an owner-labelled audit links the receipt and fee. No invoice, account setting, UI, RPC or historical journal rewrite.
+- Readback: fee paid; renewal date 1 January and due date 31 January unchanged; one active bonus, balanced Dr early-payment bonus expense / Cr member debtors R132.50; original Bank R1,325 and membership income R1,325 unchanged. Net member credit including the renewal is R355.32 (previous R222.82 + R132.50).
+- Income Statement already labels this expense “Early payment bonus (club sponsored)”, not “Club Early Payment Bonuses”. Recorded on 29 December 2026, so it belongs to a report period containing that date. Actual report/statement screen not reopened; no publication or native change needed.
+
+## 29 Dec 2026 — Player app: visitor on booking change, End game wrapper (source only)
+- `mobile_booking_update` gains `p_guest_name` (old 12-argument function dropped to avoid an ambiguous overload; same grants). Visitor rules stay with `mobile_booking_assert_ready`; fixture-label names are never changed; NULL keeps older callers' behaviour.
+- `mobile_player_end_booking_game` (execute: `anon` + `service_role` only, matching the publishable-key Firebase Player API bridge; `PUBLIC`/`authenticated` revoked) calls the existing `end_booking_game` as the member's own login via transaction-local JWT claims; no second writer, no fee input. The internal secret, active selected-club member/account ownership and booking club/player checks remain unchanged.
+- Not applied, not tested, not deployed or published; generated types refresh on apply. Daniel handover held for the consolidated batch.
+
+### 29 Dec 2026 — Player app Home notices on the existing Home payload (source only)
+- `supabase/migrations/20261229150000_mobile_player_home_notices.sql` wraps the existing `mobile_player_home_payload` (renamed base, same signature/grants) and adds read-only `homeNotices` mirroring the web `ClubControlNotice`, `VisitorPassNotice` and `ProfileCompletionMeter` rules. No table, writer, web change, test run, apply or deploy. Phone number not returned (no account id on this RPC). Daniel handover held for the batch; details in `docs/ANDROID_API_REFERENCE.md`.
+
+### 29 Dec 2026 — Player app booking message choices bridge (source only)
+- `supabase/migrations/20261229170000_mobile_booking_message_choices.sql` (not applied, not run): `mobile_booking_message_options` returns the web `_booking_message_options` projection for the verified club/member; `mobile_booking_create_with_messages` sets transaction-local `app.booking_message_choices` from two channel arrays and calls the existing `mobile_booking_create` once, returning its result plus the saved `messageChoices`. Both execute `anon` + `service_role` only, secret-checked.
+- A new name rather than an overload, because a defaulted 14-argument overload would make old 12-argument Player calls ambiguous. Omitted arrays keep legacy behaviour; empty arrays are a real "no messages" choice. Payer/rates come only from the 0786 trigger; sending and charging stay with the existing wake/send/charge path. No table, trigger, web or old-signature change.
+
+### 29 Dec 2026 — Player app visitor-pass options and purchase bridge (source only)
+- `supabase/migrations/20261229160000_mobile_player_visitor_pass_purchase.sql` (after 20261229150000): `homeNotices.visitorPass` gains `options`, `requiresApproval`, `purchaseInProgress`, `canPurchase` from the club Fee Structure and the purchase function's own in-progress test; new `mobile_player_visitor_pass_purchase` (execute `anon` + `service_role`) calls the existing `visitor_purchase_pass` as the visitor's own login via transaction-local JWT claims. No amount input, table, second writer or web change; approval switch, fee row, free-pass activation and committee email stay with the existing functions.
+- Correction before Android wiring: removed the wrapper-only `m.status = 'active'` gate. The bridge now requires only `club_members.id = p_member_id`, `club_members.club_id = p_club_id`, and `club_members.user_id = p_account_user_id` (the verified account), matching the web own-member rule. Suspended/other-status rows are not rejected by the bridge; visitor-only/category/in-progress/start-date/payment/approval rules remain inside `visitor_purchase_pass`.
+- Not applied, not tested, not deployed or published; no live purchase. Paying the fee stays the existing account/checkout step. Daniel handover held for the consolidated batch.
+
+### 2026-12-29 — Player app bridge migrations applied to the live database
+- Applied byte for byte, in order, through the Drizzle ledger: `0817` (= `20261229100000` shared-light split/shared), `0818` (= `…110000` questions + date of birth), `0819` (= `…140000` booking visitor name + end game), `0820` (= `…150000` Home notices), `0821` (= `…160000` visitor pass), `0822` (= `…170000` booking message choices). Ledger 823 → 829 rows; no tables added.
+- `mobile_booking_update` is now the 13-argument form only (`p_guest_name` defaults to NULL, so 12-argument callers still resolve). `end_booking_game` changed by one line: a stored `split` settles as shared.
+- New bridge RPCs are granted to `anon` + `service_role` only and check the internal secret; helpers (`mobile_player_question_scope`, `mobile_player_league_week_start`, `mobile_player_home_payload_notices_base`) are `service_role` only.
+- Not exercised with real calls: the internal secret is not available to the sandbox. The Firebase Player API must test each RPC after its deploy.
+
+### 2026-12-29 — PR 58: bottom bar floated on Account, Bar and More in the installed iPhone app
+- Cause: only Home and Courts let the page itself scroll; other member pages scrolled inside `#root` under the installed-app rule, which an iPhone shortens by the height of the clock.
+- Fix: three style rules in `src/index.css` extend the existing "page scrolls" rule to `.member-page`; Bar's Buy / My Tab tabs stay in view. Staff and administrator pages unchanged.
+- Checked at phone size with the installed-app rule forced on: Account, More and Settings scroll as the page with the bar at the bottom; Club Admin keeps the old behaviour. Not checked on a real installed iPhone.
+
+### 2026-12-29 — CSIR membership forms email switched on
+- Willem tested as a new CSIR applicant (Koos Toets) and received no forms email: `csir_membership_forms_live` was still false, so `_csir_membership_forms_invite` prepared the submission but queued nothing.
+- On his explicit OK: `app_settings.csir_membership_forms_live` set to `true` (data change, no migration); the existing invite function was run once for Koos Toets. Outbox row `csir_membership_forms` went from queued to sent (1 attempt, no error) and `invitation_sent_at` is set.
+- Effect of the switch: every new CSIR applicant gets the private forms link on applying, and `csir-application-forms` now emails the signed PDFs to the committee on completion. No code changed. The earlier `CSIR Form Test` fixture is still to be removed when Willem finishes testing.
+
+### 2026-12-29 — CSIR forms email greeted the applicant twice
+- Willem's screenshot of the sent email showed "Dear Koos Toets," twice: the queued-email sender (`email-notifications`) already opens every message with "Dear <recipient_name>," before the body, and the CSIR invitation body written by `_csir_membership_forms_invite` started with the same greeting.
+- Fix: migration `0824_csir_forms_email_single_greeting` recreates `_csir_membership_forms_invite` with the body starting at the thank-you paragraph. Grants unchanged (`service_role` only); no table, policy, recipient, fee or delivery-rule change. `0823` carries the same statement and was applied first by the same run.
+- Checked: the live function definition no longer contains "Dear "; `src/test/csir-application-forms.test.ts` 10 passed. The email already sent to Willem's test address still shows the duplicate — a corrected copy needs a new outbox row because the invite function returns early once `invitation_sent_at` is set.
+
+### 29 Dec 2026 – CSIR test applicant Koos Toets removed (data only, no code)
+- On Willem's instruction after his start-to-finish test: deleted CSIR member 3576 `Koos Toets` with his unpaid R350 registration fee row, its two journal lines (debtors / membership_income, same journal_ref; CSIR debits minus credits still 0.00), both member-account lines (fee line and pending EFT top-up), his rule acceptance, the CSIR forms submission, six `email_outbox` rows and four `membership_application` notices; then the login created today for willemp75+csir1@gmail.com (profile removed by cascade). Readback: all zero.
+- Kept: two `audit_events` rows and the journal change-log rows (audit trail); the older Uitsig visitor row that shared the login (only unlinked); Willem's person record and his three other member rows. `csir_membership_forms_live` stays true. The earlier `CSIR Form Test` fixture was already gone.
+- Not removed: four files in storage (EFT proof picture; signature, membership and access-card PDFs) – direct deletion from storage tables is refused and no storage delete route is available from here. They are private and no longer linked to any record.
+- Found, not fixed: the test applicant was attached to Willem's existing person record (shared cell number / the older Uitsig visitor row with the same address), and `member_birth_date_set` overwrote that person's private date of birth with the applicant's (12-digit test ID). Restoring it from Willem's own saved ID waits on his answer. Underlying risk for real applicants: a new applicant matched to an existing person can overwrite that person's saved birth date – not changed, to be offered separately.
+
+### 29 Dec 2026 – Player app door Bluetooth settings now include the club's backup switch (source only, not deployed)
+- Android handover: `player-admin-inspection` action `door_ble_config` returned MAC, password, channel and pulse but not `club_secrets.ble_fallback_enabled`, so the Firebase Player API could not honour the club's existing switch (Nelspruit has it off).
+- Fix: the same `club_secrets` read now selects `ble_fallback_enabled` and the response adds `ble_fallback_enabled: cfg.ble_fallback_enabled === true` (additive key, read-only). Suspension and visitor checks, the 404 without a saved MAC, and all other keys unchanged; no table, setting, route or UI change, no club data written.
+- Test: `src/test/player-admin-inspection-door-ble.test.ts` (source contract). Not deployed on purpose: Willem verifies the source and handles the rollout of the existing `player-admin-inspection` function.
+
+### 2026-12-29 – Android Home layout could not use the shared saved record
+- Symptom: the Player API read/wrote `user_menu_preferences` with the publishable key and was refused by the own-login policy (42501), so Android kept the Home layout on the phone only.
+- Fix: migration `0825_mobile_player_home_preferences` adds secret-gated `mobile_player_home_preferences_get/set(p_sync_secret, p_account_user_id, p_club_id, p_member_id[, p_preferences])`. Scope comes from the existing `mobile_player_question_scope` (active member of the club, own login); the key is fixed to `member-home`; view-as reads nothing and cannot save. No table, policy or web change.
+- Test: `nix shell nixpkgs#postgresql -c bash supabase/tests/mobile-home-preferences/run.sh` (disposable database).
+
+## 29 Dec 2026 — Player championship booking titles applied (corrected to the live columns)
+- Symptom: the prepared change of 22 Dec was refused on apply (`42703 column m.bye does not exist`); it also read `club_members.first_name/last_name`, which do not exist, and its short titles (`TGoosen v DRossouw`) differed from the web calendar. Its isolated test had passed only because the stand-in tables used the same invented columns.
+- Fix: migration `0826_mobile_booking_tournament_titles` (ledger ID 833). Same two existing functions and three nullable fields only; labels now follow `src/lib/tournaments/booking-label.ts` exactly (member name, else profile name, else `placeholder_a/b`; partners; `is_bye`; tournament name; division label). Owned-booking, exact-link and same-club scope kept; grants, security settings and every legacy field unchanged.
+- Test: `nix shell nixpkgs#postgresql -c bash supabase/tests/mobile-booking-tournament-titles/run.sh`; the fixture now uses the real column names and the live row-payload text. Live: a real Uitsig tournament booking returns all three labels; the same row with another club id, a fabricated booking id or a malformed link returns null labels; an ordinary booking returns null labels; wrong secret still `42501`.
+- Lesson: isolated database fixtures must copy real column names from the live schema; a stand-in table that invents columns proves nothing about apply.
+- Not verified: the GCP/Firebase `/api/mobile/player/home` relay (source not in this repository) and Android rendering.
+
+### 29 Dec 2026 — PR #61: monthly card payment date window
+- Reviewed and merged PR #61 into `riverside-ui` (merge commit `c746d7fc65b328fe09cbf416da1a033faa6a99ca`). Its scope is the setup window, the shared date helper and tests only: December no longer rolls a month too far, the next date is not the setup day, PayFast starts with today's UTC charge day, short months use their last day, and Stitch stays on day 1. Existing mandates and all server/database behaviour stay unchanged.
+- The `main` change was isolated rather than copying the branch files wholesale: the branch predated `membershipPaidInFull`, so the current paid-in-full rule, its UI and its tests were preserved. PR #62 (the new Account page) is not included.
+- Checks: 64 related payment tests and 29 assistant tests passed; the 15 recurring-payment tests also passed under both UTC and Africa/Johannesburg; `git diff --check`, platform build and the basic security scan passed. No real payment or mandate was created.
+
+### 29 Dec 2026 — PR #62: new member Account page
+- Reviewed and merged PR #62 into `riverside-ui` (merge commit `e62c298bb4f43a5b2c00054be58c83ba37684845`) and applied the Account page changes onto `main`, preserving `main`'s paid-in-full, renewal-date and issued-invoice rules.
+- Scope: `MyAccount.tsx`, `PaymentMethodsCard.tsx`, `account-due.ts`, `statement-period.ts`, `FamilyFeesCard.tsx`, `MemberCreditTransfersCard.tsx`, `SharedAccessCard.tsx`, `MemberCreditControl.tsx`, `index.css` and tests. Associations keep their existing My Account page; all existing actions, destinations and cards are preserved.
+- Payment review: what is owed now still goes through `purpose: "topup"`; an early (not-yet-due) own invoice is paid by card via `purpose: "fee"` with `fee_ids`, limited to PayFast and Stitch (verified against `payfast-settlement.ts` and `stitch-settlement.ts`, which set `settled_from_wallet: true` to prevent double posting), and re-checks the invoice before checkout. No server or database changes.
+- Checks: 60 passed (4 skipped) across `account-due`, `recurring-payments`, `statement-period`, `riverside-member-pilot`, `renewal-invoice-date`, and `member-frame` tests; platform build `build OK`. Not tested: real card payments (top-up, early invoice, monthly setup).
+
+### 29 Dec 2026 — Yoco and Paynow: a card fee payment was booked twice
+- Finding (raised with PR #62): for `purpose: "fee"`, `yoco-verify-checkout` and `_shared/paynow-settlement.ts` insert the card `member_credit_transactions` row (trigger posts Dr Bank / Cr Debtors) and then set the fee `paid` without `settled_from_wallet`, so `journal_fee_payment_received` posted a second "Fee paid" Dr Bank / Cr Debtors. Same fault as the Stitch one fixed earlier today.
+- Fix: both now set `settled_from_wallet: true` on the fee rows a card fee payment completes (full and part payments), as Stitch and PayFast do. Top-up and tournament paths untouched.
+- Live data: no Yoco fee payment has ever completed and Paynow has no payment sessions at all, so no ledger correction is needed.
+- Checks: `src/test/paynow-fee-settlement.test.ts` (3) and the Stitch equivalent pass. No real card payment was made. The Account page still offers early-invoice card payment for PayFast and Stitch only.
+
+### 29 Dec 2026 — Sign-up steps reopened on every visit for a member without a member number (PR #63)
+- Cause: the member Home opened the steps whenever the member number was empty; at a club with "Allocate to existing members onboarding who don't have a number yet" off, the steps never give an existing member a number, so they never stopped (five signed-in people live: Uitsig staff and one member, Hermanus, Northern Squash Association).
+- Fix: `Dashboard.tsx` opens the steps for a missing number only where that club setting is on; an unfinished own application still opens them everywhere. No database change.
+- Consequence: at a club with the setting off, a member added or imported without a number no longer gets the steps at all (same as members imported with a number).
+
+### 29 Dec 2026 — "Are you sure?" on member pages is a window in the club's colours (PR #64)
+- `useAskFirst` (`src/components/AskFirst.tsx`) replaces the browser's own box on member pages (shared access, monthly card payment and its outstanding-balance part, family package, saved GoBook/NSA login, match hand-over, AGM ballot); administrator pages keep the browser's box. Same questions, same action after yes; no server change.
+- Match hand-over re-checks that the same match is still open after the answer, because a window does not freeze the page behind it.
+
+### 29 Dec 2026 — Member pages say "No connection" instead of free courts and empty lists (PR #65)
+- Cause: with no data (bad signal or phone offline) Home and Courts treated missing bookings as "no bookings", so courts looked free; other pages showed their empty text; a club that could not be fetched read as "Club not found".
+- Fix: court components take `onRetry` and call nothing free without bookings and courts; `PageHeader` shows `NoConnectionRow` on member pages; `ClubContext.unreachable` holds the app on the waiting screen and retries every 10 s until the club arrives (never after it has); a failed repeat of the date-of-birth check keeps the page; Bar, Leagues and Ladder wait for their list before saying it is empty. No server change.
+- Not covered: public courts board, associations, administrator pages.
+
+### 30 Dec 2026 — Grant Williams: free CSIR tournament invitation blocked by Chairman finance guard
+- Rule: a Chairman may accept his own tournament invitation like any other player, without gaining permission to pay/waive fees or alter club finances. Grant is the saved CSIR Chairman; registration `b2fd7321-f75e-40a2-843d-5a445c63cb2a` for tournament `57663b20-1a68-409e-9f2d-07a92515d443` (2027 Club Champs) remained invited, no confirmation or fee. Tournament entry fee is zero.
+- Cause: the outside invitation and Add category use `respond_tournament_invite_public`, which lacked the private self-entry context already used by `accept_tournament_invite` and `charge_tournament_entry_to_account`. Changing status to paid for a free entry hit the Chairman registration-finance trigger. Reproduced the exact 42501 in an isolated database before applying the patch.
+- Fix: migration `0827_chairman_public_tournament_self_entry` (ledger 834, matching SHA-256) patches only that public function to create/clear the canonical context for a signed-in owner who is the tournament club Chairman. Existing token/verification/deadline/category checks, fee writers, financial guards and grants unchanged. No tables, permissions, settings, real entries or settled records changed.
+- Coverage read: outside Accept, Add category and Decline share the corrected public RPC; Home invitation actions and tournament registration dialog use the already-scoped accept RPC; registration card/dialog account choices use the already-scoped account RPC. No background acceptance caller found in app or functions.
+- Tests: isolated existing Chairman routine suite plus public acceptance (free and paid), repeat acceptance, decline, invalid category rollback, wrong owner, verified anonymous reply, direct payment/waiver denial, context cleanup and double migration application pass. 48 related invitation/Chairman Vitest tests pass; build OK. Browser simulated free entry reaches “You're entered”; no real Grant acceptance submitted.
+- Live status: correction applied in Lovable Cloud, no website publication needed. Grant must retry his existing link; real signed-in acceptance was not exercised. Android code unchanged; outside links opened from Android use the same corrected web path, physical Android untested.
+
+### 2026-12-30 — "Pay for <child>" opens the invoice payment on the parent's own Account page (PR #66)
+- Symptom: in the "each member is invoiced" family mode, Pay for a family member opened that member's page, which read R0,00 with nothing to pay (always so when the member has an own login).
+- Fix (screen only): `payForFamily` in `src/pages/MyAccount.tsx` pays the `my_family_fees` invoices as purpose `fee` with `fee_ids` for that member (never a top-up), re-checking them with `invoicesUnchanged` (`src/lib/account-due.ts`) just before checkout. PayFast and Stitch only; Yoco/Paynow keep opening the member's page. A person with pay-fees access can now also pay a not-yet-due invoice by card on those two gateways.
+- Server authority unchanged: checkouts still require the member's own login or the active pay-fees access that `_family_sync_pay_access` grants the main member.
+- Known gap (not fixed, owner's decision): the "monthly payment already running" check reads `stitch_mandates` under the payer's login; a monthly payment the family member set up under an own login is hidden by RLS, so the check reports none. Needs a server-side check.
+- Live reach on 30 Dec 2026: only Durbanville uses this family mode, with no active family groups and Yoco, so no member sees the new window yet. No real payment tried. No Android impact.
+- Same rule, other places read on 30 Dec 2026 (not fixed, awaiting the owner): (1) the "Pay for someone else" view reads `club_member_fee_payments` directly and no SELECT policy covers pay-fees access, so a member with an own login shows R0,00 there; live: 19 active links, all own-login, 11 with open fees (Uitsig 9, Nelspruit 1, CSIR 1). (2) Yoco/Paynow clubs (Durbanville) still open the member's page from "Pay for". Invoice-email Pay now / Set up recurring payment links pay the invoice itself and are unaffected.
+
+### 30 Dec 2026 — PR #67 More in Play / Club / You, PR #69 phone Super Admin shield
+- PR #67: `MemberMore` keeps every existing destination and the existing menu names, now grouped as Play, Club and You; Help & support, Wi-Fi and the authorised Club Admin entry remain. Events shows the number of own unanswered invitations through the existing `my_event_invitations` query and `ownEventInvitations` visibility helper. No reply writer, permission, server or database change. The contributor's shorter labels were corrected on `ui/more` (commit `c32a09d4b3f0`) before merge because Willem's standing UI rule keeps menu names unchanged. Merged into `riverside-ui` as `89ef7afe063f`.
+- PR #69: the phone floating `SuperAdminMenu` now sits inside the member-frame provider and is hidden for a platform admin on member pages, where the picture menu already contains Super Admin and all clubs. It remains in Club Admin/other non-member pages, for moderators, and in the desktop/header menu. No permission or server change. Merged into `riverside-ui` as `0b909aeb47c6`.
+- Checks: 51 focused tests pass (More destinations/names/count, account menu, member pilot and four new SuperAdminMenu visibility cases); platform build OK. Signed-in 390×844 browser check: More shows Play/Club/You and existing links, no floating shield, the picture menu offers Super Admin and club switching, and the loaded Club Admin page retains the shield. The real account had no unanswered event invitations on screen; the non-zero count is covered by the component test. No physical Android check and no Android code/API change.
+
+
+### 30 Dec 2026 — PR #68 club colour choice and optional live theme field
+- Reviewed all 12 PR files; applied identical patch to main, preserving all other source. GitHub merge into riverside-ui: `b62cb134e356cd1d1b1b34490247b204bdb85857`.
+- Migration `0828_club_theme.sql`, live ledger 835: nullable `clubs.theme` text (no default/backfill), `guard_club_theme` trigger uses existing `is_club_admin` authority for changed colours only. Existing RLS policies remain untouched; limited club/banking permission holders cannot change this field. Service-role authority remains unchanged.
+- `get_public_club_by_subdomain(text)` retains all 16 prior fields, filtering, stable/definer/search path, and adds nullable `theme` last. No dependent objects existed. Explicit EXECUTE grants to anon/authenticated/service_role; PUBLIC execute removed as required by the migration tool. No wider table read grant. Public read of theme is through the existing lookup.
+- Isolated PostgreSQL test applies migration twice; own-admin set/null/empty accepted, member/cross-club writes rejected, unrelated updates unaffected, anonymous read and missing-club behaviour checked. 71 focused Vitest checks passed; platform build OK.
+- Live schema/RPC/trigger/ledger verified; all 805 clubs still have NULL theme. Anonymous HTTP lookup for actual CSIR subdomain `csi` returns theme=null with previous fields. Desktop and phone signed-in preview tests checked chooser, Purple preview, intercepted Save payload and Cancel; no real club save. Web not published; installed/native Android not tested, handover collected.
+- PR #60 remains open/conflicted. Willem authorised a replacement PR using main’s overlapping file versions; await its URL, review/merge it, then close #60. Do not discard unmerged contributor work.
+
+## 2026-12-30 — PR #70: Viewing as no longer covers member controls
+Reviewed all five PR files; applied the four source/test files to main, preserving the newer header and club-colour changes. The member header renders ViewingAsRow below its top controls with the existing resetToSelf action; the legacy banner remains for administration/association pages without that row. Sticky Courts headings and tabs account for its 44px height. No identity, permission, payment, door or hosted-data changes. Verification recorded in roadmap.
+
+PR #70 verification: 43 focused tests pass; platform build OK. Signed-in CSIR administrator inspection checked at 390×844 and 1280×1800 on Home, Courts, Account and More: row below bell/account controls, unobstructed trial clicks, Courts row stays reachable on scroll, Back to me clears inspection. No actual door action or member changes. Remote resource 404 console messages seen on Account; no page errors. Parent/family switch and multi-door list not exercised; physical phones not tested. GitHub merge 798f7fd89ee346cb310cd671ba54c0e94ae454a9 into riverside-ui. Publication remains held with accumulated unverified payment changes. Daniel end-of-day note: web layout only, no Player API/native changes; embedded web pages need viewing-mode check, native app not tested.

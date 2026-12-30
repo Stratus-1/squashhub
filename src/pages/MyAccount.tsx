@@ -294,6 +294,8 @@ export default function MyAccount() {
     },
   });
   // Invoices that were sent but are not due yet do not affect the account until their due date.
+  // Show issued invoices immediately, independently of emailing or the statement
+  // period, without including future-due amounts in the spendable balance.
   const futureDueInvoices = notYetDueInvoices(combinedFees, todayJohannesburg());
   const notYetDueIds = new Set(futureDueInvoices.map((f: any) => f.id));
 
@@ -1326,6 +1328,10 @@ export default function MyAccount() {
       {payFor}
 
       {visitorPass}
+
+
+
+
 
       {/* Credit Balance Card */}
       <motion.div

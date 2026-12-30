@@ -54,7 +54,7 @@ describe('request-local invoice PDF templates', () => {
   })
 })
 
-function worker({ count = 182, failPdf = false, deferred = false, continued = 0, explicit = false } = {}) {
+function worker({ count = 182, failPdf = false, deferred = false, continued = 0, explicit = false, mailboxFull = false } = {}) {
   let handler!: (req: Request) => Promise<Response>
   let now = Date.parse('2026-12-19T09:00:00Z')
   class Clock extends Date { constructor(...args: any[]) { super(args.length ? args[0] : now) } static now() { return now } }
@@ -73,7 +73,7 @@ function worker({ count = 182, failPdf = false, deferred = false, continued = 0,
       const q: any = {
         select: () => q, eq: () => q, order: () => q, limit: () => q, in: () => q, lte: () => q, or: () => q,
         update: (value: any) => { change = value; return q },
-        maybeSingle: async () => ({ data: {} }),
+        maybeSingle: async () => ({ data: mailboxFull && table === 'club_secrets' ? { smtp_host: 'smtp.gmail.com', smtp_hourly_limit: null } : {} }),
         then: (resolve: any) => { if (change) updates.push(change); return Promise.resolve({ data: table === 'club_member_fee_payments' ? rows : [], error: null }).then(resolve) },
       }
       return q
@@ -86,7 +86,7 @@ function worker({ count = 182, failPdf = false, deferred = false, continued = 0,
     corsHeaders: {}, authenticateCronRequest: () => null, financialCaller: async () => null,
     assertFinanceAdministrator: async () => {}, earlyBonusNote: () => null, recurringOffer: () => null,
     payNowGateway: () => null, renewalInvoiceDate: () => '2027-01-01', longDate: (s: string) => s,
-    attachmentGapWaitMs, Date: Clock, Response, Uint8Array, console: { error: () => {} },
+    attachmentGapWaitMs, clubSmtpHasRoom: () => !mailboxFull, clubSmtpSentLastHour: async () => 20, Date: Clock, Response, Uint8Array, console: { error: () => {} },
     setTimeout: (fn: () => void, ms: number) => { now += ms; fn() }, fetch: next,
     EdgeRuntime: { waitUntil: () => {} },
   })
@@ -119,6 +119,14 @@ describe('renewal invoice worker resource bound', () => {
     const h = worker({ deferred: true })
     expect(await h.run()).toMatchObject({ sent: 0, waiting: 182, remaining: 0 })
     expect(h.pdf).toHaveBeenCalledTimes(1)
+    expect(h.updates).toEqual([])
+    expect(h.next).not.toHaveBeenCalled()
+  })
+  it('makes no PDF and attempts no send while the club mailbox has used its hour', async () => {
+    const h = worker({ mailboxFull: true })
+    expect(await h.run()).toMatchObject({ sent: 0, waiting: 182, remaining: 0 })
+    expect(h.pdf).not.toHaveBeenCalled()
+    expect(h.sends).not.toHaveBeenCalled()
     expect(h.updates).toEqual([])
     expect(h.next).not.toHaveBeenCalled()
   })

@@ -5,6 +5,8 @@
 // the same assignment before matches exist. Once matches are auto-paired
 // they carry a `pool_number` on club_champs_matches for grouping.
 
+import { resolveHintRound, type SwissRoundHints } from "@/lib/tournaments/swiss-round-hints";
+
 export type Entry = {
   id: string;
   club_member_id: string;
@@ -143,6 +145,27 @@ export function poolStandings(
 }
 
 export type PairProposal = { entityA: string; entityB: string; bye?: boolean };
+
+/**
+ * The organiser's saved hint for this round, turned into pair proposals for one pool.
+ * Positions are the standings going into the round (Round 1 = the entry order). Returns null when the
+ * pool has no hint for the round, the hint no longer fits the field, or it would repeat an opponent —
+ * the caller then keeps its score-based pairing.
+ */
+export function hintedPairProposals(
+  standings: PoolStanding[],
+  roundNumber: number,
+  hints: SwissRoundHints,
+  totalRounds: number,
+): PairProposal[] | null {
+  if (!Object.keys(hints).length) return null;
+  const played = new Set<string>(
+    standings.flatMap((s) => [...s.opponents].map((o) => (s.entityId < o ? `${s.entityId}|${o}` : `${o}|${s.entityId}`))),
+  );
+  const pairs = resolveHintRound({ order: standings.map((s) => s.entityId), round: roundNumber, hints, totalRounds, played });
+  if (!pairs) return null;
+  return pairs.map(([a, b]) => (b ? { entityA: a, entityB: b } : { entityA: a, entityB: a, bye: true }));
+}
 
 /**
  * Swiss round 1.

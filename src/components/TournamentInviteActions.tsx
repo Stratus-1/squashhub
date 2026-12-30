@@ -4,7 +4,7 @@ import { entryDueCents, ownEvents, feeBreakdownLabel } from "@/lib/tournaments/e
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TournamentInviteRegisterDialog } from "@/components/tournaments/TournamentInviteRegisterDialog";
 import { entryHasDoubles } from "@/lib/tournaments/doubles";
-import { inviteePath } from "@/lib/tournaments/invite-link";
+import { inviteePath, withdrawalInfo, type InvitePayload } from "@/lib/tournaments/invite-link";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams, useNavigate } from "react-router-dom";
@@ -505,6 +505,11 @@ export function TournamentInviteActions({ notification, champId, registrationId,
             </div>
           )}
 
+          {isAccepted && !isDeclined && !isPartnerInvite && (
+            <TournamentWithdrawalAction champId={champ.id} champName={champ.name} registration={registration}
+              doubles={champDoubles} entryFeeCents={eventFeeCents} onResolved={onResolved} />
+          )}
+
           {!isPartnerInvite && (
             <TournamentInviteRegisterDialog
               open={registerOpen}
@@ -524,5 +529,111 @@ export function TournamentInviteActions({ notification, champId, registrationId,
         </div>
       </div>
     </Card>
+  );
+}
+/** One protected withdrawal control for both Home layouts and invitation cards. */
+export function TournamentWithdrawalAction({ champId, champName, registration: suppliedRegistration, doubles = false, entryFeeCents = 0, onResolved }: {
+  champId: string; champName: string; registration?: any; doubles?: boolean; entryFeeCents?: number; onResolved?: () => void;
+}) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const { activeMember } = useMemberContext();
+  const [confirmWithdraw, setConfirmWithdraw] = useState(false);
+  const { data: fetchedRegistration, refetch } = useQuery({
+    queryKey: ["home-tournament-withdraw-registration", champId, activeMember?.id],
+    queryFn: async () => {
+      const { data, error } = await fromExt("club_champs_registrations").select("*")
+        .eq("champ_id", champId).eq("club_member_id", activeMember.id).maybeSingle();
+      if (error) throw error;
+      return data as any;
+    },
+    enabled: !suppliedRegistration && !!champId && !!activeMember?.id,
+  });
+  const registration = suppliedRegistration || fetchedRegistration;
+  const refetchRegistration = async () => {
+    await qc.invalidateQueries({ queryKey: ["tournament-invite-registration", registration?.id] });
+    if (!suppliedRegistration) await refetch();
+  };
+  const invalidateNotifications = () => {
+    qc.invalidateQueries({ queryKey: ["notifications"] });
+    qc.invalidateQueries({ queryKey: ["notifications-unread-count"] });
+    qc.invalidateQueries({ queryKey: ["unread-notifications-modal"] });
+  };
+  // Read the same server-provided withdrawal policy as the personal invite page.
+  const { data: withdrawalPayload } = useQuery({
+    queryKey: ["tournament-invite-withdrawal", registration?.invite_token, registration?.status],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).rpc("get_tournament_invite", { p_token: registration.invite_token });
+      if (error) throw error;
+      return data as InvitePayload;
+    },
+    enabled: !!registration?.confirmed_at && registration?.status !== "cancelled" && !!registration?.invite_token,
+  });
+  const canWithdraw = !!withdrawalPayload?.found && !withdrawalPayload.revoked
+    && withdrawalInfo(withdrawalPayload).open && !!registration?.confirmed_at && registration?.status !== "cancelled";
+
+  const withdrawEntry = useMutation({
+    mutationFn: async () => {
+      const { error } = await (supabase as any).rpc("withdraw_tournament_entry_public", {
+        p_token: registration.invite_token,
+        p_verify: null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: async () => {
+      setConfirmWithdraw(false);
+      await refetchRegistration();
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["dashboard-tournament-invites"] }),
+        qc.invalidateQueries({ queryKey: ["club-champs"] }),
+        qc.invalidateQueries({ queryKey: ["champ-entries"] }),
+        qc.invalidateQueries({ queryKey: ["champ-registrations"] }),
+        qc.invalidateQueries({ queryKey: ["tournament-registrations"] }),
+        qc.invalidateQueries({ queryKey: ["member-home-tournaments"] }),
+        qc.invalidateQueries({ queryKey: ["member-home-tournament-field"] }),
+      ]);
+      invalidateNotifications();
+      toast.success("You've been withdrawn — the organiser has been updated.");
+      onResolved?.();
+    },
+    onError: (e: any) => toast.error(e.message || "Could not withdraw your entry"),
+  });
+
+  if (!canWithdraw) return null;
+  return (
+
+            <div className="mt-3">
+              {confirmWithdraw ? (
+                <div className="space-y-2 rounded-md border border-destructive/40 bg-destructive/5 p-2.5">
+                  <p className="text-xs">
+                    Pull out of {champName}? You'll be taken out of the draw.
+                    {doubles || registration?.partner_member_id ? " Your partner will be told." : ""}
+                    {Math.max(entryFeeCents, withdrawalPayload?.entry_fee_cents || 0) > 0 ? " Any entry fee already paid is not refunded." : ""}
+                  </p>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" className="h-8 text-xs flex-1" disabled={withdrawEntry.isPending} onClick={() => setConfirmWithdraw(false)}>
+                      Keep my entry
+                    </Button>
+                    <Button size="sm" variant="destructive" className="h-8 text-xs flex-1" disabled={withdrawEntry.isPending} onClick={() => withdrawEntry.mutate()}>
+                      {withdrawEntry.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : "Yes, withdraw"}
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <Button size="sm" variant="outline" className="h-8 text-xs w-full" onClick={() => {
+                  // If the server requires an identity check, use the existing
+                  // invite page's verification fields rather than bypassing it.
+                  if (withdrawalPayload?.verification_kind && withdrawalPayload.verification_kind !== "none") {
+                    onResolved?.();
+                    navigate(inviteePath(String(registration.invite_token)));
+                  } else {
+                    setConfirmWithdraw(true);
+                  }
+                }}>
+                  <XCircle className="w-3 h-3 mr-1" /> Withdraw
+                </Button>
+              )}
+            </div>
+
   );
 }

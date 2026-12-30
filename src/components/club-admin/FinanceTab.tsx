@@ -1469,7 +1469,7 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
               const totalDebit = filteredEntries.reduce((s: number, e: any) => s + Number(e.debit || 0), 0);
               const totalCredit = filteredEntries.reduce((s: number, e: any) => s + Number(e.credit || 0), 0);
               const cols = isMoneyAccount
-                ? "grid-cols-[150px_minmax(0,1fr)_180px_80px_80px]"
+                ? "grid-cols-[150px_180px_minmax(0,1fr)_80px_80px]"
                 : "grid-cols-[minmax(0,1fr)_180px_80px_80px]";
               return (
                 <>
@@ -1482,8 +1482,8 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
                     <div className={isMoneyAccount ? "min-w-[860px]" : "min-w-[640px]"}>
                       <div className={cn("grid gap-1 px-3 py-2 bg-muted/60 border-b text-[10px] font-semibold uppercase tracking-wide text-muted-foreground", cols)}>
                         {isMoneyAccount && <span title="Reconciled">REC</span>}
-                        <span>Description</span>
                         <span>Contra account</span>
+                        <span>Description</span>
                         <span className="text-right">Debit</span>
                         <span className="text-right">Credit</span>
                       </div>
@@ -1511,13 +1511,6 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
                                   )}
                                 </div>
                               )}
-                              <div className="min-w-0">
-                                <p className="truncate font-medium">{entry.description}</p>
-                                <p className="text-[10px] text-muted-foreground">
-                                  {format(new Date(entry.created_at), "dd MMM yyyy HH:mm")}
-                                  {entry.club_member_id && ` · ${getMemberName(entry.club_member_id)}`}
-                                </p>
-                              </div>
                               <div className="min-w-0 text-[11px]" data-testid="contra-account-cell">
                                 <div className="flex items-center gap-1">
                                   <div className="min-w-0 flex-1">
@@ -1539,6 +1532,13 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
                                     </Button>
                                   )}
                                 </div>
+                              </div>
+                              <div className="min-w-0">
+                                <p className="truncate font-medium">{entry.description}</p>
+                                <p className="text-[10px] text-muted-foreground">
+                                  {format(new Date(entry.created_at), "dd MMM yyyy HH:mm")}
+                                  {entry.club_member_id && ` · ${getMemberName(entry.club_member_id)}`}
+                                </p>
                               </div>
                               <span className={cn("text-right tabular-nums", Number(entry.debit) > 0 && "text-green-600 font-medium")}>
                                 {Number(entry.debit) > 0 ? money(Number(entry.debit)) : ""}

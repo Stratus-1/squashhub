@@ -7927,3 +7927,7 @@ Merges into riverside-ui: #77 294ade7f9e70, #78 aa4d8ebbd32a, #79 39359296fc1a, 
 ## 2026-12-30 — Finance income and expenses compare financial years
 - The Total Income and Total Expenses summary cards now show this financial year to date as the main figure and the previous complete financial year beneath it, using the club's saved financial year-end. Bank and Cash remain all-time balances; no postings or member accounts changed.
 - The shared `incomeExpenseTotals` calculation retains the existing standard-account categories and normal-side ledger treatment. Regression coverage: `financial-statements.test.ts` (7 tests pass). Build OK; signed-in Riverside desktop and 390px phone checks show both comparisons and unchanged Bank/Cash cards. Preview only, not published.
+
+## 2026-12-30 — Bank transactions: contra account moved next to REC
+- In "Transactions by Account" on a money account, the Contra account column now sits directly after the REC tick and before the Description, so the Treasurer can check an allocation without looking across the page.
+- The REC tick, the pencil editor and the debit/credit columns are unchanged; no postings or balances were touched. Verified on the signed-in Riverside Finance screen on desktop and a phone-sized viewport. Preview only, not published.

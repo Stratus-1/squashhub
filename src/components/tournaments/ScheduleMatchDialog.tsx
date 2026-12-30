@@ -586,7 +586,7 @@ export function ScheduleMatchDialog({
             <div className="space-y-1 rounded-md border border-primary/40 bg-primary/5 p-2">
               <Label className="text-xs font-semibold">Club Champs slots — free</Label>
               <p className="text-[11px] text-muted-foreground">
-                The club reserved these for the Champs. Tap one to book it for free — it will show your names instead of "Club Championships".
+                These free slots are shared by all play-by categories. Tap one to book it for your match; once booked, it is no longer available to anyone else and will show your names.
               </p>
               <div className="grid grid-cols-2 gap-1.5 max-h-48 overflow-y-auto">
                 {champsSlots.map((s) => (

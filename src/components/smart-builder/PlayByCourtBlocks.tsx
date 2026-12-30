@@ -24,13 +24,13 @@ export function PlayByCourtBlocks({ blocks, onChange, deadline, courts, minutes,
   };
   return <div className="space-y-2 rounded border border-border p-3" data-testid="play-by-court-blocks">
     <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={blocks !== undefined} disabled={disabled} onChange={(e) => onChange(e.target.checked ? [{ date: "", from: "", to: "", courtIds: [] }] : undefined)} />Reserve courts for players</label>
-    <p className="text-xs text-muted-foreground">Optional tournament-only court blocks. Players choose their own match time before the deadline; the draw is not given a court or time.</p>
+    <p className="text-xs text-muted-foreground">Shared by all play-by categories in this tournament. Create and book each court block once only. Players choose their own match time before their category’s deadline; the draw is not given a court or time.</p>
     {blocks !== undefined && <>
       <Label>Booking interval in this block<select className="block h-9 rounded border border-input bg-background px-2 text-sm" aria-label="Court block booking interval" value={minutes} onChange={(e) => onMinutesChange?.(Number(e.target.value))}>
         <option value={normalMinutes}>Normal court slot — {normalMinutes} minutes</option>
         {[15,20,30,35,40,45,60,90].filter((n) => n !== normalMinutes).map((n) => <option key={n} value={n}>{n} minutes</option>)}
       </select><span className="text-xs text-muted-foreground">Minutes per booking inside these blocks only; ordinary court slots stay unchanged.</span></Label>
-      <p className="text-xs text-muted-foreground">Save setup, then press Book now beside each block. Available bookings use this block’s {minutes} minute interval; booking one match leaves the other slots available. Remove releases unused reservations, not players’ booked matches.</p>
+      <p className="text-xs text-muted-foreground">Save setup, then press Book now beside each block. Players from every play-by category use the same free slots; when one player books a slot, it is no longer available to anyone else. Available bookings use this block’s {minutes} minute interval, and the other slots stay available. Remove releases unused reservations, not players’ booked matches.</p>
       {blocks.map((block, i) => {
         const update = (patch: Partial<PlayByBlock>) => onChange(blocks.map((b, j) => i === j ? { ...b, ...patch } : b));
         const st = status?.[i] ?? null;

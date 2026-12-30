@@ -49,7 +49,7 @@ export function StageCourtBookings({ clubId, planId, label, stages, courtName, d
     <div className="space-y-2 rounded-lg border border-border p-3" data-testid="stage-court-bookings">
       <div className="text-sm font-semibold">Court bookings</div>
       <p className="text-xs text-muted-foreground">Scheduled stages are only a plan until you book them. Booking reserves these courts in Court Bookings so you don't have to enter them again. Courts that are already taken are never double-booked — they're listed below.</p>
-      {slots.some((s) => s.playerBlock) && <p className="text-xs text-muted-foreground">Play-by court blocks are for tournament matches only. These are available court slots, not a match timetable. Players book from their tournament fixture; shared category blocks reserve each court once.</p>}
+      {slots.some((s) => s.playerBlock) && <p className="text-xs text-muted-foreground">Play-by court blocks are for tournament matches only and are shared by every play-by category in this tournament. Reserve each block once: players choose from the same free slots, and a slot booked by one player is no longer available to anyone else. These are available court slots, not a match timetable.</p>}
       {disabled && <p className="text-xs text-destructive">Save setup with valid court blocks before reserving the courts.</p>}
       <ul className="space-y-1 text-xs">
         {slots.map((s) => {

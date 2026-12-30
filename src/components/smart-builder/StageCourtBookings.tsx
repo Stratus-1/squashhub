@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { bookableSlots, bookPlanSlots, findConflicts, loadPlanBookings, releasePlanBookings, type BookableStage, type SlotConflict } from "@/lib/smart-builder/stage-bookings";
 
 /** Explicit "Book courts now" for scheduled stages; otherwise the schedule stays a plan. */
-export function StageCourtBookings({ clubId, planId, label, stages, courtName }: { clubId: string; planId: string; label: string; stages: BookableStage[]; courtName: (id: number) => string }) {
+export function StageCourtBookings({ clubId, planId, label, stages, courtName, disabled = false }: { clubId: string; planId: string; label: string; stages: BookableStage[]; courtName: (id: number) => string; disabled?: boolean }) {
   const slots = bookableSlots(planId, stages);
   const sig = slots.map((s) => `${s.externalId}|${s.date}|${s.start}|${s.end}`).join(",");
   const [booked, setBooked] = useState<Set<string>>(new Set());
@@ -28,7 +28,7 @@ export function StageCourtBookings({ clubId, planId, label, stages, courtName }:
     return () => { current = false; };
   }, [clubId, planId, sig]);
 
-  if (slots.length === 0) return <p className="text-xs text-muted-foreground">Court bookings: add a scheduled stage with a date, time window and courts to be able to book courts now. Until then nothing is reserved.</p>;
+  if (slots.length === 0) return <p className="text-xs text-muted-foreground">Court bookings: add a scheduled stage or optional play-by court blocks with a date, time window and courts. Until then nothing is reserved.</p>;
 
   const pending = slots.filter((s) => !booked.has(s.externalId));
   const book = async () => {
@@ -49,6 +49,8 @@ export function StageCourtBookings({ clubId, planId, label, stages, courtName }:
     <div className="space-y-2 rounded-lg border border-border p-3" data-testid="stage-court-bookings">
       <div className="text-sm font-semibold">Court bookings</div>
       <p className="text-xs text-muted-foreground">Scheduled stages are only a plan until you book them. Booking reserves these courts in Court Bookings so you don't have to enter them again. Courts that are already taken are never double-booked — they're listed below.</p>
+      {slots.some((s) => s.playerBlock) && <p className="text-xs text-muted-foreground">Play-by court blocks are for tournament matches only. These are available court slots, not a match timetable. Players book from their tournament fixture; shared category blocks reserve each court once.</p>}
+      {disabled && <p className="text-xs text-destructive">Save setup with valid court blocks before reserving the courts.</p>}
       <ul className="space-y-1 text-xs">
         {slots.map((s) => {
           const c = conflicts.find((x) => x.externalId === s.externalId);
@@ -61,7 +63,7 @@ export function StageCourtBookings({ clubId, planId, label, stages, courtName }:
         })}
       </ul>
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" disabled={busy || pending.length === 0} onClick={book}>{booked.size ? "Update court bookings" : "Book courts now"}</Button>
+        <Button size="sm" disabled={disabled || busy || pending.length === 0} onClick={book}>{booked.size ? "Update court bookings" : "Book courts now"}</Button>
         {booked.size > 0 && <Button size="sm" variant="outline" disabled={busy} onClick={release}>Release bookings</Button>}
       </div>
       {note && <p className="text-xs">{note}</p>}

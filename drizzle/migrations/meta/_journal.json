@@ -5818,6 +5818,13 @@
       "when": 1798625879692,
       "tag": "0830_challenge_acceptance_books_court",
       "breakpoints": true
+    },
+    {
+      "idx": 831,
+      "version": "7",
+      "when": 1798628963101,
+      "tag": "0831_free_play_by_tournament_block_lights",
+      "breakpoints": true
     }
   ]
 }

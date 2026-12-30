@@ -37,3 +37,11 @@ Decision confirmed by Willem, 22 Dec 2026: **Open the existing event page**. Do 
 Server status: the existing PWA screens use the organiser's own SquashHub login and existing saves/RPCs. No new organiser API is requested by this choice. Android implementation and phone checks remain with Daniel; this is a sent handover, not an implemented Android change.
 
 Untested: nothing here was changed or tested on Android; no server change made for items 1–3.
+
+## Held addition — 30 Dec: play-by tournament blocks and free slots
+Collect for Willem's consolidated end-of-day message; do not send separately.
+- Main web: Stages & scheduling can reserve tournament-only player blocks with normal court-slot or independent 30/40/etc intervals; no timed draw allocation. Embedded organiser PWA pages inherit it.
+- Courts PWA: explicit Free tournament slot / No light fee labels, original day/court retained on opening the fixture picker; other ordinary paid times remain available. New block booking uses its encoded interval, not the normal slot length. Unused later holds remain available.
+- Lovable Cloud migration 0831 is live: existing lighting-rate function returns zero only for a real match-linked booking consuming its exact tournament-owned player block. Native callers must keep existing match/club identity and self_schedule_champ_match authorization. No general free-light setting, no old charge reversal.
+- Daniel: native grid/picker must distinguish empty `sbs:<plan>:player-block:...:<minutes>` holds from taken match bookings; use that interval inside these holds, keep normal court slots outside, open the participant's existing fixture, refresh after booking. Do not create ordinary/free bookings or bypass permissions. Verify payload availability before implementation.
+- Tests: 86 web checks and isolated live-function SQL pass; synthetic desktop/phone booking request used 40 minutes. No native code changed; native payload, physical lights, real member charge and concurrent booking paths untested. Web not published; no real blocks created.

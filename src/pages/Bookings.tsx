@@ -359,6 +359,7 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
   // Reserved "Club Championships" slots: a Champs player taps one to book
   // their own unscheduled match into it (names replace the hold).
   const [champSlotMatch, setChampSlotMatch] = useState<any | null>(null);
+  const [champInitialSlot, setChampInitialSlot] = useState<{ date: string; courtId: number; time: string } | null>(null);
   const [champPickerOpen, setChampPickerOpen] = useState(false);
   const { data: myOpenChampMatches = [] } = useQuery({
     queryKey: ["bookings-my-open-champ-matches", myClub?.id, activeMember?.id],
@@ -384,12 +385,14 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
     refetchInterval: every(30_000),
     queryFn: async () => {
       const { data } = await fromExt("bookings")
-        .select("date, external_booker_name, user_id, opponent_id, club_member_id, opponent_member_id")
+        .select("date, external_id, external_booker_name, user_id, opponent_id, club_member_id, opponent_member_id")
         .eq("club_id", myClub!.id)
         .eq("status", "active")
         .gte("date", todayStr)
         .ilike("external_booker_name", "club championship%");
-      return [...new Set(((data || []) as any[]).filter((b) => isChampsReservation(b)).map((b) => String(b.date)))].sort();
+      // New optional player blocks reserve only their own court/time; ordinary
+      // paid slots on the same day remain available. Legacy all-day mode stays.
+      return [...new Set(((data || []) as any[]).filter((b) => isChampsReservation(b) && !String(b.external_id ?? "").includes(":player-block:")).map((b) => String(b.date)))].sort();
     },
   });
   const champsOnly = championshipOnlyDay(champsHoldDates, format(selectedDate, "yyyy-MM-dd"), isSuperAdmin);
@@ -1058,7 +1061,9 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
   const gridLayout = useMemo(() => {
     const isHold = (b: any) => /^\s*club\s+championship/i.test(String(b.external_booker_name || b.guest_name || ""));
     const champs = (allCourtBookings as any[]).filter((b) => b.is_champ);
-    const champMinutes = championshipGridMinutes(champs);
+    const playerBlocks = (allCourtBookings as any[]).filter((b) => String(b.external_id ?? "").includes(":player-block:") && isHold(b));
+    const blockMinutes = Math.max(0, ...playerBlocks.map((b) => Number(String(b.external_id).split(":").at(-1)) || timeToMinutes(String(b.end_time)) - timeToMinutes(String(b.start_time))));
+    const champMinutes = blockMinutes || championshipGridMinutes(champs);
     const spans = champMinutes && champMinutes !== slotMinutes
       ? (allCourtBookings as any[]).filter((b) => b.is_champ || isHold(b)).map((b) => ({
           court_id: Number(b.court_id), start_time: String(b.start_time), end_time: String(b.end_time || b.start_time),
@@ -2129,6 +2134,7 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
   const openSlot = (courtId: number, time: string, booking?: any) => {
     if (booking) {
       if (isChampsReservation(booking as any) && myOpenChampMatches.length > 0) {
+        setChampInitialSlot({ date: format(selectedDate, "yyyy-MM-dd"), courtId, time });
         // Explicit link: one open match opens directly; several → member chooses.
         if (myOpenChampMatches.length === 1) setChampSlotMatch(myOpenChampMatches[0]);
         else setChampPickerOpen(true);
@@ -2568,6 +2574,7 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
           champsDays={isSuperAdmin ? [] : champsHoldDates} actions={(isFullAdmin || canOpsBook) && <div className="member-pilot-day-actions">{adminActions}</div>}
           picker={(isMemberAdmin || isSuperAdmin) && <DateChips pickerOnly selectedDate={selectedDate} onSelect={setSelectedDate} isAdmin={isMemberAdmin} isSuperAdmin={isSuperAdmin} daysAhead={bookingDaysAhead(rulesClub)} />} />
       )}
+      {!tap && (allCourtBookings as any[]).some((b) => !b.is_champ && String(b.external_id ?? "").includes(":player-block:")) && <p className="mx-4 my-2 rounded border border-border bg-muted/40 p-2 text-sm">Free tournament slots have no light fee. Tap one to book your tournament match. Other available times use the club’s normal booking and light fees.</p>}
       <MemberSuspensionBanner />
       {!memberPilot && bookingClubId && <div className="px-4 pt-2"><ClubControlNotice clubId={bookingClubId} editable={false} /></div>}
       {/* Header */}
@@ -4320,6 +4327,7 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
         match={champSlotMatch}
         opponentName={champSlotMatch ? (champSlotMatch.player_a_member_id === activeMember?.id ? champSlotMatch.player_b?.name : champSlotMatch.player_a?.name) : undefined}
         durationMinutes={champSlotMatch?.champ?.match_duration_minutes ?? undefined}
+        initialSlot={champInitialSlot}
         allowedCourtIds={champSlotMatch?.champ?.court_ids ?? []}
       />
       {!memberPilot && <BackToDashboard />}

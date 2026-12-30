@@ -1,5 +1,6 @@
 import { canonicalJson, setupChangedElsewhere, STALE_SETUP_MESSAGE } from "@/lib/smart-builder/stale-setup";
 import { refreshedStages } from "@/lib/smart-builder/schedule-refresh";
+import { PlayByCourtBlocks, type PlayByBlock } from "./PlayByCourtBlocks";
 import type { SquadRow } from "@/lib/juniors/squads";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
@@ -367,7 +368,7 @@ const PAIRING_LABEL: Record<PlayoffPairing, string> = {
 /** Pairing wording for a specific stage, so a Quarterfinal never shows Semifinal pairings. */
 const stagePairingLabel = (p: PlayoffPairing, stageName: string) => p === "crossover" ? crossoverLabel(stageName) : p === "same_position" ? samePositionLabel(stageName) : PAIRING_LABEL[p];
 type StageDay = { date: string; from: string; to: string; courtIds: string[] };
-type ClubStage = { id: string; unit: string; name: string; mode: StageMode; deadline: string; date: string; from: string; to: string; courtIds: string[]; /** Further playing days for this round; day 1 is date/from/to/courtIds. */ extraDays?: StageDay[]; phase?: StagePhase; pairing?: PlayoffPairing; /** Playoffs: start automatically when the previous stage is complete, or wait for organiser confirmation. */ start?: "auto" | "confirm" };
+type ClubStage = { id: string; unit: string; name: string; mode: StageMode; deadline: string; date: string; from: string; to: string; courtIds: string[]; courtBlocks?: PlayByBlock[]; courtBlockMinutes?: number; /** Further playing days for this round; day 1 is date/from/to/courtIds. */ extraDays?: StageDay[]; phase?: StagePhase; pairing?: PlayoffPairing; /** Playoffs: start automatically when the previous stage is complete, or wait for organiser confirmation. */ start?: "auto" | "confirm" };
 const newStage = (name: string, mode: StageMode, unit = "", phase: StagePhase = "main"): ClubStage => ({ id: Math.random().toString(36).slice(2), unit, name, mode, deadline: "", date: "", from: "", to: "", courtIds: [], phase, ...(phase === "playoff" ? { pairing: "later" as PlayoffPairing } : {}) });
 /** Playoff stages are fixed standard rounds — organisers pick, never type arbitrary names. */
 const PLAYOFF_STAGE_NAMES = ["Quarterfinal", "Semifinal", "Final"] as const;
@@ -1210,7 +1211,8 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                     if (!canCopy || !prev) { const ns = newStage(name, "play_by", "", "main"); setStageOpen((o) => ({ ...o, [ns.id]: true })); setStages([...stages, ns]); return; }
                     const w = Math.max(0, Math.min(52, Number(nextRoundGapWeeks) || 1));
                     const copies: ClubStage[] = prevGroup.map((p) => ({ ...p, id: Math.random().toString(36).slice(2), name, deadline: shift(p.deadline, w), date: shift(p.date, w), courtIds: uniqueCourtIdStrings(p.courtIds),
-                      extraDays: p.extraDays?.map((d) => ({ ...d, date: shift(d.date, w), courtIds: uniqueCourtIdStrings(d.courtIds) })) }));
+                      extraDays: p.extraDays?.map((d) => ({ ...d, date: shift(d.date, w), courtIds: uniqueCourtIdStrings(d.courtIds) })),
+                      courtBlocks: p.courtBlocks?.map((d) => ({ ...d, date: shift(d.date, w), courtIds: uniqueCourtIdStrings(d.courtIds) })) }));
                     setStageOpen((o) => ({ ...o, [copies[0].id]: true }));
                     setStages([...stages, ...copies]);
                   };
@@ -1319,6 +1321,9 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
         {(["play_by", "scheduled", "later"] as const).map((m) => <Button key={m} type="button" size="sm" variant={s.mode === m ? "default" : "outline"} aria-pressed={s.mode === m} onClick={() => updStage(s.id, { mode: m })}>{m === "play_by" ? "Play by a date" : m === "scheduled" ? "Play on scheduled date/time" : "Decide later"}</Button>)}
       </div>
       {s.mode === "play_by" && <div className="max-w-[220px] space-y-1"><Label>Deadline</Label><Input type="date" aria-label="Play-by deadline" value={s.deadline} onChange={(e) => updStage(s.id, { deadline: e.target.value })} /></div>}
+      {s.mode === "play_by" && !usesGoBook && <PlayByCourtBlocks blocks={s.courtBlocks} deadline={s.deadline} courts={clubCourts} minutes={s.courtBlockMinutes ?? slotCfg.step} normalMinutes={slotCfg.step}
+        onMinutesChange={(courtBlockMinutes) => updStage(s.id, { courtBlockMinutes })}
+        onChange={(courtBlocks) => updStage(s.id, { courtBlocks, courtBlockMinutes: s.courtBlockMinutes ?? slotCfg.step })} />}
       {s.mode === "scheduled" && <div className="space-y-2">
         <div className="flex flex-wrap items-end gap-2">
           <div className="space-y-1"><Label>Date</Label><Input type="date" aria-label="Scheduled date" value={s.date} onChange={(e) => updStage(s.id, { date: e.target.value })} /></div>
@@ -2958,7 +2963,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                 {renderFieldReview()}
                 {tournamentId && <RoundSchedulingEditor clubId={clubId} tournamentId={tournamentId} draftStages={stages} onStagePatch={(id, p) => updStage(id, p as any)} />}
                </>}
-              <div className="rounded-lg border border-dashed border-border p-3 text-sm text-muted-foreground">Play by a date: players arrange and book their own match before the deadline — no courts are blocked. Scheduled: a set date, time window and courts. Categories progress independently through main rounds. Stage names are a plan; the real rounds come from the format you confirm after registrations close.</div>
+              <div className="rounded-lg border border-dashed border-border p-3 text-sm text-muted-foreground">Play by a date: players arrange and book their own match before the deadline. Optional court blocks reserve evenings for players without assigning match times. Scheduled: a set date, time window and courts. Categories progress independently through main rounds. Stage names are a plan; the real rounds come from the format you confirm after registrations close.</div>
               <div className="space-y-2 rounded-lg border border-border p-3">
                 <div className="text-sm font-semibold">Should playoff stages be synchronised across the Club Championships?</div>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -3011,7 +3016,8 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                </div>
               <ConflictPanel conflicts={conflicts} onResolve={(c, pick) => setA(resolveConflict(a, c, pick) as StepAnswers)} />
               {stages.length > 0 && <div className="space-y-1 border-t border-border pt-3"><div className="text-sm font-semibold">Stage-by-stage plan</div><StageTable stages={stages.filter((s) => s.phase !== "playoff" || playoff.choice === "playoffs")} unitName={stageUnit} when={stageWhen} /></div>}
-              {a.planId && <StageCourtBookings clubId={clubId} planId={a.planId} label={a.name?.trim() || "Club Championships"} stages={stages.map((x) => ({ ...x, name: `${x.name} (${stageUnit(x.unit)})` }))} courtName={(id) => clubCourts.find((c) => c.id === String(id))?.name ?? `Court ${id}`} />}
+              {a.planId && <StageCourtBookings clubId={clubId} planId={a.planId} label={a.name?.trim() || "Club Championships"} stages={stages.map((x) => ({ ...x, name: `${x.name} (${stageUnit(x.unit)})` }))} courtName={(id) => clubCourts.find((c) => c.id === String(id))?.name ?? `Court ${id}`}
+                disabled={stages.some((s) => s.mode === "play_by" && s.courtBlocks !== undefined) && (!a.createdTournamentId || setupUnsaved || stages.some((s) => s.mode === "play_by" && s.courtBlocks?.some((b) => !b.date || !b.from || !b.to || b.from >= b.to || !b.courtIds.length || !s.deadline || b.date > s.deadline)))} />}
             </>
           )}
 

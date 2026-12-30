@@ -1,0 +1,22 @@
+CREATE SCHEMA auth;
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'::uuid $$;
+CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql AS $$ SELECT 'authenticated'::text $$;
+CREATE TABLE public.clubs(id uuid primary key);
+CREATE TABLE public.courts(id int primary key, club_id uuid);
+CREATE TABLE public.club_champs(id uuid primary key, club_id uuid, name text);
+CREATE TABLE public.club_champs_rounds(id uuid primary key, label text);
+CREATE TABLE public.club_members(id uuid primary key, user_id uuid);
+CREATE TABLE public.club_champs_matches(id uuid primary key, champ_id uuid, round_id uuid, stage text, is_bye boolean default false, status text default 'scheduled', player_a_member_id uuid, player_b_member_id uuid, partner_a_member_id uuid, partner_b_member_id uuid, booking_id uuid, court_id int, scheduled_date date, scheduled_time time, updated_at timestamptz);
+CREATE TABLE public.bookings(id uuid primary key default gen_random_uuid(), club_id uuid, source text, external_id text, court_id int, date date, start_time time, end_time time, status text, user_id uuid, opponent_id uuid, club_member_id uuid, opponent_member_id uuid, external_booker_name text, ops_note text, is_friendly boolean, booking_type text, guest_name text, unique(club_id,source,external_id));
+CREATE TABLE public.notifications(user_id uuid,club_member_id uuid,title text,message text,type text,url text);
+CREATE FUNCTION public.is_member_owner(uuid) RETURNS boolean LANGUAGE sql AS $$ SELECT coalesce(current_setting('test.owner',true),'yes')='yes' $$;
+CREATE FUNCTION public.is_club_admin_or_permitted(uuid,uuid,text) RETURNS boolean LANGUAGE sql AS $$ SELECT false $$;
+CREATE FUNCTION public.tournament_bookable_court_ids(uuid,text,text) RETURNS integer[] LANGUAGE sql AS $$ SELECT ARRAY[13] $$;
+CREATE FUNCTION public.tournament_event_kind(uuid) RETURNS text LANGUAGE sql AS $$ SELECT 'club' $$;
+CREATE FUNCTION public.tournament_host_club_ids(uuid) RETURNS uuid[] LANGUAGE sql AS $$ SELECT ARRAY[]::uuid[] $$;
+INSERT INTO club_champs VALUES ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222','Test Champs');
+INSERT INTO courts VALUES(13,'22222222-2222-2222-2222-222222222222');
+INSERT INTO club_members VALUES ('33333333-3333-3333-3333-333333333333',null),('44444444-4444-4444-4444-444444444444',null);
+INSERT INTO club_champs_matches(id,champ_id,player_a_member_id,player_b_member_id) VALUES('55555555-5555-5555-5555-555555555555','11111111-1111-1111-1111-111111111111','33333333-3333-3333-3333-333333333333','44444444-4444-4444-4444-444444444444'),('66666666-6666-6666-6666-666666666666','11111111-1111-1111-1111-111111111111','33333333-3333-3333-3333-333333333333','44444444-4444-4444-4444-444444444444');
+INSERT INTO bookings(club_id,source,external_id,court_id,date,start_time,end_time,status,external_booker_name)
+SELECT '22222222-2222-2222-2222-222222222222','club_event','sbs:plan:player-block:'||n,13,'2027-01-12','18:00'::time + n * interval '30 minutes','18:30'::time + n * interval '30 minutes','active','Club Championships — Test Champs' FROM generate_series(0,4) n;

@@ -38,6 +38,7 @@ interface Props {
    * only those courts are offered; otherwise external courts are excluded.
    */
   allowedCourtIds?: number[] | null;
+  initialSlot?: { date: string; courtId: number; time: string } | null;
 }
 
 
@@ -60,6 +61,7 @@ export function ScheduleMatchDialog({
   durationMinutes,
   canManage,
   allowedCourtIds,
+  initialSlot,
 }: Props) {
   const qc = useQueryClient();
   const [date, setDate] = useState<string>(
@@ -67,6 +69,7 @@ export function ScheduleMatchDialog({
   );
   const [courtId, setCourtId] = useState<number | null>(match?.court_id ?? null);
   const [saving, setSaving] = useState(false);
+  useEffect(() => { if (open && initialSlot) { setDate(initialSlot.date); setCourtId(initialSlot.courtId); } }, [open, initialSlot]);
 
 
   const { data: club } = useQuery({
@@ -177,7 +180,7 @@ export function ScheduleMatchDialog({
         if (syncError || sync?.error) throw new Error(sync?.error || "Could not verify GoBook availability");
       }
       const { data, error: bookingsError } = await fromExt("bookings")
-        .select("id, court_id, start_time, end_time, status, source, user_id, opponent_id, club_member_id, opponent_member_id, external_booker_name")
+        .select("id, external_id, court_id, start_time, end_time, status, source, user_id, opponent_id, club_member_id, opponent_member_id, external_booker_name")
         .eq("club_id", bookingClubId!)
         .eq("date", date)
         .eq("status", "active");
@@ -225,7 +228,9 @@ export function ScheduleMatchDialog({
   // Organisers also start in Champs-only mode and must opt in to the full list,
   // so nobody books a Champs match outside the reserved slots by accident.
   const [showAllTimes, setShowAllTimes] = useState(false);
-  const champsOnly = (gobookApiMode || reservedDates.length > 0) && !(canManage && showAllTimes);
+  const hasPlayerBlocks = (bookings as any[]).some((b) => String(b.external_id ?? "").includes(":player-block:"));
+  const mayShowAllTimes = canManage || hasPlayerBlocks;
+  const champsOnly = (gobookApiMode || reservedDates.length > 0) && !(mayShowAllTimes && showAllTimes);
   useEffect(() => {
     if (!gobookApiMode && champsOnly && reservedDates.length > 0 && !reservedDates.includes(date)) setDate(reservedDates[0]);
   }, [gobookApiMode, champsOnly, reservedDates, date]);
@@ -258,10 +263,16 @@ export function ScheduleMatchDialog({
   // The evening's holds merge into one span per court and the Champs' own
   // match-length slots (e.g. 35 minutes) are offered inside it.
   const champsSlots = useMemo(() => {
-    if (!match || availabilityError || isFetching) return [] as { courtId: number; courtName: string; time: string }[];
+    if (!match || availabilityError || isFetching) return [] as { courtId: number; courtName: string; time: string; minutes?: number }[];
     const ids = new Set(courtOptions.map((c) => c.id));
-    const starts = champsSlotStarts((bookings as any[]).filter((b) => ids.has(b.court_id)), duration);
-    const out: { courtId: number; courtName: string; time: string }[] = [];
+    const playerBlocks = (bookings as any[]).filter((b) => ids.has(b.court_id) && String(b.external_id ?? "").includes(":player-block:"));
+    const out: { courtId: number; courtName: string; time: string; minutes?: number }[] = [];
+    for (const b of playerBlocks) {
+      const minutes = Number(String(b.external_id).split(":").at(-1));
+      const actual = timeToMinutes(b.end_time) - timeToMinutes(b.start_time);
+      if (minutes >= 15 && actual === minutes && isChampsReservation(b) && isSlotFreeForMatch(String(b.start_time).slice(0,5), minutes, b.court_id, match, bookings, match.booking_id)) out.push({ courtId: b.court_id, courtName: courtOptions.find((c) => c.id === b.court_id)?.name || `Court ${b.court_id}`, time: String(b.start_time).slice(0,5), minutes });
+    }
+    const starts = champsSlotStarts((bookings as any[]).filter((b) => ids.has(b.court_id) && !String(b.external_id ?? "").includes(":player-block:")), duration);
     for (const [court, times] of starts) {
       for (const time of times) {
         if (isSlotFreeForMatch(time, duration, court, match, bookings, match?.booking_id ?? null))
@@ -310,7 +321,7 @@ export function ScheduleMatchDialog({
   // When the fixture is linked to the player's own paid booking (e.g. GoBook),
   // clearing only unlinks it — the booking itself is never cancelled.
   const linkedIsPersonal = !!(bookings as any[]).find((b) => b.id === match?.booking_id && b.source && b.source !== "club_event");
-  const confirm = async (time: string, courtOverride?: number) => {
+  const confirm = async (time: string, courtOverride?: number, blockMinutes?: number) => {
     const courtId = courtOverride ?? selectedCourtId;
     if (!match || !courtId) return;
     if (courtOptions.length > 0 && !courtOptions.some((c) => c.id === courtId)) {
@@ -330,7 +341,7 @@ export function ScheduleMatchDialog({
       }
       const stillFree = isSlotFreeForMatch(
         normalizedTime,
-        duration,
+        blockMinutes ?? duration,
         courtId,
         match,
         freshBookings,
@@ -347,7 +358,7 @@ export function ScheduleMatchDialog({
         p_court_id: courtId,
         p_date: date,
         p_time: `${normalizedTime}:00`,
-        p_duration_minutes: duration,
+        p_duration_minutes: blockMinutes ?? duration,
       });
       if (error) {
         toast.error(error.message || "Could not book that slot — please try another one.");
@@ -514,6 +525,7 @@ export function ScheduleMatchDialog({
 
 
         <div className="space-y-3 overflow-y-auto pr-1">
+          {hasPlayerBlocks && <p className="rounded border border-border bg-muted/40 p-2 text-xs">Use a free tournament slot below for no light fee. Other available times have normal light fees.</p>}
           <div className="space-y-1">
             <Label className="text-xs">Date</Label>
             {champsOnly && !gobookApiMode && reservedDates.length > 0 ? (
@@ -584,9 +596,9 @@ export function ScheduleMatchDialog({
                     size="sm"
                     disabled={saving || isFetching}
                     className="h-7 text-xs"
-                    onClick={() => confirm(s.time, s.courtId)}
+                    onClick={() => confirm(s.time, s.courtId, s.minutes)}
                   >
-                    {s.time} · {s.courtName}
+                    {s.time} · {s.courtName}{s.minutes ? ` · ${s.minutes} min` : ""}
                   </Button>
                 ))}
               </div>
@@ -664,9 +676,9 @@ export function ScheduleMatchDialog({
               Club Champs matches can only be booked in the slots the club reserved. Contact the organiser if none suit you.
             </p>
           )}
-          {canManage && reservedDates.length > 0 && (
+          {mayShowAllTimes && reservedDates.length > 0 && (
             <Button type="button" variant="link" size="sm" className="h-auto p-0 text-[11px]" onClick={() => setShowAllTimes((v) => !v)}>
-              {showAllTimes ? "Show only Club Champs slots" : "Organiser: show all courts and times"}
+              {showAllTimes ? "Show only Club Champs slots" : hasPlayerBlocks ? "Show other times — normal light fees apply" : "Organiser: show all courts and times"}
             </Button>
           )}
 

@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, Mail } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAppOpening } from "@/lib/app-opening";
 import { southernAfricaMinutes, southernAfricaToday } from "@/lib/member-pilot";
-import { bookingGridLabel, countFree, isClosed, type CourtDay, type DayBooking, type FreeSlot, type TakenBlock } from "@/lib/bookings/court-day";
+import { bookingGridLabel, countFree, isClosed, isFreeTournamentBlock, type CourtDay, type DayBooking, type FreeSlot, type TakenBlock } from "@/lib/bookings/court-day";
 import type { SlotWatch } from "@/lib/bookings/slot-watch";
 import { watchForBooking } from "@/lib/bookings/slot-watch";
 import { isPeakSlot, toHHMM, toMin } from "@/lib/peak-hours";
@@ -232,7 +232,7 @@ export function MemberCourtsGrid({
     const court = courts.find((c) => c.id === booking.court_id)?.name;
     return (
       <button key={booking.id + start} type="button" title={describe(booking)} onClick={() => onBooking(booking)}
-        data-member-day-slot={closed ? "closed" : over ? "ended" : mine ? "own" : "taken"} data-sync={booking.gobook_sync_status || undefined}
+        data-member-day-slot={isFreeTournamentBlock(booking) ? "free" : closed ? "closed" : over ? "ended" : mine ? "own" : "taken"} data-sync={booking.gobook_sync_status || undefined}
         style={{ ...at(drawn[0], drawn[1]), ...(lanes > 1 && { left: `${(lane / lanes) * 100}%`, right: `${100 - ((lane + 1) / lanes) * 100}%` }) }}
         aria-label={[court, `${toHHMM(start)} to ${toHHMM(end)}`, over ? "game ended" : own ? `your booking${partner ? ` with ${partner}` : ""}` : who,
           watch?.mine ? "you will be emailed if it opens" : watch && `${watch.waiting} waiting`].filter(Boolean).join(", ")}>
@@ -240,6 +240,7 @@ export function MemberCourtsGrid({
           {drawn[0] === start && !rows.includes(toHHMM(start)) && <small>{toHHMM(start)}</small>}
           {closed ? <><b>Closed</b>{reason && <em>{reason}</em>}</>
             : over ? "Game ended"
+            : isFreeTournamentBlock(booking) ? <><b>Free tournament slot</b><small>No light fee · Tap to book your match</small></>
             : event ? <em>{event}</em>
             : own ? <><b>You</b>{partner && <Name>{partner}</Name>}</>
             : <>{player ? <Name>{player}</Name> : "Booked"}{opponent && <Name>{opponent}</Name>}</>}

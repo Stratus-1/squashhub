@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemberCourtsGrid, MemberCourtsTop, playsIn, minutesInto } from "@/components/MemberCourtsDay";
 import { champsGridLayout } from "@/lib/booking-grid";
-import { bookingGridLabel, countFree, courtDay } from "@/lib/bookings/court-day";
+import { bookingGridLabel, countFree, courtDay, isFreeTournamentBlock } from "@/lib/bookings/court-day";
 
 vi.mock("@/integrations/supabase/client", () => {
   const query: any = new Proxy({}, { get: (_, key) => (key === "then" ? (done: any) => done({ data: [], error: null }) : () => query) });
@@ -16,6 +16,22 @@ const book = (id: string, court_id: number, start: string, end: string, more = {
   ({ id, court_id, date: "2026-12-23", start_time: `${start}:00`, end_time: `${end}:00`, club_member_id: "x", player_name: "Anna Smith", ...more });
 
 describe("one day of courts", () => {
+  it("distinguishes explicit free tournament blocks from member and ordinary bookings", () => {
+    const hold = { id: "hold", court_id: 1, start_time: "18:00:00", end_time: "18:30:00", external_booker_name: "Club Championships — CSIR", external_id: "sbs:p:player-block:2027-01-15:1:18:00:00", source: "club_event" };
+    expect(isFreeTournamentBlock(hold)).toBe(true);
+    expect(bookingGridLabel(hold).event).toBe("Free tournament slot");
+    expect(isFreeTournamentBlock({ ...hold, club_member_id: "player" })).toBe(false);
+    expect(isFreeTournamentBlock({ ...hold, external_id: "legacy" })).toBe(false);
+    expect(isFreeTournamentBlock({ ...hold, is_champ: true })).toBe(false);
+    expect(isFreeTournamentBlock({ ...hold, external_id: `${hold.external_id}:40` })).toBe(false);
+    const onBooking = vi.fn();
+    render(<MemberCourtsGrid day={new Date(2027, 0, 15)} club={{}} courts={[{ id: 1, name: "Court 1" }]} courtDays={courtDay(plain, [1], [hold])} rows={times} slotMinutes={30} watches={[]} onFree={vi.fn()} onBooking={onBooking} describe={() => "Free tournament slot"} />);
+    const button = screen.getByRole("button", { name: /Court 1, 18:00 to 18:30, Free tournament slot/ });
+    expect(button).toHaveAttribute("data-member-day-slot", "free");
+    expect(screen.getByText("No light fee · Tap to book your match")).toBeVisible();
+    fireEvent.click(button);
+    expect(onBooking).toHaveBeenCalledWith(hold);
+  });
   it("draws a long game once, and keeps every other time free", () => {
     const [one, two] = courtDay(plain, [1, 2], [book("a", 1, "17:30", "18:59")]);
     expect(one.taken.map(({ booking, start, end, lanes }) => [booking.id, start, end, lanes])).toEqual([["a", 1050, 1139, 1]]);

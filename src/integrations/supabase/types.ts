@@ -28807,6 +28807,10 @@ export type Database = {
         Returns: string[]
       }
       booking_rules_for_member: { Args: { _member_id: string }; Returns: Json }
+      booking_uses_free_tournament_block: {
+        Args: { _booking_id: string }
+        Returns: boolean
+      }
       booking_visitor_entitled: {
         Args: { p_club_id: string; p_club_member_id: string; p_user_id: string }
         Returns: boolean

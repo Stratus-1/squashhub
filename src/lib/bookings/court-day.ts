@@ -18,6 +18,12 @@ export const isGame = (booking: Partial<DayBooking>) => !isClosed(booking) && bo
 export const isChampionshipHold = (booking: any) =>
   !booking.is_champ && /^\s*club\s+championship/i.test(String(booking.external_booker_name || booking.guest_name || ""));
 
+/** Only explicit new player-block holds are advertised as no-charge tournament availability. */
+export const isFreeTournamentBlock = (booking: any) => isChampionshipHold(booking)
+  && /^sbs:.+:player-block:/.test(String(booking.external_id ?? ""))
+  && !booking.user_id && !booking.club_member_id && !booking.opponent_id && !booking.opponent_member_id
+  && (Number(String(booking.external_id).split(":").at(-1)) < 15 || toMin(booking.end_time) - toMin(booking.start_time) >= Number(String(booking.external_id).split(":").at(-1)));
+
 export function courtDay(
   layout: { rows: string[]; cell: (courtId: number, time: string) => number | null },
   courtIds: number[], bookings: DayBooking[],
@@ -117,9 +123,10 @@ export function bookingGridLabel(booking: any): { isEvent: boolean; event: strin
   // Events made in the app are called "Club — Title"; `is_club_booking` is not a real column, so the dash is the marker.
   const looksLikeEvent = title.includes(" — ");
   const isTournament = !!booking?.is_champ || String(booking?.external_id || "").startsWith("champ:");
-  const isClubEvent = booking?.source === "club_event" && (!!title || isTournament);
+  const isClubEvent = booking?.source === "club_event" && (!!title || isTournament || isFreeTournamentBlock(booking));
   const isEvent = isClubEvent || isTournament || (!!booking?.is_club_booking && !!title) || isLeague || looksLikeEvent;
   const event = !isEvent ? null
+    : isFreeTournamentBlock(booking) ? "Free tournament slot"
     : booking?.champ_compact_title
       || (isLeague ? formatLeagueLabel(title)
         // Club events read "Event name – Event", without the club name in front.

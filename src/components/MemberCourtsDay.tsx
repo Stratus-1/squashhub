@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, Mail } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAppOpening } from "@/lib/app-opening";
 import { southernAfricaMinutes, southernAfricaToday } from "@/lib/member-pilot";
-import { bookingGridLabel, countFree, isClosed, type CourtDay, type DayBooking, type FreeSlot, type TakenBlock } from "@/lib/bookings/court-day";
+import { bookingGridLabel, countFree, freeTournamentSlotLabel, isClosed, isFreeTournamentBlock, type CourtDay, type DayBooking, type FreeSlot, type TakenBlock } from "@/lib/bookings/court-day";
 import type { SlotWatch } from "@/lib/bookings/slot-watch";
 import { watchForBooking } from "@/lib/bookings/slot-watch";
 import { isPeakSlot, toHHMM, toMin } from "@/lib/peak-hours";
@@ -192,9 +192,11 @@ const Name = ({ children }: { children: string }) => {
 
 /** Every time of the day, a column per court. A long game or closing is one block, as tall as it lasts. */
 export function MemberCourtsGrid({
-  day, club, courts, courtDays, memberId, userId, onFree, onBooking, rows, slotMinutes, watches, describe, hint, nowMinutes, notOpenYet,
+  day, club, courts, courtDays, memberId, userId, onFree, onBooking, rows, slotMinutes, watches, describe, hint, nowMinutes, notOpenYet, freeDisabled = false,
 }: Shared & {
   userId?: string | null; rows: string[]; slotMinutes: number; watches: SlotWatch[];
+  /** Keep free times visible but not bookable, e.g. when the member must top up first. */
+  freeDisabled?: boolean;
   /** What a mouse shows on a booking. */
   describe: (booking: DayBooking) => string;
   /** Public QR boards do not offer the signed-in waiting list. */ hint?: string; nowMinutes?: number;
@@ -232,7 +234,7 @@ export function MemberCourtsGrid({
     const court = courts.find((c) => c.id === booking.court_id)?.name;
     return (
       <button key={booking.id + start} type="button" title={describe(booking)} onClick={() => onBooking(booking)}
-        data-member-day-slot={closed ? "closed" : over ? "ended" : mine ? "own" : "taken"} data-sync={booking.gobook_sync_status || undefined}
+        data-member-day-slot={isFreeTournamentBlock(booking) ? "free" : closed ? "closed" : over ? "ended" : mine ? "own" : "taken"} data-sync={booking.gobook_sync_status || undefined}
         style={{ ...at(drawn[0], drawn[1]), ...(lanes > 1 && { left: `${(lane / lanes) * 100}%`, right: `${100 - ((lane + 1) / lanes) * 100}%` }) }}
         aria-label={[court, `${toHHMM(start)} to ${toHHMM(end)}`, over ? "game ended" : own ? `your booking${partner ? ` with ${partner}` : ""}` : who,
           watch?.mine ? "you will be emailed if it opens" : watch && `${watch.waiting} waiting`].filter(Boolean).join(", ")}>
@@ -240,6 +242,7 @@ export function MemberCourtsGrid({
           {drawn[0] === start && !rows.includes(toHHMM(start)) && <small>{toHHMM(start)}</small>}
           {closed ? <><b>Closed</b>{reason && <em>{reason}</em>}</>
             : over ? "Game ended"
+            : isFreeTournamentBlock(booking) ? <><b>{freeTournamentSlotLabel(booking)}</b><small>No light fee · Tap to book your match</small></>
             : event ? <em>{event}</em>
             : own ? <><b>You</b>{partner && <Name>{partner}</Name>}</>
             : <>{player ? <Name>{player}</Name> : "Booked"}{opponent && <Name>{opponent}</Name>}</>}
@@ -273,7 +276,7 @@ export function MemberCourtsGrid({
               {[...(notOpenYet ? [] : court.free.filter((slot) => slot.end > Math.max(now, from))), ...court.taken.filter((slot) => slot.end > from)]
                 .sort((a, b) => a.start - b.start)
                 .map((slot) => ("booking" in slot ? block(slot) : (
-                  <button key={slot.time} type="button" data-member-day-slot="free" data-testid={`booking-open-slot-${court.courtId}-${slot.time}`} style={at(slot.start, slot.end)}
+                  <button key={slot.time} type="button" disabled={freeDisabled} data-member-day-slot="free" data-testid={`booking-open-slot-${court.courtId}-${slot.time}`} style={at(slot.start, slot.end)}
                     aria-label={`${courts.find((c) => c.id === court.courtId)?.name}, ${slot.time}, free${isPeakSlot(day, slot.time, club) ? ", peak time" : ""}`}
                     onClick={() => onFree(court.courtId, slot.time)}>Free</button>
                 )))}

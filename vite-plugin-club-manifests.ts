@@ -57,6 +57,21 @@ const clubIconEntries = (subdomain: string, version: string) => {
   ];
 };
 
+/** A busy build machine or a slow answer must not cost a club its icon: try three times before giving up. */
+async function fetchLogo(url: string): Promise<Buffer> {
+  let last: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+      if (!res.ok) throw new Error(`the logo answered ${res.status}`);
+      return Buffer.from(await res.arrayBuffer());
+    } catch (err) {
+      last = err;
+    }
+  }
+  throw last;
+}
+
 /** The club's icons by file name, or null when its logo can't be used. */
 export async function drawClubIcons(club: Pick<ClubRow, "id" | "logo_url" | "theme">, storage: string): Promise<Record<string, Uint8Array> | null> {
   const url = club.logo_url;
@@ -64,9 +79,7 @@ export async function drawClubIcons(club: Pick<ClubRow, "id" | "logo_url" | "the
   try {
     // shortcut: comes with pdfjs-dist, so it is no dependency of ours; make it one if club icons ever go missing.
     const { createCanvas, loadImage } = await import("@napi-rs/canvas");
-    const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
-    if (!res.ok) throw new Error(`the logo answered ${res.status}`);
-    const logo = await loadImage(Buffer.from(await res.arrayBuffer()));
+    const logo = await loadImage(await fetchLogo(url));
     const { width, height } = logo;
     if (iconProblem(width, height, isSvgUrl(url))) return null;
     const icon = (size: number, round = false) => {

@@ -7,6 +7,7 @@ import { SetupSteps, SetupStepNav, type SetupStep } from "@/components/club-admi
 
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,12 +20,12 @@ import { fromExt, rpcExt } from "@/lib/supabase-ext";
 import { postJournal } from "@/lib/post-journal";
 import { postMemberCorrection, CORRECTION_UP_KEY, CORRECTION_DOWN_KEY } from "@/lib/finance/member-outstanding";
 import { findPossibleDuplicates } from "@/lib/finance/duplicate-transaction";
-import { CheckCircle2, XCircle, Clock, Wallet, BookOpen, Plus, ListTree, Send, AlertTriangle, Trash2, Undo2, Receipt, MoreHorizontal, Search, ArrowLeft, CalendarDays, FileText, Layers, BarChart3, ChevronRight, Building2, Banknote, Landmark, Download } from "lucide-react";
+import { CheckCircle2, XCircle, Clock, Wallet, BookOpen, Plus, ListTree, Send, AlertTriangle, Trash2, Undo2, Receipt, MoreHorizontal, Search, ArrowLeft, CalendarDays, FileText, Layers, BarChart3, ChevronRight, Building2, Banknote, Landmark, Download, Pencil } from "lucide-react";
 import { format } from "date-fns";
 import { useClubCurrency } from "@/hooks/use-currency";
 import { RecurringPendingPanel } from "./RecurringPendingPanel";
 import { nextDueDate, FREQUENCY_LABEL, type RecurringFrequency } from "@/lib/finance/recurring";
-import { useState, useRef, useEffect, type ReactNode, type ComponentType } from "react";
+import { useState, useRef, useEffect, useMemo, type ReactNode, type ComponentType } from "react";
 import { cn } from "@/lib/utils";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
@@ -37,6 +38,7 @@ import { LedgerReconciliationDialog } from "./LedgerReconciliationDialog";
 import { IncomeStatementTab } from "./IncomeStatementTab";
 import { BalanceSheetTab } from "./BalanceSheetTab";
 import { thisFinancialYear, previousFinancialYear } from "@/lib/finance/financial-year";
+import { incomeExpenseTotals } from "@/lib/finance/income-expense-totals";
 import { OpeningBalancesDialog } from "./OpeningBalancesDialog";
 import { BankStatementImportDialog } from "./BankStatementImportDialog";
 import { BankingPanel } from "./BankingPanel";
@@ -53,7 +55,8 @@ import { ReportDownloadMenu } from "./finance/ReportDownloadMenu";
 import { JournalEntryDialog } from "./finance/JournalEntryDialog";
 import { LedgerReportDialog, type LedgerReportRequest } from "./finance/LedgerReportDialog";
 import { PeriodPicker, ALL_DATES, type Period } from "./finance/PeriodPicker";
-import { CUSTOM_PREFIX, type LedgerAccountMeta } from "@/lib/finance/ledger-report";
+import { buildContraAccountKeys, CUSTOM_PREFIX, type LedgerAccountMeta } from "@/lib/finance/ledger-report";
+import { MONEY_ACCOUNTS, isMoneyAccount as moneyAccountOf, filterAccountTransactions, reconciliationRefs } from "@/lib/finance/account-transactions";
 import { CreditTransfersPanel } from "./finance/CreditTransfersPanel";
 import { mergeLedgerAudit, applyAuditView, AUDIT_VIEWS, countable, isDeleted, auditLabel, type AuditView, type AuditedEntry, type LedgerAuditRow } from "@/lib/finance/ledger-audit";
 
@@ -188,6 +191,15 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
   const queryClient = useQueryClient();
   const { data: members } = useClubMembers(clubId);
   const [accountFilter, setAccountFilter] = useState<string>("all");
+  // By-account view: period filter, Treasurer check tab, and the re-allocation dialog.
+  const [acctPeriod, setAcctPeriod] = useState<Period>(ALL_DATES);
+  const [reconTab, setReconTab] = useState<"not_reconciled" | "reconciled">("not_reconciled");
+  const [reclassEntry, setReclassEntry] = useState<any | null>(null);
+  const [reclassAccount, setReclassAccount] = useState("");
+  const [reclassNote, setReclassNote] = useState("");
+  const [reclassBusy, setReclassBusy] = useState(false);
+  const [reconcileSelection, setReconcileSelection] = useState<{ entries: any[]; reconciled: boolean } | null>(null);
+  const [reconcileBusy, setReconcileBusy] = useState(false);
   const [txCardMethod, setTxCardMethod] = useState<CardMethod>("card_local");
   const gatewayPct = gatewayFeePercent(club, txCardMethod);
   const GATEWAY_FEE_RATE = gatewayPct / 100;
@@ -384,6 +396,23 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
     },
     enabled: !!clubId,
   });
+  // Who has checked each bank entry (Treasurer reconciliation). Finance readers only.
+  const { data: reconciliations = [] } = useQuery({
+    queryKey: ["club-journal-entries", clubId, "reconciliations"],
+    queryFn: async () => {
+      const { data, error } = await fromExt("club_journal_reconciliations")
+        .select("journal_ref, reconciled_at, actor_name, note")
+        .eq("club_id", clubId);
+      if (error) { console.warn("Reconciliation status unavailable", error.message); return []; }
+      return (data || []) as Array<{ journal_ref: string; reconciled_at: string; actor_name: string | null; note: string | null }>;
+    },
+    enabled: !!clubId,
+  });
+  const reconByRef = useMemo(
+    () => new Map(reconciliations.map((r) => [String(r.journal_ref), r])),
+    [reconciliations],
+  );
+
   // Display preference only (never affects totals); remembered on this device.
   const [auditView, setAuditViewState] = useState<AuditView>(() => {
     try {
@@ -546,14 +575,28 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
     w.document.close();
   };
 
-  const totalIncome = ALL_ACCOUNTS.filter(a => CHART_OF_ACCOUNTS[a].category === "Income").reduce((s, a) => s + getBalance(a), 0);
-  const totalExpenses = ALL_ACCOUNTS.filter(a => CHART_OF_ACCOUNTS[a].category === "Expense").reduce((s, a) => s + getBalance(a), 0);
+  const summaryCurrentFy = thisFinancialYear(fyEndMonth);
+  const summaryPreviousFy = previousFinancialYear(fyEndMonth);
+  const currentIncomeExpenses = incomeExpenseTotals(journalEntries || [], CHART_OF_ACCOUNTS, summaryCurrentFy);
+  const previousIncomeExpenses = incomeExpenseTotals(journalEntries || [], CHART_OF_ACCOUNTS, summaryPreviousFy);
   const bankBalance = getBalance("bank_current");
   const cashBalance = getBalance("cash");
 
-  const filteredEntries = accountFilter === "all"
-    ? (journalEntries || [])
-    : (journalEntries || []).filter((e: any) => e.account === accountFilter);
+  /* By-account view: the chosen account inside the chosen period. For a bank or cash
+   * account the Treasurer's check also splits the list into Not reconciled and
+   * Reconciled, so nothing is counted as verified before somebody has looked at it. */
+  const isMoneyAccount = moneyAccountOf(accountFilter);
+  const filteredEntries = filterAccountTransactions(journalEntries || [], {
+    account: accountFilter,
+    from: acctPeriod.from,
+    to: acctPeriod.to,
+    reconciledRefs: isMoneyAccount ? new Set(reconByRef.keys()) : undefined,
+    showReconciled: reconTab === "reconciled",
+  });
+  const contraAccountKeysByEntry = useMemo(
+    () => buildContraAccountKeys(journalEntries || []),
+    [journalEntries],
+  );
 
   const linkedTxId = (() => { try { return new URLSearchParams(window.location.search).get("tx"); } catch { return null; } })();
 
@@ -772,6 +815,110 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
     }
   };
 
+  /* ─── Treasurer: re-allocate a bank entry to a different ledger account ───
+   * The bank amount, date and description stay untouched; only the other side of the
+   * entry moves. The server re-checks the club Finance permission, locks the group and
+   * records who changed it, from what, to what. */
+  const reclassGroups = useMemo(() => {
+    const cats = ["Income", "Expense", "Asset", "Liability"] as const;
+    return [
+      ...cats.map(cat => ({
+        heading: cat,
+        options: ALL_ACCOUNTS
+          .filter(a => CHART_OF_ACCOUNTS[a].category === cat && !MONEY_ACCOUNTS.includes(a as string))
+          .sort((a, b) => compareLabel(CHART_OF_ACCOUNTS[a].label, CHART_OF_ACCOUNTS[b].label))
+          .map(a => ({ value: a as string, label: CHART_OF_ACCOUNTS[a].label })),
+      })),
+      {
+        heading: "Club accounts",
+        options: customAccounts.filter((a: any) => a.is_active).map((a: any) => ({ value: `custom:${a.id}`, label: a.name as string })),
+      },
+    ];
+  }, [customAccounts]);
+
+  const openReclass = (entry: any) => {
+    const contraKeys = contraAccountKeysByEntry.get(String(entry.id)) || [];
+    setReclassEntry(entry);
+    setReclassAccount(contraKeys[0] || "");
+    setReclassNote("");
+  };
+
+  const submitReclass = async () => {
+    if (!canChange) return toast.error("Financial access is view-only");
+    if (!reclassEntry || !reclassAccount) return toast.error("Choose an account");
+    setReclassBusy(true);
+    try {
+      const customId = reclassAccount.startsWith("custom:") ? reclassAccount.slice(7) : null;
+      const { error } = await rpcExt("admin_reclassify_bank_contra", {
+        _journal_ref: reclassEntry.journal_ref,
+        _account: customId ? null : reclassAccount,
+        _custom_account_id: customId,
+        _note: reclassNote.trim() || null,
+      });
+      if (error) throw error;
+      toast.success("Allocation changed");
+      setReclassEntry(null);
+      queryClient.invalidateQueries({ queryKey: ["club-journal-entries"] });
+      queryClient.invalidateQueries({ queryKey: ["club-bank-txns-existing"] });
+    } catch (err: any) {
+      toast.error(err.message || "Could not change the allocation");
+    } finally {
+      setReclassBusy(false);
+    }
+  };
+
+  /* Treasurer check: records who verified this bank entry and when. */
+  const setReconciled = async (entry: any, reconciled: boolean) => {
+    if (!canChange) return toast.error("Financial access is view-only");
+    try {
+      const { error } = await rpcExt("admin_set_journal_reconciliation", {
+        _journal_ref: entry.journal_ref,
+        _reconciled: reconciled,
+        _note: null,
+      });
+      if (error) throw error;
+      toast.success(reconciled ? "Marked reconciled" : "Reconciliation removed");
+      queryClient.invalidateQueries({ queryKey: ["club-journal-entries", clubId, "reconciliations"] });
+    } catch (err: any) {
+      toast.error(err.message || "Could not update the reconciliation");
+    }
+  };
+
+  /* Select all is only a reviewed batch over the currently filtered reconciliation tab. */
+  const confirmReconcileSelection = async () => {
+    if (!canChange) return toast.error("Financial access is view-only");
+    const selection = reconcileSelection;
+    const refs = reconciliationRefs(selection?.entries || []);
+    if (!selection || !refs.length) return toast.error("No transactions selected");
+    if (selection.entries.some((entry) => !String(entry.journal_ref || "").trim())) {
+      return toast.error("Some selected transactions have no journal reference and cannot be changed in a batch");
+    }
+    setReconcileBusy(true);
+    let completed = 0;
+    const action = selection.reconciled ? "reconciled" : "unreconciled";
+    try {
+      for (const journalRef of refs) {
+        const { error } = await rpcExt("admin_set_journal_reconciliation", {
+          _journal_ref: journalRef,
+          _reconciled: selection.reconciled,
+          _note: null,
+        });
+        if (error) throw error;
+        completed += 1;
+      }
+      const selectedCount = selection.entries.length;
+      toast.success(`${selectedCount} transaction${selectedCount === 1 ? "" : "s"} marked ${action}`);
+      setReconcileSelection(null);
+    } catch (err: any) {
+      toast.error(completed > 0
+        ? `Some selected transactions were marked ${action}. Please review the remaining entries.`
+        : err.message || `Could not mark the selected transactions ${action}`);
+    } finally {
+      setReconcileBusy(false);
+      queryClient.invalidateQueries({ queryKey: ["club-journal-entries", clubId, "reconciliations"] });
+    }
+  };
+
   /* Audit flag under a row: who deleted / reversed / edited it and when */
   const AuditNote = ({ entry }: { entry: AuditedEntry }) => {
     const a = entry.audit;
@@ -941,17 +1088,25 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
       {!statementOnly && <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Card className="p-4 text-center">
           <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">Total Income</p>
+          <p className="mt-1 text-[10px] text-muted-foreground" title={`${summaryCurrentFy.from} to ${summaryCurrentFy.to}`}>This financial year</p>
           <p className="text-xl font-bold tabular-nums text-green-600">
-            {money(totalIncome)}
+            {money(currentIncomeExpenses.income)}
           </p>
-          <p className="text-[10px] text-muted-foreground">Revenue received</p>
+          <div className="mt-2 border-t pt-2">
+            <p className="text-[10px] text-muted-foreground" title={`${summaryPreviousFy.from} to ${summaryPreviousFy.to}`}>Previous financial year</p>
+            <p className="text-sm font-semibold tabular-nums text-muted-foreground">{money(previousIncomeExpenses.income)}</p>
+          </div>
         </Card>
         <Card className="p-4 text-center">
           <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">Total Expenses</p>
-          <p className={cn("text-xl font-bold tabular-nums", totalExpenses > 0 ? "text-destructive" : "text-muted-foreground")}>
-            {money(totalExpenses)}
+          <p className="mt-1 text-[10px] text-muted-foreground" title={`${summaryCurrentFy.from} to ${summaryCurrentFy.to}`}>This financial year</p>
+          <p className={cn("text-xl font-bold tabular-nums", currentIncomeExpenses.expenses > 0 ? "text-destructive" : "text-muted-foreground")}>
+            {money(currentIncomeExpenses.expenses)}
           </p>
-          <p className="text-[10px] text-muted-foreground">Costs paid</p>
+          <div className="mt-2 border-t pt-2">
+            <p className="text-[10px] text-muted-foreground" title={`${summaryPreviousFy.from} to ${summaryPreviousFy.to}`}>Previous financial year</p>
+            <p className="text-sm font-semibold tabular-nums text-muted-foreground">{money(previousIncomeExpenses.expenses)}</p>
+          </div>
         </Card>
         <Card className="p-4 text-center">
           <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">Bank</p>
@@ -983,7 +1138,97 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
         accounts={CHART_OF_ACCOUNTS as any}
       />
 
+      {/* Treasurer: change which ledger account a bank entry is allocated to */}
+      <Dialog open={!!reclassEntry} onOpenChange={(v) => { if (!v) setReclassEntry(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Change the allocated account</DialogTitle>
+            <DialogDescription>
+              The bank amount and date stay exactly as they are. Only the account this entry
+              is allocated to changes, and the correction is recorded.
+            </DialogDescription>
+          </DialogHeader>
+          {reclassEntry && (
+            <div className="space-y-3">
+              <div className="rounded-md border bg-muted/40 px-3 py-2 text-xs">
+                <p className="font-medium truncate">{reclassEntry.description}</p>
+                <p className="text-muted-foreground">
+                  {format(new Date(reclassEntry.created_at), "dd MMM yyyy")} ·{" "}
+                  {money(Number(reclassEntry.debit || 0) || Number(reclassEntry.credit || 0))}
+                </p>
+              </div>
+              <SearchableAccountPicker
+                value={reclassAccount}
+                onChange={setReclassAccount}
+                groups={reclassGroups}
+                placeholder="Select the account…"
+              />
+              <div className="space-y-1">
+                <Label className="text-[10px] text-muted-foreground">Note (optional)</Label>
+                <Textarea
+                  value={reclassNote}
+                  onChange={(e) => setReclassNote(e.target.value)}
+                  placeholder="Why is this being re-allocated?"
+                  className="text-xs"
+                  rows={2}
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setReclassEntry(null)}>Cancel</Button>
+            <Button size="sm" disabled={reclassBusy || !reclassAccount} onClick={submitReclass}>
+              {reclassBusy ? "Saving…" : "Save allocation"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
+
+
+      {/* Treasurer: review every selected transaction before a batch reconciliation change */}
+      <Dialog open={reconcileSelection !== null} onOpenChange={(open) => { if (!open && !reconcileBusy) setReconcileSelection(null); }}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{reconcileSelection?.reconciled ? "Reconcile selected transactions?" : "Unreconcile selected transactions?"}</DialogTitle>
+            <DialogDescription>
+              {reconcileSelection && (
+                <>All <strong>{reconcileSelection.entries.length}</strong> transactions currently shown are selected. Review the list below before marking every one as {reconcileSelection.reconciled ? "reconciled" : "unreconciled"}.</>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          {reconcileSelection && (
+            <>
+              <p className="text-xs text-muted-foreground">
+                They will move to the <strong>{reconcileSelection.reconciled ? "Reconciled" : "Not reconciled"}</strong> tab. Amounts, dates and contra accounts will not change.
+              </p>
+              <div className="max-h-[45vh] overflow-y-auto rounded-md border divide-y" data-testid="reconciliation-selection-list">
+                {reconcileSelection.entries.map((entry: any) => {
+                  const contraKeys = contraAccountKeysByEntry.get(String(entry.id)) || [];
+                  const amount = Number(entry.debit || 0) || Number(entry.credit || 0);
+                  return (
+                    <div key={entry.id} className="flex items-start justify-between gap-3 px-3 py-2 text-xs" data-testid="reconciliation-selection-row">
+                      <div className="min-w-0">
+                        <p className="font-medium break-words">{entry.description || "No description"}</p>
+                        <p className="text-[10px] text-muted-foreground">
+                          {format(new Date(entry.created_at), "dd MMM yyyy HH:mm")} · {contraKeys.length > 0 ? contraKeys.map(getAccountLabel).join(", ") : "No contra account"}
+                        </p>
+                      </div>
+                      <span className="shrink-0 tabular-nums">{money(amount)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+          <DialogFooter>
+            <Button variant="outline" size="sm" disabled={reconcileBusy} onClick={() => setReconcileSelection(null)}>Cancel</Button>
+            <Button size="sm" disabled={reconcileBusy || !reconcileSelection?.entries.length} onClick={() => { void confirmReconcileSelection(); }}>
+              {reconcileBusy ? "Saving…" : reconcileSelection?.reconciled ? "Confirm & reconcile all" : "Confirm & unreconcile all"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {!statementOnly && <FinanceHub
         readOnly={!canChange}
@@ -1272,8 +1517,41 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
 
                 </SelectContent>
               </Select>
+              <PeriodPicker value={acctPeriod} onChange={setAcctPeriod} fyEndMonth={fyEndMonth} />
               <Button size="sm" variant="outline" className="h-8 gap-1" onClick={() => setLedgerReportRequest({ account: accountFilter })}><Download className="w-3.5 h-3.5" /> Report / download</Button>
             </div>
+
+            {isMoneyAccount && (
+              <div className="flex items-center gap-2 flex-wrap">
+                {([["not_reconciled", "Not reconciled"], ["reconciled", "Reconciled"]] as const).map(([key, label]) => (
+                  <Button
+                    key={key}
+                    size="sm"
+                    variant={reconTab === key ? "default" : "outline"}
+                    className="h-7 text-xs"
+                    onClick={() => setReconTab(key)}
+                  >
+                    {label}
+                  </Button>
+                ))}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  disabled={!canChange || filteredEntries.length === 0 || reconcileBusy}
+                  onClick={() => setReconcileSelection({ entries: filteredEntries, reconciled: reconTab === "not_reconciled" })}
+                  title={`Select all ${filteredEntries.length} transactions shown to ${reconTab === "not_reconciled" ? "reconcile" : "unreconcile"}`}
+                >
+                  Select all
+                </Button>
+                <span className="text-[10px] text-muted-foreground">
+                  {reconTab === "not_reconciled"
+                    ? "Waiting for the Treasurer to check"
+                    : "Checked and verified by treasury"}
+                </span>
+              </div>
+            )}
 
             {accountFilter === "all" ? (
               <p className="text-sm text-muted-foreground">Select an account above to view its transactions.</p>
@@ -1282,6 +1560,9 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
             ) : (() => {
               const totalDebit = filteredEntries.reduce((s: number, e: any) => s + Number(e.debit || 0), 0);
               const totalCredit = filteredEntries.reduce((s: number, e: any) => s + Number(e.credit || 0), 0);
+              const cols = isMoneyAccount
+                ? "grid-cols-[150px_180px_minmax(0,1fr)_80px_80px]"
+                : "grid-cols-[minmax(0,1fr)_180px_80px_80px]";
               return (
                 <>
                   <div className="grid grid-cols-3 gap-2">
@@ -1289,30 +1570,78 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
                     <Card className="p-2"><p className="text-[10px] text-muted-foreground">Total Debit</p><p className="text-sm font-semibold text-green-600 tabular-nums">{money(totalDebit)}</p></Card>
                     <Card className="p-2"><p className="text-[10px] text-muted-foreground">Total Credit</p><p className="text-sm font-semibold text-destructive tabular-nums">{money(totalCredit)}</p></Card>
                   </div>
-                  <div className="overflow-hidden border rounded-lg">
-                    <div className="grid grid-cols-[1fr_80px_80px] gap-1 px-3 py-2 bg-muted/60 border-b text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                      <span>Description</span>
-                      <span className="text-right">Debit</span>
-                      <span className="text-right">Credit</span>
-                    </div>
-                    <div className="divide-y max-h-[500px] overflow-y-auto">
-                      {filteredEntries.map((entry: any) => (
-                        <div key={entry.id} className="grid grid-cols-[1fr_80px_80px] gap-1 px-3 py-2 text-xs items-center">
-                          <div className="min-w-0">
-                            <p className="truncate font-medium">{entry.description}</p>
-                            <p className="text-[10px] text-muted-foreground">
-                              {format(new Date(entry.created_at), "dd MMM yyyy HH:mm")}
-                              {entry.club_member_id && ` · ${getMemberName(entry.club_member_id)}`}
-                            </p>
-                          </div>
-                          <span className={cn("text-right tabular-nums", Number(entry.debit) > 0 && "text-green-600 font-medium")}>
-                            {Number(entry.debit) > 0 ? money(Number(entry.debit)) : ""}
-                          </span>
-                          <span className={cn("text-right tabular-nums", Number(entry.credit) > 0 && "text-destructive font-medium")}>
-                            {Number(entry.credit) > 0 ? money(Number(entry.credit)) : ""}
-                          </span>
-                        </div>
-                      ))}
+                  <div className="overflow-x-auto border rounded-lg">
+                    <div className={isMoneyAccount ? "min-w-[860px]" : "min-w-[640px]"}>
+                      <div className={cn("grid gap-1 px-3 py-2 bg-muted/60 border-b text-[10px] font-semibold uppercase tracking-wide text-muted-foreground", cols)}>
+                        {isMoneyAccount && <span title="Reconciled">REC</span>}
+                        <span>Contra account</span>
+                        <span>Description</span>
+                        <span className="text-right">Debit</span>
+                        <span className="text-right">Credit</span>
+                      </div>
+                      <div className="divide-y max-h-[500px] overflow-y-auto">
+                        {filteredEntries.map((entry: any) => {
+                          const contraKeys = contraAccountKeysByEntry.get(String(entry.id)) || [];
+                          const recon = reconByRef.get(String(entry.journal_ref || ""));
+                          return (
+                            <div key={entry.id} className={cn("grid gap-1 px-3 py-2 text-xs items-center", cols)}>
+                              {isMoneyAccount && (
+                                <div className="flex items-start gap-2 text-[10px]" data-testid="reconciliation-cell">
+                                  <Checkbox
+                                    checked={!!recon}
+                                    disabled={!canChange}
+                                    onCheckedChange={(checked) => { void setReconciled(entry, checked === true); }}
+                                    aria-label={`Reconciled: ${entry.description}`}
+                                    title={canChange ? (recon ? "Remove reconciliation" : "Mark as reconciled") : "Financial access is view-only"}
+                                    className="mt-0.5"
+                                  />
+                                  {recon && (
+                                    <div className="min-w-0 leading-tight text-muted-foreground">
+                                      <p className="truncate">{recon.actor_name || "—"}</p>
+                                      <p>{format(new Date(recon.reconciled_at), "dd MMM yyyy")}</p>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                              <div className="min-w-0 text-[11px]" data-testid="contra-account-cell">
+                                <div className="flex items-center gap-1">
+                                  <div className="min-w-0 flex-1">
+                                    {contraKeys.length > 0 ? contraKeys.map((key) => (
+                                      <p key={key} className="truncate" title={getAccountLabel(key)}>{getAccountLabel(key)}</p>
+                                    )) : <span className="text-muted-foreground">—</span>}
+                                  </div>
+                                  {isMoneyAccount && canChange && contraKeys.length === 1 && (
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-6 w-6 shrink-0"
+                                      aria-label={`Edit contra account: ${entry.description}`}
+                                      title="Edit contra account"
+                                      onClick={() => openReclass(entry)}
+                                    >
+                                      <Pencil className="h-3.5 w-3.5" />
+                                    </Button>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="min-w-0">
+                                <p className="truncate font-medium">{entry.description}</p>
+                                <p className="text-[10px] text-muted-foreground">
+                                  {format(new Date(entry.created_at), "dd MMM yyyy HH:mm")}
+                                  {entry.club_member_id && ` · ${getMemberName(entry.club_member_id)}`}
+                                </p>
+                              </div>
+                              <span className={cn("text-right tabular-nums", Number(entry.debit) > 0 && "text-green-600 font-medium")}>
+                                {Number(entry.debit) > 0 ? money(Number(entry.debit)) : ""}
+                              </span>
+                              <span className={cn("text-right tabular-nums", Number(entry.credit) > 0 && "text-destructive font-medium")}>
+                                {Number(entry.credit) > 0 ? money(Number(entry.credit)) : ""}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
                 </>
@@ -2664,5 +2993,3 @@ function FinanceHub({ readOnly = false, allow = { enter: true, bill: true, bank:
     </div>
   );
 }
-
-

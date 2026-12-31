@@ -1373,6 +1373,8 @@ export function useUpdateChallengeStatus() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["challenges"] });
       queryClient.invalidateQueries({ queryKey: ["matches"] });
+      queryClient.invalidateQueries({ queryKey: ["bookings"] });
+      queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
     },
   });
 }

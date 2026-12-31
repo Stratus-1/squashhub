@@ -1,3 +1,4 @@
+import { attachCategoryRenames } from "@/lib/tournament-formats/category-renames";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fromExt } from "@/lib/supabase-ext";
@@ -65,7 +66,7 @@ export function MyChampionships() {
           rows = [...rows, ...((x || []) as any[])];
         }
       }
-      data = rows as any;
+      data = (await attachCategoryRenames(rows)) as any;
       // Only genuinely current/upcoming tournaments belong on the dashboard —
       // finished, cancelled and undated rows are filtered out here so this
       // surface matches the Tournaments page exactly.

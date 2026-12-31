@@ -7,6 +7,7 @@
  * Nothing here writes; persistence is `step_prepare_draw` + the engine's structured_commit.
  */
 import { readTournamentPlan } from "./step-storage";
+import { refreshedStages } from "./schedule-refresh";
 import { resolveStagePlan } from "./stage-plan";
 import { RIVERSIDE_CLUB_ID } from "@/lib/tournaments/swiss-riverside-aabb-charts";
 import { rrFinishIssues, type RrFinish } from "@/lib/tournaments/swiss-rr-finish";
@@ -176,7 +177,7 @@ export function readStepPlan(clubId: string, tournamentId: string): Plan | null 
 }
 /** Draw-relevant subset of the Step answers saved on the tournament (beta_lifecycle.format_plan). */
 export const DRAW_PLAN_KEYS = ["format", "formatOverrides", "stagePlans", "seeding", "seedingOverrides", "stages", "days", "playoff", "playoffOverrides", "scope", "poolPlan", "playoffPoolQualifiers", "tieBreaks", "scoring", "scoringOverrides", "scheduling", "courtRules", "originalStructure"] as const;
-export function drawPlanOf(a: Plan): Plan { const o: Plan = {}; for (const k of DRAW_PLAN_KEYS) if (a[k] !== undefined) o[k] = a[k]; return o; }
+export function drawPlanOf(a: Plan): Plan { const o: Plan = {}; for (const k of DRAW_PLAN_KEYS) if (a[k] !== undefined) o[k] = a[k]; if (Array.isArray(o.stages)) o.stages = refreshedStages(o.stages); return o; }
 /** "Mens › A 1st League · Doubles" → plan key "Mens::A 1st League". */
 export const unitKeyOf = (label: string) => label.replace(/ · (Singles|Doubles|Singles and Doubles)$/i, "").split(" › ").join("::");
 /** Parent category of a division label ("Mens › A · Doubles" → "Mens"). */

@@ -27,6 +27,7 @@ import {
 import { withdrawalUpdates } from "@/lib/tournaments/withdraw";
 import { awaitingProofCheck, isPaidRow, isPendingRow, matchesRegistrationFilter, partnersOf, type PairRow, type RegistrationFilter } from "@/lib/tournaments/registration-filters";
 import { keepPositionGroups } from "@/lib/tournaments/withdraw";
+import { getGroupLabel } from "@/lib/tournament-formats/group-labels";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -145,11 +146,11 @@ export function TournamentRegistrationsDialog({ open, onOpenChange, champ, clubI
   });
   // Organiser's category names live on the tournament (the club_champs view
   // only carries the internal keys, e.g. "Mixed 2"). Read-only.
-  const { data: categoryLabels = null } = useQuery({
+  const { data: categoryLifecycle = null } = useQuery({
     queryKey: ["champ-category-labels", champId],
     queryFn: async () => {
       const { data } = await fromExt("tournaments").select("beta_lifecycle").eq("id", champId).maybeSingle();
-      return ((data as any)?.beta_lifecycle?.answers?.categoryLabels ?? null) as Record<string, string> | null;
+      return (data as any)?.beta_lifecycle ?? null;
     },
     enabled: !!champId && open && !champ?.beta_lifecycle,
   });
@@ -162,7 +163,7 @@ export function TournamentRegistrationsDialog({ open, onOpenChange, champ, clubI
       ),
     ).sort((a, b) => a - b);
   const leagueLabel = (gn: number) =>
-    String((champ as any)?.group_labels?.[String(gn)] || "").trim() || `League ${gn}`;
+    getGroupLabel({ ...champ, beta_lifecycle: champ?.beta_lifecycle ?? categoryLifecycle }, gn) || `League ${gn}`;
 
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ["champ-registrations", champId] });
@@ -368,11 +369,7 @@ export function TournamentRegistrationsDialog({ open, onOpenChange, champ, clubI
 
   const feeRequired = entryFee > 0 && !!champ?.payment_required;
   /** Short category name for partner lines, e.g. "Mixed" (organiser's name, never the internal "Mixed 2" key). */
-  const categoryName = (gn: number) => {
-    const key = leagueLabel(gn).split(" · ")[0];
-    const labels = champ?.beta_lifecycle?.answers?.categoryLabels ?? categoryLabels;
-    return String(labels?.[key] || key);
-  };
+  const categoryName = (gn: number) => leagueLabel(gn);
   const nameById = new Map<string, string>();
   registrations.forEach((r: any) => { if (r.club_member_id && r.member) nameById.set(r.club_member_id, getName(r.member)); });
   (members as any[]).forEach((m: any) => { if (m?.id && !nameById.has(m.id)) nameById.set(m.id, getName(m)); });

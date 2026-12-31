@@ -6,12 +6,39 @@
 import { format } from "date-fns";
 import type { FinancialReport, ReportSection } from "./report-export";
 
-export interface LedgerLine { id?: string; created_at: string; description?: string | null; account: string; custom_account_id?: string | null; club_member_id?: string | null; debit: number | string | null; credit: number | string | null }
+export interface LedgerLine { id?: string; journal_ref?: string | null; created_at: string; description?: string | null; account: string; custom_account_id?: string | null; club_member_id?: string | null; debit: number | string | null; credit: number | string | null }
 export interface LedgerAccountMeta { key: string; label: string; category: string; normal: "Dr" | "Cr" }
 export interface AccountLedgerLine { date: string; description: string; member: string; debit: number; credit: number; balance: number }
 export interface AccountLedger extends LedgerAccountMeta { opening: number; debit: number; credit: number; closing: number; lines: AccountLedgerLine[] }
 
 export const CUSTOM_PREFIX = "custom:";
+
+/** The other account(s) in each journal, keyed by ledger-line id. */
+export function buildContraAccountKeys(entries: LedgerLine[]): Map<string, string[]> {
+  const byRef = new Map<string, LedgerLine[]>();
+  for (const entry of entries) {
+    if (!entry.journal_ref) continue;
+    const group = byRef.get(entry.journal_ref) ?? [];
+    group.push(entry);
+    byRef.set(entry.journal_ref, group);
+  }
+
+  const result = new Map<string, string[]>();
+  for (const entry of entries) {
+    if (!entry.id || !entry.journal_ref) continue;
+    const keys: string[] = [];
+    const seen = new Set<string>();
+    for (const other of byRef.get(entry.journal_ref) ?? []) {
+      if (other.id === entry.id) continue;
+      const key = other.custom_account_id ? `${CUSTOM_PREFIX}${other.custom_account_id}` : other.account;
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      keys.push(key);
+    }
+    result.set(entry.id, keys);
+  }
+  return result;
+}
 const round2 = (n: number) => Math.round(n * 100) / 100 + 0;
 const localDay = (iso: string) => format(new Date(iso), "yyyy-MM-dd");
 const day = (iso: string) => format(new Date(`${iso}T12:00:00`), "d MMM yyyy");

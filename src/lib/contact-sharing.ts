@@ -16,6 +16,10 @@ export type ContactPref = {
   available: boolean; name?: string; share?: boolean; adult_confirmed?: boolean; minor?: boolean; age_known?: boolean;
   guardian_name?: string | null; guardian_phone?: string | null; guardian_confirmed?: boolean; updated_at?: string | null;
 };
+/** Only a draft default: an explicit Save is still required by the existing RPC. */
+export function firstContactSharingDefault(pref: ContactPref, isCsirMember: boolean): boolean {
+  return isCsirMember && pref.available === true && pref.age_known === true && pref.minor === false && pref.updated_at === null;
+}
 export type OpponentContact = { member_id: string; name: string | null; phone: string | null; is_guardian: boolean; guardian_name: string | null };
 export type FixtureKind = "champ" | "challenge";
 

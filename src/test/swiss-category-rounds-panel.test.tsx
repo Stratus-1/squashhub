@@ -20,6 +20,16 @@ describe("Swiss rounds per category panel", () => {
     expect(onChange).toHaveBeenCalledWith("Mens::C", 7);
     expect(screen.getByText(/draw already exists/)).toBeTruthy();
   });
+  it("allows clearing and retyping a category round count", () => {
+    const onChange = vi.fn();
+    render(<SwissCategoryRoundsPanel liveDraw={false} rows={[row("Mens::A", 10, 5)]} onChange={onChange} />);
+    const input = screen.getByLabelText("Swiss rounds for Mens › A") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "" } });
+    expect(input.value).toBe("");
+    fireEvent.change(input, { target: { value: "4" } });
+    expect(onChange).toHaveBeenCalledWith("Mens::A", 4);
+    expect(input.value).toBe("4");
+  });
   it("hidden when no category is Swiss", () => {
     const { container } = render(<SwissCategoryRoundsPanel liveDraw={false} rows={[row("Ladies", 8, null, false)]} onChange={() => {}} />);
     expect(container.innerHTML).toBe("");

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildSwissProgression } from "@/lib/tournaments/swiss-progression-view";
 import { syncSwissRoundsToSpec } from "@/lib/smart-builder/sync-live-rounds";
 
 const spec = { divisions: [
@@ -20,5 +21,17 @@ describe("Structure Swiss rounds reach the running tournament", () => {
   it("leaves round-robin categories alone", () => {
     const r = syncSwissRoundsToSpec(spec, { stagePlans: { "Ladies B": [{ kind: "swiss", rounds: 4 }] } } as any);
     expect(r.changes).toEqual([]);
+  });
+});
+
+
+describe("Structure identity and progression round columns", () => {
+  it("uses the stable category key even when the division label was renamed", () => {
+    const live = { divisions: [{ label: "Old Mens B · Singles", groupNumber: 1, stages: [{ id: "main", order: 0, kind: "swiss", swissRounds: 3 }] }] };
+    const r = syncSwissRoundsToSpec(live, { originalStructure: { _unit_keys: ["Mens B"] }, stagePlans: { "Mens B": [{ id: "s1", kind: "swiss", rounds: 4, endAfterRound: 4 }] } });
+    expect(r.spec.divisions[0].stages[0].swissRounds).toBe(4);
+    const model = buildSwissProgression({ seedOrder: [], names: {}, matches: [], totalRounds: r.spec.divisions[0].stages[0].swissRounds });
+    expect(model.rounds.map(r => r.round)).toEqual([1, 2, 3, 4]);
+    expect(live.divisions[0].stages[0].swissRounds).toBe(3);
   });
 });

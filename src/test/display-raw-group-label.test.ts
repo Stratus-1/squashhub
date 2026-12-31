@@ -9,12 +9,12 @@ const beta = {
 };
 
 describe("displayRawGroupLabel", () => {
-  it("applies the organiser rename and keeps the suffix", () => {
-    expect(displayRawGroupLabel(beta, "Mixed 2 · Doubles", 3)).toBe("Mixed · Doubles");
-    expect(displayRawGroupLabel(beta, "Ladies 2 · Doubles", 2)).toBe("Ladies · Doubles");
+  it("uses the Structure name without the stored discipline suffix", () => {
+    expect(displayRawGroupLabel(beta, "Mixed 2 · Doubles", 3)).toBe("Mixed");
+    expect(displayRawGroupLabel(beta, "Ladies 2 · Doubles", 2)).toBe("Ladies");
   });
-  it("leaves un-renamed categories unchanged", () => {
-    expect(displayRawGroupLabel(beta, "Mens · Doubles", 1)).toBe("Mens · Doubles");
+  it("uses the Structure key for un-renamed categories and leaves legacy labels unchanged", () => {
+    expect(displayRawGroupLabel(beta, "Mens · Doubles", 1)).toBe("Mens");
     expect(displayRawGroupLabel(null, "Mixed 2 · Doubles", 3)).toBe("Mixed 2 · Doubles");
   });
 });

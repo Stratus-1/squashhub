@@ -9,6 +9,7 @@
  * other leagues are untouched. Same rules as the Players list pull-out — one
  * shared code path in `src/lib/tournaments/withdraw.ts`.
  */
+import { shownGroupLabel } from "@/lib/tournament-formats/group-labels";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -109,7 +110,7 @@ export function WithdrawPlayerButton({ champs }: Props) {
     ).sort((a, b) => a - b);
 
   const leagueLabel = (gn: number) =>
-    String((champ as any)?.group_labels?.[String(gn)] || "").trim() || `League ${gn}`;
+    String(shownGroupLabel(champ, gn) || "").trim() || `League ${gn}`;
 
   // Only players who actually entered — invitation rows ("invited") cover the
   // whole invite list and cancelled rows are out already.

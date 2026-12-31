@@ -1,3 +1,4 @@
+import { loadClubLeagueCaptainIds } from "../../../supabase/functions/_shared/league-captains";
 import { computeJoinFee } from "@/lib/fee-proration";
 import { memberBalanceTotals } from "@/lib/finance/member-balance-totals";
 import { FeeAgeCheckPanel } from "./FeeAgeCheckPanel";
@@ -24,7 +25,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { UserPlus, Upload, Download, Search, Edit2, Trash2, CheckCircle2, XCircle, ShieldCheck, ShieldOff, Eye, Users } from "lucide-react";
+import { UserPlus, Upload, Download, Search, Edit2, Trash2, CheckCircle2, XCircle, ShieldCheck, ShieldOff, Eye, Users, Crown } from "lucide-react";
 import { FamiliesDialog } from "./FamiliesDialog";
 import { useNavigate } from "react-router-dom";
 import { useMemberContext } from "@/contexts/MemberContext";
@@ -239,13 +240,14 @@ function useJuniorPlayerIds(clubId?: string) {
   return new Set<string>(((data || []) as any[]).filter((r) => r.junior_player).map((r) => r.member_id));
 }
 
-function MemberCard({ member: m, fees, payableFees, glBilled, glPaid, delegateTitle, teamLine, affiliations, onEdit, onDelete, onToggleAdmin, onAssignNumber, numberLabel, onChangeStatus, onAffiliate, onCompetitionStatus, onResolveDuplicate, onOpenStatement, isSuperAdmin }: {
+function MemberCard({ member: m, fees, payableFees, glBilled, glPaid, delegateTitle, leagueCaptain, teamLine, affiliations, onEdit, onDelete, onToggleAdmin, onAssignNumber, numberLabel, onChangeStatus, onAffiliate, onCompetitionStatus, onResolveDuplicate, onOpenStatement, isSuperAdmin }: {
   member: ClubMember;
   fees: ExpectedFee[];
   payableFees: ExpectedFee[];
   glBilled?: number;
   glPaid?: number;
   delegateTitle?: string | null;
+  leagueCaptain?: boolean;
   teamLine?: string | null;
   affiliations: AffiliationBadgeInfo[];
   onEdit: () => void;
@@ -284,6 +286,7 @@ function MemberCard({ member: m, fees, payableFees, glBilled, glPaid, delegateTi
       {/* Row 1: Name, status, role, actions — single compact line */}
       <div className="flex items-center gap-1.5">
         <span className={`font-medium text-[12px] truncate min-w-0 ${status === "resigned" ? "line-through" : ""}`}>{displayName}</span>
+        {leagueCaptain && <span title="League captain" aria-label="League captain" className="shrink-0 text-amber-600 dark:text-amber-400"><Crown aria-hidden="true" className="h-3.5 w-3.5" /></span>}
         {m.fee_category?.name && (
           <span className="text-[10px] text-muted-foreground truncate flex-1 min-w-0">– {m.fee_category.name}</span>
         )}
@@ -480,6 +483,12 @@ export function MembersTab({ clubId }: { clubId: string }) {
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "suspended" | "resigned">("all");
   // Reminder filter: members whose age can't be worked out (no ID digits saved).
   const [missingIdOnly, setMissingIdOnly] = useState(false);
+  const [captainsOnly, setCaptainsOnly] = useState(false);
+  const { data: leagueCaptainIds = new Set<string>(), isError: captainsError } = useQuery({
+    queryKey: ["club-league-captains", clubId],
+    queryFn: () => loadClubLeagueCaptainIds(supabase, clubId),
+    enabled: !!clubId,
+  });
   // Reminder filter: current members with no fee category, who are skipped by invoices and age checks.
   const [noCategoryOnly, setNoCategoryOnly] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
@@ -743,6 +752,7 @@ export function MembersTab({ clubId }: { clubId: string }) {
     if (statusFilter === "all" ? status === "resigned" : status !== statusFilter) return false;
     if (missingIdOnly && getAgeFromSaId(m.id_number || "") != null) return false;
     if (noCategoryOnly && m.fee_category_id) return false;
+    if (captainsOnly && !leagueCaptainIds.has(m.id)) return false;
     // Club record is the source of truth; also match the login profile.
     const hay = [m.name, m.profiles?.name, m.email, m.profiles?.email, m.phone, m.profiles?.phone, m.club_member_number]
       .filter(Boolean).join(" ").toLowerCase();
@@ -1133,6 +1143,10 @@ export function MembersTab({ clubId }: { clubId: string }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-1">
+        <Button size="sm" variant={captainsOnly ? "default" : "outline"} aria-pressed={captainsOnly} onClick={() => setCaptainsOnly(v => !v)}>
+          <Crown className="h-3.5 w-3.5 mr-1" aria-hidden="true" />Club league captains
+        </Button>
+        {captainsError && <span role="alert" className="text-xs text-destructive">Could not load league captains. Please reload to try again.</span>}
         {([
           { key: "all", label: `All current (${statusCounts.active + statusCounts.suspended})`, cls: "" },
           { key: "active", label: `Active (${statusCounts.active})`, cls: "border-emerald-500/50 text-emerald-700 dark:text-emerald-400" },
@@ -1213,6 +1227,7 @@ export function MembersTab({ clubId }: { clubId: string }) {
                     glPaid={glByMember.get(m.id)?.paid}
                     teamLine={teamLines.get(m.id)}
                     delegateTitle={getDelegateTitle(m.id)}
+                    leagueCaptain={leagueCaptainIds.has(m.id)}
                     affiliations={affiliationsByMember.get(m.id) || []}
                     onEdit={() => setEditMember(m)}
                     onOpenStatement={() => setStatementMember(m)}

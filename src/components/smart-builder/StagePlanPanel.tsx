@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { StructureRoundsInput } from "./StructureRoundsInput";
 import { ChevronDown, ChevronRight, Plus, Trash2, Loader2 } from "lucide-react";
 import {
   STAGE_KINDS, stageKindLabel, resolveStagePlan, setCategoryStagePlan, setStartingDefault, deriveStageStatus,
@@ -107,7 +108,7 @@ export function StagePlanPanel<A extends PlanAnswers>({ answers, onSave, units, 
             <option value="">Not set</option>
             {STAGE_KINDS.filter((k) => k.kind !== "cross_league").map((k) => <option key={k.kind} value={k.kind}>{k.label}</option>)}
           </select>
-          {defKind === "swiss" && <><span>Rounds</span><Input aria-label="Starting rounds" type="number" min={1} max={15} className="h-9 w-20" value={defRounds ?? ""} onChange={(e) => setDraft((d) => setStartingDefault(d, "swiss", Number(e.target.value) || null))} /></>}
+          {defKind === "swiss" && <><span>Rounds</span><StructureRoundsInput label="Starting rounds" min={1} max={15} className="h-9 w-20" value={defRounds} onChange={(v) => setDraft((d) => setStartingDefault(d, "swiss", v))} /></>}
           {defKind === "swiss" && recommendSwissRounds(totalEntrants) && <span className="text-xs text-muted-foreground">Suggested for {totalEntrants} entrants: {recommendSwissRounds(totalEntrants)} (advice only)</span>}
         </div>
       </section>
@@ -155,7 +156,7 @@ export function StagePlanPanel<A extends PlanAnswers>({ answers, onSave, units, 
                   <option value="">Undecided</option>
                   {STAGE_KINDS.map((k) => <option key={k.kind} value={k.kind}>{k.label}</option>)}
                 </select>
-                {s.kind === "swiss" && <><span>Rounds</span><Input aria-label={`Stage ${i + 1} rounds`} type="number" min={1} max={15} disabled={drawn} className="h-8 w-16" value={s.rounds ?? ""} onChange={(e) => upd(i, { rounds: Number(e.target.value) || null })} /></>}
+                {s.kind === "swiss" && <><span>Rounds</span><StructureRoundsInput label={`Stage ${i + 1} rounds`} min={1} max={15} disabled={drawn} className="h-8 w-16" value={s.rounds ?? null} onChange={(v) => upd(i, { rounds: v })} /></>}
                 {s.kind === "swiss" && drawn && !locked && <><span>End after round</span><Input aria-label={`Stage ${i + 1} end after round`} type="number" min={1} className="h-8 w-16" value={s.endAfterRound ?? ""} placeholder={String(s.rounds ?? "")} onChange={(e) => upd(i, { endAfterRound: Number(e.target.value) || null })} /></>}
                 {s.kind === "pools" && <><span>Pools</span><Input aria-label={`Stage ${i + 1} pools`} type="number" min={1} disabled={drawn} className="h-8 w-16" value={s.pools ?? ""} onChange={(e) => upd(i, { pools: Number(e.target.value) || null })} /></>}
                 <Badge variant={st.state === "active" ? "default" : "outline"}>{st.state === "active" ? `Active · R${st.currentRound}` : st.state === "completed" ? "Completed" : "Planned"}</Badge>

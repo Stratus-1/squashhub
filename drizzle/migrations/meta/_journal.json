@@ -5804,6 +5804,76 @@
       "when": 1798613594825,
       "tag": "0828_club_theme",
       "breakpoints": true
+    },
+    {
+      "idx": 829,
+      "version": "7",
+      "when": 1798625025091,
+      "tag": "0829_challenge_counter_accept_head_to_head",
+      "breakpoints": true
+    },
+    {
+      "idx": 830,
+      "version": "7",
+      "when": 1798625879692,
+      "tag": "0830_challenge_acceptance_books_court",
+      "breakpoints": true
+    },
+    {
+      "idx": 831,
+      "version": "7",
+      "when": 1798628963101,
+      "tag": "0831_free_play_by_tournament_block_lights",
+      "breakpoints": true
+    },
+    {
+      "idx": 832,
+      "version": "7",
+      "when": 1798645698445,
+      "tag": "0832_add_bank_reconciliation_and_contra_reallocate",
+      "breakpoints": true
+    },
+    {
+      "idx": 833,
+      "version": "7",
+      "when": 1798646017609,
+      "tag": "0833_fix_bank_contra_reallocate_uuid_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 834,
+      "version": "7",
+      "when": 1798646045193,
+      "tag": "0834_allow_reclassify_action_in_ledger_audit_log",
+      "breakpoints": true
+    },
+    {
+      "idx": 835,
+      "version": "7",
+      "when": 1798646735477,
+      "tag": "0835_court_qr_once_off_credit_grace",
+      "breakpoints": true
+    },
+    {
+      "idx": 836,
+      "version": "7",
+      "when": 1798646862637,
+      "tag": "0836_fix_court_qr_grace_gate_alias",
+      "breakpoints": true
+    },
+    {
+      "idx": 837,
+      "version": "7",
+      "when": 1798667925007,
+      "tag": "0837_structure_category_names_exact",
+      "breakpoints": true
+    },
+    {
+      "idx": 838,
+      "version": "7",
+      "when": 1798668998793,
+      "tag": "0838_structure_swiss_rounds_atomic",
+      "breakpoints": true
     }
   ]
 }

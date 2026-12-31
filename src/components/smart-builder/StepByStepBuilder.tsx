@@ -1,6 +1,10 @@
 import { canonicalJson, setupChangedElsewhere, STALE_SETUP_MESSAGE } from "@/lib/smart-builder/stale-setup";
+import { refreshedStages, removeCourtBlockFromStages, mainRoundGroupKey, nextMainRoundName } from "@/lib/smart-builder/schedule-refresh";
+import { PlayByCourtBlocks, type PlayByBlock } from "./PlayByCourtBlocks";
+import { courtSlots } from "@/lib/bookings/court-slots";
+import { bookableSlots, bookPlanSlots, loadPlanBookings, retirePlanReservations, slotsForPlayerBlock } from "@/lib/smart-builder/stage-bookings";
 import type { SquadRow } from "@/lib/juniors/squads";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { loadPlayerNames } from "@/lib/smart-builder/player-names";
 import { reconcileFixedStages, scheduleTimedRounds } from "@/lib/tournaments/formal-stage-schedule";
@@ -27,30 +31,32 @@ import { assertTournamentPairingWritable, isFrozenUitsigTournament } from "@/lib
  * the structure picks (e.g. planned play-offs) appear lost. Games/bookings untouched.
  */
 async function persistStructureAnswers(tid: string | null | undefined, answers: any, nameOnly = false, baseline?: { current: string | null }) {
-  if (!tid || !answers) return;
+  if (!tid || !answers) return true;
   try {
     assertTournamentPairingWritable(tid);
     const cur = await loadLifecycle(tid);
-    if (!cur) return;
+    if (!cur) return false;
     if (baseline && setupChangedElsewhere(cur.answers, baseline.current)) throw new Error(STALE_SETUP_MESSAGE);
     const plan = drawPlanOf(answers);
     await saveLifecycle(tid, { ...cur, answers, format_plan: nameOnly ? cur.format_plan : plan });
     if (baseline) baseline.current = canonicalJson(answers);
-    if (nameOnly) return;
+    if (nameOnly) return true;
     const added = await attachTimelinePlayoffs(tid, plan);
     const n = await createPlannedPlayoffFixtures(tid, plan);
     if (added || n) toast.success(`Planned play-offs added to the running tournament${n ? ` — ${n} play-off fixtures created (players to be decided)` : ""}.`);
+    return true;
   } catch (e: any) {
     toast.error(`Structure kept on this device, but couldn't be saved to the tournament: ${e?.message ?? "unknown error"}`);
+    return false;
   }
 }
 
 async function pushStructureRoundsLive(clubId: string, tid: string | null | undefined, answers: any) {
-  if (!tid || !answers) return;
-  if (isFrozenUitsigTournament(tid)) return;
+  if (!tid || !answers) return true;
+  if (isFrozenUitsigTournament(tid)) return false;
   try {
     const { data: t } = await fromExt("tournaments").select("builder_spec, builder_architecture, swiss_rounds").eq("id", tid).eq("club_id", clubId).maybeSingle();
-    if (!t?.builder_spec || t.builder_architecture !== "structured") return;
+    if (!t?.builder_spec || t.builder_architecture !== "structured") return true;
     const { data: ms } = await fromExt("club_champs_matches").select("group_number, round_number").eq("champ_id", tid);
     const created: Record<number, number> = {};
     (ms ?? []).forEach((m: any) => { const g = Number(m.group_number); created[g] = Math.max(created[g] ?? 0, Number(m.round_number) || 0); });
@@ -58,13 +64,23 @@ async function pushStructureRoundsLive(clubId: string, tid: string | null | unde
     const source = answers;
     const r = syncSwissRoundsToSpec(t.builder_spec, source, created);
     r.blocked.forEach((msg) => toast.error(msg));
-    if (r.blocked.length) return;
-    if (r.spec === t.builder_spec) return;
-    // The available structured_commit is append-only and refuses existing stage changes.
-    // Separate REST updates are not atomic: do not partially apply spec/config/round mirrors.
-    toast.warning("Structure draft saved only. Applying changes to the running tournament requires a reviewed, all-or-nothing settings update; existing games are unchanged.");
+    if (r.blocked.length) return false;
+    // Only round counts are applied here; RR-finish changes still need separate live-stage review.
+    const roundCounts: Record<string, number> = {};
+    for (const d of r.spec.divisions ?? []) {
+      const stage = (d.stages ?? []).find((st: any) => st.kind === "swiss" && Number(st.order ?? 0) === 0);
+      if (stage?.swissRounds) roundCounts[String(d.groupNumber)] = Number(stage.swissRounds);
+    }
+    const { error } = await (supabase as any).rpc("sync_structure_swiss_rounds", {
+      p_tid: tid, p_expected_answers: answers, p_rounds: roundCounts,
+    });
+    if (error) throw error;
+    if (r.spec.divisions.some((d: any, i: number) => JSON.stringify(d.stages?.map((s: any) => s.rrFinish)) !== JSON.stringify(t.builder_spec.divisions[i]?.stages?.map((s: any) => s.rrFinish)))) toast.warning("Round-robin finish changes remain a draft and require a reviewed live-stage update.");
+    if (r.changes.length) toast.success("Swiss round counts saved. Progression & Log now follows Structure; existing games are unchanged.");
+    return true;
   } catch (e: any) {
     toast.error(`Structure saved, but the running tournament wasn't updated: ${e?.message ?? "unknown error"}`);
+    return false;
   }
 }
 import { milestoneFor, configuredPathText } from "@/lib/tournaments/paced-knockout";
@@ -366,7 +382,7 @@ const PAIRING_LABEL: Record<PlayoffPairing, string> = {
 /** Pairing wording for a specific stage, so a Quarterfinal never shows Semifinal pairings. */
 const stagePairingLabel = (p: PlayoffPairing, stageName: string) => p === "crossover" ? crossoverLabel(stageName) : p === "same_position" ? samePositionLabel(stageName) : PAIRING_LABEL[p];
 type StageDay = { date: string; from: string; to: string; courtIds: string[] };
-type ClubStage = { id: string; unit: string; name: string; mode: StageMode; deadline: string; date: string; from: string; to: string; courtIds: string[]; /** Further playing days for this round; day 1 is date/from/to/courtIds. */ extraDays?: StageDay[]; phase?: StagePhase; pairing?: PlayoffPairing; /** Playoffs: start automatically when the previous stage is complete, or wait for organiser confirmation. */ start?: "auto" | "confirm" };
+type ClubStage = { id: string; roundGroupId?: string; unit: string; name: string; mode: StageMode; deadline: string; date: string; from: string; to: string; courtIds: string[]; courtBlocks?: PlayByBlock[]; courtBlockMinutes?: number; /** Further playing days for this round; day 1 is date/from/to/courtIds. */ extraDays?: StageDay[]; phase?: StagePhase; pairing?: PlayoffPairing; /** Playoffs: start automatically when the previous stage is complete, or wait for organiser confirmation. */ start?: "auto" | "confirm" };
 const newStage = (name: string, mode: StageMode, unit = "", phase: StagePhase = "main"): ClubStage => ({ id: Math.random().toString(36).slice(2), unit, name, mode, deadline: "", date: "", from: "", to: "", courtIds: [], phase, ...(phase === "playoff" ? { pairing: "later" as PlayoffPairing } : {}) });
 /** Playoff stages are fixed standard rounds — organisers pick, never type arbitrary names. */
 const PLAYOFF_STAGE_NAMES = ["Quarterfinal", "Semifinal", "Final"] as const;
@@ -418,13 +434,22 @@ const dayParts = (d: string) => {
 export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, tournamentId }: { clubId: string; clubName?: string; onCompleted?: (tournamentId: string) => void; initialStep?: StepKey;
   /** Editing an existing tournament's setup. Absent = a NEW tournament (the club's unfinished draft only, never an existing tournament). */
   tournamentId?: string }) {
+  const queryClient = useQueryClient();
+  const saveStructure = async (next: StepAnswers) => {
+    const tid = tournamentId ?? next.createdTournamentId;
+    const nameOnly = categoryLabelOnlyChange(a, next);
+    setA(next);
+    if (!await persistStructureAnswers(tid, next, nameOnly, serverBaselineRef)) return;
+    await pushStructureRoundsLive(clubId, tid, next);
+    if (tid) await queryClient.invalidateQueries({ predicate: (q) => q.queryKey.includes(tid) });
+  };
   const [key, setKey] = useState(() => { migrateLegacy(clubId); return tournamentId ? tournamentKey(tournamentId) : draftKey(clubId); });
   const normalise = (saved: Partial<StepAnswers> & { fee?: Partial<FeeCfg> & { doublesPay?: string } }): StepAnswers => {
       const legacy = saved.fee?.doublesPay;
       const doublesEntry = saved.doublesEntry !== undefined ? saved.doublesEntry : legacy === "later" || !legacy ? null : legacy !== "separate";
       const doublesCover = saved.fee?.doublesCover !== undefined ? saved.fee.doublesCover : legacy === "later" || !legacy ? null : legacy === "one_pays";
       const { doublesPay: _oldRule, ...savedFee } = saved.fee ?? {};
-      return { ...EMPTY, ...saved, scoringOverrides: saved.scoringOverrides ?? {}, playoff: { ...DEFAULT_PLAYOFF, ...saved.playoff }, playoffOverrides: saved.playoffOverrides ?? {}, format: { ...DEFAULT_FORMAT, ...saved.format }, formatOverrides: saved.formatOverrides ?? {}, doublesEntry, fee: { ...DEFAULT_FEE, ...savedFee, doublesCover } } as StepAnswers;
+      return { ...EMPTY, ...saved, stages: refreshedStages(saved.stages ?? []), scoringOverrides: saved.scoringOverrides ?? {}, playoff: { ...DEFAULT_PLAYOFF, ...saved.playoff }, playoffOverrides: saved.playoffOverrides ?? {}, format: { ...DEFAULT_FORMAT, ...saved.format }, formatOverrides: saved.formatOverrides ?? {}, doublesEntry, fee: { ...DEFAULT_FEE, ...savedFee, doublesCover } } as StepAnswers;
   };
   /** True when this device already holds the plan for the tournament being edited. */
   const [hasLocalPlan] = useState(() => {
@@ -447,6 +472,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
   const serverBaselineRef = useRef<string | null>(null);
   /** Weeks between the previous main round and the next one added (copy-forward). */
   const [nextRoundGapWeeks, setNextRoundGapWeeks] = useState("1");
+  const [newRoundScope, setNewRoundScope] = useState("previous");
   useEffect(() => {
     if (!tournamentId) return;
     let live = true;
@@ -508,6 +534,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
       .then(({ data }: any) => setSlotCfg({ step: Number(data?.booking_slot_minutes) || 30, open: data?.booking_open_time ?? null, last: data?.booking_last_slot_time ?? null }));
   }, [clubId]);
   const slotStarts = useMemo(() => buildSlots(15, slotCfg.open ? `${slotCfg.open}`.slice(0, 3) + "00" : null, slotCfg.last), [slotCfg]);
+  const normalCourtSlots = useMemo(() => courtSlots({ booking_slot_minutes: slotCfg.step, booking_open_time: slotCfg.open, booking_last_slot_time: slotCfg.last }), [slotCfg]);
   /** Tournament time windows use 15-minute steps from the opening hour; valid end times: every slot start after the first, plus one step past the last slot. */
   const slotEnds = useMemo(() => {
     const ends = slotStarts.slice(1);
@@ -549,6 +576,8 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
   const [pairDraft, setPairDraft] = useState<Record<string, string[]>>({});
   /** Stages & scheduling: which stage cards the organiser has expanded/collapsed (view-only). */
   const [stageOpen, setStageOpen] = useState<Record<string, boolean>>({});
+  /** Stages & scheduling presentation only: phone tabs; both columns remain visible on wide screens. */
+  const [scheduleSection, setScheduleSection] = useState<"settings" | "results">("settings");
   /** Category board shown across the whole screen (device-local view choice, not saved). */
   const [boardFull, setBoardFull] = useState(false);
   // Presentation state only: never included in answers or persisted tournament setup.
@@ -821,6 +850,43 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
   /** Last answers written to the tournament by an explicit save; drives the unsaved-changes indicator. */
   const [savedAnswersJson, setSavedAnswersJson] = useState<string | null>(null);
   const setupUnsaved = !!a.createdTournamentId && savedAnswersJson !== null && savedAnswersJson !== answersJson;
+  const [blockRevision, setBlockRevision] = useState(0);
+  const bookOneBlock = async (stageId: string, index: number) => {
+    if (!a.createdTournamentId || !a.planId || setupUnsaved) throw new Error("Save setup before booking this block.");
+    const cur = await loadLifecycle(a.createdTournamentId);
+    if (!cur || setupChangedElsewhere(cur.answers, serverBaselineRef.current)) throw new Error(STALE_SETUP_MESSAGE);
+    const stage = stages.find((s) => s.id === stageId), block = stage?.courtBlocks?.[index];
+    if (!block) throw new Error("This block is no longer available.");
+    const all = bookableSlots(a.planId, stages);
+    const result = await bookPlanSlots(clubId, a.planId, a.name?.trim() || "Club Championships", slotsForPlayerBlock(all, block), all);
+    setBlockRevision((v) => v + 1);
+    if (result.conflicts.length && !result.booked) return `Nothing was booked: ${result.conflicts.map((c) => c.reason).join("; ")}`;
+    return `Booked ${result.booked} court slots for this block.${result.conflicts.length ? ` ${result.conflicts.length} slots could not be booked: ${result.conflicts.map((c) => c.reason).join("; ")}` : ""}`;
+  };
+  const removeOneBlock = async (stageId: string, index: number) => {
+    const localStage = stages.find((s) => s.id === stageId);
+    const block = localStage?.courtBlocks?.[index];
+    if (!block) return;
+    if (a.createdTournamentId) {
+      const cur = await loadLifecycle(a.createdTournamentId);
+      if (!cur || setupChangedElsewhere(cur.answers, serverBaselineRef.current)) throw new Error(STALE_SETUP_MESSAGE);
+      const saved = cur.answers as any;
+      // Index remains stable while editing this row; remove its saved window even
+      // if its local time/courts have just been changed and not yet saved.
+      const next = { ...saved, stages: removeCourtBlockFromStages(saved.stages ?? [], stageId, index) };
+      await saveLifecycle(a.createdTournamentId, { ...cur, answers: next });
+      serverBaselineRef.current = canonicalJson(next);
+      // Release every unused reservation of this plan that the saved schedule no longer
+      // holds, whatever interval or window it was booked with: nothing stale may remain.
+      if (saved.planId) await retirePlanReservations(clubId, saved.planId, bookableSlots(saved.planId, refreshedStages(next.stages ?? [])));
+    }
+    // The removal is saved. Keep "unsaved" true only for edits that were already pending.
+    const wasUnsaved = setupUnsaved;
+    const nextLocal = { ...a, stages: removeCourtBlockFromStages(refreshedStages(a.stages ?? []), stageId, index) };
+    setA(nextLocal);
+    if (!wasUnsaved && a.createdTournamentId) setSavedAnswersJson(JSON.stringify(nextLocal));
+    setBlockRevision((v) => v + 1);
+  };
   useEffect(() => { if (savedAnswersJson === null && serverReady && a.createdTournamentId) setSavedAnswersJson(answersJson); }, [serverReady, a.createdTournamentId]); // eslint-disable-line react-hooks/exhaustive-deps
   /**
    * The ONE explicit save pipeline used by every save button (Stages & Scheduling, footer, Summary):
@@ -845,6 +911,8 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
       const snapshot = answersJson;
       await saveLifecycle(tid, { ...cur, answers: JSON.parse(snapshot), format_plan: JSON.parse(drawPlanJson), ...(partnerPayAnswer === undefined ? {} : { partner_pay: partnerPayAnswer }) });
       serverBaselineRef.current = canonicalJson(JSON.parse(snapshot));
+      if (!await pushStructureRoundsLive(clubId, tid, JSON.parse(snapshot))) return;
+      await queryClient.invalidateQueries({ predicate: (q) => q.queryKey.includes(tid) });
       const { attached, made } = await updateTournamentFixtures(tid, JSON.parse(drawPlanJson));
       setSavedAnswersJson(snapshot);
       toast.success(attached || made ? `Setup saved and fixtures updated${made ? ` — ${made} play-off fixtures created` : ""}. Existing games, results and bookings unchanged.` : "Setup saved. Fixtures already up to date; existing games and court bookings unchanged.");
@@ -1098,8 +1166,25 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
   const isChamps = a.kind === "period";
   const seedFor = (k: string): SeedMethod | null => a.seedingOverrides?.[k] ?? a.seedingOverrides?.[k.split("::")[0]] ?? a.seeding;
   const seedExceptions = units.filter((u) => seedFor(u.key) !== a.seeding);
-  const stages = a.stages ?? [];
-  const setStages = (s: ClubStage[]) => setA({ ...a, stages: s });
+  const stages = useMemo(() => refreshedStages(a.stages ?? []), [a.stages]);
+  /** Live reservations of this plan, read from Court Bookings: a block is "booked" only when its rows exist. */
+  const planSlots = useMemo(() => (a.planId ? bookableSlots(a.planId, stages) : []), [a.planId, stages]);
+  const planSlotSig = planSlots.filter((x) => x.playerBlock).map((x) => x.externalId).join(",");
+  const [bookingRevision, setBookingRevision] = useState(0);
+  const [reservedKeys, setReservedKeys] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    if (!a.planId || !a.createdTournamentId || !planSlotSig) { setReservedKeys(null); return; }
+    let live = true;
+    loadPlanBookings(clubId, a.planId).then((rows: any[]) => { if (live) setReservedKeys(new Set(rows.map((r) => `${r.external_id}|${r.date}|${r.start_time}|${r.end_time}`))); })
+      .catch(() => { if (live) setReservedKeys(null); });
+    return () => { live = false; };
+  }, [clubId, a.planId, a.createdTournamentId, planSlotSig, blockRevision, bookingRevision]);
+  const blockStatus = (block: PlayByBlock) => {
+    if (!reservedKeys) return null;
+    const mine = slotsForPlayerBlock(planSlots, block);
+    return { total: mine.length, booked: mine.filter((x) => reservedKeys.has(`${x.externalId}|${x.date}|${x.start}|${x.end}`)).length };
+  };
+  const setStages = (s: ClubStage[]) => setA({ ...a, stages: refreshedStages(s) });
   /** Play-offs ticked per category on the structure page are the source of truth for play-off stages here. */
   const structurePlayoffs = useMemo(() => plannedPlayoffsByUnit(a.originalStructure as Record<string, any> | undefined), [a.originalStructure]);
   /** Play-offs ticked anywhere on the structure page: that category cannot be left on "Decide later". */
@@ -1136,8 +1221,8 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
     const raw = a.originalStructure as Record<string, any> | undefined, keys: string[] = raw?._unit_keys ?? [];
     return keys.filter((_, i) => raw?.league_playoff_bottom_half?.[String(i + 1)]);
   }, [a.originalStructure]);
-  /** Main-round copies sharing a name form one round shown as a single card; edits apply to every copy. */
-  const groupOf = (s: ClubStage) => (s.phase ?? "main") === "main" && s.name ? stages.filter((x) => (x.phase ?? "main") === "main" && x.name === s.name) : [s];
+  /** New independent category rounds never share edits just because their names match. */
+  const groupOf = (s: ClubStage) => stages.filter((x) => mainRoundGroupKey(x) === mainRoundGroupKey(s));
   const updStage = (id: string, p: Partial<ClubStage>) => {
     const s = stages.find((x) => x.id === id); if (!s) return;
     const ids = new Set(("unit" in p ? [s] : groupOf(s)).map((x) => x.id));
@@ -1164,7 +1249,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
   const mainStages = stages.filter((s) => (s.phase ?? "main") === "main");
   const playoffStages = stages.filter((s) => s.phase === "playoff");
   const mainRounds: ClubStage[][] = (() => { const out: ClubStage[][] = []; const by = new Map<string, ClubStage[]>();
-    for (const s of mainStages) { const k = s.name ? `n:${s.name}` : `i:${s.id}`; const g = by.get(k); if (g) g.push(s); else { const ng = [s]; by.set(k, ng); out.push(ng); } } return out; })();
+    for (const s of mainStages) { const k = mainRoundGroupKey(s); const g = by.get(k); if (g) g.push(s); else { const ng = [s]; by.set(k, ng); out.push(ng); } } return out; })();
   const suggestStages = () => {
     const main = [newStage("Round 1", "play_by", "", "main"), newStage("Round 2", "play_by", "", "main")];
     const startOf = (k: string): PlayoffStart => { const n = Number(a.unitEntries?.[k]) || 0; return n >= 8 ? "qf" : n >= 4 ? "sf" : n >= 2 ? "final" : "later"; };
@@ -1187,6 +1272,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
   const renderMainRounds = () => (
               <div className="space-y-3">
                 <div className="text-sm font-semibold">Main rounds</div>
+                <p className="text-xs text-muted-foreground">Choose the category before adding a round. Categories can have different round numbers and deadlines; matching names do not link separate rounds. Court blocks are still shared.</p>
                 {roundCounts.length > 0 && (
                   <table className="text-xs" data-testid="round-count-check">
                     <thead><tr className="text-left text-muted-foreground"><th className="pr-3">Category</th><th className="pr-3">Structure needs</th><th className="pr-3">Rounds created</th><th className="pr-3">With a date</th><th /></tr></thead>
@@ -1200,21 +1286,33 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                 {mainStages.length === 0 && <p className="text-xs text-muted-foreground">No main rounds yet.</p>}
                 {mainRounds.map((g, i) => renderStage(g[0], i))}
                 {(() => {
-                  const prevGroup = mainRounds[mainRounds.length - 1] ?? []; const prev = prevGroup[0];
+                  const lastGroup = mainRounds[mainRounds.length - 1] ?? [];
+                  const scope = newRoundScope === "previous" ? lastGroup.map(s => s.unit) : [newRoundScope === "all" ? "" : newRoundScope];
+                  const selectedUnits = scope.length ? scope : [""];
+                  const prevGroup = [...mainRounds].reverse().find(g => /^Round\s+\d+$/i.test(g[0].name) && g.length === selectedUnits.length && g.every(s => selectedUnits.includes(s.unit))) ?? [];
+                  const prev = prevGroup[0];
                   const canCopy = !!prev && (!!prev.date || !!prev.deadline || prev.mode === "later");
                   const shift = (d: string, w: number) => { if (!d) return d; const x = new Date(`${d}T12:00:00`); x.setDate(x.getDate() + w * 7); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
                   const add = () => {
-                    let n = mainRounds.length + 1; while (mainStages.some((x) => x.name === `Round ${n}`)) n++;
-                    const name = `Round ${n}`;
-                    if (!canCopy || !prev) { const ns = newStage(name, "play_by", "", "main"); setStageOpen((o) => ({ ...o, [ns.id]: true })); setStages([...stages, ns]); return; }
+                    const name = nextMainRoundName(mainStages, selectedUnits);
+                    const roundGroupId = crypto.randomUUID();
+                    if (!canCopy || !prev) { const ns = { ...newStage(name, "play_by", selectedUnits[0], "main"), roundGroupId }; setStageOpen((o) => ({ ...o, [ns.id]: true })); setStages([...stages, ns]); return; }
                     const w = Math.max(0, Math.min(52, Number(nextRoundGapWeeks) || 1));
-                    const copies: ClubStage[] = prevGroup.map((p) => ({ ...p, id: Math.random().toString(36).slice(2), name, deadline: shift(p.deadline, w), date: shift(p.date, w), courtIds: uniqueCourtIdStrings(p.courtIds),
-                      extraDays: p.extraDays?.map((d) => ({ ...d, date: shift(d.date, w), courtIds: uniqueCourtIdStrings(d.courtIds) })) }));
+                    const copies: ClubStage[] = prevGroup.map((p) => ({ ...p, id: Math.random().toString(36).slice(2), roundGroupId, name, deadline: shift(p.deadline, w), date: shift(p.date, w), courtIds: uniqueCourtIdStrings(p.courtIds),
+                      extraDays: p.extraDays?.map((d) => ({ ...d, date: shift(d.date, w), courtIds: uniqueCourtIdStrings(d.courtIds) })),
+                      courtBlocks: p.courtBlocks?.map((d) => ({ ...d, date: shift(d.date, w), courtIds: uniqueCourtIdStrings(d.courtIds) })) }));
                     setStageOpen((o) => ({ ...o, [copies[0].id]: true }));
                     setStages([...stages, ...copies]);
                   };
                   return (
                     <div className="flex flex-wrap items-center gap-2">
+                      <label className="flex items-center gap-2 text-xs">New round for
+                        <select aria-label="New round for" className="h-9 max-w-[240px] rounded-md border border-input bg-background px-2 text-sm" value={newRoundScope} onChange={e => setNewRoundScope(e.target.value)}>
+                          <option value="previous">{lastGroup.length ? `Same categories as ${lastGroup[0].name}` : "All categories"}</option>
+                          <option value="all">All categories</option>
+                          {units.map(u => <option key={u.key} value={u.key}>{u.base}</option>)}
+                        </select>
+                      </label>
                       <Button variant="outline" size="sm" onClick={add}><Plus className="mr-1 h-4 w-4" />Add main round</Button>
                       {canCopy && prev && (
                         <label className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -1318,6 +1416,12 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
         {(["play_by", "scheduled", "later"] as const).map((m) => <Button key={m} type="button" size="sm" variant={s.mode === m ? "default" : "outline"} aria-pressed={s.mode === m} onClick={() => updStage(s.id, { mode: m })}>{m === "play_by" ? "Play by a date" : m === "scheduled" ? "Play on scheduled date/time" : "Decide later"}</Button>)}
       </div>
       {s.mode === "play_by" && <div className="max-w-[220px] space-y-1"><Label>Deadline</Label><Input type="date" aria-label="Play-by deadline" value={s.deadline} onChange={(e) => updStage(s.id, { deadline: e.target.value })} /></div>}
+      {s.mode === "play_by" && !usesGoBook && <PlayByCourtBlocks blocks={s.courtBlocks} deadline={s.deadline} courts={clubCourts} minutes={s.courtBlockMinutes ?? slotCfg.step} normalMinutes={slotCfg.step} normalSlots={normalCourtSlots}
+        onBook={(i) => bookOneBlock(s.id, i)} onRemove={(i) => removeOneBlock(s.id, i)} bookingDisabled={!a.createdTournamentId || setupUnsaved || savingDraft || !serverReady}
+        bookingDisabledReason={!a.createdTournamentId ? "Complete the setup first; then these courts can be booked." : setupUnsaved ? "You have unsaved changes. Press Save & update fixtures, then Book now." : savingDraft ? "Saving…" : !serverReady ? "Loading the saved setup…" : undefined}
+        status={(s.courtBlocks ?? []).map(blockStatus)}
+        onMinutesChange={(courtBlockMinutes) => updStage(s.id, { courtBlockMinutes })}
+        onChange={(courtBlocks) => updStage(s.id, { courtBlocks, courtBlockMinutes: s.courtBlockMinutes ?? slotCfg.step })} />}
       {s.mode === "scheduled" && <div className="space-y-2">
         <div className="flex flex-wrap items-end gap-2">
           <div className="space-y-1"><Label>Date</Label><Input type="date" aria-label="Scheduled date" value={s.date} onChange={(e) => updStage(s.id, { date: e.target.value })} /></div>
@@ -1499,7 +1603,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
       <p className="text-xs text-muted-foreground">Your chosen structure is not changed unless you click "Use recommendation".</p>
       <div className="rounded-md border border-border bg-background/40 p-2 text-xs" data-testid="field-breakdown">
         <div className="mb-1 font-medium">Every group — expected vs picked</div>
-        {units.map((u) => <div key={u.key} className="flex justify-between gap-2"><span>{u.base}</span><span className="text-muted-foreground">expected {Number(a.unitEntries?.[u.key]) || "?"} · picked {unitPicked(u.key)} · planned {formatDetail(formatFor(u.key))}</span></div>)}
+        {units.map((u) => <div key={u.key} className="grid gap-1"><span>{u.base}</span><span className="text-muted-foreground">expected {Number(a.unitEntries?.[u.key]) || "?"} · picked {unitPicked(u.key)} · planned {formatDetail(formatFor(u.key))}</span></div>)}
       </div>
       {fieldReview.map(({ c, est, act }) => (
         <div key={c} className="space-y-1">
@@ -1839,7 +1943,7 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
           )}
 
           {cardStructure && cur === "Structure" && !serverReady && <p className="text-xs text-muted-foreground" role="status">Loading the saved tournament structure…</p>}
-          {cardStructure && cur === "Structure" && serverReady && <CardStructureEditor key={`structure-${tournamentId ?? "new"}`} clubId={clubId} answers={a} junior={isJuniorBody} onSave={(next) => { const nameOnly = categoryLabelOnlyChange(a, next); setA(next); void persistStructureAnswers(tournamentId ?? a.createdTournamentId, next, nameOnly, serverBaselineRef); if (!nameOnly) void pushStructureRoundsLive(clubId, tournamentId ?? a.createdTournamentId, next); }} onDirtyChange={setRowStructureDirty} />}
+          {cardStructure && cur === "Structure" && serverReady && <CardStructureEditor key={`structure-${tournamentId ?? "new"}`} clubId={clubId} answers={a} junior={isJuniorBody} onSave={(next) => { void saveStructure(next); }} onDirtyChange={setRowStructureDirty} />}
           {cardStructure && cur === "StructureReview" && <CardStructureReview answers={a} onSave={setA} onDirtyChange={setRowStructureDirty} dirty={rowStructureDirty} onEdit={() => go("Structure")} />}
           {isStruct && <>
             <Q t="Tournament structure" h="One place for categories, subcategories/pools and every stage each category will play. Match scoring lives in Match format." />
@@ -2926,8 +3030,17 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
 
           {cur === "Schedule" && (
             <>
-              {!drawSaved && renderFieldReview()}
               <Q t="How will each stage be scheduled?" h="This is the whole timeline, from Round 1 to the final. Playoffs follow once a category's rounds are done — no separate question needed." />
+              <div className="flex gap-2 rounded-lg border border-border bg-muted/30 p-1 xl:hidden" role="group" aria-label="Stages & scheduling sections">
+                <Button type="button" size="sm" variant={scheduleSection === "settings" ? "default" : "ghost"} aria-pressed={scheduleSection === "settings"} className="flex-1" onClick={() => setScheduleSection("settings")}>Settings</Button>
+                <Button type="button" size="sm" variant={scheduleSection === "results" ? "default" : "ghost"} aria-pressed={scheduleSection === "results"} className="flex-1" onClick={() => setScheduleSection("results")}>Results & bookings</Button>
+              </div>
+              <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]" data-testid="schedule-workspace">
+              <section className={cn("min-w-0 space-y-5", scheduleSection === "results" && "hidden xl:block")} aria-label="Stage settings" data-testid="schedule-settings">
+                <div className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2">
+                  <h3 className="text-sm font-semibold">Stage settings</h3>
+                  <p className="text-xs text-muted-foreground">Set match times, rounds and playoffs here. The resulting schedule stays beside them on a wide screen.</p>
+                </div>
               <div className="space-y-3 rounded-lg border border-border p-3" aria-label="Scheduling assumptions">
                 <div><div className="font-semibold">Match time per slot</div>
                   <p className="text-xs text-muted-foreground">Court-time estimates used by the "Will this round fit?" guide and court planning. Planning only — they don't change scoring or time-capped rules.</p></div>
@@ -2948,16 +3061,12 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                   {!!a.scheduling?.blockName?.trim() && !/^\s*club championship/i.test(a.scheduling.blockName) && <span className="block text-xs text-destructive">For now the name must start with "Club Championship" so court bookings can use the block.</span>}
                 </label>}
               </div>
-              <StageScheduleOverview main={mainStages} playoffs={playoff.choice === "playoffs" ? playoffStages : []} statusOf={stageStatusOf} unitName={stageUnit} dayLabel={fmtDay}
-                courtName={(id) => clubCourts.find((c) => c.id === String(id))?.name ?? `Court ${id}`} onJump={jumpToStage}
-                capacityText={(id) => { const s = stages.find((x) => x.id === id); const c = s ? capacityOf(s) : null; return c ? `~${c.matches} matches / ${c.slots} slots` : null; }} />
                 {drawSaved && <>
                 <p className="rounded-md border border-primary/40 bg-primary/5 px-3 py-2 text-xs" data-testid="schedule-running-note">The draw has been generated. Add or adjust the next round's dates, times and courts here; saving never regenerates or deletes existing games — new rounds' games are drawn from Manage Tournament.</p>
                 {renderMainRounds()}
-                {renderFieldReview()}
                 {tournamentId && <RoundSchedulingEditor clubId={clubId} tournamentId={tournamentId} draftStages={stages} onStagePatch={(id, p) => updStage(id, p as any)} />}
                </>}
-              <div className="rounded-lg border border-dashed border-border p-3 text-sm text-muted-foreground">Play by a date: players arrange and book their own match before the deadline — no courts are blocked. Scheduled: a set date, time window and courts. Categories progress independently through main rounds. Stage names are a plan; the real rounds come from the format you confirm after registrations close.</div>
+              <div className="rounded-lg border border-dashed border-border p-3 text-sm text-muted-foreground">Play by a date: players arrange and book their own match before the deadline. Optional court blocks reserve evenings for players without assigning match times. Scheduled: a set date, time window and courts. Categories progress independently through main rounds. Stage names are a plan; the real rounds come from the format you confirm after registrations close.</div>
               <div className="space-y-2 rounded-lg border border-border p-3">
                 <div className="text-sm font-semibold">Should playoff stages be synchronised across the Club Championships?</div>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -3008,9 +3117,22 @@ export function StepByStepBuilder({ clubId, clubName, onCompleted, initialStep, 
                 })}
                 </>}
                </div>
+              </section>
+              <aside className={cn("min-w-0 space-y-4", scheduleSection === "settings" && "hidden xl:block")} aria-label="Schedule results and bookings" data-testid="schedule-results">
+                <div className="rounded-lg border border-border bg-muted/30 px-3 py-2">
+                  <h3 className="text-sm font-semibold">Schedule results</h3>
+                  <p className="text-xs text-muted-foreground">Review the timeline, court fit and reservations produced by the settings.</p>
+                </div>
+              <StageScheduleOverview main={mainStages} playoffs={playoff.choice === "playoffs" ? playoffStages : []} statusOf={stageStatusOf} unitName={stageUnit} dayLabel={fmtDay}
+                courtName={(id) => clubCourts.find((c) => c.id === String(id))?.name ?? `Court ${id}`} onJump={jumpToStage}
+                capacityText={(id) => { const s = stages.find((x) => x.id === id); const c = s ? capacityOf(s) : null; return c ? `~${c.matches} matches / ${c.slots} slots` : null; }} />
+              {renderFieldReview()}
               <ConflictPanel conflicts={conflicts} onResolve={(c, pick) => setA(resolveConflict(a, c, pick) as StepAnswers)} />
               {stages.length > 0 && <div className="space-y-1 border-t border-border pt-3"><div className="text-sm font-semibold">Stage-by-stage plan</div><StageTable stages={stages.filter((s) => s.phase !== "playoff" || playoff.choice === "playoffs")} unitName={stageUnit} when={stageWhen} /></div>}
-              {a.planId && <StageCourtBookings clubId={clubId} planId={a.planId} label={a.name?.trim() || "Club Championships"} stages={stages.map((x) => ({ ...x, name: `${x.name} (${stageUnit(x.unit)})` }))} courtName={(id) => clubCourts.find((c) => c.id === String(id))?.name ?? `Court ${id}`} />}
+              {a.planId && <StageCourtBookings key={blockRevision} onChanged={() => setBookingRevision((v) => v + 1)} clubId={clubId} planId={a.planId} label={a.name?.trim() || "Club Championships"} stages={stages.map((x) => ({ ...x, name: `${x.name} (${stageUnit(x.unit)})` }))} courtName={(id) => clubCourts.find((c) => c.id === String(id))?.name ?? `Court ${id}`}
+                disabled={stages.some((s) => s.mode === "play_by" && s.courtBlocks !== undefined) && (!a.createdTournamentId || setupUnsaved || stages.some((s) => s.mode === "play_by" && s.courtBlocks?.some((b) => !b.date || !b.from || !b.to || b.from >= b.to || !b.courtIds.length || !s.deadline || b.date > s.deadline)))} />}
+              </aside>
+              </div>
             </>
           )}
 

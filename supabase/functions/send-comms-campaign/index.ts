@@ -9,6 +9,7 @@
 //
 // Only the ticked channels are ever used. Every recipient/channel attempt is
 // written to comms_deliveries (the delivery log) and is idempotent.
+import { isLeagueCaptainRecipient, loadClubLeagueCaptainIds } from "../_shared/league-captains.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.98.0";
 import { EmailAPIError, sendLovableEmail } from "npm:@lovable.dev/email-js@0.1.0";
 import { clubWebBase, renderChannel, resolveAction, type CommsChannel } from "../_shared/comms-render.ts";
@@ -67,10 +68,17 @@ function normalisePhone(raw?: string | null, cc = "27"): string | null {
 async function expandRecipients(clubId: string, campaign: any) {
   let q = admin
     .from("club_members")
-    .select("id,name,email,phone,club_member_number,id_number,user_id,skills,occupation,volunteer_willing,status,suspension_status,role")
+    .select("id,name,email,phone,club_member_number,id_number,user_id,skills,occupation,volunteer_willing,status,suspension_status,role,is_pending_approval")
     .eq("club_id", clubId);
 
   const audience = campaign.audience_type as string;
+  let captainIds: Set<string> | undefined;
+  if (audience === "skills" && campaign.audience_filter?.league_captains === true) {
+    const ids = await loadClubLeagueCaptainIds(admin, clubId);
+    captainIds = ids;
+    if (!ids.size) return [];
+    q = q.in("id", [...ids]).eq("status", "active").in("suspension_status", ["active", "warning"]);
+  }
   if (audience === "all") q = q.eq("status", "active").in("suspension_status", ["active", "warning"]);
   if (audience === "selected") {
     const ids = (campaign.audience_member_ids ?? []) as string[];
@@ -116,8 +124,20 @@ async function expandRecipients(clubId: string, campaign: any) {
     return excludeMembers(owing, campaign.audience_filter?.exclude_member_ids);
   }
 
-  const { data } = await q;
-  let members = audience === "all" ? (data ?? []).filter(isActiveCommsMember) : data ?? [];
+  let data: any[] = [];
+  if (captainIds) {
+    for (let from = 0; ; ) {
+      const { data: page, error } = await q.order("id").range(from, from + 999);
+      if (error) throw error;
+      if (!page?.length) break;
+      data.push(...page); from += page.length;
+    }
+  } else {
+    const result = await q;
+    data = result.data ?? [];
+  }
+  let members = audience === "all" ? data.filter(isActiveCommsMember) : data;
+  if (captainIds) members = members.filter((m: any) => isLeagueCaptainRecipient(m, captainIds!));
   if (campaign.audience_filter?.purpose === "agm_nominations") {
     members = members.filter(isEligibleNominationMember);
   }
@@ -411,12 +431,13 @@ Deno.serve(async (req) => {
       if (Date.now() > deadline && channels.some((c) => !alreadySent.has(`${m.id}:${c}`))) { outOfTime = true; break; }
       if (mailboxQuotaRetryAt) break;
       // Scheduled sends/retries re-expand the audience; also catch suspensions mid-send.
-      if (campaign.audience_type === "all" || campaign.audience_filter?.purpose === "agm_nominations") {
+      if (campaign.audience_type === "all" || campaign.audience_filter?.league_captains === true || campaign.audience_filter?.purpose === "agm_nominations") {
         const { data: fresh } = await admin.from("club_members")
-          .select("status,suspension_status,role").eq("club_id", campaign.club_id).eq("id", m.id).maybeSingle();
+          .select("id,status,suspension_status,role,is_pending_approval").eq("club_id", campaign.club_id).eq("id", m.id).maybeSingle();
         const eligible = campaign.audience_filter?.purpose === "agm_nominations"
           ? isEligibleNominationMember(fresh) : isActiveCommsMember(fresh);
-        if (!eligible) {
+        const stillCaptain = campaign.audience_filter?.league_captains !== true || isLeagueCaptainRecipient(fresh, await loadClubLeagueCaptainIds(admin, campaign.club_id));
+        if (!eligible || !stillCaptain) {
           for (const ch of channels) {
             if (alreadySent.has(`${m.id}:${ch}`)) continue;
             skipped++;

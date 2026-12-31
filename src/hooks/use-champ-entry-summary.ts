@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fromExt } from "@/lib/supabase-ext";
 import { useChampFeeTiers } from "@/hooks/use-champ-fee-tiers";
-import { displayRawGroupLabel } from "@/lib/tournament-formats/group-labels";
+import { getGroupLabel } from "@/lib/tournament-formats/group-labels";
 
 /**
  * The player's actual events (with per-event prices) and the authoritative total
@@ -44,7 +44,7 @@ export function useChampEntrySummary(champ: any, registration: any, money: (cent
     const cents = tiers ? 0 : divisionFees?.[String(g)] ?? flat;
     // Organiser renames (e.g. "Mixed 2" → "Mixed") live in beta_lifecycle, not group_labels.
     const raw = labels[String(g)];
-    const name = raw ? displayRawGroupLabel(champMeta?.beta ?? champ?.beta_lifecycle, raw, g) || raw : `Event ${g}`;
+    const name = raw ? getGroupLabel({ ...champ, beta_lifecycle: champMeta?.beta ?? champ?.beta_lifecycle }, g) || raw : `Event ${g}`;
     return `${name}${cents > 0 ? ` (${money(cents)})` : ""}`;
   });
   return { eventLabels, totalDueCents: totalDueCents ?? null, hasDivisionFees: !!divisionFees };

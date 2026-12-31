@@ -1,3 +1,10 @@
+## 2026-12-31 — Chairman SLA acceptance no longer fails on the subscription baseline
+
+- CSIR chairman Grant Maitland Williams's agreement was already saved, but the follow-up subscription-baseline step failed because it also changed the separately managed billing-frequency field. The chairman financial-view-only guard correctly refused that extra change, and the screen showed a generic failure after the agreement had committed.
+- `drizzle/migrations/0840_club_subscription_baseline_frequency.sql` keeps the existing `set_club_subscription_baseline` signature, permission checks, baseline history, audit rows and variance-flag handling, but no longer changes `clubs.sla_billing_option`. Billing frequency remains controlled only by its own Billing frequency control.
+- CSIR's missing baseline was completed under the chairman's own permission check: 106 billable members, R580.00 monthly, ZAR, attributed to Grant. The agreement and all three audit entries were verified; no invoice, member account or payment record changed.
+- New disposable-PostgreSQL regression `src/test/club-participation-baseline-db.test.ts` proves the chairman can save the baseline while the separately managed billing-frequency field remains unchanged. Related billing-frequency and registration-opening tests also pass.
+
 ## 2026-12-31 — Super Admin phone menu contrast and January billing preview
 
 - The shared mobile Sidebar now applies the caller's classes to its phone sheet. Super Admin gives that sheet its existing dark navy background on phone widths and forces the active item's text white; all other menu labels retain their existing white styling. Desktop appearance, routes, permissions and sign-out behaviour are unchanged.

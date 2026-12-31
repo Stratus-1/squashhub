@@ -5881,6 +5881,13 @@
       "when": 1798705128565,
       "tag": "0839_mobile_player_context_booking_window_theme",
       "breakpoints": true
+    },
+    {
+      "idx": 840,
+      "version": "7",
+      "when": 1798737634111,
+      "tag": "0840_club_subscription_baseline_frequency",
+      "breakpoints": true
     }
   ]
 }

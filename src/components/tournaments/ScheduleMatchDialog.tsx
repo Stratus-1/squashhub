@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useAskFirst } from "@/components/AskFirst";
+import { useMinute } from "@/hooks/use-minute";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CalendarClock, Loader2 } from "lucide-react";
@@ -254,8 +255,9 @@ export function ScheduleMatchDialog({
 
 
   // A player can't book a time that is over, but still the one that runs now. An organiser can record any.
+  const minute = useMinute(); // a time that passes while this window is open goes away
   const over = useCallback((time: string, minutes = duration) =>
-    !canManage && (date < southernAfricaToday() || (date === southernAfricaToday() && timeToMinutes(time) + minutes <= southernAfricaMinutes())), [canManage, date, duration]);
+    !canManage && (date < southernAfricaToday() || (date === southernAfricaToday() && timeToMinutes(time) + minutes <= southernAfricaMinutes())), [canManage, date, duration, minute]); // eslint-disable-line react-hooks/exhaustive-deps
   // The club's own times and slot length must be in before any time is offered.
   const checking = isFetching || (!!clubId && !clubChecked);
   const freeSlots = useMemo(() => {
@@ -341,17 +343,22 @@ export function ScheduleMatchDialog({
     }
     // One tap on a time is easily a mistake. An organiser places many games in a row, so isn't asked.
     if (!canManage && !(await ask({ title: bookQuestion(courtId, time), text: `${opponentName ? `Your game against ${opponentName}. ` : ""}Both players are notified.`, yes: "Book" }))) return;
+    if (over(time, blockMinutes)) {
+      toast.error("That time is over. Please pick another one.");
+      return;
+    }
 
     setSaving(true);
     try {
       const normalizedTime = time.length === 5 ? time : time.slice(0, 5);
       // The opponent may have booked while this window was open. Going on would move that booking without either knowing.
-      const [fresh, now] = await Promise.all([refetchBookings(), canManage ? null : fromExt("club_champs_matches").select("booking_id, scheduled_date, scheduled_time").eq("id", match.id).maybeSingle()]);
+      const [fresh, now] = await Promise.all([refetchBookings(), canManage ? null : fromExt("club_champs_matches").select("booking_id, scheduled_date, scheduled_time, court_id").eq("id", match.id).maybeSingle()]);
       if (fresh.error || now?.error) throw fresh.error || now?.error;
-      const { booking_id: booked, scheduled_date: on, scheduled_time: at } = now?.data || {};
-      // Moving a game keeps its booking, so the day and time count too.
-      if (booked && (booked !== match.booking_id || on !== match.scheduled_date || at?.slice(0, 5) !== match.scheduled_time?.slice(0, 5))) {
-        toast.error(`This game has just been booked${on ? `: ${format(new Date(`${on}T00:00:00`), "EEE d MMM")}${at ? ` at ${at.slice(0, 5)}` : ""}` : ""}.`);
+      const { booking_id: booked, scheduled_date: on, scheduled_time: at, court_id: court } = now?.data || {};
+      // Moving a game keeps its booking, so the day, time and court count too.
+      if (booked && (booked !== match.booking_id || on !== match.scheduled_date || at?.slice(0, 5) !== match.scheduled_time?.slice(0, 5) || court !== match.court_id)) {
+        const courtName = courts.find((c) => c.id === court)?.name;
+        toast.error(`This game has just been booked${on ? `: ${format(new Date(`${on}T00:00:00`), "EEE d MMM")}${at ? ` at ${at.slice(0, 5)}` : ""}` : ""}${courtName ? `, ${courtName}` : ""}.`);
         invalidateAll();
         onOpenChange(false);
         return;
@@ -409,6 +416,10 @@ export function ScheduleMatchDialog({
   const bookViaGobook = async (court: number, time: string) => {
     if (!bookingClubId) return;
     if (!(await ask({ title: bookQuestion(court, time), text: "This is a normal paid booking in your own name.", yes: "Book" }))) return;
+    if (over(time, slotMinutes)) {
+      toast.error("That time is over. Please pick another one.");
+      return;
+    }
     const key = `${court}-${time}`;
     setGobookBooking(key);
     try {

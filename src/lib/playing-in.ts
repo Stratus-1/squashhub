@@ -1,6 +1,6 @@
 import { addDays, format, parseISO } from "date-fns";
 import { HOME_PLACEHOLDERS, homeHorizon, type MemberAgendaItem } from "@/lib/member-pilot";
-import type { ReminderMatch } from "@/lib/tournaments/booking-reminder";
+import { nextToBook, type ReminderMatch } from "@/lib/tournaments/booking-reminder";
 import { isCancelledTournament, isPastTournament, type TournamentLike } from "@/lib/tournaments/lifecycle";
 import { tournamentStanding, type EnteredTournament, type MatchInfo } from "@/lib/tournaments/member-agenda";
 import { myFixturesHref } from "@/lib/tournaments/my-fixtures";
@@ -9,7 +9,7 @@ import { myFixturesHref } from "@/lib/tournaments/my-fixtures";
 export type LiveGame = { id: string; champId?: string; tournament?: string; title: string; detail: string; score?: string; to: string };
 type OwnGame = { id: string; title: string; detail: string; to: string; row?: MemberAgendaItem };
 /** One tournament or league the member plays in. */
-export type Competition = { id: string; name: string; to: string; games: OwnGame[]; text?: string; detail?: string; answer?: string; won?: string; live: LiveGame[]; links: { label: string; to: string }[] };
+export type Competition = { id: string; name: string; to: string; games: OwnGame[]; book?: { title: string; detail: string; match: ReminderMatch }; text?: string; detail?: string; answer?: string; won?: string; live: LiveGame[]; links: { label: string; to: string }[] };
 
 /** What Home has to look up for this: from usePlayingIn. */
 export type PlayingInData = {
@@ -26,6 +26,11 @@ export type PlayingInData = {
   liveFixtures: Set<string>;
 };
 
+/** The game the member has to book a court for, in words. */
+export const bookLine = (match: ReminderMatch, info: MatchInfo | undefined, today: string) => {
+  const opponent = info?.get(match.id!)?.opponent, by = match.play_by && day(String(match.play_by).slice(0, 10), today);
+  return { opponent, by, title: opponent ? `You vs ${opponent}` : "Your next game", detail: by ? `No court yet. Play it by ${by}` : "No court yet" };
+};
 const day = (date: string, today: string) => date === today ? "Today" : date === format(addDays(parseISO(today), 1), "yyyy-MM-dd") ? "Tomorrow" : format(parseISO(date), "EEE d MMM");
 const wonBy = (names: string[]) => names.length > 4 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", ");
 const players = (count: number) => count === 1 ? "1 player has entered" : `${count} players have entered`;
@@ -69,15 +74,17 @@ export function playingIn({ rows, fixtures, matches, entered, finished = [], inf
       const { opponent, court } = info?.get(match.id) || {};
       return { id: match.id, title: opponent ? `You vs ${opponent}` : "Your next game", detail: [`${day(match.scheduled_date!, today)}, ${String(match.scheduled_time).slice(0, 5)}`, court].filter(Boolean).join(". "), to: myFixturesHref(champ.id) };
     });
+    const [toBook] = nextToBook(played, memberId);
+    const line = toBook && bookLine(toBook, info, today), book = line && { title: line.title, detail: line.detail, match: toBook };
     const starts = champ.start_date && champ.start_date > today && `Starts ${day(champ.start_date, today)}`, ends = champ.end_date && `Ends ${day(champ.end_date, today)}`;
-    const text = games.length ? undefined : !drawn ? (count ? players(count) : "No draw yet") : out ? "No more games for you" : open.length ? "Your next game has no time yet" : "No next game for you yet";
-    const detail = games.length ? undefined : [playBy ? `Play it by ${day(playBy, today)}` : starts || ends, !drawn && count && "No draw yet"].filter(Boolean).join(". ");
+    const text = games.length || book ? undefined : !drawn ? (count ? players(count) : "No draw yet") : out ? "No more games for you" : open.length ? "Your next game has no time yet" : "No next game for you yet";
+    const detail = games.length || book ? undefined : [playBy ? `Play it by ${day(playBy, today)}` : starts || ends, !drawn && count && "No draw yet"].filter(Boolean).join(". ");
     const winners = data.winners.get(champ.id);
     const page = `/club-champs/${champ.id}`, mine = (game: { id: string }) => played.some((match) => match.id === game.id);
     // Your own game first: only the first few show.
     const live = data.live.filter((game) => game.champId === champ.id).sort((a, b) => Number(mine(b)) - Number(mine(a)));
     return [{
-      id: champ.id, name: champ.name, to: page, games: games.filter((game) => !live.some((one) => one.id === game.id)), text, detail, first: next?.scheduled_date || playBy || (champ.start_date && champ.start_date > today ? champ.start_date : champ.end_date || horizon),
+      id: champ.id, name: champ.name, to: page, games: games.filter((game) => !live.some((one) => one.id === game.id)), book, text, detail, first: next?.scheduled_date || playBy || (champ.start_date && champ.start_date > today ? champ.start_date : champ.end_date || horizon),
       answer: champ.entry === "pending" ? "Payment pending" : undefined, live,
       won: winners && `Won ${winners.date === today ? "today" : "yesterday"}: ${wonBy(winners.players)}`,
       links: drawn ? [{ label: "Fixtures", to: `/tournaments?champ=${champ.id}` }, { label: "Log", to: page }] : [{ label: "See who entered", to: page }],

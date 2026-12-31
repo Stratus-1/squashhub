@@ -1,7 +1,6 @@
-import { Fragment, useEffect, useReducer, type ReactNode } from "react";
+import { Fragment, useEffect, useReducer, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Link } from "react-router-dom";
-import { format, parseISO } from "date-fns";
+import { format } from "date-fns";
 import { MemberCourtStage } from "@/components/MemberCourtStage";
 import { HomeNotice, MemberHomeNotices, MoreHomeNotices } from "@/components/MemberHomeNotices";
 import { CustomizeHome, homeSections, type HomeSection, simpleCourts } from "@/components/MemberHomeOrder";
@@ -23,9 +22,10 @@ import { useMemberContext } from "@/contexts/MemberContext";
 import { EMPTY_PREFS, type MenuPrefs } from "@/lib/menu-order";
 import { homeHorizon, memberAgenda, southernAfricaMinutes, southernAfricaToday } from "@/lib/member-pilot";
 import { toMin } from "@/lib/peak-hours";
-import { matchesNeedingBooking, type ReminderMatch } from "@/lib/tournaments/booking-reminder";
+import { ScheduleMatchDialog } from "@/components/tournaments/ScheduleMatchDialog";
+import { remindToBook, type ReminderMatch } from "@/lib/tournaments/booking-reminder";
 import { isCourtOf, tournamentAgenda, withUnfinished } from "@/lib/tournaments/member-agenda";
-import { playingIn, tournamentNews } from "@/lib/playing-in";
+import { bookLine, playingIn, tournamentNews } from "@/lib/playing-in";
 
 /**
  * The member Home. Phone first: the rules for the first screen are in MemberHomeNotices.tsx and, for the layout,
@@ -57,8 +57,9 @@ export function RiversideMemberHome({
   order?: MenuPrefs;
   onOrder?: (order: MenuPrefs) => Promise<unknown>;
 }) {
-  const needCourt = matchesNeedingBooking(tournamentMatches, memberId);
+  const [booking, setBooking] = useState<ReminderMatch | null>(null);
   const today = southernAfricaToday();
+  const needCourt = remindToBook(tournamentMatches, memberId, today);
   const tournaments = tournamentAgenda({ matches: tournamentMatches, entered: data?.enteredTournaments || [], info: data?.matchInfo, memberId, today });
   // Checked here and not only when they load: Home stays open for hours. An end of 00:00 is midnight.
   const over = (booking: { date?: string; end_time?: string }) => booking.date! < today || (booking.date === today && (toMin(booking.end_time!) || 24 * 60) <= southernAfricaMinutes());
@@ -71,12 +72,15 @@ export function RiversideMemberHome({
     <PlayingCardPlace />
     {notices}
     {needCourt.length > 0 && <section aria-label="Upcoming game actions">
-      {needCourt.map((match) => (
-        <HomeNotice key={match.id} id={`court-needed:${match.id}:${match.play_by ?? ""}`} priority={4} title="Tournament game · court booking needed"
-          detail={match.play_by ? `Play by ${format(parseISO(String(match.play_by)), "EEE d MMM")}` : "Please arrange your court booking"}>
-          <Link className="is-yes" to={match.champ_id ? `/club-champs/${match.champ_id}` : "/tournaments"}>Book a court</Link>
-        </HomeNotice>
-      ))}
+      {needCourt.map((match) => {
+        const { title, by } = bookLine(match, data?.matchInfo, today);
+        const cup = needCourt.length > 1 && data?.matchInfo?.get(match.id!)?.tournament; // a bar for each tournament: say which
+        return (
+          <HomeNotice key={match.id} id={`court-needed:${match.id}:${match.play_by ?? ""}`} priority={4} title={title} detail={cup ? `${by ? `By ${by}` : "No court yet"}, ${cup}` : by ? `Tournament, by ${by}` : "Tournament, no court yet"}>
+            {!data?.lookOnly && <button type="button" className="is-yes" onClick={() => setBooking(match)}>Book a court</button>}
+          </HomeNotice>
+        );
+      })}
     </section>}
   </>;
   // Can always be moved or hidden, also when the member plays in nothing now. Hidden, its games go back to Coming up for you.
@@ -98,7 +102,7 @@ export function RiversideMemberHome({
     // A new day starts the courts again at today.
     <MemberCourtStage key={format(new Date(), "yyyy-MM-dd")} club={club} clubId={clubId} beforeCourts={before} memberId={memberId} simple={simpleCourts(order)} />;
   const part = (id: HomeSection) => <Fragment key={id}>
-    {id === "playing" && data && <PlayingIn competitions={competitions} data={data} onEntry={onEntry} />}
+    {id === "playing" && data && <PlayingIn competitions={competitions} data={data} onEntry={onEntry} onBook={data.lookOnly ? undefined : setBooking} />}
     {id === "agenda" && <ComingUp rows={comingUp} moved={moved} data={data} bookingsEnabled={bookingsEnabled} onEntry={onEntry} />}
     {id === "club" && data && <AtTheClub key={memberId} data={data} news={news} eventsEnabled={eventsEnabled} />}
     {id === "account" && <section aria-labelledby="member-pilot-account">
@@ -135,6 +139,7 @@ export function RiversideMemberHome({
         </div>
       </div>
     </div>
+    {booking?.id && <ScheduleMatchDialog open onOpenChange={() => setBooking(null)} clubId={clubId} match={{ ...booking, id: booking.id }} opponentName={bookLine(booking, data?.matchInfo, today).opponent} durationMinutes={booking.duration ?? undefined} />}
     {!!data?.unfinishedEntries?.length && !data.lookOnly && <EntryToFinish entries={data.unfinishedEntries} open={entryOpen} onOpen={openEntry} />}
     </MemberHomeNotices>
   );

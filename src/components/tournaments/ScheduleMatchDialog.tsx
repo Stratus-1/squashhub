@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { format } from "date-fns";
+import { southernAfricaMinutes, southernAfricaToday } from "@/lib/member-pilot";
 import { fromExt, rpcExt } from "@/lib/supabase-ext";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { useAskFirst } from "@/components/AskFirst";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CalendarClock, Loader2 } from "lucide-react";
@@ -64,15 +66,17 @@ export function ScheduleMatchDialog({
   initialSlot,
 }: Props) {
   const qc = useQueryClient();
-  const [date, setDate] = useState<string>(
-    match?.scheduled_date || format(new Date(), "yyyy-MM-dd"),
-  );
+  const [ask, askWindow] = useAskFirst();
+  const [date, setDate] = useState<string>(() => {
+    const planned = match?.scheduled_date, today = southernAfricaToday();
+    return planned && (canManage || planned > today) ? planned : today; // a player can only move it to a day that is still to come
+  });
   const [courtId, setCourtId] = useState<number | null>(match?.court_id ?? null);
   const [saving, setSaving] = useState(false);
   useEffect(() => { if (open && initialSlot) { setDate(initialSlot.date); setCourtId(initialSlot.courtId); } }, [open, initialSlot]);
 
 
-  const { data: club } = useQuery({
+  const { data: club, isFetched: clubChecked } = useQuery({
     queryKey: ["club-booking-window", clubId],
     queryFn: async () => {
       const { data } = await fromExt("clubs")
@@ -211,7 +215,7 @@ export function ScheduleMatchDialog({
   // Upcoming "Club Championships" holds at the venue. While any exist, players
   // may only book their match into those reserved slots (organisers keep the
   // full picker). Clubs without holds are unaffected.
-  const today = format(new Date(), "yyyy-MM-dd");
+  const today = southernAfricaToday();
   const { data: reservedDates = [], isFetched: reservedChecked } = useQuery({
     queryKey: ["champs-reserved-dates", bookingClubId, today],
     queryFn: async () => {
@@ -249,14 +253,19 @@ export function ScheduleMatchDialog({
   const pastPlayBy = !!match?.play_by && date > String(match.play_by).slice(0, 10);
 
 
+  // A player can't book a time that is over, but still the one that runs now. An organiser can record any.
+  const over = useCallback((time: string, minutes = duration) =>
+    !canManage && (date < southernAfricaToday() || (date === southernAfricaToday() && timeToMinutes(time) + minutes <= southernAfricaMinutes())), [canManage, date, duration]);
+  // The club's own times and slot length must be in before any time is offered.
+  const checking = isFetching || (!!clubId && !clubChecked);
   const freeSlots = useMemo(() => {
     if (!courtId) return [];
     return slots.filter((slot) =>
-      match
+      match && !over(slot)
         ? isSlotFreeForMatch(slot, duration, courtId, match, bookings, match?.booking_id ?? null)
         : false
     );
-  }, [slots, duration, courtId, bookings, match]);
+  }, [slots, duration, courtId, bookings, match, over]);
 
 
   // Club Championships holds on any tournament court this day: free for Champs players.
@@ -279,8 +288,8 @@ export function ScheduleMatchDialog({
           out.push({ courtId: court, time, courtName: courtOptions.find((c) => c.id === court)?.name || `Court ${court}` });
       }
     }
-    return out.sort((a, b) => a.time.localeCompare(b.time) || a.courtName.localeCompare(b.courtName));
-  }, [bookings, courtOptions, duration, match, availabilityError, isFetching]);
+    return out.filter((slot) => !over(slot.time, (slot as { minutes?: number }).minutes)).sort((a, b) => a.time.localeCompare(b.time) || a.courtName.localeCompare(b.courtName));
+  }, [bookings, courtOptions, duration, match, availabilityError, isFetching, over]);
 
   // Full-day board for Champs-only mode: every normal club slot on every
   // tournament court, marked free-Champs / reserved / taken / open. Open slots
@@ -318,6 +327,8 @@ export function ScheduleMatchDialog({
   }, [bookings, match, courts]);
 
   const selectedCourtId = courtId;
+  const bookQuestion = (court: number, time: string) =>
+    `Book ${courts.find((c) => c.id === court)?.name || `Court ${court}`} on ${format(new Date(`${date}T00:00:00`), "EEE d MMM")} at ${time.slice(0, 5)}?`;
   // When the fixture is linked to the player's own paid booking (e.g. GoBook),
   // clearing only unlinks it — the booking itself is never cancelled.
   const linkedIsPersonal = !!(bookings as any[]).find((b) => b.id === match?.booking_id && b.source && b.source !== "club_event");
@@ -328,12 +339,23 @@ export function ScheduleMatchDialog({
       toast.error("That court is not available for this tournament.");
       return;
     }
+    // One tap on a time is easily a mistake. An organiser places many games in a row, so isn't asked.
+    if (!canManage && !(await ask({ title: bookQuestion(courtId, time), text: `${opponentName ? `Your game against ${opponentName}. ` : ""}Both players are notified.`, yes: "Book" }))) return;
 
     setSaving(true);
     try {
       const normalizedTime = time.length === 5 ? time : time.slice(0, 5);
-      const fresh = await refetchBookings();
-      if (fresh.error) throw fresh.error;
+      // The opponent may have booked while this window was open. Going on would move that booking without either knowing.
+      const [fresh, now] = await Promise.all([refetchBookings(), canManage ? null : fromExt("club_champs_matches").select("booking_id, scheduled_date, scheduled_time").eq("id", match.id).maybeSingle()]);
+      if (fresh.error || now?.error) throw fresh.error || now?.error;
+      const { booking_id: booked, scheduled_date: on, scheduled_time: at } = now?.data || {};
+      // Moving a game keeps its booking, so the day and time count too.
+      if (booked && (booked !== match.booking_id || on !== match.scheduled_date || at?.slice(0, 5) !== match.scheduled_time?.slice(0, 5))) {
+        toast.error(`This game has just been booked${on ? `: ${format(new Date(`${on}T00:00:00`), "EEE d MMM")}${at ? ` at ${at.slice(0, 5)}` : ""}` : ""}.`);
+        invalidateAll();
+        onOpenChange(false);
+        return;
+      }
       const freshBookings = (fresh.data || []) as any[];
       if (gobookApiMode && !champsSlotStarts(freshBookings, duration).get(courtId)?.includes(normalizedTime)) {
         toast.error("No free Club Champs reservation remains at that time.");
@@ -386,6 +408,7 @@ export function ScheduleMatchDialog({
    */
   const bookViaGobook = async (court: number, time: string) => {
     if (!bookingClubId) return;
+    if (!(await ask({ title: bookQuestion(court, time), text: "This is a normal paid booking in your own name.", yes: "Book" }))) return;
     const key = `${court}-${time}`;
     setGobookBooking(key);
     try {
@@ -487,6 +510,8 @@ export function ScheduleMatchDialog({
   };
 
   const invalidateAll = () => {
+    qc.invalidateQueries({ queryKey: ["tournaments-all-matches"] });
+    qc.invalidateQueries({ queryKey: ["champ-booking-reminder"] });
     qc.invalidateQueries({ queryKey: ["my-champ-matches-dashboard"] });
     qc.invalidateQueries({ queryKey: ["club-champ-matches"] });
     qc.invalidateQueries({ queryKey: ["court-bookings-self-schedule"] });
@@ -518,8 +543,8 @@ export function ScheduleMatchDialog({
           </DialogTitle>
           <DialogDescription className="text-xs">
             {opponentName ? <>vs {opponentName}. </> : null}
-            Pick a court and time — the court is booked immediately and both players are notified.
-            {match?.play_by && <> Play by {match.play_by}.</>}
+            Pick a court and time to book it. Both players are notified.
+            {match?.play_by && <> Play by {format(new Date(`${String(match.play_by).slice(0, 10)}T00:00:00`), "EEE d MMM")}.</>}
           </DialogDescription>
         </DialogHeader>
 
@@ -531,7 +556,7 @@ export function ScheduleMatchDialog({
             {champsOnly && !gobookApiMode && reservedDates.length > 0 ? (
               <div className="flex flex-wrap gap-1.5">
                 {reservedDates.map((d) => (
-                  <Button key={d} type="button" size="sm" variant={date === d ? "default" : "outline"} className="h-7 text-xs" onClick={() => setDate(d)}>
+                  <Button key={d} type="button" size="sm" variant={date === d ? "default" : "outline"} className="h-11 text-sm sm:h-9" onClick={() => setDate(d)}>
                     {format(new Date(`${d}T00:00:00`), "EEE d MMM")}
                   </Button>
                 ))}
@@ -540,9 +565,9 @@ export function ScheduleMatchDialog({
             <Input
               type="date"
               value={date}
-              min={format(new Date(), "yyyy-MM-dd")}
-              onChange={(e) => setDate(e.target.value)}
-              className="h-8 text-sm"
+              min={southernAfricaToday()}
+              onChange={(e) => e.target.value && setDate(e.target.value)}
+              className="h-11 text-sm sm:h-9"
             />
             )}
             {pastPlayBy && (
@@ -566,7 +591,7 @@ export function ScheduleMatchDialog({
                       size="sm"
                       variant="outline"
                       disabled={saving}
-                      className="h-6 px-1.5 text-[10px]"
+                      className="h-11 px-2.5 text-xs sm:h-8"
                       onClick={() => linkBooking(c.id)}
                     >
                       Use for this fixture
@@ -588,7 +613,7 @@ export function ScheduleMatchDialog({
               <p className="text-[11px] text-muted-foreground">
                 These free slots are shared by all play-by categories. Tap one to book it for your match; once booked, it is no longer available to anyone else and will show your names.
               </p>
-              <div className="grid grid-cols-2 gap-1.5 max-h-48 overflow-y-auto">
+              <div className="grid grid-cols-2 gap-1.5 [&>button]:h-11 [&>button]:text-sm sm:max-h-48 sm:overflow-y-auto sm:[&>button]:h-9">
                 {champsSlots.map((s) => (
                   <Button
                     key={`${s.courtId}-${s.time}`}
@@ -635,7 +660,7 @@ export function ScheduleMatchDialog({
                         >
                           {s.time} Free
                         </Button>
-                      ) : s.status === "open" && gobookApiMode ? (
+                      ) : s.status === "open" && gobookApiMode && !over(s.time, slotMinutes) ? (
                         <Button
                           key={s.time}
                           type="button"
@@ -695,7 +720,7 @@ export function ScheduleMatchDialog({
                   type="button"
                   size="sm"
                   variant={courtId === c.id ? "default" : "outline"}
-                  className="h-7 text-xs"
+                  className="h-11 text-sm sm:h-9"
                   onClick={() => setCourtId(c.id)}
                 >
                   {c.name}
@@ -711,14 +736,14 @@ export function ScheduleMatchDialog({
             <Label className="text-xs">Available times</Label>
             {!courtId ? (
               <p className="text-xs text-muted-foreground">Choose a court first.</p>
-            ) : isFetching ? (
+            ) : checking ? (
               <p className="text-xs text-muted-foreground flex items-center gap-1">
                 <Loader2 className="w-3 h-3 animate-spin" /> Checking availability…
               </p>
             ) : freeSlots.length === 0 ? (
               <p className="text-xs text-muted-foreground">No free slots on this court that day — try another date or court.</p>
             ) : (
-              <div className="grid grid-cols-4 gap-1.5 max-h-56 overflow-y-auto">
+              <div className="grid grid-cols-4 gap-1.5 sm:max-h-56 sm:overflow-y-auto">
                 {freeSlots.map((s) => (
                   <Button
                     key={s}
@@ -726,7 +751,7 @@ export function ScheduleMatchDialog({
                     size="sm"
                     variant="outline"
                     disabled={saving}
-                    className="h-7 text-xs"
+                    className="h-11 text-sm sm:h-9"
                     onClick={() => confirm(s)}
                   >
                     {s}
@@ -744,7 +769,7 @@ export function ScheduleMatchDialog({
                 size="sm"
                 variant="ghost"
                 disabled={saving}
-                className="h-7 text-xs text-destructive hover:text-destructive"
+                className="h-11 text-sm sm:h-9 text-destructive hover:text-destructive"
                 onClick={clearSlot}
                 title={linkedIsPersonal
                   ? "Remove the court and time — your paid booking stays active and is simply unlinked"
@@ -757,6 +782,7 @@ export function ScheduleMatchDialog({
 
 
         </div>
+        {askWindow}
       </DialogContent>
     </Dialog>
   );

@@ -17,6 +17,7 @@ export interface SelfScheduleMatchLike {
   scheduled_time?: string | null;
   court_id?: number | null;
   play_by?: string | null;
+  round_number?: number | null;
   player_a_member_id?: string | null;
   player_b_member_id?: string | null;
   partner_a_member_id?: string | null;
@@ -25,7 +26,7 @@ export interface SelfScheduleMatchLike {
 }
 
 /** Statuses after which a match can never be (re)scheduled. */
-export const TERMINAL_MATCH_STATUSES = ["completed", "forfeited", "walkover", "cancelled"];
+export const TERMINAL_MATCH_STATUSES = ["completed", "forfeited", "forfeit", "walkover", "walkover_void", "void", "cancelled"];
 
 export function isMatchTerminal(m: SelfScheduleMatchLike): boolean {
   if (m.is_bye) return true;

@@ -1,3 +1,4 @@
+import { format } from "date-fns";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { clubBooksThroughGobook } from "@/lib/bookings/gobook-change";
 import { isGameOver } from "@/lib/bookings/end-game";
@@ -1320,7 +1321,7 @@ export function useCreateChallenge() {
         try {
           const notifPayload: Record<string, any> = {
             title: "New Challenge!",
-            message: `You have been challenged! Proposed: ${proposedDate || "TBD"} at ${proposedTime?.slice(0, 5) || "TBD"}.`,
+            message: `You have been challenged! Proposed: ${proposedDate ? format(new Date(`${proposedDate}T12:00:00`), "EEE d MMM") : "TBD"} at ${proposedTime?.slice(0, 5) || "TBD"}.`,
             type: "challenge",
             url: "/challenges",
           };

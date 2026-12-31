@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { InstallGuide } from "@/components/InstallGuide";
 import { HomeNotice } from "@/components/MemberHomeNotices";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -14,9 +15,10 @@ const clubIcon = async (subdomain: string) => {
 };
 
 /** Once, in an app that was on the phone before clubs had their own icon: how to get it. A page can't change the icon, or see which one it is. */
-export function NewIconNotice({ club }: { club: { name: string; subdomain?: string } }) {
+export function NewIconNotice({ club }: { club: { name: string; subdomain?: string; logo_url?: string | null } }) {
   const [due, setDue] = useState(mayHaveOldIcon);
   const [open, setOpen] = useState(false);
+  const [film, setFilm] = useState(false);
   const phone = detectPlatform(navigator.userAgent, "ontouchend" in document);
   const asks = due && !!club.subdomain && (phone === "ios" || phone === "android");
   const { data: icon } = useQuery({ queryKey: ["club-icon", club.subdomain], queryFn: () => clubIcon(club.subdomain!), enabled: asks, staleTime: Infinity, retry: false });
@@ -53,8 +55,13 @@ export function NewIconNotice({ club }: { club: { name: string; subdomain?: stri
             <li>Tap <b>Install</b> at the top of Home.</li>
           </>}
         </ol>
-        <DialogFooter><Button onClick={() => setOpen(false)}>Got it</Button></DialogFooter>
+        <DialogFooter>
+          {phone === "ios" && <Button variant="outline" onClick={() => { setOpen(false); setFilm(true); }}>Watch how to add it</Button>}
+          <Button onClick={() => setOpen(false)}>Got it</Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
+    {/* After the film the steps come back: it does not show the sign-in or the old icon. */}
+    {film && <InstallGuide club={icon.name} logo={club.logo_url} subdomain={club.subdomain!} onClose={() => { setFilm(false); setOpen(true); }} />}
   </>;
 }

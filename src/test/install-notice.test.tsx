@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -84,6 +84,8 @@ it("tells an app that was there before how to get the club's icon, once", async 
   const first = await inApp(iphone);
   fireEvent.click(screen.getByRole("button", { name: "Show me" }));
   expect(screen.getByRole("dialog", { name: "Get the new icon" })).toHaveTextContent(/example\.squashhub\.co\.za in Safari.*Add to Home Screen.*Remove App/);
+  fireEvent.click(screen.getByRole("button", { name: "Watch how to add it" }));
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Put Example on your phone" })).getByRole("button", { name: "Close" }));
   fireEvent.click(screen.getByRole("button", { name: "Got it" }));
   fireEvent.click(screen.getByRole("button", { name: "Hide: Example Squash has its own icon" }));
   first.unmount();

@@ -7969,3 +7969,10 @@ Merges into riverside-ui: #77 294ade7f9e70, #78 aa4d8ebbd32a, #79 39359296fc1a, 
 - Every other club with a usable logo (dsc, gb, hsc, nsc, riverside, uit, stjohns) already had its icon files live; old icons on a phone there are the phone's installed copy, not the site.
 - Rule: a club logo change only reaches the app icon with the next publish. Check the live manifest, not the preview, before saying an icon is live.
 - Follow-up: `squashhub.co.za` and the club addresses (`csi.squashhub.co.za`) are rebuilt by the GitHub push to `main` (`deploy-firebase-hosting.yml`), not by Lovable Publish, which only rebuilds `squashhub.lovable.app`. A new club logo therefore needs a push to `main` before the installed app icon can change; verify on the club address. The logo download now retries three times before the SquashHub icon is kept.
+
+### 31 Dec 2026 — CSIR trial ended early so its first subscription invoice is 1 January
+- Willem asked for CSIR's trial to end today, so the first subscription invoice is dated 1 January 2027 instead of 1 February 2027.
+- Change: `club_subscriptions.trial_ends_at` for CSIR moved from 2027-01-31 to 2026-12-31. Billing starts the day after the trial ends, so the renewal period is now 1 Jan – 1 Feb 2027.
+- Verified with a read-only dry run for 2027-01-01: CSIR combined invoice, issue date 2027-01-01, due 2027-01-07, period 2027-01-01 → 2027-02-01, total R616.95. No invoice was created or emailed by the check.
+- Side effect stated to the owner: CSIR's SLA is unsigned, and `club_accepts_membership_applications` allowed new applications only through the unexpired trial, so it now returns false. New membership applications stop until the SLA is signed (standing rule); existing members are unaffected. Durbanville stays at 31 January 2027.
+- No member accounts, invoices or other clubs were changed.

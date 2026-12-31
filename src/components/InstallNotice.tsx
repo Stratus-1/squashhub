@@ -5,7 +5,7 @@ import { InstallGuide } from "@/components/InstallGuide";
 import { NewIconNotice } from "@/components/NewIconNotice";
 import { useClubContext } from "@/contexts/ClubContext";
 import { useMyClub } from "@/hooks/use-club";
-import { isStandalone, markClubIcon } from "@/lib/pwa-detect";
+import { isStandalone } from "@/lib/pwa-detect";
 import { clearInstallCompleted, detectPlatform, INSTALL_HIDDEN_KEY, isIosSafariUa, isPreviewContext, markInstallCompleted, readInstallCompleted, readSnoozedUntil, writeSnooze } from "@/lib/pwa-install";
 import { consumeInstallPromptEvent, getInstallPromptEvent, subscribeToInstallPrompt } from "@/lib/pwa-install-event";
 
@@ -20,7 +20,7 @@ export function InstallNotice() {
   const [guide, setGuide] = useState(false);
   const [hidden, setHidden] = useState(wasHidden);
   useEffect(() => {
-    const done = () => { markInstallCompleted(); markClubIcon(); setInstalled(true); };
+    const done = () => { markInstallCompleted(); setInstalled(true); };
     window.addEventListener("appinstalled", done);
     // A browser only offers this when the app isn't on the device, so an older "installed" is out of date.
     const stop = subscribeToInstallPrompt((next) => { if (next && !isStandalone()) clearInstallCompleted(); setOffer(next); });

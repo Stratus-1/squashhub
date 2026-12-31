@@ -1,3 +1,5 @@
+import { markClubIcon } from "@/lib/pwa-detect";
+
 export type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
@@ -29,6 +31,7 @@ export function initializeInstallPromptCapture(): void {
   });
 
   window.addEventListener("appinstalled", () => {
+    markClubIcon(); // on any page, also from the browser's own menu; Android shares this with the new app
     deferredPrompt = null;
     publish();
   });

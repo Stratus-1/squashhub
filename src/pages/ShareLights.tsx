@@ -21,7 +21,7 @@ export default function ShareLights() {
   const qc = useQueryClient();
   const [always, setAlways] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState("");
   const ask = async (args: Record<string, unknown>) => {
     const { data, error } = await rpcExt("light_share_link", { _token: token, ...args });
     if (error) throw error;
@@ -30,11 +30,13 @@ export default function ShareLights() {
   const key = ["light-shares", "link", token];
   const { data: share, isLoading, refetch } = useQuery({ queryKey: key, queryFn: () => ask({}), retry: 1 });
   const answer = async (yes: boolean) => {
-    setBusy(true); setFailed(false);
+    setBusy(true); setFailed("");
     try {
-      qc.setQueryData(key, await ask({ _yes: yes, _always: yes && always }));
+      const now = await ask({ _game: share?.game, _yes: yes, _always: yes && always });
+      qc.setQueryData(key, now);
+      if (now.game && now.game !== share?.game) setFailed("This booking has just changed. Look at the new time, then answer.");
       void qc.invalidateQueries({ predicate: ({ queryKey }) => queryKey[1] !== "link" }); // the app may be open behind this page
-    } catch { setFailed(true); } finally { setBusy(false); }
+    } catch { setFailed("Your answer could not be saved. Please try again."); } finally { setBusy(false); }
   };
   const money = (amount: number) => formatMoney(amount, share?.currency);
   const booker = share?.booker || "The other player";
@@ -71,7 +73,7 @@ export default function ShareLights() {
               {share.state === "asked" && <Button variant="outline" className="h-12 text-base" disabled={busy} onClick={() => answer(false)}>No</Button>}
             </div>
           </div>}
-          {failed && <p role="alert" className="font-medium text-destructive">Your answer could not be saved. Please try again.</p>}
+          {failed && <p role="alert" className="font-medium text-destructive">{failed}</p>}
         </>}
         <Link to="/" className="block min-h-11 pt-2 text-center font-semibold text-primary underline underline-offset-4">Open the app</Link>
       </Card>

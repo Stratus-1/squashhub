@@ -107,7 +107,9 @@ suite("the other player agrees before paying half of the lights (isolated)", () 
   const split = async (game: string) => (await sql`SELECT light_fee_split AS s FROM bookings WHERE id = ${game}`)[0].s;
   const row = async (game: string) => (await sql`SELECT * FROM booking_light_shares WHERE booking_id = ${game}`)[0];
   const told = (member: string) => sql`SELECT title, message, url, data FROM notifications WHERE club_member_id = ${member} ORDER BY title`;
-  const answer = async (game: string, yes: boolean, always = false) => (await sql`SELECT answer_light_share(${game}, ${yes}, ${always}) AS r`)[0].r;
+  /** What the game looks like now, as the screen gets it. */
+  const looks = async (game: string) => (await sql`SELECT _light_share_view(${game}) AS r`)[0].r?.game as string;
+  const answer = async (game: string, yes: boolean, always = false, seen?: string) => (await sql`SELECT answer_light_share(${game}, ${seen ?? await looks(game)}, ${yes}, ${always}) AS r`)[0].r;
   /** The lights go off: what court-lights writes for a game that the booker pays. */
   const lightsOff = async (game: string, minutes = 45, partnerRate = 40) => {
     const at = new Date(Date.now() - 5 * 6e4), fee = Math.round(minutes / 60 * 40 * 100) / 100;
@@ -168,7 +170,7 @@ suite("the other player agrees before paying half of the lights (isolated)", () 
     await sql`SELECT set_booking_opponent(${game}, ${robin})`;
     expect(await split(game)).toBe("booker");
     expect((await told(robin))[0].message).toContain("half of the lights");
-    expect((await sql`SELECT light_share_link(${token}, true) AS r`)[0].r).toEqual({ state: "gone" });
+    expect((await sql`SELECT light_share_link(${token}, NULL, true) AS r`)[0].r).toEqual({ state: "gone" });
     await as(alex);
     await expect(answer(game, true)).rejects.toThrow("Only the other player");
     // Robin is taken off and Alex is back: still asked, the booker wanted to share.
@@ -189,7 +191,7 @@ suite("the other player agrees before paying half of the lights (isolated)", () 
       await expect(sql`SELECT token FROM booking_light_shares`).rejects.toThrow("permission denied");
       await expect(sql`UPDATE booking_light_shares SET status = 'yes'`).rejects.toThrow("permission denied");
       await expect(sql`INSERT INTO light_share_always VALUES (${alex}, ${sam})`).rejects.toThrow("permission denied");
-      await expect(sql`SELECT _light_share_answer(${game}, ${id(99)}::uuid, true, false)`).rejects.toThrow("permission denied");
+      await expect(sql`SELECT _light_share_answer(${game}, ${id(99)}::uuid, 'x', true, false)`).rejects.toThrow("permission denied");
       await as(robin);
       expect((await sql`SELECT booking_light_share(${game}) AS r`)[0].r).toBeNull();
       await expect(sql`SELECT my_light_shares(${alex})`).rejects.toThrow("Not allowed");
@@ -203,8 +205,9 @@ suite("the other player agrees before paying half of the lights (isolated)", () 
     await sql.unsafe("SET ROLE anon");
     try {
       expect((await sql`SELECT light_share_link(${token}) AS r`)[0].r).toMatchObject({ state: "asked", booker: "Sam", court: "Court 1", club: "Riverside", half: 15, charged: false });
-      expect((await sql`SELECT light_share_link(${id(99)}, true) AS r`)[0].r).toEqual({ state: "gone" });
-      expect((await sql`SELECT light_share_link(${token}, true) AS r`)[0].r).toMatchObject({ state: "yes" });
+      expect((await sql`SELECT light_share_link(${id(99)}, 'x', true) AS r`)[0].r).toEqual({ state: "gone" });
+      const { game: seen } = (await sql`SELECT light_share_link(${token}) AS r`)[0].r;
+      expect((await sql`SELECT light_share_link(${token}, ${seen}, true) AS r`)[0].r).toMatchObject({ state: "yes" });
     } finally { await sql.unsafe("RESET ROLE"); }
     expect(await split(game)).toBe("shared");
   });
@@ -214,7 +217,8 @@ suite("the other player agrees before paying half of the lights (isolated)", () 
     await sql`UPDATE clubs SET min_booking_balance = 20`;
     await sql`INSERT INTO club_journal_entries ${sql({ club_id: club, club_member_id: alex, account: "debtors", debit: 0, credit: amount })}`;
   };
-  const link = async (token: string, yes: boolean | null = null, always = false) => (await sql`SELECT light_share_link(${token}, ${yes}, ${always}) AS r`)[0].r;
+  const linkLooks = async (token: string) => (await sql`SELECT light_share_link(${token}) AS r`)[0].r.game as string;
+  const link = async (token: string, yes: boolean | null = null, always = false) => (await sql`SELECT light_share_link(${token}, ${yes === null ? null : await linkLooks(token)}, ${yes}, ${always}) AS r`)[0].r;
 
   it("asks a player with too little credit to top up first, and until then the booker pays", async () => {
     const game = await book("shared"), { token } = await row(game);
@@ -291,6 +295,14 @@ suite("the other player agrees before paying half of the lights (isolated)", () 
     expect(await half()).toBe(15);
     await sql`UPDATE member_credit_transactions SET confirmed_at = now() - interval '3 minutes' WHERE amount = 20`;
     expect(await half()).toBe(15);
+  });
+
+  it("asks for the credit at the price of the game, also just after the lights went off", async () => {
+    const game = await book("shared", -1);
+    await lightsOff(game, 45, 80); // the club charges 40 now
+    await sql`UPDATE member_credit_transactions SET confirmed_at = now()`;
+    await credit(20); await as(alex);
+    expect(await answer(game, true)).toMatchObject({ state: "asked", half: 30, short: true, short_by: 10 });
   });
 
   it("asks again instead of always, while there is too little credit", async () => {
@@ -416,7 +428,7 @@ suite("the other player agrees before paying half of the lights (isolated)", () 
     const other = await book("shared", 2, { opponent_member_id: robin, opponent_id: null });
     expect((await told(robin)).map((m) => m.url)).toEqual([`/share-lights/${(await row(other)).token}`]);
     // The answer of the player before, while the booker already chose someone else.
-    expect((await sql`SELECT _light_share_answer(${other}, ${token}, true, true) AS r`)[0].r).toEqual({ state: "gone" });
+    expect((await sql`SELECT _light_share_answer(${other}, ${token}, ${await looks(other)}, true, true) AS r`)[0].r).toEqual({ state: "gone" });
     expect(await split(other)).toBe("booker");
   });
 
@@ -442,7 +454,7 @@ suite("the other player agrees before paying half of the lights (isolated)", () 
     await sql`UPDATE bookings SET start_time = '09:00', end_time = '10:00' WHERE id = ${game}`;
     expect(await row(game)).toMatchObject({ opponent_member_id: alex, status: "asked" });
     expect(await split(game)).toBe("booker");
-    expect((await sql`SELECT light_share_link(${token}, true) AS r`)[0].r).toEqual({ state: "gone" });
+    expect((await sql`SELECT light_share_link(${token}, NULL, true) AS r`)[0].r).toEqual({ state: "gone" });
     expect((await told(alex)).at(-1)).toMatchObject({ title: "Share the court lights?" });
     // Shorter costs less, so the question stands.
     const now = (await row(game)).token;
@@ -450,6 +462,36 @@ suite("the other player agrees before paying half of the lights (isolated)", () 
     expect((await row(game)).token).toBe(now);
     await as(alex); await answer(game, true); await as(sam);
     expect(await split(game)).toBe("shared");
+  });
+
+  it("does not take an answer about a game that changed while the question was on the screen", async () => {
+    const game = await book("shared"), seen = await looks(game), first = (await row(game)).token;
+    await sql`UPDATE bookings SET start_time = '09:00', end_time = '10:00' WHERE id = ${game}`;
+    await as(alex);
+    expect(await answer(game, true, true, seen)).toMatchObject({ state: "asked", start_time: "09:00", end_time: "10:00" });
+    expect([await split(game), (await row(game)).status, (await sql`SELECT * FROM light_share_always`).length]).toEqual(["booker", "asked", 0]);
+    expect((await row(game)).token).not.toBe(first);
+    const now = await looks(game);
+    expect(await answer(game, false, false, now)).toMatchObject({ state: "no" });
+    // After a no the link stays the same, also when the game moves: the page may still show the old time.
+    const { token } = await row(game);
+    await as(sam); await sql`UPDATE bookings SET end_time = '11:00' WHERE id = ${game}`;
+    expect((await sql`SELECT light_share_link(${token}, ${now}, true) AS r`)[0].r).toMatchObject({ state: "no", end_time: "11:00" });
+    expect((await sql`SELECT light_share_link(${token}, NULL, true) AS r`)[0].r).toMatchObject({ state: "no" });
+    expect(await split(game)).toBe("booker");
+    expect((await sql`SELECT light_share_link(${token}, ${await looks(game)}, true) AS r`)[0].r).toMatchObject({ state: "yes" });
+  });
+
+  it("keeps the yes when the Player app changes the booking, and asks again when it moves or gets another player", async () => {
+    const game = await book("shared"), app = async (more: Record<string, unknown>) => { await as(null); await sql`UPDATE bookings SET ${sql({ light_fee_split: "booker", ...more })} WHERE id = ${game}`; };
+    await as(alex); await answer(game, true);
+    await app({ court_id: 1, guest_name: "x" });
+    expect([await split(game), (await row(game)).status]).toEqual(["shared", "yes"]);
+    await app({ end_time: "13:30" });
+    expect([await split(game), (await row(game)).status]).toEqual(["booker", "asked"]);
+    await as(alex); await answer(game, true);
+    await app({ opponent_member_id: robin, opponent_id: login(robin) });
+    expect([await split(game), (await row(game))]).toMatchObject(["booker", { opponent_member_id: robin, status: "asked" }]);
   });
 
   it("does not reuse a yes for another time after the player was taken off and put back", async () => {
@@ -527,14 +569,14 @@ suite("the other player agrees before paying half of the lights (isolated)", () 
 
   it("a link reaches its own game only, and nobody signed out can read or answer anything else", async () => {
     const game = await book("shared"), other = await book("shared", 2), { token } = await row(game);
-    await sql`SELECT light_share_link(${token}, true, true)`;
+    await sql`SELECT light_share_link(${token}, ${await looks(game)}, true, true)`;
     expect([await split(game), await split(other)]).toEqual(["shared", "booker"]);
     await as(null);
     await sql`SET ROLE anon`;
     try {
       for (const [what, query] of Object.entries({
         keys: "SELECT * FROM booking_light_shares", always: "SELECT * FROM light_share_always", moves: "SELECT * FROM light_share_moves",
-        answer: `SELECT answer_light_share('${other}', true)`, inside: `SELECT _light_share_answer('${other}', '${token}', true, false)`,
+        answer: `SELECT answer_light_share('${other}', 'x', true)`, inside: `SELECT _light_share_answer('${other}', '${token}', 'x', true, false)`,
         view: `SELECT _light_share_view('${other}')`, settle: `SELECT _light_share_settle('${other}')`, mine: `SELECT my_light_shares('${alex}')`, stop: `SELECT stop_light_share_always('${alex}', '${sam}')`,
       })) await expect(sql.unsafe(query), what).rejects.toThrow(/permission denied/);
     } finally { await sql`RESET ROLE`; }

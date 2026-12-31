@@ -2541,7 +2541,7 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
           link: linkChampMatch, unlink: details.canUnlinkChamp ? unlinkChampMatch : undefined,
         } : undefined}
         watch={details.canWatch ? { mine: !!details.watch?.mine, others: (details.watch?.waiting ?? 0) - (details.watch?.mine ? 1 : 0), busy: slotWatchBusy, set: (on) => setSlotWatch(bd, on) } : undefined}
-        split={own && bd.opponent_member_id && !closed ? <BookingLightShare bookingId={String(bd.id)} booker={bd.club_member_id === activeMember?.id} viewing={isViewingAs} money={money} /> : undefined}
+        split={own && bd.opponent_member_id && !closed ? <BookingLightShare bookingId={String(bd.id)} booker={bd.club_member_id === activeMember?.id} viewing={isViewingAs && activeMember?.user_id !== user?.id} money={money} /> : undefined}
         lights={details.lights ? {
           text: `On for ${details.lights.elapsedMin} min, ${money(details.lights.currentCost)} so far. ${money(details.lights.feePerHour)} an hour, charged when they go off.`, busy: terminatingSession,
           end: details.canEnd ? undefined : () => setConfirmEndSession(details.lights!.session.id), transfer: () => setTransferDialog({ sessionId: details.lights!.session.id, currentCourtId: bd.court_id }),

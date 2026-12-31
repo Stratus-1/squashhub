@@ -97,7 +97,7 @@ export function useMemberInvites({ clubId, memberId, who, events, tournaments, l
       return false;
     }
     if (invite.lights) {
-      await answerLights.mutateAsync({ bookingId: invite.lights.booking_id, yes, always: invite.always });
+      await answerLights.mutateAsync({ bookingId: invite.lights.booking_id, game: invite.lights.game, yes, always: invite.always });
       later([invite]);
       return;
     }

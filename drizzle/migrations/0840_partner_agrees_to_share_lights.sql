@@ -95,6 +95,8 @@ BEGIN
   ELSE
     SELECT * INTO s FROM public.booking_light_shares WHERE booking_id = NEW.id;
     IF OLD.light_fee_split IN ('shared', 'split') AND OLD.opponent_member_id = NEW.opponent_member_id THEN
+      -- The Player app sends 'booker' with every change of a booking, as its server and without a login: not a choice, so the yes stays.
+      IF NOT v_want AND auth.uid() IS NULL AND s.status = 'yes' THEN v_want := true; NEW.light_fee_split := 'shared'; END IF;
       -- The booker pays after all: the yes is no longer needed.
       IF NOT v_want THEN DELETE FROM public.booking_light_shares WHERE booking_id = NEW.id; RETURN NEW; END IF;
       -- Agreed, or booked before this rule. A yes is for this time only: longer or on another moment is asked again.
@@ -105,7 +107,7 @@ BEGIN
       RETURN NEW;
     END IF;
     -- Another player, on a booking whose booker wanted to share: ask the new one.
-    v_want := v_want OR COALESCE(s.status IN ('asked', 'no'), false);
+    v_want := v_want OR COALESCE(s.status IN ('asked', 'no') OR (s.status = 'yes' AND auth.uid() IS NULL), false);
   END IF;
   IF NOT v_want OR NOT EXISTS (SELECT 1 FROM public.clubs c WHERE c.id = NEW.club_id AND c.lights_integration_enabled) THEN RETURN NEW; END IF;
   -- A member of another club has no account here to share with.
@@ -283,6 +285,8 @@ CREATE OR REPLACE FUNCTION public._light_share_view(_booking uuid)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
   SELECT jsonb_build_object(
     'booking_id', b.id,
+    -- What is asked about. It comes back with the answer, so a yes never counts for a time that was not on the screen.
+    'game', md5(concat_ws('|', b.date, b.start_time, b.end_time, s.opponent_member_id)),
     'state', CASE WHEN COALESCE(b.status, 'active') <> 'active' OR b.opponent_member_id IS DISTINCT FROM s.opponent_member_id THEN 'gone'
                   WHEN s.status <> 'yes' AND now() > e.ends + interval '7 days' THEN 'closed' ELSE s.status END,
     'club', cl.name, 'booker', m.name, 'partner', p.name, 'court', c.name,
@@ -292,7 +296,7 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' A
     'currency', jsonb_build_object('currency_symbol', cl.currency_symbol, 'currency_code', cl.currency_code),
     -- What was charged, or else about what the whole time costs. While the lights are on, or a charge is still too new to
     -- move, more is coming: then the higher of the two, so nobody says yes with credit for only a part.
-    'half', CASE WHEN l.rate IS NOT NULL OR EXISTS (SELECT 1 FROM public.member_credit_transactions t
+    'half', CASE WHEN l.is_on OR EXISTS (SELECT 1 FROM public.member_credit_transactions t
                        WHERE t.reference = b.id::text AND t.type = 'credit' AND t.method = 'system' AND t.confirmed_at >= now() - interval '2 minutes')
                  THEN GREATEST(h.half, a.half) ELSE COALESCE(h.half, a.half) END,
     'always', EXISTS (SELECT 1 FROM public.light_share_always a WHERE a.member_id = s.opponent_member_id AND a.with_member_id = b.club_member_id))
@@ -304,9 +308,10 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' A
     LEFT JOIN public.courts c ON c.id = b.court_id
     CROSS JOIN LATERAL (SELECT (b.date + b.end_time) AT TIME ZONE 'Africa/Johannesburg' AS ends) e
     CROSS JOIN LATERAL (SELECT sum(partner_pays) AS half FROM public._light_share_halves(b.id)) h
-    -- Lights that are on are charged at the rate from when they went on, not at one the club changed since.
-    LEFT JOIN LATERAL (SELECT COALESCE(x.opponent_fee_per_hour, x.fee_per_hour)::numeric AS rate FROM public.light_sessions x
-                        WHERE x.booking_id = b.id AND x.status = 'active' ORDER BY x.started_at DESC LIMIT 1) l ON true
+    -- Lights are charged at the rate from when they went on, not at one the club changed since. Also just after they went off.
+    LEFT JOIN LATERAL (SELECT COALESCE(x.opponent_fee_per_hour, x.fee_per_hour)::numeric AS rate, x.status = 'active' AS is_on FROM public.light_sessions x
+                        WHERE x.booking_id = b.id AND (x.status = 'active' OR (x.status = 'completed' AND x.manual_by_member_id IS NULL))
+                        ORDER BY x.status = 'active' DESC, x.started_at DESC LIMIT 1) l ON true
     CROSS JOIN LATERAL (SELECT round((extract(epoch FROM b.end_time - b.start_time) / 7200)::numeric
                                  * COALESCE(l.rate, public.booking_light_fee_per_hour(b.id, s.opponent_member_id), 0), 2) AS half) a
    WHERE s.booking_id = _booking;
@@ -323,7 +328,7 @@ BEGIN
   RETURN v || jsonb_build_object('short', v_short > 0, 'short_by', v_short);
 END $$;
 
-CREATE OR REPLACE FUNCTION public._light_share_answer(_booking uuid, _token uuid, _yes boolean, _always boolean)
+CREATE OR REPLACE FUNCTION public._light_share_answer(_booking uuid, _token uuid, _game text, _yes boolean, _always boolean)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
 DECLARE b public.bookings; s public.booking_light_shares; v jsonb;
 BEGIN
@@ -334,6 +339,8 @@ BEGIN
   v := public._light_share_own_view(_booking);
   -- A yes stands: the booker counts on it. A no can still become a yes.
   IF _yes IS NULL OR v->>'state' NOT IN ('asked', 'no') THEN RETURN v; END IF;
+  -- The game changed while the question was on the screen: nothing is saved, and the new one is shown.
+  IF v->>'game' IS DISTINCT FROM _game THEN RETURN v; END IF;
   -- Too little credit: nothing is saved, so the question stays open and the booker hears nothing.
   IF _yes AND (v->>'short')::boolean THEN RETURN v; END IF;
 
@@ -364,7 +371,7 @@ BEGIN
 END $$;
 
 -- In the app: only the other player. An administrator who is looking on cannot answer for them.
-CREATE OR REPLACE FUNCTION public.answer_light_share(_booking_id uuid, _yes boolean, _always boolean DEFAULT false)
+CREATE OR REPLACE FUNCTION public.answer_light_share(_booking_id uuid, _game text, _yes boolean, _always boolean DEFAULT false)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
 DECLARE v_token uuid;
 BEGIN
@@ -372,17 +379,17 @@ BEGIN
   IF v_token IS NULL THEN
     RAISE EXCEPTION 'Only the other player can answer this' USING ERRCODE = '42501';
   END IF;
-  RETURN public._light_share_answer(_booking_id, v_token, _yes, _always);
+  RETURN public._light_share_answer(_booking_id, v_token, _game, _yes, _always);
 END $$;
 
 -- The private page. Without _yes it only shows the question: mail scanners open links too.
-CREATE OR REPLACE FUNCTION public.light_share_link(_token uuid, _yes boolean DEFAULT NULL, _always boolean DEFAULT false)
+CREATE OR REPLACE FUNCTION public.light_share_link(_token uuid, _game text DEFAULT NULL, _yes boolean DEFAULT NULL, _always boolean DEFAULT false)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
 DECLARE v_booking uuid; v jsonb;
 BEGIN
   SELECT booking_id INTO v_booking FROM public.booking_light_shares WHERE token = _token;
   IF v_booking IS NULL THEN RETURN jsonb_build_object('state', 'gone'); END IF;
-  v := CASE WHEN _yes IS NULL THEN public._light_share_own_view(v_booking) ELSE public._light_share_answer(v_booking, _token, _yes, _always) END;
+  v := CASE WHEN _yes IS NULL THEN public._light_share_own_view(v_booking) ELSE public._light_share_answer(v_booking, _token, _game, _yes, _always) END;
   -- An old link says nothing about a game that is off: no names, no court.
   -- And an email can be forwarded: it says that there is too little credit, not how much.
   RETURN CASE WHEN v->>'state' = 'gone' THEN jsonb_build_object('state', 'gone') ELSE v - 'short_by' END;
@@ -448,11 +455,11 @@ END $$;
 
 REVOKE ALL ON FUNCTION public.light_share_booker_pays(), public.light_share_needs_yes(), public.light_share_ask(), public.light_share_in_message(), public.light_share_tell(),
   public._light_share_halves(uuid), public._light_share_settle(uuid), public._light_share_view(uuid), public._light_share_own_view(uuid),
-  public._light_share_short(uuid, numeric), public._light_share_always(uuid, uuid, numeric), public._light_share_answer(uuid, uuid, boolean, boolean),
+  public._light_share_short(uuid, numeric), public._light_share_always(uuid, uuid, numeric), public._light_share_answer(uuid, uuid, text, boolean, boolean),
   public.light_share_after_game() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.answer_light_share(uuid, boolean, boolean), public.booking_light_share(uuid), public.my_light_shares(uuid), public.stop_light_share_always(uuid, uuid) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.light_share_link(uuid, boolean, boolean) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.answer_light_share(uuid, boolean, boolean), public.booking_light_share(uuid), public.my_light_shares(uuid), public.stop_light_share_always(uuid, uuid) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.light_share_link(uuid, boolean, boolean) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.answer_light_share(uuid, text, boolean, boolean), public.booking_light_share(uuid), public.my_light_shares(uuid), public.stop_light_share_always(uuid, uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.light_share_link(uuid, text, boolean, boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.answer_light_share(uuid, text, boolean, boolean), public.booking_light_share(uuid), public.my_light_shares(uuid), public.stop_light_share_always(uuid, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.light_share_link(uuid, text, boolean, boolean) TO anon, authenticated;
 
 SELECT cron.schedule('light-share-after-game', '*/15 * * * *', 'SELECT public.light_share_after_game()');

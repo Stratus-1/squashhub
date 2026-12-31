@@ -19,7 +19,7 @@ export function BookingLightShare({ bookingId, booker, viewing, money }: { booki
   const [always, setAlways] = useState(false);
   if (!share || share.state === "gone" || nothingToShare(share)) return null;
   const other = (booker ? share.partner : share.booker) || "the other player";
-  const answer = (yes: boolean) => save.mutate({ bookingId, yes, always: yes && always });
+  const answer = (yes: boolean) => save.mutate({ bookingId, game: share.game, yes, always: yes && always });
   const asked = !booker && share.state === "asked";
   return (
     <section data-testid="light-share">

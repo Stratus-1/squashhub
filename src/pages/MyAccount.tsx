@@ -1311,7 +1311,7 @@ export default function MyAccount() {
             {!isPayingForOther && <MyFamilyCard clubMemberId={selfMemberId} clubId={club?.id || null} />}
             {!isPayingForOther && !isViewingAs && clubId && clubMemberId && club?.tenant_type !== "association" && <MemberCreditTransfersCard plain clubId={clubId} memberId={clubMemberId} memberName={accountName} money={money} />}
             {!isPayingForOther && <SharedAccessCard clubMemberId={selfMemberId} clubId={club?.id || null} memberName={selfName} />}
-            {!isPayingForOther && !isViewingAs && selfMemberId && <AlwaysSharingCard memberId={selfMemberId} />}
+            {!isPayingForOther && selfMemberId && <AlwaysSharingCard memberId={selfMemberId} />}
             {clubId && clubMemberId && <div className="member-account-small"><MemberFreeLightsNotice memberId={clubMemberId} /><MemberCreditControl clubId={clubId} memberId={clubMemberId} readOnly /></div>}
           </div>
         </div>

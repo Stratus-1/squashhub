@@ -100,7 +100,7 @@ it("asks every open question on top, and does not repeat it as a message", async
 });
 
 it("asks once to share the lights of a game, and keeps the message about another game", async () => {
-  const ask = { booking_id: "b1", state: "asked", booker: "Sam", partner: "Me", court: "Court 1", date: soon, start_time: "18:00", end_time: "18:45", over: false, charged: false, half: 15, last_day: soon };
+  const ask = { booking_id: "b1", game: "g", state: "asked", booker: "Sam", partner: "Me", court: "Court 1", date: soon, start_time: "18:00", end_time: "18:45", over: false, charged: false, half: 15, last_day: soon };
   const booked = (id: string) => message(`Game ${id}`, { url: "/share-lights/key", data: { booking_id: id } });
   Object.assign(state, { lights: { asks: [ask], always: [] }, messages: [booked("b1"), booked("b2")] });
   const panel = await openIt();
@@ -109,11 +109,11 @@ it("asks once to share the lights of a game, and keeps the message about another
   fireEvent.click(within(panel).getByRole("checkbox", { name: "Always share with Sam" }));
   fireEvent.click(within(panel).getByRole("button", { name: "Yes: Pay half of the lights with Sam?" }));
   await settle();
-  expect(state.replies).toEqual([{ _booking_id: "b1", _yes: true, _always: true }]);
+  expect(state.replies).toEqual([{ _booking_id: "b1", _game: "g", _yes: true, _always: true }]);
 });
 
 it("opens Account to top up when there is too little credit to share, and saves no answer", async () => {
-  Object.assign(state, { lights: { asks: [{ booking_id: "b1", state: "asked", booker: "Sam", partner: "Me", court: "Court 1", date: soon, start_time: "18:00", end_time: "18:45", over: false, charged: false, half: 15, last_day: soon, short: true, short_by: 5 }], always: [] } });
+  Object.assign(state, { lights: { asks: [{ booking_id: "b1", game: "g", state: "asked", booker: "Sam", partner: "Me", court: "Court 1", date: soon, start_time: "18:00", end_time: "18:45", over: false, charged: false, half: 15, last_day: soon, short: true, short_by: 5 }], always: [] } });
   const panel = await openIt();
   expect(within(panel).queryByRole("button", { name: /^Yes: / })).toBeNull();
   fireEvent.click(within(panel).getByRole("button", { name: "Top up: Pay half of the lights with Sam?" }));

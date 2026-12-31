@@ -14,7 +14,7 @@ import type { LightShare } from "@/hooks/use-light-share";
 import { lightShareInvite } from "@/lib/member-invites";
 import ShareLights from "@/pages/ShareLights";
 
-const ask: LightShare = { booking_id: "b", state: "asked", club: "Example", booker: "Sam", partner: "Alex", court: "Court 1", date: "2027-01-05", start_time: "18:00", end_time: "18:45", over: false, charged: false, half: 15, last_day: "2027-01-12", currency: { currency_symbol: "R", currency_code: "ZAR" } };
+const ask: LightShare = { booking_id: "b", game: "seen", state: "asked", club: "Example", booker: "Sam", partner: "Alex", court: "Court 1", date: "2027-01-05", start_time: "18:00", end_time: "18:45", over: false, charged: false, half: 15, last_day: "2027-01-12", currency: { currency_symbol: "R", currency_code: "ZAR" } };
 const money = (amount: number) => `R${amount}`;
 const show = (what: JSX.Element) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{what}</QueryClientProvider>);
 const page = () => show(<MemoryRouter initialEntries={["/share-lights/key"]}><Routes><Route path="/share-lights/:token" element={<ShareLights />} /></Routes></MemoryRouter>);
@@ -34,7 +34,17 @@ it("does not answer by opening the page from the email", async () => {
   rpc.mockResolvedValue({ data: { ...ask, state: "yes" }, error: null });
   fireEvent.click(yes);
   await screen.findByText(/each pay half/);
-  expect(rpc).toHaveBeenLastCalledWith("light_share_link", { _token: "key", _yes: true, _always: true });
+  expect(rpc).toHaveBeenLastCalledWith("light_share_link", { _token: "key", _game: "seen", _yes: true, _always: true });
+});
+
+it("shows the new time instead of taking an answer about the old one", async () => {
+  page();
+  const yes = await screen.findByRole("button", { name: "Yes, pay half" });
+  rpc.mockResolvedValue({ data: { ...ask, game: "moved", start_time: "19:00", end_time: "20:30" }, error: null });
+  fireEvent.click(yes);
+  expect(await screen.findByRole("alert")).toHaveTextContent("This booking has just changed");
+  expect(screen.getByText(/19:00 to 20:30/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Yes, pay half" })).toBeEnabled();
 });
 
 it("keeps the question when the answer was not saved", async () => {
@@ -57,7 +67,7 @@ it("shows the booker where it stands, and lets only the other player answer", as
   looking.unmount();
   details(false);
   fireEvent.click(await screen.findByRole("button", { name: "Yes, pay half" }));
-  await waitFor(() => expect(rpc).toHaveBeenCalledWith("answer_light_share", { _booking_id: "b", _yes: true, _always: false }));
+  await waitFor(() => expect(rpc).toHaveBeenCalledWith("answer_light_share", { _booking_id: "b", _game: "seen", _yes: true, _always: false }));
 });
 
 it("shows nothing where the database does not know this yet", async () => {

@@ -6,6 +6,7 @@ import { rpcExt } from "@/lib/supabase-ext";
 /** A request to pay half of the court lights, as the database gives it (drizzle/migrations/0840). The booker pays until it is a yes. */
 export type LightShare = {
   booking_id: string;
+  /** The day, time and player it asks about. Send it back with the answer: a game that changed since is asked again. */ game: string;
   /** closed: seven days after the game. gone: cancelled, or someone else plays. */
   state: "asked" | "yes" | "no" | "closed" | "gone";
   club: string; booker: string | null; partner: string; court: string | null;
@@ -45,14 +46,15 @@ const useSave = <T,>(save: (value: T) => Promise<unknown>) => {
     mutationFn: save,
     onError: (error: Error) => {
       toast.error(notSaved(error, "Could not save your answer. Please try again."));
-      void qc.invalidateQueries({ queryKey: ["light-shares"] }); // cancelled or answered elsewhere: then the question goes
+      for (const key of ["light-shares", "bookings", "my-bookings"]) void qc.invalidateQueries({ queryKey: [key] }); // changed, cancelled or answered elsewhere
     },
     // The half that moved shows on Account, and the booking says who pays.
     onSuccess: () => Promise.all(["light-shares", "bookings", "my-bookings", "notifications", "notifications-unread-count", "unread-notifications-modal", "credit-transactions", "member-journal-entries"].map((key) => qc.invalidateQueries({ queryKey: [key] }))),
   });
 };
-export const useAnswerLightShare = () => useSave(({ bookingId, yes, always = false }: { bookingId: string; yes: boolean; always?: boolean }) =>
-  read<LightShare>("answer_light_share", { _booking_id: bookingId, _yes: yes, _always: always }).then((now) => {
+export const useAnswerLightShare = () => useSave(({ bookingId, game, yes, always = false }: { bookingId: string; game: string; yes: boolean; always?: boolean }) =>
+  read<LightShare>("answer_light_share", { _booking_id: bookingId, _game: game, _yes: yes, _always: always }).then((now) => {
+    if (now.game !== game) throw new Error("This booking has just changed. Look at the new time, then answer.");
     if (yes && now.short) throw new Error("You don’t have enough credit for your half. Top up first, then say yes.");
     if (now.state !== (yes ? "yes" : "no")) throw new Error("This can no longer be answered.");
   }));

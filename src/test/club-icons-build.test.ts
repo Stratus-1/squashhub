@@ -29,6 +29,12 @@ it("leaves the club on SquashHub's icons when anything is wrong with the logo", 
   expect(fetch).not.toHaveBeenCalled();
 });
 
+it("keeps the full club name but removes Squash Club from its phone label", () => {
+  const manifest = JSON.parse(buildClubManifest("Durbanville Squash Club", "dsc"));
+  expect(manifest.name).toBe("Durbanville Squash Club");
+  expect(manifest.short_name).toBe("Durbanville");
+});
+
 it("names the club's icons in its manifest only when they exist", () => {
   const icons = (version?: string) => JSON.parse(buildClubManifest("Test club", "test", version)).icons.map((icon: { src: string }) => icon.src);
   expect(icons("abc")).toEqual(["180", "192", "512", "512-round"].map((file) => `/club-icons/test-${file}.png?v=abc`));

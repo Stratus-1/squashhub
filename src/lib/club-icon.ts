@@ -22,10 +22,13 @@ export function placeLogo(size: number, width: number, height: number, round = f
   return { x: (size - w) / 2, y: (size - h) / 2, w, h };
 }
 
-/** The name under the icon: the club's own, as much of it as a phone shows there (about 13 letters). */
+/** The name under the icon: the club's own, without the general "Squash Club" suffix. */
 export function clubShortName(name: string): string {
   const full = name.trim();
-  // Only the general words at the end go. A name that is still too long, the phone shortens itself, with dots.
+  const withoutSquashClub = full.replace(/\s+squash\s+club$/i, "").trim();
+  if (withoutSquashClub && withoutSquashClub !== full) return withoutSquashClub;
+
+  // Other general words at the end may still go. A name that is still too long, the phone shortens itself, with dots.
   const shorter = [
     full,
     full.replace(/(\ssquash)\s+(club|centre|center)$/i, "$1"),

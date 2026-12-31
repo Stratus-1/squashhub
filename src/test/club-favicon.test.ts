@@ -41,8 +41,20 @@ it("gives nothing the colour of the club's own bar, and only then adds a style",
   expect(clubThemeCss(UITSIG, "https://x/logo.png?back=white")).toContain("{--member-pilot-logo-back:0 0% 100%;}");
 });
 
-it("puts as much of the club's name under the icon as fits", () => {
-  expect(clubShortName("Uitsig Squash Club")).toBe("Uitsig Squash");
+it("removes Squash Club from active club names so their icon labels fit", () => {
+  const activeClubs = [
+    ["Akasia Squash Club", "Akasia"],
+    ["De Kaap Squash Club", "De Kaap"],
+    ["Durbanville Squash Club", "Durbanville"],
+    ["Hermanus Squash Club", "Hermanus"],
+    ["Meyerton Squash Club", "Meyerton"],
+    ["St John's", "St John's"],
+    ["Uitsig Squash Club", "Uitsig"],
+  ] as const;
+  for (const [name, shortName] of activeClubs) {
+    expect(clubShortName(name)).toBe(shortName);
+    expect(shortName.length).toBeLessThanOrEqual(13);
+  }
   expect(clubShortName("Riverside Squash Club")).toBe("Riverside");
   expect(clubShortName("Highveld Sports Club")).toBe("Highveld");
   expect(clubShortName("Riverside")).toBe("Riverside");

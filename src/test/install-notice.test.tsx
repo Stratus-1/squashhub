@@ -6,7 +6,6 @@ import { InstallNotice } from "@/components/InstallNotice";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { MemberHomeNotices, MoreHomeNotices } from "@/components/MemberHomeNotices";
 import { markClubIcon } from "@/lib/pwa-detect";
-import { initializeInstallPromptCapture } from "@/lib/pwa-install-event";
 import type { BeforeInstallPromptEvent } from "@/lib/pwa-install-event";
 
 const state = vi.hoisted(() => ({ offer: null as object | null, club: { id: "club", name: "Example Squash", subdomain: "example", tenant_type: "club" } }));
@@ -109,7 +108,7 @@ it("says nothing about an icon to who just added the app, on a computer, or in a
 });
 
 it("knows an app that was just installed from any page", async () => {
-  initializeInstallPromptCapture();
+  (await vi.importActual<typeof import("@/lib/pwa-install-event")>("@/lib/pwa-install-event")).initializeInstallPromptCapture();
   window.dispatchEvent(new Event("appinstalled"));
   await inApp(android);
   expect(screen.queryByText("Example Squash has its own icon")).toBeNull();

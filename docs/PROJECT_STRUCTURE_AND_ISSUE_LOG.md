@@ -1,3 +1,9 @@
+## 2026-12-31 — Android Player club context booking window and theme
+
+- Coordinated Firebase contract correction: the existing `public.mobile_player_club_context(text,uuid,uuid)` now includes `booking_days_ahead` and `theme` in its `club` JSON response, using the club row after the existing `_club_booking_rules` projection.
+- Migration `drizzle/migrations/0839_mobile_player_context_booking_window_theme.sql` was built from the live function definition and adds only those two response keys. The function signature, security-definer behaviour, secret/member/club checks, grants, all other response keys and business rules are unchanged. No table, club/member data, frontend/PWA or hosting change.
+- Live validation confirmed the exact three-argument signature, security-definer behaviour, secret check, booking-rules projection and both new keys. The function was not invoked with a mobile credential; no publish was performed.
+
 ## 2026-12-29 — PR #57 clearer note about the club's icon
 
 - PR #57 (`ui/logo-words`, 2 files, words only, no database change): the amber note in Club Admin → Club → Identity, shown while editing a logo that is too small or too long to be an icon, now says the logo can be used in the app, that only the phone and browser-tab icon will be SquashHub's, that the icon is made from the logo, and that a picture of `SMALLEST_LOGO` pixels or more is enough (512 is a tip). Which logos can be an icon is unchanged.

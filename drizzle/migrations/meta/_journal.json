@@ -5874,6 +5874,13 @@
       "when": 1798668998793,
       "tag": "0838_structure_swiss_rounds_atomic",
       "breakpoints": true
+    },
+    {
+      "idx": 839,
+      "version": "7",
+      "when": 1798705128565,
+      "tag": "0839_mobile_player_context_booking_window_theme",
+      "breakpoints": true
     }
   ]
 }

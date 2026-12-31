@@ -38,6 +38,13 @@ const readHidden = (memberId: string | null): string[] => {
   try { return JSON.parse(localStorage.getItem(storageKey(memberId)) || "[]"); } catch { return []; }
 };
 
+/** A notice that was put away may stand on top again, for everybody on this device. */
+export const showNoticeAgain = (id: string) => {
+  for (const key of Object.keys(localStorage).filter((name) => name.startsWith("member-home-hidden:"))) {
+    try { localStorage.setItem(key, JSON.stringify((JSON.parse(localStorage.getItem(key) || "[]") as string[]).filter((other) => other !== id))); } catch { /* it stays in the line below the courts */ }
+  }
+};
+
 /** Chooses which notices show. Give it `key={memberId}`, so a family's members each keep their own. */
 export function MemberHomeNotices({ memberId, children }: { memberId: string | null; children: ReactNode }) {
   const [entries, setEntries] = useState<Entry[]>([]);

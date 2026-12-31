@@ -1,4 +1,4 @@
-import { markClubIcon } from "@/lib/pwa-detect";
+import { clearInstalled, isStandalone, markClubIcon } from "@/lib/pwa-detect";
 
 export type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -26,6 +26,7 @@ export function initializeInstallPromptCapture(): void {
 
   window.addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();
+    if (!isStandalone()) clearInstalled(); // only offered when the app is not on the device, so the next first start is a new one
     deferredPrompt = event as BeforeInstallPromptEvent;
     publish();
   });

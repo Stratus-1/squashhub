@@ -1,11 +1,11 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { InstallNotice } from "@/components/InstallNotice";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { MemberHomeNotices, MoreHomeNotices } from "@/components/MemberHomeNotices";
-import { markClubIcon } from "@/lib/pwa-detect";
+import { markClubIcon, markInstalled, wasInstalled } from "@/lib/pwa-detect";
 import type { BeforeInstallPromptEvent } from "@/lib/pwa-install-event";
 
 const state = vi.hoisted(() => ({ offer: null as object | null, club: { id: "club", name: "Example Squash", subdomain: "example", tenant_type: "club" } }));
@@ -83,10 +83,11 @@ it("says nothing where the browser can't install it, and shows no pop-up in a cl
 it("tells an app that was there before how to get the club's icon, once", async () => {
   const first = await inApp(iphone);
   fireEvent.click(screen.getByRole("button", { name: "Show me" }));
-  expect(screen.getByRole("dialog", { name: "Get the new icon" })).toHaveTextContent(/example\.squashhub\.co\.za in Safari.*Add to Home Screen.*Remove App/);
+  expect(screen.getByRole("dialog", { name: "Get the new icon" })).toHaveTextContent(/example\.squashhub\.co\.za in Safari.*Add to Home Screen.*Hold the old icon, and delete it/);
   fireEvent.click(screen.getByRole("button", { name: "Watch how to add it" }));
   fireEvent.click(within(screen.getByRole("dialog", { name: "Put Example on your phone" })).getByRole("button", { name: "Close" }));
   fireEvent.click(screen.getByRole("button", { name: "Got it" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Show me" })).toHaveFocus());
   fireEvent.click(screen.getByRole("button", { name: "Hide: Example Squash has its own icon" }));
   first.unmount();
   await inApp(iphone);
@@ -95,10 +96,12 @@ it("tells an app that was there before how to get the club's icon, once", async 
 
 it("sends an Android phone to Chrome, where the offer to install is back", async () => {
   localStorage.setItem("sh.install.noticeHidden", "1");
+  localStorage.setItem("member-home-hidden:pat", '["club-note:1","install"]');
   await inApp(android);
   fireEvent.click(screen.getByRole("button", { name: "Show me" }));
   expect(screen.getByRole("dialog")).toHaveTextContent(/Uninstall.*in Chrome.*Install at the top of Home/);
   expect(localStorage.getItem("sh.install.noticeHidden")).toBeNull();
+  expect(localStorage.getItem("member-home-hidden:pat")).toBe('["club-note:1"]');
 });
 
 it("says nothing about an icon to who just added the app, on a computer, or in a club without one", async () => {
@@ -111,6 +114,9 @@ it("says nothing about an icon to who just added the app, on a computer, or in a
 
 it("knows an app that was just installed from any page", async () => {
   (await vi.importActual<typeof import("@/lib/pwa-install-event")>("@/lib/pwa-install-event")).initializeInstallPromptCapture();
+  markInstalled();
+  window.dispatchEvent(new Event("beforeinstallprompt"));
+  expect(wasInstalled()).toBe(false); // it was taken off the phone, so the next first start is a new app
   window.dispatchEvent(new Event("appinstalled"));
   await inApp(android);
   expect(screen.queryByText("Example Squash has its own icon")).toBeNull();

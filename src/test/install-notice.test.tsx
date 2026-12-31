@@ -1,9 +1,11 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { InstallNotice } from "@/components/InstallNotice";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { MemberHomeNotices, MoreHomeNotices } from "@/components/MemberHomeNotices";
+import { markClubIcon } from "@/lib/pwa-detect";
 import type { BeforeInstallPromptEvent } from "@/lib/pwa-install-event";
 
 const state = vi.hoisted(() => ({ offer: null as object | null, club: { id: "club", name: "Example Squash", subdomain: "example", tenant_type: "club" } }));
@@ -13,9 +15,19 @@ vi.mock("@/lib/pwa-install-event", () => ({ getInstallPromptEvent: () => state.o
 vi.mock("@/lib/pwa-install", async (real) => ({ ...(await real<object>()), isPreviewContext: () => false }));
 
 const agent = (value: string) => vi.spyOn(navigator, "userAgent", "get").mockReturnValue(value);
-const home = (member = "me") => render(<MemoryRouter><MemberHomeNotices memberId={member}><InstallNotice /><MoreHomeNotices /></MemberHomeNotices></MemoryRouter>);
+const home = (member = "me") => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><MemberHomeNotices memberId={member}><InstallNotice /><MoreHomeNotices /></MemberHomeNotices></MemoryRouter></QueryClientProvider>);
+const iphone = "Mozilla/5.0 (iPhone) Mobile/15E148", android = "Mozilla/5.0 (Linux; Android 16) Chrome/144 Mobile Safari/537.36";
+/** Home in the installed app. `own`: the club has an icon of its own. */
+const inApp = async (phone: string, own = true) => {
+  agent(phone);
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("standalone"), addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal("fetch", async () => ({ json: async () => ({ short_name: "Example", icons: [{ src: own ? "/club-icons/example-192.png?v=1" : "/pwa-192x192.png", sizes: "192x192" }] }) }));
+  const page = home();
+  await act(async () => { await new Promise((done) => setTimeout(done, 20)); });
+  return page;
+};
 beforeEach(() => { localStorage.clear(); state.offer = null; });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 it("shows the steps on an iPhone, and hiding the row is for good", () => {
   agent("Mozilla/5.0 (iPhone) Version/26.0 Safari/604.1");
@@ -66,4 +78,31 @@ it("says nothing where the browser can't install it, and shows no pop-up in a cl
   render(<MemoryRouter><InstallPrompt /></MemoryRouter>);
   expect(screen.queryByTestId("home-notice")).toBeNull();
   expect(document.body).not.toHaveTextContent(/install|on your/i);
+});
+
+it("tells an app that was there before how to get the club's icon, once", async () => {
+  const first = await inApp(iphone);
+  fireEvent.click(screen.getByRole("button", { name: "Show me" }));
+  expect(screen.getByRole("dialog", { name: "Get the new icon" })).toHaveTextContent(/example\.squashhub\.co\.za in Safari.*Add to Home Screen.*Remove App/);
+  fireEvent.click(screen.getByRole("button", { name: "Got it" }));
+  fireEvent.click(screen.getByRole("button", { name: "Hide: Example Squash has its own icon" }));
+  first.unmount();
+  await inApp(iphone);
+  expect(screen.queryByText("Example Squash has its own icon")).toBeNull();
+});
+
+it("sends an Android phone to Chrome, where the offer to install is back", async () => {
+  localStorage.setItem("sh.install.noticeHidden", "1");
+  await inApp(android);
+  fireEvent.click(screen.getByRole("button", { name: "Show me" }));
+  expect(screen.getByRole("dialog")).toHaveTextContent(/Uninstall.*in Chrome.*Install at the top of Home/);
+  expect(localStorage.getItem("sh.install.noticeHidden")).toBeNull();
+});
+
+it("says nothing about an icon to who just added the app, on a computer, or in a club without one", async () => {
+  const quiet = async (phone: string, own = true) => { const page = await inApp(phone, own); expect(screen.queryByTestId("home-notice")).toBeNull(); page.unmount(); };
+  await quiet(iphone, false);
+  await quiet("Mozilla/5.0 (Windows NT 10.0) Chrome/144 Safari/537.36");
+  markClubIcon();
+  await quiet(iphone);
 });

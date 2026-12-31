@@ -6,6 +6,8 @@
 
 export const INSTALL_SNOOZE_KEY = "sh.install.snoozedUntil";
 export const INSTALL_DONE_KEY = "sh.install.completed";
+/** The offer on Home was put away, for good. */
+export const INSTALL_HIDDEN_KEY = "sh.install.noticeHidden";
 
 /** How long "Not now" suppresses the prompt. */
 export const SNOOZE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days

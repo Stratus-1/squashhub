@@ -10,7 +10,7 @@ void consumeSessionHandoff();
 import { installBlankScreenRecovery } from "@/lib/pwa-recovery";
 import { restoreRouteAfterUpdate } from "@/lib/pwa-update";
 
-import { isStandalone, markInstalled } from "@/lib/pwa-detect";
+import { isStandalone, markClubIcon, markInstalled, wasInstalled } from "@/lib/pwa-detect";
 import { applyDynamicManifest } from "@/lib/dynamic-manifest";
 import { initializeInstallPromptCapture } from "@/lib/pwa-install-event";
 import { registerPushServiceWorker } from "@/lib/push-service-worker";
@@ -25,7 +25,10 @@ void registerPushServiceWorker().catch(() => {});
 
 // If the app launched in standalone mode, remember that this device has
 // it installed. We use this later to detect uninstall + browser reopen.
-if (isStandalone()) markInstalled();
+if (isStandalone()) {
+  if (!wasInstalled()) markClubIcon(); // opened for the first time, so just added: it has the club's own icon
+  markInstalled();
+}
 
 
 // Initialize theme from localStorage before render.

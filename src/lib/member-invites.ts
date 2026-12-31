@@ -101,9 +101,13 @@ export function annualLeagueInvite(status: LeagueStatus): MemberInvite | null {
 /** Played, not answered and no lights charged: nothing to share, or not yet. Once they are charged the question comes back. */
 export const nothingToShare = (ask: LightShare) => ask.over && !ask.charged && ask.state === "asked";
 /** What the other player is asked. They pay nothing until they say yes. */
-export const lightShareCost = (ask: LightShare, money: (amount: number) => string) => ask.charged
+export const lightShareCost = (ask: LightShare, money: (amount: number) => string) => ask.short
+  ? `${ask.charged ? `${ask.booker || "The other player"} paid for all the lights. Your half is` : "Your half is about"} ${money(ask.half)}, but ${ask.short_by ? `you are ${money(ask.short_by)} short` : "you don’t have enough credit for it"}. Top up first, then say yes${ask.charged ? ` by ${shortDay(ask.last_day)}` : ""}.${ask.charged ? "" : ` Until then ${ask.booker || "the other player"} pays.`}`
+  : ask.charged
   ? `${ask.booker || "The other player"} paid for all the lights. Your half is ${money(ask.half)}. You can answer until ${shortDay(ask.last_day)}.`
   : `Your half is about ${money(ask.half)}. You pay nothing unless you say yes.`;
+/** After a no, without the credit for a yes. */
+export const laterWithCredit = "You can still change that once you have enough credit.";
 
 export const lightShareInvite = (ask: LightShare, money: (amount: number) => string, now = new Date()): MemberInvite => ({
   id: `lights:${ask.booking_id}`, lights: ask, title: `Pay half of the lights${ask.booker ? ` with ${ask.booker}` : ""}?`,

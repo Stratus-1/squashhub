@@ -13,9 +13,10 @@ export type LightShare = {
   over: boolean; /** The lights were paid by the booker already. */ charged: boolean;
   /** The other player's half: what it was, or about what it will be. */ half: number;
   last_day: string;
+  /** Only for the other player: too little credit to say yes, and by how much. The private page does not say how much. */ short?: boolean; short_by?: number;
   currency: { currency_symbol: string; currency_code: string };
 };
-type LightShares = { asks: LightShare[]; always: { id: string; name: string }[]; /** Members who always share with this one. */ with_me: string[] };
+type LightShares = { asks: LightShare[]; always: { id: string; name: string }[]; };
 
 const read = async <T,>(name: string, args: Record<string, unknown>) => {
   const { data, error } = await rpcExt(name, args);
@@ -26,10 +27,11 @@ const read = async <T,>(name: string, args: Record<string, unknown>) => {
 /** Undefined where the database does not know this yet: the screens then stay as they were. Any other failure counts as "not agreed". */
 export const useLightShares = (memberId?: string | null) => {
   const { data, error } = useQuery({
-    queryKey: ["light-shares", memberId], enabled: !!memberId, retry: false, staleTime: 60_000,
+    queryKey: ["light-shares", memberId], enabled: !!memberId, retry: false,
+    staleTime: ({ state }) => (state.data as LightShares | null)?.asks.some((ask) => ask.short) ? 0 : 60_000, // topped up meanwhile: then yes is possible at once
     queryFn: () => read<LightShares | null>("my_light_shares", { _member_id: memberId }),
   });
-  return data ?? (error && (error as { code?: string }).code !== "PGRST202" ? { asks: [], always: [], with_me: [] } as LightShares : undefined);
+  return data ?? (error && (error as { code?: string }).code !== "PGRST202" ? { asks: [], always: [] } as LightShares : undefined);
 };
 
 export const useBookingLightShare = (bookingId: string) => useQuery({
@@ -51,6 +53,7 @@ const useSave = <T,>(save: (value: T) => Promise<unknown>) => {
 };
 export const useAnswerLightShare = () => useSave(({ bookingId, yes, always = false }: { bookingId: string; yes: boolean; always?: boolean }) =>
   read<LightShare>("answer_light_share", { _booking_id: bookingId, _yes: yes, _always: always }).then((now) => {
+    if (yes && now.short) throw new Error("You don’t have enough credit for your half. Top up first, then say yes.");
     if (now.state !== (yes ? "yes" : "no")) throw new Error("This can no longer be answered.");
   }));
 export const useStopAlwaysSharing = (memberId: string) => useSave((withMemberId: string) => read("stop_light_share_always", { _member_id: memberId, _with_member_id: withMemberId }));

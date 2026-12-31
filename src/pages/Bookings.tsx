@@ -3655,7 +3655,7 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
           needsPartner={secondPlayerRequired && String((activeMember as any)?.role || "").toLowerCase() !== "visitor"} clash={bookingClash}
           bookingAs={isViewingAs || linkedMembers.length > 1 ? activeMember?.name : undefined}
           bookFor={canBookForMembers ? { chosen: bookFor ?? undefined, self: bookForSelfLabel, options: bookForOptions as any[] } : undefined}
-          split={displayedLightFeeSplit} asks={lightShares && { always: party.memberId === activeMember?.id && [...lightShares.with_me, ...linkedMembers.filter((m) => m.user_id && m.user_id === activeMember?.user_id).map((m) => m.id)].includes(String(eligibleOpponents.find((p: any) => p.id === bookingDialog.opponentId)?.memberId)) }} lightFee={lightsAlwaysAuto ? lightFeePerSlot * (bookingDialog.duration / slotMinutes) : undefined}
+          split={displayedLightFeeSplit} asks={lightShares && { always: party.memberId === activeMember?.id && linkedMembers.filter((m) => m.user_id && m.user_id === activeMember?.user_id).map((m) => m.id).includes(String(eligibleOpponents.find((p: any) => p.id === bookingDialog.opponentId)?.memberId)) }} lightFee={lightsAlwaysAuto ? lightFeePerSlot * (bookingDialog.duration / slotMinutes) : undefined}
           visitorFee={visitorFee} visitorPrepay={!!(myClub as any)?.visitor_fee_prepay_required} money={money}
           messages={!quickBooking && messageOptions.data ? { options: messageOptions.data, value: messageChoices, onChange: setMessageChoices } : undefined}
           notes={<>

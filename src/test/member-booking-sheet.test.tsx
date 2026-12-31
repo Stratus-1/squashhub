@@ -143,13 +143,13 @@ it("shows the whole amount until the partner agreed to pay half", async () => {
   expect(screen.queryByText(/We ask/)).toBeNull(); // nobody chosen yet
   fireEvent.click(radio("A member"));
   fireEvent.click(await screen.findByText("Alex Example"));
-  expect(screen.getByText("We ask Alex Example. They pay nothing unless they say yes.")).toBeVisible();
+  expect(screen.getByText("We ask Alex Example, unless they always share with you. They pay nothing without a yes.")).toBeVisible();
   expect(screen.getByText(/until Alex Example agrees to pay half, then R10/)).toHaveTextContent("Lights: about R20 from your account");
   fireEvent.click(radio("I’ll pay"));
   expect(screen.queryByText(/We ask/)).toBeNull();
 });
 
-it("shows half at once when the partner always shares", async () => {
+it("shows half at once when both players use one login", async () => {
   await show({ asks: { always: true } });
   fireEvent.click(radio("A member"));
   fireEvent.click(await screen.findByText("Alex Example"));

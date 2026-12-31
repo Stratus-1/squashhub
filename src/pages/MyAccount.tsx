@@ -465,6 +465,7 @@ export default function MyAccount() {
         } else if (status === "completed") {
           clearPendingClubSession(gateway, sid);
           toast.success("Payment received — thank you!");
+          queryClient.invalidateQueries({ queryKey: ["light-shares"] }); // enough credit now to share the lights of a game
           queryClient.invalidateQueries({ queryKey: ["credit-transactions"] });
           queryClient.invalidateQueries({ queryKey: ["club-member-fee-payments"] });
           queryClient.invalidateQueries({ queryKey: ["family-payer-fees"] }); queryClient.invalidateQueries({ queryKey: ["my-family-fees"] });
@@ -517,6 +518,7 @@ export default function MyAccount() {
                 return;
               }
               toast.success("Payment received — thank you!");
+              queryClient.invalidateQueries({ queryKey: ["light-shares"] }); // enough credit now to share the lights of a game
               queryClient.invalidateQueries({ queryKey: ["credit-transactions"] });
               queryClient.invalidateQueries({ queryKey: ["club-member-fee-payments"] });
               queryClient.invalidateQueries({ queryKey: ["family-payer-fees"] }); queryClient.invalidateQueries({ queryKey: ["my-family-fees"] }); queryClient.invalidateQueries({ queryKey: ["my-family-fees"] });
@@ -599,6 +601,7 @@ export default function MyAccount() {
       if (status === "completed") {
         clearPendingClubSession("stitch", res.session_id);
         toast.success("Payment received — thank you!");
+        queryClient.invalidateQueries({ queryKey: ["light-shares"] }); // enough credit now to share the lights of a game
         queryClient.invalidateQueries({ queryKey: ["credit-transactions"] });
         queryClient.invalidateQueries({ queryKey: ["club-member-fee-payments"] });
         queryClient.invalidateQueries({ queryKey: ["family-payer-fees"] }); queryClient.invalidateQueries({ queryKey: ["my-family-fees"] });

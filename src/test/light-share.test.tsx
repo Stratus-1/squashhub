@@ -18,7 +18,7 @@ const ask: LightShare = { booking_id: "b", state: "asked", club: "Example", book
 const money = (amount: number) => `R${amount}`;
 const show = (what: JSX.Element) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{what}</QueryClientProvider>);
 const page = () => show(<MemoryRouter initialEntries={["/share-lights/key"]}><Routes><Route path="/share-lights/:token" element={<ShareLights />} /></Routes></MemoryRouter>);
-const details = (booker: boolean, viewing = false) => show(<BookingLightShare bookingId="b" booker={booker} viewing={viewing} money={money} />);
+const details = (booker: boolean, viewing = false) => show(<MemoryRouter><BookingLightShare bookingId="b" booker={booker} viewing={viewing} money={money} /></MemoryRouter>);
 beforeEach(() => { rpc.mockReset(); rpc.mockResolvedValue({ data: ask, error: null }); });
 
 it("asks who pays before the game, and says what was paid after it", () => {
@@ -73,4 +73,30 @@ it("asks nothing after a game without lights", async () => {
   page();
   await screen.findByText("There is nothing to share");
   expect(screen.queryByRole("button")).toBeNull();
+});
+
+it("asks to top up first without enough credit, and offers no yes", async () => {
+  const short = { ...ask, short: true, short_by: 5 };
+  expect(lightShareInvite(short, money).detail).toBe("Your half is about R15, but you are R5 short. Top up first, then say yes. Until then Sam pays.");
+  expect(lightShareInvite({ ...short, charged: true }, money).detail).toBe("Sam paid for all the lights. Your half is R15, but you are R5 short. Top up first, then say yes by Tue 12 Jan.");
+  rpc.mockResolvedValue({ data: short, error: null });
+  const booking = details(false);
+  await screen.findByRole("button", { name: "Top up" });
+  expect(screen.queryByRole("button", { name: "Yes, pay half" })).toBeNull();
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  booking.unmount();
+  rpc.mockResolvedValue({ data: { ...ask, short: true }, error: null }); // the page from the email does not say how much
+  page();
+  expect(await screen.findByRole("link", { name: "Top up" })).toHaveAttribute("href", "/my-account");
+  expect(screen.getByText(/Top up first, then say yes/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "No" })).toBeEnabled();
+});
+
+it("keeps the question when the credit was used up just before the yes", async () => {
+  page();
+  const yes = await screen.findByRole("button", { name: "Yes, pay half" });
+  rpc.mockResolvedValue({ data: { ...ask, short: true }, error: null });
+  fireEvent.click(yes);
+  await screen.findByRole("link", { name: "Top up" });
+  expect(screen.queryByText(/each pay half/)).toBeNull();
 });

@@ -8,7 +8,7 @@ import { SEO } from "@/components/SEO";
 import { AlwaysShare } from "@/components/LightShare";
 import { formatMoney } from "@/lib/currency";
 import type { LightShare } from "@/hooks/use-light-share";
-import { lightShareCost, nothingToShare } from "@/lib/member-invites";
+import { laterWithCredit, lightShareCost, nothingToShare } from "@/lib/member-invites";
 import { shortDay } from "@/lib/member-pilot";
 import { rpcExt } from "@/lib/supabase-ext";
 
@@ -61,12 +61,13 @@ export default function ShareLights() {
           </header>
           {share.state === "asked" && <p>{lightShareCost(share, money)}</p>}
           {share.state === "yes" && <p role="status" className="flex items-center gap-2 font-medium"><Check className="h-5 w-5 shrink-0 text-primary" aria-hidden />Thank you. You and {booker} each pay half.</p>}
-          {share.state === "no" && <p role="status">You pay nothing.</p>}
+          {share.state === "no" && <p role="status">You pay nothing.{share.short && ` ${laterWithCredit}`}</p>}
           {share.state === "closed" && <p>You can no longer answer: it is more than seven days after the game. You pay nothing.</p>}
-          {["asked", "no"].includes(share.state) && <div className="space-y-4">
-            <AlwaysShare name={booker} on={always} set={setAlways} disabled={busy} />
+          {(share.state === "asked" || (share.state === "no" && !share.short)) && <div className="space-y-4">
+            {!share.short && <AlwaysShare name={booker} on={always} set={setAlways} disabled={busy} />}
             <div className="grid grid-cols-2 gap-3">
-              <Button className={share.state === "no" ? "col-span-2 h-12 text-base" : "h-12 text-base"} disabled={busy} onClick={() => answer(true)}>{share.state === "no" ? "Pay half after all" : "Yes, pay half"}</Button>
+              {share.short ? <Button asChild className="h-12 text-base"><Link to="/my-account">Top up</Link></Button>
+                : <Button className={share.state === "no" ? "col-span-2 h-12 text-base" : "h-12 text-base"} disabled={busy} onClick={() => answer(true)}>{share.state === "no" ? "Pay half after all" : "Yes, pay half"}</Button>}
               {share.state === "asked" && <Button variant="outline" className="h-12 text-base" disabled={busy} onClick={() => answer(false)}>No</Button>}
             </div>
           </div>}

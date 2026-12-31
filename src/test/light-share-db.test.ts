@@ -31,9 +31,19 @@ suite("the other player agrees before paying half of the lights (isolated)", () 
       DO $$ DECLARE r text; BEGIN FOREACH r IN ARRAY ARRAY['anon','authenticated','service_role'] LOOP
         IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN EXECUTE 'CREATE ROLE ' || r; END IF; END LOOP; END $$;
       CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('test.uid', true), '')::uuid $$;
-      CREATE TYPE gl_account AS ENUM ('debtors', 'light_fees_income', 'visitor_income', 'bank_current', 'free_court_lights');
+      CREATE TYPE gl_account AS ENUM ('debtors', 'light_fees_income', 'visitor_income', 'bank_current', 'free_court_lights', 'member_credits');
       CREATE TABLE clubs(id uuid PRIMARY KEY, name text, lights_integration_enabled boolean, light_fee_per_hour numeric, booking_confirm_enabled boolean,
-        booking_confirm_channels text[], free_lights_shared_mode text DEFAULT 'own_share', currency_symbol text DEFAULT 'R', currency_code text DEFAULT 'ZAR');
+        booking_confirm_channels text[], free_lights_shared_mode text DEFAULT 'own_share', currency_symbol text DEFAULT 'R', currency_code text DEFAULT 'ZAR',
+        min_booking_balance numeric, external_booking_provider text, uses_gobook boolean, max_bookings_per_day integer, max_peak_bookings_per_day integer, peak_limit_off_same_day boolean,
+        booking_days_ahead integer, block_back_to_back_bookings boolean, peak_late_cancel_fee numeric, peak_no_show_fee numeric, allow_solo_bookings boolean,
+        require_visitor_for_member_booking boolean, peak_cancel_restrict_enabled boolean, peak_late_cancel_allowed boolean);
+      CREATE TABLE club_booking_category_rules(id uuid DEFAULT gen_random_uuid(), club_id uuid, fee_category_id uuid, max_per_day integer, max_peak_per_day integer, peak_limit_off_same_day boolean,
+        advance_days integer, back_to_back_blocked boolean, late_cancel_mode text, late_cancel_penalty numeric, no_show_penalty numeric, min_booking_balance numeric,
+        min_booking_balance_disabled boolean, allow_solo_bookings boolean, peak_light_fee_per_hour numeric, normal_light_fee_per_hour numeric);
+      CREATE TABLE club_member_credit_defaults(club_id uuid, amount numeric);
+      CREATE TABLE member_credit_allowance_overrides(club_member_id uuid, club_id uuid, amount numeric);
+      CREATE TABLE stitch_mandates(club_member_id uuid, club_id uuid, status text, frequency text, suspended_at timestamptz);
+      CREATE TABLE club_member_fee_payments(club_member_id uuid, paid_by_member_id uuid, amount numeric, paid boolean, invoice_issued_at timestamptz, invoice_due_date date);
       CREATE TABLE courts(id integer PRIMARY KEY, club_id uuid, name text);
       CREATE TABLE member_fee_categories(id uuid, club_id uuid, free_court_lights boolean);
       CREATE TABLE club_members(id uuid PRIMARY KEY, user_id uuid, club_id uuid, name text, status text DEFAULT 'active', role text DEFAULT 'member', fee_category_id uuid,
@@ -47,7 +57,7 @@ suite("the other player agrees before paying half of the lights (isolated)", () 
       GRANT SELECT ON bookings, club_members TO authenticated;
       CREATE TABLE notifications(id uuid DEFAULT gen_random_uuid(), club_member_id uuid, user_id uuid, title text, message text, type text, url text, data jsonb, read boolean DEFAULT false);
       CREATE TABLE audit_events(club_id uuid, actor_user_id uuid, entity_type text, entity_id uuid, action text, reason text, before_data jsonb, after_data jsonb);
-      CREATE TABLE light_sessions(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), club_id uuid, booking_id uuid, status text DEFAULT 'completed', ended_at timestamptz,
+      CREATE TABLE light_sessions(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), club_id uuid, booking_id uuid, status text DEFAULT 'completed', started_at timestamptz DEFAULT now(), ended_at timestamptz,
         duration_minutes integer, fee_charged numeric, fee_per_hour numeric, opponent_fee_per_hour numeric, manual_by_member_id uuid);
       CREATE TABLE member_credit_transactions(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, club_id uuid, club_member_id uuid, amount numeric, type text,
         method text, status text, confirmed_at timestamptz, description text, reference text, created_at timestamptz DEFAULT now());
@@ -67,6 +77,8 @@ suite("the other player agrees before paying half of the lights (isolated)", () 
       [lights, "_free_lights_entitled"], [lights, "_free_lights_used"], [lights, "_free_lights_remaining"], [lights, "member_free_lights"],
       ["drizzle/migrations/0642_manual_admin_court_lights", "free_lights_sponsor"],
       [notices, "booking_notice_data"], [notices, "notify_on_booking_created"], [notices, "gate_auto_notifications"],
+      ["drizzle/migrations/0702_booking_rules_per_membership_type", "_booking_category_rule"], ["drizzle/migrations/0705_category_balance_and_solo_booking_rules", "_club_booking_rules"],
+      ["drizzle/migrations/0163_member_credit_eligibility_allowances", "member_credit_allowed"], ["drizzle/migrations/0346_gate_ignore_not_yet_due_invoices", "member_account_gate"],
       ["drizzle/migrations/0679_booking_opponent_audit_keeps_previous_opponent", "set_booking_opponent"],
     ]) await sql.unsafe(installed(file, name));
     await sql.unsafe(`CREATE TRIGGER notify_on_booking_created AFTER INSERT ON bookings FOR EACH ROW EXECUTE FUNCTION notify_on_booking_created();
@@ -76,7 +88,8 @@ suite("the other player agrees before paying half of the lights (isolated)", () 
 
   const migrate = () => sql.unsafe(migration);
   beforeEach(async () => {
-    await sql.unsafe(`TRUNCATE clubs, courts, club_members, bookings, notifications, audit_events, light_sessions, member_credit_transactions, club_journal_entries, light_fee_sponsorships CASCADE;
+    await sql.unsafe(`TRUNCATE clubs, courts, club_members, bookings, notifications, audit_events, light_sessions, member_credit_transactions, club_journal_entries, light_fee_sponsorships,
+        club_booking_category_rules, club_member_credit_defaults, member_credit_allowance_overrides, club_member_fee_payments CASCADE;
       SELECT set_config('test.rules', '', false);`);
     await migrate(); // every time again: a second run must change nothing
     await sql`insert into clubs values (${club}, 'Riverside', true, 40, true, ${["inapp"]})`;
@@ -196,7 +209,109 @@ suite("the other player agrees before paying half of the lights (isolated)", () 
     expect(await split(game)).toBe("shared");
   });
 
-  it("does not refuse a player with too little credit", async () => {
+  /** Members book on credit they have: `amount` for Alex, on the club's books. */
+  const credit = async (amount: number) => {
+    await sql`UPDATE clubs SET min_booking_balance = 20`;
+    await sql`INSERT INTO club_journal_entries ${sql({ club_id: club, club_member_id: alex, account: "debtors", debit: 0, credit: amount })}`;
+  };
+  const link = async (token: string, yes: boolean | null = null, always = false) => (await sql`SELECT light_share_link(${token}, ${yes}, ${always}) AS r`)[0].r;
+
+  it("asks a player with too little credit to top up first, and until then the booker pays", async () => {
+    const game = await book("shared"), { token } = await row(game);
+    await credit(10);
+    await as(alex);
+    expect((await sql`SELECT my_light_shares(${alex}) AS r`)[0].r.asks).toMatchObject([{ half: 15, short: true, short_by: 5 }]);
+    expect(await answer(game, true, true)).toMatchObject({ state: "asked", short: true, short_by: 5 });
+    expect(await link(token, true, true)).toMatchObject({ state: "asked", short: true });
+    expect(await split(game)).toBe("booker");
+    expect(await row(game)).toMatchObject({ status: "asked", answered_at: null });
+    expect(await sql`SELECT * FROM light_share_always`).toHaveLength(0);
+    expect((await told(alex)).every((m) => !/credit|top up/i.test(m.message))).toBe(true); // an email can be read by others
+    await credit(5); // topped up: exactly half
+    expect(await answer(game, true)).toMatchObject({ state: "yes", short: false });
+    expect(await split(game)).toBe("shared");
+  });
+
+  it("lets a player with too little credit say no, and top up later for a yes", async () => {
+    const game = await book("shared", -1);
+    await lightsOff(game); await credit(0); await as(alex);
+    expect(await answer(game, false)).toMatchObject({ state: "no", short: true });
+    expect(await answer(game, true)).toMatchObject({ state: "no", short: true });
+    await after();
+    expect(await paid()).toEqual({ Sam: [30, 30] });
+    await credit(15);
+    expect(await answer(game, true)).toMatchObject({ state: "yes" });
+    await after();
+    expect(await paid()).toEqual({ Sam: [15, 15], Alex: [15, 0] }); // nothing left, and no debt
+  });
+
+  it("never tells the booker about the credit of the other player, and the link not how much", async () => {
+    const game = await book("shared"), { token } = await row(game);
+    await credit(-200);
+    const seen = async () => (await sql`SELECT booking_light_share(${game}) AS r`)[0].r;
+    expect(await seen()).toMatchObject({ state: "asked" });
+    expect(Object.keys(await seen()).join()).not.toContain("short");
+    expect(await link(token)).toMatchObject({ short: true });
+    expect(await link(token)).not.toHaveProperty("short_by");
+    await as(alex);
+    expect(await seen()).toMatchObject({ short: true, short_by: 215 });
+    await as(null); await sql`SET ROLE anon`;
+    try { for (const call of [`_light_share_short('${alex}', 1)`, `_light_share_always('${alex}', '${sam}', 1)`, `_light_share_own_view('${game}')`]) await expect(sql.unsafe(`SELECT ${call}`), call).rejects.toThrow(/permission denied/); } finally { await sql`RESET ROLE`; }
+  });
+
+  it("follows the club's own rule for credit", async () => {
+    const game = await book("shared"), short = async () => (await link((await row(game)).token)).short;
+    await credit(0);
+    expect(await short()).toBe(true);
+    await sql`INSERT INTO member_credit_allowance_overrides VALUES (${alex}, ${club}, 15)`; // the club lets Alex owe this much
+    expect(await short()).toBe(false);
+    await sql`TRUNCATE member_credit_allowance_overrides`;
+    await sql`UPDATE club_members SET free_lights_override = true WHERE id = ${alex}`; // the club pays
+    expect(await short()).toBe(false);
+    await sql`UPDATE club_members SET free_lights_override = NULL, fee_category_id = ${id(70)} WHERE id = ${alex}`;
+    expect(await short()).toBe(true);
+    await sql`INSERT INTO club_booking_category_rules (club_id, fee_category_id, min_booking_balance_disabled) VALUES (${club}, ${id(70)}, true)`;
+    expect(await short()).toBe(false);
+    await sql`TRUNCATE club_booking_category_rules`;
+    await sql`UPDATE clubs SET min_booking_balance = NULL`; // a club where members may book without credit
+    expect(await short()).toBe(false);
+  });
+
+  it("asks for the credit of the whole game while more is coming", async () => {
+    const game = await book("shared", -1), half = async () => (await sql`SELECT my_light_shares(${alex}) AS r`)[0].r.asks[0].half;
+    await as(alex); await lightsOff(game, 15); // moved to another court after a quarter of an hour
+    expect(await half()).toBe(5);
+    await sql`INSERT INTO light_sessions ${sql({ club_id: club, booking_id: game, status: "active", fee_per_hour: 80, opponent_fee_per_hour: 80 })}`; // on again, at the rate from before the club changed it
+    expect(await half()).toBe(30);
+    await credit(5);
+    expect(await answer(game, true)).toMatchObject({ state: "asked", short: true, short_by: 25 });
+    await sql`DELETE FROM light_sessions WHERE status = 'active'`;
+    await lightsOff(game, 30);
+    await sql`UPDATE member_credit_transactions SET confirmed_at = now() WHERE amount = 20`; // charged just now, so not counted yet
+    expect(await half()).toBe(15);
+    await sql`UPDATE member_credit_transactions SET confirmed_at = now() - interval '3 minutes' WHERE amount = 20`;
+    expect(await half()).toBe(15);
+  });
+
+  it("asks again instead of always, while there is too little credit", async () => {
+    await as(alex); await answer(await book("shared"), true, true); await as(sam);
+    await credit(14); // half of 45 minutes is R15
+    expect(await split(await book("shared", 2))).toBe("booker");
+    await credit(1);
+    expect(await split(await book("shared", 3))).toBe("shared");
+    const long = await book("shared", 4, { end_time: "14:00" });
+    expect(await split(long)).toBe("booker"); // two hours cost more
+    const { asks: _, always, ...rest } = (await sql`SELECT my_light_shares(${sam}) AS r`)[0].r; // Sam can't tell that Alex always shares, so not why this one is asked
+    expect([always, rest]).toEqual([[], {}]);
+    expect((await sql`SELECT booking_light_share(${long}) AS r`)[0].r).not.toHaveProperty("always");
+    await sql`UPDATE club_members SET fee_category_id = ${id(70)} WHERE id = ${alex}`; // a cheaper membership: R15 is half of two hours
+    await sql`INSERT INTO club_booking_category_rules (club_id, fee_category_id, peak_light_fee_per_hour, normal_light_fee_per_hour) VALUES (${club}, ${id(70)}, 15, 10)`;
+    expect(await split(await book("shared", 5, { end_time: "14:00" }))).toBe("shared");
+    await as(alex);
+    expect((await sql`SELECT my_light_shares(${alex}) AS r`)[0].r.always).toHaveLength(1); // still their choice
+  });
+
+  it("saves a yes without the rules for making a booking, which look at the booker", async () => {
     const game = await book("shared");
     await as(alex);
     await sql`SELECT set_config('test.rules', '1', false)`;
@@ -220,7 +335,6 @@ suite("the other player agrees before paying half of the lights (isolated)", () 
     const next = await book("shared", 2);
     expect(await split(next)).toBe("shared");
     expect((await told(alex)).filter((m) => m.message.includes("You share the lights"))).toHaveLength(1);
-    expect((await sql`SELECT my_light_shares(${sam}) AS r`)[0].r.with_me).toEqual([alex]);
     expect(await split(await book("shared", 3, { club_member_id: robin, user_id: login(robin) }))).toBe("booker");
     await expect(sql`SELECT stop_light_share_always(${alex}, ${sam})`).rejects.toThrow("Not allowed");
     await as(alex);

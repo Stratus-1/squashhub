@@ -1,10 +1,11 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useAskFirst } from "@/components/AskFirst";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useAnswerLightShare, useBookingLightShare, useLightShares, useStopAlwaysSharing } from "@/hooks/use-light-share";
-import { lightShareCost, nothingToShare } from "@/lib/member-invites";
+import { laterWithCredit, lightShareCost, nothingToShare } from "@/lib/member-invites";
 
 export const AlwaysShare = ({ name, on, set, disabled }: { name: string; on: boolean; set: (on: boolean) => void; disabled?: boolean }) => (
   <label className="member-pilot-always"><Checkbox checked={on} disabled={disabled} onCheckedChange={(now) => set(now === true)} />Always share with {name}</label>
@@ -14,6 +15,7 @@ export const AlwaysShare = ({ name, on, set, disabled }: { name: string; on: boo
 export function BookingLightShare({ bookingId, booker, viewing, money }: { bookingId: string; /** The one who booked it. */ booker: boolean; /** An administrator is looking on, and answers for nobody. */ viewing: boolean; money: (amount: number) => string }) {
   const share = useBookingLightShare(bookingId);
   const save = useAnswerLightShare();
+  const navigate = useNavigate();
   const [always, setAlways] = useState(false);
   if (!share || share.state === "gone" || nothingToShare(share)) return null;
   const other = (booker ? share.partner : share.booker) || "the other player";
@@ -24,14 +26,15 @@ export function BookingLightShare({ bookingId, booker, viewing, money }: { booki
       <h3>{asked ? "Pay half of the lights?" : share.state === "yes" ? "You share the lights" : booker ? "You pay for the lights" : `${share.booker || "The other player"} pays for the lights`}</h3>
       <p>{asked ? lightShareCost(share, money)
         : share.state === "yes" ? `You and ${other} each pay half.`
-        : !booker ? "You did not agree to pay half."
+        : !booker ? `You did not agree to pay half.${share.short ? ` ${laterWithCredit}` : ""}`
         : share.state === "no" ? `${other} does not want to pay half.`
         : share.state === "closed" ? `${other} did not answer.`
         : `${other} has not answered yet. If they say yes, you each pay half.`}</p>
-      {!booker && !viewing && ["asked", "no"].includes(share.state) && <>
-        <AlwaysShare name={other} on={always} set={setAlways} disabled={save.isPending} />
+      {!booker && !viewing && (asked || (share.state === "no" && !share.short)) && <>
+        {!share.short && <AlwaysShare name={other} on={always} set={setAlways} disabled={save.isPending} />}
         <div className="member-pilot-acts">
-          <button type="button" className="is-yes" disabled={save.isPending} onClick={() => answer(true)}>{asked ? "Yes, pay half" : "Pay half after all"}</button>
+          {share.short ? <button type="button" className="is-yes" onClick={() => navigate("/my-account")}>Top up</button>
+            : <button type="button" className="is-yes" disabled={save.isPending} onClick={() => answer(true)}>{asked ? "Yes, pay half" : "Pay half after all"}</button>}
           {asked && <button type="button" disabled={save.isPending} onClick={() => answer(false)}>No</button>}
         </div>
       </>}
@@ -51,7 +54,7 @@ export function AlwaysSharingCard({ memberId }: { memberId: string }) {
   return (
     <Card className="p-3 space-y-2">
       <h2>Always share the lights with</h2>
-      <p>When they book a game with you, you each pay half without being asked.</p>
+      <p>When they book a game with you, you each pay half without being asked. Without enough credit for that, you are asked first.</p>
       {always.map((player) => (
         <div key={player.id} className="flex items-center justify-between gap-3 rounded-md border">
           <span className="min-w-0 break-words font-medium">{player.name}</span>

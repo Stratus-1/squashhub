@@ -15,7 +15,7 @@ import type { MemberInvite } from "@/lib/member-invites";
 export function MemberInvitePopup({ due, onAnswer, onLater }: {
   due: MemberInvite[];
   /** Rejects when the answer was not saved: the question then stays. */
-  onAnswer: (invite: MemberInvite, yes: boolean) => Promise<void>;
+  onAnswer: (invite: MemberInvite, yes: boolean) => Promise<void | false>;
   onLater: (invites: MemberInvite[]) => void;
 }) {
   const questions = useQuestionRows(onAnswer);

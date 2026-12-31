@@ -8,7 +8,8 @@
 --  * The other player answers in the app, or on a private page from the email. Opening that page changes nothing.
 --  * "Always share with this player" is that player's own choice, and can be stopped.
 --  * After the game: one reminder to both, and seven days to still say yes. Half then moves back to the booker.
---  * A yes is never refused for too little credit.
+--  * Without enough credit for half, the other player is asked to top up before saying yes, and until then the booker
+--    pays. Only the other player sees that. A club without a minimum balance for bookings asks nobody for credit.
 --  * Events are left out: they have no other player on the booking, and keep their own sharing by attendance.
 
 CREATE TABLE IF NOT EXISTS public.booking_light_shares (
@@ -46,6 +47,29 @@ ALTER TABLE public.light_share_moves ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.booking_light_shares, public.light_share_always, public.light_share_moves FROM PUBLIC, anon, authenticated;
 GRANT ALL ON public.booking_light_shares, public.light_share_always, public.light_share_moves TO service_role;
 -- The app reads and writes these only through the functions below, which never give the booker the token.
+
+-- What a player is short to pay _half, by the club's own rule for a member account (invoices not due yet, monthly
+-- payments and allowances count as they do for a booking). 0 when the club has no minimum balance, or pays their lights.
+-- shortcut: another yes whose lights were not charged yet does not count, as with bookings. Add those up if members run into debt that way.
+CREATE OR REPLACE FUNCTION public._light_share_short(_member uuid, _half numeric)
+RETURNS numeric LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+  SELECT CASE WHEN COALESCE(_half, 0) <= 0 OR (public._club_booking_rules(c, m.id)).min_booking_balance IS NULL OR public.member_free_lights(m.id) THEN 0
+              ELSE (SELECT g.shortfall FROM public.member_account_gate(m.id, _half) g) END
+    FROM public.club_members m JOIN public.clubs c ON c.id = m.club_id WHERE m.id = _member;
+$$;
+
+-- "Always share" counts while there is credit for half of this game, at the player's highest rate: the exact one is only
+-- known once the booking is saved. The booker never hears that somebody always shares: a question after that would mean too little credit.
+CREATE OR REPLACE FUNCTION public._light_share_always(_member uuid, _with uuid, _hours numeric)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.light_share_always a
+      JOIN public.club_members m ON m.id = a.member_id JOIN public.clubs c ON c.id = m.club_id
+      CROSS JOIN LATERAL public._booking_category_rule(m.id) r
+     WHERE a.member_id = _member AND a.with_member_id = _with
+       AND public._light_share_short(m.id, round(_hours / 2
+             * GREATEST(COALESCE(r.peak_light_fee_per_hour, c.light_fee_per_hour), COALESCE(r.normal_light_fee_per_hour, c.light_fee_per_hour), 0), 2)) = 0);
+$$;
 
 -- 1. Saving a booking -------------------------------------------------------------------------------------------------
 
@@ -90,7 +114,7 @@ BEGIN
   END IF;
 
   -- One login for both players (a family) needs no question: that person is choosing now.
-  v_agreed := EXISTS (SELECT 1 FROM public.light_share_always a WHERE a.member_id = NEW.opponent_member_id AND a.with_member_id = NEW.club_member_id)
+  v_agreed := public._light_share_always(NEW.opponent_member_id, NEW.club_member_id, extract(epoch FROM NEW.end_time - NEW.start_time) / 3600)
     OR EXISTS (SELECT 1 FROM public.club_members p JOIN public.club_members m ON m.user_id = p.user_id
                 WHERE p.id = NEW.opponent_member_id AND m.id = NEW.club_member_id AND p.user_id = auth.uid());
   NEW.light_fee_split := CASE WHEN v_agreed THEN 'shared' ELSE 'booker' END;
@@ -266,8 +290,11 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' A
     'over', now() > e.ends, 'last_day', ((e.ends + interval '7 days') AT TIME ZONE 'Africa/Johannesburg')::date,
     'charged', h.half IS NOT NULL,
     'currency', jsonb_build_object('currency_symbol', cl.currency_symbol, 'currency_code', cl.currency_code),
-    -- What was charged, or else about what the whole time costs.
-    'half', COALESCE(h.half, round((extract(epoch FROM b.end_time - b.start_time) / 7200)::numeric * COALESCE(public.booking_light_fee_per_hour(b.id, s.opponent_member_id), 0), 2)),
+    -- What was charged, or else about what the whole time costs. While the lights are on, or a charge is still too new to
+    -- move, more is coming: then the higher of the two, so nobody says yes with credit for only a part.
+    'half', CASE WHEN l.rate IS NOT NULL OR EXISTS (SELECT 1 FROM public.member_credit_transactions t
+                       WHERE t.reference = b.id::text AND t.type = 'credit' AND t.method = 'system' AND t.confirmed_at >= now() - interval '2 minutes')
+                 THEN GREATEST(h.half, a.half) ELSE COALESCE(h.half, a.half) END,
     'always', EXISTS (SELECT 1 FROM public.light_share_always a WHERE a.member_id = s.opponent_member_id AND a.with_member_id = b.club_member_id))
     FROM public.booking_light_shares s
     JOIN public.bookings b ON b.id = s.booking_id
@@ -277,8 +304,24 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' A
     LEFT JOIN public.courts c ON c.id = b.court_id
     CROSS JOIN LATERAL (SELECT (b.date + b.end_time) AT TIME ZONE 'Africa/Johannesburg' AS ends) e
     CROSS JOIN LATERAL (SELECT sum(partner_pays) AS half FROM public._light_share_halves(b.id)) h
+    -- Lights that are on are charged at the rate from when they went on, not at one the club changed since.
+    LEFT JOIN LATERAL (SELECT COALESCE(x.opponent_fee_per_hour, x.fee_per_hour)::numeric AS rate FROM public.light_sessions x
+                        WHERE x.booking_id = b.id AND x.status = 'active' ORDER BY x.started_at DESC LIMIT 1) l ON true
+    CROSS JOIN LATERAL (SELECT round((extract(epoch FROM b.end_time - b.start_time) / 7200)::numeric
+                                 * COALESCE(l.rate, public.booking_light_fee_per_hour(b.id, s.opponent_member_id), 0), 2) AS half) a
    WHERE s.booking_id = _booking;
 $$;
+
+-- The same for the other player only, with whether there is enough credit to say yes. Never for the booker: it is not their business.
+CREATE OR REPLACE FUNCTION public._light_share_own_view(_booking uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE v jsonb := public._light_share_view(_booking); v_short numeric := 0;
+BEGIN
+  IF v->>'state' IN ('asked', 'no') THEN
+    SELECT public._light_share_short(s.opponent_member_id, (v->>'half')::numeric) INTO v_short FROM public.booking_light_shares s WHERE s.booking_id = _booking;
+  END IF;
+  RETURN v || jsonb_build_object('short', v_short > 0, 'short_by', v_short);
+END $$;
 
 CREATE OR REPLACE FUNCTION public._light_share_answer(_booking uuid, _token uuid, _yes boolean, _always boolean)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
@@ -288,9 +331,11 @@ BEGIN
   SELECT * INTO s FROM public.booking_light_shares WHERE booking_id = _booking;
   -- Another player was chosen while this answer was on its way: it is not theirs to answer any more.
   IF s.token IS DISTINCT FROM _token THEN RETURN jsonb_build_object('state', 'gone'); END IF;
-  v := public._light_share_view(_booking);
+  v := public._light_share_own_view(_booking);
   -- A yes stands: the booker counts on it. A no can still become a yes.
   IF _yes IS NULL OR v->>'state' NOT IN ('asked', 'no') THEN RETURN v; END IF;
+  -- Too little credit: nothing is saved, so the question stays open and the booker hears nothing.
+  IF _yes AND (v->>'short')::boolean THEN RETURN v; END IF;
 
   UPDATE public.booking_light_shares SET status = CASE WHEN _yes THEN 'yes' ELSE 'no' END, answered_at = now() WHERE booking_id = _booking;
   UPDATE public.notifications SET read = true
@@ -299,8 +344,8 @@ BEGIN
     IF COALESCE(_always, false) THEN
       INSERT INTO public.light_share_always (member_id, with_member_id) VALUES (s.opponent_member_id, b.club_member_id) ON CONFLICT DO NOTHING;
     END IF;
-    -- Only who pays changes, so the rules for making a booking are skipped as in end_booking_game (0808). They would
-    -- refuse a player with too little credit, and the other player.
+    -- Only who pays changes, so the rules for making a booking are skipped as in end_booking_game (0808). They look at
+    -- the credit of the booker, and would refuse the other player.
     PERFORM set_config('app.ending_game', '1', true);
     UPDATE public.bookings SET light_fee_split = 'shared' WHERE id = _booking;
     PERFORM set_config('app.ending_game', '', true);
@@ -315,7 +360,7 @@ BEGIN
   INSERT INTO public.audit_events (club_id, actor_user_id, entity_type, entity_id, action, before_data, after_data)
   VALUES (b.club_id, auth.uid(), 'booking', b.id, 'light_share_answered', jsonb_build_object('status', s.status),
           jsonb_build_object('status', CASE WHEN _yes THEN 'yes' ELSE 'no' END, 'member_id', s.opponent_member_id, 'always', COALESCE(_yes AND _always, false)));
-  RETURN public._light_share_view(_booking);
+  RETURN public._light_share_own_view(_booking);
 END $$;
 
 -- In the app: only the other player. An administrator who is looking on cannot answer for them.
@@ -337,19 +382,20 @@ DECLARE v_booking uuid; v jsonb;
 BEGIN
   SELECT booking_id INTO v_booking FROM public.booking_light_shares WHERE token = _token;
   IF v_booking IS NULL THEN RETURN jsonb_build_object('state', 'gone'); END IF;
-  v := CASE WHEN _yes IS NULL THEN public._light_share_view(v_booking) ELSE public._light_share_answer(v_booking, _token, _yes, _always) END;
+  v := CASE WHEN _yes IS NULL THEN public._light_share_own_view(v_booking) ELSE public._light_share_answer(v_booking, _token, _yes, _always) END;
   -- An old link says nothing about a game that is off: no names, no court.
-  RETURN CASE WHEN v->>'state' = 'gone' THEN jsonb_build_object('state', 'gone') ELSE v END;
+  -- And an email can be forwarded: it says that there is too little credit, not how much.
+  RETURN CASE WHEN v->>'state' = 'gone' THEN jsonb_build_object('state', 'gone') ELSE v - 'short_by' END;
 END $$;
 
 -- For the two players: where one booking stands. NULL when nobody was asked.
 CREATE OR REPLACE FUNCTION public.booking_light_share(_booking_id uuid)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
-  SELECT public._light_share_view(b.id) FROM public.bookings b
+  SELECT CASE WHEN public.is_member_owner(b.opponent_member_id) THEN public._light_share_own_view(b.id) ELSE public._light_share_view(b.id) - 'always' END FROM public.bookings b
    WHERE b.id = _booking_id AND (public.is_member_owner(b.club_member_id) OR public.is_member_owner(b.opponent_member_id));
 $$;
 
--- What one player still has to answer, with whom they always share, and who always shares with them.
+-- What one player still has to answer, and with whom they always share.
 CREATE OR REPLACE FUNCTION public.my_light_shares(_member_id uuid)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
 BEGIN
@@ -357,13 +403,12 @@ BEGIN
   RETURN jsonb_build_object(
     'asks', (SELECT COALESCE(jsonb_agg(v.ask ORDER BY v.ask->>'date', v.ask->>'start_time'), '[]')
       FROM public.booking_light_shares s JOIN public.bookings b ON b.id = s.booking_id
-      CROSS JOIN LATERAL (SELECT public._light_share_view(s.booking_id) AS ask) v
+      CROSS JOIN LATERAL (SELECT public._light_share_own_view(s.booking_id) AS ask OFFSET 0) v -- OFFSET 0: worked out once, not for every use below
       WHERE s.opponent_member_id = _member_id AND s.status = 'asked' AND b.date >= current_date - 8 AND v.ask->>'state' = 'asked'
         -- Played without lights: there is nothing to share.
         AND (NOT (v.ask->>'over')::boolean OR (v.ask->>'charged')::boolean)),
     'always', (SELECT COALESCE(jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name) ORDER BY m.name), '[]')
-      FROM public.light_share_always a JOIN public.club_members m ON m.id = a.with_member_id WHERE a.member_id = _member_id),
-    'with_me', (SELECT COALESCE(jsonb_agg(a.member_id), '[]') FROM public.light_share_always a WHERE a.with_member_id = _member_id));
+      FROM public.light_share_always a JOIN public.club_members m ON m.id = a.with_member_id WHERE a.member_id = _member_id));
 END $$;
 
 CREATE OR REPLACE FUNCTION public.stop_light_share_always(_member_id uuid, _with_member_id uuid)
@@ -402,7 +447,8 @@ BEGIN
 END $$;
 
 REVOKE ALL ON FUNCTION public.light_share_booker_pays(), public.light_share_needs_yes(), public.light_share_ask(), public.light_share_in_message(), public.light_share_tell(),
-  public._light_share_halves(uuid), public._light_share_settle(uuid), public._light_share_view(uuid), public._light_share_answer(uuid, uuid, boolean, boolean),
+  public._light_share_halves(uuid), public._light_share_settle(uuid), public._light_share_view(uuid), public._light_share_own_view(uuid),
+  public._light_share_short(uuid, numeric), public._light_share_always(uuid, uuid, numeric), public._light_share_answer(uuid, uuid, boolean, boolean),
   public.light_share_after_game() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.answer_light_share(uuid, boolean, boolean), public.booking_light_share(uuid), public.my_light_shares(uuid), public.stop_light_share_always(uuid, uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.light_share_link(uuid, boolean, boolean) FROM PUBLIC;

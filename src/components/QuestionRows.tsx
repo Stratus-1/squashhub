@@ -34,9 +34,9 @@ export function QuestionRows({ questions, due }: { questions: ReturnType<typeof 
               <button type="button" autoFocus disabled={busy} onClick={() => setSure(null)}>Go back</button>
             </div>
           ) : <>
-            {invite.lights?.booker && <AlwaysShare name={invite.lights.booker} on={!!always[invite.id]} set={(on) => setAlways((all) => ({ ...all, [invite.id]: on }))} disabled={busy} />}
+            {invite.lights?.booker && !invite.lights.short && <AlwaysShare name={invite.lights.booker} on={!!always[invite.id]} set={(on) => setAlways((all) => ({ ...all, [invite.id]: on }))} disabled={busy} />}
             <div>
-              <button type="button" className="is-yes" disabled={busy} onClick={() => answer({ ...invite, always: always[invite.id] }, true)} aria-label={`${invite.tournament ? "Enter" : "Yes"}: ${about}`}>{invite.tournament ? "Enter" : "Yes"}</button>
+              <button type="button" className="is-yes" disabled={busy} onClick={() => answer({ ...invite, always: always[invite.id] }, true)} aria-label={`${invite.tournament ? "Enter" : invite.lights?.short ? "Top up" : "Yes"}: ${about}`}>{invite.tournament ? "Enter" : invite.lights?.short ? "Top up" : "Yes"}</button>
               <button type="button" disabled={busy} onClick={() => invite.tournament ? setSure(invite.id) : answer(invite, false)} aria-label={`${invite.tournament ? "Not this time" : "No"}: ${about}`}>{invite.tournament ? "Not this time" : "No"}</button>
             </div>
           </>}

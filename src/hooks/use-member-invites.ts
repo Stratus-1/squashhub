@@ -89,7 +89,13 @@ export function useMemberInvites({ clubId, memberId, who, events, tournaments, l
   ].filter((invite): invite is MemberInvite => !!invite).map((invite) => ({ ...invite, id: idOf(memberId, invite.id), memberId: memberId ?? undefined, who }));
 
   /** Resolves once the answer is saved; `later` then keeps it closed while the list reloads. Entering a tournament happens on its own page: categories, partner and fee. */
-  const answer = async (invite: MemberInvite, yes: boolean) => {
+  const answer = async (invite: MemberInvite, yes: boolean): Promise<void | false> => {
+    if (invite.lights?.short && yes) { // topping up comes first
+      later([invite]);
+      if (memberId) switchMember(memberId);
+      navigate("/my-account");
+      return false;
+    }
     if (invite.lights) {
       await answerLights.mutateAsync({ bookingId: invite.lights.booking_id, yes, always: invite.always });
       later([invite]);

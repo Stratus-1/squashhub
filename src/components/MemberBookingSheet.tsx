@@ -82,7 +82,7 @@ export function MemberBookingSheet({
   /** Another game of theirs at the same time. */ clash?: string;
   /** Named when more than one person uses this login. */ bookingAs?: string;
   /** Only for those who may book for others. */ bookFor?: { chosen?: { id: string; name: string }; self: string; options: Player[] };
-  split: "booker" | "shared"; /** Half each only counts once the partner says yes. Left out where the database can't ask yet. */ asks?: { always: boolean }; /** For the length chosen; 0 without a fee, undefined where the app does not control the lights. */ lightFee?: number;
+  split: "booker" | "shared"; /** Half each only counts once the partner says yes. Left out where the database can't ask yet. */ asks?: { /** One login for both players: they are not asked. */ always: boolean }; /** For the length chosen; 0 without a fee, undefined where the app does not control the lights. */ lightFee?: number;
   visitorFee: number; visitorPrepay: boolean; money: (amount: number) => string;
   messages?: { options: MessageOptions; value: MessageChoices | null; onChange: (value: MessageChoices) => void };
   notes?: ReactNode;
@@ -190,7 +190,7 @@ export function MemberBookingSheet({
                     <Pick name="split" value="shared" chosen={split} onPick={() => change({ lightFeeSplit: "shared" })}>Half each</Pick>
                     <Pick name="split" value="booker" chosen={split} onPick={() => change({ lightFeeSplit: "booker" })}>{bookFor?.chosen ? "Only them" : "I’ll pay"}</Pick>
                   </div>
-                  {split === "shared" && asks && <p>{asks.always ? `${partner.name} always shares with ${bookFor?.chosen ? bookFor.chosen.name : "you"}.` : bookFor?.chosen ? `We ask ${partner.name}, unless they always share with ${bookFor.chosen.name}.` : `We ask ${partner.name}. They pay nothing unless they say yes.`}</p>}
+                  {split === "shared" && asks && <p>{asks.always ? `${partner.name} always shares with ${bookFor?.chosen ? bookFor.chosen.name : "you"}.` : `We ask ${partner.name}, unless they always share with ${bookFor?.chosen ? bookFor.chosen.name : "you"}. They pay nothing without a yes.`}</p>}
                 </fieldset>
               )}
               {messages && (

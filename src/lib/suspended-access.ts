@@ -5,6 +5,7 @@
  */
 const ALLOWED_WHILE_SUSPENDED = [
   "/my-account",
+  "/share-lights",
   "/pay",
   "/pay-invoice",
   "/setup-recurring",

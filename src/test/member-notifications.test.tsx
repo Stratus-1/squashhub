@@ -10,7 +10,7 @@ import type { NotificationRow } from "@/components/NotificationsDropdown";
 
 const state = vi.hoisted(() => ({
   messages: [] as unknown[], events: [] as unknown[], entries: [] as unknown[], weeks: [] as unknown[], replies: [] as unknown[], removed: [] as string[], read: [] as string[],
-  fails: false, listFails: false, association: false, mainAddress: false, applicant: false, blocks: [] as string[], modules: ["events", "leagues", "tournaments"], me: "me", annual: null as unknown, respond: vi.fn(),
+  fails: false, listFails: false, association: false, mainAddress: false, applicant: false, blocks: [] as string[], modules: ["events", "leagues", "tournaments"], me: "me", annual: null as unknown, lights: null as unknown, respond: vi.fn(),
   family: false, blocked: "me", switched: vi.fn(),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -51,6 +51,7 @@ vi.mock("@/integrations/supabase/client", () => {
   return { supabase: { from, rpc: async (name: string, args: unknown) => {
     if (name === "my_event_invitations") return { data: state.events, error: null };
     if (name === "member_league_status") return { data: state.annual, error: null };
+    if (name === "my_light_shares") return { data: state.lights, error: null };
     if (state.fails) return { error: new Error("no") };
     state.replies.push(args);
     state.events = [];
@@ -86,7 +87,7 @@ beforeEach(() => {
   home = false;
   state.respond.mockReset().mockResolvedValue(undefined);
   state.switched.mockReset();
-  Object.assign(state, { annual: null, messages: [], events: [], entries: [], weeks: [], replies: [], removed: [], read: [], fails: false, listFails: false, association: false, mainAddress: false, applicant: false, blocks: [], modules: ["events", "leagues", "tournaments"], me: "me", family: false, blocked: "me" });
+  Object.assign(state, { annual: null, lights: null, messages: [], events: [], entries: [], weeks: [], replies: [], removed: [], read: [], fails: false, listFails: false, association: false, mainAddress: false, applicant: false, blocks: [], modules: ["events", "leagues", "tournaments"], me: "me", family: false, blocked: "me" });
 });
 
 it("asks every open question on top, and does not repeat it as a message", async () => {
@@ -96,6 +97,19 @@ it("asks every open question on top, and does not repeat it as a message", async
   expect(within(panel).getByText("Ladder results")).toBeVisible();
   for (const { title } of [eventMessage, weekMessage, doublesMessage]) expect(within(panel).queryByText(title)).toBeNull();
   expect(within(panel).getByText("3 to answer, 1 new message")).toBeVisible();
+});
+
+it("asks once to share the lights of a game, and keeps the message about another game", async () => {
+  const ask = { booking_id: "b1", state: "asked", booker: "Sam", partner: "Me", court: "Court 1", date: soon, start_time: "18:00", end_time: "18:45", over: false, charged: false, half: 15, last_day: soon };
+  const booked = (id: string) => message(`Game ${id}`, { url: "/share-lights/key", data: { booking_id: id } });
+  Object.assign(state, { lights: { asks: [ask], always: [], with_me: [] }, messages: [booked("b1"), booked("b2")] });
+  const panel = await openIt();
+  expect(within(panel).queryByText("Game b1")).toBeNull();
+  expect(within(panel).getByText("Game b2")).toBeVisible();
+  fireEvent.click(within(panel).getByRole("checkbox", { name: "Always share with Sam" }));
+  fireEvent.click(within(panel).getByRole("button", { name: "Yes: Pay half of the lights with Sam?" }));
+  await settle();
+  expect(state.replies).toEqual([{ _booking_id: "b1", _yes: true, _always: true }]);
 });
 
 it("keeps the messages that ask something else: another date, another family member, a reminder", async () => {

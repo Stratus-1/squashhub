@@ -23,7 +23,7 @@ export function MemberInvitePopup({ due, onAnswer, onLater }: {
   const heading = useRef<HTMLHeadingElement>(null);
   const open = shown.length > 0;
   const done = open && waiting.length === 0;
-  const league = shown.filter((invite) => invite.league).length, annual = shown.filter((invite) => invite.annualLeague).length, family = shown.some((invite) => invite.who), invited = league === 0 && annual === 0 && !family;
+  const league = shown.filter((invite) => invite.league).length, annual = shown.filter((invite) => invite.annualLeague).length, lights = shown.filter((invite) => invite.lights).length, family = shown.some((invite) => invite.who), invited = league + annual + lights === 0 && !family;
 
   useEffect(() => {
     if (open) {
@@ -55,8 +55,8 @@ export function MemberInvitePopup({ due, onAnswer, onLater }: {
         <Dialog.Content className="member-pilot member-pilot-sheet member-pilot-invites" aria-describedby={undefined} onOpenAutoFocus={(event) => { event.preventDefault(); heading.current?.focus(); }}>
           <div className="member-pilot-card">
             <div>
-              <Dialog.Title asChild><h2 ref={heading} tabIndex={-1}>{invited ? "You’re invited" : annual === shown.length ? "League this year" : league === shown.length && !family ? "Can you play?" : "Please answer"}</h2></Dialog.Title>
-              <p>{done ? "Thank you" : waiting.length > 1 ? `${waiting.length} ${invited ? "invitations" : "questions"} to answer` : "Please let the club know"}</p>
+              <Dialog.Title asChild><h2 ref={heading} tabIndex={-1}>{invited ? "You’re invited" : annual === shown.length ? "League this year" : league === shown.length && !family ? "Can you play?" : lights === shown.length ? "Share the lights?" : "Please answer"}</h2></Dialog.Title>
+              <p>{done ? "Thank you" : waiting.length > 1 ? `${waiting.length} ${invited ? "invitations" : "questions"} to answer` : lights === shown.length ? "Only if you want to" : "Please let the club know"}</p>
             </div>
             <Dialog.Close className="member-pilot-shut" aria-label="Answer later"><X aria-hidden /></Dialog.Close>
           </div>

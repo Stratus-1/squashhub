@@ -2,6 +2,7 @@ import { dashboardAttendanceDue } from "@/lib/events/dashboard-visibility";
 import type { LinkedMember } from "@/contexts/MemberContext";
 import type { LeagueWeek } from "@/hooks/use-league-week-availability";
 import type { LeagueStatus } from "@/lib/leagues/league-status";
+import type { LightShare } from "@/hooks/use-light-share";
 import { inviteePath } from "@/lib/tournaments/invite-link";
 import { NOT_ANSWERED, shortDay, southernAfricaToday, type HomeInvitation, type MemberAgendaItem } from "@/lib/member-pilot";
 
@@ -17,6 +18,8 @@ export type MemberInvite = {
   event?: HomeInvitation; tournament?: TournamentInvite; league?: LeagueWeek;
   /** The once-a-year interest question, saved by set_league_interest. */
   annualLeague?: { season: number };
+  /** To pay half of the lights of a game someone else booked. `always`: they ticked it for every game with this player. */
+  lights?: LightShare; always?: boolean;
   /** The member tapped to change their answer. */
   again?: boolean;
   /** Whose question it is. */
@@ -94,6 +97,18 @@ export function annualLeagueInvite(status: LeagueStatus): MemberInvite | null {
     annualLeague: { season },
   };
 }
+
+/** Played, not answered and no lights charged: nothing to share, or not yet. Once they are charged the question comes back. */
+export const nothingToShare = (ask: LightShare) => ask.over && !ask.charged && ask.state === "asked";
+/** What the other player is asked. They pay nothing until they say yes. */
+export const lightShareCost = (ask: LightShare, money: (amount: number) => string) => ask.charged
+  ? `${ask.booker || "The other player"} paid for all the lights. Your half is ${money(ask.half)}. You can answer until ${shortDay(ask.last_day)}.`
+  : `Your half is about ${money(ask.half)}. You pay nothing unless you say yes.`;
+
+export const lightShareInvite = (ask: LightShare, money: (amount: number) => string, now = new Date()): MemberInvite => ({
+  id: `lights:${ask.booking_id}`, lights: ask, title: `Pay half of the lights${ask.booker ? ` with ${ask.booker}` : ""}?`,
+  when: [`${capital(dayName(ask.date, now))}, ${ask.start_time}`, ask.court].filter(Boolean).join(", "), detail: lightShareCost(ask, money),
+});
 
 export const leagueWeekName = (week: LeagueWeek) => week.current ? "League this week" : "League next week";
 export const leagueWeekDays = (week: LeagueWeek) => `${shortDay(week.from)} to ${shortDay(week.to)}`;

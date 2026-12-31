@@ -32,6 +32,7 @@ export function usePersonQuestions(memberId: string, /** Shown with each questio
     tournaments: asks && !gate.suspended && modules.has("tournaments"),
     league: asksLeague ? league : undefined,
     annualLeague: asks,
+    lights: asks,
     games: memberAgenda([], (games || []).filter((game) => !game.isTournament)),
   });
 }

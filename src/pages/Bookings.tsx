@@ -49,6 +49,8 @@ import { lateCancelRule } from "@/lib/peak-cancel-rules";
 import { bookingGridLabel, courtDay, isClosed, reservedSlotTap } from "@/lib/bookings/court-day";
 import { MemberBookingSheet, type BookingDraft } from "@/components/MemberBookingSheet";
 import { MemberBookingDetails } from "@/components/MemberBookingDetails";
+import { BookingLightShare } from "@/components/LightShare";
+import { useLightShares } from "@/hooks/use-light-share";
 import { EndGameSheet } from "@/components/EndGameSheet";
 import { PlayingCardPlace } from "@/components/PlayingCard";
 import { WindowMessages } from "@/components/WindowMessages";
@@ -677,6 +679,7 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
       toast.success(partner ? (word === "opponent" ? `Opponent changed to ${partner.name}.` : `${partner.name} added as partner.`) : word === "opponent" ? "Opponent removed." : "Partner removed.");
       queryClient.invalidateQueries({ queryKey: ["bookings"] });
       queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
+      queryClient.invalidateQueries({ queryKey: ["light-shares"] }); // the new player is asked, the old one no longer
     } catch (e: any) {
       toast.error(e?.message || `Could not save the ${word}`);
     } finally {
@@ -1228,6 +1231,7 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
   const party = resolveBookingParty({ bookFor, activeMemberId: activeMember?.id, userId: user?.id });
   const onBehalf = party.onBehalf;
   const bookingMemberId = party.memberId;
+  const lightShares = useLightShares(memberPilot && lightsAlwaysAuto ? activeMember?.id : null);
   const bookingUserId = party.userId;
   // Rules per membership type: the booking member's type decides (club standard with his type's changes).
   const { data: memberRules, isLoading: rulesLoading } = useMemberBookingRules(bookingMemberId);
@@ -1735,6 +1739,7 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
         clubMemberId: bookingMemberId || null,
         bookedByMemberId: party.bookedByMemberId,
         opponentMemberId,
+        lightFeeSplit: lightsIntegrationEnabled ? displayedLightFeeSplit : undefined,
         source: gobookMirror ? "gobook" : "squashhub",
         externalId: gobookMirror?.externalId ?? null,
         externalBookerName: gobookMirror?.externalBookerName ?? null,
@@ -2536,6 +2541,7 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
           link: linkChampMatch, unlink: details.canUnlinkChamp ? unlinkChampMatch : undefined,
         } : undefined}
         watch={details.canWatch ? { mine: !!details.watch?.mine, others: (details.watch?.waiting ?? 0) - (details.watch?.mine ? 1 : 0), busy: slotWatchBusy, set: (on) => setSlotWatch(bd, on) } : undefined}
+        split={own && bd.opponent_member_id && !closed ? <BookingLightShare bookingId={String(bd.id)} booker={bd.club_member_id === activeMember?.id} viewing={isViewingAs} money={money} /> : undefined}
         lights={details.lights ? {
           text: `On for ${details.lights.elapsedMin} min, ${money(details.lights.currentCost)} so far. ${money(details.lights.feePerHour)} an hour, charged when they go off.`, busy: terminatingSession,
           end: details.canEnd ? undefined : () => setConfirmEndSession(details.lights!.session.id), transfer: () => setTransferDialog({ sessionId: details.lights!.session.id, currentCourtId: bd.court_id }),
@@ -3649,7 +3655,7 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
           needsPartner={secondPlayerRequired && String((activeMember as any)?.role || "").toLowerCase() !== "visitor"} clash={bookingClash}
           bookingAs={isViewingAs || linkedMembers.length > 1 ? activeMember?.name : undefined}
           bookFor={canBookForMembers ? { chosen: bookFor ?? undefined, self: bookForSelfLabel, options: bookForOptions as any[] } : undefined}
-          split={displayedLightFeeSplit} lightFee={lightsAlwaysAuto ? lightFeePerSlot * (bookingDialog.duration / slotMinutes) : undefined}
+          split={displayedLightFeeSplit} asks={lightShares && { always: party.memberId === activeMember?.id && [...lightShares.with_me, ...linkedMembers.filter((m) => m.user_id && m.user_id === activeMember?.user_id).map((m) => m.id)].includes(String(eligibleOpponents.find((p: any) => p.id === bookingDialog.opponentId)?.memberId)) }} lightFee={lightsAlwaysAuto ? lightFeePerSlot * (bookingDialog.duration / slotMinutes) : undefined}
           visitorFee={visitorFee} visitorPrepay={!!(myClub as any)?.visitor_fee_prepay_required} money={money}
           messages={!quickBooking && messageOptions.data ? { options: messageOptions.data, value: messageChoices, onChange: setMessageChoices } : undefined}
           notes={<>

@@ -137,3 +137,22 @@ it("says how the messages go without opening them, and what they cost", async ()
   expect(screen.getByText("Confirmation: In-app and SMS. Reminder: none")).toBeInTheDocument();
   expect(screen.getByText("R0.6")).toBeInTheDocument();
 });
+
+it("shows the whole amount until the partner agreed to pay half", async () => {
+  await show({ asks: { always: false } });
+  expect(screen.queryByText(/We ask/)).toBeNull(); // nobody chosen yet
+  fireEvent.click(radio("A member"));
+  fireEvent.click(await screen.findByText("Alex Example"));
+  expect(screen.getByText("We ask Alex Example. They pay nothing unless they say yes.")).toBeVisible();
+  expect(screen.getByText(/until Alex Example agrees to pay half, then R10/)).toHaveTextContent("Lights: about R20 from your account");
+  fireEvent.click(radio("I’ll pay"));
+  expect(screen.queryByText(/We ask/)).toBeNull();
+});
+
+it("shows half at once when the partner always shares", async () => {
+  await show({ asks: { always: true } });
+  fireEvent.click(radio("A member"));
+  fireEvent.click(await screen.findByText("Alex Example"));
+  expect(screen.getByText("Alex Example always shares with you.")).toBeVisible();
+  expect(screen.getByText(/You only pay for the minutes used/)).toHaveTextContent("Lights: about R10 from your account. You only pay");
+});

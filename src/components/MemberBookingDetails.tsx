@@ -12,7 +12,7 @@ export const Costs = ({ rows }: { rows: [what: string, cost: string][] }) =>
 
 /** A booking in the member design. It only shows: who may do what, and doing it, is in Bookings.tsx, the same for every club. */
 export function MemberBookingDetails({
-  title, court, until, who, about, warning, partner, champs, watch, lights, adminLights, share, result, move, cancel, cannotCancel, endGame, close,
+  title, court, until, who, about, warning, partner, champs, watch, lights, split, adminLights, share, result, move, cancel, cannotCancel, endGame, close,
 }: {
   title: string; court: string; until: string;
   /** The players, the event, or why the court is closed. */ who: string;
@@ -22,6 +22,7 @@ export function MemberBookingDetails({
   champs?: { matches: { id: string; name: string }[]; link: (id: string) => void; unlink?: () => void };
   /** Waiting for a court that is taken. */ watch?: { mine: boolean; others: number; busy: boolean; set: (on: boolean) => void };
   /** Lights this member is paying for now. */ lights?: { text: string; busy: boolean; /** Not while End game does it. */ end?: () => void; transfer: () => void };
+  /** Who pays for the lights. */ split?: ReactNode;
   adminLights?: { text: ReactNode; on: boolean; asking: boolean; busy: boolean; ask: (asking: boolean) => void; turn: () => void };
   share?: () => void; result?: () => void; move?: () => void; cancel?: Cancel; cannotCancel?: string | null;
   /** The member's own game is on: it is ended, not cancelled. */ endGame?: () => void;
@@ -65,6 +66,7 @@ export function MemberBookingDetails({
                 </div>
                 {warning && <p className="is-warning">{warning}</p>}
                 {cannotCancel && <p>{cannotCancel}</p>}
+                {split}
                 {partner && searching && (
                   <fieldset>
                     <legend>{partner.has ? "Change" : "Add"} {partner.word}</legend>

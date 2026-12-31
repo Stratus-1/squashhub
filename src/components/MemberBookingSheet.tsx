@@ -71,7 +71,7 @@ export function FindMember({ label, players, onPick, first }: { label: string; p
 export function MemberBookingSheet({
   draft, change, close, book, busy, disabled, title, court, until, peak, started, lengths, longer,
   memberId, players, visitors, showVisitorClub, needsPartner, clash, bookingAs, bookFor,
-  split, lightFee, visitorFee, visitorPrepay, money, messages, notes,
+  split, asks, lightFee, visitorFee, visitorPrepay, money, messages, notes,
 }: {
   draft: BookingDraft; change: (part: Partial<BookingDraft>) => void; close: () => void; book: () => void;
   /** What the button says while it saves. */ busy?: string; disabled?: boolean;
@@ -82,7 +82,7 @@ export function MemberBookingSheet({
   /** Another game of theirs at the same time. */ clash?: string;
   /** Named when more than one person uses this login. */ bookingAs?: string;
   /** Only for those who may book for others. */ bookFor?: { chosen?: { id: string; name: string }; self: string; options: Player[] };
-  split: "booker" | "shared"; /** For the length chosen; 0 without a fee, undefined where the app does not control the lights. */ lightFee?: number;
+  split: "booker" | "shared"; /** Half each only counts once the partner says yes. Left out where the database can't ask yet. */ asks?: { always: boolean }; /** For the length chosen; 0 without a fee, undefined where the app does not control the lights. */ lightFee?: number;
   visitorFee: number; visitorPrepay: boolean; money: (amount: number) => string;
   messages?: { options: MessageOptions; value: MessageChoices | null; onChange: (value: MessageChoices) => void };
   notes?: ReactNode;
@@ -105,6 +105,7 @@ export function MemberBookingSheet({
   };
   const payer = bookFor?.chosen ? `${bookFor.chosen.name}’s` : "your";
   const share = lightFee === undefined ? 0 : split === "shared" ? lightFee / 2 : lightFee;
+  const waits = split === "shared" && !!partner && !!asks && !asks.always;
   const paid = messages?.value ? bookingMessageCost(messages.options, messages.value, draft.opponentId ? 2 : 1) : 0;
 
   const channels = (kind: keyof MessageChoices) => messages?.options[`${kind}Enabled`] && (messages.value?.[kind].map((channel) => BOOKING_CHANNEL_LABELS[channel]).join(" and ") || "none");
@@ -189,6 +190,7 @@ export function MemberBookingSheet({
                     <Pick name="split" value="shared" chosen={split} onPick={() => change({ lightFeeSplit: "shared" })}>Half each</Pick>
                     <Pick name="split" value="booker" chosen={split} onPick={() => change({ lightFeeSplit: "booker" })}>{bookFor?.chosen ? "Only them" : "I’ll pay"}</Pick>
                   </div>
+                  {split === "shared" && asks && <p>{asks.always ? `${partner.name} always shares with ${bookFor?.chosen ? bookFor.chosen.name : "you"}.` : bookFor?.chosen ? `We ask ${partner.name}, unless they always share with ${bookFor.chosen.name}.` : `We ask ${partner.name}. They pay nothing unless they say yes.`}</p>}
                 </fieldset>
               )}
               {messages && (
@@ -200,7 +202,7 @@ export function MemberBookingSheet({
                 </details>
               )}
               {lightFee !== undefined && (
-                <p>{lightFee > 0 ? <><b>Lights: {started ? "up to" : "about"} {money(share)}</b> from {payer} account. You only pay for the minutes used.</> : "The lights go on by themselves."}</p>
+                <p>{lightFee > 0 ? <><b>Lights: {started ? "up to" : "about"} {money(waits ? lightFee : share)}</b> from {payer} account{waits && <> until {partner.name} agrees to pay half, then {money(share)}</>}. You only pay for the minutes used.</> : "The lights go on by themselves."}</p>
               )}
             </div>
             <WindowMessages />

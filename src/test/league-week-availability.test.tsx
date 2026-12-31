@@ -40,6 +40,7 @@ vi.mock("@/integrations/supabase/client", () => {
   };
   return { supabase: { from, rpc: async (name: string, args: unknown) => {
     if (name === "member_league_status") return { data: { interest_confirmation_due: false }, error: null };
+    if (name === "my_light_shares") return { data: null, error: null };
     db.saved.push(args);
     return { error: null };
   } } };

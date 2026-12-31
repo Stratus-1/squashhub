@@ -1,3 +1,9 @@
+## 2026-12-31 — Super Admin phone menu contrast and January billing preview
+
+- The shared mobile Sidebar now applies the caller's classes to its phone sheet. Super Admin gives that sheet its existing dark navy background on phone widths and forces the active item's text white; all other menu labels retain their existing white styling. Desktop appearance, routes, permissions and sign-out behaviour are unchanged.
+- Signed-in 390×844 browser check: every menu item is readable, the active Rankings item is white, and Subscriptions opens successfully. Build OK. No live records changed; not published in this turn.
+- Read-only `run-subscription-billing` preview for 1 January 2027 (the configured issue day): six invoices totalling R2,328.90 are currently due to be generated/emailed — Highveld R126.00, Gordons Bay R250.35, Nelspruit R31.05 (messaging only), Uitsig R1,301.85, CSIR R616.95 (dated 1 February), and St John's R2.70 (messaging only). Riverside, Durbanville and Meyerton have no January invoice in this run. The preview created and emailed nothing; final amounts remain subject to member counts and messaging usage at the real run.
+
 ## 2026-12-31 — Android Player club context booking window and theme
 
 - Coordinated Firebase contract correction: the existing `public.mobile_player_club_context(text,uuid,uuid)` now includes `booking_days_ahead` and `theme` in its `club` JSON response, using the club row after the existing `_club_booking_rules` projection.

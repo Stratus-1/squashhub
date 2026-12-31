@@ -15,6 +15,10 @@ describe("saved category name identity", () => {
     expect(categoryLabelOnlyChange(before, { ...before, originalStructure: { ...before.originalStructure, category_locks: { Open: true } } })).toBe(true);
     expect(categoryLabelOnlyChange(before, { ...after, stagePlans: { Open: [{ id: "s", pools: 1 }] } })).toBe(false);
   });
+  it("uses the Structure name without a stored discipline suffix when it was not renamed", () => {
+    const answers = { categoryLabels: {}, originalStructure: { _unit_keys: ["Mens B"] } };
+    expect(getGroupLabel({ group_labels: { "1": "Mens B · Singles" }, beta_lifecycle: { answers } }, 1)).toBe("Mens B");
+  });
   it("retains sibling labels and legacy fallback", () => {
     const champ = { group_labels: { "1": "Open", "2": "Ladies" }, beta_lifecycle: { answers: { originalStructure: { _unit_keys: ["Open", "Ladies"] }, categoryLabels: { Open: "GW Doubles" } } } };
     expect(getGroupLabel(champ, 2)).toBe("Ladies");

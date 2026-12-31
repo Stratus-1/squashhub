@@ -68,7 +68,8 @@ export function stageBadge(s: ViewStage, index: number): string {
     if (n.startsWith("final")) return "F";
     return "PO";
   }
-  return String(index + 1).padStart(2, "0");
+  const numbered = /^Round\s+(\d+)$/i.exec(s.name);
+  return String(numbered ? Number(numbered[1]) : index + 1).padStart(2, "0");
 }
 
 export type CalendarEntry = { stageId: string; name: string; unit: string; from: string; to: string; courtIds: string[]; status: StageStatus };

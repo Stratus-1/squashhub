@@ -12,6 +12,8 @@ import { sendComms, dispatchCampaign } from "@/lib/comms/send";
 import { supabase } from "@/integrations/supabase/client";
 import { sanitizeDraftPayload } from "@/lib/tournaments/draft-payload";
 import { assertTournamentPairingWritable } from "@/lib/tournaments/swiss-sequencing-policy";
+import { refreshedStages, obsoleteReservationIds } from "./schedule-refresh";
+import { bookableSlots } from "./stage-bookings";
 
 export const LIFECYCLE = [
   { key: "planning", label: "Planning" },
@@ -442,11 +444,41 @@ export async function loadLifecycle(tournamentId: string): Promise<BetaLifecycle
 }
 export async function saveLifecycle(tournamentId: string, l: BetaLifecycle) {
   assertTournamentPairingWritable(tournamentId);
+  const previous = await loadLifecycleStrict(tournamentId);
   // Never drop the saved setup (format_plan) when a caller holds an older lifecycle copy without it.
   let next = l;
   if (l.format_plan === undefined || l.category_types === undefined || l.answers === undefined) { const cur = await loadLifecycle(tournamentId).catch(() => null); next = { ...l, ...(l.format_plan === undefined && cur?.format_plan ? { format_plan: cur.format_plan } : {}), ...(l.category_types === undefined && cur?.category_types ? { category_types: cur.category_types } : {}), ...(l.answers === undefined && cur?.answers ? { answers: cur.answers } : {}) }; }
+  const answers = next.answers as any;
+  if (Array.isArray(answers?.stages)) {
+    const stages = refreshedStages(answers.stages);
+    next = { ...next, answers: { ...answers, stages }, format_plan: { ...(next.format_plan ?? {}), stages } };
+  }
   const { error } = await fromExt("tournaments").update({ beta_lifecycle: next }).eq("id", tournamentId);
   if (error) throw error;
+  // Saving is explicit. Retire only future empty reservations from this exact plan;
+  // never recreate reservations or move fixtures as a side effect of saving setup.
+  if (Array.isArray(answers?.stages) && answers.planId) {
+    const { data: tournament, error: readError } = await fromExt("tournaments").select("club_id").eq("id", tournamentId).single();
+    if (readError) throw readError;
+    const clubId = (tournament as any).club_id;
+    const { data: rows, error: bookingError } = await supabase.from("bookings").select("id,external_id,date,start_time,end_time,court_id,user_id,club_member_id")
+      .eq("club_id", clubId).eq("source", "club_event").eq("status", "active").like("external_id", `sbs:${answers.planId}:%`);
+    if (bookingError) throw bookingError;
+    // Day reservations have their own schedule and are not stage reservations.
+    const oldAnswers = previous?.answers as any;
+    const oldSlots = oldAnswers?.planId === answers.planId ? bookableSlots(answers.planId, oldAnswers.stages ?? []) : [];
+    const stageRows = (rows ?? []).filter((r) => oldSlots.some((s) => s.externalId === r.external_id && s.date === r.date && s.start === r.start_time && s.end === r.end_time && s.courtId === Number(r.court_id)));
+    if (stageRows.length) {
+      const { data: matches, error: matchError } = await supabase.from("club_champs_matches").select("booking_id").eq("champ_id", tournamentId).in("booking_id", stageRows.map((r) => r.id));
+      if (matchError) throw matchError;
+      const now = new Date().toLocaleString("sv-SE", { timeZone: "Africa/Johannesburg" }).replace(" ", "T");
+      const ids = obsoleteReservationIds(stageRows, bookableSlots(answers.planId, (next.answers as any).stages), new Set((matches ?? []).map((m) => m.booking_id)), now);
+      if (ids.length) {
+        const { error: releaseError } = await supabase.from("bookings").update({ status: "cancelled" }).eq("club_id", clubId).eq("source", "club_event").is("user_id", null).is("club_member_id", null).in("id", ids);
+        if (releaseError) throw new Error(`Setup saved, but obsolete court reservations could not be released: ${releaseError.message}`);
+      }
+    }
+  }
 }
 
 const OLD_PAY_PLACEHOLDER = /\[(Pay now link added when the tournament is created[^\]]*)\]/g;

@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { assignPools, entityIdForEntry, type Entry as SwissEntry } from "@/lib/swiss-pairing";
 import { getBucketColor, buildBucketColorMap } from "@/lib/tournament-colors";
 import { getGroupLabel } from "@/lib/tournament-formats/group-labels";
+import { attachCategoryRenames } from "@/lib/tournament-formats/category-renames";
 import { cn } from "@/lib/utils";
 import { fetchTournamentEntrants } from "@/lib/tournaments/invite-directory";
 
@@ -38,7 +39,7 @@ export function ChampSchedulePreview({ champId, onBack, onFinalize, onMakeBookin
     queryFn: async () => {
       const { data, error } = await fromExt("club_champs").select("*").eq("id", champId).maybeSingle();
       if (error) throw error;
-      return data as any;
+      return (data ? (await attachCategoryRenames([data as any]))[0] : data) as any;
     },
   });
 

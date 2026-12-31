@@ -5,6 +5,7 @@ import "./structure-canvas.css";
 import { GripVertical, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { StructureRoundsInput } from "./StructureRoundsInput";
 import type { StepAnswers } from "./StepByStepBuilder";
 import { addCanvasDivision, attachCanvasBlock, canvasProjection, divisionNodeId, type CanvasBlock, type CanvasItem } from "@/lib/smart-builder/structure-canvas";
 import { renameStructureKey, rowStages, structureEligibility, structureEligibilityLabels, writeRowStages } from "@/lib/smart-builder/structure-rows";
@@ -84,7 +85,7 @@ function CanvasContent({ answers, onChange, onPendingChange, junior = false }: {
         </>}
         {stage && item?.type === "stage" && <>
           <label className="block space-y-1">Format<select className="h-8 w-full rounded-md border border-input bg-background px-2" aria-label="Node stage format" value={stage.kind === "pools" ? "round_robin" : stage.kind ?? ""} onChange={(e) => patch({ kind: (e.target.value || null) as StageKind | null })}><option value="">Decide later</option>{["round_robin", "swiss", "knockout", "monrad"].map((k) => <option key={k} value={k}>{stageKindLabel(k)}</option>)}</select></label>
-          {stage.kind === "swiss" && <label className="block space-y-1">Rounds<Input className="h-8 text-xs" aria-label="Node Swiss rounds" type="number" min={1} max={15} value={stage.rounds ?? ""} onChange={(e) => patch({ rounds: Number(e.target.value) || null })} /></label>}
+          {stage.kind === "swiss" && <label className="block space-y-1">Rounds<StructureRoundsInput className="h-8 text-xs" label="Node Swiss rounds" min={1} max={15} value={stage.rounds ?? null} onChange={(v) => patch({ rounds: v })} /></label>}
           <label className="block space-y-1">Who continues<select className="h-8 w-full rounded-md border border-input bg-background px-2" aria-label="Node qualification" value={stage.advance?.mode ?? "all_continue"} onChange={(e) => patch({ advance: { mode: e.target.value as "all_continue" | "top_n" | "none" | "per_pool", topN: stage.advance?.topN ?? 4, perPool: stage.advance?.perPool ?? 2 } })}><option value="all_continue">All entrants</option><option value="top_n">Top N</option>{(stage.kind === "pools" || stage.kind === "round_robin") && <option value="per_pool">Top N per pool</option>}<option value="none">Nobody</option></select></label>
           {(stage.advance?.mode === "top_n" || stage.advance?.mode === "per_pool") && <Input className="h-8 text-xs" type="number" min={1} aria-label="Node qualifiers" value={stage.advance.mode === "top_n" ? stage.advance.topN ?? 4 : stage.advance.perPool ?? 2} onChange={(e) => patch({ advance: { ...stage.advance, mode: stage.advance?.mode ?? "top_n", ...(stage.advance?.mode === "per_pool" ? { perPool: Number(e.target.value) } : { topN: Number(e.target.value) }) } })} />}
           {(stage.kind === "pools" || stage.kind === "round_robin") && <RRTopologyEditor stage={stage} entrants={unitCapacity(answers, item.key, Number(answers.unitEntries[item.key]) || 0).stages[item.index ?? 0].entrants} label="Canvas stage" onChange={patch} />}

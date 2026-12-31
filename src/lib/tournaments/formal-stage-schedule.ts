@@ -12,6 +12,7 @@
  * are reported (and block confirmation) instead of leaving TBD games.
  * "Play by a date" keeps player booking; "Decide later" stays intentionally unscheduled.
  */
+import { isPlayByRound, stageGroups, stageRound } from "@/lib/smart-builder/stage-units";
 import { fromExt } from "@/lib/supabase-ext";
 import { isTournamentReservation, normaliseSchedulingPrefs, planPrefWaves, prefsActive, type SchedulingPrefs } from "./scheduling-prefs";
 import { uniqueCourtIds, uniqueCourtIdStrings } from "./court-ids";
@@ -55,7 +56,8 @@ export function planFormalStageSlots(o: { games: SlotGame[]; groupOrder: number[
   return { slots, overflow, required: ordered.length, available: capacity };
 }
 
-export type FormalStep = { label: string; mode?: string; date: string | null; from?: string; to?: string; courtIds?: string[] };
+/** `unit` = the category (stable unit key) the stage belongs to; absent = shared by every category (legacy). */
+export type FormalStep = { label: string; mode?: string; date: string | null; from?: string; to?: string; courtIds?: string[]; unit?: string };
 
 /** Stage scheduling mode, as the organiser chose it. */
 export type StageScheduling = "fixed" | "play_by" | "decide_later";
@@ -78,6 +80,7 @@ export function planSteps(formatPlan: any): FormalStep[] {
   return ((formatPlan?.stages ?? []) as any[]).filter((s) => s?.name).map((s) => ({
     label: String(s.name), mode: s.mode, date: s.date ? String(s.date).slice(0, 10) : null,
     from: s.from || undefined, to: s.to || undefined, courtIds: uniqueCourtIdStrings(s.courtIds),
+    ...(s.unit ? { unit: String(s.unit) } : {}),
   }));
 }
 
@@ -109,7 +112,10 @@ export async function planStageFromDb(champId: string, step: FormalStep, extra: 
   const groupOrder: number[] = ((spec?.divisions ?? []) as any[]).map((d, i) => Number(d.groupNumber ?? i + 1));
   const minutes = Number((t as any)?.match_duration_minutes) || 45;
   const movable = (m: any) => !m.winner_member_id && !m.booking_id && !TERMINAL.includes(String(m.status ?? "").toLowerCase()) && m.player_a_member_id && m.player_b_member_id;
-  const own = ((rows ?? []) as any[]).filter((m) => normLabel(m.stage_label) === normLabel(step.label) && movable(m));
+  // A category's fixed stage slots only that category's games: another category with the same round name
+  // (e.g. its own play-by "Round 1") must never be given this stage's times.
+  const unitGroups = stageGroups((t as any)?.beta_lifecycle?.answers ?? (t as any)?.beta_lifecycle?.format_plan, { unit: step.unit });
+  const own = ((rows ?? []) as any[]).filter((m) => normLabel(m.stage_label) === normLabel(step.label) && movable(m) && (!unitGroups || unitGroups.has(Number(m.group_number))));
   const ownIds = new Set(own.map((m) => m.id));
   const busy: Busy[] = [
     // Other games already on these courts that day (any stage/tournament) that we are not re-slotting.
@@ -333,6 +339,10 @@ export type TimedContext = {
   /** Per round number: its play-by deadline. One round per week — a round's games are placed only on
    *  configured days in the 7 days ending on that deadline (never packed into an earlier round's week). */
   roundDeadlines?: Record<number, string>;
+  /** Setup answers (stages per category): a category's play-by round is never given a time. */
+  answers?: any;
+  /** Categories (game groups) that own a "Scheduled" round in Stages & scheduling; null = every category. */
+  scheduledGroups?: number[] | null;
 };
 
 export async function loadTimedContext(champId: string): Promise<TimedContext | null> {
@@ -355,12 +365,16 @@ export async function loadTimedContext(champId: string): Promise<TimedContext | 
   // stores its sessions in answers.stages instead — those become the days when the plan has none.
   let days = planDays(plan);
   const scheduledRounds: number[] = [];
+  const answers: any = (t as any).beta_lifecycle?.answers ?? null;
+  let scheduledGroups: Set<number> | null = null, sharedStage = false;
   if (!days.length) {
     const stages: any[] = ((t as any).beta_lifecycle?.answers?.stages ?? []).filter((s: any) => (s.phase ?? "main") === "main");
     for (let i = 0; i < stages.length; i++) {
       const s = stages[i];
       if (s.mode !== "scheduled") continue;
-      scheduledRounds.push(i + 1);
+      scheduledRounds.push(stageRound(stages, s));
+      const g = stageGroups(answers, s);
+      if (!g) sharedStage = true; else { scheduledGroups ??= new Set(); for (const n of g) scheduledGroups.add(n); }
       const courtIds = uniqueCourtIds(s.courtIds);
       for (const d of [s, ...(s.extraDays ?? [])]) if (d?.date && d?.from && d?.to)
         days.push({ date: String(d.date).slice(0, 10), from: String(d.from).slice(0, 5), to: String(d.to).slice(0, 5), courtIds });
@@ -391,7 +405,8 @@ export async function loadTimedContext(champId: string): Promise<TimedContext | 
     ...(dayPlanPilot((t as any).club_id) && plan?.days?.some((d: any) => d.categories?.length || d.everyCategory)
       ? { categoryDays: normaliseDays(plan.days), categoryMinutes: Number((t as any).match_duration_minutes) || 25 } : {}),
     days, minutes, bells, waves: !!plan?.waves, fixedStages: fixed.length > 0,
-    scheduledRounds,
+    scheduledRounds, answers,
+    scheduledGroups: sharedStage || !scheduledGroups ? null : [...scheduledGroups],
     roundDates: ((fixed[0]?.schedule?.roundDates ?? []) as string[]).map((x) => String(x).slice(0, 10)),
     prefs: normaliseSchedulingPrefs((t as any).beta_lifecycle?.scheduling_prefs),
     labels: ((t as any).group_labels ?? {}) as Record<string, string>, entryGroup, busyOther, roundDeadlines,
@@ -515,6 +530,19 @@ export function timedGameFromRow(m: any, entryGroup: Map<string, number>): Timed
 }
 
 /**
+ * Games the timed scheduler may place: never a game whose own category chose "Play by a date" for that round
+ * (players book their own time, also inside free court blocks), and never a category that owns no scheduled
+ * evening when the evenings belong to named categories.
+ */
+export function timedOwnGames<T extends { group_number?: number | null; round_number?: number | null }>(ctx: Pick<TimedContext, "answers" | "scheduledGroups">, games: T[]): T[] {
+  return games.filter((m) => {
+    const group = Number(m.group_number) || 1, round = Number(m.round_number) || 1;
+    if (ctx.scheduledGroups && !ctx.scheduledGroups.includes(group)) return false;
+    return !isPlayByRound(ctx.answers, group, round);
+  });
+}
+
+/**
  * Schedule every unplayed, unbooked game of the tournament's FIXED-date (non-formal) stages into
  * timed sessions via `planTimedSchedule` (honouring saved scheduling preferences). Writes nothing
  * when the plan does not fit. Played/started/booked games are never moved; they block their slots.
@@ -532,6 +560,7 @@ export async function scheduleTimedRounds(champId: string, opts: { dryRun?: bool
   let own = all.filter((m) => movable(m) && m.stage !== "ko" && !findStep(steps, String(m.stage_label ?? "")));
   // Rounds scheduled through Stages & scheduling own their games; play-by rounds keep player booking.
   if (!ctx.fixedStages && ctx.scheduledRounds.length) own = own.filter((m) => ctx.scheduledRounds.includes(Number(m.round_number) || 1));
+  own = timedOwnGames(ctx, own);
   if (!own.length) return { label: "Round robin", scheduled: 0, overflow: [], required: 0, available: 0, issues: [] as string[], notes: [] as string[] };
   const ownIds = new Set(own.map((m) => m.id));
   // This tournament's fixed (played/booked/other-stage) games keep their slots.

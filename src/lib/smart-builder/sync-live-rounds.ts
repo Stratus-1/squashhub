@@ -17,13 +17,13 @@ const baseLabel = (label: string) => String(label ?? "").split(" · ")[0].trim()
 const keyOf = (label: string) => baseLabel(label).split(" › ").join("::");
 const sameRr = (x: any, y: any) => JSON.stringify(x?.enabled ? { e: true, g: Number(x.groups) } : null) === JSON.stringify(y?.enabled ? { e: true, g: Number(y.groups) } : null);
 
-export function syncSwissRoundsToSpec(spec: any, answers: PlanAnswers | null | undefined,
+export function syncSwissRoundsToSpec(spec: any, answers: (PlanAnswers & { originalStructure?: { _unit_keys?: string[] } }) | null | undefined,
   createdRoundsByGroup: Record<number, number> = {}): LiveRoundSync {
   const changes: LiveRoundChange[] = []; const blocked: string[] = [];
   if (!spec?.divisions?.length || !answers) return { spec, changes, blocked };
   let touched = false;
   const divisions = spec.divisions.map((d: any) => {
-    const key = keyOf(d.label);
+    const key = answers.originalStructure?._unit_keys?.[Number(d.groupNumber) - 1] ?? keyOf(d.label);
     const plan = resolveStagePlan(answers, key).stages[0];
     const stages = [...(d.stages ?? [])];
     const at = stages.findIndex((s: any) => s.order === 0);

@@ -46,7 +46,7 @@ import { canWatchSlot, dayFromSearch, watchForBooking, type SlotWatch } from "@/
 import { bookingActivityKind, bookingLightFeePayer, eventSettingsForBooking, newBookingPartnerDefaults, bookingLightSplitForPartner } from "@/lib/bookings/booking-presentation";
 import { isGameOn, isGameOver } from "@/lib/bookings/end-game";
 import { lateCancelRule } from "@/lib/peak-cancel-rules";
-import { bookingGridLabel, courtDay, isClosed } from "@/lib/bookings/court-day";
+import { bookingGridLabel, courtDay, isClosed, reservedSlotTap } from "@/lib/bookings/court-day";
 import { MemberBookingSheet, type BookingDraft } from "@/components/MemberBookingSheet";
 import { MemberBookingDetails } from "@/components/MemberBookingDetails";
 import { EndGameSheet } from "@/components/EndGameSheet";
@@ -115,6 +115,7 @@ import { Geolocation } from "@capacitor/geolocation";
 import { champMatchToBookingLabel } from "@/lib/tournaments/booking-label";
 import { projectCourtFixtures } from "@/lib/tournaments/projected-court-fixtures";
 import { getGroupLabel } from "@/lib/tournament-formats/group-labels";
+import { attachCategoryRenames } from "@/lib/tournament-formats/category-renames";
 import { visitorBookingDecision } from "@/lib/visitor-pass";
 import { isVisitorWithoutLivePass } from "@/lib/booking-visible-players";
 import { ScheduleMatchDialog } from "@/components/tournaments/ScheduleMatchDialog";
@@ -359,6 +360,7 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
   // Reserved "Club Championships" slots: a Champs player taps one to book
   // their own unscheduled match into it (names replace the hold).
   const [champSlotMatch, setChampSlotMatch] = useState<any | null>(null);
+  const [champInitialSlot, setChampInitialSlot] = useState<{ date: string; courtId: number; time: string } | null>(null);
   const [champPickerOpen, setChampPickerOpen] = useState(false);
   const { data: myOpenChampMatches = [] } = useQuery({
     queryKey: ["bookings-my-open-champ-matches", myClub?.id, activeMember?.id],
@@ -367,7 +369,7 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
       const id = activeMember!.id;
       const { data } = await (supabase as any)
         .from("club_champs_matches")
-        .select("*, champ:champ_id(club_id, status, end_date, match_duration_minutes, court_ids), player_a:player_a_member_id(name), player_b:player_b_member_id(name)")
+        .select("*, champ:champ_id(name, club_id, status, end_date, match_duration_minutes, court_ids), player_a:player_a_member_id(name), player_b:player_b_member_id(name)")
         .or(`player_a_member_id.eq.${id},player_b_member_id.eq.${id},partner_a_member_id.eq.${id},partner_b_member_id.eq.${id}`)
         .not("status", "in", "(completed,forfeited,walkover,cancelled)");
       // Finished/cancelled tournaments never offer leftover fixtures to link.
@@ -384,12 +386,14 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
     refetchInterval: every(30_000),
     queryFn: async () => {
       const { data } = await fromExt("bookings")
-        .select("date, external_booker_name, user_id, opponent_id, club_member_id, opponent_member_id")
+        .select("date, external_id, external_booker_name, user_id, opponent_id, club_member_id, opponent_member_id")
         .eq("club_id", myClub!.id)
         .eq("status", "active")
         .gte("date", todayStr)
         .ilike("external_booker_name", "club championship%");
-      return [...new Set(((data || []) as any[]).filter((b) => isChampsReservation(b)).map((b) => String(b.date)))].sort();
+      // New optional player blocks reserve only their own court/time; ordinary
+      // paid slots on the same day remain available. Legacy all-day mode stays.
+      return [...new Set(((data || []) as any[]).filter((b) => isChampsReservation(b) && !String(b.external_id ?? "").includes(":player-block:")).map((b) => String(b.date)))].sort();
     },
   });
   const champsOnly = championshipOnlyDay(champsHoldDates, format(selectedDate, "yyyy-MM-dd"), isSuperAdmin);
@@ -888,7 +892,10 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
       // A fixture belongs to its own club's grid only — other clubs' tournaments
       // scheduled the same date must never leak into this club's courts.
       const myChampId = myClub?.id;
-      const rows = (data || []).filter((m: any) => !myChampId || m.champ?.club_id === myChampId);
+      const ownRows = (data || []).filter((m: any) => !myChampId || m.champ?.club_id === myChampId);
+      // Organiser renames: show each category's current name on the court grid.
+      const renamed = new Map((await attachCategoryRenames(ownRows.map((m: any) => m.champ).filter(Boolean))).map((c: any) => [c.id, c]));
+      const rows = ownRows.map((m: any) => (m.champ?.id && renamed.has(m.champ.id) ? { ...m, champ: renamed.get(m.champ.id) } : m));
       return rows.map((m: any) => {
         const tournamentName = m.champ?.name || "Tournament";
         const start = String(m.scheduled_time || "").slice(0, 5);
@@ -942,7 +949,8 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
     enabled: !!myClub?.id,
     staleTime: 60_000,
     queryFn: async () => {
-      const { data: champs } = await (supabase as any).from("club_champs").select("*").eq("club_id", myClub!.id).neq("status", "completed");
+      const { data: rawChamps } = await (supabase as any).from("club_champs").select("*").eq("club_id", myClub!.id).neq("status", "completed");
+      const champs = await attachCategoryRenames((rawChamps ?? []) as any[]);
       const [{ data: courts }] = await Promise.all([supabase.from("courts").select("id, name, active").eq("club_id", myClub!.id).order("id")]);
       const activeCourts = ((courts ?? []) as any[]).filter((c) => c.active !== false);
       const out: any[] = [];
@@ -1058,7 +1066,9 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
   const gridLayout = useMemo(() => {
     const isHold = (b: any) => /^\s*club\s+championship/i.test(String(b.external_booker_name || b.guest_name || ""));
     const champs = (allCourtBookings as any[]).filter((b) => b.is_champ);
-    const champMinutes = championshipGridMinutes(champs);
+    const playerBlocks = (allCourtBookings as any[]).filter((b) => String(b.external_id ?? "").includes(":player-block:") && isHold(b));
+    const blockMinutes = Math.max(0, ...playerBlocks.map((b) => Number(String(b.external_id).split(":").at(-1)) || timeToMinutes(String(b.end_time)) - timeToMinutes(String(b.start_time))));
+    const champMinutes = blockMinutes || championshipGridMinutes(champs);
     const spans = champMinutes && champMinutes !== slotMinutes
       ? (allCourtBookings as any[]).filter((b) => b.is_champ || isHold(b)).map((b) => ({
           court_id: Number(b.court_id), start_time: String(b.start_time), end_time: String(b.end_time || b.start_time),
@@ -2129,8 +2139,9 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
   const openSlot = (courtId: number, time: string, booking?: any) => {
     if (booking) {
       if (isChampsReservation(booking as any) && myOpenChampMatches.length > 0) {
-        // Explicit link: one open match opens directly; several → member chooses.
-        if (myOpenChampMatches.length === 1) setChampSlotMatch(myOpenChampMatches[0]);
+        setChampInitialSlot({ date: format(selectedDate, "yyyy-MM-dd"), courtId, time });
+        // A free tournament slot always asks which game it is for; other reserved slots open a single game directly.
+        if (reservedSlotTap(booking, myOpenChampMatches.length) === "direct") setChampSlotMatch(myOpenChampMatches[0]);
         else setChampPickerOpen(true);
         return;
       }
@@ -2568,6 +2579,7 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
           champsDays={isSuperAdmin ? [] : champsHoldDates} actions={(isFullAdmin || canOpsBook) && <div className="member-pilot-day-actions">{adminActions}</div>}
           picker={(isMemberAdmin || isSuperAdmin) && <DateChips pickerOnly selectedDate={selectedDate} onSelect={setSelectedDate} isAdmin={isMemberAdmin} isSuperAdmin={isSuperAdmin} daysAhead={bookingDaysAhead(rulesClub)} />} />
       )}
+      {!tap && (allCourtBookings as any[]).some((b) => !b.is_champ && String(b.external_id ?? "").includes(":player-block:")) && <p className="mx-4 my-2 rounded border border-border bg-muted/40 p-2 text-sm">Free tournament slots have no light fee. Tap one to book your tournament match. Other available times use the club’s normal booking and light fees.</p>}
       <MemberSuspensionBanner />
       {!memberPilot && bookingClubId && <div className="px-4 pt-2"><ClubControlNotice clubId={bookingClubId} editable={false} /></div>}
       {/* Header */}
@@ -4296,16 +4308,19 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
       </Dialog>
       <Dialog open={champPickerOpen} onOpenChange={setChampPickerOpen}>
         <DialogContent className={cn("max-w-md", memberWindow)}>
-          <DialogHeader><DialogTitle>Which tournament match is this booking for?</DialogTitle></DialogHeader>
-          <div className="space-y-2">
+          <DialogHeader><DialogTitle>Which tournament match is this booking for?</DialogTitle>
+            <DialogDescription>Choose the game you want to play in this slot. Nothing is booked until you confirm the court and time.</DialogDescription></DialogHeader>
+          <div className="space-y-2" data-testid="champ-match-chooser">
             {myOpenChampMatches.map((m: any) => {
-              const opp = m.player_a_member_id === activeMember?.id ? m.player_b?.name : m.player_a?.name;
               const rn = uitsigLadiesBRoundFromDeadline(m.champ_id, m.group_number, m.play_by) ?? m.round_number;
               return (
                 <Button key={m.id} variant="outline" className="w-full justify-between h-auto py-3"
                   onClick={() => { setChampPickerOpen(false); setChampSlotMatch(m); }}>
-                  <span>vs {opp || "Opponent"}{rn ? ` · Round ${rn}` : ""}</span>
-                  {m.play_by && <span className="text-xs text-muted-foreground">Play by {String(m.play_by).slice(0, 10)}</span>}
+                  <span className="min-w-0 text-left whitespace-normal">
+                    <b className="block">{m.player_a?.name || m.placeholder_a || "TBD"} vs {m.player_b?.name || m.placeholder_b || "TBD"}</b>
+                    <small className="block text-muted-foreground">{[m.champ?.name, rn ? `Round ${rn}` : null].filter(Boolean).join(" · ")}</small>
+                  </span>
+                  {m.play_by && <span className="shrink-0 text-xs text-muted-foreground">Play by {String(m.play_by).slice(0, 10)}</span>}
                 </Button>
               );
             })}
@@ -4320,6 +4335,7 @@ export default function Bookings({ tap, onOpened }: { tap?: HomeTap; onOpened?: 
         match={champSlotMatch}
         opponentName={champSlotMatch ? (champSlotMatch.player_a_member_id === activeMember?.id ? champSlotMatch.player_b?.name : champSlotMatch.player_a?.name) : undefined}
         durationMinutes={champSlotMatch?.champ?.match_duration_minutes ?? undefined}
+        initialSlot={champInitialSlot}
         allowedCourtIds={champSlotMatch?.champ?.court_ids ?? []}
       />
       {!memberPilot && <BackToDashboard />}

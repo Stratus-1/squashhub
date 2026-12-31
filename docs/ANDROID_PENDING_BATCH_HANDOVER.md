@@ -37,3 +37,44 @@ Decision confirmed by Willem, 22 Dec 2026: **Open the existing event page**. Do 
 Server status: the existing PWA screens use the organiser's own SquashHub login and existing saves/RPCs. No new organiser API is requested by this choice. Android implementation and phone checks remain with Daniel; this is a sent handover, not an implemented Android change.
 
 Untested: nothing here was changed or tested on Android; no server change made for items 1–3.
+
+## Held addition — 30 Dec: play-by tournament blocks and free slots
+Collect for Willem's consolidated end-of-day message; do not send separately.
+- Main web: Stages & scheduling can reserve tournament-only player blocks with normal court-slot or independent 30/40/etc intervals; no timed draw allocation. Embedded organiser PWA pages inherit it.
+- Courts PWA: explicit Free tournament slot / No light fee labels, original day/court retained on opening the fixture picker; other ordinary paid times remain available. New block booking uses its encoded interval, not the normal slot length. Unused later holds remain available.
+- Lovable Cloud migration 0831 is live: existing lighting-rate function returns zero only for a real match-linked booking consuming its exact tournament-owned player block. Native callers must keep existing match/club identity and self_schedule_champ_match authorization. No general free-light setting, no old charge reversal.
+- Daniel: native grid/picker must distinguish empty `sbs:<plan>:player-block:...:<minutes>` holds from taken match bookings; use that interval inside these holds, keep normal court slots outside, open the participant's existing fixture, refresh after booking. Do not create ordinary/free bookings or bypass permissions. Verify payload availability before implementation.
+- Tests: 86 web checks and isolated live-function SQL pass; synthetic desktop/phone booking request used 40 minutes. No native code changed; native payload, physical lights, real member charge and concurrent booking paths untested. Web not published; no real blocks created.
+
+## Held addition — 30 Dec: CSIR first-use opponent contact choice
+Collect only; do not send separately. Web Settings pre-ticks sharing only for current CSIR members with available=true, age_known=true, minor=false and updated_at=null from get_contact_sharing. No sharing until explicit Save; saving No must remain possible and preserve the unticked choice on reopen. Existing choices, minors, unknown ages, other clubs and activation unchanged. The saved choice remains person-wide. No API/schema/permission changes; native code untouched. Twelve web tests pass; real member Save, browser and native phone checks untested; not published. Daniel should retain these same rules if native offers this preference, not auto-enable contacts.
+
+## Held addition — 30 Dec: normal-slot selection for play-by block windows
+Web Stages & scheduling now chooses First slot / Last slot (included) from normal club court slots, showing each full range, instead of typed times. Last slot saves its end; the independent game interval remains. Embedded PWA inherits it. Existing saved off-grid values stay intact until an organiser changes them. No API/schema/native code changes. Sixteen focused tests and synthetic unsaved desktop/phone editor checks pass; live saving/physical Android untested, web not published. Collect only for the authorised consolidated batch.
+
+## Held addition — 30 Dec: per-block Book now / Remove
+Embedded organiser PWA now has per-block Book now (save setup first) and Remove (confirmed, persists grouped-stage removal and releases unused holds). Book targets only the block from the canonical shared grid, keeping other bookings. Remove protects player/started/shared independent reservations; failure keeps row for retry. No native/API changes; 24 web tests and intercepted desktop/phone removal pass. Real booking, physical Android and charges untested; web not published. Collect only.
+
+
+## Held addition — 30 Dec: club league captain visibility
+Collect only, do not send separately. Web Club Admin Members now filters Club league captains and shows a labelled crown. Member Communications offers League captains only with a named recipient preview. Captain status follows the club’s current/future unarchived team appointments (leagues.captain_member_id or registration is_captain), never old role labels or another club. No new permission, native API or appointment changes. Existing embedded PWA inherits these controls; if native later exposes them it must share the same projection, not maintain a separate captain flag. Sender deployed; web not published. 53 focused tests and synthetic signed-in desktop/phone checks pass. Real sending and native/physical phone checks untested; no messages sent.
+
+
+## Held addition — 30 Dec: free court slots name their tournament
+Collect only, do not send separately. The embedded Courts PWA now labels an empty tournament block with the tournament's own name ("Free Club Champs 2027 slot") instead of "Free tournament slot", read from the hold's saved external_booker_name. Wording only: no new field, API or charge rule, and a hold without a name keeps the generic wording. 38 web tests and intercepted signed-in desktop/phone checks pass. Physical Android and real bookings untested; web not published.
+
+## Held addition — 30 Dec: selected court-block feedback
+Collect only, do not send separately. Embedded tournament setup now shows Book/Remove progress and completion/error only inside the selected court block. No native API, booking authority, light fee or reservation-selection change. 18 focused web tests pass; desktop/phone browser checks use synthetic blocks and a deferred callback. Real booking and physical Android untested; web not published.
+
+## Held addition — 30 Dec: direct tournament setup card shortcut
+Collect only, do not send separately. Embedded Club/Association tournament list places Manage and Edit tournament setup in a separate coloured row below main actions. Edit uses saved Step-by-Step setup and keeps the entered-player warning. Existing legacy/Diamond/completed-card behaviour unchanged; no native API or data rule change. 13 focused tests and intercepted signed-in CSIR desktop/phone checks pass. Web not published; real saves and physical Android untested.
+
+## Held addition — 30 Dec: court block booking state
+Collect only, do not send separately. Web tournament setup shows each court block's live booking state and releases all unused plan reservations when a block is removed. No native API, booking authority or light-fee change. Real booking and physical Android untested; web not published.
+
+## Held addition — 30 Dec: independent category main rounds
+Collect only, do not send separately. Embedded organiser PWA adds New round for and preserves independent equal-number category stages through explicit roundGroupId in saved answers; legacy groups stay unchanged. Stage/timeline badges use actual round names. No native API, scoring, booking or fee changes; native setup editors, if any, must preserve the additive roundGroupId rather than merge by name. Desktop/phone preview checks passed without saving; real persistence and physical Android untested. Web not published.
+
+- (Held, 30 Dec 2026) Category renames: web now shows the organiser's current category name ("Mens A") instead of the stored key ("Mens A 2 · Singles") via `answers.categoryLabels` + `originalStructure._unit_keys` (same rule as SQL `tournament_group_display_label`). Android should apply the same display rule where it shows `group_labels`; identity stays the stored key. Play-by rounds are no longer given times by the web draw; no API change. Untested on Android.
+
+- (30 Dec 2026, collect only) Free tournament slot tapped on Courts: the web now always asks which game the booking is for, naming both players, even with one unbooked game. Web only, in preview, not published. Check: if the Player app lets a member tap a free tournament slot, it should ask the same question. Untested on Android.

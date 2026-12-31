@@ -29,7 +29,7 @@ interface TournamentPlannerProps {
   /** Hide the list's own "Plan New Tournament" button (creation lives in the consolidated start section). */
   hideCreateButton?: boolean;
   /** Manage handler for tournaments built with the Step-by-Step builder. */
-  onManageBeta?: (tournamentId: string) => void;
+  onManageBeta?: (tournamentId: string, editSetup?: boolean) => void;
   /** Copy / Template starts a new Step-by-Step draft (the previous builder then opens only for Diamond League). */
   onCopyToBuilder?: (champ: Record<string, any>, withPlayers: boolean) => void;
 }

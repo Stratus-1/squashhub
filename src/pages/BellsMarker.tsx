@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { BellsFormat, getTournamentFormat } from "@/lib/tournament-formats";
 import { getGroupLabel } from "@/lib/tournament-formats/group-labels";
+import { attachCategoryRenames } from "@/lib/tournament-formats/category-renames";
 import { setScoringActive } from "@/lib/scoring-lock";
 import { NoShowInjuredDialog } from "@/components/tournaments/NoShowInjuredDialog";
 import { useIsSuperAdmin } from "@/hooks/use-club";
@@ -80,6 +81,7 @@ export default function BellsMarker() {
         const per = (row.champ as any).league_scoring_modes?.[String(row.group_number)];
         // Category scoring (setup) wins over the tournament-wide fallback.
         row.champ = { ...row.champ, scoring_mode: per ?? r?.scoring_mode ?? null, handicap_mode: r?.handicap_mode ?? null };
+        if (row.champ.id) row.champ = (await attachCategoryRenames([row.champ]))[0];
       }
       const [named] = await hydrateTournamentNames([row]);
       return named;

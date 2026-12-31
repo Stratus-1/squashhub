@@ -8780,6 +8780,42 @@ export type Database = {
         }
         Relationships: []
       }
+      club_journal_reconciliations: {
+        Row: {
+          actor_name: string | null
+          club_id: string
+          journal_ref: string
+          note: string | null
+          reconciled_at: string
+          reconciled_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_name?: string | null
+          club_id: string
+          journal_ref: string
+          note?: string | null
+          reconciled_at?: string
+          reconciled_by?: string | null
+        }
+        Update: {
+          actor_name?: string | null
+          club_id?: string
+          journal_ref?: string
+          note?: string | null
+          reconciled_at?: string
+          reconciled_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_journal_reconciliations_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_meeting_events: {
         Row: {
           actor_user_id: string | null
@@ -12263,6 +12299,50 @@ export type Database = {
             columns: ["club_id"]
             isOneToOne: false
             referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      court_qr_booking_graces: {
+        Row: {
+          booking_id: string
+          club_id: string
+          member_id: string
+          used_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          booking_id: string
+          club_id: string
+          member_id: string
+          used_at?: string
+        }
+        Update: {
+          booking_id?: string
+          club_id?: string
+          member_id?: string
+          used_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "court_qr_booking_graces_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: true
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "court_qr_booking_graces_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "court_qr_booking_graces_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: true
+            referencedRelation: "club_members"
             referencedColumns: ["id"]
           },
         ]
@@ -27412,6 +27492,15 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_reclassify_bank_contra: {
+        Args: {
+          _account: string
+          _custom_account_id: string
+          _journal_ref: string
+          _note?: string
+        }
+        Returns: Json
+      }
       admin_reorder_ladder: {
         Args: { gender_filter: string; player_ids: string[] }
         Returns: undefined
@@ -27449,6 +27538,10 @@ export type Database = {
       admin_set_cross_gender_ladder: {
         Args: { p_club_id: string; p_member_ids: string[] }
         Returns: undefined
+      }
+      admin_set_journal_reconciliation: {
+        Args: { _journal_ref: string; _note?: string; _reconciled: boolean }
+        Returns: Json
       }
       admin_set_member_standing: {
         Args: {
@@ -28807,6 +28900,10 @@ export type Database = {
         Returns: string[]
       }
       booking_rules_for_member: { Args: { _member_id: string }; Returns: Json }
+      booking_uses_free_tournament_block: {
+        Args: { _booking_id: string }
+        Returns: boolean
+      }
       booking_visitor_entitled: {
         Args: { p_club_id: string; p_club_member_id: string; p_user_id: string }
         Returns: boolean
@@ -33408,6 +33505,10 @@ export type Database = {
         }
       }
       sync_committee_fee_category: { Args: { _club: string }; Returns: number }
+      sync_structure_swiss_rounds: {
+        Args: { p_expected_answers: Json; p_rounds: Json; p_tid: string }
+        Returns: undefined
+      }
       take_tournament_snapshot: {
         Args: { _label: string; _tid: string }
         Returns: string

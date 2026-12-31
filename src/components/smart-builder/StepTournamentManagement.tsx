@@ -1,6 +1,6 @@
 import { CategoryProgressPanel } from "./CategoryProgressPanel";
 import { UnavailabilityList } from "@/components/tournaments/PlayerUnavailabilityCard";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Check, ChevronRight, Pencil, ArrowLeft, Lock, RotateCcw, ListChecks } from "lucide-react";
@@ -38,9 +38,11 @@ const money = (c: number) => `R${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
  * Completed stages stay clickable (revisiting never undoes later progress); future stages are locked.
  * Payment status comes from club_champs_registrations.status (the tournament's normal payment flow).
  */
-export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, onBack, onUnavailable }: {
+export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, onBack, onUnavailable, requestSetupEdit = false }: {
   /** Called once when this tournament has no Step-by-Step management (older setup): the host opens its existing setup instead. */
   onUnavailable?: () => void;
+  /** Card shortcut: uses the same entered-player warning as the existing Edit button. */
+  requestSetupEdit?: boolean;
   clubId: string; tournamentId: string; onEditSetup: (at?: "Summary" | "Messaging" | "Guide" | "Schedule") => void; onBack: () => void;
 }) {
   const [h, setH] = useState<Handover | null>(() => loadHandover(clubId, tournamentId));
@@ -106,6 +108,13 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
   const [qrOpen, setQrOpen] = useState(false); // must stay above the early returns below
   const [noticeSlot, setNoticeSlot] = useState<HTMLElement | null>(null); // last section of the page: the draw message editor
   useEffect(() => { if (h?.feeDue) loadConfirmNeedsPay(tournamentId).then(setNeedPay).catch(() => {}); }, [tournamentId, h?.feeDue]);
+  const setupEditRequested = useRef(false);
+  useEffect(() => {
+    if (!requestSetupEdit || setupEditRequested.current || rebuilding || diamond !== false || !h || !life) return;
+    setupEditRequested.current = true;
+    if (lifecycleIndex(h.stage) >= lifecycleIndex("registrations")) setEditWarn("default");
+    else onEditSetup();
+  }, [requestSetupEdit, rebuilding, diamond, h, life, onEditSetup]);
   if (diamond !== false) return diamond ? <div className="text-sm">Diamond League keeps its existing tournament view. <Link className="underline" to={`/club-champs/${tournamentId}`}>Open tournament</Link></div> : null;
   if (!h && rebuilding) return <div className="text-sm text-muted-foreground">Loading tournament…</div>;
   if (!h) return <div className="text-sm">This tournament's management record isn't on this device. <Button variant="link" onClick={onBack}>Back</Button></div>;
@@ -222,7 +231,7 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
         <Card><CardContent className="space-y-2 p-4">
           <p className="text-xs text-muted-foreground">The tournament link is created with the tournament — every draw, reminder and entry email carries this same link. Print the QR for the venue.</p>
           <MatchDayAccessCard kind="tournament" competitionId={tournamentId} competitionName={h.name} />
-          {cur >= lifecycleIndex("finalise") && <Button disabled={h.stage === "finalise" && (prereqs.length > 0 || blockersFor(h, "finalise").length > 0)} onClick={() => { if (h.stage === "finalise") { if (payWarn && !confirm(`${payWarn}. Continue anyway?`)) return; advance("finalise", "generate"); } setQrOpen(false); setView(null); }}>Continue to {cur <= lifecycleIndex("generate") ? "Generate draw & fixtures" : "current stage"}<ChevronRight className="ml-1 h-4 w-4" /></Button>}
+          <Button onClick={() => { setQrOpen(false); setView(null); }}>Back to current stage<ChevronRight className="ml-1 h-4 w-4" /></Button>
         </CardContent></Card>
       )}
 
@@ -298,7 +307,7 @@ export function StepTournamentManagement({ clubId, tournamentId, onEditSetup, on
                 {payWarn && <p className="text-destructive">{payWarn} — this doesn't block the draw because entries are confirmed without payment.</p>}
                 {why.length
                   ? <><Button disabled><Lock className="mr-1 h-4 w-4" />Generate draw & fixtures</Button><Button variant="outline" className="ml-2" onClick={() => onEditSetup("Guide")}>Review / Finalise Structure & Format</Button><p className="text-destructive">Blocked because: {why.join(" · ")}. Decide {why.length === 1 ? "it" : "them"} in setup to unlock.</p></>
-                  : <><Button onClick={() => { if (!payWarn || confirm(`${payWarn}. Continue anyway?`)) setQrOpen(true); }}>Continue to Tournament link &amp; QR<ChevronRight className="ml-1 h-4 w-4" /></Button>
+                  : <><Button onClick={() => { if (revisiting) { setView(null); return; } if (!payWarn || confirm(`${payWarn}. Continue anyway?`)) advance("finalise", "generate"); }}>{revisiting ? "Continue to current stage" : "Continue to Generate draw & fixtures"}<ChevronRight className="ml-1 h-4 w-4" /></Button>
                       <Button variant="outline" className="ml-2" onClick={() => onEditSetup("Guide")}>Review / Finalise Structure & Format</Button>
                       <p className="text-muted-foreground">Prerequisites are met. Next you confirm the final format, preview the draw and generate it.</p></>}
               </>;

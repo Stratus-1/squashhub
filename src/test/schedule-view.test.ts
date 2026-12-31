@@ -6,7 +6,9 @@ const st = (p: Partial<ViewStage>): ViewStage => ({ id: "x", name: "Round 1", un
 describe("schedule view (presentation only)", () => {
   it("numbers main rounds and labels playoff stages", () => {
     expect(stageBadge(st({}), 0)).toBe("01");
-    expect(stageBadge(st({}), 4)).toBe("05");
+    expect(stageBadge(st({}), 4)).toBe("01");
+    expect(stageBadge(st({ name: "Round 4", unit: "B" }), 1)).toBe("04");
+    expect(stageBadge(st({ name: "Custom round" }), 4)).toBe("05");
     expect(stageBadge(st({ phase: "playoff", name: "Quarterfinal" }), 0)).toBe("QF");
     expect(stageBadge(st({ phase: "playoff", name: "Semifinal" }), 1)).toBe("SF");
     expect(stageBadge(st({ phase: "playoff", name: "Final" }), 2)).toBe("F");

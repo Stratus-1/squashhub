@@ -32,7 +32,7 @@ suite("court QR member-number sign-in (isolated PostgreSQL)", () => {
       ALTER TABLE clubs ADD COLUMN min_booking_balance numeric DEFAULT 0;
       ALTER TABLE clubs ADD COLUMN allow_solo_bookings boolean DEFAULT true, ADD COLUMN require_visitor_for_member_booking boolean DEFAULT false;
       CREATE FUNCTION member_free_lights(uuid) RETURNS boolean LANGUAGE sql AS $$ SELECT COALESCE((SELECT free FROM test_account WHERE member_id=$1),false) $$;
-      CREATE FUNCTION member_account_gate(uuid,numeric) RETURNS TABLE(current_owing numeric,allowance numeric) LANGUAGE sql AS $$ SELECT owing,0::numeric FROM test_account WHERE member_id=$1 $$;
+      CREATE FUNCTION member_account_gate(uuid,numeric) RETURNS TABLE(member_id uuid,current_owing numeric,allowance numeric) LANGUAGE sql AS $$ SELECT member_id,owing,0::numeric FROM test_account WHERE member_id=$1 $$;
       CREATE FUNCTION mobile_booking_balance_gate(uuid,uuid) RETURNS jsonb LANGUAGE sql AS $$ SELECT jsonb_build_object('allowed',allowed) FROM test_account WHERE member_id=$2 $$;
       CREATE FUNCTION mobile_booking_availability(text,uuid,uuid,date) RETURNS jsonb LANGUAGE sql AS $$ SELECT '{}'::jsonb $$;
       CREATE FUNCTION mobile_booking_row_payload(bookings) RETURNS jsonb LANGUAGE sql AS $$ SELECT to_jsonb($1) $$;
@@ -41,7 +41,7 @@ suite("court QR member-number sign-in (isolated PostgreSQL)", () => {
       BEGIN
         IF $1 <> repeat('x',32) THEN RAISE EXCEPTION 'Unauthorized'; END IF;
         IF NOT EXISTS(SELECT 1 FROM club_members WHERE id=$3 AND club_id=$2 AND status='active') THEN RAISE EXCEPTION 'Member not found'; END IF;
-        IF NOT (SELECT allowed FROM test_account WHERE member_id=$3) THEN RAISE EXCEPTION 'Please top up'; END IF;
+        IF NOT COALESCE((mobile_booking_balance_gate($2,$3)->>'allowed')::boolean, false) THEN RAISE EXCEPTION 'Please top up'; END IF;
         RETURN jsonb_build_object('memberUserId',(SELECT user_id FROM club_members WHERE id=$3),'endTime',($6+interval '30 minutes')::time);
       END $$;
       CREATE FUNCTION _club_booking_rules(c clubs, m uuid) RETURNS clubs LANGUAGE sql AS $$ SELECT c $$;
@@ -51,9 +51,11 @@ suite("court QR member-number sign-in (isolated PostgreSQL)", () => {
     await sql.unsafe(readFileSync("supabase/tests/court-qr-unregistered/migration.sql", "utf8"));
     await sql.unsafe(readFileSync("supabase/tests/court-qr-unregistered/credit-not-required.sql", "utf8"));
     await sql.unsafe(readFileSync("drizzle/migrations/0782_court_qr_solo_and_shared_fees.sql", "utf8"));
+    await sql.unsafe(readFileSync("drizzle/migrations/0835_court_qr_once_off_credit_grace.sql", "utf8"));
+    await sql.unsafe(readFileSync("drizzle/migrations/0836_fix_court_qr_grace_gate_alias.sql", "utf8"));
   });
   beforeEach(async () => {
-    await sql.unsafe(`TRUNCATE bookings, audit_events, test_account, court_qr_booking_sessions, court_qr_booking_attempts, court_display_tokens, club_members, clubs CASCADE;
+    await sql.unsafe(`TRUNCATE bookings, audit_events, test_account, court_qr_booking_sessions, court_qr_booking_attempts, court_qr_booking_graces, court_display_tokens, club_members, clubs CASCADE;
       INSERT INTO clubs(id,name,uses_gobook,booking_days_ahead,court_qr_booking_enabled) VALUES('${club}','CSIR',false,7,true),('${gobookClub}','GoBook club',true,7,true);
       INSERT INTO court_display_tokens VALUES('disp','${club}',NULL),('gb','${gobookClub}',NULL);
       INSERT INTO club_members VALUES
@@ -125,15 +127,25 @@ suite("court QR member-number sign-in (isolated PostgreSQL)", () => {
     expect((await sql`select action from audit_events`)[0].action).toBe("court_qr_booking_made");
   });
 
-  it("shows only the verified member's balance and warns when the shared balance gate refuses", async () => {
+  it("allows one warned low-credit QR booking, then refuses the next one", async () => {
     const r = await signIn("789", "0000");
     const day = (await sql`select court_qr_booking_day(${r.token}, (now() at time zone 'Africa/Johannesburg')::date) as r`)[0].r;
-    expect(day.account).toEqual({balance:100,availableToSpend:100,bookingAllowed:true,currency:"ZAR",freeLights:false,creditRequired:true});
+    expect(day.account).toMatchObject({balance:100,availableToSpend:100,bookingAllowed:true,currency:"ZAR",freeLights:false,creditRequired:true,graceAvailable:false,graceUsed:false});
     const b = await signIn("456", "9876");
     const low = (await sql`select court_qr_booking_day(${b.token}, (now() at time zone 'Africa/Johannesburg')::date) as r`)[0].r;
     expect(low.account.balance).toBe(-50);
     expect(low.account.bookingAllowed).toBe(false);
-    await expect(sql`select court_qr_booking_book(${b.token}, 1, (now() at time zone 'Africa/Johannesburg')::date, '18:00')`).rejects.toThrow(/top up/);
+    expect(low.account.graceAvailable).toBe(true);
+    expect(low.account.graceUsed).toBe(false);
+    const first = (await sql`select court_qr_booking_book(${b.token}, 1, (now() at time zone 'Africa/Johannesburg')::date, '18:00') as r`)[0].r;
+    expect(first.graceUsed).toBe(true);
+    expect((await sql`select member_id, booking_id from court_qr_booking_graces`)[0]).toMatchObject({ member_id: ben, booking_id: first.bookingId });
+    const after = (await sql`select court_qr_booking_day(${b.token}, (now() at time zone 'Africa/Johannesburg')::date) as r`)[0].r;
+    expect(after.account.bookingAllowed).toBe(false);
+    expect(after.account.graceAvailable).toBe(false);
+    expect(after.account.graceUsed).toBe(true);
+    await expect(sql`select court_qr_booking_book(${b.token}, 1, (now() at time zone 'Africa/Johannesburg')::date, '19:00')`).rejects.toThrow(/top up/);
+    expect((await sql`select count(*)::int as n from court_qr_booking_graces`)[0].n).toBe(1);
     await expect(sql`select court_qr_booking_day(${id(99)}, current_date)`).rejects.toThrow(/sign in again/);
   });
 

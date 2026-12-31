@@ -26,7 +26,11 @@ import {
   isOpeningBalanceLine,
   type LedgerBankMove,
   suggestAccount,
+  accountAfterMemberRemoval,
   suggestMember,
+  bankReceiptDescription,
+  isLightsOnlyReceipt,
+  bankContraPosting,
   summarise,
   ruleKey,
   type ParsedBankRow,
@@ -61,6 +65,8 @@ type Draft = ParsedBankRow & {
   dupReason: string | null;
   account: string;
   memberId: string | null;
+  /** member named in the description only — nothing goes on the member's account */
+  nameOnly?: boolean;
   key: string;
   discarded: boolean;
   fromRule: boolean;
@@ -190,12 +196,18 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
   const { data: members = [] } = useQuery({
     queryKey: ["club-members-lite", clubId],
     queryFn: async () => {
-      const { data, error } = await fromExt("club_members")
-        .select("id, name, club_member_number")
-        .eq("club_id", clubId)
-        .limit(2000);
-      if (error) throw error;
-      return (data || []).map((m: any) => ({ id: m.id, name: m.name || "", member_number: m.club_member_number }));
+      const members: any[] = [];
+      for (;;) {
+        const { data, error } = await fromExt("club_members")
+          .select("id, name, club_member_number")
+          .eq("club_id", clubId)
+          .order("id")
+          .range(members.length, members.length + 499);
+        if (error) throw error;
+        if (!data?.length) break;
+        members.push(...data);
+      }
+      return members.map((m: any) => ({ id: m.id, name: m.name || "", member_number: m.club_member_number }));
     },
     enabled: open && !!clubId,
   });
@@ -301,12 +313,15 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
     // member EFTs are almost always subs. Only applied while the line still sits
     // on the generic fallback (fee_income) so explicit choices/rules are kept.
     const toMembership = (p: Draft) =>
+      !memberId
+        ? { ...p, account: accountAfterMemberRemoval(p, p.account, !!p.accountLocked || !!p.fromRule) }
+        :
       memberId && p.amount > 0 && p.account === "fee_income"
         ? { ...p, account: "membership_income" }
         : p;
     setDrafts((prev) =>
       prev.map((p, idx) => {
-        if (idx === index) return { ...toMembership(p), memberId, touched: true };
+        if (idx === index) return { ...toMembership(p), memberId, nameOnly: memberId ? p.nameOnly : false, touched: true };
         if (p.touched || p.key !== target.key) return p;
         return { ...toMembership(p), memberId };
       }),
@@ -317,6 +332,21 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
         .catch(() => {});
     }
   };
+
+  /** Name the member in the description only: Accounts Receivable, nothing on the member's account. */
+  const setNameOnly = (indexes: number[], on: boolean) => {
+    const set = new Set(indexes);
+    setDrafts((prev) =>
+      prev.map((p, idx) =>
+        set.has(idx) && p.memberId && p.amount > 0
+          ? { ...p, nameOnly: on, account: on ? "debtors" : p.account, touched: true, accountLocked: true }
+          : p,
+      ),
+    );
+  };
+  const lightsLines = drafts
+    .map((d, i) => (d.memberId && !d.nameOnly && !d.discarded && isLightsOnlyReceipt(d) ? i : -1))
+    .filter((i) => i >= 0);
 
   /** Discard a line and remember that this narrative should be discarded in future. */
   const toggleDiscard = (index: number) => {
@@ -475,10 +505,11 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
       const txnRows = selected.map((d, index) => {
         const allocation = allocations[index];
         const journal_ref = postToLedger ? crypto.randomUUID() : null;
+        const desc = bankReceiptDescription(d, members, d.memberId, d.nameOnly);
         if (journal_ref) {
           const created_at = new Date(`${d.txn_date}T12:00:00`).toISOString();
           const amt = Math.abs(d.amount);
-          const desc = d.description || "Bank transaction";
+          const contra = bankContraPosting({ amount: d.amount, memberId: d.memberId, nameOnly: d.nameOnly, allocation });
           const bankLine = {
             club_id: clubId,
             journal_ref,
@@ -487,22 +518,21 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
             debit: d.amount > 0 ? amt : 0,
             credit: d.amount < 0 ? amt : 0,
             description: desc,
-            club_member_id: d.memberId,
+            club_member_id: contra.club_member_id,
           };
           // Money received from a chosen member settles THEIR account (the fee
           // was already recognised as income when it was raised), so it must
           // credit debtors to appear on the member's statement.
-          const memberReceipt = !!d.memberId && d.amount > 0;
           const contraLine = {
             club_id: clubId,
             journal_ref,
             created_at,
-            account: memberReceipt ? "debtors" : allocation.account,
-            custom_account_id: memberReceipt ? null : allocation.custom_account_id,
+            account: contra.account,
+            custom_account_id: contra.custom_account_id,
             debit: d.amount < 0 ? amt : 0,
             credit: d.amount > 0 ? amt : 0,
             description: desc,
-            club_member_id: d.memberId,
+            club_member_id: contra.club_member_id,
           };
           journalRows.push(bankLine, contraLine);
         }
@@ -510,7 +540,7 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
           club_id: clubId,
           statement_id: stmt.id,
           txn_date: d.txn_date,
-          description: d.description,
+          description: desc,
           reference: d.reference,
           amount: d.amount,
           balance: d.balance,
@@ -518,7 +548,7 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
           status: postToLedger ? "posted" : "unmatched",
           matched_account: allocation.account,
           matched_custom_account_id: allocation.custom_account_id,
-          matched_member_id: d.memberId,
+          matched_member_id: d.nameOnly ? null : d.memberId,
           journal_ref,
         };
       });
@@ -693,6 +723,17 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
                 </div>
               </div>
 
+              {lightsLines.length > 0 && (
+                <div className="flex items-center justify-between gap-2 rounded border border-amber-500/40 bg-amber-500/5 p-2 text-xs">
+                  <span>
+                    {lightsLines.length} lights payment{lightsLines.length === 1 ? "" : "s"} from members. If these lights were loaded outside SquashHub (e.g. GoBook), record the name only so the member is not credited again.
+                  </span>
+                  <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs" onClick={() => setNameOnly(lightsLines, true)}>
+                    Name only for all {lightsLines.length}
+                  </Button>
+                </div>
+              )}
+
               <ScrollArea className="h-[380px] rounded border">
                 <table className="w-full text-xs">
                   <thead className="sticky top-0 bg-background border-b">
@@ -718,7 +759,7 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
                         </td>
                         <td className="p-2 tabular-nums whitespace-nowrap">{d.txn_date}</td>
                         <td className="p-2">
-                          <span className={cn("line-clamp-1", d.discarded && "line-through")}>{d.description}</span>
+                          <span className={cn("line-clamp-1", d.discarded && "line-through")}>{bankReceiptDescription(d, members, d.memberId, d.nameOnly)}</span>
                           <div className="flex gap-1 mt-0.5 flex-wrap">
                             {d.duplicate !== "none" && (
                               <Badge variant="outline" title={d.dupReason ?? undefined} className="text-[9px] border-amber-500/50 text-amber-600 max-w-[260px] truncate">
@@ -758,6 +799,15 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
                               ))}
                             </SelectContent>
                           </Select>
+                          {d.memberId && d.amount > 0 && (
+                            <label
+                              className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground"
+                              title="Puts the member's name in the description and posts to Accounts Receivable. Nothing goes on the member's account."
+                            >
+                              <Checkbox checked={!!d.nameOnly} onCheckedChange={(v) => setNameOnly([i], !!v)} />
+                              Name only, not on member account
+                            </label>
+                          )}
                         </td>
                         <td className="p-2 text-right">
                           <Button

@@ -208,31 +208,6 @@ export default function Challenges() {
 
       await updateChallenge.mutateAsync({ challengeId: c.id, status: "accepted" });
 
-      // Auto-create court booking
-      // The booking user_id must be a valid auth user; use challenger's user_id or fall back to current user
-      const bookingUserId = c.challenger_id || user!.id;
-      if (matchDate && matchTime && courtId && user) {
-        const endTimeStr = matchTime.replace(/^(\d{2}):(\d{2})/, (_: any, h: string, m: string) => {
-          const endH = (parseInt(h) + 1) % 24;
-          return `${String(endH).padStart(2, "0")}:${m}`;
-        });
-        try {
-          await supabase.from("bookings").insert({
-            user_id: bookingUserId,
-            opponent_id: c.opponent_id || null,
-            court_id: courtId,
-            date: matchDate,
-            start_time: matchTime.length === 5 ? matchTime + ":00" : matchTime,
-            end_time: endTimeStr.length === 5 ? endTimeStr + ":00" : endTimeStr,
-            challenge_id: c.id,
-            club_member_id: (c as any).challenger_member_id || null,
-            opponent_member_id: (c as any).opponent_member_id || null,
-          } as any);
-        } catch {
-          // non-critical
-        }
-      }
-
       // Notify challenger (only if they have a user_id)
       if (c.challenger_id) {
         try {
@@ -246,7 +221,7 @@ export default function Challenges() {
         } catch { /* non-critical */ }
       }
 
-      toast.success("Challenge accepted! Court booking created.");
+      toast.success(matchDate && matchTime && courtId ? "Challenge accepted! Court booking created." : "Challenge accepted.");
     } catch (e: any) {
       toast.error(e?.message || "Failed to accept");
     }
@@ -341,42 +316,20 @@ export default function Challenges() {
         .eq("id", c.id);
       if (error) throw error;
 
-      // Auto-create court booking
-      const bookingUserId = c.challenger_id || user!.id;
-      if (finalDate && finalTime && courtId && user) {
-        const endTimeStr = finalTime.replace(/^(\d{2}):(\d{2})/, (_: any, h: string, m: string) => {
-          const endH = (parseInt(h) + 1) % 24;
-          return `${String(endH).padStart(2, "0")}:${m}`;
-        });
-        try {
-          await supabase.from("bookings").insert({
-            user_id: bookingUserId,
-            opponent_id: c.opponent_id || null,
-            court_id: courtId,
-            date: finalDate,
-            start_time: finalTime.length === 5 ? finalTime + ":00" : finalTime,
-            end_time: endTimeStr.length === 5 ? endTimeStr + ":00" : endTimeStr,
-            challenge_id: c.id,
-            club_member_id: (c as any).challenger_member_id || null,
-            opponent_member_id: (c as any).opponent_member_id || null,
-          } as any);
-        } catch { /* non-critical */ }
-      }
-
       // Notify opponent (only if they have a user_id)
       if (c.opponent_id) {
         try {
           await fromExt("notifications").insert({
             user_id: c.opponent_id,
             title: "Counter-Proposal Accepted",
-            message: `Your counter-proposal for ${finalDate} at ${finalTime?.slice(0, 5)} has been accepted. Court booked!`,
+            message: `Your counter-proposal for ${finalDate} at ${finalTime?.slice(0, 5)} has been accepted.${finalDate && finalTime && courtId ? " Court booked!" : ""}`,
             type: "challenge",
             url: "/challenges",
           });
         } catch { /* non-critical */ }
       }
 
-      toast.success("Counter accepted & court booked!");
+      toast.success(finalDate && finalTime && courtId ? "Counter accepted & court booked!" : "Counter accepted!");
     } catch (e: any) {
       toast.error(e?.message || "Failed to accept counter");
     }

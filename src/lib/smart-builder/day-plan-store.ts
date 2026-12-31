@@ -5,6 +5,8 @@
  */
 import { fromExt } from "@/lib/supabase-ext";
 import { mirrorAnswerDays, normaliseDays, type EditDay } from "@/lib/tournaments/day-plan-edit";
+import { bookableSlots, retirePlanReservations } from "./stage-bookings";
+import { dayCourtStages } from "./day-court-bookings";
 
 export type DrawStatus = "provisional" | "final";
 export const STALE_DAYS = "The dates, courts and times were changed somewhere else. Reload and try again.";
@@ -33,6 +35,12 @@ export async function saveDayPlan(tournamentId: string, days: readonly EditDay[]
   const next = normaliseDays(days).map((d) => { const { categories, ...rest } = d; return categories?.length ? { ...rest, categories } : rest; }) as EditDay[];
   const answers = life.answers ? { ...life.answers, days: mirrorAnswerDays(life.answers.days, next) } : life.answers;
   await writeLife(tournamentId, { ...life, format_plan: { ...(life.format_plan ?? {}), days: next }, ...(answers ? { answers } : {}) });
+  if (life.answers?.planId) {
+    const { data: tournament, error } = await fromExt("tournaments").select("club_id").eq("id", tournamentId).single();
+    if (error) throw new Error(`Dates saved, but court reservations could not be refreshed: ${error.message}`);
+    const planId = `${life.answers.planId}:days`;
+    await retirePlanReservations((tournament as any).club_id, planId, bookableSlots(planId, dayCourtStages(next)));
+  }
   return next;
 }
 

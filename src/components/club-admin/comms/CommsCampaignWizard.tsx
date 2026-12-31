@@ -1,3 +1,4 @@
+import { isLeagueCaptainRecipient, loadClubLeagueCaptainIds } from "../../../../supabase/functions/_shared/league-captains";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -27,7 +28,7 @@ import { CommsEmailPreview, type EmailPreviewClub } from "./CommsEmailPreview";
 import { CommsDocumentUpload } from "./CommsDocumentUpload";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 
-type AudienceType = "all" | "unlinked" | "outstanding" | "selected" | "league" | "skills";
+type AudienceType = "all" | "unlinked" | "outstanding" | "selected" | "league" | "skills" | "league_captains";
 
 const STEPS = ["Template", "Recipients", "Channels", "Preview", "Send"];
 
@@ -85,14 +86,23 @@ export function CommsCampaignWizard({
   const { data: members = [] } = useQuery({
     queryKey: ["comms-members", clubId],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("club_members")
-        .select("id,name,email,phone,user_id,status,suspension_status,club_member_number,skills,volunteer_willing")
-        .eq("club_id", clubId)
-        .order("name");
-      if (error) throw error;
-      return data ?? [];
+      const rows: any[] = [];
+      for (let from = 0; ; ) {
+        const { data, error } = await supabase.from("club_members")
+          .select("id,name,email,phone,user_id,status,suspension_status,role,is_pending_approval,club_member_number,skills,volunteer_willing")
+          .eq("club_id", clubId).order("name").order("id").range(from, from + 999);
+        if (error) throw error;
+        if (!data?.length) break;
+        rows.push(...data); from += data.length;
+      }
+      return rows;
     },
+    enabled: !!clubId,
+  });
+
+  const { data: leagueCaptainIds = new Set<string>(), isLoading: captainsLoading, isError: captainsError } = useQuery({
+    queryKey: ["club-league-captains", clubId],
+    queryFn: () => loadClubLeagueCaptainIds(supabase, clubId),
     enabled: !!clubId,
   });
 
@@ -153,6 +163,7 @@ export function CommsCampaignWizard({
   }, [members, balances]);
 
   const recipients = useMemo(() => {
+    if (audienceType === "league_captains") return members.filter((m: any) => isLeagueCaptainRecipient(m, leagueCaptainIds));
     if (audienceType === "unlinked") return unlinkedSummary.included;
     if (audienceType === "outstanding") return excludeMembers(owingMembers as any[], excludedIds);
     if (audienceType === "selected") return members.filter((m: any) => selectedIds.includes(m.id));
@@ -168,7 +179,7 @@ export function CommsCampaignWizard({
       });
     }
     return members.filter(isActiveCommsMember);
-  }, [audienceType, members, selectedIds, leagueMemberIds, volunteersOnly, wantedSkills, unlinkedSummary, owingMembers, excludedIds]);
+  }, [audienceType, leagueCaptainIds, members, selectedIds, leagueMemberIds, volunteersOnly, wantedSkills, unlinkedSummary, owingMembers, excludedIds]);
 
   const warnings = useMemo(
     () =>
@@ -206,7 +217,9 @@ export function CommsCampaignWizard({
         ),
         action,
         audience:
-          audienceType === "selected"
+          audienceType === "league_captains"
+            ? { type: "skills", filter: { league_captains: true } }
+            : audienceType === "selected"
             ? { type: "selected", memberIds: recipients.map((m: any) => m.id) }
             : audienceType === "league"
               ? { type: "league", leagueId }
@@ -310,11 +323,14 @@ export function CommsCampaignWizard({
                   <SelectItem value="outstanding">Members with an outstanding balance</SelectItem>
                   <SelectItem value="selected">Selected members</SelectItem>
                   <SelectItem value="league">A league</SelectItem>
+                  <SelectItem value="league_captains">League captains only</SelectItem>
                   <SelectItem value="skills">Skills / volunteers</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
+            {audienceType === "league_captains" && !captainsLoading && !captainsError && <div className="rounded border p-2 text-xs"><p className="font-medium">League captains</p>{recipients.map((m: any) => <p key={m.id}>{m.name || "Unnamed member"}</p>)}</div>}
+            {audienceType === "league_captains" && (captainsLoading || captainsError) && <p role="status" className="text-xs">{captainsError ? "Could not load league captains. Please reopen to try again." : "Loading league captains…"}</p>}
             {audienceType === "league" && (
               <Select value={leagueId} onValueChange={setLeagueId}>
                 <SelectTrigger className="h-9"><SelectValue placeholder="Pick a league" /></SelectTrigger>

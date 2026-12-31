@@ -201,6 +201,7 @@ import { useTournamentGovernance, syncTournamentVenues } from "@/hooks/use-tourn
 import { deriveVenueRows } from "@/lib/tournaments/venues";
 import { getTournamentFormat } from "@/lib/tournament-formats";
 import { getGroupLabel } from "@/lib/tournament-formats/group-labels";
+import { StructureRoundsInput } from "@/components/smart-builder/StructureRoundsInput";
 import {
   playoffMatchesForBracket, buildPlayoffPlaceholders, countPlayoffPlaceholders,
   DEFAULT_PLAYOFF_MODE, isPlayoffMode, type PlayoffMode,
@@ -284,7 +285,7 @@ interface ClubChampsTabProps {
   /** Hide "Plan New Tournament" — creation lives in the consolidated Tournaments start section. */
   hideCreateButton?: boolean;
   /** Manage for Step-by-Step (beta_lifecycle) tournaments: opens the Step-by-Step management, never the legacy wizard. */
-  onManageBeta?: (tournamentId: string) => void;
+  onManageBeta?: (tournamentId: string, editSetup?: boolean) => void;
   /** "Copy" / "Template" starts a new Step-by-Step draft from this tournament. With it, the previous builder opens only for Diamond League. */
   onCopyToBuilder?: (champ: Record<string, any>, withPlayers: boolean) => void;
 }
@@ -9917,18 +9918,16 @@ export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = nu
                                      </div>
                                      <p className="text-[11px] text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-1">
                                        <span className="whitespace-nowrap">Swiss rounds</span>
-                                       <Input
-                                         type="number"
+                                       <StructureRoundsInput
+                                         label={`${key} Swiss rounds`}
                                          min={1}
                                          max={20}
                                          placeholder={String(suggested)}
-                                         aria-label={`${key} Swiss rounds`}
-                                         value={rounds > 0 ? String(rounds) : ""}
-                                         onChange={(e) => {
-                                           const v = Number(e.target.value);
+                                         value={rounds}
+                                         onChange={(v) => {
                                            setSwissRounds((m) => {
                                              const next = { ...m };
-                                             if (v > 0) next[key] = Math.min(20, Math.round(v));
+                                             if (v && v > 0) next[key] = v;
                                              else delete next[key];
                                              return next;
                                            });
@@ -11185,12 +11184,6 @@ export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = nu
                       <Button variant="outline" size="sm" className="w-full justify-center sm:w-auto" onClick={() => setBulkImportChamp(c)} title="Bulk import entrants & email magic-links">
                         <Plus className="w-4 h-4 mr-1" /> <span className="truncate">Import entrants</span>
                       </Button>
-                      <Button variant="outline" size="sm" className="w-full justify-center sm:w-auto" data-testid={`manage-${c.id}`} onClick={() => {
-                        // Step-by-Step tournaments reopen their own management; only Diamond League keeps the previous setup.
-                        openSetupFor(c);
-                      }}>
-                        <Pencil className="w-4 h-4 mr-1" /> Manage
-                      </Button>
                       <Button variant="outline" size="sm" className="w-full justify-center sm:w-auto" onClick={() => setGovernanceChamp(c)} title="Ownership, sanctioning, eligibility, fee split, venues & audit history">
                         <ShieldCheck className="w-4 h-4 mr-1" /> Governance
                       </Button>
@@ -11236,6 +11229,14 @@ export function ClubChampsTab({ clubId, ownerOrgId = null, eligibilityOrgId = nu
                   })()}
                 </div>
               </div>
+              {!isCompleted && <div className="flex flex-wrap gap-2 border-t border-border pt-3" data-testid={`tournament-setup-actions-${c.id}`}>
+                <Button size="sm" data-testid={`manage-${c.id}`} onClick={() => openSetupFor(c)}>
+                  <Pencil className="w-4 h-4 mr-1" /> Manage
+                </Button>
+                {onManageBeta && tournamentExtras?.[c.id]?.beta_lifecycle && <Button variant="outline" size="sm" className="border-indigo-500/60 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 hover:text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200 dark:hover:bg-indigo-900 dark:hover:text-indigo-100" onClick={() => onManageBeta(c.id, true)}>
+                  <Pencil className="w-4 h-4 mr-1" /> Edit tournament setup
+                </Button>}
+              </div>}
               <TournamentNextActionBar
                 champId={c.id}
                 canManage

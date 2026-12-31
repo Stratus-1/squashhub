@@ -1,3 +1,4 @@
+import { shownGroupLabel } from "@/lib/tournament-formats/group-labels";
 import { ReportPaymentButton } from "@/components/tournaments/ReportPaymentDialog";
 import { entryDueCents, tierSummary } from "@/lib/tournaments/entry-fee";
 import { useChampFeeTiers } from "@/hooks/use-champ-fee-tiers";
@@ -216,7 +217,7 @@ export function TournamentRegisterCard({ champ, clubId, memberId, paymentGateway
     const labels = (champ?.group_labels || {}) as Record<string, string>;
     return groups.map((g) => {
       const cents = feeTiers ? 0 : divisionFees?.[String(g)] ?? Math.round(eventFee * 100);
-      return `${labels[String(g)] || `Event ${g}`}${cents > 0 ? ` (${money(cents / 100)})` : ""}`;
+      return `${shownGroupLabel(champ, g) || labels[String(g)] || `Event ${g}`}${cents > 0 ? ` (${money(cents / 100)})` : ""}`;
     });
   })();
 
@@ -471,7 +472,7 @@ export function TournamentRegisterCard({ champ, clubId, memberId, paymentGateway
     const g = Array.isArray(myReg?.division_choices) ? Number(myReg.division_choices[0]) : NaN;
     if (!Number.isFinite(g)) return null;
     const labels = (champ?.group_labels || {}) as Record<string, string>;
-    return labels[String(g)] || null;
+    return shownGroupLabel(champ, g) || labels[String(g)] || null;
   })();
 
   return (

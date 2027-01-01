@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { fromExt } from "@/lib/supabase-ext";
+import { fromExt, rpcExt } from "@/lib/supabase-ext";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,6 +42,7 @@ import { useClubBankRules, matchRule, ruleAccountValue } from "@/hooks/use-club-
 import { extractPdfText, isPdfFile } from "@/lib/finance/pdf-statement";
 import { useClubGLAccounts } from "@/hooks/use-club-gl-accounts";
 import { bankAllocationOptions, resolveBankAllocation } from "@/lib/finance/bank-allocation-accounts";
+import { buildGatewayBundles, gatewayOfBankLine, proposePayout, type GatewayBundle, type GatewayJournal, type GatewayProvider, type PayoutProposal } from "@/lib/finance/gateway-payouts";
 
 
 interface AccountMeta {
@@ -63,6 +64,8 @@ type Draft = ParsedBankRow & {
   duplicate: DuplicateFlag;
   /** why this line looks already recorded (Stitch / ledger match) */
   dupReason: string | null;
+  /** a gateway deposit not saved before: kept as a payout to confirm, never posted again */
+  gateway?: GatewayProvider | null;
   account: string;
   memberId: string | null;
   /** member named in the description only — nothing goes on the member's account */
@@ -241,6 +244,7 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
       return {
         ...r,
         key,
+        gateway: fp !== "exact" && lm?.kind === "stitch" ? gatewayOfBankLine(r) : null,
         duplicate: dup,
         dupReason,
         discarded,
@@ -252,6 +256,28 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
       };
     });
   };
+
+  /** Flag lines already in the books when the ledger loads after a file was already parsed. */
+  useEffect(() => {
+    if (!ledgerInfo.moves.length && !ledgerInfo.stitchSince) return;
+    setDrafts((prev) => {
+      let changed = false;
+      const next = prev.map((d) => {
+        if (d.touched || d.duplicate !== "none") return d;
+        const lm = matchLedger(d, ledgerInfo.moves, ledgerInfo.stitchSince);
+        if (!lm) return d;
+        changed = true;
+        return {
+          ...d,
+          duplicate: (lm.kind === "stitch" ? "exact" : "likely") as DuplicateFlag,
+          dupReason: lm.reason,
+          gateway: lm.kind === "stitch" ? gatewayOfBankLine(d) : null,
+          include: false,
+        };
+      });
+      return changed ? next : prev;
+    });
+  }, [ledgerInfo]);
 
   /** Re-apply learned rules when they load after a file was already parsed. */
   const rulesSig = rules.map((r) => `${r.match_key}|${r.direction}|${r.account}|${r.custom_account_id}|${r.member_id}|${r.discard}`).join(";");
@@ -452,6 +478,38 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
 
 
   const stats = useMemo(() => summarise(drafts.filter((d) => d.include)), [drafts]);
+
+  /* Gateway deposits: which recorded payments each one contains (confirmed after import). */
+  const hasGateway = drafts.some((d) => d.gateway);
+  const { data: gatewayInfo = { bundles: [] as GatewayBundle[], fee: 0 } } = useQuery({
+    queryKey: ["club-journal-entries", clubId, "gateway-import-preview"],
+    queryFn: async () => {
+      const journals: GatewayJournal[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await rpcExt("gateway_payout_candidates", { _club_id: clubId, _since: null }).range(from, from + 999);
+        if (error) throw error;
+        journals.push(...((data || []) as GatewayJournal[]).map((j) => ({ ...j, net_bank: Number(j.net_bank) })));
+        if (!data || data.length < 1000) break;
+      }
+      const { data: fees } = await fromExt("club_gateway_payout_settings").select("provider,fee_per_payout").eq("club_id", clubId);
+      const fee = Number((fees || []).find((f: any) => f.provider === "stitch")?.fee_per_payout ?? 0);
+      return { bundles: buildGatewayBundles(journals), fee };
+    },
+    enabled: open && !!clubId && hasGateway,
+  });
+  const gatewayProposals = useMemo(() => {
+    const out = new Map<string, PayoutProposal & { lines: GatewayBundle[] }>();
+    let free = gatewayInfo.bundles;
+    for (const d of drafts.filter((x) => x.gateway).sort((a, b) => a.txn_date.localeCompare(b.txn_date))) {
+      const p = proposePayout({ depositDate: d.txn_date, depositAmount: d.amount, provider: d.gateway!, bundles: free, feePerPayout: gatewayInfo.fee });
+      const used = new Set(p.keys);
+      out.set(d.fingerprint, { ...p, lines: free.filter((b) => used.has(b.key)) });
+      if (p.exact) free = free.filter((b) => !used.has(b.key));
+    }
+    return out;
+  }, [drafts, gatewayInfo]);
+  const [gatewayOpen, setGatewayOpen] = useState<string | null>(null);
+  const gatewayToSave = drafts.filter((d) => d.gateway && !d.include && !d.discarded);
   const dupCount = drafts.filter((d) => d.duplicate !== "none").length;
 
   const setMap = (key: keyof ColumnMapping, value: string) => {
@@ -474,13 +532,13 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
 
   const handleImport = async () => {
     const selected = drafts.filter((d) => d.include);
-    if (!selected.length) return toast.error("Nothing selected to import");
+    if (!selected.length && !gatewayToSave.length) return toast.error("Nothing selected to import");
     setBusy(true);
     try {
       // Resolve before creating a statement so a stale/archived choice writes nothing.
       const allocations = selected.map((d) => resolveBankAllocation(d.account, customAccounts));
       const { data: auth } = await supabase.auth.getUser();
-      const summary = summarise(selected);
+      const summary = summarise(selected.length ? selected : gatewayToSave);
       const opening = openingBalance.trim() !== "" ? Number(openingBalance) : summary.opening_balance;
 
       const { data: stmt, error: stmtErr } = await fromExt("club_bank_statements")
@@ -494,7 +552,7 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
           opening_balance: opening ?? null,
           closing_balance: summary.closing_balance,
           is_first_statement: isFirstStatement,
-          row_count: selected.length,
+          row_count: selected.length + gatewayToSave.length,
           imported_by: auth?.user?.id ?? null,
         })
         .select("id")
@@ -553,7 +611,21 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
         };
       });
 
-      const { error: txErr } = await fromExt("club_bank_transactions").insert(txnRows);
+      // Gateway deposits are already in the books payment by payment: keep the bank line,
+      // post nothing, and let the Treasurer confirm its payments as one payout.
+      const gatewayRows = gatewayToSave.map((d) => ({
+        club_id: clubId,
+        statement_id: stmt.id,
+        txn_date: d.txn_date,
+        description: d.description,
+        reference: d.reference,
+        amount: d.amount,
+        balance: d.balance,
+        fingerprint: d.fingerprint,
+        status: "ignored",
+        notes: "Gateway payout: confirm its payments under Current Account",
+      }));
+      const { error: txErr } = await fromExt("club_bank_transactions").insert([...txnRows, ...gatewayRows]);
       if (txErr) throw txErr;
 
       if (journalRows.length) {
@@ -582,7 +654,8 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
       }
 
       toast.success(
-        `Imported ${txnRows.length} transaction${txnRows.length === 1 ? "" : "s"}${postToLedger ? " and posted to the ledger" : ""}`,
+        `Imported ${txnRows.length} transaction${txnRows.length === 1 ? "" : "s"}${postToLedger ? " and posted to the ledger" : ""}`
+          + (gatewayRows.length ? `. ${gatewayRows.length} gateway payout${gatewayRows.length === 1 ? "" : "s"} saved: confirm under Transactions by Account, Current Account` : ""),
       );
       qc.invalidateQueries({ queryKey: ["club-journal-entries", clubId] });
       qc.invalidateQueries({ queryKey: ["club-bank-txns-existing", clubId] });
@@ -749,7 +822,7 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
                   </thead>
                   <tbody className="divide-y">
                     {drafts.map((d, i) => (
-                      <tr key={`${d.fingerprint}-${i}`} className={cn(d.duplicate !== "none" && "bg-amber-500/5", d.discarded && "bg-destructive/5", !d.include && "opacity-50")}>
+                      <tr key={`${d.fingerprint}-${i}`} className={cn(d.duplicate !== "none" && "bg-amber-500/5", d.discarded && "bg-destructive/5", !d.include && !d.gateway && "opacity-50")}>
                         <td className="p-2 align-middle">
                           <Checkbox
                             checked={d.include}
@@ -761,7 +834,22 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
                         <td className="p-2">
                           <span className={cn("line-clamp-1", d.discarded && "line-through")}>{bankReceiptDescription(d, members, d.memberId, d.nameOnly)}</span>
                           <div className="flex gap-1 mt-0.5 flex-wrap">
-                            {d.duplicate !== "none" && (
+                            {d.gateway && !d.include && (() => {
+                              const p = gatewayProposals.get(d.fingerprint);
+                              if (!p) return <Badge variant="outline" className="text-[9px]">Stitch payout</Badge>;
+                              return (
+                                <button type="button" onClick={() => setGatewayOpen((cur) => (cur === d.fingerprint ? null : d.fingerprint))} title="Show the payments in this payout">
+                                  <Badge variant="outline" className={cn("text-[9px]", p.exact ? "border-emerald-500/50 text-emerald-600" : "border-destructive/50 text-destructive")}>
+                                    {p.exact
+                                      ? `Stitch payout: ${p.lines.length} payments ${money(p.total)} − payout fee ${money(p.fee)} = ${money(d.amount)} · Balances`
+                                      : p.lines.length
+                                        ? `Stitch payout: closest ${p.lines.length} payments are ${money(Math.abs(p.difference))} out · tick the payments after import`
+                                        : "Stitch payout: no matching run of payments · tick the payments after import"}
+                                  </Badge>
+                                </button>
+                              );
+                            })()}
+                            {d.duplicate !== "none" && !(d.gateway && !d.include) && (
                               <Badge variant="outline" title={d.dupReason ?? undefined} className="text-[9px] border-amber-500/50 text-amber-600 max-w-[260px] truncate">
                                 {d.dupReason ?? (d.duplicate === "exact" ? "Already imported" : "Possible duplicate")}
                               </Badge>
@@ -775,6 +863,18 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
                               </Badge>
                             )}
                           </div>
+                          {d.gateway && !d.include && gatewayOpen === d.fingerprint && (
+                            <div className="mt-1 border-l pl-2 max-h-40 overflow-y-auto text-[10px] space-y-0.5" data-testid="import-payout-lines">
+                              {(gatewayProposals.get(d.fingerprint)?.lines || []).map((b) => (
+                                <div key={b.key} className="flex gap-2">
+                                  <span className="text-muted-foreground shrink-0">{b.at.slice(0, 10)}</span>
+                                  <span className="truncate flex-1">{b.label}{b.member ? ` · ${b.member}` : ""}</span>
+                                  <span className="tabular-nums">{money(b.net)}</span>
+                                </div>
+                              ))}
+                              <p className="text-muted-foreground">Saved with this import; you confirm or change the ticks afterwards under Current Account.</p>
+                            </div>
+                          )}
                         </td>
                         <td className={cn("p-2 text-right tabular-nums whitespace-nowrap", d.amount < 0 ? "text-destructive" : "text-emerald-600")}>
                           {money(d.amount)}
@@ -832,8 +932,8 @@ export function BankStatementImportDialog({ open, onOpenChange, clubId, accounts
 
         <DialogFooter>
           <Button variant="outline" onClick={() => { reset(); onOpenChange(false); }} disabled={busy}>Cancel</Button>
-          <Button onClick={handleImport} disabled={busy || !drafts.some((d) => d.include)}>
-            {busy ? "Importing…" : `Import ${drafts.filter((d) => d.include).length || ""} transactions`.trim()}
+          <Button onClick={handleImport} disabled={busy || (!drafts.some((d) => d.include) && !gatewayToSave.length)}>
+            {busy ? "Importing…" : `Import ${(drafts.filter((d) => d.include).length + gatewayToSave.length) || ""} transactions`.trim()}
           </Button>
         </DialogFooter>
       </DialogContent>

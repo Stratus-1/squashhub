@@ -55,6 +55,7 @@ import { ReportDownloadMenu } from "./finance/ReportDownloadMenu";
 import { JournalEntryDialog } from "./finance/JournalEntryDialog";
 import { LedgerReportDialog, type LedgerReportRequest } from "./finance/LedgerReportDialog";
 import { PeriodPicker, ALL_DATES, type Period } from "./finance/PeriodPicker";
+import { GatewayPayoutsPanel, useGatewayPayouts } from "./finance/GatewayPayoutsPanel";
 import { buildContraAccountKeys, CUSTOM_PREFIX, type LedgerAccountMeta } from "@/lib/finance/ledger-report";
 import { MONEY_ACCOUNTS, isMoneyAccount as moneyAccountOf, filterAccountTransactions, reconciliationRefs } from "@/lib/finance/account-transactions";
 import { CreditTransfersPanel } from "./finance/CreditTransfersPanel";
@@ -593,6 +594,19 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
     reconciledRefs: isMoneyAccount ? new Set(reconByRef.keys()) : undefined,
     showReconciled: reconTab === "reconciled",
   });
+  /* Bank list: payments inside a confirmed gateway payout are folded under that payout. */
+  const { foldedRefs: payoutFoldedRefs } = useGatewayPayouts(clubId);
+  const showPayouts = accountFilter === "bank_current";
+  const listEntries = showPayouts
+    ? filteredEntries.filter((e: any) => !payoutFoldedRefs.has(String(e.journal_ref || "")))
+    : filteredEntries;
+  const foldedCount = filteredEntries.length - listEntries.length;
+  const reviewPayoutReconciliation = (refs: string[], reconciled: boolean) => {
+    const wanted = new Set(refs);
+    const entries = (journalEntries || []).filter((e: any) => e.account === "bank_current" && wanted.has(String(e.journal_ref || "")));
+    if (!entries.length) return toast.error("This payout's entries are not loaded yet");
+    setReconcileSelection({ entries, reconciled });
+  };
   const contraAccountKeysByEntry = useMemo(
     () => buildContraAccountKeys(journalEntries || []),
     [journalEntries],
@@ -1539,9 +1553,9 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
                   size="sm"
                   variant="outline"
                   className="h-7 text-xs"
-                  disabled={!canChange || filteredEntries.length === 0 || reconcileBusy}
-                  onClick={() => setReconcileSelection({ entries: filteredEntries, reconciled: reconTab === "not_reconciled" })}
-                  title={`Select all ${filteredEntries.length} transactions shown to ${reconTab === "not_reconciled" ? "reconcile" : "unreconcile"}`}
+                  disabled={!canChange || listEntries.length === 0 || reconcileBusy}
+                  onClick={() => setReconcileSelection({ entries: listEntries, reconciled: reconTab === "not_reconciled" })}
+                  title={`Select all ${listEntries.length} transactions shown to ${reconTab === "not_reconciled" ? "reconcile" : "unreconcile"}`}
                 >
                   Select all
                 </Button>
@@ -1551,6 +1565,18 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
                     : "Checked and verified by treasury"}
                 </span>
               </div>
+            )}
+
+            {showPayouts && (
+              <GatewayPayoutsPanel
+                clubId={clubId}
+                canChange={canChange}
+                reconciledRefs={new Set(reconByRef.keys())}
+                onReconcile={reviewPayoutReconciliation}
+              />
+            )}
+            {showPayouts && foldedCount > 0 && (
+              <p className="text-[10px] text-muted-foreground">{foldedCount} entries in this list are shown under their gateway payout above.</p>
             )}
 
             {accountFilter === "all" ? (
@@ -1580,7 +1606,7 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
                         <span className="text-right">Credit</span>
                       </div>
                       <div className="divide-y max-h-[500px] overflow-y-auto">
-                        {filteredEntries.map((entry: any) => {
+                        {listEntries.map((entry: any) => {
                           const contraKeys = contraAccountKeysByEntry.get(String(entry.id)) || [];
                           const recon = reconByRef.get(String(entry.journal_ref || ""));
                           return (

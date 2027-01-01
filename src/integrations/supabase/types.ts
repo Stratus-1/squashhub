@@ -8485,6 +8485,49 @@ export type Database = {
           },
         ]
       }
+      club_gateway_payout_lines: {
+        Row: {
+          amount: number
+          club_id: string
+          created_at: string
+          id: string
+          journal_ref: string
+          payout_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          club_id: string
+          created_at?: string
+          id?: string
+          journal_ref: string
+          payout_id: string
+        }
+        Update: {
+          amount?: number
+          club_id?: string
+          created_at?: string
+          id?: string
+          journal_ref?: string
+          payout_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_gateway_payout_lines_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_gateway_payout_lines_payout_id_fkey"
+            columns: ["payout_id"]
+            isOneToOne: false
+            referencedRelation: "club_gateway_payouts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_gateway_payout_settings: {
         Row: {
           club_id: string
@@ -8511,6 +8554,97 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "club_gateway_payout_settings_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      club_gateway_payouts: {
+        Row: {
+          actor_name: string | null
+          adjust_journal_ref: string | null
+          bank_reference: string | null
+          bank_transaction_id: string
+          club_id: string
+          confirmed_at: string
+          confirmed_by: string | null
+          created_at: string
+          deposit_amount: number
+          deposit_date: string
+          difference: number
+          difference_account: string | null
+          id: string
+          note: string | null
+          payments_total: number
+          payout_fee: number
+          provider: string
+          reopened_at: string | null
+          reopened_by: string | null
+          request_id: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_name?: string | null
+          adjust_journal_ref?: string | null
+          bank_reference?: string | null
+          bank_transaction_id: string
+          club_id: string
+          confirmed_at?: string
+          confirmed_by?: string | null
+          created_at?: string
+          deposit_amount: number
+          deposit_date: string
+          difference?: number
+          difference_account?: string | null
+          id?: string
+          note?: string | null
+          payments_total?: number
+          payout_fee?: number
+          provider: string
+          reopened_at?: string | null
+          reopened_by?: string | null
+          request_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          actor_name?: string | null
+          adjust_journal_ref?: string | null
+          bank_reference?: string | null
+          bank_transaction_id?: string
+          club_id?: string
+          confirmed_at?: string
+          confirmed_by?: string | null
+          created_at?: string
+          deposit_amount?: number
+          deposit_date?: string
+          difference?: number
+          difference_account?: string | null
+          id?: string
+          note?: string | null
+          payments_total?: number
+          payout_fee?: number
+          provider?: string
+          reopened_at?: string | null
+          reopened_by?: string | null
+          request_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_gateway_payouts_bank_transaction_id_fkey"
+            columns: ["bank_transaction_id"]
+            isOneToOne: true
+            referencedRelation: "club_bank_transactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_gateway_payouts_club_id_fkey"
             columns: ["club_id"]
             isOneToOne: false
             referencedRelation: "clubs"
@@ -27041,6 +27175,12 @@ export type Database = {
         Args: { _at?: string; _member: string }
         Returns: number
       }
+      _gateway_payout_clear: {
+        Args: { _payout_id: string; _why: string }
+        Returns: undefined
+      }
+      _gateway_payout_guard: { Args: { _club_id: string }; Returns: undefined }
+      _gateway_payout_snapshot: { Args: { _payout_id: string }; Returns: Json }
       _geo_distance_m: {
         Args: { _lat1: number; _lat2: number; _lng1: number; _lng2: number }
         Returns: number
@@ -27487,6 +27627,19 @@ export type Database = {
         Args: { _booking_id: string; _note?: string }
         Returns: Json
       }
+      admin_confirm_gateway_payout: {
+        Args: {
+          _bank_transaction_id: string
+          _club_id: string
+          _difference_account: string
+          _journal_refs: string[]
+          _note: string
+          _payout_fee: number
+          _provider: string
+          _request_id: string
+        }
+        Returns: Json
+      }
       admin_correct_rubber_participant: {
         Args: {
           p_fixture_id: string
@@ -27639,6 +27792,10 @@ export type Database = {
           _journal_ref: string
           _note?: string
         }
+        Returns: Json
+      }
+      admin_reopen_gateway_payout: {
+        Args: { _note?: string; _payout_id: string }
         Returns: Json
       }
       admin_reorder_ladder: {
@@ -30458,6 +30615,18 @@ export type Database = {
           member_name: string
           minutes: number
           sessions: number
+        }[]
+      }
+      gateway_payout_candidates: {
+        Args: { _club_id: string; _since?: string }
+        Returns: {
+          created_at: string
+          description: string
+          has_fee: boolean
+          journal_ref: string
+          member_name: string
+          net_bank: number
+          payout_id: string
         }[]
       }
       generate_all_clubs_renewal_invoices: {

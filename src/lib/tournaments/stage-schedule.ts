@@ -44,6 +44,29 @@ export function stageScheduleIndex(spec: any): Map<string, StageScheduleInfo> {
   return out;
 }
 
+/** round_number → the days the organiser fixed for it in the step-by-step setup (`beta_lifecycle.answers.stages`). */
+export function fixedSetupRounds(stages: unknown): Map<number, { from: string; to: string; timeFrom: string | null; timeTo: string | null }> {
+  const out = new Map<number, { from: string; to: string; timeFrom: string | null; timeTo: string | null }>();
+  (Array.isArray(stages) ? stages : []).filter((s) => (s?.phase ?? "main") === "main").forEach((s, i) => {
+    if (s?.mode !== "scheduled" || !s?.date) return;
+    const dates = [s.date, ...((s.extraDays ?? []) as { date?: string }[]).map((d) => d?.date)].filter(Boolean).sort();
+    out.set(i + 1, { from: dates[0], to: dates[dates.length - 1], timeFrom: s.from || null, timeTo: s.to || null });
+  });
+  return out;
+}
+
+/** The planned stage of one fixture. A main round with fixed days in the setup is the organiser's, even if the spec says play-by. */
+export function fixtureStage(
+  m: FixtureLikeForSchedule,
+  stages?: Map<string, StageScheduleInfo>,
+  fixedRounds?: ReturnType<typeof fixedSetupRounds>,
+): StageScheduleInfo | null {
+  const st = (m?.stage_key && stages?.get(m.stage_key)) || null;
+  const fixed = !st || st.order === 0 ? fixedRounds?.get(Number(m.round_number)) : undefined;
+  if (fixed) return { stageId: st?.stageId ?? String(m.stage_key ?? ""), name: st?.name ?? "", order: 0, rule: "fixed", date: fixed.from, deadline: null, timeFrom: fixed.timeFrom, timeTo: fixed.timeTo, courtIds: [] };
+  return st;
+}
+
 export interface RoundRowLike {
   id?: string | null;
   round_number?: number | null;

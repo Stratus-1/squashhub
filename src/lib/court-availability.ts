@@ -1,18 +1,20 @@
+import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 
 /**
- * Check if a court is available for a 1-hour slot on a given date/time.
+ * Check if a court is available on a given date/time, for an hour unless told otherwise.
  * Returns true if available, false if there's a conflicting booking.
  */
 export async function isCourtAvailable(
   courtId: number,
   date: string,
-  startTime: string
+  startTime: string,
+  minutes = 60,
 ): Promise<{ available: boolean; conflictMessage?: string }> {
   // Normalise to HH:MM:SS
   const start = startTime.length === 5 ? startTime + ":00" : startTime;
-  const endH = (parseInt(start.slice(0, 2)) + 1) % 24;
-  const end = `${String(endH).padStart(2, "0")}:${start.slice(3, 5)}:00`;
+  const endMin = (parseInt(start.slice(0, 2)) * 60 + parseInt(start.slice(3, 5)) + minutes) % 1440;
+  const end = `${String(Math.floor(endMin / 60)).padStart(2, "0")}:${String(endMin % 60).padStart(2, "0")}:00`;
 
   const { data, error } = await supabase
     .from("bookings")
@@ -31,7 +33,7 @@ export async function isCourtAvailable(
   if (data && data.length > 0) {
     return {
       available: false,
-      conflictMessage: `This court is already booked on ${date} at ${startTime.slice(0, 5)}. Please choose a different time or court.`,
+      conflictMessage: `This court is already booked on ${format(new Date(`${date}T12:00:00`), "EEE d MMM")} at ${startTime.slice(0, 5)}. Please choose a different time.`,
     };
   }
 

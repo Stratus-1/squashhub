@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { memberAgenda } from "@/lib/member-pilot";
 import { finishedOn, playingIn, tournamentNews, type LiveGame, type PlayingInData } from "@/lib/playing-in";
-import type { ReminderMatch } from "@/lib/tournaments/booking-reminder";
+import { remindToBook, type ReminderMatch } from "@/lib/tournaments/booking-reminder";
 import type { EnteredTournament } from "@/lib/tournaments/member-agenda";
 
 const today = "2026-12-28";
@@ -39,7 +39,30 @@ describe("You're playing in", () => {
     expect(list({ entered: [cup(running)], matches: [lost] }).competitions[0].text).toBe("No more games for you");
     const open = { start_date: "2026-01-20", end_date: null };
     expect(list({ entered: [cup(open)] }).competitions).toEqual([]);
-    expect(list({ entered: [cup(open)], matches: [game(null, { play_by: "2027-01-05" })] }).competitions[0]).toMatchObject({ text: "Your next game has no time yet", detail: "Play it by Tue 5 Jan" });
+    expect(list({ entered: [cup(open)], matches: [game(null, { play_by: "2027-01-05" })] }).competitions[0]).toMatchObject({ text: undefined, book: { title: "Your next game", detail: "No court yet. Play it by Tue 5 Jan" } });
+  });
+
+  it("the bar waits after a booking, until three days before the next game must be played", () => {
+    const next = (play_by: string | null, booked: string) => remindToBook([game(booked, { id: "booked" }), game(null, { id: "next", play_by })], "me", today).map((one) => one.id);
+    expect(remindToBook([game(null, { id: "next" })], "me", today).map((one) => one.id)).toEqual(["next"]);
+    expect(next("2027-01-12", "2026-12-29")).toEqual([]);
+    expect(next(null, "2026-12-29")).toEqual([]);
+    expect(next("2026-12-31", "2026-12-29")).toEqual(["next"]);
+    expect(next("2027-01-12", "2026-12-27")).toEqual(["next"]); // played: on to the next one
+  });
+
+  it("asks for a court for the next game only, and not when the organiser plans it or there is no opponent yet", () => {
+    const info = new Map([["first", { opponent: "Alex" }]]);
+    const robin = [game(null, { id: "later", play_by: "2027-01-12" }), game(null, { id: "first", play_by: "2027-01-05" }), game(null, { id: "whenever" })];
+    expect(list({ entered: [cup(running)], matches: robin, info }).competitions[0]).toMatchObject({ text: undefined, book: { title: "You vs Alex", match: { id: "first" } } });
+    // A game that is called off is not in the way, and with the same date it is always the same game first.
+    const sameDate = (...ids: string[]) => list({ entered: [cup(running)], matches: [game(null, { id: "off", play_by: "2027-01-02", status: "walkover_void" }), ...ids.map((id) => game(null, { id, play_by: "2027-01-05" }))] }).competitions[0].book?.match.id;
+    expect([sameDate("a", "b"), sameDate("b", "a")]).toEqual(["a", "a"]);
+    // Next to a game that has its court, and not while it is being scored.
+    const both = list({ entered: [cup(running)], matches: [game("2026-12-29"), ...robin.map((one) => one.id === "first" ? { ...one, status: "in_progress" } : one)] }).competitions[0];
+    expect([both.games.length, both.book?.match.id]).toEqual([1, "later"]);
+    for (const over of [{ organiser_plans: true }, { player_b_member_id: null }])
+      expect(list({ entered: [cup(running)], matches: [game(null, over)] }).competitions[0]).toMatchObject({ text: "Your next game has no time yet", book: undefined });
   });
 
   it("keeps the results for three days after the end, below what is still to be played", () => {

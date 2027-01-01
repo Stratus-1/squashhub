@@ -48,7 +48,7 @@ export function useMemberHome({ clubId, memberId, matches, events, tournaments, 
   });
 
   // Who a tournament game is against, in which tournament and on which court.
-  const matchKey = matches.map((match) => match.id).join(",");
+  const matchKey = matches.map((match) => [match.id, (match as Row).court_id, match.player_a_member_id, match.player_b_member_id, match.partner_a_member_id, match.partner_b_member_id].join(":")).join(",");
   const { data: matchInfo } = useQuery({
     queryKey: ["member-home-match-info", memberId, matchKey],
     queryFn: async () => {
@@ -65,6 +65,8 @@ export function useMemberHome({ clubId, memberId, matches, events, tournaments, 
       }]));
     },
     enabled: !!memberId && matches.length > 0,
+    // After a booking the names stay while the court is looked up.
+    placeholderData: (before) => before,
   });
 
   const invitations = useEventInvitations({ memberId, refresh: true, enabled: events });

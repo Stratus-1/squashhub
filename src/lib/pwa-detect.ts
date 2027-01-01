@@ -52,6 +52,26 @@ export function wasInstalled(): boolean {
   }
 }
 
+// A phone keeps the icon, the name and the strip behind the clock from the day the app was added. Whoever adds it
+// from now on has the club's own; an app that was there before this mark may still have the old ones.
+const KEY_ICON = "sh.pwa.clubIcon";
+
+export function markClubIcon(): void {
+  try {
+    window.localStorage.setItem(KEY_ICON, "1");
+  } catch {
+    // ignore
+  }
+}
+
+export function mayHaveOldIcon(): boolean {
+  try {
+    return isStandalone() && window.localStorage.getItem(KEY_ICON) !== "1";
+  } catch {
+    return false; // it could not be put away for good
+  }
+}
+
 export function clearInstalled(): void {
   if (typeof window === "undefined") return;
   try {

@@ -62,7 +62,7 @@ import { ScheduleMatchDialog } from "@/components/tournaments/ScheduleMatchDialo
 import { WithdrawPlayerButton } from "@/components/tournaments/WithdrawPlayerButton";
 import { JoinWhatsAppGroupButton } from "@/components/tournaments/JoinWhatsAppGroupButton";
 import { canScheduleFixture, scheduleActionShortLabel } from "@/lib/tournaments/fixture-scheduling";
-import { fixtureRoundRow, resolveFixtureSchedule, stageScheduleIndex, type StageScheduleInfo } from "@/lib/tournaments/stage-schedule";
+import { fixedSetupRounds, fixtureRoundRow, fixtureStage, resolveFixtureSchedule, stageScheduleIndex, type StageScheduleInfo } from "@/lib/tournaments/stage-schedule";
 import { parseRoundDeadlines, deadlineForRound, deadlineForStage, playByNudge, mergeRoundDeadlines } from "@/lib/tournaments/round-deadlines";
 import { parseMilestones } from "@/lib/tournaments/round-definitions";
 import { isPlayoffGame, isStructuredPlayoffGame, playoffDeadline, playoffKeyForLabel, stageModeForGame, stageSchedulingFromChamp } from "@/lib/tournaments/round-plan";
@@ -236,13 +236,7 @@ export default function Tournaments() {
       const { data } = await fromExt("tournaments").select("id,beta_lifecycle").in("id", muChampIdsKey.split(","));
       const m = new Map<string, Map<number, { from: string; to: string; timeFrom: string | null; timeTo: string | null }>>();
       for (const t of (data || []) as any[]) {
-        const main = ((t.beta_lifecycle?.answers?.stages ?? []) as any[]).filter((s) => (s?.phase ?? "main") === "main");
-        const r = new Map<number, any>();
-        main.forEach((s, i) => {
-          if (s?.mode !== "scheduled" || !s?.date) return;
-          const dates = [s.date, ...((s.extraDays ?? []) as any[]).map((d) => d?.date)].filter(Boolean).sort();
-          r.set(i + 1, { from: dates[0], to: dates[dates.length - 1], timeFrom: s.from || null, timeTo: s.to || null });
-        });
+        const r = fixedSetupRounds(t.beta_lifecycle?.answers?.stages);
         if (r.size) m.set(t.id, r);
       }
       return m;
@@ -1036,13 +1030,7 @@ export default function Tournaments() {
    * between leagues, so position in the plan means nothing), and finally to the
    * positional plan entry.
    */
-  const matchStage = (m: any): StageScheduleInfo | null => {
-    const st = (m?.stage_key && stageSchedByChamp?.get(m.champ_id)?.get(m.stage_key)) || null;
-    // A main-phase round set to fixed days in setup is centrally scheduled, even if the spec says play-by.
-    const fixed = (!st || st.order === 0) ? fixedRoundsByChamp?.get(m.champ_id)?.get(Number(m.round_number)) : undefined;
-    if (fixed) return { stageId: st?.stageId ?? String(m.stage_key ?? ""), name: st?.name ?? "", order: 0, rule: "fixed", date: fixed.from, deadline: null, timeFrom: fixed.timeFrom, timeTo: fixed.timeTo, courtIds: [] };
-    return st;
-  };
+  const matchStage = (m: any) => fixtureStage(m, stageSchedByChamp?.get(m.champ_id), fixedRoundsByChamp?.get(m.champ_id));
   const matchSchedule = (m: any) => {
     const champ = champs.find((c: any) => c.id === m.champ_id);
     const milestones = parseMilestones((champ as any)?.milestone_play_by);

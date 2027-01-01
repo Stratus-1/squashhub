@@ -32,9 +32,9 @@ describe("Riverside member visual pilot", () => {
     const actions = screen.getByRole("region", { name: "Upcoming game actions" });
     const confirmations = screen.getByRole("region", { name: "Attendance confirmations" });
     expect(confirmations.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Book a court" })).toHaveAttribute("href", "/club-champs/champs");
     expect(actions.compareDocumentPosition(screen.getByRole("region", { name: "Booking courts" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getAllByText("Tournament game · court booking needed")).toHaveLength(1);
+    expect(within(actions).getAllByRole("button", { name: "Book a court" })).toHaveLength(1);
+    expect(within(actions).getByText("Tournament, by Fri 8 Jan")).toBeInTheDocument();
     // Games and the other prompts follow the courts; nothing is dropped.
     const courts = screen.getByRole("region", { name: "Booking courts" });
     expect(screen.queryByText("Riv 1 vs Wits 1")).toBeNull(); // more than two weeks away

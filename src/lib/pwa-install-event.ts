@@ -1,3 +1,5 @@
+import { clearInstalled, isStandalone, markClubIcon } from "@/lib/pwa-detect";
+
 export type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
@@ -24,11 +26,13 @@ export function initializeInstallPromptCapture(): void {
 
   window.addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();
+    if (!isStandalone()) clearInstalled(); // only offered when the app is not on the device, so the next first start is a new one
     deferredPrompt = event as BeforeInstallPromptEvent;
     publish();
   });
 
   window.addEventListener("appinstalled", () => {
+    markClubIcon(); // on any page, also from the browser's own menu; Android shares this with the new app
     deferredPrompt = null;
     publish();
   });

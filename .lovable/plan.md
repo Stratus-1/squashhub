@@ -34,6 +34,10 @@ Yes, and it can be done without changing how payments are recorded today. Each g
 6. Stop the calendar payout-fee estimate for clubs using confirmed payouts, and correct Nelspruit's gateway name on its payout setting (with your OK).
 7. Pilot at Nelspruit (Stitch). Then Uitsig (PayFast and Stitch), then remind you about the other clubs.
 
+## Existing statements
+- Nothing already imported is redone. Nelspruit's five saved Stitch deposits (25 Sep to 30 Oct) can be grouped from the saved lines.
+- No Stitch deposit lines are saved for Nelspruit after 30 October although November is imported; step 1 checks why. Grouping November would need that statement uploaded again, picking up only the Stitch deposits. Skipped gateway deposits will be saved from now on.
+
 ## Not included
 - Yoco: at Nelspruit the Yoco deposits are bar card sales booked directly as bar income from the statement, so there is nothing recorded to group. Left as is.
 - Re-doing old periods. Old deposits can be grouped if you want, but only when you choose to.

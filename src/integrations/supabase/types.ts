@@ -3553,6 +3553,55 @@ export type Database = {
         }
         Relationships: []
       }
+      booking_light_shares: {
+        Row: {
+          answered_at: string | null
+          asked_at: string
+          booking_id: string
+          opponent_member_id: string
+          reminded_at: string | null
+          status: string
+          token: string
+          told_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          answered_at?: string | null
+          asked_at?: string
+          booking_id: string
+          opponent_member_id: string
+          reminded_at?: string | null
+          status?: string
+          token?: string
+          told_at?: string | null
+        }
+        Update: {
+          answered_at?: string | null
+          asked_at?: string
+          booking_id?: string
+          opponent_member_id?: string
+          reminded_at?: string | null
+          status?: string
+          token?: string
+          told_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_light_shares_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: true
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_light_shares_opponent_member_id_fkey"
+            columns: ["opponent_member_id"]
+            isOneToOne: false
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       booking_message_charges: {
         Row: {
           amount: number
@@ -16275,6 +16324,65 @@ export type Database = {
           },
         ]
       }
+      light_share_always: {
+        Row: {
+          created_at: string
+          member_id: string
+          with_member_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          member_id: string
+          with_member_id: string
+        }
+        Update: {
+          created_at?: string
+          member_id?: string
+          with_member_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "light_share_always_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "light_share_always_with_member_id_fkey"
+            columns: ["with_member_id"]
+            isOneToOne: false
+            referencedRelation: "club_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      light_share_moves: {
+        Row: {
+          booking_id: string
+          charge_txn_id: string
+          created_at: string
+          given_back: number
+          partner_paid: number
+        }
+        ComputedFields: never
+        Insert: {
+          booking_id: string
+          charge_txn_id: string
+          created_at?: string
+          given_back: number
+          partner_paid: number
+        }
+        Update: {
+          booking_id?: string
+          charge_txn_id?: string
+          created_at?: string
+          given_back?: number
+          partner_paid?: number
+        }
+        Relationships: []
+      }
       live_marker_sessions: {
         Row: {
           club_id: string | null
@@ -27136,6 +27244,38 @@ export type Database = {
         Args: { p_club: string; p_user: string }
         Returns: string
       }
+      _light_share_always: {
+        Args: { _hours: number; _member: string; _with: string }
+        Returns: boolean
+      }
+      _light_share_answer: {
+        Args: {
+          _always: boolean
+          _booking: string
+          _game: string
+          _token: string
+          _yes: boolean
+        }
+        Returns: Json
+      }
+      _light_share_from: { Args: { _booking: string }; Returns: string }
+      _light_share_halves: {
+        Args: { _booking: string }
+        Returns: {
+          charge_id: string
+          given_back: number
+          minutes: number
+          partner_pays: number
+          session_id: string
+        }[]
+      }
+      _light_share_own_view: { Args: { _booking: string }; Returns: Json }
+      _light_share_settle: { Args: { _booking: string }; Returns: undefined }
+      _light_share_short: {
+        Args: { _half: number; _member: string }
+        Returns: number
+      }
+      _light_share_view: { Args: { _booking: string }; Returns: Json }
       _match_rollups_for_member: {
         Args: { target_member_id: string }
         Returns: {
@@ -27731,6 +27871,15 @@ export type Database = {
       allocate_next_member_number: {
         Args: { _club_id: string }
         Returns: string
+      }
+      answer_light_share: {
+        Args: {
+          _always?: boolean
+          _booking_id: string
+          _game: string
+          _yes: boolean
+        }
+        Returns: Json
       }
       apply_ladder_adjustments: {
         Args: {
@@ -28877,6 +29026,7 @@ export type Database = {
         Args: { _booking_id: string; _payer_member_id?: string }
         Returns: number
       }
+      booking_light_share: { Args: { _booking_id: string }; Returns: Json }
       booking_mark_gobook_pending: {
         Args: { _booking_id: string }
         Returns: undefined
@@ -31323,6 +31473,19 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      light_share_after_game: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      light_share_link: {
+        Args: {
+          _always?: boolean
+          _game?: string
+          _token: string
+          _yes?: boolean
+        }
+        Returns: Json
+      }
       link_booking_to_champ_match: {
         Args: { p_booking_id: string; p_match_id: string }
         Returns: Json
@@ -32352,6 +32515,7 @@ export type Database = {
         }[]
       }
       my_family_fees: { Args: { _club_member_id: string }; Returns: Json }
+      my_light_shares: { Args: { _member_id: string }; Returns: Json }
       my_observation_bookings: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -33405,6 +33569,10 @@ export type Database = {
           p_fee_due: boolean
         }
         Returns: Json
+      }
+      stop_light_share_always: {
+        Args: { _member_id: string; _with_member_id: string }
+        Returns: undefined
       }
       store_bar_otp: {
         Args: { _club_member_id: string; _code: string }

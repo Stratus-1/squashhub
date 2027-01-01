@@ -545,6 +545,31 @@ suite("the other player agrees before paying half of the lights (isolated)", () 
     expect(await split(await appBooks("split"))).toBe("booker");
   });
 
+  it("does not charge a new player for an earlier game that the Player app moved", async () => {
+    const game = await book("shared", -1);
+    await lightsOff(game); // played with Alex, who never answered: Sam paid
+    await appSaves(game, { at: "15:00", other: robin });
+    await as(robin); await answer(game, true);
+    await as(null); await after(); await sql`SELECT _light_share_settle(${game})`;
+    expect(await split(game)).toBe("shared");
+    expect(await paid()).toEqual({ Sam: [30, 30] });
+  });
+
+  it("drops the yes when GoBook hands the booking to another person", async () => {
+    const game = await book("shared");
+    await as(alex); await answer(game, true);
+    await as(null); await sql`UPDATE bookings SET club_member_id = ${robin}, user_id = ${login(robin)}, date = date, start_time = start_time, end_time = end_time WHERE id = ${game}`;
+    expect(await stands(game)).toEqual(["booker", undefined, undefined]);
+  });
+
+  it("lets the booker take the player off and pay in one go", async () => {
+    const game = await book("shared");
+    await as(alex); await answer(game, true);
+    await as(sam); await sql`UPDATE bookings SET opponent_member_id = NULL, light_fee_split = 'booker' WHERE id = ${game}`;
+    await sql`UPDATE bookings SET opponent_member_id = ${alex} WHERE id = ${game}`;
+    expect(await stands(game)).toEqual(["booker", undefined, undefined]);
+  });
+
   it("does not reuse a yes for another time after the player was taken off and put back", async () => {
     const game = await book("shared");
     await as(alex); await answer(game, true); await as(sam);

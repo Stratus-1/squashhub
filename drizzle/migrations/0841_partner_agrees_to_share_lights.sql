@@ -80,6 +80,12 @@ DECLARE
   v_want boolean := COALESCE(NEW.light_fee_split IN ('shared', 'split'), false);
   v_agreed boolean;
 BEGIN
+  -- GoBook can hand a booking to another person, with the other player still on it: the yes was for the first booker.
+  IF TG_OP = 'UPDATE' AND OLD.club_member_id IS NOT NULL AND NEW.club_member_id IS DISTINCT FROM OLD.club_member_id THEN
+    DELETE FROM public.booking_light_shares WHERE booking_id = NEW.id;
+    IF v_want THEN NEW.light_fee_split := 'booker'; END IF;
+    RETURN NEW;
+  END IF;
   -- The Player app sends 'booker' with every change of a booking, as its server and without a login. That is not a choice:
   -- what the booker wanted stands, also for a booking that was shared before this rule.
   IF TG_OP = 'UPDATE' AND auth.uid() IS NULL AND NOT v_want
@@ -155,7 +161,7 @@ BEGIN
 END $$;
 DROP TRIGGER IF EXISTS zy_light_share_booker_pays ON public.bookings;
 CREATE TRIGGER zy_light_share_booker_pays BEFORE UPDATE OF light_fee_split ON public.bookings
-  FOR EACH ROW WHEN (NEW.light_fee_split = 'booker' AND NEW.opponent_member_id IS NOT NULL) EXECUTE FUNCTION public.light_share_booker_pays();
+  FOR EACH ROW WHEN (NEW.light_fee_split = 'booker') EXECUTE FUNCTION public.light_share_booker_pays();
 
 -- After the lights are chosen (trg_zz_auto_lights_with_booking).
 DROP TRIGGER IF EXISTS zz_light_share_needs_yes ON public.bookings;
@@ -222,7 +228,8 @@ CREATE CONSTRAINT TRIGGER light_share_tell AFTER INSERT OR UPDATE OF token ON pu
 
 -- The whole-game light charges of a booking that were not moved yet, and what half is: each player at his own rate, as
 -- lightSessionCharges in court-lights has it. What the club paid (free lights) is not the booker's to share: court-lights
--- writes that just after the charge, so a charge waits two minutes.
+-- writes that just after the charge, so a charge waits two minutes. A charge from before this game starts is of an earlier game:
+-- the Player app can move a booking that was played to a new time, with another player.
 CREATE INDEX IF NOT EXISTS member_credit_transactions_light_charge_idx ON public.member_credit_transactions (reference)
   WHERE type = 'credit' AND method = 'system';
 CREATE OR REPLACE FUNCTION public._light_share_halves(_booking uuid)
@@ -235,6 +242,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
     JOIN public.member_credit_transactions t ON t.reference = b.id::text AND t.club_member_id = b.club_member_id
      AND t.type = 'credit' AND t.method = 'system' AND t.status = 'confirmed' AND t.amount > 0
      AND t.description LIKE 'Court lights – %' AND t.confirmed_at < now() - interval '2 minutes'
+     AND t.confirmed_at >= (b.date + b.start_time) AT TIME ZONE 'Africa/Johannesburg'
     JOIN LATERAL (
       SELECT x.id, x.duration_minutes::numeric AS minutes, COALESCE(x.fee_per_hour, 0)::numeric AS booker_rate,
              COALESCE(x.opponent_fee_per_hour, x.fee_per_hour, 0)::numeric AS partner_rate

@@ -34,7 +34,7 @@ import { RatingScopeHint, RatingScopeNote } from "@/components/RatingScopeHint";
 import { isProvisional } from "@/lib/ladder/active-ladder";
 import { filterRatingRows, sortRatingRows } from "@/lib/ladder/rating-list";
 import { splitLadderPlayers } from "@/lib/ladder/ladder-order";
-import { DEFAULT_LADDER_CONFIG, describeLadderRule, evaluateChallenge } from "@/lib/ladder/eligibility";
+import { DEFAULT_LADDER_CONFIG, describeLadderRule, evaluateChallenge, pyramidRowFor } from "@/lib/ladder/eligibility";
 import { resolveChallengeTarget } from "@/lib/ladder/challenge-navigation";
 import { PyramidLadder, type PyramidEntry } from "@/components/ladder/PyramidLadder";
 import { useRankingMovement, rankDelta } from "@/hooks/use-ranking-movement";
@@ -419,6 +419,7 @@ export default function Ladder() {
   }, [viewStorageKey]);
   const chooseViewMode = (mode: "pyramid" | "list") => {
     setViewMode(mode);
+    if (mode === "pyramid") setGroupByLeague(false); // the groups are lists
     if (!viewStorageKey) return;
     try { window.localStorage.setItem(viewStorageKey, mode); } catch { /* ignore */ }
   };
@@ -530,6 +531,7 @@ export default function Ladder() {
 
   const [activeLeagueFilter, setActiveLeagueFilter] = useState<string | null>(null);
   const [groupByLeague, setGroupByLeague] = useState(false);
+  const shownView = groupByLeague ? "list" : viewMode;
 
   const handleLeagueClick = (leagueId: string) => {
     setActiveLeagueFilter((prev) => (prev === leagueId ? null : leagueId));
@@ -630,7 +632,7 @@ export default function Ladder() {
 
   // How many open challenges I already have (drives the same limit the DB enforces)
   const { data: myOpenOutgoing = 0, isLoading: outgoingLoading, isError: outgoingError } = useQuery({
-    queryKey: ["ladder-open-outgoing", myMemberId],
+    queryKey: ["challenges", "open-outgoing", myMemberId], // counted again after every challenge
     enabled: !!myMemberId,
     staleTime: 30_000,
     queryFn: async () => {
@@ -645,7 +647,7 @@ export default function Ladder() {
 
 
   const isMe = (player: LadderPlayer): boolean => {
-    if (myMemberId && player.club_member_id === myMemberId) return true;
+    if (myMemberId && player.club_member_id) return player.club_member_id === myMemberId; // a family can share one login
     if (user?.id && (player.user_id === user.id || player.id === user.id)) return true;
     return false;
   };
@@ -795,19 +797,33 @@ export default function Ladder() {
   };
 
   const renderPyramid = (title: string, list: LadderPlayer[]) => {
-    const filtered = applyFilter(list);
-    const entries: PyramidEntry[] = filtered.map((p, i) => ({
+    const shown = new Set(applyFilter(list).map((p) => p.id));
+    const entries: PyramidEntry[] = list.map((p, i) => ({
       key: p.id,
       position: i + 1,
       name: p.name,
       isMe: isMe(p),
       challengeable: isChallengeable(p),
+      hidden: !shown.has(p.id),
       clubRating: ratingFor(p.club_member_id),
     }));
-    const byKey = new Map(filtered.map((p) => [p.id, p]));
+    const byKey = new Map(list.map((p) => [p.id, p]));
+    // Nobody to challenge on your own ladder: say why, from the players the club lets you reach.
+    const me = entries.find((e) => e.isMe && e.position === myPosition);
+    const rowOf = (position: number) => pyramidRowFor(position, config.pyramid_row_sizes) ?? 0;
+    const note = me && !entries.some((e) => e.challengeable)
+      ? list
+          .filter((_, i) => {
+            const up = rowOf(me.position) - rowOf(i + 1);
+            return i + 1 < me.position && (up === 1 || (up === 0 && config.pyramid_allow_same_row));
+          })
+          .map(canChallenge)
+          .find(Boolean)
+      : null;
     return (
       <PyramidLadder
-        title={`${title} — Ranked players`}
+        title={memberPage ? title : `${title} — Ranked players`}
+        note={note}
         entries={entries}
         rowSizes={config.pyramid_row_sizes}
         onSelect={(e) => {
@@ -980,6 +996,13 @@ export default function Ladder() {
     );
   };
 
+  // On a phone the second ladder is far down, so a member's own one comes first.
+  const renderBoth = () => {
+    const both: Array<[string, LadderPlayer[]]> = [["Ladies' Ladder", ladiesPlayers], ["Men's Ladder", menPlayers]];
+    if (memberPage && myGenderGroup === "men") both.reverse();
+    return both.map(([title, list]) => <div key={title}>{groupByLeague ? renderGrouped(title, list) : renderColumn(title, list)}</div>);
+  };
+
   return (
     <div className="bottom-nav-safe">
       <SEO title="Player Ladder" description="See the latest squash ladder rankings." path="/ladder" noIndex />
@@ -1022,15 +1045,17 @@ export default function Ladder() {
           <div className="inline-flex rounded-full border bg-muted/40 p-0.5">
             <button
               type="button"
+              aria-pressed={shownView === "list"}
               onClick={() => chooseViewMode("list")}
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${viewMode === "list" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${shownView === "list" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
             >
               <List className="w-3 h-3" /> List
             </button>
             <button
               type="button"
+              aria-pressed={shownView === "pyramid"}
               onClick={() => chooseViewMode("pyramid")}
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${viewMode === "pyramid" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${shownView === "pyramid" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
             >
               <Triangle className="w-3 h-3" /> Pyramid
             </button>
@@ -1055,8 +1080,7 @@ export default function Ladder() {
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-4">
-                {groupByLeague ? renderGrouped("Ladies' Ladder", ladiesPlayers) : renderColumn("Ladies' Ladder", ladiesPlayers)}
-                {groupByLeague ? renderGrouped("Men's Ladder", menPlayers) : renderColumn("Men's Ladder", menPlayers)}
+                {renderBoth()}
                 {unknownGenderPlayers.length > 0 &&
                   (groupByLeague ? renderGrouped("Gender not set", unknownGenderPlayers) : renderColumn("Gender not set", unknownGenderPlayers))}
                 {renderUnranked()}
@@ -1080,8 +1104,7 @@ export default function Ladder() {
         </div>
       ) : (
         <div className="px-4 mt-3 mb-4 grid grid-cols-1 gap-4">
-          {groupByLeague ? renderGrouped("Ladies' Ladder", ladiesPlayers) : renderColumn("Ladies' Ladder", ladiesPlayers)}
-          {groupByLeague ? renderGrouped("Men's Ladder", menPlayers) : renderColumn("Men's Ladder", menPlayers)}
+          {renderBoth()}
           {unknownGenderPlayers.length > 0 &&
             (groupByLeague ? renderGrouped("Gender not set", unknownGenderPlayers) : renderColumn("Gender not set", unknownGenderPlayers))}
           {renderUnranked()}

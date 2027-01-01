@@ -2537,6 +2537,25 @@ body:has(.club-entry-own) .site-footer :is(div, span, a) { color: rgb(255 255 25
 .member-page .member-lines .member-ladder-row p { overflow: visible; font-size: 1.06rem; white-space: normal; }
 .member-page .member-lines .member-ladder-row.is-me { margin: 0 -10px; padding-right: 10px; padding-left: 10px; background: hsl(var(--primary) / .1); }
 .member-page .member-lines .member-ladder-row[class*="ring-1"] { box-shadow: none; }
+
+/* The pyramid ladder: a step per row, three names next to each other on a phone. */
+.ladder-pyramid { display: grid; justify-items: center; gap: 8px; margin-top: 10px; }
+.ladder-step { max-width: 100%; padding: 6px 8px 8px; background: hsl(var(--foreground) / .045); border-radius: 14px; }
+.ladder-step.is-open { background: hsl(var(--primary) / .12); }
+.ladder-step h3 { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 8px; margin-bottom: 5px; color: hsl(var(--muted-foreground)); font-size: .88rem; line-height: 1.4; }
+.ladder-step h3 b { display: inline-flex; align-items: center; gap: 4px; color: hsl(var(--primary)); font-weight: 600; }
+.ladder-step > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.ladder-step button { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 108px; min-height: 58px; padding: 5px 4px; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: 10px; font-size: .94rem; font-weight: 500; line-height: 1.25; text-align: center; }
+.ladder-step button > span { max-width: 100%; hyphens: auto; overflow-wrap: anywhere; }
+.ladder-step button small { display: inline-flex; align-items: center; gap: 4px; color: hsl(var(--muted-foreground)); font-size: .85rem; font-variant-numeric: tabular-nums; }
+.ladder-step svg { width: 13px; height: 13px; }
+.ladder-step button.is-open { border-color: hsl(var(--primary)); }
+.ladder-step button.is-open small { color: hsl(var(--primary)); }
+.ladder-step button.is-me, .ladder-step button.is-me * { color: hsl(var(--primary-foreground)); }
+.ladder-step button.is-me { background: hsl(var(--primary)); border-color: hsl(var(--primary)); }
+@media (hover: hover) { .ladder-step button:not(.is-me):hover { border-color: hsl(var(--primary)); } }
+@media (max-width: 380px) { .ladder-step button { width: 96px; } }
+@media (min-width: 768px) { .ladder-step button { width: 122px; } }
 .member-figures { display: flex; flex-wrap: wrap; gap: 18px clamp(8px, 4vw - 5px, 24px); margin: 0; }
 .member-page .recharts-default-tooltip { color: hsl(var(--popover-foreground)); background: hsl(var(--popover)) !important; border-color: hsl(var(--border)) !important; border-radius: 8px; }
 .member-page .recharts-cartesian-axis-tick text { fill: hsl(var(--muted-foreground)); font-size: 13px; }

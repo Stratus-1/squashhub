@@ -21,9 +21,10 @@ const sent = (at: string) => {
 };
 
 /** The club's message that asks the same as this question. */
-const asksTheSame = (message: NotificationRow, { memberId, event, league, tournament }: MemberInvite) => {
+const asksTheSame = (message: NotificationRow, { memberId, event, league, tournament, lights }: MemberInvite) => {
   if (message.club_member_id !== memberId) return false;
   const about = message.data || {};
+  if (lights) return about.booking_id === lights.booking_id && !!message.url?.startsWith("/share-lights/");
   if (league) return message.type === "league_availability" && about.week_start_date === league.from;
   if (event) return isEventInviteNotification(message) && about.event_id === event.event_id && (!about.instance_id || about.instance_id === event.instance_id);
   return message.type === "tournament_invite" && !!tournament && (about.registration_id === tournament.id || about.champ_id === tournament.champ_id);
@@ -45,8 +46,9 @@ export function MemberNotifications(props: Props) {
 function Panel({ trigger, open, setOpen, list, unread, onMessage, onRemove, onReadAll, all, answer, later }: Props & Questions) {
   const navigate = useNavigate();
   const questions = useQuestionRows(async (invite, yes) => {
-    await answer(invite, yes);
-    if (invite.tournament && yes) setOpen(false); // its entry page opens
+    const saved = await answer(invite, yes);
+    if (saved === false || (invite.tournament && yes)) setOpen(false); // its own page opens
+    return saved;
   });
   // One that was answered elsewhere, or may no longer be asked, goes away.
   const rows = questions.rows.filter((row) => row.id in questions.said || all.some((invite) => invite.id === row.id));

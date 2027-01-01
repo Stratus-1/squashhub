@@ -93,6 +93,7 @@ const BetaTournamentOperate = lazy(() => import("./pages/BetaTournamentOperate")
 const ClubLanding = lazy(() => import("./pages/ClubLanding"));
 const ClubAuth = lazy(() => import("./pages/ClubAuth"));
 const BookingResponse = lazy(() => import("./pages/BookingResponse"));
+const ShareLights = lazy(() => import("./pages/ShareLights"));
 const TournamentInvite = lazy(() => import("./pages/TournamentInvite"));
 const TournamentGroupAction = lazy(() => import("./pages/TournamentGroupAction"));
 const TournamentJoin = lazy(() => import("./pages/TournamentJoin"));
@@ -531,7 +532,7 @@ function AppRoutes() {
 
   const showFooter = (() => {
     const p = routeLocation.pathname || "/";
-    if (p === "/booking-response") return false;
+    if (p === "/booking-response" || p.startsWith("/share-lights/")) return false;
     if (p.startsWith("/match-tracker/")) return false;
     if (p.startsWith("/courts-display/")) return false;
     if (isMobileCheckout) return false;
@@ -697,6 +698,7 @@ function AppRoutes() {
           <Route path="events/:id" element={<AdminEventEditor />} />
         </Route>
         <Route path="/booking-response" element={<BookingResponse />} />
+        <Route path="/share-lights/:token" element={<ShareLights />} />
         {/* Public, recipient-specific tournament invitation link (email / in-app / WhatsApp) */}
         <Route path="/i/test/:champId" element={<TournamentInvite />} />
         <Route path="/i/:token" element={<TournamentInvite />} />

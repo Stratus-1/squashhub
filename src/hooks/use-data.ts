@@ -330,6 +330,7 @@ export function useCreateBooking() {
       externalId,
       externalBookerName,
       messageChoices,
+      lightFeeSplit,
     }: {
       bookingId?: string;
       courtId: number;
@@ -348,6 +349,8 @@ export function useCreateBooking() {
       externalId?: string | null;
       externalBookerName?: string | null;
       messageChoices?: { confirmation: string[]; reminder: string[] };
+      /** Known while the booking is saved, so the other player gets one message, with the question in it. */
+      lightFeeSplit?: "booker" | "shared";
     }) => {
       if (!user) throw new Error("Must be logged in");
 
@@ -383,6 +386,7 @@ export function useCreateBooking() {
             .update({
               start_time: newStart,
               end_time: newEnd,
+              ...(lightFeeSplit ? { light_fee_split: lightFeeSplit } : {}), // "I'll pay" also counts when it makes a shared game longer
             } as any)
             .eq("id", existingMerge.id)
             .select()
@@ -412,6 +416,7 @@ export function useCreateBooking() {
           external_id: externalId ?? null,
           external_booker_name: externalBookerName ?? null,
           ...(messageChoices ? { message_choices: messageChoices } : {}),
+          ...(lightFeeSplit ? { light_fee_split: lightFeeSplit } : {}),
           ...(bookedByMemberId ? { booked_by_member_id: bookedByMemberId } : {}),
         } as any, { onConflict: "id" })
         .select()

@@ -1045,6 +1045,9 @@ body:has(.admin-contrast) [role="dialog"] {
   font-weight: 600;
   text-decoration: none;
 }
+.member-pilot-small-button.is-main { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); }
+/* Two on a row on a phone: with an odd number, the main one gets a row of its own. */
+@media (max-width: 559px) { .member-pilot-small-button.is-main:nth-last-child(odd) { grid-column: 1/-1; } }
 /* You're playing in: a name, the next games, and two buttons for each tournament or league. */
 .member-pilot-playing { margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
 .member-pilot-playing li { padding: 12px 0 16px; border-bottom: 1px solid hsl(var(--member-pilot-rule)); }
@@ -2014,6 +2017,8 @@ html:has(.member-pilot-home, .member-pilot-bookings, .member-page-title, .club-e
   border-radius: 8px;
   line-height: 1.25;
 }
+/* Room between the last notice and the day under it. A small phone needs that room for the courts. */
+@media (min-height: 700px) { .member-pilot-stage-inner:has(.member-pilot-nudge) > .member-pilot-when { padding-top: 10px; } }
 .member-pilot-nudge.is-problem { box-shadow: inset 4px 0 0 hsl(var(--destructive)); }
 .member-pilot-nudge > :first-child { flex: 1; min-width: 0; min-height: 42px; margin: 0; padding: 0; color: inherit; background: none; border: 0; text-align: left; text-decoration: none; }
 .member-pilot-nudge > :first-child > :is(strong,span) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

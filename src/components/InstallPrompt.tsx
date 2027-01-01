@@ -39,6 +39,7 @@ const BLOCKED_PATH_PREFIXES = [
   "/onboarding",
   "/league-signup",
   "/booking-response",
+  "/share-lights",
   "/marker",
   "/bells-marker",
   "/match-marker",

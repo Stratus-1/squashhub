@@ -6,12 +6,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { useEventReply } from "@/hooks/use-event-invitations";
 import { useLeagueStatus } from "@/components/LeagueStatusLine";
 import { useTournamentInvites } from "@/hooks/use-tournament-invites";
+import { useAnswerLightShare, useLightShares } from "@/hooks/use-light-share";
+import { useClubCurrency } from "@/hooks/use-currency";
 import { useMemberContext } from "@/contexts/MemberContext";
 import { useAppOpening } from "@/lib/app-opening";
 import { notSaved } from "@/lib/friendly-error";
 import { fromExt, rpcExt } from "@/lib/supabase-ext";
 import type { useLeagueWeekAvailability } from "@/hooks/use-league-week-availability";
-import { annualLeagueInvite, eventInvite, leagueInvite, tournamentEntryPath, tournamentInvite, type MemberInvite } from "@/lib/member-invites";
+import { annualLeagueInvite, eventInvite, leagueInvite, lightShareInvite, tournamentEntryPath, tournamentInvite, type MemberInvite } from "@/lib/member-invites";
 import type { HomeInvitation, MemberAgendaItem } from "@/lib/member-pilot";
 
 /** Closed without an answer, and in which opening of the app. Only an answer ends the question, so this is not saved. */
@@ -37,7 +39,7 @@ export const askFromMessage = (message: { type?: string | null; club_member_id?:
 };
 
 /** What one person still has to answer. Answers go through the same server functions as the event, tournament and league pages. */
-export function useMemberInvites({ clubId, memberId, who, events, tournaments, league, games = [], annualLeague = false }: {
+export function useMemberInvites({ clubId, memberId, who, events, tournaments, league, games = [], annualLeague = false, lights = false }: {
   clubId: string; memberId: string | null; /** Their name, to show whose question it is. */ who?: string;
   /** Empty when this member may not answer. */
   events: HomeInvitation[]; tournaments: boolean;
@@ -47,6 +49,8 @@ export function useMemberInvites({ clubId, memberId, who, events, tournaments, l
   games?: MemberAgendaItem[];
   /** The once-a-year interest question. False while an administrator is looking on. */
   annualLeague?: boolean;
+  /** Whether to share the lights of a game someone booked with them. */
+  lights?: boolean;
 }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -71,6 +75,9 @@ export function useMemberInvites({ clubId, memberId, who, events, tournaments, l
   });
   const { data: entries = [] } = useTournamentInvites(tournaments && memberId ? [memberId] : []);
   const annual = useLeagueStatus(annualLeague ? memberId : null);
+  const { format: money } = useClubCurrency();
+  const shares = useLightShares(lights ? memberId : null);
+  const answerLights = useAnswerLightShare();
 
   const invites = [
     // First: the captain needs it soonest.
@@ -78,10 +85,22 @@ export function useMemberInvites({ clubId, memberId, who, events, tournaments, l
     ...(annual.data ? [annualLeagueInvite(annual.data)] : []),
     ...(repeating ? events.map((event) => eventInvite(event, repeating.includes(event.event_id), clubId)) : []),
     ...entries.map((entry) => tournamentInvite(entry)),
+    ...(shares?.asks || []).map((ask) => lightShareInvite(ask, money)),
   ].filter((invite): invite is MemberInvite => !!invite).map((invite) => ({ ...invite, id: idOf(memberId, invite.id), memberId: memberId ?? undefined, who }));
 
   /** Resolves once the answer is saved; `later` then keeps it closed while the list reloads. Entering a tournament happens on its own page: categories, partner and fee. */
-  const answer = async (invite: MemberInvite, yes: boolean) => {
+  const answer = async (invite: MemberInvite, yes: boolean): Promise<void | false> => {
+    if (invite.lights?.short && yes) { // topping up comes first
+      later([invite]);
+      if (memberId) switchMember(memberId);
+      navigate("/my-account");
+      return false;
+    }
+    if (invite.lights) {
+      await answerLights.mutateAsync({ bookingId: invite.lights.booking_id, game: invite.lights.game, yes, always: invite.always });
+      later([invite]);
+      return;
+    }
     if (invite.annualLeague) {
       const { error } = await rpcExt("set_league_interest", { _club_member_id: memberId!, _interested: yes });
       if (error) {

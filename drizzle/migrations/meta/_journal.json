@@ -5874,6 +5874,27 @@
       "when": 1798668998793,
       "tag": "0838_structure_swiss_rounds_atomic",
       "breakpoints": true
+    },
+    {
+      "idx": 839,
+      "version": "7",
+      "when": 1798705128565,
+      "tag": "0839_mobile_player_context_booking_window_theme",
+      "breakpoints": true
+    },
+    {
+      "idx": 840,
+      "version": "7",
+      "when": 1798737634111,
+      "tag": "0840_club_subscription_baseline_frequency",
+      "breakpoints": true
+    },
+    {
+      "idx": 841,
+      "version": "7",
+      "when": 1798823542643,
+      "tag": "0841_partner_agrees_to_share_lights",
+      "breakpoints": true
     }
   ]
 }

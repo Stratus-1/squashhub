@@ -257,7 +257,7 @@ function BookingPanel({ displayToken, session, picked, manageTime, targetDate, o
       title: `Book ${courtName} on ${dayLabel(bookDate)} at ${time}${who}?`,
       body: [
         isSlotInProgress(bookDate, time, slotMinutes) ? startedSlotExplanation : "",
-        sharing ? "The booking is in your name. Each player pays half the light fees at their own membership rate." : isSlotInProgress(bookDate, time, slotMinutes) ? "The booking is in your name. You pay the pro-rata light fee at your membership rate." : "The booking is in your name. You pay the full light fee at your membership rate.",
+        sharing ? "The booking is in your name. You pay the full light fee until your partner agrees to share it; then each player pays half at their own membership rate." : isSlotInProgress(bookDate, time, slotMinutes) ? "The booking is in your name. You pay the pro-rata light fee at your membership rate." : "The booking is in your name. You pay the full light fee at your membership rate.",
         day.data?.account?.freeLights ? "Your free court-light allowance still applies." : "",
         day.data?.account?.graceAvailable ? CREDIT_GRACE_MESSAGE : "",
       ].filter(Boolean).join(" "),
@@ -426,7 +426,7 @@ function BookingPanel({ displayToken, session, picked, manageTime, targetDate, o
               <Checkbox id="court-qr-share-fees" checked={!!partner && shareLightFees} disabled={!partner || busy} onCheckedChange={(checked) => setShareLightFees(checked === true)} />
               <Label htmlFor="court-qr-share-fees">Share light fees</Label>
             </div>
-            <p className="text-xs text-muted-foreground">{partner && shareLightFees ? "Each player pays half at their own membership rate." : partner ? "I’ll pay the full light fee (not sharing)." : "I’ll pay. Select a member partner to share light fees."}</p>
+            <p className="text-xs text-muted-foreground">{partner && shareLightFees ? "We ask your partner. Once they say yes, each player pays half at their own membership rate. Until then you pay the full light fee." : partner ? "I’ll pay the full light fee (not sharing)." : "I’ll pay. Select a member partner to share light fees."}</p>
           </div>
         </div>
         {!quickBooking && messageOptions.data && <BookingMessageChoices options={messageOptions.data} value={messageChoices} onChange={setMessageChoices} players={partner ? 2 : 1} disabled={busy} />}

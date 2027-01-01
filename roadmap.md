@@ -962,3 +962,5 @@
 - [x] Finance bulk reconciliation (Willem, 30 Dec 2026): Select all on both Not reconciled and Reconciled now opens a full review and requires confirmation before reconciling or unreconciling the visible batch. Six focused tests, build and signed-in desktop/phone checks with mocked writes pass; live records untouched, preview only.
 
 - [x] Structure Swiss round counts reach Progression & Log on explicit save, including re-saving an already changed count; atomic three-mirror update with stale/permission/game guards. Focused and isolated tests and mocked-write CSIR phone/desktop checks passed; no live records changed, frontend unpublished.
+
+- [x] CSIR trial ends 31 Dec 2026 (Willem, 31 Dec 2026): first subscription invoice now dated 1 January 2027 instead of 1 February. Dry run for 2027-01-01 confirms CSIR combined R616.95, due 7 January. New membership applications stay open through an owner-authorised registration opening.

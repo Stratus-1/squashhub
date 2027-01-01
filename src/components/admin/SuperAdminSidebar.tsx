@@ -46,7 +46,7 @@ export function SuperAdminSidebar() {
   };
 
   return (
-    <Sidebar collapsible="icon" className="border-r border-white/10 bg-transparent">
+    <Sidebar collapsible="icon" className="border-r border-white/10 bg-transparent max-md:!bg-[hsl(223_65%_11%)]">
       <SidebarContent className="bg-transparent">
         <SidebarGroup>
           <SidebarGroupLabel className="text-xs uppercase tracking-wider text-white/50">
@@ -56,7 +56,7 @@ export function SuperAdminSidebar() {
             <SidebarMenu>
               {navItems.map((item) => (
                 <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton asChild isActive={isActive(item.url)} className="data-[active=true]:bg-transparent">
+                  <SidebarMenuButton asChild isActive={isActive(item.url)} className="data-[active=true]:bg-transparent data-[active=true]:text-white">
                     <NavLink
                       to={item.url}
                       end={item.url === "/admin"}

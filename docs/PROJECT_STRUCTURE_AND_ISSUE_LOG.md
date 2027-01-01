@@ -1,3 +1,22 @@
+## 2026-12-31 — Chairman SLA acceptance no longer fails on the subscription baseline
+
+- CSIR chairman Grant Maitland Williams's agreement was already saved, but the follow-up subscription-baseline step failed because it also changed the separately managed billing-frequency field. The chairman financial-view-only guard correctly refused that extra change, and the screen showed a generic failure after the agreement had committed.
+- `drizzle/migrations/0840_club_subscription_baseline_frequency.sql` keeps the existing `set_club_subscription_baseline` signature, permission checks, baseline history, audit rows and variance-flag handling, but no longer changes `clubs.sla_billing_option`. Billing frequency remains controlled only by its own Billing frequency control.
+- CSIR's missing baseline was completed under the chairman's own permission check: 106 billable members, R580.00 monthly, ZAR, attributed to Grant. The agreement and all three audit entries were verified; no invoice, member account or payment record changed.
+- New disposable-PostgreSQL regression `src/test/club-participation-baseline-db.test.ts` proves the chairman can save the baseline while the separately managed billing-frequency field remains unchanged. Related billing-frequency and registration-opening tests also pass.
+
+## 2026-12-31 — Super Admin phone menu contrast and January billing preview
+
+- The shared mobile Sidebar now applies the caller's classes to its phone sheet. Super Admin gives that sheet its existing dark navy background on phone widths and forces the active item's text white; all other menu labels retain their existing white styling. Desktop appearance, routes, permissions and sign-out behaviour are unchanged.
+- Signed-in 390×844 browser check: every menu item is readable, the active Rankings item is white, and Subscriptions opens successfully. Build OK. No live records changed; not published in this turn.
+- Read-only `run-subscription-billing` preview for 1 January 2027 (the configured issue day): six invoices totalling R2,328.90 are currently due to be generated/emailed — Highveld R126.00, Gordons Bay R250.35, Nelspruit R31.05 (messaging only), Uitsig R1,301.85, CSIR R616.95 (dated 1 February), and St John's R2.70 (messaging only). Riverside, Durbanville and Meyerton have no January invoice in this run. The preview created and emailed nothing; final amounts remain subject to member counts and messaging usage at the real run.
+
+## 2026-12-31 — Android Player club context booking window and theme
+
+- Coordinated Firebase contract correction: the existing `public.mobile_player_club_context(text,uuid,uuid)` now includes `booking_days_ahead` and `theme` in its `club` JSON response, using the club row after the existing `_club_booking_rules` projection.
+- Migration `drizzle/migrations/0839_mobile_player_context_booking_window_theme.sql` was built from the live function definition and adds only those two response keys. The function signature, security-definer behaviour, secret/member/club checks, grants, all other response keys and business rules are unchanged. No table, club/member data, frontend/PWA or hosting change.
+- Live validation confirmed the exact three-argument signature, security-definer behaviour, secret check, booking-rules projection and both new keys. The function was not invoked with a mobile credential; no publish was performed.
+
 ## 2026-12-29 — PR #57 clearer note about the club's icon
 
 - PR #57 (`ui/logo-words`, 2 files, words only, no database change): the amber note in Club Admin → Club → Identity, shown while editing a logo that is too small or too long to be an icon, now says the logo can be used in the app, that only the phone and browser-tab icon will be SquashHub's, that the icon is made from the logo, and that a picture of `SMALLEST_LOGO` pixels or more is enough (512 is a tip). Which logos can be an icon is unchanged.
@@ -7957,3 +7976,10 @@ Merges into riverside-ui: #77 294ade7f9e70, #78 aa4d8ebbd32a, #79 39359296fc1a, 
 - Every other club with a usable logo (dsc, gb, hsc, nsc, riverside, uit, stjohns) already had its icon files live; old icons on a phone there are the phone's installed copy, not the site.
 - Rule: a club logo change only reaches the app icon with the next publish. Check the live manifest, not the preview, before saying an icon is live.
 - Follow-up: `squashhub.co.za` and the club addresses (`csi.squashhub.co.za`) are rebuilt by the GitHub push to `main` (`deploy-firebase-hosting.yml`), not by Lovable Publish, which only rebuilds `squashhub.lovable.app`. A new club logo therefore needs a push to `main` before the installed app icon can change; verify on the club address. The logo download now retries three times before the SquashHub icon is kept.
+
+### 31 Dec 2026 — CSIR trial ended early so its first subscription invoice is 1 January
+- Willem asked for CSIR's trial to end today, so the first subscription invoice is dated 1 January 2027 instead of 1 February 2027.
+- Change: `club_subscriptions.trial_ends_at` for CSIR moved from 2027-01-31 to 2026-12-31. Billing starts the day after the trial ends, so the renewal period is now 1 Jan – 1 Feb 2027.
+- Verified with a read-only dry run for 2027-01-01: CSIR combined invoice, issue date 2027-01-01, due 2027-01-07, period 2027-01-01 → 2027-02-01, total R616.95. No invoice was created or emailed by the check.
+- Side effect and owner decision: ending the trial also removed the only reason `club_accepts_membership_applications` allowed new applications at CSIR, because its SLA is unsigned. Willem chose to keep applications open, so an owner-authorised row was added to `club_registration_openings` for CSIR. That table is registration-only: it does not sign the SLA, activate a subscription or change billing. Verified the function returns true again. Durbanville stays at 31 January 2027.
+- No member accounts, invoices or other clubs were changed.

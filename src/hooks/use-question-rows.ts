@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import type { MemberInvite } from "@/lib/member-invites";
 
 /** The questions on screen and what was answered. An answered one stays, to say what you answered. */
-export function useQuestionRows(/** Rejects when the answer was not saved: the question then stays. */ onAnswer: (invite: MemberInvite, yes: boolean) => Promise<void>) {
+export function useQuestionRows(/** Rejects when the answer was not saved, and gives false when a page opens to answer there: the question then stays. */ onAnswer: (invite: MemberInvite, yes: boolean) => Promise<void | false>) {
   const [rows, setRows] = useState<MemberInvite[]>([]);
   const [said, setSaid] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
@@ -19,8 +19,7 @@ export function useQuestionRows(/** Rejects when the answer was not saved: the q
     answer: async (invite: MemberInvite, yes: boolean) => {
       setBusy(true);
       try {
-        await onAnswer(invite, yes);
-        setSaid((all) => ({ ...all, [invite.id]: yes }));
+        if (await onAnswer(invite, yes) !== false) setSaid((all) => ({ ...all, [invite.id]: yes }));
       } catch { /* the message is already on screen, and the question stays */ } finally { setBusy(false); }
     },
   };

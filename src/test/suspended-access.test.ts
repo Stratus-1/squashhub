@@ -3,7 +3,7 @@ import { isAllowedWhileSuspended } from "@/lib/suspended-access";
 
 describe("suspended member access", () => {
   it("keeps the account and paying it available", () => {
-    for (const p of ["/my-account", "/my-account/", "/pay/stitch", "/pay/return", "/pay-invoice", "/mobile-checkout"]) {
+    for (const p of ["/my-account", "/my-account/", "/pay/stitch", "/pay/return", "/pay-invoice", "/share-lights/abc", "/mobile-checkout"]) {
       expect(isAllowedWhileSuspended(p)).toBe(true);
     }
   });

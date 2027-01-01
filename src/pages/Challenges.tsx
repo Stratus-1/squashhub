@@ -1,3 +1,5 @@
+import { cn } from "@/lib/utils";
+import { useMemberFrame } from "@/lib/member-frame";
 import { useMemo, useState } from "react";
 import { format, parseISO, differenceInHours } from "date-fns";
 import { toast } from "sonner";
@@ -7,15 +9,14 @@ import {
   ArrowRightLeft, Ban, BarChart3
 } from "lucide-react";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "@/components/PageHeader";
+import { ChallengeResultLine, ChallengeResultWindow, type ChallengeMatch } from "@/components/ChallengeResult";
 import { BackToDashboard } from "@/components/BackToDashboard";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Dialog, DialogContent, DialogFooter, DialogHeader,
   DialogTitle, DialogDescription
@@ -30,7 +31,10 @@ import {
 } from "@/hooks/use-data";
 import { supabase } from "@/integrations/supabase/client";
 import { fromExt } from "@/lib/supabase-ext";
-import { isCourtAvailable } from "@/lib/court-availability";
+import { ChallengeWhen, useChallengeTimes } from "@/components/ChallengeWhen";
+import { courtAt } from "@/lib/challenge-times";
+import { southernAfricaMinutes, southernAfricaToday } from "@/lib/member-pilot";
+import { toMin } from "@/lib/peak-hours";
 
 function initials(name: string) {
   return name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
@@ -43,9 +47,10 @@ const statusConfig: Record<string, { color: string; icon: any; label: string }> 
   completed: { color: "bg-muted text-muted-foreground", icon: Trophy, label: "Completed" },
 };
 
-/** Can this challenge still be cancelled? (up to 1 hour before) */
+/** Can this challenge still be cancelled? Before it is accepted always: no court is booked yet. After that up to 1 hour before. */
 function canCancel(c: ChallengeWithProfiles): boolean {
-  if (c.status !== "pending" && c.status !== "accepted") return false;
+  if (c.status === "pending") return true;
+  if (c.status !== "accepted") return false;
   const matchDate = (c as any).counter_date || c.proposed_date;
   const matchTime = (c as any).counter_time || (c as any).proposed_time;
   if (!matchDate || !matchTime) return true; // no date set yet, can always cancel
@@ -70,14 +75,14 @@ function needsResult(c: ChallengeWithProfiles): boolean {
 }
 
 // ---------- Opponent Stats Panel ----------
-function OpponentStatsPanel({ memberId, myMemberId }: { memberId?: string; myMemberId?: string; }) {
+function OpponentStatsPanel({ memberId, userId, myMemberId }: { memberId?: string; userId?: string | null; myMemberId?: string; }) {
   const { data: stats, isLoading } = useSquashTotals(null, { memberId });
   const { data: h2h } = useHeadToHead(null, 20, { memberId: myMemberId });
 
   const h2hRecord = useMemo(() => {
-    if (!h2h || !memberId) return null;
-    return h2h.find((r) => r.opponent_id === memberId) || null;
-  }, [h2h, memberId]);
+    if (!h2h || !userId) return null;
+    return h2h.find((r) => r.opponent_id === userId) || null; // these rows go by login, not by member
+  }, [h2h, userId]);
 
   if (isLoading) return <div className="text-xs text-muted-foreground py-2">Loading stats…</div>;
   if (!stats) return null;
@@ -117,14 +122,16 @@ function OpponentStatsPanel({ memberId, myMemberId }: { memberId?: string; myMem
 }
 
 export default function Challenges() {
+  const memberPage = useMemberFrame();
   const navigate = useNavigate();
   const { user } = useAuth();
   const { activeMember } = useMemberContext();
   const myMemberId = activeMember?.id || null;
   const { data: challenges, isLoading } = useChallenges(undefined, { memberId: myMemberId });
   const updateChallenge = useUpdateChallengeStatus();
+  const queryClient = useQueryClient();
+  const refresh = () => { for (const key of ["challenges", "bookings", "my-bookings"]) queryClient.invalidateQueries({ queryKey: [key] }); };
   const { data: clubData } = useMyClub();
-  const clubId = clubData?.club?.id;
 
   // Fetch match results linked to completed challenges
   const completedChallengeIds = useMemo(
@@ -132,45 +139,41 @@ export default function Challenges() {
     [challenges]
   );
 
-  const [challengeMatches, setChallengeMatches] = useState<Record<string, { score: string | null; winner_id: string | null; winner_member_id: string | null; confirmed: boolean }>>({});
+  const [challengeMatches, setChallengeMatches] = useState<Record<string, ChallengeMatch>>({});
+  const [resultOf, setResultOf] = useState<ChallengeWithProfiles | null>(null);
   useMemo(() => {
     if (completedChallengeIds.length === 0) return;
     supabase
       .from("matches")
-      .select("challenge_id, score, winner_id, winner_member_id, confirmed")
+      .select("challenge_id, score, game_scores, match_date, player_a, player_a_member_id, winner_id, winner_member_id, confirmed")
       .in("challenge_id", completedChallengeIds)
       .then(({ data }) => {
         if (!data) return;
         const map: typeof challengeMatches = {};
         for (const m of data) {
-          if (m.challenge_id) map[m.challenge_id] = { score: m.score, winner_id: m.winner_id, winner_member_id: m.winner_member_id, confirmed: m.confirmed };
+          if (m.challenge_id) map[m.challenge_id] = m;
         }
         setChallengeMatches(map);
       });
   }, [completedChallengeIds.join(",")]);
 
-  // Courts for counter-proposals
-  const [courts, setCourts] = useState<{ id: number; name: string }[]>([]);
-  useMemo(() => {
-    if (!clubId) return;
-    supabase.from("courts").select("id, name").eq("club_id", clubId).eq("is_external", false).then(({ data }) => {
-      setCourts(data || []);
-    });
-  }, [clubId]);
-
   // Counter-propose dialog
   const [counterDialog, setCounterDialog] = useState<{
     open: boolean;
     challenge: ChallengeWithProfiles | null;
+    /** Why the time that was asked for can't be played. */
+    why?: string;
   }>({ open: false, challenge: null });
+  const [accepting, setAccepting] = useState(false);
   const [counterDate, setCounterDate] = useState("");
   const [counterTime, setCounterTime] = useState("18:00");
-  const [counterCourtId, setCounterCourtId] = useState("");
+  const when = useChallengeTimes({ club: clubData?.club, date: counterDate, wanted: counterTime, players: [counterDialog.challenge?.challenger_member_id, counterDialog.challenge?.opponent_member_id] });
 
   // Stats dialog
   const [statsDialog, setStatsDialog] = useState<{
     open: boolean;
     opponentMemberId: string;
+    opponentId?: string | null;
     opponentName: string;
   }>({ open: false, opponentMemberId: "", opponentName: "" });
 
@@ -192,38 +195,65 @@ export default function Challenges() {
     };
   }, [challenges, user, myMemberId]);
 
-  const handleAccept = async (c: ChallengeWithProfiles) => {
+  // The time on the table: the one suggested last, else the one first asked for.
+  const planned = (c: any) => ({ date: (c.counter_date || c.proposed_date) as string | null, time: ((c.counter_time || c.proposed_time) as string | null)?.slice(0, 5) });
+  const isOver = (c: ChallengeWithProfiles) => {
+    const { date, time } = planned(c), today = southernAfricaToday();
+    return !!date && (date < today || (date === today && !!time && toMin(time) <= southernAfricaMinutes()));
+  };
+  const chooseTime = (c: ChallengeWithProfiles, why?: string) => {
+    const { date, time } = planned(c);
+    setCounterDate((isOver(c) ? southernAfricaToday() : date) || "");
+    setCounterTime(time || "18:00");
+    setCounterDialog({ open: true, challenge: c, why });
+  };
+  const tell = async (userId: string | null, title: string, message: string) => {
+    if (!userId) return;
+    try { await fromExt("notifications").insert({ user_id: userId, title, message, type: "challenge", url: "/challenges" }); } catch { /* non-critical */ }
+  };
+
+  /** Saves only while the challenge is as it was shown: the other player may have answered or changed it meanwhile. */
+  const save = async (c: any, patch: Record<string, any>) => {
+    const { data, error } = await fromExt("challenges").update(patch).eq("id", c.id).eq("status", "pending").eq("updated_at", c.updated_at).select("*").maybeSingle();
+    if (error) throw error;
+    if (!data) {
+      setCounterDialog({ open: false, challenge: null });
+      refresh();
+      throw new Error("This challenge has just changed. Look at it again.");
+    }
+    return data;
+  };
+
+  /** Yes to the time on the table. Nothing kept the court meanwhile: if it is gone another free one will do, and without one a new time is chosen. */
+  const handleAccept = async (c: any) => {
+    const { date, time } = planned(c), answersCounter = challengedByMe(c) && !!c.counter_date;
+    setAccepting(true);
     try {
-      // Check court availability before accepting
-      const matchDate = c.proposed_date;
-      const matchTime = (c as any).proposed_time;
-      const courtId = (c as any).court_id;
-      if (matchDate && matchTime && courtId) {
-        const { available, conflictMessage } = await isCourtAvailable(courtId, matchDate, matchTime);
-        if (!available) {
-          toast.error(conflictMessage || "Court is not available at this time. Ask the challenger to choose a different slot.");
-          return;
-        }
+      let court: { id: number; name: string } | undefined, saved = c;
+      if (isOver(c)) return chooseTime(c, "This time is over.");
+      if (date && time && c.court_id) {
+        const [courts, bookings] = await Promise.all([
+          supabase.from("courts").select("id, name").eq("club_id", c.club_id).eq("is_external", false).order("blocked_pair_under_age", { nullsFirst: true }).order("id"), // a court not every pair may use comes last
+          supabase.from("bookings").select("court_id, start_time, end_time, club_member_id, opponent_member_id").eq("club_id", c.club_id).eq("date", date).eq("status", "active"),
+        ]);
+        if (courts.error || bookings.error) throw courts.error || bookings.error;
+        const { courtId, no } = courtAt(courts.data, bookings.data, [c.challenger_member_id, c.opponent_member_id], time, c.court_id);
+        if (no) return chooseTime(c, no);
+        court = courts.data.find(({ id }) => id === courtId);
+        // Accepting books the court that is saved, so another court is saved first.
+        if (courtId && courtId !== c.court_id) saved = await save(c, { court_id: courtId });
       }
+      await save(saved, { status: "accepted", ...(answersCounter && { proposed_date: c.counter_date, proposed_time: c.counter_time, confirmed_by: user!.id }) });
 
-      await updateChallenge.mutateAsync({ challengeId: c.id, status: "accepted" });
-
-      // Notify challenger (only if they have a user_id)
-      if (c.challenger_id) {
-        try {
-          await fromExt("notifications").insert({
-            user_id: c.challenger_id,
-            title: "Challenge Accepted!",
-            message: `${c.opponent_name} has accepted your challenge${matchDate ? ` on ${matchDate}` : ""}.`,
-            type: "challenge",
-            url: "/challenges",
-          });
-        } catch { /* non-critical */ }
-      }
-
-      toast.success(matchDate && matchTime && courtId ? "Challenge accepted! Court booking created." : "Challenge accepted.");
+      const at = date ? `${day(date)}${time ? ` at ${time}` : ""}${court ? `, ${court.name}` : ""}` : "";
+      if (answersCounter) await tell(c.opponent_id, "Counter-Proposal Accepted", `${c.challenger_name} accepted your new time: ${at}.${court ? " Court booked!" : ""}`);
+      else await tell(c.challenger_id, "Challenge Accepted!", `${c.opponent_name} has accepted your challenge${at && ` on ${at}`}.`);
+      toast.success(court ? `Accepted. ${court.name} is booked for ${day(date!)} at ${time}.` : "Challenge accepted.");
     } catch (e: any) {
       toast.error(e?.message || "Failed to accept");
+    } finally {
+      setAccepting(false);
+      refresh();
     }
   };
 
@@ -258,105 +288,48 @@ export default function Challenges() {
     }
   };
 
-  const handleCounterPropose = async () => {
-    if (!counterDialog.challenge || !counterDate || !counterTime) return;
+  const handleNewTime = async () => {
+    const c = counterDialog.challenge as any;
+    if (!c || !when.chosen) return;
+    const { time, courtId } = when.chosen, mine = challengedByMe(c);
     try {
-      const patch: Record<string, any> = {
-        counter_date: counterDate,
-        counter_time: counterTime,
-      };
-      if (counterCourtId) patch.court_id = Number(counterCourtId);
-
-      const { error } = await fromExt("challenges")
-        .update(patch)
-        .eq("id", counterDialog.challenge.id);
-      if (error) throw error;
-
-      // Notify challenger about counter-proposal
-      try {
-        await fromExt("notifications").insert({
-          user_id: counterDialog.challenge.challenger_id,
-          title: "Counter-Proposal Received",
-          message: `${counterDialog.challenge.opponent_name} suggests ${counterDate} at ${counterTime.slice(0, 5)}.`,
-          type: "challenge",
-          url: "/challenges",
-        });
-      } catch { /* non-critical */ }
-
-      toast.success("Counter-proposal sent!");
+      // The challenger asks again with a new time; the other player suggests one. Either way the other one answers.
+      const patch: Record<string, any> = mine ? { proposed_date: counterDate, proposed_time: time, counter_date: null, counter_time: null } : { counter_date: counterDate, counter_time: time };
+      if (courtId) patch.court_id = courtId;
+      await save(c, patch);
+      refresh();
       setCounterDialog({ open: false, challenge: null });
+      await tell(mine ? c.opponent_id : c.challenger_id, mine ? "New time for your challenge" : "Counter-Proposal Received", `${mine ? c.challenger_name : c.opponent_name} suggests ${day(counterDate)} at ${time}.`);
     } catch (e: any) {
       toast.error(e?.message || "Failed to counter-propose");
+      refresh();
     }
   };
 
-  const handleAcceptCounter = async (c: ChallengeWithProfiles) => {
-    try {
-      const finalDate = (c as any).counter_date;
-      const finalTime = (c as any).counter_time;
-      const courtId = (c as any).court_id;
-
-      // Check court availability before accepting counter-proposal
-      if (finalDate && finalTime && courtId) {
-        const { available, conflictMessage } = await isCourtAvailable(courtId, finalDate, finalTime);
-        if (!available) {
-          toast.error(conflictMessage || "Court is not available at the counter-proposed time.");
-          return;
-        }
-      }
-
-      // Accept the challenge with counter terms
-      const { error } = await fromExt("challenges")
-        .update({
-          status: "accepted",
-          proposed_date: finalDate,
-          proposed_time: finalTime,
-          confirmed_by: user!.id,
-        })
-        .eq("id", c.id);
-      if (error) throw error;
-
-      // Notify opponent (only if they have a user_id)
-      if (c.opponent_id) {
-        try {
-          await fromExt("notifications").insert({
-            user_id: c.opponent_id,
-            title: "Counter-Proposal Accepted",
-            message: `Your counter-proposal for ${finalDate} at ${finalTime?.slice(0, 5)} has been accepted.${finalDate && finalTime && courtId ? " Court booked!" : ""}`,
-            type: "challenge",
-            url: "/challenges",
-          });
-        } catch { /* non-critical */ }
-      }
-
-      toast.success(finalDate && finalTime && courtId ? "Counter accepted & court booked!" : "Counter accepted!");
-    } catch (e: any) {
-      toast.error(e?.message || "Failed to accept counter");
-    }
-  };
+  // By member where the challenge has one, else (an old challenge) by login.
+  const challengedByMe = (c: ChallengeWithProfiles) => myMemberId && c.challenger_member_id ? c.challenger_member_id === myMemberId : c.challenger_id === user?.id;
 
   const handleEnterResult = (c: ChallengeWithProfiles) => {
-    const isChallenger = myMemberId
-      ? (c as any).challenger_member_id === myMemberId
-      : c.challenger_id === user?.id;
+    const isChallenger = challengedByMe(c);
     const oppMemberId = isChallenger ? (c as any).opponent_member_id : (c as any).challenger_member_id;
     const oppUserId = isChallenger ? c.opponent_id : c.challenger_id;
     navigate(`/add-result?challengeId=${c.id}${oppUserId ? `&opponentId=${oppUserId}` : ""}${oppMemberId ? `&opponentMemberId=${oppMemberId}` : ""}`);
   };
 
+  const day = (date: string) => memberPage ? format(new Date(`${date}T12:00:00`), "EEE d MMM") : date;
   const renderChallengeCard = (c: ChallengeWithProfiles, type: "incoming" | "outgoing" | "past") => {
-    const isIncoming = type === "incoming";
+    // Somebody else's challenge to me: the other player is the challenger, in the history too.
+    const isIncoming = type === "incoming" || (type === "past" && !challengedByMe(c));
     const opponentName = isIncoming ? c.challenger_name : c.opponent_name;
     const opponentId = isIncoming ? c.challenger_id : c.opponent_id;
     const opponentMemberId = isIncoming ? (c.challenger_member_id || "") : (c.opponent_member_id || "");
     const cfg = statusConfig[c.status] || statusConfig.pending;
     const StatusIcon = cfg.icon;
-    const hasCounter = !!(c as any).counter_date;
+    const hasCounter = c.status === "pending" && !!(c as any).counter_date;
     const showResult = needsResult(c);
     const isCancellable = canCancel(c);
-    const isChallenger = myMemberId
-      ? (c as any).challenger_member_id === myMemberId
-      : c.challenger_id === user?.id;
+    const over = c.status === "pending" && isOver(c);
+    const isChallenger = challengedByMe(c);
 
     // For outgoing with counter: challenger needs to accept or decline counter
     const needsCounterResponse = type === "outgoing" && c.status === "pending" && hasCounter;
@@ -368,25 +341,25 @@ export default function Challenges() {
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
               <p className="text-sm font-medium truncate">{opponentName}</p>
-              <Badge className={`text-[10px] ${cfg.color}`}>
+              <Badge className={cn("text-[10px]", cfg.color, memberPage && c.status === "pending" && "text-foreground")}>
                 <StatusIcon className="w-3 h-3 mr-0.5" />
                 {cfg.label}
               </Badge>
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-[11px] text-muted-foreground">
               {c.proposed_date && (
-                <span className="flex items-center gap-1">
+                <span className={cn("flex items-center gap-1", hasCounter && "line-through")}>
                   <CalendarDays className="w-3 h-3" />
-                  {c.proposed_date} {(c as any).proposed_time && `at ${(c as any).proposed_time?.slice(0, 5)}`}
+                  {day(c.proposed_date)} {(c as any).proposed_time && `at ${(c as any).proposed_time?.slice(0, 5)}`}
                 </span>
               )}
               {hasCounter && (
                 <span className="flex items-center gap-1 text-primary">
                   <ArrowRightLeft className="w-3 h-3" />
-                  Counter: {(c as any).counter_date} at {(c as any).counter_time?.slice(0, 5)}
+                  {type === "incoming" ? "Your new time" : "New time"}: {day((c as any).counter_date)} at {(c as any).counter_time?.slice(0, 5)}
                 </span>
               )}
-              <span>{format(new Date(c.created_at), "d MMM yyyy")}</span>
+              <span>{memberPage && "Asked "}{format(new Date(c.created_at), memberPage && new Date(c.created_at).getFullYear() === new Date().getFullYear() ? "d MMM" : "d MMM yyyy")}</span>
             </div>
           </div>
 
@@ -396,7 +369,8 @@ export default function Challenges() {
               variant="ghost"
               size="sm"
               className="h-7 px-2 text-[10px] shrink-0"
-              onClick={() => setStatsDialog({ open: true, opponentMemberId, opponentName })}
+              aria-label={`Stats of ${opponentName}`}
+              onClick={() => setStatsDialog({ open: true, opponentMemberId, opponentId, opponentName })}
             >
               <BarChart3 className="w-3 h-3" />
             </Button>
@@ -404,20 +378,17 @@ export default function Challenges() {
         </div>
 
         {/* Incoming pending: Accept / Counter / Decline */}
-        {type === "incoming" && c.status === "pending" && !hasCounter && (
+        {over ? <p className="pt-2 text-xs">This time is over. Choose another one, or {type === "incoming" ? "decline" : "withdraw"}.</p>
+          : type === "incoming" && hasCounter && <p className="mt-3 text-[11px] text-muted-foreground">Waiting for {opponentName} to answer your new time.</p>}
+        {type === "incoming" && c.status === "pending" && (
           <div className="mt-3 flex gap-2">
-            <Button size="sm" className="flex-1 h-8 text-xs" disabled={updateChallenge.isPending} onClick={() => handleAccept(c)}>
+            {!hasCounter && !over && <Button size="sm" className="flex-1 h-8 text-xs" disabled={accepting} onClick={() => handleAccept(c)}>
               <Check className="w-3.5 h-3.5 mr-1" /> Accept
+            </Button>}
+            <Button size="sm" variant={over ? "default" : "outline"} className={cn("h-8 text-xs", over && "flex-1")} onClick={() => chooseTime(c)}>
+              <ArrowRightLeft className="w-3.5 h-3.5 mr-1" /> {over ? "Choose another time" : hasCounter ? "Change the time" : "Counter"}
             </Button>
-            <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => {
-              setCounterDate((c as any).proposed_date || "");
-              setCounterTime((c as any).proposed_time?.slice(0, 5) || "18:00");
-              setCounterCourtId(String((c as any).court_id || ""));
-              setCounterDialog({ open: true, challenge: c });
-            }}>
-              <ArrowRightLeft className="w-3.5 h-3.5 mr-1" /> Counter
-            </Button>
-            <Button size="sm" variant="ghost" className="h-8 text-xs text-destructive" disabled={updateChallenge.isPending} onClick={() => handleDecline(c)}>
+            <Button size="sm" variant="ghost" className="h-8 text-xs text-destructive" aria-label="Decline" disabled={updateChallenge.isPending} onClick={() => handleDecline(c)}>
               <X className="w-3.5 h-3.5" />
             </Button>
           </div>
@@ -426,9 +397,11 @@ export default function Challenges() {
         {/* Outgoing with counter-proposal: Challenger accepts or declines counter */}
         {needsCounterResponse && (
           <div className="mt-3 flex gap-2">
-            <Button size="sm" className="flex-1 h-8 text-xs" onClick={() => handleAcceptCounter(c)}>
-              <Check className="w-3.5 h-3.5 mr-1" /> Accept Counter & Book
-            </Button>
+            {over ? <Button size="sm" className="flex-1 h-8 text-xs" onClick={() => chooseTime(c)}>
+              <ArrowRightLeft className="w-3.5 h-3.5 mr-1" /> Choose another time
+            </Button> : <Button size="sm" className="flex-1 h-8 text-xs" disabled={accepting} onClick={() => handleAccept(c)}>
+              <Check className="w-3.5 h-3.5 mr-1" /> Accept new time & book
+            </Button>}
             <Button size="sm" variant="ghost" className="h-8 text-xs text-destructive" onClick={() => handleDecline(c)}>
               Withdraw
             </Button>
@@ -436,8 +409,11 @@ export default function Challenges() {
         )}
 
         {/* Outgoing pending without counter: can withdraw */}
-        {type === "outgoing" && c.status === "pending" && !hasCounter && isCancellable && (
-          <div className="mt-3">
+        {type === "outgoing" && c.status === "pending" && !hasCounter && (
+          <div className="mt-3 flex gap-2">
+            {over && <Button size="sm" className="flex-1 h-8 text-xs" onClick={() => chooseTime(c)}>
+              <ArrowRightLeft className="w-3.5 h-3.5 mr-1" /> Choose another time
+            </Button>}
             <Button size="sm" variant="ghost" className="h-8 text-xs text-destructive" disabled={updateChallenge.isPending} onClick={() => handleDecline(c)}>
               <X className="w-3.5 h-3.5 mr-1" /> Withdraw
             </Button>
@@ -470,32 +446,8 @@ export default function Challenges() {
           </div>
         )}
 
-        {/* Completed: show match result */}
-        {c.status === "completed" && challengeMatches[c.id] && (
-          <div className="mt-3 rounded-lg border bg-muted/30 p-2.5">
-            <div className="flex items-center gap-2">
-              <Trophy className="w-3.5 h-3.5 text-primary" />
-              <span className="text-xs font-medium">
-                {(() => {
-                  const m = challengeMatches[c.id];
-                  const winnerIsChallenger = m.winner_member_id
-                    ? m.winner_member_id === (c as any).challenger_member_id
-                    : m.winner_id === c.challenger_id;
-                  const winnerName = winnerIsChallenger ? c.challenger_name : c.opponent_name;
-                  return `${winnerName} won`;
-                })()}
-              </span>
-              {challengeMatches[c.id].score && (
-                <Badge variant="outline" className="text-[10px] ml-auto">
-                  {challengeMatches[c.id].score}
-                </Badge>
-              )}
-            </div>
-            {!challengeMatches[c.id].confirmed && (
-              <p className="text-[10px] text-muted-foreground mt-1 italic">Awaiting confirmation</p>
-            )}
-          </div>
-        )}
+        {/* Completed: who won, and the games behind a tap */}
+        {c.status === "completed" && challengeMatches[c.id] && <ChallengeResultLine challenge={c} match={challengeMatches[c.id]} onOpen={() => setResultOf(c)} />}
       </Card>
     );
   };
@@ -524,7 +476,7 @@ export default function Challenges() {
               <p className="text-xs font-heading font-bold uppercase tracking-wide text-foreground mb-2">
                 Incoming <Badge variant="secondary" className="ml-1 text-[10px]">{incoming.length}</Badge>
               </p>
-              <div className="space-y-2">
+              <div className="member-lines space-y-2">
                 {incoming.map((c) => renderChallengeCard(c, "incoming"))}
               </div>
             </div>
@@ -535,7 +487,7 @@ export default function Challenges() {
               <p className="text-xs font-heading font-bold uppercase tracking-wide text-foreground mb-2">
                 Outgoing <Badge variant="secondary" className="ml-1 text-[10px]">{outgoing.length}</Badge>
               </p>
-              <div className="space-y-2">
+              <div className="member-lines space-y-2">
                 {outgoing.map((c) => renderChallengeCard(c, "outgoing"))}
               </div>
             </div>
@@ -557,7 +509,7 @@ export default function Challenges() {
               <p className="text-xs font-heading font-bold uppercase tracking-wide text-muted-foreground mb-2">
                 History
               </p>
-              <div className="space-y-2">
+              <div className="member-lines space-y-2">
                 {past.map((c) => renderChallengeCard(c, "past"))}
               </div>
             </div>
@@ -569,42 +521,25 @@ export default function Challenges() {
       <Dialog open={counterDialog.open} onOpenChange={(open) => setCounterDialog((s) => ({ ...s, open }))}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>Propose Alternative</DialogTitle>
+            <DialogTitle>Choose another time</DialogTitle>
             <DialogDescription>
-              Suggest a different date, time, or court. The challenger will need to confirm.
+              {counterDialog.why && <b className="block text-foreground">{counterDialog.why}</b>}
+              {counterDialog.challenge && (challengedByMe(counterDialog.challenge) ? counterDialog.challenge.opponent_name : counterDialog.challenge.challenger_name)} still has to say yes to it.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3">
-            <div>
-              <Label className="text-xs">Date</Label>
-              <Input type="date" value={counterDate} onChange={(e) => setCounterDate(e.target.value)} className="mt-1" />
-            </div>
-            <div>
-              <Label className="text-xs">Time</Label>
-              <Input type="time" step={300} value={counterTime} onChange={(e) => setCounterTime(e.target.value)} className="mt-1" />
-            </div>
-            {courts.length > 0 && (
-              <div>
-                <Label className="text-xs">Court</Label>
-                <Select value={counterCourtId} onValueChange={setCounterCourtId}>
-                  <SelectTrigger className="mt-1"><SelectValue placeholder="Select court" /></SelectTrigger>
-                  <SelectContent>
-                    {courts.map((ct) => (
-                      <SelectItem key={ct.id} value={String(ct.id)}>{ct.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-          </div>
+          <ChallengeWhen when={when} date={counterDate} onDate={setCounterDate} onTime={setCounterTime} />
           <DialogFooter>
             <Button variant="outline" onClick={() => setCounterDialog({ open: false, challenge: null })}>Cancel</Button>
-            <Button onClick={handleCounterPropose} disabled={!counterDate || !counterTime}>
-              Send Counter-Proposal
+            <Button onClick={handleNewTime} disabled={!when.chosen}>
+              Send this time
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {resultOf && challengeMatches[resultOf.id] && (
+        <ChallengeResultWindow challenge={resultOf} match={challengeMatches[resultOf.id]} date={challengeMatches[resultOf.id].match_date ? day(challengeMatches[resultOf.id].match_date!) : undefined} onClose={() => setResultOf(null)} />
+      )}
 
       {/* Opponent stats dialog */}
       <Dialog open={statsDialog.open} onOpenChange={(open) => setStatsDialog((s) => ({ ...s, open }))}>
@@ -613,7 +548,7 @@ export default function Challenges() {
             <DialogTitle>{statsDialog.opponentName} — Stats</DialogTitle>
           </DialogHeader>
           {statsDialog.open && myMemberId && (
-            <OpponentStatsPanel memberId={statsDialog.opponentMemberId} myMemberId={myMemberId} />
+            <OpponentStatsPanel memberId={statsDialog.opponentMemberId} userId={statsDialog.opponentId} myMemberId={myMemberId} />
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setStatsDialog((s) => ({ ...s, open: false }))}>Close</Button>

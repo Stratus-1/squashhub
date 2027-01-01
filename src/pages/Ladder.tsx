@@ -6,8 +6,6 @@ import { LadderPlayerCard, type LadderPlayer, type LeagueChip } from "@/componen
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Loader2, Swords, X, Layers, ArrowUp, ArrowDown, List, Triangle, Star } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -22,7 +20,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fromExt } from "@/lib/supabase-ext";
 import { format, addDays } from "date-fns";
+import { ChallengeWhen, useChallengeTimes } from "@/components/ChallengeWhen";
 import { isCourtAvailable } from "@/lib/court-availability";
+import { CHALLENGE_MINUTES } from "@/lib/challenge-times";
 import { toast } from "sonner";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { BarChart3 } from "lucide-react";
@@ -41,6 +41,7 @@ import { useRankingMovement, rankDelta } from "@/hooks/use-ranking-movement";
 import { RankingLedgerDialog } from "@/components/club-admin/RankingLedgerDialog";
 import { History } from "lucide-react";
 import { clubRatingDisplay } from "@/lib/ladder/club-rating-display";
+import { southernAfricaToday } from "@/lib/member-pilot";
 import { ClubRatingBadge } from "@/components/ladder/ClubRatingBadge";
 
 
@@ -300,10 +301,11 @@ function RankingTabs({
 
 
 // Inline opponent stats for the challenge dialog
-function OpponentStatsInline({ memberId, myMemberId }: { memberId: string; myMemberId: string }) {
+function OpponentStatsInline({ memberId, userId, myMemberId }: { memberId: string; userId?: string | null; myMemberId: string }) {
   const { data: stats, isLoading } = useSquashTotals(null, { memberId });
   const { data: h2h } = useHeadToHead(null, 20, { memberId: myMemberId });
-  const h2hRecord = useMemo(() => h2h?.find((r) => r.opponent_id === memberId) || null, [h2h, memberId]);
+  // These rows go by login, not by member.
+  const h2hRecord = useMemo(() => (userId && h2h?.find((r) => r.opponent_id === userId)) || null, [h2h, userId]);
 
   if (isLoading) return <p className="text-[11px] text-muted-foreground">Loading stats…</p>;
   if (!stats) return null;
@@ -401,8 +403,8 @@ export default function Ladder() {
   }>({ open: false, player: null });
   const [proposedDate, setProposedDate] = useState("");
   const [proposedTime, setProposedTime] = useState("18:00");
-  const [courtId, setCourtId] = useState<string>("");
   const [sending, setSending] = useState(false);
+  const when = useChallengeTimes({ club: clubData?.club, date: proposedDate, wanted: proposedTime, players: [myMemberId, challengeDialog.player?.club_member_id], fromTomorrow: true });
 
   // Pyramid vs list view (pyramid clubs only). The preference is stored per club so
   // one club's choice never decides another club's default.
@@ -429,16 +431,6 @@ export default function Ladder() {
     open: boolean;
     description: string;
   }>({ open: false, description: "" });
-
-  // Fetch courts
-  const [courts, setCourts] = useState<{ id: number; name: string }[]>([]);
-  useEffect(() => {
-    if (!clubId) return;
-    supabase.from("courts").select("id, name").eq("club_id", clubId).eq("is_external", false).then(({ data }) => {
-      setCourts(data || []);
-      if (data && data.length > 0 && !courtId) setCourtId(String(data[0].id));
-    });
-  }, [clubId]);
 
   useEffect(() => {
     const channel = supabase
@@ -731,7 +723,7 @@ export default function Ladder() {
       setBlockedChallenge({ open: true, description: reason });
       return;
     }
-    setProposedDate(format(addDays(new Date(), 1), "yyyy-MM-dd"));
+    setProposedDate(format(addDays(new Date(`${southernAfricaToday()}T12:00:00`), 1), "yyyy-MM-dd"));
     setProposedTime("18:00");
     setChallengeDialog({ open: true, player });
   };
@@ -752,17 +744,19 @@ export default function Ladder() {
   }, [requestedChallengeMember, clubId, myMemberId, memberLoading, isLoading, isLadderSettingsLoading, ladderConfig, outgoingLoading, outgoingError, allPlayers, myPosition, myOpenOutgoing]);
 
   const handleSendChallenge = async () => {
-    if (!challengeDialog.player || !proposedDate || !proposedTime) return;
+    if (!challengeDialog.player || !proposedDate || !when.chosen) return;
+    const { time, courtId } = when.chosen;
 
     setSending(true);
     try {
       // Check court availability before sending challenge
       if (courtId) {
         const { available, conflictMessage } = await isCourtAvailable(
-          Number(courtId), proposedDate, proposedTime
+          courtId, proposedDate, time, CHALLENGE_MINUTES
         );
         if (!available) {
           toast.error(conflictMessage || "Court is not available at this time.");
+          when.retry();
           setSending(false);
           return;
         }
@@ -771,8 +765,8 @@ export default function Ladder() {
       await createChallenge.mutateAsync({
         opponentId: challengeDialog.player.user_id || null,
         proposedDate,
-        proposedTime,
-        courtId: courtId ? Number(courtId) : undefined,
+        proposedTime: time,
+        courtId,
         challengerMemberId: myMemberId || null,
         opponentMemberId: challengeDialog.player.club_member_id || null,
       });
@@ -1136,51 +1130,18 @@ export default function Ladder() {
                 </div>
               </div>
               {challengeDialog.player.club_member_id && myMemberId && (
-                <OpponentStatsInline memberId={challengeDialog.player.club_member_id} myMemberId={myMemberId} />
+                <OpponentStatsInline memberId={challengeDialog.player.club_member_id} userId={challengeDialog.player.user_id} myMemberId={myMemberId} />
               )}
             </>
           )}
 
-          <div className="space-y-3">
-            <div>
-              <Label className="text-xs">Proposed Date</Label>
-              <Input
-                type="date"
-                value={proposedDate}
-                min={format(addDays(new Date(), 1), "yyyy-MM-dd")}
-                onChange={(e) => setProposedDate(e.target.value)}
-                className="mt-1"
-              />
-            </div>
-            <div>
-              <Label className="text-xs">Proposed Time</Label>
-              <Input
-                type="time" step={300}
-                value={proposedTime}
-                onChange={(e) => setProposedTime(e.target.value)}
-                className="mt-1"
-              />
-            </div>
-            {courts.length > 0 && (
-              <div>
-                <Label className="text-xs">Court</Label>
-                <Select value={courtId} onValueChange={setCourtId}>
-                  <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {courts.map((c) => (
-                      <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-          </div>
+          <ChallengeWhen when={when} date={proposedDate} onDate={setProposedDate} onTime={setProposedTime} />
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setChallengeDialog({ open: false, player: null })}>
               Cancel
             </Button>
-            <Button onClick={handleSendChallenge} disabled={sending || !proposedDate || !proposedTime}>
+            <Button onClick={handleSendChallenge} disabled={sending || !when.chosen}>
               {sending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Swords className="w-4 h-4 mr-2" />}
               Send Challenge
             </Button>

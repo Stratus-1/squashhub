@@ -47,6 +47,9 @@ import { useCompetitionStatus } from "@/hooks/use-competition-status";
 import { useFinancialAccess } from "@/hooks/use-financial-access";
 import { CompetitionStatusBadges } from "@/components/CompetitionStatusBadges";
 import { FinanceTab } from "./FinanceTab";
+import { MemberLeagueInterest, leagueAnswerLabel, type MemberLeagueAnswer } from "./MemberLeagueInterest";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useSearchParams } from "react-router-dom";
 
 
 /** Extract date of birth from SA ID number (YYMMDD...) and calculate age */
@@ -240,7 +243,7 @@ function useJuniorPlayerIds(clubId?: string) {
   return new Set<string>(((data || []) as any[]).filter((r) => r.junior_player).map((r) => r.member_id));
 }
 
-function MemberCard({ member: m, fees, payableFees, glBilled, glPaid, delegateTitle, leagueCaptain, teamLine, affiliations, onEdit, onDelete, onToggleAdmin, onAssignNumber, numberLabel, onChangeStatus, onAffiliate, onCompetitionStatus, onResolveDuplicate, onOpenStatement, isSuperAdmin }: {
+function MemberCard({ member: m, fees, payableFees, glBilled, glPaid, delegateTitle, leagueCaptain, leagueAnswer, teamLine, affiliations, onEdit, onDelete, onToggleAdmin, onAssignNumber, numberLabel, onChangeStatus, onAffiliate, onCompetitionStatus, onResolveDuplicate, onOpenStatement, isSuperAdmin }: {
   member: ClubMember;
   fees: ExpectedFee[];
   payableFees: ExpectedFee[];
@@ -248,6 +251,7 @@ function MemberCard({ member: m, fees, payableFees, glBilled, glPaid, delegateTi
   glPaid?: number;
   delegateTitle?: string | null;
   leagueCaptain?: boolean;
+  leagueAnswer?: MemberLeagueAnswer;
   teamLine?: string | null;
   affiliations: AffiliationBadgeInfo[];
   onEdit: () => void;
@@ -338,13 +342,14 @@ function MemberCard({ member: m, fees, payableFees, glBilled, glPaid, delegateTi
           </Button>
 
 
-          <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onEdit}><Edit2 className="w-3 h-3" /></Button>
+          <Button variant="ghost" size="icon" className="h-6 w-6" aria-label={`Edit ${displayName}`} onClick={onEdit}><Edit2 className="w-3 h-3" /></Button>
           {!isProtected && (
             <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={onDelete}><Trash2 className="w-3 h-3" /></Button>
           )}
         </div>
       </div>
 
+      {leagueAnswer && <p className="text-[10px] text-muted-foreground">Play league in {leagueAnswer.season}? <span className="font-semibold text-foreground">{leagueAnswerLabel(leagueAnswer.answer)}</span></p>}
       {/* Row 2: Email, phone, member #, status — compact inline */}
       <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground flex-wrap">
         {displayEmail && (
@@ -458,6 +463,26 @@ function MemberCard({ member: m, fees, payableFees, glBilled, glPaid, delegateTi
 
 export function MembersTab({ clubId }: { clubId: string }) {
   const { format } = useClubCurrency();
+  const canManageLeagueInterest = useHasPermission("leagues");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const leagueFilter = searchParams.get("leagueInterest") || "all";
+  const { data: leagueAnswers = [], isLoading: leagueAnswersLoading, isError: leagueAnswersError } = useQuery({
+    queryKey: ["club-member-league-interest", clubId],
+    enabled: !!clubId,
+    queryFn: async (): Promise<MemberLeagueAnswer[]> => {
+      const rows: MemberLeagueAnswer[] = [];
+      for (;;) {
+        const { data, error } = await rpcExt("club_member_league_interest", { _club_id: clubId })
+          .range(rows.length, rows.length + 999);
+        if (error) throw error;
+        if (!data?.length) return rows;
+        rows.push(...data);
+      }
+    },
+  });
+  const leagueAnswersByMember = new Map(leagueAnswers.map(r => [r.club_member_id, r]));
+  const leagueAnswerCount = (answer: MemberLeagueAnswer["answer"]) => members.filter(m =>
+    (m.status || "active") !== "resigned" && leagueAnswersByMember.get(m.id)?.answer === answer).length;
   // Finer Members permissions (a whole "Members" grant includes every part).
   const canEditMembers = useHasPermission("members.edit");
   // Fee category moves at renewal may also be approved by whoever manages the club's fees (e.g. the Treasurer).
@@ -753,6 +778,7 @@ export function MembersTab({ clubId }: { clubId: string }) {
     if (missingIdOnly && getAgeFromSaId(m.id_number || "") != null) return false;
     if (noCategoryOnly && m.fee_category_id) return false;
     if (captainsOnly && !leagueCaptainIds.has(m.id)) return false;
+    if (leagueFilter !== "all" && leagueAnswersByMember.get(m.id)?.answer !== leagueFilter) return false;
     // Club record is the source of truth; also match the login profile.
     const hay = [m.name, m.profiles?.name, m.email, m.profiles?.email, m.phone, m.profiles?.phone, m.club_member_number]
       .filter(Boolean).join(" ").toLowerCase();
@@ -1143,6 +1169,23 @@ export function MembersTab({ clubId }: { clubId: string }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-1">
+        <Select value={leagueFilter} onValueChange={value => setSearchParams(previous => {
+          const next = new URLSearchParams(previous);
+          if (value === "all") next.delete("leagueInterest"); else next.set("leagueInterest", value);
+          return next;
+        })}>
+          <SelectTrigger aria-label="League players" className="h-8 w-full sm:w-[230px] text-xs">
+            <SelectValue placeholder="League players" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">League players — all answers</SelectItem>
+            <SelectItem value="yes">League players — Yes ({leagueAnswerCount("yes")})</SelectItem>
+            <SelectItem value="no">League players — No ({leagueAnswerCount("no")})</SelectItem>
+            <SelectItem value="unanswered">League players — Not answered ({leagueAnswerCount("unanswered")})</SelectItem>
+          </SelectContent>
+        </Select>
+        {leagueAnswersLoading && <span className="text-xs text-muted-foreground">Loading league answers…</span>}
+        {leagueAnswersError && <span role="alert" className="text-xs text-destructive">Could not load league answers. Please reload to try again.</span>}
         <Button size="sm" variant={captainsOnly ? "default" : "outline"} aria-pressed={captainsOnly} onClick={() => setCaptainsOnly(v => !v)}>
           <Crown className="h-3.5 w-3.5 mr-1" aria-hidden="true" />Club league captains
         </Button>
@@ -1228,6 +1271,7 @@ export function MembersTab({ clubId }: { clubId: string }) {
                     teamLine={teamLines.get(m.id)}
                     delegateTitle={getDelegateTitle(m.id)}
                     leagueCaptain={leagueCaptainIds.has(m.id)}
+                    leagueAnswer={leagueAnswersByMember.get(m.id)}
                     affiliations={affiliationsByMember.get(m.id) || []}
                     onEdit={() => setEditMember(m)}
                     onOpenStatement={() => setStatementMember(m)}
@@ -1259,7 +1303,7 @@ export function MembersTab({ clubId }: { clubId: string }) {
         <FinanceTab key={statementMember.id} club={club} clubId={clubId}
           statementOnly={{ memberId: statementMember.id, onClose: () => setStatementMember(null) }} />
       )}
-      {editMember && <EditMemberDialog member={editMember} feeCategories={feeCategories} clubId={clubId} onClose={() => { setEditMember(null); qc.invalidateQueries({ queryKey: ["club-members"] }); qc.invalidateQueries({ queryKey: ["club-member-affiliations"] }); qc.invalidateQueries({ queryKey: ["club-member-fee-payments"] }); qc.invalidateQueries({ queryKey: ["club-fee-age-check"] }); refetchPayments(); }} />}
+      {editMember && <EditMemberDialog member={editMember} feeCategories={feeCategories} clubId={clubId} leagueAnswer={leagueAnswersByMember.get(editMember.id)} canManageLeagueInterest={canManageLeagueInterest} onClose={() => { setEditMember(null); qc.invalidateQueries({ queryKey: ["club-members"] }); qc.invalidateQueries({ queryKey: ["club-member-affiliations"] }); qc.invalidateQueries({ queryKey: ["club-member-fee-payments"] }); qc.invalidateQueries({ queryKey: ["club-fee-age-check"] }); refetchPayments(); }} />}
       {affiliateMember && (
         <AffiliateMemberDialog
           clubId={clubId}
@@ -1639,7 +1683,7 @@ function AddMemberDialog({ clubId, open, onOpenChange }: { clubId: string; open:
   );
 }
 
-function EditMemberDialog({ member, feeCategories, clubId, onClose }: { member: ClubMember; feeCategories: MemberFeeCategory[]; clubId: string; onClose: () => void }) {
+function EditMemberDialog({ member, feeCategories, clubId, leagueAnswer, canManageLeagueInterest, onClose }: { member: ClubMember; feeCategories: MemberFeeCategory[]; clubId: string; leagueAnswer?: MemberLeagueAnswer; canManageLeagueInterest: boolean; onClose: () => void }) {
   const { format } = useClubCurrency();
   const { data: associations = [] } = useLeagueAssociations(clubId);
 
@@ -2130,6 +2174,7 @@ function EditMemberDialog({ member, feeCategories, clubId, onClose }: { member: 
               </p>
             </div>
           </div>
+          <MemberLeagueInterest memberId={member.id} clubId={clubId} response={leagueAnswer} canManage={canManageLeagueInterest} />
           {leagueAssocs.length > 0 && (
             <div className="border-t border-border pt-3 mt-3 space-y-3">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">League Participation</p>

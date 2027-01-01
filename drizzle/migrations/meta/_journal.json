@@ -5895,6 +5895,13 @@
       "when": 1798823542643,
       "tag": "0841_partner_agrees_to_share_lights",
       "breakpoints": true
+    },
+    {
+      "idx": 842,
+      "version": "7",
+      "when": 1798841075926,
+      "tag": "0842_club_member_league_interest_admin",
+      "breakpoints": true
     }
   ]
 }

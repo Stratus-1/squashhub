@@ -108,6 +108,7 @@ export function useMemberInvites({ clubId, memberId, who, events, tournaments, l
         throw error;
       }
       await qc.invalidateQueries({ queryKey: ["member-league-status", memberId] });
+      await qc.invalidateQueries({ queryKey: ["club-member-league-interest", clubId] });
       later([invite]);
       return;
     }

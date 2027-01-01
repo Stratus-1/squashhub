@@ -39,11 +39,12 @@ describe('club league captains', () => {
     expect(isLeagueCaptainRecipient(null, new Set(['direct']))).toBe(false);
   });
   it('reads all pages even with a lower response cap and scopes registrations to those teams', async () => {
+    const currentTeam = { ...team, season_year: Number(new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'Africa/Johannesburg' }).format(new Date())) };
     const seen: any[] = [];
     const fake: any = { from: (table: string) => {
       const query: any = { select: () => query, eq: () => query, is: () => query, or: () => query, order: () => query,
         in: (_key: string, ids: string[]) => { seen.push(ids); return query; },
-        range: async (from: number) => ({ data: from === 0 ? table === 'leagues' ? [team] : [{ id: 'registration', ...reg }] : [] }) };
+        range: async (from: number) => ({ data: from === 0 ? table === 'leagues' ? [currentTeam] : [{ id: 'registration', ...reg }] : [] }) };
       return query;
     } };
     expect([...await loadClubLeagueCaptainIds(fake, 'club')]).toEqual(['direct', 'registered']);

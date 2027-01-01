@@ -29841,6 +29841,14 @@ export type Database = {
         }
         Returns: boolean
       }
+      club_member_league_interest: {
+        Args: { _club_id: string }
+        Returns: {
+          answer: string
+          club_member_id: string
+          season: number
+        }[]
+      }
       club_member_private_fields: {
         Args: { _club_id: string }
         Returns: {

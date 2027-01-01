@@ -14,7 +14,10 @@ export function LeagueInterestSwitch({ clubMemberId }: { clubMemberId: string })
       const { error } = await rpcExt("set_league_interest", { _club_member_id: clubMemberId, _interested: on });
       if (error) throw error;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["member-league-status", clubMemberId] }),
+    onSuccess: () => Promise.all([
+      qc.invalidateQueries({ queryKey: ["member-league-status", clubMemberId] }),
+      qc.invalidateQueries({ queryKey: ["club-member-league-interest"] }),
+    ]),
     onError: (e: any) => toast.error(e?.message || "Could not save"),
   });
   if (isLoading || !status) return null;

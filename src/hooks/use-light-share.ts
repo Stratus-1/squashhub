@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { notSaved } from "@/lib/friendly-error";
 import { rpcExt } from "@/lib/supabase-ext";
 
-/** A request to pay half of the court lights, as the database gives it (drizzle/migrations/0840). The booker pays until it is a yes. */
+/** A request to pay half of the court lights, as the database gives it (drizzle/migrations/0841). The booker pays until it is a yes. */
 export type LightShare = {
   booking_id: string;
   /** The day, time and player it asks about. Send it back with the answer: a game that changed since is asked again. */ game: string;

@@ -80,6 +80,12 @@ DECLARE
   v_want boolean := COALESCE(NEW.light_fee_split IN ('shared', 'split'), false);
   v_agreed boolean;
 BEGIN
+  -- The Player app sends 'booker' with every change of a booking, as its server and without a login. That is not a choice:
+  -- what the booker wanted stands, also for a booking that was shared before this rule.
+  IF TG_OP = 'UPDATE' AND auth.uid() IS NULL AND NOT v_want
+     AND (OLD.light_fee_split IN ('shared', 'split') OR EXISTS (SELECT 1 FROM public.booking_light_shares l WHERE l.booking_id = NEW.id)) THEN
+    v_want := true; NEW.light_fee_split := 'shared';
+  END IF;
   IF NEW.opponent_member_id IS NULL THEN
     -- Nobody to share with now, and the time changes: an answer about the old time may not count when a player is chosen again.
     IF TG_OP = 'UPDATE' AND (NEW.date <> OLD.date OR NEW.start_time <> OLD.start_time OR NEW.end_time > OLD.end_time) THEN
@@ -95,19 +101,17 @@ BEGIN
   ELSE
     SELECT * INTO s FROM public.booking_light_shares WHERE booking_id = NEW.id;
     IF OLD.light_fee_split IN ('shared', 'split') AND OLD.opponent_member_id = NEW.opponent_member_id THEN
-      -- The Player app sends 'booker' with every change of a booking, as its server and without a login: not a choice, so the yes stays.
-      IF NOT v_want AND auth.uid() IS NULL AND s.status = 'yes' THEN v_want := true; NEW.light_fee_split := 'shared'; END IF;
       -- The booker pays after all: the yes is no longer needed.
       IF NOT v_want THEN DELETE FROM public.booking_light_shares WHERE booking_id = NEW.id; RETURN NEW; END IF;
       -- Agreed, or booked before this rule. A yes is for this time only: longer or on another moment is asked again.
       IF s.booking_id IS NULL OR (NEW.date = OLD.date AND NEW.start_time = OLD.start_time AND NEW.end_time <= OLD.end_time) THEN RETURN NEW; END IF;
-    -- Not answered yet, and the game is now longer or on another moment: the old question and its link are about a game that is gone, so this one is asked.
-    ELSIF s.opponent_member_id = NEW.opponent_member_id AND NOT (s.status = 'asked' AND (NEW.date <> OLD.date OR NEW.start_time <> OLD.start_time OR NEW.end_time > OLD.end_time)) THEN
+    -- The game is now longer or on another moment: the old question, its link and a yes are about a game that is gone, so this one is asked. A no stays a no.
+    ELSIF s.opponent_member_id = NEW.opponent_member_id AND NOT (s.status IN ('asked', 'yes') AND (NEW.date <> OLD.date OR NEW.start_time <> OLD.start_time OR NEW.end_time > OLD.end_time)) THEN
       IF v_want THEN NEW.light_fee_split := CASE WHEN s.status = 'yes' THEN 'shared' ELSE 'booker' END; END IF;
       RETURN NEW;
     END IF;
     -- Another player, on a booking whose booker wanted to share: ask the new one.
-    v_want := v_want OR COALESCE(s.status IN ('asked', 'no') OR (s.status = 'yes' AND auth.uid() IS NULL), false);
+    v_want := v_want OR COALESCE(s.status IN ('asked', 'no'), false);
   END IF;
   IF NOT v_want OR NOT EXISTS (SELECT 1 FROM public.clubs c WHERE c.id = NEW.club_id AND c.lights_integration_enabled) THEN RETURN NEW; END IF;
   -- A member of another club has no account here to share with.
@@ -115,10 +119,11 @@ BEGIN
     NEW.light_fee_split := 'booker'; RETURN NEW;
   END IF;
 
-  -- One login for both players (a family) needs no question: that person is choosing now.
+  -- One login for both players (a family) needs no question: that person is choosing now. The Player app has no login here, and only
+  -- books for the member who is signed in to it.
   v_agreed := public._light_share_always(NEW.opponent_member_id, NEW.club_member_id, extract(epoch FROM NEW.end_time - NEW.start_time) / 3600)
     OR EXISTS (SELECT 1 FROM public.club_members p JOIN public.club_members m ON m.user_id = p.user_id
-                WHERE p.id = NEW.opponent_member_id AND m.id = NEW.club_member_id AND p.user_id = auth.uid());
+                WHERE p.id = NEW.opponent_member_id AND m.id = NEW.club_member_id AND p.user_id = COALESCE(auth.uid(), m.user_id));
   NEW.light_fee_split := CASE WHEN v_agreed THEN 'shared' ELSE 'booker' END;
   -- The booking itself is only there after this statement; light_share_ask then reads this.
   PERFORM set_config('app.light_share', COALESCE(current_setting('app.light_share', true), '') || NEW.id || CASE WHEN v_agreed THEN ':yes,' ELSE ':asked,' END, true);

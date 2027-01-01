@@ -21,7 +21,7 @@ const installed = (file: string, name: string) => {
 
 suite("the other player agrees before paying half of the lights (isolated)", () => {
   const sql = postgres({ host: "127.0.0.1", port: Number(port), username: "lovable", database: "postgres", max: 1, onnotice: () => {} });
-  const migration = readFileSync("drizzle/migrations/0840_partner_agrees_to_share_lights.sql", "utf8");
+  const migration = readFileSync("drizzle/migrations/0841_partner_agrees_to_share_lights.sql", "utf8");
 
   beforeAll(async () => {
     await sql.unsafe(`DROP SCHEMA public CASCADE; CREATE SCHEMA public; GRANT USAGE ON SCHEMA public TO PUBLIC;
@@ -36,7 +36,7 @@ suite("the other player agrees before paying half of the lights (isolated)", () 
         booking_confirm_channels text[], free_lights_shared_mode text DEFAULT 'own_share', currency_symbol text DEFAULT 'R', currency_code text DEFAULT 'ZAR',
         min_booking_balance numeric, external_booking_provider text, uses_gobook boolean, max_bookings_per_day integer, max_peak_bookings_per_day integer, peak_limit_off_same_day boolean,
         booking_days_ahead integer, block_back_to_back_bookings boolean, peak_late_cancel_fee numeric, peak_no_show_fee numeric, allow_solo_bookings boolean,
-        require_visitor_for_member_booking boolean, peak_cancel_restrict_enabled boolean, peak_late_cancel_allowed boolean);
+        require_visitor_for_member_booking boolean, peak_cancel_restrict_enabled boolean, peak_late_cancel_allowed boolean, gobook_api_enabled boolean);
       CREATE TABLE club_booking_category_rules(id uuid DEFAULT gen_random_uuid(), club_id uuid, fee_category_id uuid, max_per_day integer, max_peak_per_day integer, peak_limit_off_same_day boolean,
         advance_days integer, back_to_back_blocked boolean, late_cancel_mode text, late_cancel_penalty numeric, no_show_penalty numeric, min_booking_balance numeric,
         min_booking_balance_disabled boolean, allow_solo_bookings boolean, peak_light_fee_per_hour numeric, normal_light_fee_per_hour numeric);
@@ -53,7 +53,7 @@ suite("the other player agrees before paying half of the lights (isolated)", () 
       CREATE TABLE bookings(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), club_id uuid, club_member_id uuid, booked_by_member_id uuid, user_id uuid, opponent_id uuid,
         opponent_member_id uuid, court_id integer DEFAULT 1, date date NOT NULL, start_time time NOT NULL, end_time time NOT NULL, status text DEFAULT 'active',
         source text DEFAULT 'squashhub', external_id text, event_id uuid, challenge_id uuid, ops_purpose text, booking_type text DEFAULT 'match', guest_name text,
-        light_fee_split text DEFAULT 'booker');
+        light_fee_split text DEFAULT 'booker', is_friendly boolean, lights_requested boolean, gobook_sync_status text, gobook_sync_next_at timestamptz);
       GRANT SELECT ON bookings, club_members TO authenticated;
       CREATE TABLE notifications(id uuid DEFAULT gen_random_uuid(), club_member_id uuid, user_id uuid, title text, message text, type text, url text, data jsonb, read boolean DEFAULT false);
       CREATE TABLE audit_events(club_id uuid, actor_user_id uuid, entity_type text, entity_id uuid, action text, reason text, before_data jsonb, after_data jsonb);
@@ -70,6 +70,13 @@ suite("the other player agrees before paying half of the lights (isolated)", () 
       CREATE FUNCTION public.refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF current_setting('test.rules', true) = '1' THEN RAISE EXCEPTION 'too little credit'; END IF; RETURN NEW; END $$;
       CREATE TRIGGER zz_enforce_booking_credit_allowance BEFORE INSERT OR UPDATE ON bookings
         FOR EACH ROW WHEN (COALESCE(current_setting('app.ending_game', true), '') <> '1') EXECUTE FUNCTION refuse();`);
+    // What the Player app's own functions call, as in mobile-shared-light-fee-db.test.ts.
+    await sql.unsafe(`CREATE FUNCTION mobile_internal_secret_ok(s text) RETURNS boolean LANGUAGE sql AS $$ SELECT s = 'secret' $$;
+      CREATE FUNCTION mobile_booking_assert_ready(text, uuid, _member uuid, integer, date, _start time, _minutes integer, _other uuid, uuid, text DEFAULT NULL) RETURNS jsonb LANGUAGE sql AS $$
+        SELECT jsonb_build_object('endTime', (_start + make_interval(mins => _minutes))::text, 'memberUserId', (SELECT user_id FROM club_members WHERE id = _member), 'opponentUserId', (SELECT user_id FROM club_members WHERE id = _other)) $$;
+      CREATE FUNCTION mobile_booking_row_payload(bookings) RETURNS jsonb LANGUAGE sql AS $$ SELECT '{}'::jsonb $$;
+      CREATE FUNCTION wake_booking_confirmation(uuid) RETURNS void LANGUAGE sql AS $$ SELECT $$;
+      CREATE FUNCTION booking_peak_late_status(uuid) RETURNS jsonb LANGUAGE sql AS $$ SELECT '{}'::jsonb $$;`);
     const lights = "drizzle/migrations/0639_yearly_free_light_member_allowance", notices = "drizzle/migrations/0690_booking_messages_follow_club_setup";
     for (const [file, name] of [
       ["supabase/migrations/20260315103951_0f7fb8d4-38e7-47f9-86b9-f43cc759a8e2", "is_member_owner"],
@@ -80,6 +87,7 @@ suite("the other player agrees before paying half of the lights (isolated)", () 
       ["drizzle/migrations/0702_booking_rules_per_membership_type", "_booking_category_rule"], ["drizzle/migrations/0705_category_balance_and_solo_booking_rules", "_club_booking_rules"],
       ["drizzle/migrations/0163_member_credit_eligibility_allowances", "member_credit_allowed"], ["drizzle/migrations/0346_gate_ignore_not_yet_due_invoices", "member_account_gate"],
       ["drizzle/migrations/0679_booking_opponent_audit_keeps_previous_opponent", "set_booking_opponent"],
+      ["drizzle/migrations/0817_mobile_booking_shared_light_fee", "mobile_booking_create"], ["drizzle/migrations/0819_mobile_booking_update_visitor_and_end_game", "mobile_booking_update"],
     ]) await sql.unsafe(installed(file, name));
     await sql.unsafe(`CREATE TRIGGER notify_on_booking_created AFTER INSERT ON bookings FOR EACH ROW EXECUTE FUNCTION notify_on_booking_created();
       CREATE TRIGGER gate BEFORE INSERT ON notifications FOR EACH ROW EXECUTE FUNCTION gate_auto_notifications();
@@ -482,16 +490,59 @@ suite("the other player agrees before paying half of the lights (isolated)", () 
     expect((await sql`SELECT light_share_link(${token}, ${await looks(game)}, true) AS r`)[0].r).toMatchObject({ state: "yes" });
   });
 
+  /** The Player app: its own functions, as its server and without a login. It sends no choice of who pays when a booking changes. */
+  const day = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+  const appBooks = async (split: string | null) => { await as(null); return (await sql`SELECT mobile_booking_create('secret', ${club}, ${sam}, 1, ${day}, '12:00', 45, ${alex}, true, true, ${split ?? "booker"}) AS r`)[0].r.bookingId as string; };
+  const appSaves = async (game: string, { at = "12:00", minutes = 45, other = alex as string | null } = {}) => { await as(null); await sql`SELECT mobile_booking_update('secret', ${club}, ${sam}, ${game}, 1, ${day}, ${at}, ${minutes}, ${other}, true, true)`; };
+  const stands = async (game: string) => { const r = await row(game); return [await split(game), r?.status, r?.opponent_member_id]; };
+
   it("keeps the yes when the Player app changes the booking, and asks again when it moves or gets another player", async () => {
-    const game = await book("shared"), app = async (more: Record<string, unknown>) => { await as(null); await sql`UPDATE bookings SET ${sql({ light_fee_split: "booker", ...more })} WHERE id = ${game}`; };
+    const game = await appBooks("split");
+    expect(await stands(game)).toEqual(["booker", "asked", alex]);
     await as(alex); await answer(game, true);
-    await app({ court_id: 1, guest_name: "x" });
-    expect([await split(game), (await row(game)).status]).toEqual(["shared", "yes"]);
-    await app({ end_time: "13:30" });
-    expect([await split(game), (await row(game)).status]).toEqual(["booker", "asked"]);
+    await appSaves(game);
+    expect(await stands(game)).toEqual(["shared", "yes", alex]);
+    await appSaves(game, { at: "15:00" });
+    expect(await stands(game)).toEqual(["booker", "asked", alex]);
     await as(alex); await answer(game, true);
-    await app({ opponent_member_id: robin, opponent_id: login(robin) });
-    expect([await split(game), (await row(game))]).toMatchObject(["booker", { opponent_member_id: robin, status: "asked" }]);
+    await appSaves(game, { at: "15:00", other: robin });
+    expect(await stands(game)).toEqual(["booker", "asked", robin]);
+  });
+
+  it("keeps the yes when the Player app takes the player off and puts the same one back", async () => {
+    const game = await appBooks("split");
+    await as(alex); await answer(game, true);
+    await appSaves(game, { other: null }); await appSaves(game);
+    expect(await stands(game)).toEqual(["shared", "yes", alex]);
+    await appSaves(game, { other: null }); await appSaves(game, { at: "15:00" });
+    expect(await stands(game)).toEqual(["booker", "asked", alex]);
+  });
+
+  it("leaves a booking that was shared before this rule as it is when the Player app changes it, and asks a new player", async () => {
+    const game = await book("shared");
+    await sql`DELETE FROM booking_light_shares`; await sql.unsafe("ALTER TABLE bookings DISABLE TRIGGER USER; UPDATE bookings SET light_fee_split = 'shared'; ALTER TABLE bookings ENABLE TRIGGER USER");
+    await appSaves(game);
+    expect(await stands(game)).toEqual(["shared", undefined, undefined]);
+    await appSaves(game, { at: "15:00", minutes: 90 });
+    expect(await stands(game)).toEqual(["shared", undefined, undefined]);
+    await appSaves(game, { at: "15:00", minutes: 90, other: robin });
+    expect(await stands(game)).toEqual(["booker", "asked", robin]);
+  });
+
+  it("leaves a booking that the booker pays alone in the Player app", async () => {
+    const game = await appBooks(null);
+    await appSaves(game, { at: "15:00" });
+    expect(await stands(game)).toEqual(["booker", undefined, undefined]);
+  });
+
+  it("needs no question in the Player app when both players use one login", async () => {
+    await sql`UPDATE club_members SET user_id = ${login(sam)} WHERE id = ${alex}`;
+    const game = await appBooks("split");
+    expect(await stands(game)).toEqual(["shared", "yes", alex]);
+    await appSaves(game, { at: "15:00" });
+    expect(await stands(game)).toEqual(["shared", "yes", alex]);
+    await sql`UPDATE club_members SET user_id = NULL`; // two members without a login are not one person
+    expect(await split(await appBooks("split"))).toBe("booker");
   });
 
   it("does not reuse a yes for another time after the player was taken off and put back", async () => {

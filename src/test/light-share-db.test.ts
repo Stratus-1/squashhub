@@ -121,7 +121,7 @@ suite("the other player agrees before paying half of the lights (isolated)", () 
   /** The lights go off: what court-lights writes for a game that the booker pays. */
   const lightsOff = async (game: string, minutes = 45, partnerRate = 40) => {
     const at = new Date(Date.now() - 5 * 6e4), fee = Math.round(minutes / 60 * 40 * 100) / 100;
-    await sql`insert into light_sessions ${sql({ club_id: club, booking_id: game, ended_at: at, duration_minutes: minutes, fee_charged: fee, fee_per_hour: 40, opponent_fee_per_hour: partnerRate })}`;
+    await sql`insert into light_sessions ${sql({ club_id: club, booking_id: game, started_at: new Date(+at - minutes * 6e4), ended_at: at, duration_minutes: minutes, fee_charged: fee, fee_per_hour: 40, opponent_fee_per_hour: partnerRate })}`;
     return (await sql`insert into member_credit_transactions ${sql({ user_id: login(sam), club_id: club, club_member_id: sam, amount: fee, type: "credit", method: "system", status: "confirmed", confirmed_at: at, description: `Court lights – ${minutes}min on Court 1`, reference: game })} returning id`)[0].id as string;
   };
   const after = () => sql`SELECT light_share_after_game()`;
@@ -547,12 +547,45 @@ suite("the other player agrees before paying half of the lights (isolated)", () 
 
   it("does not charge a new player for an earlier game that the Player app moved", async () => {
     const game = await book("shared", -1);
-    await lightsOff(game); // played with Alex, who never answered: Sam paid
+    await lightsOff(game, 45, 10); // played with Alex, who never answered: Sam paid
     await appSaves(game, { at: "15:00", other: robin });
+    expect((await sql`SELECT _light_share_view(${game}) AS r`)[0].r).toMatchObject({ charged: false, half: 15 }); // at Robin's own rate, not Alex's
     await as(robin); await answer(game, true);
     await as(null); await after(); await sql`SELECT _light_share_settle(${game})`;
     expect(await split(game)).toBe("shared");
     expect(await paid()).toEqual({ Sam: [30, 30] });
+  });
+
+  it("does not charge a new player when the lights of the earlier game went off during the new one", async () => {
+    const game = await book("shared", -1, { start_time: "15:00", end_time: "15:45" });
+    const at = (time: string) => sql`(SELECT (date + ${time}::time) AT TIME ZONE 'Africa/Johannesburg' FROM bookings WHERE id = ${game})`;
+    // Played from 12:00, moved at 14:40 to 15:00, lights off at 15:10. The new game has its own lights after that, for the same amount.
+    await sql`UPDATE booking_light_shares SET asked_at = ${at("14:40")}`;
+    for (const [on, off] of [["12:00", "15:10"], ["15:12", "15:45"]]) {
+      await lightsOff(game);
+      await sql`UPDATE light_sessions SET started_at = ${at(on)}, ended_at = ${at(off)} WHERE ended_at > now() - interval '6 minutes'`;
+      await sql`UPDATE member_credit_transactions SET confirmed_at = ${at(off)} WHERE confirmed_at > now() - interval '6 minutes'`;
+    }
+    await as(alex); await answer(game, true); await after();
+    expect(await paid()).toEqual({ Sam: [45, 45], Alex: [15, 15] });
+  });
+
+  it("still shares lights that went on a few minutes before the start", async () => {
+    const game = await book("shared", -1);
+    await lightsOff(game);
+    await sql`UPDATE booking_light_shares SET asked_at = now() - interval '2 days'`;
+    await sql`UPDATE light_sessions SET started_at = (SELECT (date + start_time) AT TIME ZONE 'Africa/Johannesburg' - interval '5 minutes' FROM bookings WHERE id = ${game})`;
+    await as(alex); await answer(game, true); await after();
+    expect(await paid()).toEqual({ Sam: [15, 15], Alex: [15, 15] });
+  });
+
+  it("still shares the whole game when it got longer while the lights were on", async () => {
+    const game = await book("shared", -1);
+    await lightsOff(game);
+    await sql`UPDATE light_sessions SET started_at = (SELECT (date + start_time) AT TIME ZONE 'Africa/Johannesburg' FROM bookings WHERE id = ${game})`;
+    await as(sam); await sql`UPDATE bookings SET end_time = '13:30' WHERE id = ${game}`; // asked again, after the lights went on
+    await as(alex); await answer(game, true); await after();
+    expect(await paid()).toEqual({ Sam: [15, 15], Alex: [15, 15] });
   });
 
   it("drops the yes when GoBook hands the booking to another person", async () => {

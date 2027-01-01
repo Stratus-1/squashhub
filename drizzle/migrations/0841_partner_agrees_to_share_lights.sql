@@ -228,10 +228,17 @@ CREATE CONSTRAINT TRIGGER light_share_tell AFTER INSERT OR UPDATE OF token ON pu
 
 -- The whole-game light charges of a booking that were not moved yet, and what half is: each player at his own rate, as
 -- lightSessionCharges in court-lights has it. What the club paid (free lights) is not the booker's to share: court-lights
--- writes that just after the charge, so a charge waits two minutes. A charge from before this game starts is of an earlier game:
--- the Player app can move a booking that was played to a new time, with another player.
+-- writes that just after the charge, so a charge waits two minutes.
+-- Lights that went on before _light_share_from are of an earlier game and do not count.
 CREATE INDEX IF NOT EXISTS member_credit_transactions_light_charge_idx ON public.member_credit_transactions (reference)
   WHERE type = 'credit' AND method = 'system';
+-- From when lights belong to the game that is asked about. The Player app can move a booking that was played to a new time, with another
+-- player. That asks again, so lights from before both the question and the start are not of this game.
+CREATE OR REPLACE FUNCTION public._light_share_from(_booking uuid)
+RETURNS timestamptz LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+  SELECT LEAST((b.date + b.start_time) AT TIME ZONE 'Africa/Johannesburg', s.asked_at)
+    FROM public.bookings b LEFT JOIN public.booking_light_shares s ON s.booking_id = b.id WHERE b.id = _booking;
+$$;
 CREATE OR REPLACE FUNCTION public._light_share_halves(_booking uuid)
 RETURNS TABLE (charge_id uuid, session_id uuid, minutes numeric, given_back numeric, partner_pays numeric)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
@@ -242,9 +249,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
     JOIN public.member_credit_transactions t ON t.reference = b.id::text AND t.club_member_id = b.club_member_id
      AND t.type = 'credit' AND t.method = 'system' AND t.status = 'confirmed' AND t.amount > 0
      AND t.description LIKE 'Court lights – %' AND t.confirmed_at < now() - interval '2 minutes'
-     AND t.confirmed_at >= (b.date + b.start_time) AT TIME ZONE 'Africa/Johannesburg'
     JOIN LATERAL (
-      SELECT x.id, x.duration_minutes::numeric AS minutes, COALESCE(x.fee_per_hour, 0)::numeric AS booker_rate,
+      SELECT x.id, x.started_at, x.duration_minutes::numeric AS minutes, COALESCE(x.fee_per_hour, 0)::numeric AS booker_rate,
              COALESCE(x.opponent_fee_per_hour, x.fee_per_hour, 0)::numeric AS partner_rate
         FROM public.light_sessions x
        WHERE x.booking_id = b.id AND x.status = 'completed' AND x.manual_by_member_id IS NULL AND x.fee_charged = t.amount
@@ -253,7 +259,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
     CROSS JOIN LATERAL (
       SELECT GREATEST(0, 1 - COALESCE((SELECT sum(p.amount) FROM public.light_fee_sponsorships p WHERE p.charge_txn_id = t.id), 0) / t.amount) AS unpaid
     ) f
-   WHERE b.id = _booking AND f.unpaid > 0
+   WHERE b.id = _booking AND f.unpaid > 0 AND l.started_at >= public._light_share_from(b.id)
      AND NOT EXISTS (SELECT 1 FROM public.light_share_moves v WHERE v.charge_txn_id = t.id);
 $$;
 
@@ -324,6 +330,7 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' A
     -- Lights are charged at the rate from when they went on, not at one the club changed since. Also just after they went off.
     LEFT JOIN LATERAL (SELECT COALESCE(x.opponent_fee_per_hour, x.fee_per_hour)::numeric AS rate, x.status = 'active' AS is_on FROM public.light_sessions x
                         WHERE x.booking_id = b.id AND (x.status = 'active' OR (x.status = 'completed' AND x.manual_by_member_id IS NULL))
+                          AND x.started_at >= public._light_share_from(b.id)
                         ORDER BY x.status = 'active' DESC, x.started_at DESC LIMIT 1) l ON true
     CROSS JOIN LATERAL (SELECT round((extract(epoch FROM b.end_time - b.start_time) / 7200)::numeric
                                  * COALESCE(l.rate, public.booking_light_fee_per_hour(b.id, s.opponent_member_id), 0), 2) AS half) a
@@ -467,7 +474,7 @@ BEGIN
 END $$;
 
 REVOKE ALL ON FUNCTION public.light_share_booker_pays(), public.light_share_needs_yes(), public.light_share_ask(), public.light_share_in_message(), public.light_share_tell(),
-  public._light_share_halves(uuid), public._light_share_settle(uuid), public._light_share_view(uuid), public._light_share_own_view(uuid),
+  public._light_share_from(uuid), public._light_share_halves(uuid), public._light_share_settle(uuid), public._light_share_view(uuid), public._light_share_own_view(uuid),
   public._light_share_short(uuid, numeric), public._light_share_always(uuid, uuid, numeric), public._light_share_answer(uuid, uuid, text, boolean, boolean),
   public.light_share_after_game() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.answer_light_share(uuid, text, boolean, boolean), public.booking_light_share(uuid), public.my_light_shares(uuid), public.stop_light_share_always(uuid, uuid) FROM PUBLIC, anon;

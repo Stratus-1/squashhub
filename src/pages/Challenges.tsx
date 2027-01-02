@@ -32,7 +32,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { fromExt } from "@/lib/supabase-ext";
 import { ChallengeWhen, useChallengeTimes } from "@/components/ChallengeWhen";
-import { courtAt } from "@/lib/challenge-times";
+import { challengeLengths, challengeMinutes, courtAt } from "@/lib/challenge-times";
 import { southernAfricaMinutes, southernAfricaToday } from "@/lib/member-pilot";
 import { toMin } from "@/lib/peak-hours";
 
@@ -167,7 +167,10 @@ export default function Challenges() {
   const [accepting, setAccepting] = useState(false);
   const [counterDate, setCounterDate] = useState("");
   const [counterTime, setCounterTime] = useState("18:00");
-  const when = useChallengeTimes({ club: clubData?.club, date: counterDate, wanted: counterTime, players: [counterDialog.challenge?.challenger_member_id, counterDialog.challenge?.opponent_member_id] });
+  const lengths = challengeLengths(clubData?.club);
+  const [longer, setLonger] = useState(false);
+  const minutes = lengths[longer ? lengths.length - 1 : 0];
+  const when = useChallengeTimes({ club: clubData?.club, date: counterDate, wanted: counterTime, players: [counterDialog.challenge?.challenger_member_id, counterDialog.challenge?.opponent_member_id], minutes });
 
   // Stats dialog
   const [statsDialog, setStatsDialog] = useState<{
@@ -205,6 +208,7 @@ export default function Challenges() {
     const { date, time } = planned(c);
     setCounterDate((isOver(c) ? southernAfricaToday() : date) || "");
     setCounterTime(time || "18:00");
+    setLonger(challengeMinutes(c, clubData?.club) > lengths[0]);
     setCounterDialog({ open: true, challenge: c, why });
   };
   const tell = async (userId: string | null, title: string, message: string) => {
@@ -237,13 +241,13 @@ export default function Challenges() {
           supabase.from("bookings").select("court_id, start_time, end_time, club_member_id, opponent_member_id").eq("club_id", c.club_id).eq("date", date).eq("status", "active"),
         ]);
         if (courts.error || bookings.error) throw courts.error || bookings.error;
-        const { courtId, no } = courtAt(courts.data, bookings.data, [c.challenger_member_id, c.opponent_member_id], time, c.court_id);
+        const { courtId, no } = courtAt(courts.data, bookings.data, [c.challenger_member_id, c.opponent_member_id], time, challengeMinutes(c, clubData?.club), c.court_id);
         if (no) return chooseTime(c, no);
         court = courts.data.find(({ id }) => id === courtId);
         // Accepting books the court that is saved, so another court is saved first.
         if (courtId && courtId !== c.court_id) saved = await save(c, { court_id: courtId });
       }
-      await save(saved, { status: "accepted", ...(answersCounter && { proposed_date: c.counter_date, proposed_time: c.counter_time, confirmed_by: user!.id }) });
+      await save(saved, { status: "accepted", ...(answersCounter && { proposed_date: c.counter_date, proposed_time: c.counter_time, confirmed_by: user!.id, ...(c.counter_duration_minutes && { duration_minutes: c.counter_duration_minutes }) }) });
 
       const at = date ? `${day(date)}${time ? ` at ${time}` : ""}${court ? `, ${court.name}` : ""}` : "";
       if (answersCounter) await tell(c.opponent_id, "Counter-Proposal Accepted", `${c.challenger_name} accepted your new time: ${at}.${court ? " Court booked!" : ""}`);
@@ -293,13 +297,12 @@ export default function Challenges() {
     if (!c || !when.chosen) return;
     const { time, courtId } = when.chosen, mine = challengedByMe(c);
     try {
-      // The challenger asks again with a new time; the other player suggests one. Either way the other one answers.
-      const patch: Record<string, any> = mine ? { proposed_date: counterDate, proposed_time: time, counter_date: null, counter_time: null } : { counter_date: counterDate, counter_time: time };
+      // The challenger asks again with a new time or length; the other player suggests one. Either way the other one answers, and the database tells them.
+      const patch: Record<string, any> = mine ? { proposed_date: counterDate, proposed_time: time, duration_minutes: minutes, counter_date: null, counter_time: null, counter_duration_minutes: null } : { counter_date: counterDate, counter_time: time, counter_duration_minutes: minutes === challengeMinutes({ ...c, counter_date: null }, clubData?.club) ? null : minutes }; // only another length is a suggestion, so an app that doesn't know it can still accept a time
       if (courtId) patch.court_id = courtId;
       await save(c, patch);
       refresh();
       setCounterDialog({ open: false, challenge: null });
-      await tell(mine ? c.opponent_id : c.challenger_id, mine ? "New time for your challenge" : "Counter-Proposal Received", `${mine ? c.challenger_name : c.opponent_name} suggests ${day(counterDate)} at ${time}.`);
     } catch (e: any) {
       toast.error(e?.message || "Failed to counter-propose");
       refresh();
@@ -350,13 +353,13 @@ export default function Challenges() {
               {c.proposed_date && (
                 <span className={cn("flex items-center gap-1", hasCounter && "line-through")}>
                   <CalendarDays className="w-3 h-3" />
-                  {day(c.proposed_date)} {(c as any).proposed_time && `at ${(c as any).proposed_time?.slice(0, 5)}`}
+                  {day(c.proposed_date)} {(c as any).proposed_time && `at ${(c as any).proposed_time?.slice(0, 5)}${type !== "past" && (c.status === "pending" || (c as any).duration_minutes) ? `, ${challengeMinutes({ ...c, counter_date: null }, clubData?.club)} min` : ""}`}
                 </span>
               )}
               {hasCounter && (
                 <span className="flex items-center gap-1 text-primary">
                   <ArrowRightLeft className="w-3 h-3" />
-                  {type === "incoming" ? "Your new time" : "New time"}: {day((c as any).counter_date)} at {(c as any).counter_time?.slice(0, 5)}
+                  {type === "incoming" ? "Your new time" : "New time"}: {day((c as any).counter_date)} at {(c as any).counter_time?.slice(0, 5)}, {challengeMinutes(c, clubData?.club)} min
                 </span>
               )}
               <span>{memberPage && "Asked "}{format(new Date(c.created_at), memberPage && new Date(c.created_at).getFullYear() === new Date().getFullYear() ? "d MMM" : "d MMM yyyy")}</span>
@@ -381,26 +384,31 @@ export default function Challenges() {
         {over ? <p className="pt-2 text-xs">This time is over. Choose another one, or {type === "incoming" ? "decline" : "withdraw"}.</p>
           : type === "incoming" && hasCounter && <p className="mt-3 text-[11px] text-muted-foreground">Waiting for {opponentName} to answer your new time.</p>}
         {type === "incoming" && c.status === "pending" && (
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
             {!hasCounter && !over && <Button size="sm" className="flex-1 h-8 text-xs" disabled={accepting} onClick={() => handleAccept(c)}>
               <Check className="w-3.5 h-3.5 mr-1" /> Accept
             </Button>}
-            <Button size="sm" variant={over ? "default" : "outline"} className={cn("h-8 text-xs", over && "flex-1")} onClick={() => chooseTime(c)}>
-              <ArrowRightLeft className="w-3.5 h-3.5 mr-1" /> {over ? "Choose another time" : hasCounter ? "Change the time" : "Counter"}
-            </Button>
-            <Button size="sm" variant="ghost" className="h-8 text-xs text-destructive" aria-label="Decline" disabled={updateChallenge.isPending} onClick={() => handleDecline(c)}>
-              <X className="w-3.5 h-3.5" />
-            </Button>
+            <div className={cn("flex gap-2", over && "flex-1")}>
+              <Button size="sm" variant={over ? "default" : "outline"} className={cn("h-8 text-xs", over && "flex-1")} onClick={() => chooseTime(c)}>
+                <ArrowRightLeft className="w-3.5 h-3.5 mr-1" /> {over ? "Choose another time" : lengths.length > 1 ? "Change time or length" : hasCounter ? "Change the time" : "Counter"}
+              </Button>
+              <Button size="sm" variant="ghost" className="h-8 text-xs text-destructive" aria-label="Decline" disabled={updateChallenge.isPending} onClick={() => handleDecline(c)}>
+                <X className="w-3.5 h-3.5" />
+              </Button>
+            </div>
           </div>
         )}
 
         {/* Outgoing with counter-proposal: Challenger accepts or declines counter */}
         {needsCounterResponse && (
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
             {over ? <Button size="sm" className="flex-1 h-8 text-xs" onClick={() => chooseTime(c)}>
               <ArrowRightLeft className="w-3.5 h-3.5 mr-1" /> Choose another time
             </Button> : <Button size="sm" className="flex-1 h-8 text-xs" disabled={accepting} onClick={() => handleAccept(c)}>
               <Check className="w-3.5 h-3.5 mr-1" /> Accept new time & book
+            </Button>}
+            {!over && <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => chooseTime(c)}>
+              <ArrowRightLeft className="w-3.5 h-3.5 mr-1" /> {lengths.length > 1 ? "Change time or length" : "Counter"}
             </Button>}
             <Button size="sm" variant="ghost" className="h-8 text-xs text-destructive" onClick={() => handleDecline(c)}>
               Withdraw
@@ -521,17 +529,18 @@ export default function Challenges() {
       <Dialog open={counterDialog.open} onOpenChange={(open) => setCounterDialog((s) => ({ ...s, open }))}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>Choose another time</DialogTitle>
+            <DialogTitle>{lengths.length > 1 && !counterDialog.why ? "Change time or length" : "Choose another time"}</DialogTitle>
             <DialogDescription>
               {counterDialog.why && <b className="block text-foreground">{counterDialog.why}</b>}
               {counterDialog.challenge && (challengedByMe(counterDialog.challenge) ? counterDialog.challenge.opponent_name : counterDialog.challenge.challenger_name)} still has to say yes to it.
             </DialogDescription>
           </DialogHeader>
-          <ChallengeWhen when={when} date={counterDate} onDate={setCounterDate} onTime={setCounterTime} />
+          <ChallengeWhen when={when} date={counterDate} onDate={setCounterDate} onTime={setCounterTime}
+            length={{ choices: lengths, chosen: minutes, onChoose: (chosen) => setLonger(chosen !== lengths[0]) }} />
           <DialogFooter>
             <Button variant="outline" onClick={() => setCounterDialog({ open: false, challenge: null })}>Cancel</Button>
             <Button onClick={handleNewTime} disabled={!when.chosen}>
-              Send this time
+              {lengths.length > 1 && when.chosen ? `Send ${when.chosen.time}, ${minutes} min` : "Send this time"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -22,7 +22,7 @@ import { fromExt } from "@/lib/supabase-ext";
 import { format, addDays } from "date-fns";
 import { ChallengeWhen, useChallengeTimes } from "@/components/ChallengeWhen";
 import { isCourtAvailable } from "@/lib/court-availability";
-import { CHALLENGE_MINUTES } from "@/lib/challenge-times";
+import { challengeLengths } from "@/lib/challenge-times";
 import { toast } from "sonner";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { BarChart3 } from "lucide-react";
@@ -404,7 +404,10 @@ export default function Ladder() {
   const [proposedDate, setProposedDate] = useState("");
   const [proposedTime, setProposedTime] = useState("18:00");
   const [sending, setSending] = useState(false);
-  const when = useChallengeTimes({ club: clubData?.club, date: proposedDate, wanted: proposedTime, players: [myMemberId, challengeDialog.player?.club_member_id], fromTomorrow: true });
+  const lengths = challengeLengths(clubData?.club);
+  const [longer, setLonger] = useState(false);
+  const minutes = lengths[longer ? lengths.length - 1 : 0];
+  const when = useChallengeTimes({ club: clubData?.club, date: proposedDate, wanted: proposedTime, players: [myMemberId, challengeDialog.player?.club_member_id], minutes, fromTomorrow: true });
 
   // Pyramid vs list view (pyramid clubs only). The preference is stored per club so
   // one club's choice never decides another club's default.
@@ -725,6 +728,7 @@ export default function Ladder() {
     }
     setProposedDate(format(addDays(new Date(`${southernAfricaToday()}T12:00:00`), 1), "yyyy-MM-dd"));
     setProposedTime("18:00");
+    setLonger(false);
     setChallengeDialog({ open: true, player });
   };
 
@@ -752,7 +756,7 @@ export default function Ladder() {
       // Check court availability before sending challenge
       if (courtId) {
         const { available, conflictMessage } = await isCourtAvailable(
-          courtId, proposedDate, time, CHALLENGE_MINUTES
+          courtId, proposedDate, time, minutes
         );
         if (!available) {
           toast.error(conflictMessage || "Court is not available at this time.");
@@ -766,6 +770,7 @@ export default function Ladder() {
         opponentId: challengeDialog.player.user_id || null,
         proposedDate,
         proposedTime: time,
+        minutes,
         courtId,
         challengerMemberId: myMemberId || null,
         opponentMemberId: challengeDialog.player.club_member_id || null,
@@ -1135,7 +1140,8 @@ export default function Ladder() {
             </>
           )}
 
-          <ChallengeWhen when={when} date={proposedDate} onDate={setProposedDate} onTime={setProposedTime} />
+          <ChallengeWhen when={when} date={proposedDate} onDate={setProposedDate} onTime={setProposedTime}
+            length={{ choices: lengths, chosen: minutes, onChoose: (chosen) => setLonger(chosen !== lengths[0]) }} />
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setChallengeDialog({ open: false, player: null })}>

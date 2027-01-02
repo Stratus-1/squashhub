@@ -5,6 +5,7 @@ import { confirmLightHandoverOff, endedBookingCloseAt, lightSessionHandover } fr
 import { readRelayState, relayConfirmAction, relayTimerNeedsExtending, relayTimerOffAt } from "./relay-confirm.ts";
 import { createCommandPacer, sendWhileBusy } from "./shelly-pace.ts";
 import { bookingLightRates, canonicalLightFeeSplit, lightSessionCharges } from "./light-fees.ts";
+import { lightCreditRefusal } from "./credit-gate.ts";
 import { courtMoveOffConfirmed, courtMoveOrder, courtMovePending } from "./court-move.ts";
 
 // One pacer per run of this function: commands to the same Shelly account are spaced out.
@@ -301,7 +302,7 @@ Deno.serve(async (req) => {
       // Verify booking belongs to user and is active
       const { data: booking, error: bErr } = await supabase
         .from("bookings")
-        .select("id, court_id, user_id, date, start_time, end_time, status, club_member_id, opponent_member_id")
+        .select("id, court_id, user_id, date, start_time, end_time, status, club_member_id, opponent_member_id, booking_type")
         .eq("id", bookingId)
         .eq("status", "active")
         .maybeSingle();
@@ -361,6 +362,19 @@ Deno.serve(async (req) => {
           });
         }
         manualMemberId = payer.id;
+      }
+
+      // Explicit switch-on must not bypass the same balance used by booking
+      // and Available to spend. Events and automatic existing sessions stay unchanged.
+      const creditMemberId = manual ? manualMemberId : booking.club_member_id;
+      if (standardFeePerHour > 0 && booking.booking_type !== "club_event") {
+        const { data: gate, error: gateError } = creditMemberId && clubId
+          ? await userClient.rpc("member_booking_eligibility", { _club_id: clubId, _club_member_id: creditMemberId, _extra: 0 })
+          : { data: null, error: true };
+        const refusal = lightCreditRefusal(gate as any, !!gateError);
+        if (refusal) return new Response(JSON.stringify({ error: refusal.error, code: refusal.code }), {
+          status: refusal.status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
       }
 
       // Do not bypass the sweep's confirmed OFF + visible handover gap by

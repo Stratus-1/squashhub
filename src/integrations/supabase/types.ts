@@ -29559,6 +29559,15 @@ export type Database = {
           phone: string
         }[]
       }
+      capture_stitch_receipt: {
+        Args: {
+          _amount_cents: number
+          _mandate_id: string
+          _paid_at: string
+          _payment_id: string
+        }
+        Returns: Json
+      }
       chairman_add_member: {
         Args: { _club_id: string; _details: Json }
         Returns: string
@@ -32324,6 +32333,10 @@ export type Database = {
       member_period_covers: {
         Args: { p_club_member_id: string; p_date: string }
         Returns: boolean
+      }
+      member_recurring_arrears: {
+        Args: { _as_of?: string; _club_member_id: string }
+        Returns: number
       }
       member_transferable_credit: {
         Args: { _club_id: string; _member_id: string }

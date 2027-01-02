@@ -17,6 +17,6 @@ export function feeRow(raw: any): FeeRow | null {
 /** Only payments Stitch marks as paid, with the moment they were paid. */
 export function paymentRow(raw: any): PaymentRow | null {
   const id = text(raw?.id), amount = wholeCents(raw?.amount), at = when(raw?.paidAt);
-  if (!id || amount === null || !at || String(raw?.status || "").toUpperCase() !== "PAID") return null;
+  if (!id || amount === null || !at || !["PAID", "SETTLED"].includes(String(raw?.status || "").toUpperCase())) return null;
   return { id, payment_id: text(raw?.paymentId), amount_cents: amount, paid_at: at, reference: text(raw?.merchantReference), payer_name: text(raw?.payerName) };
 }

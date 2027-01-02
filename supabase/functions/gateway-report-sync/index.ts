@@ -81,7 +81,7 @@ Deno.serve(async (req) => {
 
     const [feesRaw, paymentsRaw, balanceResp] = await Promise.all([
       readList(token, "/fees", "fees", { startTime, limit: "500" }),
-      readList(token, "/payments", "payments", { status: "PAID", startTime, limit: "100" }),
+      readList(token, "/payment", "payments", { startTime, limit: "500" }),
       fetch(`${STITCH_BASE}/balance`, { headers: { Authorization: `Bearer ${token}` } }),
     ]);
     const balanceJson = await balanceResp.json().catch(() => ({}));

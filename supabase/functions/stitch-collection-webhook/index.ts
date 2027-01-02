@@ -16,6 +16,9 @@ import {
   verifyStitchSignature,
 } from "../_shared/stitch-signature.ts";
 import { Webhook } from "npm:svix@1.42.0";
+import { z } from "https://esm.sh/zod@3.23.8";
+import { resolveGatewayCreds } from "../_shared/gateway-creds.ts";
+import { paidReceipt, receiptMandate, captureReceipt } from "../_shared/stitch-receipts.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -45,6 +48,50 @@ Deno.serve(async (req) => {
 
     let payload: any;
     try { payload = JSON.parse(rawBody); } catch { return json({ error: "bad json" }, 400); }
+
+    // Modern successful deliveries are verified before ANY writes, then the
+    // unified provider payment is read independently for amount and paid date.
+    if (payload?.status === "PAID" && ["SUBSCRIPTION", "CONSENT"].includes(payload?.type)) {
+      const parsed = z.object({ id: z.string().min(1), status: z.literal("PAID"),
+        type: z.enum(["SUBSCRIPTION", "CONSENT"]), amount: z.number().int().positive(),
+        subscriptionId: z.string().nullable().optional(), consentId: z.string().nullable().optional(),
+      }).safeParse(payload);
+      if (!parsed.success) return json({ error: "Invalid payment confirmation" }, 400);
+      const arrangement = parsed.data.subscriptionId || parsed.data.consentId;
+      if (!arrangement) return json({ error: "Missing arrangement identity" }, 400);
+      const { data: m, error: me } = await admin.from("stitch_mandates")
+        .select("id, club_id, stitch_mandate_id").eq("stitch_mandate_id", arrangement).maybeSingle();
+      if (me || !m) return json({ error: "Unknown arrangement; retry required" }, 503);
+      const { data: secretRow, error: se } = await admin.from("club_secrets")
+        .select("payment_gateway_credentials").eq("club_id", m.club_id).single();
+      if (se) return json({ error: "Configuration unavailable" }, 503);
+      const creds = resolveGatewayCreds(secretRow.payment_gateway_credentials, "stitch");
+      const keys = [...new Set([Deno.env.get("STITCH_COLLECTION_WEBHOOK_SIGNING_SECRET"),
+        Deno.env.get("STITCH_WEBHOOK_SIGNING_SECRET"), creds.webhook_secret].filter(Boolean))];
+      let verified = false;
+      for (const key of keys) {
+        try { new Webhook(key as string).verify(rawBody, { "svix-id": svixId,
+          "svix-timestamp": svixTs, "svix-signature": svixSig }); verified = true; break; } catch { /* rotation fallback */ }
+      }
+      if (!verified) return json({ error: "Invalid signature" }, 401);
+      const tr = await fetch("https://express.stitch.money/api/v1/token", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clientId: creds.client_id, clientSecret: creds.client_secret }),
+        signal: AbortSignal.timeout(30000),
+      });
+      if (!tr.ok) return json({ error: "Provider verification unavailable" }, 503);
+      const tj = await tr.json();
+      if (!tj.data?.accessToken) return json({ error: "Provider verification unavailable" }, 503);
+      const pr = await fetch(`https://express.stitch.money/api/v1/payment/${encodeURIComponent(parsed.data.id)}`, {
+        headers: { Authorization: `Bearer ${tj.data.accessToken}` }, signal: AbortSignal.timeout(30000),
+      });
+      if (!pr.ok) return json({ error: "Provider receipt unavailable; retry required" }, 503);
+      const pj = await pr.json(); const receipt = paidReceipt(pj.data?.payment);
+      if (!receipt || receipt.id !== parsed.data.id || receipt.amount !== parsed.data.amount
+        || !receiptMandate(receipt, [m])) return json({ error: "Provider receipt mismatch" }, 409);
+      const result = await captureReceipt(admin, m, receipt);
+      return json(result);
+    }
 
     const ev = payload?.data || payload;
     const stitchId =
@@ -99,22 +146,6 @@ Deno.serve(async (req) => {
         col = (amountCents ? rows.find((r: any) => r.amount_cents === amountCents) : null)
           || rows[0] || null;
       }
-    }
-
-    // Money arrived but we have nothing queued for it — record it anyway so it
-    // never goes missing from the member's statement.
-    if (!col && mandate && /complete|paid|settled|success/i.test(eventType)) {
-      const { data: created } = await admin.from("stitch_collections").insert({
-        club_id: mandate.club_id,
-        mandate_id: mandate.id,
-        club_member_id: mandate.club_member_id,
-        amount_cents: amountCents ?? mandate.max_amount_cents,
-        due_date: new Date().toISOString().slice(0, 10),
-        status: "approved",
-        approval_required: false,
-        attempt_number: 1,
-      }).select("*").maybeSingle();
-      col = created;
     }
 
     if (!col) return json({ ok: true, unknown: true });
@@ -211,7 +242,7 @@ Deno.serve(async (req) => {
         const { error: postErr } = await admin.rpc("record_collection_payment", {
           _collection_id: col.id,
         });
-        if (postErr) console.error("record_collection_payment failed", col.id, postErr.message);
+        if (postErr) { console.error("record_collection_payment failed", col.id, postErr.message); return json({ error: "Posting failed; retry required" }, 503); }
       }
 
 

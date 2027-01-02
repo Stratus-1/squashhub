@@ -5930,6 +5930,20 @@
       "when": 1798885400006,
       "tag": "0846_collection_payment_keeps_part_payment_dates",
       "breakpoints": true
+    },
+    {
+      "idx": 847,
+      "version": "7",
+      "when": 1798886060112,
+      "tag": "0847_stitch_verified_receipt_capture",
+      "breakpoints": true
+    },
+    {
+      "idx": 848,
+      "version": "7",
+      "when": 1798886687738,
+      "tag": "0848_recurring_arrears_spending_allowance",
+      "breakpoints": true
     }
   ]
 }

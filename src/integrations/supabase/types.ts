@@ -4366,9 +4366,11 @@ export type Database = {
           club_id: string | null
           confirmed_by: string | null
           counter_date: string | null
+          counter_duration_minutes: number | null
           counter_time: string | null
           court_id: number | null
           created_at: string
+          duration_minutes: number | null
           expires_at: string
           id: string
           opponent_id: string | null
@@ -4385,9 +4387,11 @@ export type Database = {
           club_id?: string | null
           confirmed_by?: string | null
           counter_date?: string | null
+          counter_duration_minutes?: number | null
           counter_time?: string | null
           court_id?: number | null
           created_at?: string
+          duration_minutes?: number | null
           expires_at?: string
           id?: string
           opponent_id?: string | null
@@ -4403,9 +4407,11 @@ export type Database = {
           club_id?: string | null
           confirmed_by?: string | null
           counter_date?: string | null
+          counter_duration_minutes?: number | null
           counter_time?: string | null
           court_id?: number | null
           created_at?: string
+          duration_minutes?: number | null
           expires_at?: string
           id?: string
           opponent_id?: string | null

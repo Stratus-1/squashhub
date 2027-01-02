@@ -1245,6 +1245,7 @@ export function useCreateChallenge() {
       opponentId,
       proposedDate,
       proposedTime,
+      minutes,
       courtId,
       challengerMemberId,
       opponentMemberId,
@@ -1252,6 +1253,7 @@ export function useCreateChallenge() {
       opponentId: string | null;
       proposedDate?: string | null;
       proposedTime?: string | null;
+      minutes?: number;
       courtId?: number;
       challengerMemberId?: string | null;
       opponentMemberId?: string | null;
@@ -1313,6 +1315,7 @@ export function useCreateChallenge() {
       if (challengerMemberId) insertPayload.challenger_member_id = challengerMemberId;
       if (opponentMemberId) insertPayload.opponent_member_id = opponentMemberId;
       if (proposedTime) insertPayload.proposed_time = proposedTime;
+      if (minutes) insertPayload.duration_minutes = minutes;
       if (courtId) insertPayload.court_id = courtId;
 
       const { data, error } = await fromAny("challenges")
@@ -1326,7 +1329,7 @@ export function useCreateChallenge() {
         try {
           const notifPayload: Record<string, any> = {
             title: "New Challenge!",
-            message: `You have been challenged! Proposed: ${proposedDate ? format(new Date(`${proposedDate}T12:00:00`), "EEE d MMM") : "TBD"} at ${proposedTime?.slice(0, 5) || "TBD"}.`,
+            message: `You have been challenged! Proposed: ${proposedDate ? format(new Date(`${proposedDate}T12:00:00`), "EEE d MMM") : "TBD"} at ${proposedTime?.slice(0, 5) || "TBD"}${minutes ? `, ${minutes} min` : ""}.`,
             type: "challenge",
             url: "/challenges",
           };

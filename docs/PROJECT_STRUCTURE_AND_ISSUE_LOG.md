@@ -8051,3 +8051,24 @@ Merges into riverside-ui: #77 294ade7f9e70, #78 aa4d8ebbd32a, #79 39359296fc1a, 
 - Light/spending verification: seven recovered Uitsig receipts appear in the actual Treasurer screen; independent recovery and signed callback replays return already-recorded; no physical light or native test.
 
 - Final verification: Gordons Bay all 38 member-day receipt totals match all 45 provider receipts after the three corrections; Nelspruit all 11 match. Aam old/new date audit confirmed. Final focused checks: 128 tests passed (5 atomic receipts, 7 arrears, 116 recurring/booking/lights regressions). Build OK. Temporary finance-only audit endpoint removed. New real provider callback and physical/native/Bluetooth operation remain unverified.
+
+## Uitsig: 13 Stitch payments already in the books set aside from the Treasurer's list (2 Jan 2027)
+
+**Problem.** Uitsig's "Stitch to check" list held 18 payments. Thirteen were already recorded in
+the books — each has a bank receipt for the same amount within minutes of Stitch's own timestamp —
+but the matcher does not recognise Stitch's `USC-…` monthly-payment reference, so they stayed on
+the list for the Treasurer to deal with by hand.
+
+**Fix.** The 13 were set to `state = 'ignored'` with the note "Already in the books — a bank
+receipt for the same amount was recorded within minutes of this Stitch payment. Set aside so it is
+not allocated twice." The 5 payments with no bank receipt anywhere (Ruan van Achterbergh R235 on
+25 Dec; Jan Goosen R235, Ebert Goosen R95, Tiaan Goosen R95, Brian Paterson R168 on 26 Dec) stay
+on the list.
+
+**Why `ignored` and not `matched`.** `gateway_report_ingest` resets every `matched` row back to
+`new` on the next sync, so a matched row would reappear. The ingest upsert only touches rows whose
+state is `new` or `matched`, so an `ignored` row is durable across syncs.
+
+**Verified.** Post-change counts for Uitsig payments: 13 ignored (R2,741), 5 new (R828), 127
+matched. The list's filter is `items.filter(i => i.state === "new")`, so ignored rows are hidden.
+The screen itself was not opened in a browser this turn.

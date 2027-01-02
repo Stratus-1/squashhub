@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { fromExt, rpcExt } from "@/lib/supabase-ext";
 import { useIsSuperAdmin } from "@/hooks/use-club";
@@ -86,7 +86,7 @@ export function GatewayReportSection({ clubId, canChange, journals, accountGroup
   const [showDone, setShowDone] = useState(false);
 
   const todo = useMemo(() => items.filter((i) => i.state === "new"), [items]);
-  const done = useMemo(() => items.filter((i) => i.state === "posted" || i.state === "ignored"), [items]);
+  const done = useMemo(() => items.filter((i) => i.state !== "new"), [items]);
   const matched = useMemo(() => items.filter((i) => i.state === "matched"), [items]);
   const estimates = useMemo(() => (sync ? unmatchedFeeEstimates(journals, items, "stitch") : []), [sync, journals, items]);
   const refresh = () => qc.invalidateQueries({ queryKey: ["club-journal-entries", clubId] });
@@ -198,7 +198,14 @@ export function GatewayReportSection({ clubId, canChange, journals, accountGroup
         </p>
       )}
 
-      {(todo.length > 0 || estimates.length > 0) && (
+      {sync && (
+        <div className="flex gap-2 flex-wrap">
+          <Button type="button" size="sm" className="h-6 text-[11px]" variant={!showDone ? "default" : "outline"} onClick={() => setShowDone(false)}>Stitch to check ({todo.length + estimates.length})</Button>
+          <Button type="button" size="sm" className="h-6 text-[11px]" variant={showDone ? "default" : "outline"} onClick={() => setShowDone(true)}>Stitch matched / posted ({done.length})</Button>
+        </div>
+      )}
+      {!showDone && sync && todo.length + estimates.length === 0 && <p className="text-[10px] text-muted-foreground">No Stitch items waiting for allocation or fee correction.</p>}
+      {!showDone && (todo.length > 0 || estimates.length > 0) && (
         <div className="divide-y border rounded-md" data-testid="gateway-report-todo">
           {todo.map((item) => {
             const d = describe(item);
@@ -234,27 +241,24 @@ export function GatewayReportSection({ clubId, canChange, journals, accountGroup
         </div>
       )}
 
-      {done.length > 0 && (
+      {showDone && (
         <div>
-          <button type="button" className="flex items-center gap-1 text-[11px]" onClick={() => setShowDone((v) => !v)}>
-            {showDone ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />} {done.length} dealt with by the Treasurer
-          </button>
-          {showDone && (
-            <div className="mt-1 ml-5 space-y-0.5">
+          <p className="text-[10px] text-muted-foreground">Matched means Stitch agrees with an entry already in the books; posted means an item was added from this report. Neither replaces checking the bank deposit. Set-aside items remain labelled below.</p>
+          {done.length === 0 && <p className="text-[10px] text-muted-foreground">No matched, posted or set-aside Stitch items yet.</p>}
+            <div className="mt-1 space-y-0.5 max-h-64 overflow-y-auto" data-testid="gateway-report-done">
               {done.map((item) => (
                 <div key={item.id} className="flex items-center gap-2 text-[11px] flex-wrap">
                   <span className="text-muted-foreground w-[74px] shrink-0">{when(item.occurred_at)}</span>
                   <span className="flex-1 min-w-[120px] truncate">
-                    {describe(item).title} · {item.state === "posted" ? "posted" : "set aside"}{item.actor_name ? ` by ${item.actor_name}` : ""}{item.note ? ` · ${item.note}` : ""}
+                    {describe(item).title} · {item.state === "matched" ? "matched to the books" : item.state === "posted" ? "posted" : "set aside"}{item.actor_name ? ` by ${item.actor_name}` : ""}{item.note ? ` · ${item.note}` : ""}
                   </span>
                   <span className="tabular-nums">{money(item.amount)}</span>
-                  {canChange && (item.state === "posted"
+                  {canChange && item.state !== "matched" && (item.state === "posted"
                     ? <Button type="button" size="sm" variant="ghost" className="h-6 text-[11px]" disabled={busy} onClick={() => open({ mode: "unpost", item })}>Undo</Button>
                     : <Button type="button" size="sm" variant="ghost" className="h-6 text-[11px]" disabled={busy} onClick={() => restore(item)}>Bring back</Button>)}
                 </div>
               ))}
             </div>
-          )}
         </div>
       )}
 

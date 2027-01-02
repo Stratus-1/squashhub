@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildGatewayBundles, eligibleBundles, feeShortfall, gatewayOfBankLine, heldByGateway, payoutTotals, proposePayout,
-  unmatchedFeeEstimates, withdrawalForDeposit,
+  unmatchedFeeEstimates, withdrawalForDeposit, payoutIsReconciled, payoutInView,
   type GatewayJournal, type GatewayReportItem,
 } from "@/lib/finance/gateway-payouts";
 
@@ -14,6 +14,23 @@ const topup = (at: string, amount: number, fee: number, payout_id: string | null
 ];
 
 describe("gateway payouts", () => {
+  it("moves checked payouts out of Not reconciled, retaining partial and ungrouped payouts", () => {
+    const checked = new Set(["payment", "fee"]);
+    expect(payoutIsReconciled(["payment", "fee"], checked)).toBe(true);
+    expect(payoutInView("2026-12-30", ["payment", "fee"], { reconciledRefs: checked, showReconciled: false })).toBe(false);
+    expect(payoutInView("2026-12-30", ["payment", "fee"], { reconciledRefs: checked, showReconciled: true })).toBe(true);
+    expect(payoutInView("2026-12-30", ["payment", "other-fee"], { reconciledRefs: checked, showReconciled: false })).toBe(true);
+    expect(payoutInView("2026-12-30", [], { reconciledRefs: checked, showReconciled: false })).toBe(true);
+    expect(payoutIsReconciled([], checked)).toBe(false);
+  });
+
+  it("filters payout groups by their bank-deposit date including both boundaries", () => {
+    const filter = { reconciledRefs: new Set(["p"]), showReconciled: true, from: "2026-12-29", to: "2026-12-30" };
+    expect(payoutInView("2026-12-29", ["p"], filter)).toBe(true);
+    expect(payoutInView("2026-12-30", ["p"], filter)).toBe(true);
+    expect(payoutInView("2026-12-28", ["p"], filter)).toBe(false);
+    expect(payoutInView("2026-12-31", ["p"], filter)).toBe(false);
+  });
   it("keeps a payment, its fee and its fee correction together as one line", () => {
     const [fee, pay] = topup("2026-10-03T12:28:06Z", 400, 13.56);
     const correction: GatewayJournal = {

@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import {
-  buildGatewayBundles, gatewayOfBankLine, heldByGateway, payoutTotals, proposePayout, withdrawalForDeposit,
+  buildGatewayBundles, gatewayOfBankLine, heldByGateway, payoutTotals, proposePayout, withdrawalForDeposit, payoutIsReconciled, payoutInView,
   type GatewayBundle, type GatewayJournal, type GatewayProvider,
 } from "@/lib/finance/gateway-payouts";
 import { GatewayReportSection, useGatewayReport, type AccountGroup } from "./GatewayReportSection";
@@ -75,13 +75,16 @@ type Props = {
   clubId: string;
   canChange: boolean;
   reconciledRefs: Set<string>;
+  showReconciled: boolean;
+  from?: string;
+  to?: string;
   /** Opens the Treasurer's review before anything is marked. */
   onReconcile: (journalRefs: string[], reconciled: boolean) => void;
   /** Ledger accounts the Treasurer may allocate an unrecorded gateway payment to. */
   accountGroups: AccountGroup[];
 };
 
-export function GatewayPayoutsPanel({ clubId, canChange, reconciledRefs, onReconcile, accountGroups }: Props) {
+export function GatewayPayoutsPanel({ clubId, canChange, reconciledRefs, showReconciled, from, to, onReconcile, accountGroups }: Props) {
   const { payouts, lines } = useGatewayPayouts(clubId);
   const report = useGatewayReport(clubId);
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -128,6 +131,10 @@ export function GatewayPayoutsPanel({ clubId, canChange, reconciledRefs, onRecon
     ...lines.filter((l) => l.payout_id === p.id).map((l) => String(l.journal_ref)),
     ...(p.adjust_journal_ref ? [String(p.adjust_journal_ref)] : []),
   ];
+  const visibleDeposits = deposits.filter((d) => {
+    const p = payoutByTxn.get(d.id);
+    return payoutInView(d.txn_date, p?.status === "confirmed" ? refsOf(p) : [], { reconciledRefs, showReconciled, from, to });
+  });
 
   return (
     <Card className="p-3 space-y-2" data-testid="gateway-payouts">
@@ -137,12 +144,13 @@ export function GatewayPayoutsPanel({ clubId, canChange, reconciledRefs, onRecon
       </div>
       {usesStitch && <GatewayReportSection clubId={clubId} canChange={canChange} journals={journals} accountGroups={accountGroups} />}
       {deposits.length === 0 && <p className="text-[10px] text-muted-foreground">No Stitch deposits from a bank statement yet. Import the statement and each deposit shows here.</p>}
-      <div className={cn("divide-y border rounded-md", deposits.length === 0 && "hidden")}>
-        {deposits.map((d) => {
+      {deposits.length > 0 && visibleDeposits.length === 0 && <p className="text-[10px] text-muted-foreground">No {showReconciled ? "reconciled" : "unchecked"} Stitch payouts in this period.</p>}
+      <div className={cn("divide-y border rounded-md", visibleDeposits.length === 0 && "hidden")}>
+        {visibleDeposits.map((d) => {
           const p = payoutByTxn.get(d.id);
           const confirmed = p?.status === "confirmed" ? p : null;
           const refs = confirmed ? refsOf(confirmed) : [];
-          const allChecked = refs.length > 0 && refs.every((r) => reconciledRefs.has(r));
+          const allChecked = payoutIsReconciled(refs, reconciledRefs);
           const count = confirmed ? lines.filter((l) => l.payout_id === confirmed.id).length : 0;
           return (
             <div key={d.id} className="px-2 py-1.5 text-xs">
@@ -200,7 +208,7 @@ export function GatewayPayoutsPanel({ clubId, canChange, reconciledRefs, onRecon
           );
         })}
       </div>
-      {held ? (
+      {!showReconciled && (held ? (
         <div className="text-xs">
           <button type="button" className="flex items-center gap-1" onClick={() => setShowHeld((v) => !v)}>
             {showHeld ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
@@ -221,7 +229,7 @@ export function GatewayPayoutsPanel({ clubId, canChange, reconciledRefs, onRecon
         </div>
       ) : (
         <p className="text-[10px] text-muted-foreground">The amount still held by the gateway shows here once the first payout is confirmed.</p>
-      )}
+      ))}
       {grouping && (
         <GroupPayoutDialog
           clubId={clubId}

@@ -1572,6 +1572,9 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
                 clubId={clubId}
                 canChange={canChange}
                 reconciledRefs={new Set(reconByRef.keys())}
+                showReconciled={reconTab === "reconciled"}
+                from={acctPeriod.from}
+                to={acctPeriod.to}
                 onReconcile={reviewPayoutReconciliation}
                 accountGroups={reclassGroups}
               />

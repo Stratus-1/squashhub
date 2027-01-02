@@ -59,6 +59,20 @@ export function gatewayOfBankLine(row: { amount: number; description: string }):
   return Number(row.amount) > 0 && /stitch/i.test(row.description || "") ? "stitch" : null;
 }
 
+/** A payout is checked only when every journal under it has the Treasurer's check. */
+export function payoutIsReconciled(refs: string[], reconciledRefs: Set<string>): boolean {
+  return refs.length > 0 && refs.every((ref) => reconciledRefs.has(ref));
+}
+
+/** Deposit dates and the same checked/unchecked split as the surrounding Bank list. */
+export function payoutInView(date: string, refs: string[], filter: {
+  reconciledRefs: Set<string>; showReconciled: boolean; from?: string; to?: string;
+}): boolean {
+  if (filter.from && date < filter.from) return false;
+  if (filter.to && date > filter.to) return false;
+  return payoutIsReconciled(refs, filter.reconciledRefs) === filter.showReconciled;
+}
+
 /**
  * Group journals into payments: a payment journal, the fee journal posted with it
  * (same wording, same moment) and any "actual fee correction" that names one of them.

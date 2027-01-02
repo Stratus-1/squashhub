@@ -136,3 +136,6 @@ verify_jwt = false
 
 [functions.existing-member-code]
 verify_jwt = false
+
+[functions.gateway-report-sync]
+    verify_jwt = false

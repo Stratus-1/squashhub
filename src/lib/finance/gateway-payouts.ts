@@ -147,7 +147,15 @@ export function proposePayout(input: {
   provider: GatewayProvider;
   bundles: GatewayBundle[];
   feePerPayout?: number | null;
+  /** When the gateway made the payout (from its own report): payments after this moment cannot be in it. */
+  cutoffAt?: string | null;
 }): PayoutProposal {
+  if (input.cutoffAt) {
+    const cut = new Date(input.cutoffAt).getTime();
+    const before = input.bundles.filter((b) => /payout fee/i.test(b.label) || new Date(b.at).getTime() <= cut);
+    const early = proposePayout({ ...input, bundles: before, cutoffAt: null });
+    if (early.exact) return early;
+  }
   const eligible = eligibleBundles(input.bundles, input.provider, input.depositDate);
   // A payout fee already in the books for this deposit's day is used instead of posting it again.
   const isPayoutFee = (x: GatewayBundle) => /payout fee/i.test(x.label);
@@ -216,4 +224,57 @@ export function heldByGateway(bundles: GatewayBundle[], provider: GatewayProvide
   const older = free.filter((b) => b.at <= lastPaid);
   const sum = (l: GatewayBundle[]) => rands(l.reduce((s, b) => s + cents(b.net), 0));
   return { held, heldTotal: sum(held), older, olderTotal: sum(older) };
+}
+
+/** One payment or fee from the gateway's own report, as stored for the Treasurer. */
+export type GatewayReportItem = {
+  id: string;
+  kind: "payment" | "fee";
+  fee_type: string | null;
+  amount: number;
+  occurred_at: string;
+  reference: string | null;
+  payer_name: string | null;
+  state: "new" | "matched" | "posted" | "ignored";
+  matched_source: string | null;
+  matched_journal_ref: string | null;
+  recorded_amount: number | null;
+  posted_journal_ref: string | null;
+  note: string | null;
+  actor_name: string | null;
+};
+
+const isWithdrawalFee = (i: GatewayReportItem) => i.kind === "fee" && i.fee_type === "WITHDRAWAL";
+
+/** What still has to go into the books for a reported fee: the whole fee, or only the part that differs. */
+export function feeShortfall(item: GatewayReportItem): number {
+  return rands(cents(item.amount) - cents(item.recorded_amount ?? 0));
+}
+
+/**
+ * The gateway's real payout fee for a bank deposit: the withdrawal fee charged on the
+ * deposit day or up to four days before it, the latest one first. `toPost` is the
+ * amount the payout must still book; zero when that fee is already in the books
+ * (or set aside), so it is never counted twice.
+ */
+export function withdrawalForDeposit(depositDate: string, items: GatewayReportItem[]): { at: string; amount: number; toPost: number } | null {
+  const day = new Date(`${depositDate}T12:00:00`).getTime();
+  const near = items
+    .filter(isWithdrawalFee)
+    .filter((i) => {
+      const gap = (day - new Date(`${localDay(i.occurred_at)}T12:00:00`).getTime()) / 86400000;
+      return gap >= 0 && gap <= 4;
+    })
+    .sort((a, b) => b.occurred_at.localeCompare(a.occurred_at))[0];
+  if (!near) return null;
+  const open = near.state === "new" && near.recorded_amount == null;
+  return { at: near.occurred_at, amount: rands(cents(near.amount)), toPost: open ? rands(cents(near.amount)) : 0 };
+}
+
+/** Calendar-estimated payout fees that no real gateway fee was matched to and that sit in no payout. */
+export function unmatchedFeeEstimates(journals: GatewayJournal[], items: GatewayReportItem[], provider: GatewayProvider): GatewayJournal[] {
+  const name = provider.charAt(0).toUpperCase() + provider.slice(1);
+  const estimate = new RegExp(`^${name} payout fee — \\d{2} [A-Za-z]{3} \\d{4}$`);
+  const claimed = new Set(items.filter((i) => i.kind === "fee" && i.matched_journal_ref).map((i) => String(i.matched_journal_ref)));
+  return journals.filter((j) => !j.payout_id && estimate.test(j.description) && !claimed.has(String(j.journal_ref)));
 }

@@ -45,6 +45,15 @@ export function GatewayFeesEditor({ clubId, onlineProvider, barCardProvider, can
       return data as { provider: string; payouts_per_month: number; fee_per_payout: number }[];
     },
   });
+  // Once a club's Stitch report has been fetched, real payout fees replace the calendar estimate.
+  const { data: reportFetched = [] } = useQuery({
+    queryKey: ["club-gateway-report-fetched", clubId],
+    queryFn: async () => {
+      const { data, error } = await db.from("club_gateway_report_syncs").select("provider").eq("club_id", clubId);
+      if (error) throw error;
+      return (data || []).map((r: { provider: string }) => r.provider) as string[];
+    },
+  });
   const [payoutVals, setPayoutVals] = useState<Record<string, { freq: string; fee: string }>>({});
   const [values, setValues] = useState<Record<string, FeeVal>>({});
   const fromOverrides = () => Object.fromEntries(overrides.map(o => [key(o.provider, o.method), { pct: String(o.fee_pct), fixed: String(o.fee_fixed ?? 0), vat: !!o.add_vat }]));
@@ -163,6 +172,11 @@ export function GatewayFeesEditor({ clubId, onlineProvider, barCardProvider, can
                 </div>
               );
             })}
+            {reportFetched.includes(p) ? (
+              <p className="border-t border-border pt-2 text-[10px] text-muted-foreground">
+                Payout fees are taken from {PROVIDER_NAMES[p] ?? p}'s own report under Finance, Current Account, so no payout frequency is needed.
+              </p>
+            ) : (
             <div className="space-y-1 border-t border-border pt-2">
               <Label className="text-[10px] text-muted-foreground">Payouts to bank</Label>
               <div className="flex gap-2">
@@ -179,6 +193,7 @@ export function GatewayFeesEditor({ clubId, onlineProvider, barCardProvider, can
                   value={payoutVals[p]?.fee ?? ""} onChange={e => setPayoutVals(v => ({ ...v, [p]: { freq: v[p]?.freq ?? "0", fee: e.target.value } }))} />
               </div>
             </div>
+            )}
           </div>
         ))}
       </div>
@@ -193,7 +208,7 @@ export function GatewayFeesEditor({ clubId, onlineProvider, barCardProvider, can
         </Select>
         <p className="text-[10px] text-muted-foreground">Its card rate is deducted from bar card sales.</p>
       </div>
-      <p className="text-[10px] text-muted-foreground">Payout fees are booked as payment gateway fees on the 1st (once), 1st & 15th (twice) or 1st, 8th, 15th & 22nd (four times) of each month.</p>
+      <p className="text-[10px] text-muted-foreground">Where a payout frequency is still set, payout fees are booked as payment gateway fees on the 1st (once), 1st & 15th (twice) or 1st, 8th, 15th & 22nd (four times) of each month.</p>
       </EditLock>
     </Card>
   );

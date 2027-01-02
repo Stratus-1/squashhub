@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildGatewayBundles, eligibleBundles, gatewayOfBankLine, heldByGateway, payoutTotals, proposePayout,
-  type GatewayJournal,
+  buildGatewayBundles, eligibleBundles, feeShortfall, gatewayOfBankLine, heldByGateway, payoutTotals, proposePayout,
+  unmatchedFeeEstimates, withdrawalForDeposit,
+  type GatewayJournal, type GatewayReportItem,
 } from "@/lib/finance/gateway-payouts";
 
 let n = 0;
@@ -98,5 +99,48 @@ describe("gateway payouts", () => {
     expect(gatewayOfBankLine({ amount: 2320.55, description: "STITCH*VEJQ68EW1AADN" })).toBe("stitch");
     expect(gatewayOfBankLine({ amount: -50, description: "STITCH refund" })).toBeNull();
     expect(gatewayOfBankLine({ amount: 900, description: "PAYFAST 12345" })).toBeNull();
+  });
+
+  const reported = (over: Partial<GatewayReportItem>): GatewayReportItem => ({
+    id: ref(), kind: "fee", fee_type: "WITHDRAWAL", amount: 2.3, occurred_at: "2026-12-30T06:35:06Z", reference: null, payer_name: null,
+    state: "new", matched_source: null, matched_journal_ref: null, recorded_amount: null, posted_journal_ref: null, note: null, actor_name: null, ...over,
+  });
+
+  it("uses the payout fee Stitch really charged for the deposit, once", () => {
+    expect(withdrawalForDeposit("2026-12-30", [reported({})])).toMatchObject({ amount: 2.3, toPost: 2.3 });
+    // Already in the books (matched to an estimate, or posted): the payout must not book it again.
+    expect(withdrawalForDeposit("2026-12-30", [reported({ state: "matched", recorded_amount: 2.3 })])?.toPost).toBe(0);
+    expect(withdrawalForDeposit("2026-12-30", [reported({ state: "posted" })])?.toPost).toBe(0);
+    // A fee five days before the deposit, or after it, belongs to another payout.
+    expect(withdrawalForDeposit("2027-01-04", [reported({})])).toBeNull();
+    expect(withdrawalForDeposit("2026-12-29", [reported({})])).toBeNull();
+    expect(withdrawalForDeposit("2026-12-30", [reported({ fee_type: "PAYMENT_LINKS" })])).toBeNull();
+  });
+
+  it("leaves out payments received after Stitch made the payout", () => {
+    const bundles = buildGatewayBundles([
+      ...topup("2026-12-29T10:17:09Z", 2650, 82.28),
+      ...topup("2026-12-30T09:48:34Z", 2650, 82.28),
+    ]);
+    const blind = proposePayout({ depositDate: "2026-12-30", depositAmount: 2567.72, provider: "stitch", bundles });
+    const timed = proposePayout({ depositDate: "2026-12-30", depositAmount: 2567.72, provider: "stitch", bundles, cutoffAt: "2026-12-30T06:35:06Z" });
+    expect(timed.exact).toBe(true);
+    expect(timed.keys).toEqual([bundles[0].key]);
+    expect(blind.exact).toBe(true);
+  });
+
+  it("posts only the part of a fee the books are short", () => {
+    expect(feeShortfall(reported({ amount: 41.14 }))).toBe(41.14);
+    expect(feeShortfall(reported({ amount: 41.14, recorded_amount: 40 }))).toBe(1.14);
+    expect(feeShortfall(reported({ amount: 41.14, recorded_amount: 44.92 }))).toBe(-3.78);
+  });
+
+  it("lists only estimated payout fees with no real Stitch fee behind them", () => {
+    const est = (d: string, payout_id: string | null = null): GatewayJournal =>
+      ({ journal_ref: ref(), created_at: "2027-01-01T06:00:00Z", net_bank: -2.3, description: `Stitch payout fee — ${d}`, payout_id });
+    const a = est("01 Jan 2027"), b = est("08 Jan 2027"), c = est("15 Jan 2027", "p1");
+    const actual: GatewayJournal = { journal_ref: ref(), created_at: "2026-12-30T06:35:06Z", net_bank: -2.3, description: "Stitch payout fee — 30 Dec 2026 (actual, from Stitch)" };
+    const left = unmatchedFeeEstimates([a, b, c, actual, ...topup("2027-01-02T09:00:00Z", 100, 3.11)], [reported({ state: "matched", matched_journal_ref: a.journal_ref })], "stitch");
+    expect(left.map((j) => j.journal_ref)).toEqual([b.journal_ref]);
   });
 });

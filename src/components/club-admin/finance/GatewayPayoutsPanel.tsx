@@ -14,9 +14,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import {
-  buildGatewayBundles, gatewayOfBankLine, heldByGateway, payoutTotals, proposePayout,
+  buildGatewayBundles, gatewayOfBankLine, heldByGateway, payoutTotals, proposePayout, withdrawalForDeposit,
   type GatewayBundle, type GatewayJournal, type GatewayProvider,
 } from "@/lib/finance/gateway-payouts";
+import { GatewayReportSection, useGatewayReport, type AccountGroup } from "./GatewayReportSection";
 
 const money = (n: number) => `R ${Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const PROVIDER_NAME: Record<string, string> = { stitch: "Stitch", payfast: "PayFast", yoco: "Yoco" };
@@ -76,10 +77,13 @@ type Props = {
   reconciledRefs: Set<string>;
   /** Opens the Treasurer's review before anything is marked. */
   onReconcile: (journalRefs: string[], reconciled: boolean) => void;
+  /** Ledger accounts the Treasurer may allocate an unrecorded gateway payment to. */
+  accountGroups: AccountGroup[];
 };
 
-export function GatewayPayoutsPanel({ clubId, canChange, reconciledRefs, onReconcile }: Props) {
+export function GatewayPayoutsPanel({ clubId, canChange, reconciledRefs, onReconcile, accountGroups }: Props) {
   const { payouts, lines } = useGatewayPayouts(clubId);
+  const report = useGatewayReport(clubId);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [grouping, setGrouping] = useState<Deposit | null>(null);
   const [showHeld, setShowHeld] = useState(false);
@@ -115,7 +119,10 @@ export function GatewayPayoutsPanel({ clubId, canChange, reconciledRefs, onRecon
   const journalByRef = useMemo(() => new Map(journals.map((j) => [String(j.journal_ref), j])), [journals]);
   const held = useMemo(() => heldByGateway(bundles, "stitch"), [bundles]);
 
-  if (!deposits.length && !payouts.length) return null;
+  const usesStitch = !!report.sync || bundles.some((b) => b.provider === "stitch");
+  if (!deposits.length && !payouts.length && !usesStitch) return null;
+  // The gateway's real payout fee and payout time for the deposit being grouped, when its report was fetched.
+  const withdrawal = grouping ? withdrawalForDeposit(grouping.txn_date, report.items) : null;
 
   const refsOf = (p: Payout) => [
     ...lines.filter((l) => l.payout_id === p.id).map((l) => String(l.journal_ref)),
@@ -128,7 +135,9 @@ export function GatewayPayoutsPanel({ clubId, canChange, reconciledRefs, onRecon
         <h4 className="text-xs font-semibold">Gateway payouts</h4>
         <p className="text-[10px] text-muted-foreground">Each deposit from the gateway, with the payments it contains.</p>
       </div>
-      <div className="divide-y border rounded-md">
+      {usesStitch && <GatewayReportSection clubId={clubId} canChange={canChange} journals={journals} accountGroups={accountGroups} />}
+      {deposits.length === 0 && <p className="text-[10px] text-muted-foreground">No Stitch deposits from a bank statement yet. Import the statement and each deposit shows here.</p>}
+      <div className={cn("divide-y border rounded-md", deposits.length === 0 && "hidden")}>
         {deposits.map((d) => {
           const p = payoutByTxn.get(d.id);
           const confirmed = p?.status === "confirmed" ? p : null;
@@ -219,7 +228,9 @@ export function GatewayPayoutsPanel({ clubId, canChange, reconciledRefs, onRecon
           deposit={grouping}
           payout={payoutByTxn.get(grouping.id)?.status === "confirmed" ? payoutByTxn.get(grouping.id)! : null}
           bundles={bundles}
-          feePerPayout={Number(fees.find((f) => f.provider === "stitch")?.fee_per_payout ?? 0)}
+          feePerPayout={withdrawal ? withdrawal.toPost : report.sync ? 0 : Number(fees.find((f) => f.provider === "stitch")?.fee_per_payout ?? 0)}
+          cutoffAt={withdrawal?.at ?? null}
+          actualFee={withdrawal?.amount ?? null}
           onClose={() => setGrouping(null)}
         />
       )}
@@ -227,8 +238,9 @@ export function GatewayPayoutsPanel({ clubId, canChange, reconciledRefs, onRecon
   );
 }
 
-function GroupPayoutDialog({ clubId, deposit, payout, bundles, feePerPayout, onClose }: {
-  clubId: string; deposit: Deposit; payout: Payout | null; bundles: GatewayBundle[]; feePerPayout: number; onClose: () => void;
+function GroupPayoutDialog({ clubId, deposit, payout, bundles, feePerPayout, cutoffAt, actualFee, onClose }: {
+  clubId: string; deposit: Deposit; payout: Payout | null; bundles: GatewayBundle[]; feePerPayout: number;
+  cutoffAt: string | null; actualFee: number | null; onClose: () => void;
 }) {
   const qc = useQueryClient();
   const provider: GatewayProvider = "stitch";
@@ -240,8 +252,8 @@ function GroupPayoutDialog({ clubId, deposit, payout, bundles, feePerPayout, onC
   const mine = useMemo(() => usable.filter((b) => b.provider === provider), [usable]);
   const others = useMemo(() => usable.filter((b) => b.provider === null && !b.payoutId), [usable]);
   const proposal = useMemo(
-    () => proposePayout({ depositDate: deposit.txn_date, depositAmount: amount, provider, bundles, feePerPayout }),
-    [bundles, deposit.txn_date, amount, feePerPayout],
+    () => proposePayout({ depositDate: deposit.txn_date, depositAmount: amount, provider, bundles, feePerPayout, cutoffAt }),
+    [bundles, deposit.txn_date, amount, feePerPayout, cutoffAt],
   );
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [fee, setFee] = useState("0");
@@ -283,6 +295,8 @@ function GroupPayoutDialog({ clubId, deposit, payout, bundles, feePerPayout, onC
         _request_id: crypto.randomUUID(),
       });
       if (error) throw error;
+      // Let the gateway's reported payout fee find the fee this payout just booked.
+      if (actualFee != null) await rpcExt("gateway_report_rematch", { _club_id: clubId });
       toast.success("Payout confirmed");
       refresh();
       onClose();
@@ -351,6 +365,11 @@ function GroupPayoutDialog({ clubId, deposit, payout, bundles, feePerPayout, onC
             <div>
               <Label htmlFor="payout-fee" className="text-[10px] text-muted-foreground">Payout fee</Label>
               <Input id="payout-fee" type="number" step="0.01" min="0" className="h-7 text-xs" value={fee} onChange={(e) => setFee(e.target.value)} />
+              {actualFee != null && (
+                <p className="text-[10px] text-muted-foreground" data-testid="payout-actual-fee">
+                  Stitch charged R {actualFee.toFixed(2)}{feePerPayout === 0 ? "; already in the books" : ""}.
+                </p>
+              )}
             </div>
             <div><p className="text-[10px] text-muted-foreground">Bank deposit</p><p className="font-semibold tabular-nums">{money(amount)}</p></div>
             <div>

@@ -8652,6 +8652,141 @@ export type Database = {
           },
         ]
       }
+      club_gateway_report_items: {
+        Row: {
+          actor_name: string | null
+          amount: number
+          club_id: string
+          created_at: string
+          external_id: string
+          fee_type: string | null
+          id: string
+          kind: string
+          matched_journal_ref: string | null
+          matched_source: string | null
+          note: string | null
+          occurred_at: string
+          payer_name: string | null
+          payment_external_id: string | null
+          posted_account: string | null
+          posted_custom_account_id: string | null
+          posted_journal_ref: string | null
+          provider: string
+          recorded_amount: number | null
+          reference: string | null
+          request_id: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+          state: string
+          statement_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_name?: string | null
+          amount: number
+          club_id: string
+          created_at?: string
+          external_id: string
+          fee_type?: string | null
+          id?: string
+          kind: string
+          matched_journal_ref?: string | null
+          matched_source?: string | null
+          note?: string | null
+          occurred_at: string
+          payer_name?: string | null
+          payment_external_id?: string | null
+          posted_account?: string | null
+          posted_custom_account_id?: string | null
+          posted_journal_ref?: string | null
+          provider: string
+          recorded_amount?: number | null
+          reference?: string | null
+          request_id?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          state?: string
+          statement_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          actor_name?: string | null
+          amount?: number
+          club_id?: string
+          created_at?: string
+          external_id?: string
+          fee_type?: string | null
+          id?: string
+          kind?: string
+          matched_journal_ref?: string | null
+          matched_source?: string | null
+          note?: string | null
+          occurred_at?: string
+          payer_name?: string | null
+          payment_external_id?: string | null
+          posted_account?: string | null
+          posted_custom_account_id?: string | null
+          posted_journal_ref?: string | null
+          provider?: string
+          recorded_amount?: number | null
+          reference?: string | null
+          request_id?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          state?: string
+          statement_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_gateway_report_items_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      club_gateway_report_syncs: {
+        Row: {
+          balance: number | null
+          club_id: string
+          fees_seen: number
+          last_synced_at: string
+          last_synced_by: string | null
+          payments_seen: number
+          provider: string
+        }
+        ComputedFields: never
+        Insert: {
+          balance?: number | null
+          club_id: string
+          fees_seen?: number
+          last_synced_at?: string
+          last_synced_by?: string | null
+          payments_seen?: number
+          provider: string
+        }
+        Update: {
+          balance?: number | null
+          club_id?: string
+          fees_seen?: number
+          last_synced_at?: string
+          last_synced_by?: string | null
+          payments_seen?: number
+          provider?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_gateway_report_syncs_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_gl_accounts: {
         Row: {
           base_account: Database["public"]["Enums"]["gl_account"] | null
@@ -27181,6 +27316,10 @@ export type Database = {
       }
       _gateway_payout_guard: { Args: { _club_id: string }; Returns: undefined }
       _gateway_payout_snapshot: { Args: { _payout_id: string }; Returns: Json }
+      _gateway_report_match: {
+        Args: { _club_id: string; _provider: string }
+        Returns: undefined
+      }
       _geo_distance_m: {
         Args: { _lat1: number; _lat2: number; _lng1: number; _lng2: number }
         Returns: number
@@ -27762,6 +27901,16 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_post_gateway_report_item: {
+        Args: {
+          _account: string
+          _custom_account_id: string
+          _item_id: string
+          _note: string
+          _request_id: string
+        }
+        Returns: Json
+      }
       admin_post_journal: {
         Args: {
           _club_id: string
@@ -27794,6 +27943,10 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_remove_estimated_payout_fee: {
+        Args: { _club_id: string; _journal_ref: string; _note: string }
+        Returns: Json
+      }
       admin_reopen_gateway_payout: {
         Args: { _note?: string; _payout_id: string }
         Returns: Json
@@ -27808,6 +27961,10 @@ export type Database = {
       }
       admin_resolve_duplicate_member: {
         Args: { _reason?: string; _source_id: string; _target_id: string }
+        Returns: Json
+      }
+      admin_resolve_gateway_report_item: {
+        Args: { _action: string; _item_id: string; _note: string }
         Returns: Json
       }
       admin_restore_ignored_no_show: {
@@ -30629,6 +30786,18 @@ export type Database = {
           payout_id: string
         }[]
       }
+      gateway_report_ingest: {
+        Args: {
+          _balance: number
+          _by: string
+          _club_id: string
+          _fees: Json
+          _payments: Json
+          _provider: string
+        }
+        Returns: Json
+      }
+      gateway_report_rematch: { Args: { _club_id: string }; Returns: Json }
       generate_all_clubs_renewal_invoices: {
         Args: Record<PropertyKey, never>
         Returns: Json

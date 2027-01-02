@@ -8091,3 +8091,23 @@ set aside, 0 needing attention. Fees: 98 matched, 41 posted, 0 needing attention
 **Tiaan Goosen check.** Arrangement activated 9 December 2026 at 16:25 Johannesburg, R95 a month on
 debit day 26. Two payments collected: R95 on 9 December (first charge at activation) and R95 on
 26 December. Next due 26 January 2027.
+
+## Stitch "to check" lists cleared at Gordons Bay, Nelspruit and Uitsig; fee matcher widened (2 Jan 2027)
+
+**Problem.** After a fresh fetch, every Stitch payment at Gordons Bay (123) and Nelspruit (274) was already in the
+books, but the Treasurer's list still held 91 and 193 fee lines. Most were not missing: `_gateway_report_match`
+only linked a fee to the entry booked within 15 seconds of a top-up session, so fees booked with recurring
+collections (journal_ref = collection id), first monthly charges (journal_ref = mandate id, reference `USC-<id8>`)
+and bar card sales (same journal as the bank receipt, sometimes hours later) showed as "not in the books".
+At Uitsig 18 such fees (R121.06) had been posted from the list that morning although they were already booked.
+
+**Fix.** Migrations `0849` and `0850` add those three links to the matcher (nothing is posted by matching).
+Uitsig's 18 duplicate postings were undone with the audited `unpost` action. Nelspruit's seven weekly payout-fee
+estimates labelled "Payfast" (15 Nov – 1 Jan, R16.10) were removed with `admin_remove_estimated_payout_fee`.
+All remaining fee lines were then set to Stitch's actual amount through `admin_post_gateway_report_item`:
+Uitsig 18 (+R10.21), Gordons Bay 91 (+R62.56: 31 payout fees R71.30, 10 unbooked card-verification fees R8.58,
+50 differences −R17.32), Nelspruit 193 (+R3.19: 8 payout fees R18.40, 185 differences −R15.21).
+No member account changed and no card was charged.
+
+**Still open.** Fees are booked at the club's configured rate and Stitch's actual rate differs slightly, so each
+new fetch raises small differences again until they are adjusted automatically (owner's decision).

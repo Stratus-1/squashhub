@@ -5944,6 +5944,20 @@
       "when": 1798886687738,
       "tag": "0848_recurring_arrears_spending_allowance",
       "breakpoints": true
+    },
+    {
+      "idx": 849,
+      "version": "7",
+      "when": 1798909006011,
+      "tag": "0849_gateway_report_match_collection_and_bar_fees",
+      "breakpoints": true
+    },
+    {
+      "idx": 850,
+      "version": "7",
+      "when": 1798909141290,
+      "tag": "0850_gateway_report_match_late_bar_fees",
+      "breakpoints": true
     }
   ]
 }

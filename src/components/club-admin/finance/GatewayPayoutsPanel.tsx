@@ -204,7 +204,7 @@ export function GatewayPayoutsPanel({ clubId, canChange, reconciledRefs, onRecon
         <div className="text-xs">
           <button type="button" className="flex items-center gap-1" onClick={() => setShowHeld((v) => !v)}>
             {showHeld ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-            <span>Still held by the gateway: <strong className="tabular-nums">{money(held.heldTotal)}</strong> ({held.held.length} payments)</span>
+            <span>Still held by the gateway: <strong className="tabular-nums">{money(held.heldTotal)}</strong> ({held.held.length} {held.held.length === 1 ? "entry" : "entries"})</span>
             {held.older.length > 0 && <span className="text-amber-600">· {held.older.length} older payments not in any payout ({money(held.olderTotal)})</span>}
           </button>
           {showHeld && (

@@ -68,7 +68,7 @@ suite("the length of a challenge (isolated)", () => {
     await as(sam);
     await expect(sql`UPDATE challenges SET duration_minutes = 90 WHERE id = ${challenge}`).rejects.toThrow(/Only the challenger/);
     await expect(sql`UPDATE challenges SET status = 'accepted', duration_minutes = 90 WHERE id = ${challenge}`).rejects.toThrow(/Only the challenger/);
-    await expect(sql`UPDATE challenges SET counter_duration_minutes = 60 WHERE id = ${challenge}`).rejects.toThrow(/no challenges of 60/);
+    await expect(sql`UPDATE challenges SET counter_date = proposed_date, counter_time = proposed_time, counter_duration_minutes = 60 WHERE id = ${challenge}`).rejects.toThrow(/no challenges of 60/);
     await sql`UPDATE challenges SET counter_date = proposed_date, counter_time = proposed_time, counter_duration_minutes = 90 WHERE id = ${challenge}`;
     expect(await told()).toEqual([{ to: alex, login: login(alex), message: "Sam suggests Thu 7 Jan at 18:30, 90 min. Accept it, or choose another time." }]);
     await as(alex);
@@ -101,6 +101,31 @@ suite("the length of a challenge (isolated)", () => {
     await as(alex);
     await sql`UPDATE challenges SET status = 'accepted', proposed_date = counter_date, proposed_time = counter_time WHERE id = ${challenge}`;
     expect(await booked()).toMatchObject([{ from: "17:45:00", until: "18:30:00" }]);
+  });
+
+  it("a suggested length goes away with its time, also when an app without lengths drops it", async () => {
+    const challenge = await sent(45, 45);
+    await as(sam);
+    await sql`UPDATE challenges SET counter_date = '2027-01-08', counter_time = '17:45', counter_duration_minutes = 90 WHERE id = ${challenge}`;
+    await as(alex);
+    await sql`UPDATE challenges SET proposed_date = '2027-01-09', counter_date = null, counter_time = null WHERE id = ${challenge}`;
+    await as(sam);
+    await sql`UPDATE challenges SET counter_date = '2027-01-10', counter_time = '17:00' WHERE id = ${challenge}`;
+    expect((await told()).map((m) => m.message.split(", ")[1].split(".")[0])).toEqual(["90 min", "45 min", "45 min"]);
+    await as(alex);
+    await sql`UPDATE challenges SET status = 'accepted', proposed_date = counter_date, proposed_time = counter_time WHERE id = ${challenge}`;
+    expect(await booked()).toMatchObject([{ from: "17:00:00", until: "17:45:00" }]);
+  });
+
+  it("the challenger takes a suggested time and length together, or neither", async () => {
+    const challenge = await sent(45, 45);
+    await as(sam);
+    await sql`UPDATE challenges SET counter_date = '2027-01-08', counter_time = '17:45', counter_duration_minutes = 90 WHERE id = ${challenge}`;
+    await as(alex);
+    await expect(sql`UPDATE challenges SET status = 'accepted', duration_minutes = 90 WHERE id = ${challenge}`).rejects.toThrow(/saved date and time/);
+    await expect(sql`UPDATE challenges SET counter_duration_minutes = null WHERE id = ${challenge}`).rejects.toThrow(/Only the challenged player/);
+    await sql`UPDATE challenges SET status = 'accepted', proposed_date = counter_date, proposed_time = counter_time, duration_minutes = 90 WHERE id = ${challenge}`;
+    expect(await booked()).toMatchObject([{ from: "17:45:00", until: "19:15:00" }]);
   });
 
   it("tells nobody of another club, and names nobody of one", async () => {

@@ -13,6 +13,9 @@ AS $function$
 DECLARE
   v_wrong integer;
 BEGIN
+  -- A length is suggested together with a time. An app that doesn't know lengths only drops the time, and the length
+  -- must not come back with a later one.
+  IF NEW.counter_date IS NULL THEN NEW.counter_duration_minutes := NULL; END IF;
   IF TG_OP = 'UPDATE' THEN
     IF OLD.status <> 'pending' THEN
       RAISE EXCEPTION 'The length of a challenge can''t be changed after the answer' USING ERRCODE = 'check_violation';
@@ -22,7 +25,7 @@ BEGIN
          OR EXISTS (SELECT 1 FROM public.club_members cm WHERE cm.id = OLD.challenger_member_id AND cm.user_id = auth.uid()))) THEN
       RAISE EXCEPTION 'Only the challenger can change the length of a challenge' USING ERRCODE = 'check_violation';
     END IF;
-    IF NEW.counter_duration_minutes IS NOT NULL AND NEW.counter_duration_minutes IS DISTINCT FROM OLD.counter_duration_minutes AND NOT (auth.uid() IS NOT NULL AND (
+    IF NEW.counter_date IS NOT NULL AND NEW.counter_duration_minutes IS DISTINCT FROM OLD.counter_duration_minutes AND NOT (auth.uid() IS NOT NULL AND (
          auth.uid() = OLD.opponent_id
          OR EXISTS (SELECT 1 FROM public.club_members cm WHERE cm.id = OLD.opponent_member_id AND cm.user_id = auth.uid()))) THEN
       RAISE EXCEPTION 'Only the challenged player can suggest another length' USING ERRCODE = 'check_violation';
@@ -41,8 +44,9 @@ $function$;
 REVOKE ALL ON FUNCTION public.keep_challenge_length() FROM PUBLIC, anon, authenticated;
 
 DROP TRIGGER IF EXISTS keep_challenge_length ON public.challenges;
-CREATE TRIGGER keep_challenge_length BEFORE UPDATE OF duration_minutes, counter_duration_minutes ON public.challenges
-FOR EACH ROW WHEN (NEW.duration_minutes IS DISTINCT FROM OLD.duration_minutes OR NEW.counter_duration_minutes IS DISTINCT FROM OLD.counter_duration_minutes)
+CREATE TRIGGER keep_challenge_length BEFORE UPDATE ON public.challenges
+FOR EACH ROW WHEN (NEW.duration_minutes IS DISTINCT FROM OLD.duration_minutes OR NEW.counter_duration_minutes IS DISTINCT FROM OLD.counter_duration_minutes
+  OR (OLD.status = 'pending' AND NEW.counter_date IS NULL AND NEW.counter_duration_minutes IS NOT NULL))
 EXECUTE FUNCTION public.keep_challenge_length();
 
 -- After aa_populate_challenge_ids and trg_set_challenge_club_id, which fill in the club.
@@ -126,6 +130,11 @@ BEGIN
   IF NEW.duration_minutes IS DISTINCT FROM
      (CASE WHEN v_is_challenger AND OLD.counter_date IS NOT NULL THEN COALESCE(OLD.counter_duration_minutes, OLD.duration_minutes) ELSE OLD.duration_minutes END) THEN
     RAISE EXCEPTION 'Accept the challenge with its saved length' USING ERRCODE = 'check_violation';
+  END IF;
+  -- A suggested length belongs to the suggested time, not to the one first asked for.
+  IF v_is_challenger AND OLD.counter_date IS NOT NULL AND OLD.counter_duration_minutes IS NOT NULL
+     AND (NEW.proposed_date, NEW.proposed_time) IS DISTINCT FROM (OLD.counter_date, OLD.counter_time) THEN
+    RAISE EXCEPTION 'Accept the challenge with its saved date and time' USING ERRCODE = 'check_violation';
   END IF;
 
   IF NEW.court_id IS NULL OR NEW.proposed_date IS NULL OR NEW.proposed_time IS NULL THEN RETURN NEW; END IF;

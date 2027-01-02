@@ -59,6 +59,8 @@ import { GatewayPayoutsPanel, useGatewayPayouts } from "./finance/GatewayPayouts
 import { buildContraAccountKeys, CUSTOM_PREFIX, type LedgerAccountMeta } from "@/lib/finance/ledger-report";
 import { MONEY_ACCOUNTS, isMoneyAccount as moneyAccountOf, filterAccountTransactions, reconciliationRefs } from "@/lib/finance/account-transactions";
 import { CreditTransfersPanel } from "./finance/CreditTransfersPanel";
+import { YearEndBalanceNote, YearEndBalanceDialog, useYearEndBalances } from "./finance/YearEndBalance";
+import { carriedBalance, type YearEndAccount } from "@/lib/finance/year-end-balances";
 import { mergeLedgerAudit, applyAuditView, AUDIT_VIEWS, countable, isDeleted, auditLabel, type AuditView, type AuditedEntry, type LedgerAuditRow } from "@/lib/finance/ledger-audit";
 
 
@@ -580,8 +582,16 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
   const summaryPreviousFy = previousFinancialYear(fyEndMonth);
   const currentIncomeExpenses = incomeExpenseTotals(journalEntries || [], CHART_OF_ACCOUNTS, summaryCurrentFy);
   const previousIncomeExpenses = incomeExpenseTotals(journalEntries || [], CHART_OF_ACCOUNTS, summaryPreviousFy);
-  const bankBalance = getBalance("bank_current");
-  const cashBalance = getBalance("cash");
+  /* Bank and Cash start from the real balance the Treasurer entered for the last
+   * financial year-end, when there is one; every ledger report keeps the ledger figure. */
+  const yearEndBalances = useYearEndBalances(clubId);
+  const [yearEndEdit, setYearEndEdit] = useState<{ account: YearEndAccount; yearEnd: string } | null>(null);
+  const moneyBalance = (account: string) =>
+    account === "bank_current" || account === "cash"
+      ? carriedBalance(journalEntries || [], account, yearEndBalances).balance
+      : getBalance(account);
+  const bankBalance = moneyBalance("bank_current");
+  const cashBalance = moneyBalance("cash");
 
   /* By-account view: the chosen account inside the chosen period. For a bank or cash
    * account the Treasurer's check also splits the list into Not reconciled and
@@ -1128,6 +1138,8 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
             {money(bankBalance)}
           </p>
           <p className="text-[10px] text-muted-foreground">Current account</p>
+          <YearEndBalanceNote account="bank_current" entries={journalEntries || []} saved={yearEndBalances} fyEndMonth={fyEndMonth}
+            money={money} canChange={canChange} onEnter={(account, yearEnd) => setYearEndEdit({ account, yearEnd })} />
         </Card>
         <Card className="p-4 text-center">
           <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">Cash</p>
@@ -1135,8 +1147,12 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
             {money(cashBalance)}
           </p>
           <p className="text-[10px] text-muted-foreground">Cash on hand</p>
+          <YearEndBalanceNote account="cash" entries={journalEntries || []} saved={yearEndBalances} fyEndMonth={fyEndMonth}
+            money={money} canChange={canChange} onEnter={(account, yearEnd) => setYearEndEdit({ account, yearEnd })} />
         </Card>
       </div>}
+      <YearEndBalanceDialog clubId={clubId} open={yearEndEdit} onClose={() => setYearEndEdit(null)}
+        entries={journalEntries || []} saved={yearEndBalances} fyEndMonth={fyEndMonth} money={money} />
 
       {/* Banking dialogs — mounted at top level so they can be opened from any view */}
       <BankStatementImportDialog
@@ -1258,7 +1274,7 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
         onOpeningBalances={() => setOpeningBalancesOpen(true)}
         moneyAccounts={["bank_current", "bank", "cash"]
           .filter((a) => CHART_OF_ACCOUNTS[a as keyof typeof CHART_OF_ACCOUNTS])
-          .map((a) => ({ account: a, label: getLabel(a), balance: getBalance(a), display: money(getBalance(a)) }))}
+          .map((a) => ({ account: a, label: getLabel(a), balance: moneyBalance(a), display: money(moneyBalance(a)) }))}
         onSelectAccount={(a) => setAccountFilter(a)}
         party={party}
       >
@@ -1321,7 +1337,7 @@ export function FinanceTab({ club, clubId, party = "member", statementOnly }: { 
             money={money}
             moneyAccounts={["bank_current", "bank", "cash"]
               .filter((a) => CHART_OF_ACCOUNTS[a as keyof typeof CHART_OF_ACCOUNTS])
-              .map((a) => ({ account: a, label: getLabel(a), balance: getBalance(a), display: money(getBalance(a)) }))}
+              .map((a) => ({ account: a, label: getLabel(a), balance: moneyBalance(a), display: money(moneyBalance(a)) }))}
             onImport={() => setBankImportOpen(true)}
             onOpeningBalances={() => setOpeningBalancesOpen(true)}
             onViewLedger={(a) => { setAccountFilter(a); setView("by-account"); }}

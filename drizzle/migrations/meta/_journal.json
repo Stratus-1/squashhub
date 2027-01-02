@@ -5916,6 +5916,13 @@
       "when": 1798847814305,
       "tag": "0844_gateway_report_items",
       "breakpoints": true
+    },
+    {
+      "idx": 845,
+      "version": "7",
+      "when": 1798880878633,
+      "tag": "0845_club_year_end_balances",
+      "breakpoints": true
     }
   ]
 }

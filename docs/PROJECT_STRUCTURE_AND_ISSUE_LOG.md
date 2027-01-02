@@ -8009,3 +8009,8 @@ Merges into riverside-ui: #77 294ade7f9e70, #78 aa4d8ebbd32a, #79 39359296fc1a, 
 - Fix: pass the Bank's checked/unchecked and date filters to the payout panel; a group is checked only if all its journal references are checked. Separate Stitch to check and Stitch matched / posted controls show all matched, posted and set-aside report rows, labelled explicitly (not proof of bank receipt). Current accounting unchanged at Willem's request.
 - CSIR data: 30 Dec and 2 Jan R2.30 actual fees already existed. The 29 Dec fee matched a 1 Jan calendar estimate; moved both existing journal lines to the reported 29 Dec timestamp and labelled the correction, preserving the reference and amounts. No new fee or member credit.
 - Checks: 22 focused tests; signed-in CSIR desktop/phone list switching; checked groups absent from Not reconciled and present under Reconciled. No publication.
+
+### 2 January 2027 — Real year-end Bank and Cash balances
+- Request: stop carrying Bank/Cash from inception; prompt for the real balance at each financial year-end and run the new year from it.
+- Built: `club_year_end_balances` + audited `admin_set_year_end_balance` (records only), pure `src/lib/finance/year-end-balances.ts`, `finance/YearEndBalance.tsx` under the Finance Bank and Cash figures (prompt, "from the real balance" line, red old-year difference). Ledger reports and statements unchanged.
+- Checks: 5 unit tests; rolled-back live save/edit/remove and refusal trial; signed-in Uitsig prompt and dialog on desktop and phone without saving; CSIR shows no prompt (no finished year in its books). No publication.

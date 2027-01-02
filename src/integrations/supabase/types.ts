@@ -11588,6 +11588,54 @@ export type Database = {
           },
         ]
       }
+      club_year_end_balances: {
+        Row: {
+          account: string
+          actor_name: string | null
+          actual_balance: number
+          club_id: string
+          entered_at: string
+          entered_by: string | null
+          id: string
+          note: string | null
+          updated_at: string
+          year_end: string
+        }
+        ComputedFields: never
+        Insert: {
+          account: string
+          actor_name?: string | null
+          actual_balance: number
+          club_id: string
+          entered_at?: string
+          entered_by?: string | null
+          id?: string
+          note?: string | null
+          updated_at?: string
+          year_end: string
+        }
+        Update: {
+          account?: string
+          actor_name?: string | null
+          actual_balance?: number
+          club_id?: string
+          entered_at?: string
+          entered_by?: string | null
+          id?: string
+          note?: string | null
+          updated_at?: string
+          year_end?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_year_end_balances_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clubs: {
         Row: {
           accepted_payment_methods: string[]
@@ -28012,6 +28060,16 @@ export type Database = {
         Returns: Json
       }
       admin_set_round_timed: { Args: { p_round_id: string }; Returns: Json }
+      admin_set_year_end_balance: {
+        Args: {
+          _account: string
+          _balance: number
+          _club_id: string
+          _note?: string
+          _year_end: string
+        }
+        Returns: Json
+      }
       admin_waive_booking_penalty: {
         Args: { _penalty_id: string; _reason: string }
         Returns: Json

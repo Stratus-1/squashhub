@@ -50,14 +50,18 @@ Deno.serve(async (req) => {
   }
 
 
-  // Sweep mandates that are still pending, plus recently-activated ones so a
-  // row that was marked active by hand gets corrected if Stitch disagrees.
-  const cutoff = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
+  // Sweep every arrangement the club still expects to collect from.
+  //
+  // This used to carry a 90-day `created_at` cutoff, which silently hid every
+  // older arrangement: a subscription Stitch had already put into FAILED kept
+  // showing as active in the app, no further month was ever attempted, and
+  // nobody was told. Arrangement age says nothing about whether it still
+  // collects, so the cutoff is gone. `cancelled` stays out of the sweep — that
+  // is a deliberate member or admin action and must never be resurrected.
   const { data: pending, error } = await admin
     .from("stitch_mandates")
     .select("id, club_id, stitch_mandate_id, mandate_type, status, created_at")
-    .in("status", ["pending", "active"])
-    .gte("created_at", cutoff)
+    .in("status", ["pending", "active", "failed"])
     .not("stitch_mandate_id", "is", null);
   if (error) return json({ error: error.message }, 500);
 
@@ -118,7 +122,10 @@ Deno.serve(async (req) => {
       if (newStatus === "cancelled") patch.cancelled_at = new Date().toISOString();
       await admin.from("stitch_mandates").update(patch).eq("id", m.id);
       changes.push({ id: m.id, from: m.status, to: newStatus, raw });
-      if (newStatus === "active") {
+      // Only a first-time authorisation carries an up-front charge. An
+      // arrangement that was failed and has since been re-authorised must not
+      // book a second initial payment on top of the one already recorded.
+      if (newStatus === "active" && m.status === "pending") {
         // Book the up-front charge as a payment on the member's account,
         // dated from the day the mandate came into effect.
         const { error: recErr } = await admin.rpc("record_mandate_initial_payment", { _mandate_id: m.id });

@@ -81,8 +81,11 @@ export default function DebitOrdersPanel({ clubId }: { clubId: string }) {
       return (data || []) as unknown as Mandate[];
     },
   });
+  // A failed arrangement must stay on screen: the Treasurer has to see exactly
+  // which monthly payments stopped collecting and send the member a restart
+  // link. Only a deliberate cancellation is hidden.
   const mandates = mandatesRaw
-    ? (attachMember(mandatesRaw) as Mandate[]).filter(m => m.status !== "failed" && m.status !== "cancelled")
+    ? (attachMember(mandatesRaw) as Mandate[]).filter(m => m.status !== "cancelled")
     : undefined;
 
   const { data: collectionsRaw } = useQuery({
@@ -97,6 +100,12 @@ export default function DebitOrdersPanel({ clubId }: { clubId: string }) {
   const collections = collectionsRaw ? attachMember(collectionsRaw) as Collection[] : undefined;
 
   const pending = (collections || []).filter(c => c.status === "queued" && c.approval_required);
+  const failedMandates = (mandates || []).filter(m => m.status === "failed");
+  // Two very different things sit behind one status. An arrangement that has
+  // already collected money and then stopped is a real loss the Treasurer has
+  // to chase. One that was never authorised is an abandoned setup attempt.
+  const stoppedCollecting = failedMandates.filter(m => m.last_collection_at);
+  const neverStarted = failedMandates.filter(m => !m.last_collection_at);
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["stitch_mandates", clubId] });
@@ -190,7 +199,9 @@ export default function DebitOrdersPanel({ clubId }: { clubId: string }) {
       return last;
     },
   });
-  const waMessage = (m: Mandate) => `Hi ${m.club_members?.full_name || "there"}, please finish authorising your monthly club card payment using the secure link below. Your debit order only starts once the payment provider confirms it.`;
+  const waMessage = (m: Mandate) => m.status === "failed"
+    ? `Hi ${m.club_members?.full_name || "there"}, your monthly club card payment stopped because the last debit could not be collected. Please confirm your card again using the secure link below — it restarts the same monthly payment.`
+    : `Hi ${m.club_members?.full_name || "there"}, please finish authorising your monthly club card payment using the secure link below. Your debit order only starts once the payment provider confirms it.`;
   const sendClubWhatsApp = async (m: Mandate) => {
     if (!m.auth_url) return toast.error("No authorisation link on this mandate.");
     setWaSending(true);
@@ -200,7 +211,9 @@ export default function DebitOrdersPanel({ clubId }: { clubId: string }) {
         recipients: [{ member_id: m.club_member_id, variables: { message: waMessage(m), link: m.auth_url } }],
       });
       const r = res.results?.[0];
-      if (r?.status === "sent") toast.success("Sent from the club WhatsApp. The mandate stays pending until the provider confirms it.");
+      if (r?.status === "sent") toast.success(m.status === "failed"
+        ? "Sent from the club WhatsApp. The payment restarts once the member confirms their card at the provider."
+        : "Sent from the club WhatsApp. The mandate stays pending until the provider confirms it.");
       else toast.error(`Not sent: ${r?.error || "unknown reason"}. You can still use Copy link or Personal WhatsApp.`, { duration: 10000 });
       setWaPreview(null);
     } catch (e: any) {
@@ -250,7 +263,9 @@ export default function DebitOrdersPanel({ clubId }: { clubId: string }) {
   // created when someone retried a failed setup) can cause double debits.
   const duplicateGroups = (() => {
     const byMember = new Map<string, Mandate[]>();
-    (mandates || []).forEach(m => {
+    // Only arrangements that can still take money are a double-debit risk.
+    // A failed one cannot debit anyone, so it must not raise this warning.
+    (mandates || []).filter(m => m.status === "active" || m.status === "pending").forEach(m => {
       const list = byMember.get(m.club_member_id) || [];
       list.push(m);
       byMember.set(m.club_member_id, list);
@@ -325,6 +340,83 @@ export default function DebitOrdersPanel({ clubId }: { clubId: string }) {
       <p className="text-[11px] text-muted-foreground">
         Cron auto-runs daily. Pending rows older than 2 days are auto-approved unless you cancel or edit them.
       </p>
+
+      {/* Payments that were collecting and then stopped — the real loss. */}
+      {stoppedCollecting.length > 0 && (
+        <div className="rounded border border-red-500/40 bg-red-500/10 p-2 space-y-2">
+          <h4 className="text-xs font-semibold flex items-center gap-1 text-red-700 dark:text-red-400">
+            <AlertTriangle className="h-3 w-3" />
+            Stopped collecting ({stoppedCollecting.length})
+          </h4>
+          <p className="text-[11px] text-muted-foreground">
+            These members were paying monthly and the payment provider has now stopped. Nothing further will be debited until the member confirms their card again. Send them the restart link.
+          </p>
+          <div className="border rounded divide-y text-xs bg-background">
+            {stoppedCollecting.map(m => (
+              <div key={m.id} className="px-2 py-1.5 flex items-center gap-2 flex-wrap">
+                <div className="flex-1 min-w-0">
+                  <div className="font-medium truncate">
+                    {m.club_members?.full_name || "—"}
+                    {m.club_members?.club_member_number && (
+                      <span className="text-muted-foreground"> · {m.club_members.club_member_number}</span>
+                    )}
+                  </div>
+                  <div className="text-[10px] text-muted-foreground">
+                    max {fmt(m.max_amount_cents)} · day {m.debit_day ?? "—"}
+                    <span> · last collected {new Date(m.last_collection_at!).toLocaleDateString("en-ZA")}</span>
+                  </div>
+                </div>
+                <Button size="sm" variant="outline" className="h-6 text-[10px] px-2"
+                  disabled={!m.auth_url} onClick={() => setWaPreview(m)}>
+                  Send restart link
+                </Button>
+                <Button size="sm" variant="ghost" className="h-6 text-[10px] px-2"
+                  disabled={!m.auth_url} onClick={() => copyAuthLink(m)}>
+                  Copy link
+                </Button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Setup attempts that never reached the provider — cleanup, not a loss. */}
+      {neverStarted.length > 0 && (
+        <div className="rounded border border-amber-500/40 bg-amber-500/10 p-2 space-y-2">
+          <h4 className="text-xs font-semibold flex items-center gap-1 text-amber-700 dark:text-amber-400">
+            <Clock className="h-3 w-3" />
+            Never started ({neverStarted.length})
+          </h4>
+          <p className="text-[11px] text-muted-foreground">
+            These members began a monthly payment setup but never finished it at the payment provider, so nothing was ever collected. Send the link again if you want them to finish, or leave them.
+          </p>
+          <div className="border rounded divide-y text-xs bg-background max-h-56 overflow-y-auto">
+            {neverStarted.map(m => (
+              <div key={m.id} className="px-2 py-1.5 flex items-center gap-2 flex-wrap">
+                <div className="flex-1 min-w-0">
+                  <div className="font-medium truncate">
+                    {m.club_members?.full_name || "—"}
+                    {m.club_members?.club_member_number && (
+                      <span className="text-muted-foreground"> · {m.club_members.club_member_number}</span>
+                    )}
+                  </div>
+                  <div className="text-[10px] text-muted-foreground">
+                    max {fmt(m.max_amount_cents)} · day {m.debit_day ?? "—"} · started {new Date(m.created_at).toLocaleDateString("en-ZA")}
+                  </div>
+                </div>
+                <Button size="sm" variant="outline" className="h-6 text-[10px] px-2"
+                  disabled={!m.auth_url} onClick={() => setWaPreview(m)}>
+                  Send link
+                </Button>
+                <Button size="sm" variant="ghost" className="h-6 text-[10px] px-2"
+                  disabled={!m.auth_url} onClick={() => copyAuthLink(m)}>
+                  Copy link
+                </Button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Duplicate mandate warning */}
       {duplicateGroups.length > 0 && (
@@ -449,7 +541,9 @@ export default function DebitOrdersPanel({ clubId }: { clubId: string }) {
           All mandates ({(mandates || []).filter(m => m.status === "active").length} active
           {(mandates || []).filter(m => m.status === "pending").length > 0
             ? `, ${(mandates || []).filter(m => m.status === "pending").length} pending`
-            : ""})
+            : ""}
+          {stoppedCollecting.length > 0 ? `, ${stoppedCollecting.length} stopped collecting` : ""}
+          {neverStarted.length > 0 ? `, ${neverStarted.length} never started` : ""})
         </h4>
 
         {(mandates || []).length === 0 ? (

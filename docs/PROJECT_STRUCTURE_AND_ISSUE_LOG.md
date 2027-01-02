@@ -8019,3 +8019,10 @@ Merges into riverside-ui: #77 294ade7f9e70, #78 aa4d8ebbd32a, #79 39359296fc1a, 
 - Request: stop carrying Bank/Cash from inception; prompt for the real balance at each financial year-end and run the new year from it.
 - Built: `club_year_end_balances` + audited `admin_set_year_end_balance` (records only), pure `src/lib/finance/year-end-balances.ts`, `finance/YearEndBalance.tsx` under the Finance Bank and Cash figures (prompt, "from the real balance" line, red old-year difference). Ledger reports and statements unchanged.
 - Checks: 5 unit tests; rolled-back live save/edit/remove and refusal trial; signed-in Uitsig prompt and dialog on desktop and phone without saving; CSIR shows no prompt (no finished year in its books). No publication.
+
+
+### 2 January 2027 — Failed monthly payments detected and made visible
+- Cause: the arrangement status sweep only looked at arrangements created in the last 90 days, so an older one the provider had already put into FAILED kept showing as active and no further month was attempted. The recurring payments panel then filtered `failed` out entirely, so the Treasurer could not see it either.
+- Fix: the sweep now reads every arrangement the club still expects to collect from (pending, active, failed) with no age limit; a re-authorised arrangement no longer books a second initial payment. The panel keeps failed arrangements and splits them into "Stopped collecting" (had collected before, with a one-tap restart link) and "Never started" (abandoned setup attempts), and a stopped arrangement no longer raises the double-debit warning.
+- Live check: read-only audit of all 27 arrangements found 2 shown active but dead at the provider — Altaaf Kader FAILED (permanent) and Qassiem Ullah FAILED_AND_WILL_RETRY (provider retries itself). After the sweep deployed, it scanned 27 and flipped only Altaaf to failed; Qassiem correctly stayed active.
+- Checks: 5 new status-mapping tests; signed-in Gordons Bay desktop/phone showing "Stopped collecting (1)" with Altaaf and "Never started (13)". No member message sent, no payment taken, no balance changed. Not published.

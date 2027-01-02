@@ -5923,6 +5923,13 @@
       "when": 1798880878633,
       "tag": "0845_club_year_end_balances",
       "breakpoints": true
+    },
+    {
+      "idx": 846,
+      "version": "7",
+      "when": 1798885400006,
+      "tag": "0846_collection_payment_keeps_part_payment_dates",
+      "breakpoints": true
     }
   ]
 }

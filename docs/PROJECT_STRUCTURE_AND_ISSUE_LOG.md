@@ -8072,3 +8072,22 @@ state is `new` or `matched`, so an `ignored` row is durable across syncs.
 **Verified.** Post-change counts for Uitsig payments: 13 ignored (R2,741), 5 new (R828), 127
 matched. The list's filter is `items.filter(i => i.state === "new")`, so ignored rows are hidden.
 The screen itself was not opened in a browser this turn.
+
+## Uitsig: five missing Stitch receipts recorded, list cleared (2 Jan 2027)
+
+**Problem.** Five monthly debits Stitch collected were never booked: Ruan van Achterbergh R235 on
+25 December, and Jan Goosen R235, Ebert Goosen R95, Tiaan Goosen R95 and Brian Paterson R168 on
+26 December — R828 in total.
+
+**Fix.** Each was posted through `capture_stitch_receipt` with Stitch's own payment id and paid
+time, so the member's fee settlement and the bank receipt are written together and a repeat run
+adds nothing. The gateway fee for each was booked alongside it.
+
+**Verified.** Bank receipts now read back on the correct Johannesburg dates (Ruan 25 Dec 11:03,
+the other four 26 Dec 11:03). `_gateway_report_match` then recognised all five from their
+`stitch_collections` rows, so Uitsig's "Stitch to check" list holds no payments: 132 matched, 13
+set aside, 0 needing attention. Fees: 98 matched, 41 posted, 0 needing attention.
+
+**Tiaan Goosen check.** Arrangement activated 9 December 2026 at 16:25 Johannesburg, R95 a month on
+debit day 26. Two payments collected: R95 on 9 December (first charge at activation) and R95 on
+26 December. Next due 26 January 2027.

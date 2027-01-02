@@ -1,3 +1,8 @@
+## 2027-01-02 — Super Admin desktop menu contrast
+
+- The earlier phone correction did not cover the desktop sidebar's inner panel: it still used the light theme's white background while the Super Admin labels stayed white. The Super Admin sidebar now gives that inner panel its existing navy background on desktop as well as phone; shared sidebar behaviour, other screens, routes and permissions are unchanged.
+- Signed-in browser checks at 1280×1800 and 390×844 confirm the navy panel and readable white labels. Build OK. No live records changed. Release is a verified, non-ambiguous contrast correction.
+
 ## 2026-12-31 — Chairman SLA acceptance no longer fails on the subscription baseline
 
 - CSIR chairman Grant Maitland Williams's agreement was already saved, but the follow-up subscription-baseline step failed because it also changed the separately managed billing-frequency field. The chairman financial-view-only guard correctly refused that extra change, and the screen showed a generic failure after the agreement had committed.

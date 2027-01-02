@@ -46,7 +46,7 @@ export function SuperAdminSidebar() {
   };
 
   return (
-    <Sidebar collapsible="icon" className="border-r border-white/10 bg-transparent max-md:!bg-[hsl(223_65%_11%)]">
+    <Sidebar collapsible="icon" className="border-r border-white/10 bg-transparent max-md:!bg-[hsl(223_65%_11%)] [&_[data-sidebar=sidebar]]:bg-[hsl(223_65%_11%)]">
       <SidebarContent className="bg-transparent">
         <SidebarGroup>
           <SidebarGroupLabel className="text-xs uppercase tracking-wider text-white/50">
